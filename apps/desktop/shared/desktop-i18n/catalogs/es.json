@@ -1,4 +1,10 @@
 {
+  "replay.dimension": "Vista del mapa",
+  "replay.mapLabel": "Reproducción del vuelo en 3D",
+  "replay.loading": "Cargando mapa 3D…",
+  "replay.failed": "Mapa 3D no disponible. Se muestra el mapa 2D.",
+  "replay.estimate": "Altitud estimada · 0 m en la primera posición",
+  "replay.imageryCredit": "EOxCloudless de EOX IT Services GmbH (datos modificados de Copernicus Sentinel de 2016 y 2017)",
   "aboutDialog.about": "Acerca de",
   "abouttext.license": "Licencia MIT",
   "abouttext.version": "Versión {version}",

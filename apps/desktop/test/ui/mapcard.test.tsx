@@ -26,6 +26,15 @@ vi.mock('../../ui/components/MapIsland.js', async () => {
   return slotMapIslandMock(() => slots.scene);
 });
 
+vi.mock('../../ui/components/ReplayIsland.js', () => ({
+  ReplayIsland: ({ onReady, onFailure }: { onReady: () => void; onFailure: () => void }) => (
+    <>
+      <button type="button" onClick={onReady}>Ready replay</button>
+      <button type="button" onClick={onFailure}>Fail replay</button>
+    </>
+  ),
+}));
+
 const DATA = {} as SceneData;
 
 beforeEach(() => {
@@ -74,6 +83,38 @@ describe('MapCard', () => {
     expect(card.className).toContain('map-card-overlay');
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(vi.mocked(fakeScene.setFrame)).not.toHaveBeenCalled();
+  });
+});
+
+describe('MapCard replay', () => {
+  function renderReplay() {
+    return render(
+      <MapCard data={DATA} onScene={() => {}} layout="split" onReplayFrame={() => {}} />,
+    );
+  }
+
+  it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
+    renderReplay();
+    const island = screen.getByTestId('map-island');
+    expect(screen.queryByText('Ready replay')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    expect(screen.getByText('Loading 3D map…')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    expect(screen.getByTestId('map-island')).toBe(island);
+    expect(screen.queryByText('Ready replay')).toBeNull();
+    await act(async () => {});
+  });
+
+  it('returns to 2D with a status when the replay fails', async () => {
+    renderReplay();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Fail replay'));
+    expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('Fail replay')).toBeNull();
+    await act(async () => {});
   });
 });
 

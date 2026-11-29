@@ -44,6 +44,14 @@ At the compact 1024×600 minimum window size the same workspace fits into less s
 
 *The review workspace at the compact 1024×600 window size.*
 
+### 3D flight replay
+
+Choose **3D** on the Review map to see the flight from a fixed aerial angle. The drone and flight trail share the recording's playhead, and switching between **2D** and **3D** preserves playback and the marked passage.
+
+Review labels the 3D altitude as estimated. It places the first usable position at 0 m above the terrain and applies the recorded relative altitude changes from there. Real clearance over terrain can differ from the display.
+
+3D needs an internet connection and WebGL. Terrain comes from [Mapterhorn](https://mapterhorn.com/attribution/) and satellite imagery from [EOxCloudless 2016, CC BY 4.0](https://cloudless.eox.at/documentation/license). Coverage is global within about 85° north and south, with detail varying by location. The satellite mosaic has about 10 m resolution, so close-up views of short flights can look soft. Review keeps the 2D map available if 3D fails to load.
+
 ## Marking a passage
 
 The timeline header holds the in/out-point controls — one button group with **Set in point (I)**, **Set out point (O)** and **Clear in and out points (Esc)** — and a readout of the marked passage (`in 0:12 · out 0:34`). Below it the timeline shows the recording as a filmstrip with the In–Out segment over it.

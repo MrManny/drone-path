@@ -1,4 +1,10 @@
 {
+  "replay.dimension": "Kartenansicht",
+  "replay.mapLabel": "3D-Flugwiedergabe",
+  "replay.loading": "3D-Karte wird geladen…",
+  "replay.failed": "3D-Karte nicht verfügbar. 2D wird angezeigt.",
+  "replay.estimate": "Geschätzte Höhe · 0 m bei erster Position",
+  "replay.imageryCredit": "EOxCloudless von EOX IT Services GmbH (modifizierte Copernicus-Sentinel-Daten 2016 und 2017)",
   "aboutDialog.about": "Über Drone Path",
   "abouttext.license": "MIT-Lizenz",
   "abouttext.version": "Version {version}",

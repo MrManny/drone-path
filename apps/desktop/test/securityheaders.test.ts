@@ -70,9 +70,12 @@ describe('buildRendererCsp', () => {
     expect(csp).toContain(`script-src 'self' '${hash}'`);
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
-    expect(csp).toContain("img-src 'self' data: blob:");
+    expect(csp.split('; ')).toContain("img-src 'self' data: blob: https://tiles.maps.eox.at");
     expect(csp).toContain("media-src 'self'");
-    expect(csp).toContain("connect-src 'self'");
+    expect(csp.split('; ')).toContain(
+      "connect-src 'self' https://tiles.mapterhorn.com",
+    );
+    expect(csp.split('; ').filter((directive) => directive.includes('tiles.'))).toHaveLength(2);
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("base-uri 'self'");

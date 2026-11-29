@@ -69,6 +69,7 @@ export interface PageVideo {
 
 export interface UiSession {
   scene: SceneData;
+  replayAltitude?: number[];
   video: PageVideo;
   tileBase: string;
   bbox: Bbox;

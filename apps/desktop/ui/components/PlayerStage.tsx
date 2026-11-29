@@ -17,6 +17,8 @@ interface PlayerStageProps {
   layout: StageLayout;
   videoRef: RefObject<HTMLVideoElement | null>;
   onScene: (scene: Scene) => void;
+  onReplayFrame: (sink: ((frame: number) => void) | null) => void;
+  replayAltitude?: number[];
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
   zoomControls?: ZoomControls;
@@ -28,6 +30,8 @@ export function PlayerStage({
   layout,
   videoRef,
   onScene,
+  onReplayFrame,
+  replayAltitude,
   onPlayState,
   notice,
   zoomControls,
@@ -52,7 +56,14 @@ export function PlayerStage({
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
       </div>
-      <MapCard data={sceneData} onScene={onScene} layout={layout} zoomControls={zoomControls} />
+      <MapCard
+        data={sceneData}
+        onScene={onScene}
+        onReplayFrame={onReplayFrame}
+        replayAltitude={replayAltitude}
+        layout={layout}
+        zoomControls={zoomControls}
+      />
       {notice ? <div className="player-notices">{notice}</div> : null}
     </div>
   );

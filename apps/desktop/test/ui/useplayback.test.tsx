@@ -118,6 +118,28 @@ describe('usePlayback', () => {
     expect(fakeScene.setFrame).toHaveBeenCalledWith(30);
   });
 
+  it('seeds 3D at the current frame and shares each scrub with the 2D scene', () => {
+    render(<Harness />);
+    stubPlayback();
+    api.handleScene(fakeScene);
+    act(() => api.scrubTo(30));
+    act(() => flushRaf());
+    const replayFrame = vi.fn();
+    api.handleReplayFrame(replayFrame);
+    expect(replayFrame).toHaveBeenLastCalledWith(30);
+
+    act(() => api.scrubTo(60));
+    act(() => flushRaf());
+    expect(replayFrame).toHaveBeenLastCalledWith(60);
+    expect(fakeScene.setFrame).toHaveBeenLastCalledWith(60);
+
+    api.handleReplayFrame(null);
+    act(() => api.scrubTo(10));
+    act(() => flushRaf());
+    expect(replayFrame).toHaveBeenCalledTimes(2);
+    expect(fakeScene.setFrame).toHaveBeenLastCalledWith(10);
+  });
+
   it('gates toggling on the ready flag, then plays and pauses the media', async () => {
     render(<Harness />);
     const media = stubPlayback();
