@@ -104,7 +104,6 @@ export function replayLayer(
   anchor: MercatorCoordinate,
   ground: number,
   currentFrame: () => number,
-  onError: (error: unknown) => void,
 ): CustomLayerInterface {
   const { vertices, runs } = flightVertices(data, altitude, anchor, ground);
   const color = trailColor(data.trailColor);
@@ -122,24 +121,20 @@ export function replayLayer(
     type: 'custom',
     renderingMode: '3d',
     onAdd(_map: Map, gl: WebGL2RenderingContext) {
-      try {
-        program = createProgram(gl);
-        buffer = gl.createBuffer();
-        array = gl.createVertexArray();
-        if (!buffer || !array) throw new Error('unable to allocate replay geometry');
-        projection = gl.getUniformLocation(program, 'projection');
-        ink = gl.getUniformLocation(program, 'color');
-        pointSize = gl.getUniformLocation(program, 'pointSize');
-        marker = gl.getUniformLocation(program, 'marker');
-        gl.bindVertexArray(array);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-        gl.bindVertexArray(null);
-      } catch (error) {
-        onError(error);
-      }
+      program = createProgram(gl);
+      buffer = gl.createBuffer();
+      array = gl.createVertexArray();
+      if (!buffer || !array) throw new Error('unable to allocate replay geometry');
+      projection = gl.getUniformLocation(program, 'projection');
+      ink = gl.getUniformLocation(program, 'color');
+      pointSize = gl.getUniformLocation(program, 'pointSize');
+      marker = gl.getUniformLocation(program, 'marker');
+      gl.bindVertexArray(array);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
     },
     render(gl, { defaultProjectionData }) {
       if (!program || !array) return;

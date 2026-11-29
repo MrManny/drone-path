@@ -80,12 +80,20 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
 
   let frame = first;
   let ready = false;
+  let failed = false;
   let imageryLoaded = false;
   let launchTerrainLoaded = false;
   let latestError: unknown;
   const timer = window.setTimeout(() => {
-    onError(latestError ?? new Error('3d sources timed out'));
+    fail(latestError ?? new Error('3d sources timed out'));
   }, LOAD_TIMEOUT_MS);
+
+  function fail(error: unknown) {
+    if (failed) return;
+    failed = true;
+    window.clearTimeout(timer);
+    onError(error);
+  }
 
   map.on('sourcedata', (event) => {
     const tile = event.tile as Tile | undefined;
@@ -104,12 +112,18 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     // imagery and terrain during startup before deciding to revert to 2D.
     latestError = error;
   });
-  map.on('webglcontextlost', () => onError(new Error('3d graphics context lost')));
+  map.on('webglcontextlost', () => fail(new Error('3d graphics context lost')));
   map.on('idle', () => {
-    if (ready || !imageryLoaded || !launchTerrainLoaded) return;
+    if (ready || failed || !imageryLoaded || !launchTerrainLoaded) return;
     const ground = map.queryTerrainElevation(launch);
     if (ground === null || !Number.isFinite(ground)) return;
-    map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame, onError));
+    try {
+      map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame));
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    if (failed) return;
     ready = true;
     window.clearTimeout(timer);
     onReady();
