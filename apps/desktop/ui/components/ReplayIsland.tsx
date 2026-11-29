@@ -28,7 +28,13 @@ export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: Re
     };
     void import('../lib/replayscene.js').then(({ createReplayScene }) => {
       if (disposed) return;
-      const scene = createReplayScene({ host, data, altitude, onReady, onError: fail });
+      const scene = createReplayScene({
+        host,
+        data,
+        altitude,
+        onReady: () => { if (!disposed) onReady(); },
+        onError: fail,
+      });
       dispose = scene.dispose;
       onFrame(scene.setFrame);
     }).catch(fail);

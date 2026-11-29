@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl';
+import type { CustomLayerInterface, Map as MapLibreMap, MapOptions } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { createReplayScene } from '../../ui/lib/replayscene.js';
 
 const map = vi.hoisted(() => ({
+  options: vi.fn<(options: MapOptions) => void>(),
   listeners: new Map<string, (event?: unknown) => void>(),
   triggerRepaint: vi.fn(),
   remove: vi.fn(),
@@ -12,6 +13,9 @@ const map = vi.hoisted(() => ({
 
 vi.mock('maplibre-gl', () => ({
   Map: class {
+    constructor(options: MapOptions) {
+      map.options(options);
+    }
     on(event: string, listener: (event?: unknown) => void) {
       map.listeners.set(event, listener);
     }
@@ -65,5 +69,32 @@ it('reports a graphics initialization failure and never hands off to 3D', () => 
     scene.dispose();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  }
+});
+
+
+it.for([
+  { longitude: [179.9, -179.8], bounds: [[179.9, 10], [180.2, 10.1]] },
+  { longitude: [-179.8, 179.9], bounds: [[-180.1, 10], [-179.8, 10.1]] },
+])('keeps the route local and allows world wrapping across the dateline: $longitude', ({ longitude, bounds }) => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
+  const lat = longitude[0] > 0 ? [10, 10.1] : [10.1, 10];
+  const scene = createReplayScene({
+    host: document.createElement('div'),
+    data: { lat, lon: longitude, trailColor: null } as SceneData,
+    altitude: [],
+    onReady: vi.fn(),
+    onError: vi.fn(),
+  });
+  try {
+    const options = map.options.mock.lastCall![0];
+    expect(options.renderWorldCopies).not.toBe(false);
+    expect(options.bounds).toEqual(bounds);
+  } finally {
+    scene.dispose();
+    vi.unstubAllGlobals();
   }
 });

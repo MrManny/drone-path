@@ -73,7 +73,6 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     pitch: OVERVIEW_PITCH,
     interactive: false,
     attributionControl: false,
-    renderWorldCopies: false,
     maxTileCacheSize: 48,
     refreshExpiredTiles: false,
   });
