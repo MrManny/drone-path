@@ -1,6 +1,6 @@
 # Drone Path
 
-[Official website](https://www.dronepath.dev/)
+[Official website](https://dronepath.dev/)
 
 Render flight-path map videos from DJI drone recordings (DJI Neo 2 and similar):
 the actual flight path on a 2D map, ready to overlay over the drone recording.
