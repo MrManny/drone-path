@@ -1,4 +1,4 @@
-import { DEG_TO_RAD, EARTH_RADIUS_M, RAD_TO_DEG } from './geo.js';
+import { DEG_TO_RAD, EARTH_RADIUS_M, RAD_TO_DEG, wrapLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 
 const ANGLE_EPSILON = 1e-12;
@@ -69,12 +69,6 @@ export function resolveTrackBbox(bbox: Bbox, segments: readonly (readonly LatLon
     end = Math.max(end, east);
   }
   return { ...bbox, minLon, maxLon };
-}
-
-function wrapLongitude(lon: number): number {
-  if (lon < -180) return lon + 360;
-  if (lon > 180) return lon - 360;
-  return lon;
 }
 
 export function radiusBbox(center: LatLon, radiusM: number): Bbox {

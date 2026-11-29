@@ -24,6 +24,12 @@ export function clampMercatorLatitude(lat: number): number {
   return Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));
 }
 
+export function wrapLongitude(lon: number): number {
+  if (lon < -180) return lon + 360;
+  if (lon > 180) return lon - 360;
+  return lon;
+}
+
 // (0, 0) is DJI's "no GPS lock" placeholder before the first fix, not a real fix.
 export function isGpsFix(lat: number, lon: number): boolean {
   return (

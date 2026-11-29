@@ -1,4 +1,4 @@
-import { bearingDeg, circularMeanDeg, haversineM } from './geo.js';
+import { bearingDeg, circularMeanDeg, haversineM, wrapLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 import type { CamMetaMethod } from './cammeta-decode.js';
 import { timeAt } from './frametime.js';
@@ -121,10 +121,11 @@ function positionAt(
   const dt = b.tSec - a.tSec;
   const gapOk = dt > 0 && dt <= maxGapSec;
   const fraction = gapOk ? (t - a.tSec) / dt : 0;
+  const longitudeDelta = wrapLongitude(b.fix.lon - a.fix.lon);
   return {
     fix: {
       lat: a.fix.lat + (b.fix.lat - a.fix.lat) * fraction,
-      lon: a.fix.lon + (b.fix.lon - a.fix.lon) * fraction,
+      lon: wrapLongitude(a.fix.lon + longitudeDelta * fraction),
     },
     alt: interpolateAltitude(a, b, fraction),
   };
