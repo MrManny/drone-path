@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest';
+import { buildingHeights, decodeBuildings, MAX_BUILDING_ELEMENTS } from '../src/buildinggeometry.js';
+
+it.for([
+  [{ height: '12.5 m', 'building:levels': '8' }, { height: 12.5, base: 0 }],
+  [{ height: '50 ft', min_height: '2' }, { height: 15.24, base: 2 }],
+  [{ height: 'unknown', 'building:levels': '3' }, { height: 9, base: 0 }],
+  [{ 'building:levels': '3.5 floors' }, { height: 6, base: 0 }],
+  [{ height: '5', min_height: '6' }, { height: 5, base: 5 }],
+] as const)('derives heights for %j', ([tags, expected]) => {
+  expect(buildingHeights(tags)).toEqual(expected);
+});
+
+const square = [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]];
+const hole = [[1, 1], [1.5, 1], [1.5, 1.5], [1, 1]];
+const points = (coords: number[][]) => coords.map(([lon, lat]) => ({ lon, lat }));
+
+it('joins multipolygon ways, preserves holes and roof tags, and avoids duplicate outlines', () => {
+  const tagged = {
+    'building:levels': '3', 'building:colour': 'red', 'roof:shape': 'hipped',
+    'roof:height': '2', 'roof:direction': 'N', 'roof:orientation': 'across',
+  };
+  const result = decodeBuildings({ elements: [
+    { type: 'way', id: 1, geometry: points(square) },
+    { type: 'way', id: 4, geometry: points(square), tags: { 'building:part': 'yes' } },
+    { type: 'way', id: 5, geometry: points(square.slice(0, 3)) },
+    { type: 'relation', id: 9, tags: tagged, members: [
+      { type: 'way', ref: 1, role: 'outer', geometry: points(square.slice(0, 3)) },
+      { type: 'way', ref: 2, role: 'outer', geometry: points(square.slice(2).reverse()) },
+      { type: 'way', ref: 3, role: 'inner', geometry: points(hole) },
+      { type: 'way', ref: 4, role: 'inner' },
+    ] },
+  ] });
+  expect(result.features.map(({ id }) => id)).toEqual(['relation/9', 'way/4']);
+  expect(result.features[0]).toMatchObject({
+    properties: { ...tagged, height: 9, base: 0 },
+    geometry: { type: 'Polygon', coordinates: [square, hole] },
+  });
+});
+
+it('rejects incomplete and truncated provider results', () => {
+  expect(() => decodeBuildings({ elements: [], remark: 'runtime error: timeout' })).toThrow();
+  expect(() => decodeBuildings({ elements: Array.from({ length: MAX_BUILDING_ELEMENTS + 1 }, () => ({ type: 'way', id: 1 })) })).toThrow();
+  expect(() => decodeBuildings({ error: 'offline' })).toThrow();
+});

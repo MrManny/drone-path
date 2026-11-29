@@ -13,3 +13,7 @@ export function appStateFile(): string {
 export function archivePosterCacheDir(): string {
   return path.join(userDataDir(), 'cache', 'posters');
 }
+
+export function replayBuildingCacheDir(): string {
+  return path.join(userDataDir(), 'cache', 'replay-buildings');
+}

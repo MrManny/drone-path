@@ -6,6 +6,9 @@ import {
 } from 'maplibre-gl';
 import type { Tile } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { flightBuildingBounds } from 'drone-path-desktop/shared/buildingbounds';
+import { replayBuildingControls } from './replaybuildings.js';
+import type { ReplayBuildingControls } from './replaybuildings.js';
 import { replayLayer } from './replaylayer.js';
 import { OVERVIEW_FIT, OVERVIEW_PITCH, replayCamera } from './replaycamera.js';
 import type { ReplayCameraControls } from './replaycamera.js';
@@ -19,7 +22,7 @@ interface ReplaySceneOptions {
   host: HTMLDivElement;
   data: SceneData;
   altitude: readonly number[];
-  onReady: (camera: ReplayCameraControls) => void;
+  onReady: (camera: ReplayCameraControls, buildings: ReplayBuildingControls) => void;
   onError: (error: unknown) => void;
 }
 
@@ -134,7 +137,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     ready = true;
     window.clearTimeout(timer);
     camera.ready(ground);
-    onReady(camera.controls);
+    onReady(camera.controls, replayBuildingControls(map, flightBuildingBounds(data.lat, data.lon)));
   });
 
   const observer = new ResizeObserver(camera.resize);

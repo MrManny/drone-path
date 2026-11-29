@@ -5,11 +5,14 @@ import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } f
 import type { PrepareProgress, RecordingSummary } from 'drone-path-engine/pipeline';
 import type { CaptureProgress } from 'drone-path-engine/render';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import type { StructuredError } from './errors.js';
 
 export const IPC_INVOKE_CHANNELS = {
   pickRecording: 'dronepath:pick',
   getSession: 'dronepath:session',
+  loadReplayBuildings: 'dronepath:replay:buildings',
+  cancelReplayBuildings: 'dronepath:replay:buildings:cancel',
   getLanguage: 'dronepath:language',
   saveLanguage: 'dronepath:language:save',
   getSettings: 'dronepath:settings',
@@ -79,6 +82,10 @@ export interface UiSession {
 export interface PickRequest {
   settings: AppearanceSettings;
 }
+
+export type ReplayBuildingData = FeatureCollection<Polygon | MultiPolygon>;
+export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData }
+  | { ok: false; reason: 'area' | 'unavailable' };
 
 export interface TrackSaveRequest {
   outPath: string;
@@ -233,6 +240,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.getSession]: {
     args: [];
     result: UiSession | null;
+  };
+  [IPC_INVOKE_CHANNELS.loadReplayBuildings]: {
+    args: [id: string, bounds: Bbox];
+    result: ReplayBuildingsResult;
+  };
+  [IPC_INVOKE_CHANNELS.cancelReplayBuildings]: {
+    args: [id: string];
+    result: void;
   };
   [IPC_INVOKE_CHANNELS.getLanguage]: {
     args: [];

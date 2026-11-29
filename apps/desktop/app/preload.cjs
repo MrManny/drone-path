@@ -12,6 +12,8 @@ function subscribe(channel, adapt) {
 contextBridge.exposeInMainWorld('dronepath', {
   pickRecording: (...args) => ipcRenderer.invoke('dronepath:pick', ...args),
   getSession: (...args) => ipcRenderer.invoke('dronepath:session', ...args),
+  loadReplayBuildings: (...args) => ipcRenderer.invoke('dronepath:replay:buildings', ...args),
+  cancelReplayBuildings: (...args) => ipcRenderer.invoke('dronepath:replay:buildings:cancel', ...args),
   getLanguage: (...args) => ipcRenderer.invoke('dronepath:language', ...args),
   saveLanguage: (...args) => ipcRenderer.invoke('dronepath:language:save', ...args),
   getSettings: (...args) => ipcRenderer.invoke('dronepath:settings', ...args),

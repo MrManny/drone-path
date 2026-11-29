@@ -8,6 +8,8 @@ import { dialog, ipcMain, shell } from 'electron';
 
 import { isAllowedAppUrl } from '../dist/shared/appurls.js';
 import { resolveSavePath } from '../dist/outputguard.js';
+import { replayBuildingCacheDir } from '../dist/apppaths.js';
+import { createBuildingLookup } from '../dist/overpassbuildings.js';
 import { classifyError } from '../dist/shared/errors.js';
 import { ARCHIVE_EXPORT_FORMATS, IPC_INVOKE_CHANNELS } from '../dist/shared/ipc.js';
 import { TRACK_FORMAT_VALUES } from 'drone-path-core/track-format';
@@ -325,6 +327,9 @@ function registerArchiveHandlers(controller, devUrl, log) {
  */
 export function registerIpcHandlers(controller, { devUrl, log }) {
   registerSessionHandlers(controller, devUrl);
+  const buildings = createBuildingLookup(replayBuildingCacheDir());
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.loadReplayBuildings, buildings.load);
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.cancelReplayBuildings, buildings.cancel);
   registerSettingsHandlers(controller, devUrl);
   registerLanguageHandlers(controller, devUrl);
   registerExportHandlers(controller, devUrl);

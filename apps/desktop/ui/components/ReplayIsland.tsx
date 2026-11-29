@@ -3,18 +3,20 @@
 import { useEffect, useRef } from 'react';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
+import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import { useTranslation } from '../lib/i18n.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 interface ReplayIslandProps {
   data: SceneData;
   altitude: readonly number[];
+  showBuildingCredit: boolean;
   onFrame: (sink: ((frame: number) => void) | null) => void;
-  onReady: (controls: ReplayCameraControls) => void;
+  onReady: (controls: ReplayCameraControls, buildings: ReplayBuildingControls) => void;
   onFailure: () => void;
 }
 
-export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: ReplayIslandProps) {
+export function ReplayIsland({ data, altitude, showBuildingCredit, onFrame, onReady, onFailure }: ReplayIslandProps) {
   const t = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -33,7 +35,7 @@ export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: Re
         host,
         data,
         altitude,
-        onReady: (controls) => { if (!disposed) onReady(controls); },
+        onReady: (controls, buildings) => { if (!disposed) onReady(controls, buildings); },
         onError: fail,
       });
       dispose = scene.dispose;
@@ -54,6 +56,10 @@ export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: Re
         <a href="https://cloudless.eox.at/documentation/license" target="_blank" rel="noreferrer">
           {t('replay.imageryCredit')}
         </a>
+        {showBuildingCredit ? <>
+          {' · '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t('replay.buildingsCredit')}</a>
+        </> : null}
       </div>
     </div>
   );
