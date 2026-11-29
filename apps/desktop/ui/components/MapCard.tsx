@@ -20,6 +20,7 @@ type MapCardProps =
       layout: StageLayout;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
+      onReplayCamera?: (camera: ReplayCameraControls | null) => void;
       replayAltitude?: readonly number[];
     }
   | { data: null; layout: StageLayout };
@@ -41,6 +42,7 @@ export function MapCard(props: MapCardProps) {
   const data = withScene?.data;
   const altitude = withScene?.replayAltitude ?? LEVEL_FLIGHT;
   const onReplayFrame = withScene?.onReplayFrame;
+  const onReplayCamera = withScene?.onReplayCamera;
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
   const activeSource = useMemo(
     () => replay === 'requested' && data && onReplayFrame
@@ -55,6 +57,12 @@ export function MapCard(props: MapCardProps) {
   const readyCamera = readyReplay?.source === activeSource ? readyReplay.camera : null;
   const replayReady = readyCamera !== null;
   const currentSource = useRef<typeof activeSource>(null);
+
+  useLayoutEffect(() => {
+    if (!readyCamera || !onReplayCamera) return;
+    onReplayCamera(readyCamera);
+    return () => onReplayCamera(null);
+  }, [onReplayCamera, readyCamera]);
 
   useLayoutEffect(() => {
     currentSource.current = activeSource;

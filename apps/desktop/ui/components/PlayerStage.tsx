@@ -8,6 +8,7 @@ import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
+import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 
@@ -18,6 +19,7 @@ interface PlayerStageProps {
   videoRef: RefObject<HTMLVideoElement | null>;
   onScene: (scene: Scene) => void;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
+  onReplayCamera?: (camera: ReplayCameraControls | null) => void;
   replayAltitude?: number[];
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
@@ -31,6 +33,7 @@ export function PlayerStage({
   videoRef,
   onScene,
   onReplayFrame,
+  onReplayCamera,
   replayAltitude,
   onPlayState,
   notice,
@@ -60,6 +63,7 @@ export function PlayerStage({
         data={sceneData}
         onScene={onScene}
         onReplayFrame={onReplayFrame}
+        onReplayCamera={onReplayCamera}
         replayAltitude={replayAltitude}
         layout={layout}
         zoomControls={zoomControls}

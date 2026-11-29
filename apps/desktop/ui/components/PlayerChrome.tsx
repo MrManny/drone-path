@@ -1,7 +1,7 @@
 'use client';
 
 import type { Dispatch, SetStateAction } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { FrameRange } from 'drone-path-core/frame-range';
 import type { RenderConfig } from 'drone-path-engine/config';
@@ -14,6 +14,7 @@ import type { LoopState } from '../lib/loop.js';
 import { frameRangeOf, resolveLoop } from '../lib/loop.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { PickState } from '../lib/pickstate.js';
+import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import { trackScope } from '../lib/tracksave.js';
 import { OpenNotice } from './OpenNotice.js';
@@ -117,6 +118,15 @@ export function PlayerChrome({
     zoomNotice !== null && zoomNotice.level === sceneData.zoom
       ? zoomNotice.direction > 0 ? t('zoomStepper.alreadyAtMaximum') : t('zoomStepper.alreadyAtMinimum')
       : '';
+  const replayCameraRef = useRef<ReplayCameraControls | null>(null);
+  const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {
+    replayCameraRef.current = camera;
+  }, []);
+  function stepReviewZoom(delta: 1 | -1) {
+    const camera = replayCameraRef.current;
+    if (camera) camera.adjust('zoom', delta);
+    else stepZoom(delta);
+  }
 
   const maxFrame = Math.max(0, video.frames - 1);
   const opening = openState.kind === 'preparing';
@@ -156,7 +166,7 @@ export function PlayerChrome({
         setLoopPoint,
         clearLoop,
         swap,
-        zoomStep: stepZoom,
+        zoomStep: stepReviewZoom,
       }}
       hotkeyTiming={{ fps: video.fps, frames: video.frames }}
       stage={
@@ -167,6 +177,7 @@ export function PlayerChrome({
           videoRef={videoRef}
           onScene={handleScene}
           onReplayFrame={handleReplayFrame}
+          onReplayCamera={handleReplayCamera}
           replayAltitude={session.replayAltitude}
           onPlayState={setPlaying}
           notice={openNotice}
