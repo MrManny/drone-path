@@ -7,10 +7,12 @@ import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
+import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayCameraBar } from './ReplayCameraBar.js';
+import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
 
 type MapCardProps =
@@ -53,8 +55,12 @@ export function MapCard(props: MapCardProps) {
   const [readyReplay, setReadyReplay] = useState<{
     source: NonNullable<typeof activeSource>;
     camera: ReplayCameraControls;
+    buildings: ReplayBuildingControls;
   } | null>(null);
   const readyCamera = readyReplay?.source === activeSource ? readyReplay.camera : null;
+  const readyBuildings = readyReplay?.source === activeSource ? readyReplay.buildings : null;
+  const [creditedBuildings, setCreditedBuildings] = useState<ReplayBuildingControls | null>(null);
+  const showBuildingCredit = readyBuildings !== null && creditedBuildings === readyBuildings;
   const replayReady = readyCamera !== null;
   const currentSource = useRef<typeof activeSource>(null);
 
@@ -71,8 +77,8 @@ export function MapCard(props: MapCardProps) {
     };
   }, [activeSource]);
 
-  const onReplayReady = useCallback((camera: ReplayCameraControls) => {
-    if (activeSource && currentSource.current === activeSource) setReadyReplay({ source: activeSource, camera });
+  const onReplayReady = useCallback((camera: ReplayCameraControls, buildings: ReplayBuildingControls) => {
+    if (activeSource && currentSource.current === activeSource) setReadyReplay({ source: activeSource, camera, buildings });
   }, [activeSource]);
   const onReplayFailure = useCallback(() => {
     if (activeSource && currentSource.current === activeSource) setReplay('failed');
@@ -119,6 +125,7 @@ export function MapCard(props: MapCardProps) {
               <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
                 <ReplayIsland
                   {...activeSource}
+                  showBuildingCredit={showBuildingCredit}
                   onReady={onReplayReady}
                   onFailure={onReplayFailure}
                 />
@@ -135,6 +142,7 @@ export function MapCard(props: MapCardProps) {
                 {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
                 {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
                 {readyCamera ? <ReplayCameraBar camera={readyCamera} /> : null}
+                {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
                 {replayReady ? <span>{t('replay.estimate')}</span> : null}
               </div>
             ) : null}

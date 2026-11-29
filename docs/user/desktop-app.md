@@ -54,6 +54,10 @@ Review labels the 3D altitude as estimated. It places the first usable position 
 
 3D needs an internet connection and WebGL. Terrain comes from [Mapterhorn](https://mapterhorn.com/attribution/) and satellite imagery from [EOxCloudless 2016, CC BY 4.0](https://cloudless.eox.at/documentation/license). Coverage is global within about 85° north and south, with detail varying by location. The satellite mosaic has about 10 m resolution, so close-up views of short flights can look soft. Review keeps the 2D map available if 3D fails to load.
 
+**Buildings** is off by default. Turning it on sends the approximate flight area, with up to 500 m of padding, to [Private.coffee’s Overpass API](https://overpass.private.coffee/#privacy-policy) to look up OpenStreetMap footprints. Review reuses up to eight successful lookups from its local cache for 24 hours. Wide flight areas and provider failures show a message and leave the replay usable. Choose **Buildings** again to retry an unavailable lookup.
+
+Building heights use the OpenStreetMap height when available, an estimate of 3 m per floor when only the floor count is known, or a 6 m default. Review uses the mapped façade color when available and a neutral color otherwise.
+
 ## Marking a passage
 
 The timeline header holds the in/out-point controls — one button group with **Set in point (I)**, **Set out point (O)** and **Clear in and out points (Esc)** — and a readout of the marked passage (`in 0:12 · out 0:34`). Below it the timeline shows the recording as a filmstrip with the In–Out segment over it.
