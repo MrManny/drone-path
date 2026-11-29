@@ -26,6 +26,7 @@ export interface Playback {
   stepBy: (deltaFrames: number) => void;
   togglePlay: () => void;
   handleScene: (scene: Scene) => void;
+  handleReplayFrame: (sink: ((frame: number) => void) | null) => void;
   videoRef: RefObject<HTMLVideoElement | null>;
   scrubRef: RefObject<HTMLInputElement | null>;
   timeRef: RefObject<HTMLSpanElement | null>;
@@ -47,6 +48,7 @@ export function usePlayback(
   const timeRef = useRef<HTMLSpanElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
+  const replayFrameRef = useRef<((frame: number) => void) | null>(null);
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [ready, setReady] = useState(false);
@@ -61,6 +63,11 @@ export function usePlayback(
     setReady(true);
   }, []);
 
+  const handleReplayFrame = useCallback((sink: ((frame: number) => void) | null) => {
+    replayFrameRef.current = sink;
+    sink?.(latestIndexRef.current);
+  }, []);
+
   useEffect(() => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
@@ -69,6 +76,7 @@ export function usePlayback(
       meta: video,
       applyFrame: (i) => {
         void sceneRef.current?.setFrame(i);
+        replayFrameRef.current?.(i);
       },
       onIndex: (i) => {
         latestIndexRef.current = i;
@@ -169,6 +177,7 @@ export function usePlayback(
     stepBy,
     togglePlay,
     handleScene,
+    handleReplayFrame,
     videoRef,
     scrubRef,
     timeRef,

@@ -22,6 +22,7 @@ export type { OpenArchiveClipRequest, PageVideo, PickRequest, PickResult, TrackS
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import { timeAt } from 'drone-path-core/frametime';
 import { isRecordingName } from 'drone-path-engine/recordings';
+import { replayAltitude } from './replayaltitude.js';
 import { buildSceneData } from 'drone-path-engine/render-page';
 import {
   prepareSession,
@@ -149,6 +150,7 @@ export const prepareUiSession: PrepareUiSessionFn = async (
   return {
     session: {
       scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
+      replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
       video: {
         src: mediaUrlFor(videoPath),
         fps: prep.probe.fps.value,

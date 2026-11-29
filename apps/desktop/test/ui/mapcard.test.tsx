@@ -26,6 +26,20 @@ vi.mock('../../ui/components/MapIsland.js', async () => {
   return slotMapIslandMock(() => slots.scene);
 });
 
+const replayIsland = vi.hoisted(() => vi.fn());
+
+vi.mock('../../ui/components/ReplayIsland.js', () => ({
+  ReplayIsland: ({ onReady, onFailure }: { onReady: () => void; onFailure: () => void }) => {
+    replayIsland({ onReady, onFailure });
+    return (
+      <>
+        <button type="button" onClick={onReady}>Ready replay</button>
+        <button type="button" onClick={onFailure}>Fail replay</button>
+      </>
+    );
+  },
+}));
+
 const DATA = {} as SceneData;
 
 beforeEach(() => {
@@ -74,6 +88,74 @@ describe('MapCard', () => {
     expect(card.className).toContain('map-card-overlay');
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(vi.mocked(fakeScene.setFrame)).not.toHaveBeenCalled();
+  });
+});
+
+describe('MapCard replay', () => {
+  function renderReplay() {
+    return render(
+      <MapCard data={DATA} onScene={() => {}} layout="split" onReplayFrame={() => {}} />,
+    );
+  }
+
+  it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
+    renderReplay();
+    const island = screen.getByTestId('map-island');
+    expect(screen.queryByText('Ready replay')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    expect(screen.getByText('Loading 3D map…')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    expect(screen.getByTestId('map-island')).toBe(island);
+    expect(screen.queryByText('Ready replay')).toBeNull();
+    await act(async () => {});
+  });
+
+  it('shows 2D until the replacement scene is ready and ignores obsolete callbacks', async () => {
+    const onReplayFrame = vi.fn();
+    const onScene = vi.fn();
+    const card = (data: SceneData) => (
+      <MapCard data={data} onScene={onScene} layout="split" onReplayFrame={onReplayFrame} />
+    );
+    const { rerender } = render(card(DATA));
+    const island = screen.getByTestId('map-island');
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    const first = replayIsland.mock.lastCall![0];
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(replayIsland.mock.lastCall![0].onReady).toBe(first.onReady);
+    expect(replayIsland.mock.lastCall![0].onFailure).toBe(first.onFailure);
+    expect(island.parentElement?.style.visibility).toBe('hidden');
+
+    rerender(card({ ...DATA, trailColor: '#ffffff' }));
+    const replacement = replayIsland.mock.lastCall![0];
+    expect(replacement.onReady).not.toBe(first.onReady);
+    expect(island.parentElement?.style.visibility).toBe('');
+    expect(screen.getByText('Loading 3D map…')).toBeTruthy();
+    expect(screen.queryByText('Estimated altitude · 0 m at first fix')).toBeNull();
+
+    act(() => {
+      first.onReady();
+      first.onFailure();
+    });
+    expect(screen.getByText('Loading 3D map…')).toBeTruthy();
+    expect(island.parentElement?.style.visibility).toBe('');
+
+    fireEvent.click(screen.getByText('Ready replay'));
+    act(() => first.onReady());
+    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    expect(island.parentElement?.style.visibility).toBe('hidden');
+    await act(async () => {});
+  });
+
+  it('returns to 2D with a status when the replay fails', async () => {
+    renderReplay();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Fail replay'));
+    expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('Fail replay')).toBeNull();
+    await act(async () => {});
   });
 });
 

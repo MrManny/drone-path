@@ -36,8 +36,10 @@ describe('resolveAppAsset (export files)', () => {
   it('serves an HTML mime for pages and JS for chunks', () => {
     const html = resolveAppAsset('/index.html', routes());
     const js = resolveAppAsset('/_next/static/x.js', routes());
+    const worker = resolveAppAsset('/_next/static/replay.mjs', routes());
     expect(html.kind === 'export' && html.mime).toContain('text/html');
     expect(js.kind === 'export' && js.mime).toContain('text/javascript');
+    expect(worker.kind === 'export' && worker.mime).toContain('text/javascript');
   });
 
   it.for([

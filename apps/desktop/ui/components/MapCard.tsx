@@ -1,13 +1,14 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
+import { ReplayIsland } from './ReplayIsland.js';
 import { MapStrip } from './MapStrip.js';
 
 type MapCardProps =
@@ -16,6 +17,8 @@ type MapCardProps =
       onScene: (scene: Scene) => void;
       layout: StageLayout;
       zoomControls?: ZoomControls;
+      onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
+      replayAltitude?: readonly number[];
     }
   | { data: null; layout: StageLayout };
 
@@ -24,6 +27,8 @@ interface SceneDelivery {
   seq: number;
 }
 
+const LEVEL_FLIGHT: readonly number[] = [];
+
 export function MapCard(props: MapCardProps) {
   const t = useTranslation();
   const { layout } = props;
@@ -31,6 +36,33 @@ export function MapCard(props: MapCardProps) {
   const [delivery, setDelivery] = useState<SceneDelivery | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const seq = useRef(0);
+  const data = withScene?.data;
+  const altitude = withScene?.replayAltitude ?? LEVEL_FLIGHT;
+  const onReplayFrame = withScene?.onReplayFrame;
+  const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
+  const activeSource = useMemo(
+    () => replay === 'requested' && data && onReplayFrame
+      ? { data, altitude, onFrame: onReplayFrame }
+      : null,
+    [replay, data, altitude, onReplayFrame],
+  );
+  const [readySource, setReadySource] = useState<typeof activeSource>(null);
+  const replayReady = activeSource !== null && readySource === activeSource;
+  const currentSource = useRef<typeof activeSource>(null);
+
+  useLayoutEffect(() => {
+    currentSource.current = activeSource;
+    return () => {
+      currentSource.current = null;
+    };
+  }, [activeSource]);
+
+  const onReplayReady = useCallback(() => {
+    if (activeSource && currentSource.current === activeSource) setReadySource(activeSource);
+  }, [activeSource]);
+  const onReplayFailure = useCallback(() => {
+    if (activeSource && currentSource.current === activeSource) setReplay('failed');
+  }, [activeSource]);
   // The scene writes the chip readouts into the strip's readout host. It stays
   // mounted for the whole scene lifetime so the element the scene holds never
   // goes stale when the HUD toggles.
@@ -66,16 +98,40 @@ export function MapCard(props: MapCardProps) {
       ) : (
         <>
           <div className="map-card-map">
-            <MapIsland data={withScene.data} onScene={handleScene} hudHostRef={stripRef} />
+            <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
+              <MapIsland data={withScene.data} onScene={handleScene} hudHostRef={stripRef} />
+            </div>
+            {activeSource ? (
+              <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
+                <ReplayIsland
+                  {...activeSource}
+                  onReady={onReplayReady}
+                  onFailure={onReplayFailure}
+                />
+              </div>
+            ) : null}
+            {withScene.onReplayFrame ? (
+              <div className="replay-toolbar">
+                <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+                  <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+                  <button type="button" aria-pressed={activeSource !== null} onClick={() => {
+                    if (!activeSource) setReplay('requested');
+                  }}>3D</button>
+                </div>
+                {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
+                {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+                {replayReady ? <span>{t('replay.estimate')}</span> : null}
+              </div>
+            ) : null}
           </div>
           <MapStrip
             hudHostRef={stripRef}
             layout={layout}
-            zoomControls={withScene.zoomControls}
+            zoomControls={replayReady ? undefined : withScene.zoomControls}
             visibleZoom={withScene.data.zoom}
           />
-          {mapReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
-          <div className="map-overlay-tag">{t('mapCard.map')}</div>
+          {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
+          {withScene.onReplayFrame ? null : <div className="map-overlay-tag">{t('mapCard.map')}</div>}
         </>
       )}
     </div>

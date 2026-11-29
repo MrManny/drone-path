@@ -92,6 +92,16 @@ describe('computeTelemetry', () => {
     expect(tel.frames[1].fix?.lon).toBeCloseTo(14.25, 6);
   });
 
+  it.for([
+    { start: 179.8, end: -179.8, expected: [179.8, 179.9, 180, -179.9, -179.8] },
+    { start: -179.8, end: 179.8, expected: [-179.8, -179.9, -180, 179.9, 179.8] },
+  ])('interpolates locally across the antimeridian from $start to $end', ({ start, end, expected }) => {
+    const tel = build([sample(0, -16.8, start), sample(1, -16.8, end)], 5, 4);
+    expected.forEach((lon, index) => {
+      expect(tel.frames[index].fix?.lon).toBeCloseTo(lon, 8);
+    });
+  });
+
   it('holds the earlier fix across long gaps instead of interpolating', () => {
     const tel = build(
       [sample(0, 46.6, 14.2), sample(10, 46.7, 14.3)],

@@ -60,6 +60,6 @@ function exportFile(pathname: string, exportRoot: string): AppAsset {
   return {
     kind: 'export',
     filePath,
-    mime: mimeFor(filePath),
+    mime: mimeFor(filePath.replace(/\.mjs$/i, '.js')),
   };
 }

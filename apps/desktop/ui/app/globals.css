@@ -2853,3 +2853,84 @@ input[type='radio']:disabled {
     max-height: none;
   }
 }
+
+.replay-map {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.replay-map > .scene-host {
+  position: absolute;
+}
+
+.replay-attribution {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  max-width: 100%;
+  padding: 2px 5px;
+  background: var(--bar);
+  color: var(--text);
+  font-size: 11px;
+  text-align: right;
+}
+
+.replay-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.replay-toolbar {
+  position: absolute;
+  z-index: 500;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.replay-toolbar span,
+.replay-dimensions {
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--bar);
+}
+
+.replay-toolbar span {
+  padding-inline: 6px;
+}
+
+.replay-dimensions {
+  display: flex;
+  gap: 2px;
+  pointer-events: auto;
+}
+
+.replay-dimensions button {
+  min-width: 32px;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.replay-dimensions button[aria-pressed='true'],
+.replay-dimensions button[aria-pressed='true']:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.replay-dimensions button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}

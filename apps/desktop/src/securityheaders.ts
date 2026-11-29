@@ -53,6 +53,9 @@ export interface RendererCspOptions {
   scriptHashes?: readonly string[];
 }
 
+const REPLAY_DEM_ORIGIN = 'https://tiles.mapterhorn.com';
+const REPLAY_IMAGERY_ORIGIN = 'https://tiles.maps.eox.at';
+
 const APP_URL = new URL(APP_ORIGIN);
 
 function isAppOrigin(parsed: URL): boolean {
@@ -87,10 +90,10 @@ export function buildRendererCsp(options: RendererCspOptions = {}): string {
       // Next.js dev mode uses eval/inline HMR chunks; production uses static script hashes.
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' ${APP_ORIGIN} data: blob:`,
+      `img-src 'self' ${APP_ORIGIN} data: blob: ${REPLAY_IMAGERY_ORIGIN}`,
       `media-src 'self' ${APP_ORIGIN}`,
       "font-src 'self' data:",
-      `connect-src 'self' ${wsOrigin} ${APP_ORIGIN}`,
+      `connect-src 'self' ${wsOrigin} ${APP_ORIGIN} ${REPLAY_DEM_ORIGIN}`,
       "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
@@ -104,10 +107,10 @@ export function buildRendererCsp(options: RendererCspOptions = {}): string {
     "default-src 'self'",
     `script-src ${scriptSources.join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${REPLAY_IMAGERY_ORIGIN}`,
     "media-src 'self'",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    `connect-src 'self' ${REPLAY_DEM_ORIGIN}`,
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",

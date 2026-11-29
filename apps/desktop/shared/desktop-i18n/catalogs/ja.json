@@ -1,4 +1,10 @@
 {
+  "replay.dimension": "地図表示",
+  "replay.mapLabel": "3D フライト再生",
+  "replay.loading": "3D 地図を読み込み中…",
+  "replay.failed": "3D 地図を利用できないため、2D 地図を表示しています。",
+  "replay.estimate": "推定高度 · 最初の測位地点を 0 m として表示",
+  "replay.imageryCredit": "EOX IT Services GmbH の EOxCloudless（2016 年と 2017 年の Copernicus Sentinel データを加工）",
   "aboutDialog.about": "このアプリについて",
   "abouttext.license": "MIT ライセンス",
   "abouttext.version": "バージョン {version}",

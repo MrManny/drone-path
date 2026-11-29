@@ -78,6 +78,7 @@ export function PlayerChrome({
     stepBy,
     togglePlay,
     handleScene,
+    handleReplayFrame,
     videoRef,
     scrubRef,
     timeRef,
@@ -165,6 +166,8 @@ export function PlayerChrome({
           layout={layout}
           videoRef={videoRef}
           onScene={handleScene}
+          onReplayFrame={handleReplayFrame}
+          replayAltitude={session.replayAltitude}
           onPlayState={setPlaying}
           notice={openNotice}
           zoomControls={{ zoom, style, onStep: stepZoom, notice: zoomNoticeText }}
