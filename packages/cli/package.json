@@ -42,7 +42,7 @@
   "bugs": {
     "url": "https://github.com/MrManny/drone-path/issues"
   },
-  "homepage": "https://www.dronepath.dev",
+  "homepage": "https://dronepath.dev",
   "files": [
     "bin/drone-path.mjs",
     "dist/**/*.js",
