@@ -21,8 +21,9 @@ it('joins multipolygon ways, preserves holes and roof tags, and avoids duplicate
     'roof:height': '2', 'roof:direction': 'N', 'roof:orientation': 'across',
   };
   const result = decodeBuildings({ elements: [
-    { type: 'way', id: 1, geometry: points(square) },
-    { type: 'way', id: 4, geometry: points(square), tags: { 'building:part': 'yes' } },
+    { type: 'way', id: 1, geometry: points(square), tags: { 'building:part': 'no' } },
+    { type: 'way', id: 3, geometry: points(hole), tags: { building: 'yes', height: '18', 'building:colour': 'blue' } },
+    { type: 'way', id: 4, geometry: points(square.map(([x, y]) => [x + 3, y])), tags: { 'building:part': 'yes' } },
     { type: 'way', id: 5, geometry: points(square.slice(0, 3)) },
     { type: 'relation', id: 9, tags: tagged, members: [
       { type: 'way', ref: 1, role: 'outer', geometry: points(square.slice(0, 3)) },
@@ -31,11 +32,28 @@ it('joins multipolygon ways, preserves holes and roof tags, and avoids duplicate
       { type: 'way', ref: 4, role: 'inner' },
     ] },
   ] });
-  expect(result.features.map(({ id }) => id)).toEqual(['relation/9', 'way/4']);
+  expect(result.features.map(({ id }) => id)).toEqual(['relation/9', 'way/3', 'way/4']);
   expect(result.features[0]).toMatchObject({
     properties: { ...tagged, height: 9, base: 0 },
     geometry: { type: 'Polygon', coordinates: [square, hole] },
   });
+  expect(result.features[1].properties).toMatchObject({ height: 18, 'building:colour': 'blue' });
+});
+
+it('keeps the parent’s uncovered footprint and a shorter wing’s own height and color', () => {
+  const wing = [[1, 0], [2, 0], [2, 2], [1, 2], [1, 0]];
+  const result = decodeBuildings({ elements: [
+    { type: 'way', id: 1, geometry: points(square), tags: { building: 'yes', height: '30' } },
+    { type: 'way', id: 2, geometry: points(wing), tags: { 'building:part': 'yes', height: '6', 'building:colour': 'red' } },
+  ] });
+  expect(result.features).toMatchObject([
+    { id: 'way/1', properties: { height: 30 }, geometry: {
+      type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 2], [0, 2], [0, 0]]],
+    } },
+    { id: 'way/2', properties: { height: 6, 'building:colour': 'red' }, geometry: {
+      type: 'Polygon', coordinates: [wing],
+    } },
+  ]);
 });
 
 it('rejects incomplete and truncated provider results', () => {

@@ -1,8 +1,12 @@
-import { mkdir, open, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const BUILDING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 8;
+const ORPHAN_AGE_MS = 60_000;
+const TEMP_FILE = /^pending(?:-[a-f0-9-]{36})?\.tmp$/;
+const CACHE_FILE = /^[a-f0-9]{64}\.json$/;
 export const MAX_BUILDING_BYTES = 4 * 1024 * 1024;
 
 export function buildingCache(directory: string, now = Date.now) {
@@ -26,32 +30,29 @@ export function buildingCache(directory: string, now = Date.now) {
       if (writing || Buffer.byteLength(data) > MAX_BUILDING_BYTES) return;
       writing = true;
       const file = entry(key);
-      const pending = path.join(directory, 'pending.tmp');
-      let ownsPending = false;
+      const pending = path.join(directory, `pending-${randomUUID()}.tmp`);
       try {
         await mkdir(directory, { recursive: true });
-        const oldPending = await stat(pending).catch(() => null);
-        if (oldPending && now() - oldPending.mtimeMs >= BUILDING_CACHE_TTL_MS) await unlink(pending);
-        const handle = await open(pending, 'wx', 0o600);
-        ownsPending = true;
-        try {
-          await handle.writeFile(data);
-        } finally {
-          await handle.close();
-        }
         const names = await readdir(directory);
-        const entries = await Promise.all(names.filter((name) => /^[a-f0-9]{64}\.json$/.test(name)).map(async (name) => {
+        const entries = await Promise.all(names.filter((name) => CACHE_FILE.test(name) || TEMP_FILE.test(name)).map(async (name) => {
           const filename = path.join(directory, name);
-          const info = await stat(filename);
+          const info = await stat(filename).catch(() => null);
+          if (!info?.isFile()) return null;
+          if (TEMP_FILE.test(name)) {
+            if (now() - info.mtimeMs >= ORPHAN_AGE_MS) await unlink(filename).catch(() => {});
+            return null;
+          }
           return { filename, updated: info.mtimeMs, size: info.size };
         }));
-        const previous = entries.filter(({ filename }) => filename !== file).sort((a, b) => b.updated - a.updated);
+        const previous = entries.filter((candidate) => candidate !== null).filter(({ filename }) => filename !== file)
+          .sort((a, b) => b.updated - a.updated);
         await Promise.all(previous.filter(({ updated, size }, index) =>
           size > MAX_BUILDING_BYTES || now() - updated >= BUILDING_CACHE_TTL_MS || index >= MAX_ENTRIES - 1,
-        ).map(({ filename }) => unlink(filename)));
+        ).map(({ filename }) => unlink(filename).catch(() => {})));
+        await writeFile(pending, data, { mode: 0o600, flag: 'wx' });
         await rename(pending, file);
       } catch {
-        if (ownsPending) await unlink(pending).catch(() => {});
+        await unlink(pending).catch(() => {});
       } finally {
         writing = false;
       }

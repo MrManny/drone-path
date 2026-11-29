@@ -1,5 +1,7 @@
-import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import { z } from 'zod';
+import { resolveBuildingParts } from './buildingparts.js';
+import type { BuildingFootprint } from './buildingparts.js';
 
 export const MAX_BUILDING_ELEMENTS = 5_000;
 export const DEFAULT_BUILDING_HEIGHT = 6;
@@ -111,13 +113,21 @@ function relationPolygons(element: OsmElement): Ring[][] {
   return polygons;
 }
 
-function buildingFeature(element: OsmElement, polygons: Ring[][]): Feature<Shape> {
+function buildingPartTag(tags: Tags | undefined): string | undefined {
+  const value = tags?.['building:part'];
+  return value && value !== 'no' ? value : undefined;
+}
+
+function buildingFeature(element: OsmElement, polygons: Ring[][]): BuildingFootprint {
   const tags = element.tags ?? {};
   // Keep local rings continuous when the polygon itself straddles the dateline.
+  const [[[anchor]]] = polygons;
   const coordinates = polygons.map((polygon) => polygon.map((ring) =>
-    ring.map(([lon, lat]) => [localLongitude(lon, polygon[0][0][0]), lat]),
+    ring.map(([lon, lat]) => [localLongitude(lon, anchor[0]), lat]),
   ));
-  const properties: Record<string, string | number> = { ...buildingHeights(tags) };
+  const properties: BuildingFootprint['properties'] = buildingHeights(tags);
+  const part = buildingPartTag(tags);
+  if (part) properties['building:part'] = part;
   for (const [key, value] of Object.entries(tags)) {
     if (key === 'building:colour' || key === 'building:levels' || key.startsWith('roof:')) properties[key] = value;
   }
@@ -132,7 +142,7 @@ function buildingFeature(element: OsmElement, polygons: Ring[][]): Feature<Shape
 export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
   const { elements, remark } = OSM_RESPONSE.parse(raw);
   if (remark) throw new Error('overpass did not complete the building lookup');
-  const features: Feature<Shape>[] = [];
+  const features: BuildingFootprint[] = [];
   const relationOutlines = new Set<number>();
   for (const element of elements) {
     if (element.type !== 'relation') continue;
@@ -140,14 +150,14 @@ export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
     if (!polygons.length) continue;
     features.push(buildingFeature(element, polygons));
     for (const member of element.members ?? []) {
-      if (member.type === 'way') relationOutlines.add(member.ref);
+      if (member.type === 'way' && (member.role === 'outer' || member.role === '')) relationOutlines.add(member.ref);
     }
   }
   for (const element of elements) {
     if (element.type !== 'way' || !element.geometry ||
-      (relationOutlines.has(element.id) && !element.tags?.['building:part'])) continue;
+      (relationOutlines.has(element.id) && !buildingPartTag(element.tags))) continue;
     const ring = positions(element.geometry);
     if (closed(ring)) features.push(buildingFeature(element, [[ring]]));
   }
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features: resolveBuildingParts(features) };
 }
