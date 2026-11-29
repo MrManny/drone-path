@@ -33,13 +33,19 @@ export function replayCamera(
   let overviewZoom = FOLLOW_ZOOM;
   let gesture = false;
 
+  function overviewFit(bearing: number) {
+    const fit = map.cameraForBounds(bounds, { ...OVERVIEW_FIT, bearing });
+    if (!fit || fit.zoom === undefined) return;
+    // The planar fit needs room for the pitched foreground and elevated trail.
+    return { ...fit, zoom: fit.zoom - 0.65 };
+  }
+
   function aim(framing: boolean) {
     const settings = angles[mode];
     if (mode === 'overview') {
-      const fit = map.cameraForBounds(bounds, { ...OVERVIEW_FIT, bearing: settings.bearing });
-      if (!fit || fit.zoom === undefined) return;
-      // The planar fit needs room for the pitched foreground and elevated trail.
-      overviewZoom = fit.zoom - 0.65;
+      const fit = overviewFit(settings.bearing);
+      if (!fit) return;
+      overviewZoom = fit.zoom;
       map.jumpTo({ ...fit, ...settings, zoom: overviewZoom + settings.zoom });
       return;
     }
@@ -67,8 +73,10 @@ export function replayCamera(
   map.on('moveend', () => {
     if (!gesture) return;
     gesture = false;
+    const bearing = map.getBearing();
+    if (mode === 'overview') overviewZoom = overviewFit(bearing)?.zoom ?? overviewZoom;
     angles[mode] = {
-      bearing: map.getBearing(),
+      bearing,
       pitch: map.getPitch(),
       zoom: map.getZoom() - (mode === 'overview' ? overviewZoom : FOLLOW_ZOOM),
     };

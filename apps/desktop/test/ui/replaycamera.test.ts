@@ -3,13 +3,15 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { replayCamera } from '../../ui/lib/replaycamera.js';
 
-function setup() {
+function setup(fitZoom: (bearing: number) => number = () => 13) {
   const listeners = new Map<string, (event?: { originalEvent: Event }) => void>();
   const map = {
     on: (name: string, listener: (event?: { originalEvent: Event }) => void) => {
       listeners.set(name, listener);
     },
-    cameraForBounds: vi.fn(() => ({ center: [180, 25], zoom: 13 })),
+    cameraForBounds: vi.fn((_bounds: unknown, { bearing }: { bearing: number }) =>
+      ({ center: [180, 25], zoom: fitZoom(bearing) }),
+    ),
     jumpTo: vi.fn(),
     resize: vi.fn(),
     setCenterClampedToGround: vi.fn(),
@@ -47,6 +49,22 @@ describe('3D Review camera', () => {
     expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [180, 25], zoom: 11.85, bearing: 15, pitch: 52 });
     camera.controls.reset();
     expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [180, 25], zoom: 11.35, bearing: 0, pitch: 52 });
+  });
+
+  it('preserves the orbit zoom through tilt, zoom, and a mode round-trip when the fit changes with bearing', () => {
+    const { camera, map, listeners } = setup((bearing) => bearing === 0 ? 13 : 11);
+    camera.resize();
+    listeners.get('movestart')!({ originalEvent: new Event('mousemove') });
+    listeners.get('moveend')!();
+
+    camera.controls.adjust('pitch', 1);
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [180, 25], bearing: 22, pitch: 48, zoom: 14 });
+    camera.controls.adjust('zoom', 1);
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [180, 25], bearing: 22, pitch: 48, zoom: 14.5 });
+
+    camera.controls.select('follow');
+    camera.controls.select('overview');
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [180, 25], bearing: 22, pitch: 48, zoom: 14.5 });
   });
 
   it('follows the elevated fix across the antimeridian and retains framing while seeking across gaps', () => {
