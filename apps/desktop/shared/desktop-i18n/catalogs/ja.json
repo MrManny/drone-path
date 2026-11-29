@@ -1,4 +1,13 @@
 {
+  "replay.cameraMode": "カメラモード",
+  "replay.adjustCamera": "カメラを調整",
+  "replay.orbitLeft": "左に回転",
+  "replay.orbitRight": "右に回転",
+  "replay.tiltDown": "下に傾ける",
+  "replay.tiltUp": "上に傾ける",
+  "replay.zoomOut": "縮小",
+  "replay.zoomIn": "拡大",
+  "replay.resetCamera": "カメラをリセット",
   "replay.dimension": "地図表示",
   "replay.mapLabel": "3D フライト再生",
   "replay.loading": "3D 地図を読み込み中…",

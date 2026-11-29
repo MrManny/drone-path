@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { useTranslation } from '../lib/i18n.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -9,7 +10,7 @@ interface ReplayIslandProps {
   data: SceneData;
   altitude: readonly number[];
   onFrame: (sink: ((frame: number) => void) | null) => void;
-  onReady: () => void;
+  onReady: (controls: ReplayCameraControls) => void;
   onFailure: () => void;
 }
 
@@ -32,7 +33,7 @@ export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: Re
         host,
         data,
         altitude,
-        onReady: () => { if (!disposed) onReady(); },
+        onReady: (controls) => { if (!disposed) onReady(controls); },
         onError: fail,
       });
       dispose = scene.dispose;
@@ -46,7 +47,7 @@ export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: Re
   }, [data, altitude, onFrame, onReady, onFailure]);
   return (
     <div className="replay-map">
-      <div ref={hostRef} className="scene-host" aria-label={t('replay.mapLabel')} role="img" />
+      <div ref={hostRef} className="scene-host" aria-label={t('replay.mapLabel')} role="group" />
       <div className="replay-attribution">
         <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noreferrer">© Mapterhorn</a>
         {' · '}

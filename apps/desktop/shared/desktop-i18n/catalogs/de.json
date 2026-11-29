@@ -1,4 +1,13 @@
 {
+  "replay.cameraMode": "Kameramodus",
+  "replay.adjustCamera": "Kamera einstellen",
+  "replay.orbitLeft": "Nach links drehen",
+  "replay.orbitRight": "Nach rechts drehen",
+  "replay.tiltDown": "Nach unten neigen",
+  "replay.tiltUp": "Nach oben neigen",
+  "replay.zoomOut": "Verkleinern",
+  "replay.zoomIn": "Vergrößern",
+  "replay.resetCamera": "Kamera zurücksetzen",
   "replay.dimension": "Kartenansicht",
   "replay.mapLabel": "3D-Flugwiedergabe",
   "replay.loading": "3D-Karte wird geladen…",

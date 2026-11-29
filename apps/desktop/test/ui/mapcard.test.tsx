@@ -20,6 +20,7 @@ const fakeScene = vi.hoisted((): Scene => ({
 }));
 
 const slots = vi.hoisted(() => ({ scene: fakeScene }));
+const replayCamera = vi.hoisted(() => ({ select: vi.fn(), adjust: vi.fn(), reset: vi.fn() }));
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');
@@ -29,11 +30,15 @@ vi.mock('../../ui/components/MapIsland.js', async () => {
 const replayIsland = vi.hoisted(() => vi.fn());
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
-  ReplayIsland: ({ onReady, onFailure }: { onReady: () => void; onFailure: () => void }) => {
-    replayIsland({ onReady, onFailure });
+  ReplayIsland: ({ onReady, onFailure }: {
+    onReady: (camera: typeof replayCamera) => void;
+    onFailure: () => void;
+  }) => {
+    const ready = () => onReady(replayCamera);
+    replayIsland({ onReady, onFailure, ready });
     return (
       <>
-        <button type="button" onClick={onReady}>Ready replay</button>
+        <button type="button" onClick={ready}>Ready replay</button>
         <button type="button" onClick={onFailure}>Fail replay</button>
       </>
     );
@@ -135,14 +140,14 @@ describe('MapCard replay', () => {
     expect(screen.queryByText('Estimated altitude · 0 m at first fix')).toBeNull();
 
     act(() => {
-      first.onReady();
+      first.ready();
       first.onFailure();
     });
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
     expect(island.parentElement?.style.visibility).toBe('');
 
     fireEvent.click(screen.getByText('Ready replay'));
-    act(() => first.onReady());
+    act(() => first.ready());
     expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
     expect(island.parentElement?.style.visibility).toBe('hidden');
     await act(async () => {});
@@ -155,6 +160,26 @@ describe('MapCard replay', () => {
     expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('Fail replay')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
+    await act(async () => {});
+  });
+
+  it('shows camera controls only after 3D is ready and sends mode, adjustment and reset commands', async () => {
+    renderReplay();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
+    fireEvent.click(screen.getByText('Ready replay'));
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(follow);
+    expect(follow.getAttribute('aria-pressed')).toBe('true');
+    expect(replayCamera.select).toHaveBeenCalledWith('follow');
+    fireEvent.click(screen.getByLabelText('Adjust camera'));
+    fireEvent.click(screen.getByRole('button', { name: 'Orbit right' }));
+    expect(replayCamera.adjust).toHaveBeenCalledWith('bearing', 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset camera' }));
+    expect(replayCamera.reset).toHaveBeenCalledOnce();
+    expect(follow.getAttribute('aria-pressed')).toBe('true');
     await act(async () => {});
   });
 });

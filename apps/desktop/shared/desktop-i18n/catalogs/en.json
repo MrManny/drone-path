@@ -1,4 +1,13 @@
 {
+  "replay.cameraMode": "Camera mode",
+  "replay.adjustCamera": "Adjust camera",
+  "replay.orbitLeft": "Orbit left",
+  "replay.orbitRight": "Orbit right",
+  "replay.tiltDown": "Tilt down",
+  "replay.tiltUp": "Tilt up",
+  "replay.zoomOut": "Zoom out",
+  "replay.zoomIn": "Zoom in",
+  "replay.resetCamera": "Reset camera",
   "replay.dimension": "Map view",
   "replay.mapLabel": "3D flight replay",
   "replay.loading": "Loading 3D map…",

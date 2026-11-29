@@ -1,4 +1,13 @@
 {
+  "replay.cameraMode": "Modo de cámara",
+  "replay.adjustCamera": "Ajustar cámara",
+  "replay.orbitLeft": "Girar a la izquierda",
+  "replay.orbitRight": "Girar a la derecha",
+  "replay.tiltDown": "Inclinar hacia abajo",
+  "replay.tiltUp": "Inclinar hacia arriba",
+  "replay.zoomOut": "Alejar",
+  "replay.zoomIn": "Acercar",
+  "replay.resetCamera": "Restablecer cámara",
   "replay.dimension": "Vista del mapa",
   "replay.mapLabel": "Reproducción del vuelo en 3D",
   "replay.loading": "Cargando mapa 3D…",

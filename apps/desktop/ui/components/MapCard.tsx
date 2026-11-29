@@ -6,9 +6,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
+import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
+import { ReplayCameraBar } from './ReplayCameraBar.js';
 import { MapStrip } from './MapStrip.js';
 
 type MapCardProps =
@@ -18,6 +20,7 @@ type MapCardProps =
       layout: StageLayout;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
+      onReplayCamera?: (camera: ReplayCameraControls | null) => void;
       replayAltitude?: readonly number[];
     }
   | { data: null; layout: StageLayout };
@@ -39,6 +42,7 @@ export function MapCard(props: MapCardProps) {
   const data = withScene?.data;
   const altitude = withScene?.replayAltitude ?? LEVEL_FLIGHT;
   const onReplayFrame = withScene?.onReplayFrame;
+  const onReplayCamera = withScene?.onReplayCamera;
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
   const activeSource = useMemo(
     () => replay === 'requested' && data && onReplayFrame
@@ -46,9 +50,19 @@ export function MapCard(props: MapCardProps) {
       : null,
     [replay, data, altitude, onReplayFrame],
   );
-  const [readySource, setReadySource] = useState<typeof activeSource>(null);
-  const replayReady = activeSource !== null && readySource === activeSource;
+  const [readyReplay, setReadyReplay] = useState<{
+    source: NonNullable<typeof activeSource>;
+    camera: ReplayCameraControls;
+  } | null>(null);
+  const readyCamera = readyReplay?.source === activeSource ? readyReplay.camera : null;
+  const replayReady = readyCamera !== null;
   const currentSource = useRef<typeof activeSource>(null);
+
+  useLayoutEffect(() => {
+    if (!readyCamera || !onReplayCamera) return;
+    onReplayCamera(readyCamera);
+    return () => onReplayCamera(null);
+  }, [onReplayCamera, readyCamera]);
 
   useLayoutEffect(() => {
     currentSource.current = activeSource;
@@ -57,8 +71,8 @@ export function MapCard(props: MapCardProps) {
     };
   }, [activeSource]);
 
-  const onReplayReady = useCallback(() => {
-    if (activeSource && currentSource.current === activeSource) setReadySource(activeSource);
+  const onReplayReady = useCallback((camera: ReplayCameraControls) => {
+    if (activeSource && currentSource.current === activeSource) setReadyReplay({ source: activeSource, camera });
   }, [activeSource]);
   const onReplayFailure = useCallback(() => {
     if (activeSource && currentSource.current === activeSource) setReplay('failed');
@@ -120,6 +134,7 @@ export function MapCard(props: MapCardProps) {
                 </div>
                 {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
                 {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+                {readyCamera ? <ReplayCameraBar camera={readyCamera} /> : null}
                 {replayReady ? <span>{t('replay.estimate')}</span> : null}
               </div>
             ) : null}

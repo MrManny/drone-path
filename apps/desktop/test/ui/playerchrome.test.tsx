@@ -24,6 +24,13 @@ const fakeScene = vi.hoisted((): Scene => ({
   ready: Promise.resolve(),
   dispose: vi.fn(),
 }));
+const replayCamera = vi.hoisted(() => ({ select: vi.fn(), adjust: vi.fn(), reset: vi.fn() }));
+
+vi.mock('../../ui/components/ReplayIsland.js', () => ({
+  ReplayIsland: ({ onReady }: { onReady: (camera: typeof replayCamera) => void }) => (
+    <button type="button" onClick={() => onReady(replayCamera)}>Ready replay</button>
+  ),
+}));
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { delayedMapIslandMock } = await import('./harness.js');
@@ -732,6 +739,28 @@ describe('PlayerChrome map zoom (#270)', () => {
     expect(screen.queryByRole('group', { name: 'Zoom level' })).toBeNull();
     key(window, { key: '+' });
     expect(onSettingsChange).toHaveBeenCalledWith({ ...SETTINGS, zoom: 15 });
+  });
+
+  it('zooms the active 3D camera without switching away from Follow or saving map settings', async () => {
+    const settings = { ...SETTINGS, zoom: 14 };
+    const onSettingsChange = renderZoom(settings);
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    fireEvent.click(follow);
+    key(window, { key: '+' });
+    key(window, { key: '-' });
+    expect(replayCamera.select).toHaveBeenCalledExactlyOnceWith('follow');
+    expect(replayCamera.adjust.mock.calls).toEqual([['zoom', 1], ['zoom', -1]]);
+    expect(follow.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Follow' })).toBe(follow);
+    expect(onSettingsChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    key(window, { key: '+' });
+    expect(replayCamera.adjust).toHaveBeenCalledTimes(2);
+    expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({ ...settings, zoom: 15 });
+    await act(async () => {});
   });
 
   it('keeps the limit button focusable and states why (#271)', () => {
