@@ -7,19 +7,19 @@ import {
 import type { Tile } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { replayLayer } from './replaylayer.js';
+import { OVERVIEW_FIT, OVERVIEW_PITCH, replayCamera } from './replaycamera.js';
+import type { ReplayCameraControls } from './replaycamera.js';
 
 const TERRAIN = 'terrain';
 const IMAGERY = 'imagery';
 const MERCATOR_LIMIT = 85.0511287;
 const LOAD_TIMEOUT_MS = 20_000;
-const OVERVIEW_PITCH = 52;
-const OVERVIEW_FIT = { padding: 24, maxZoom: 15 };
 
 interface ReplaySceneOptions {
   host: HTMLDivElement;
   data: SceneData;
   altitude: readonly number[];
-  onReady: () => void;
+  onReady: (camera: ReplayCameraControls) => void;
   onError: (error: unknown) => void;
 }
 
@@ -71,11 +71,19 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     bounds,
     fitBoundsOptions: OVERVIEW_FIT,
     pitch: OVERVIEW_PITCH,
-    interactive: false,
+    keyboard: false,
+    dragPan: false,
+    dragRotate: false,
+    scrollZoom: false,
+    boxZoom: false,
+    doubleClickZoom: false,
+    touchZoomRotate: false,
+    touchPitch: false,
     attributionControl: false,
     maxTileCacheSize: 48,
     refreshExpiredTiles: false,
   });
+  const camera = replayCamera(map, data, altitude, bounds, first);
 
   let frame = first;
   let ready = false;
@@ -125,22 +133,17 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     if (failed) return;
     ready = true;
     window.clearTimeout(timer);
-    onReady();
+    camera.ready(ground);
+    onReady(camera.controls);
   });
 
-  const observer = new ResizeObserver(() => {
-    map.resize();
-    const camera = map.cameraForBounds(bounds, OVERVIEW_FIT);
-    if (!camera || camera.zoom === undefined) return;
-    // The bounds fit is planar. Leave room for the pitched foreground and
-    // for flight geometry above the terrain surface.
-    map.jumpTo({ ...camera, zoom: camera.zoom - 0.65, pitch: OVERVIEW_PITCH });
-  });
+  const observer = new ResizeObserver(camera.resize);
   observer.observe(host);
 
   return {
     setFrame(index: number) {
       frame = index;
+      camera.setFrame(index);
       if (ready) map.triggerRepaint();
     },
     dispose() {

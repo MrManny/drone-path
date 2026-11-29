@@ -1,4 +1,13 @@
 {
+  "replay.cameraMode": "Mode de caméra",
+  "replay.adjustCamera": "Ajuster la caméra",
+  "replay.orbitLeft": "Pivoter à gauche",
+  "replay.orbitRight": "Pivoter à droite",
+  "replay.tiltDown": "Incliner vers le bas",
+  "replay.tiltUp": "Incliner vers le haut",
+  "replay.zoomOut": "Dézoomer",
+  "replay.zoomIn": "Zoomer",
+  "replay.resetCamera": "Réinitialiser la caméra",
   "replay.dimension": "Vue de la carte",
   "replay.mapLabel": "Relecture du vol en 3D",
   "replay.loading": "Chargement de la carte 3D…",

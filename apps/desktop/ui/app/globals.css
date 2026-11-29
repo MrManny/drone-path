@@ -2934,3 +2934,47 @@ input[type='radio']:disabled {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
+
+.replay-camera-adjustments {
+  pointer-events: auto;
+  border-radius: var(--radius-control);
+  background: var(--bar);
+}
+
+.replay-camera-adjustments summary {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 30px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.replay-camera-adjustments summary::-webkit-details-marker {
+  display: none;
+}
+
+.replay-camera-actions {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 100%;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+}
+
+.replay-camera-actions button {
+  min-height: 28px;
+  padding-inline: 6px;
+}
+
+.replay-dimensions button > svg {
+  vertical-align: middle;
+}

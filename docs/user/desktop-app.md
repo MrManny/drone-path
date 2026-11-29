@@ -46,7 +46,9 @@ At the compact 1024×600 minimum window size the same workspace fits into less s
 
 ### 3D flight replay
 
-Choose **3D** on the Review map to see the flight from a fixed aerial angle. The drone and flight trail share the recording's playhead, and switching between **2D** and **3D** preserves playback and the marked passage.
+Choose **3D** on the Review map to see the flight from an aerial angle. The drone and flight trail share the recording's playhead, and switching between **2D** and **3D** preserves playback and the marked passage.
+
+**Overview** frames the route and **Follow** keeps the camera aimed at the drone as you play or scrub. In either mode, right-drag horizontally to orbit or vertically to tilt and use the mouse wheel to zoom. **Adjust camera** provides the same actions as buttons. Follow keeps your angle and zoom while tracking the drone. Choose **Reset camera** to restore the selected mode's default framing.
 
 Review labels the 3D altitude as estimated. It places the first usable position at 0 m above the terrain and applies the recorded relative altitude changes from there. Real clearance over terrain can differ from the display.
 
