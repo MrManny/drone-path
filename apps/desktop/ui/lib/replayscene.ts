@@ -22,7 +22,11 @@ interface ReplaySceneOptions {
   host: HTMLDivElement;
   data: SceneData;
   altitude: readonly number[];
-  onReady: (camera: ReplayCameraControls, buildings: ReplayBuildingControls) => void;
+  onReady: (
+    camera: ReplayCameraControls,
+    buildings: ReplayBuildingControls,
+    setStartingHeight: (height: number) => void,
+  ) => void;
   onError: (error: unknown) => void;
 }
 
@@ -86,7 +90,9 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     maxTileCacheSize: 48,
     refreshExpiredTiles: false,
   });
-  const camera = replayCamera(map, data, altitude, bounds, first);
+  let startingHeight = 0;
+  const getStartingHeight = () => startingHeight;
+  const camera = replayCamera(map, data, altitude, bounds, first, getStartingHeight);
 
   let frame = first;
   let ready = false;
@@ -128,7 +134,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     const ground = map.queryTerrainElevation(launch);
     if (ground === null || !Number.isFinite(ground)) return;
     try {
-      map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame));
+      map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame, getStartingHeight));
     } catch (error) {
       fail(error);
       return;
@@ -137,7 +143,12 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     ready = true;
     window.clearTimeout(timer);
     camera.ready(ground);
-    onReady(camera.controls, replayBuildingControls(map, flightBuildingBounds(data.lat, data.lon)));
+    onReady(camera.controls, replayBuildingControls(map, flightBuildingBounds(data.lat, data.lon)), (height) => {
+      if (failed || startingHeight === height) return;
+      startingHeight = height;
+      camera.heightChanged();
+      map.triggerRepaint();
+    });
   });
 
   const observer = new ResizeObserver(camera.resize);

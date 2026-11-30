@@ -11,6 +11,7 @@ import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
+import type { ReplayHeightControl } from './ReplayAltitudeReference.js';
 
 interface PlayerStageProps {
   video: PageVideo;
@@ -21,6 +22,7 @@ interface PlayerStageProps {
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
   onReplayCamera?: (camera: ReplayCameraControls | null) => void;
   replayAltitude?: number[];
+  replayHeightControl?: ReplayHeightControl;
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
   zoomControls?: ZoomControls;
@@ -35,6 +37,7 @@ export function PlayerStage({
   onReplayFrame,
   onReplayCamera,
   replayAltitude,
+  replayHeightControl,
   onPlayState,
   notice,
   zoomControls,
@@ -65,6 +68,7 @@ export function PlayerStage({
         onReplayFrame={onReplayFrame}
         onReplayCamera={onReplayCamera}
         replayAltitude={replayAltitude}
+        replayHeightControl={replayHeightControl}
         layout={layout}
         zoomControls={zoomControls}
       />

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,14 +28,15 @@ vi.mock('../../ui/components/MapIsland.js', async () => {
   return slotMapIslandMock(() => slots.scene);
 });
 
+const setStartingHeight = vi.hoisted(() => vi.fn());
 const replayIsland = vi.hoisted(() => vi.fn());
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ReplayIsland: ({ onReady, onFailure }: {
-    onReady: (camera: typeof replayCamera) => void;
+    onReady: (camera: typeof replayCamera, buildings: null, setHeight: typeof setStartingHeight) => void;
     onFailure: () => void;
   }) => {
-    const ready = () => onReady(replayCamera);
+    const ready = () => onReady(replayCamera, null, setStartingHeight);
     replayIsland({ onReady, onFailure, ready });
     return (
       <>
@@ -97,10 +99,17 @@ describe('MapCard', () => {
 });
 
 describe('MapCard replay', () => {
-  function renderReplay() {
-    return render(
-      <MapCard data={DATA} onScene={() => {}} layout="split" onReplayFrame={() => {}} />,
+  const noop = () => {};
+
+  function ReplayCard() {
+    const heightControl = useState<number | null>(null);
+    return (
+      <MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} replayHeightControl={heightControl} />
     );
+  }
+
+  function renderReplay() {
+    return render(<ReplayCard />);
   }
 
   it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
@@ -117,11 +126,60 @@ describe('MapCard replay', () => {
     await act(async () => {});
   });
 
+  it('applies a starting height without replacing the scene and restores the estimate on request', async () => {
+    renderReplay();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    const ready = replayIsland.mock.lastCall![0].onReady;
+    const estimate = 'Estimated altitude · 0 m at first fix';
+    const entry = 'Drone height above ground at first GPS fix (m)';
+    fireEvent.click(screen.getByText(estimate));
+    const input = screen.getByLabelText(entry);
+    const form = input.closest('form')!;
+    fireEvent.change(input, { target: { value: '-2' } });
+    fireEvent.submit(form);
+    expect(screen.getByText(estimate)).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenCalledExactlyOnceWith(0);
+    fireEvent.change(input, { target: { value: '17.5' } });
+    fireEvent.submit(form);
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
+    expect(replayIsland.mock.lastCall![0].onReady).toBe(ready);
+
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
+
+    fireEvent.click(screen.getByText('Starting height set · 17.5 m'));
+    const revisedInput = screen.getByRole<HTMLInputElement>('spinbutton', { name: entry });
+    fireEvent.change(revisedInput, { target: { value: '1e40' } });
+    expect(revisedInput.validity.rangeOverflow).toBe(true);
+    fireEvent.submit(revisedInput.closest('form')!);
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
+    fireEvent.change(revisedInput, { target: { value: '0' } });
+    fireEvent.submit(revisedInput.closest('form')!);
+    expect(screen.getByText('Starting height set · 0 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(0);
+    fireEvent.click(screen.getByText('Starting height set · 0 m'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use estimate' }));
+    expect(screen.getByText(estimate)).toBeTruthy();
+    await act(async () => {});
+  });
+
   it('shows 2D until the replacement scene is ready and ignores obsolete callbacks', async () => {
     const onReplayFrame = vi.fn();
     const onScene = vi.fn();
     const card = (data: SceneData) => (
-      <MapCard data={data} onScene={onScene} layout="split" onReplayFrame={onReplayFrame} />
+      <MapCard
+        data={data}
+        onScene={onScene}
+        layout="split"
+        onReplayFrame={onReplayFrame}
+        replayHeightControl={[null, vi.fn()]}
+      />
     );
     const { rerender } = render(card(DATA));
     const island = screen.getByTestId('map-island');

@@ -3,11 +3,12 @@ import type { CustomLayerInterface, Map } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
 const VERTEX = `#version 300 es
-layout(location = 0) in vec3 position;
+layout(location = 0) in vec4 position;
 uniform mat4 projection;
+uniform float startingHeight;
 uniform float pointSize;
 void main() {
-  gl_Position = projection * vec4(position, 1.0);
+  gl_Position = projection * vec4(position.xy, position.z + position.w * startingHeight, 1.0);
   gl_PointSize = pointSize;
 }
 `;
@@ -73,7 +74,7 @@ function flightVertices(
   anchor: MercatorCoordinate,
   ground: number,
 ) {
-  const vertices = new Float32Array(data.lat.length * 3);
+  const vertices = new Float32Array(data.lat.length * 4);
   const runs: { start: number; end: number }[] = [];
   let run: (typeof runs)[number] | undefined;
   let priorX = anchor.x;
@@ -88,7 +89,7 @@ function flightVertices(
     const point = MercatorCoordinate.fromLngLat([lon, lat], ground + (altitude[frame] ?? 0) + 0.5);
     const x = point.x + Math.round(priorX - point.x);
     priorX = x;
-    vertices.set([x - anchor.x, point.y - anchor.y, point.z], frame * 3);
+    vertices.set([x - anchor.x, point.y - anchor.y, point.z, point.meterInMercatorCoordinateUnits()], frame * 4);
     if (!run) {
       run = { start: frame, end: frame };
       runs.push(run);
@@ -104,6 +105,7 @@ export function replayLayer(
   anchor: MercatorCoordinate,
   ground: number,
   currentFrame: () => number,
+  startingHeight: () => number,
 ): CustomLayerInterface {
   const { vertices, runs } = flightVertices(data, altitude, anchor, ground);
   const color = trailColor(data.trailColor);
@@ -112,6 +114,7 @@ export function replayLayer(
   let buffer: WebGLBuffer | null = null;
   let array: WebGLVertexArrayObject | null = null;
   let projection: WebGLUniformLocation | null = null;
+  let height: WebGLUniformLocation | null = null;
   let ink: WebGLUniformLocation | null = null;
   let pointSize: WebGLUniformLocation | null = null;
   let marker: WebGLUniformLocation | null = null;
@@ -126,6 +129,7 @@ export function replayLayer(
       array = gl.createVertexArray();
       if (!buffer || !array) throw new Error('unable to allocate replay geometry');
       projection = gl.getUniformLocation(program, 'projection');
+      height = gl.getUniformLocation(program, 'startingHeight');
       ink = gl.getUniformLocation(program, 'color');
       pointSize = gl.getUniformLocation(program, 'pointSize');
       marker = gl.getUniformLocation(program, 'marker');
@@ -133,7 +137,7 @@ export function replayLayer(
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
       gl.bindVertexArray(null);
     },
     render(gl, { defaultProjectionData }) {
@@ -148,6 +152,7 @@ export function replayLayer(
       gl.useProgram(program);
       gl.bindVertexArray(array);
       gl.uniformMatrix4fv(projection, false, matrix);
+      gl.uniform1f(height, startingHeight());
       gl.uniform4fv(ink, color);
       gl.uniform1i(marker, 0);
       gl.uniform1f(pointSize, 1);

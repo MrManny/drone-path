@@ -22,6 +22,7 @@ export function replayCamera(
   altitude: readonly number[],
   bounds: LngLatBoundsLike,
   first: number,
+  startingHeight: () => number,
 ) {
   const usableFrames = data.lat.flatMap((lat, frame) =>
     Number.isFinite(lat) && Number.isFinite(data.lon[frame]) ? [frame] : [],
@@ -62,7 +63,7 @@ export function replayCamera(
     const wrappedLon = lon + 360 * Math.round((data.lon[first] - lon) / 360);
     map.jumpTo({
       center: [wrappedLon, data.lat[target]],
-      elevation: ground + (altitude[target] ?? 0) + 0.5,
+      elevation: ground + startingHeight() + (altitude[target] ?? 0) + 0.5,
       ...(framing ? { ...settings, zoom: FOLLOW_ZOOM + settings.zoom } : {}),
     });
   }
@@ -114,6 +115,9 @@ export function replayCamera(
       map.scrollZoom.enable({ around: 'center' });
       map.touchZoomRotate.enable({ around: 'center' });
       map.touchPitch.enable();
+    },
+    heightChanged() {
+      if (mode === 'follow' && !gesture) aim(false);
     },
     resize() {
       map.resize();
