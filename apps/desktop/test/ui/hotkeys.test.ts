@@ -8,6 +8,7 @@ const PLAYING = { modalOpen: false };
 const MODAL = { modalOpen: true };
 const input = { tagName: 'INPUT' };
 const range = { tagName: 'INPUT', type: 'range' };
+const nativeRange = { ...range, hasAttribute: (name: string) => name === 'data-native-range-keys' };
 const numberField = { tagName: 'INPUT', type: 'number' };
 const checkbox = { tagName: 'INPUT', type: 'checkbox' };
 const select = { tagName: 'SELECT' };
@@ -185,6 +186,11 @@ describe('mapKey', () => {
     { name: 'ArrowRight yields to a focused tab', event: { key: 'ArrowRight', target: tab }, want: null },
     { name: 'Home yields to a focused tab', event: { key: 'Home', target: tab }, want: null },
     { name: 'End yields to a focused tab', event: { key: 'End', target: tab }, want: null },
+    ...['ArrowLeft', 'ArrowRight', 'Home', 'End'].map((key) => ({
+      name: `${key} yields to a range marked for native keyboard input`,
+      event: { key, target: nativeRange },
+      want: null,
+    })),
     { name: 'ArrowLeft yields to a focused separator (#476)', event: { key: 'ArrowLeft', target: separator }, want: null },
     { name: 'ArrowRight yields to a focused separator (#476)', event: { key: 'ArrowRight', target: separator }, want: null },
     { name: 'Shift+ArrowLeft yields to a focused separator (#476)', event: { key: 'ArrowLeft', shiftKey: true, target: separator }, want: null },

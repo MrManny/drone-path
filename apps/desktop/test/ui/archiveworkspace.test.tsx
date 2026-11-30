@@ -17,11 +17,6 @@ import type {
   PickResult,
 } from '../../shared/ipc.js';
 import Page from '../../ui/app/page.js';
-import {
-  DEFAULT_ARCHIVE_FILTERS,
-  buildArchiveQueryFilters,
-  countActiveArchiveFilters,
-} from '../../ui/hooks/useArchiveWorkspace.js';
 import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
@@ -147,7 +142,8 @@ vi.mock('../../ui/components/ExportPreview.js', async () => {
   return stubExportPreviewMock();
 });
 
-const SAMPLE_CLIP_PATH = 'E:\\Drone\\Flights\\DJI_0001.MP4';
+const SAMPLE_ROOT = 'E:\\Drone\\Flights';
+const SAMPLE_CLIP_PATH = `${SAMPLE_ROOT}\\DJI_0001.MP4`;
 const SAMPLE_OFFLINE_PATH = 'E:\\Drone\\Flights\\DJI_0002.MP4';
 const SAMPLE_POSTER_ID = '0123456789abcdef0123456789abcdef';
 
@@ -383,10 +379,9 @@ describe('Archive workspace and mode switch', () => {
       currentPath: 'E:\\Drone\\Added\\DJI_0010.MP4',
       status: 'running',
     });
-    const status = within(document.querySelector<HTMLElement>('.archive-index-status')!).getByRole('status');
-    expect(status.textContent).toBe('Scanning… 1 · DJI_0010.MP4');
-
     fireEvent.click(screen.getByRole('button', { name: 'Folders · 1' }));
+    const status = within(screen.getByRole('dialog', { name: 'Watched folders' })).getByRole('status');
+    expect(status.textContent).toBe('Scanning… 1 · DJI_0010.MP4');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
     expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
 
@@ -669,57 +664,58 @@ describe('Archive workspace and mode switch', () => {
     ));
   });
 
-  it('toggles the collapsible filter rail, queries with filters and viewport sync, and clears filters', async () => {
-    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
-    render(<Page />);
-
+  it('keeps the filter rail above the scroll area and combines inclusive whole-flight duration and GPS filters', async () => {
+    const [mixed, noGps] = SAMPLE_QUERY.flights[0].clips;
+    const shortPath = 'SHORT.MP4';
+    const longPath = 'LONG.MP4';
+    const queryResult = {
+      totalCount: 4,
+      offlineCount: 1,
+      flights: [
+        SAMPLE_QUERY.flights[0],
+        { flightId: 'short', clips: [{ ...noGps, path: shortPath, availability: 'online' as const }] },
+        { flightId: 'long', clips: [{ ...mixed, path: longPath, video: { ...mixed.video!, durationSec: 12 } }] },
+      ],
+    };
+    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
+    const { container } = render(<Page />);
     await expandFirstFlight();
-    const initialQueries = bridge.queryArchive.mock.calls.length;
 
+    const queryCount = bridge.queryArchive.mock.calls.length;
     const toggle = screen.getByRole('button', { name: 'Filters' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.querySelector('svg.lucide-funnel')).not.toBeNull();
 
     const rail = screen.getByRole('region', { name: 'Archive filters' });
-    fireEvent.change(within(rail).getByLabelText('From date'), {
-      target: { value: '2026-01-01' },
-    });
-    fireEvent.change(within(rail).getByLabelText('To date'), {
-      target: { value: '2026-01-02' },
-    });
-    fireEvent.change(within(rail).getByLabelText('Folder'), {
-      target: { value: 'E:\\Drone\\Flights' },
-    });
-    fireEvent.change(within(rail).getByLabelText('Flight'), {
-      target: { value: 'flight-1' },
-    });
-    fireEvent.change(within(rail).getByLabelText('Min distance'), {
-      target: { value: '50' },
-    });
-    fireEvent.change(within(rail).getByLabelText('Shot type'), {
-      target: { value: 'orbit' },
-    });
-    fireEvent.change(within(rail).getByLabelText('Min smoothness'), {
-      target: { value: '0.6' },
-    });
+    expect(rail.nextElementSibling?.classList.contains('archive-list-scroll')).toBe(true);
+    expect(container.querySelector('.archive-index-status')).toBeNull();
 
-    await waitFor(() => expect(bridge.queryArchive.mock.calls.length).toBeGreaterThan(initialQueries));
-    const lastFilterCall = bridge.queryArchive.mock.calls.at(-1)?.[0];
-    expect(lastFilterCall).toEqual({
-      afterMs: Date.parse('2026-01-01T00:00:00.000Z'),
-      beforeMs: Date.parse('2026-01-03T00:00:00.000Z'),
-      folderRoot: 'E:\\Drone\\Flights',
-      flightId: 'flight-1',
-      minDistanceM: 50,
-      segmentType: 'orbit',
-      minSmoothness: 0.6,
-    });
-    expect(within(toggle).getByText('7')).toBeTruthy();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    const min = within(rail).getByRole('slider', { name: 'Minimum flight duration' });
+    const max = within(rail).getByRole('slider', { name: 'Maximum flight duration' });
+    const gps = within(rail).getByRole('combobox', { name: 'GPS' });
+    fireEvent.change(min, { target: { value: '8' } });
+    fireEvent.change(max, { target: { value: '8' } });
+    fireEvent.change(gps, { target: { value: 'yes' } });
 
-    fireEvent.click(within(rail).getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect(within(toggle).queryByText('7')).toBeNull());
-    expect(bridge.queryArchive.mock.calls.at(-1)).toEqual([]);
+    expect(within(toggle).getByText('2')).toBeTruthy();
+    expect(max.getAttribute('max')).toBe('12');
+    expect(screen.getByText('2 recordings')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Open (SHORT|LONG)/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
+
+    fireEvent.change(gps, { target: { value: 'no' } });
+    expect(screen.getByText('No flights match your filters.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open DJI_0001.MP4 in Review' })).toBeNull();
+
+    const clear = within(rail).getByRole<HTMLButtonElement>('button', { name: 'Clear filters' });
+    fireEvent.click(clear);
+    expect(clear.disabled).toBe(true);
+    expect(screen.getByText('4 recordings')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
+    expect(bridge.queryArchive.mock.calls).toHaveLength(queryCount);
   });
 
   it('exports the archive via the export modal with format, redaction, gaze, and offline options', async () => {
@@ -754,27 +750,30 @@ describe('Archive workspace and mode switch', () => {
     );
   });
 
-  it('toggles Only in map view in queryArchive and builds bbox filters cleanly', async () => {
-    const bbox = { minLat: 46.5, maxLat: 46.7, minLon: 14.1, maxLon: 14.3 };
-    expect(buildArchiveQueryFilters(DEFAULT_ARCHIVE_FILTERS, bbox)).toBeUndefined();
-    expect(
-      buildArchiveQueryFilters({ ...DEFAULT_ARCHIVE_FILTERS, onlyInMapView: true }, bbox),
-    ).toEqual({ bbox });
-    expect(
-      countActiveArchiveFilters({ ...DEFAULT_ARCHIVE_FILTERS, onlyInMapView: true }),
-    ).toBe(1);
-
-    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+  it('exports matching flights independently of sidebar filename search', async () => {
+    const [withGps, withoutGps] = SAMPLE_QUERY.flights[0].clips;
+    const queryResult = {
+      ...SAMPLE_QUERY,
+      flights: [
+        { flightId: 'with-gps', clips: [withGps] },
+        { flightId: 'without-gps', clips: [withoutGps] },
+      ],
+    };
+    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
     render(<Page />);
 
-    await expandFirstFlight();
+    await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const rail = screen.getByRole('region', { name: 'Archive filters' });
-    const callsBefore = bridge.queryArchive.mock.calls.length;
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), { target: { value: 'missing' } });
+    expect(screen.getByText('No filenames match your search.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
 
-    fireEvent.click(within(rail).getByLabelText('Only in map view'));
-    await waitFor(() => expect(bridge.queryArchive.mock.calls.length).toBeGreaterThan(callsBefore));
-    expect(screen.getByRole('button', { name: /Filters/ })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Export archive' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
+    await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
+      flightIds: ['with-gps'],
+    })));
   });
 
   it('preserves map center/zoom, selected clip, filter rail state, and point-query popover across Review switches', async () => {
@@ -857,7 +856,7 @@ describe('Archive workspace and mode switch', () => {
 
     const toggle = await screen.findByRole('button', { name: 'Folders · 1' });
     expect(screen.queryByRole('dialog', { name: 'Watched folders' })).toBeNull();
-    expect(within(document.querySelector<HTMLElement>('.archive-index-status')!).getByText('Flights')).toBeTruthy();
+    expect(screen.queryByText('Archive index')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove Flights' })).toBeNull();
     expect(screen.getByText('2 clips')).toBeTruthy();
     expect(screen.getByText('0:08')).toBeTruthy();
@@ -961,12 +960,15 @@ describe('Archive workspace and mode switch', () => {
     expect(document.activeElement).toBe(homeArchiveTab);
   });
 
-  it('shows multi-folder collapsed summary with extra count and full path tooltip', async () => {
-    installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights', 'F:\\Drone\\Other'] });
+  it('lists multiple watched folders in the Folders dialog', async () => {
+    const otherRoot = 'F:\\Drone\\Other';
+    installArchiveBridge({ initialRoots: [SAMPLE_ROOT, otherRoot] });
     render(<Page />);
 
-    const summary = await screen.findByText('2 folders · Flights (+1)');
-    expect(summary.getAttribute('title')).toBe('E:\\Drone\\Flights\nF:\\Drone\\Other');
+    fireEvent.click(await screen.findByRole('button', { name: 'Folders · 2' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Watched folders' }));
+    expect(dialog.getByText(SAMPLE_ROOT)).toBeTruthy();
+    expect(dialog.getByText(otherRoot)).toBeTruthy();
   });
 
   it('shows empty watched folder message when no recordings are indexed', async () => {
@@ -1019,13 +1021,10 @@ describe('Archive workspace and mode switch', () => {
       startMs: Date.parse('2026-01-01T23:58:00Z'),
       clips: [first, { ...second, cameraCreationTime: '2026-01-02T00:01:00Z' }],
     };
-    const newer = { flightId: 'newer', clips: [{ ...first, path: 'DJI_0003.MP4', cameraCreationTime: '2026-01-03T12:00:00Z' }] };
+    const newer = { flightId: 'newer', clips: [{ ...first, path: 'DJI_0003.MP4', cameraCreationTime: '2026-01-03T12:00:00Z', telemetry: null, bbox: null, track: [] }] };
     const undated = { flightId: 'undated', clips: [{ ...first, path: 'DJI_0004.MP4', cameraCreationTime: null }] };
     const all = { flights: [newer, undated, older], totalCount: 4, offlineCount: 1 };
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'], queryResult: all });
-    bridge.queryArchive.mockImplementation(async (filters) => filters?.flightId === 'newer'
-      ? { flights: [newer], totalCount: 1, offlineCount: 0 }
-      : all);
     const { container } = render(<Page />);
 
     await screen.findByText('January 1, 2026');
@@ -1050,9 +1049,7 @@ describe('Archive workspace and mode switch', () => {
     expect(matchingRow.getByText('DJI_0002.MP4').getAttribute('title')).toBe(SAMPLE_OFFLINE_PATH);
 
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    fireEvent.change(within(screen.getByRole('region', { name: 'Archive filters' })).getByLabelText('Flight'), {
-      target: { value: 'newer' },
-    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
     await screen.findByText('No filenames match your search.');
     expect(screen.getByText('0 filename matches out of 1')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' }).disabled).toBe(false);

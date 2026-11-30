@@ -49,7 +49,7 @@ export interface ArchiveMapProps {
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
   onOpenClip?: (clipPath: string, seekSec?: number) => void;
-  onViewportChange: (bbox: Bbox | null) => void;
+  onViewportChange?: (bbox: Bbox | null) => void;
   onDetailViewportChange?: (bbox: Bbox | null) => void;
   initialMapView?: ArchiveMapView | null;
   onMapViewChange?: (view: ArchiveMapView) => void;
@@ -264,7 +264,7 @@ export function ArchiveMap({
       viewportTimerRef.current = setTimeout(() => {
         viewportTimerRef.current = null;
         const bbox = boundsToBbox(map.getBounds());
-        onViewportChangeRef.current(bbox);
+        onViewportChangeRef.current?.(bbox);
         emitDetailViewport(map, bbox);
       }, VIEWPORT_DEBOUNCE_MS);
     },
@@ -577,7 +577,7 @@ export function ArchiveMap({
       viewportTimerRef.current = null;
     }
     pendingFitAllRef.current = true;
-    onViewportChangeRef.current(null);
+    onViewportChangeRef.current?.(null);
 
     const L = leafletRef.current;
     const map = mapRef.current;

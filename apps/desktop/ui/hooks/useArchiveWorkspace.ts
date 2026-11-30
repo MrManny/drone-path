@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import type { ShotType } from 'drone-path-core/shot-segmentation';
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
 import type {
   ArchiveFlightDto,
   ArchiveNearHit,
-  ArchiveQueryFilters,
   ArchiveScanProgress,
   ArchiveTrackPoint,
 } from '../../shared/ipc.js';
@@ -24,122 +22,44 @@ export interface ArchiveMapView {
 }
 
 export interface ArchiveFilterState {
-  afterDate: string;
-  beforeDate: string;
-  folderRoot: string;
-  flightId: string;
-  minDistanceM: string;
-  segmentType: ShotType | '';
-  minSmoothness: number;
-  onlyInMapView: boolean;
+  minDurationSec: number;
+  maxDurationSec: number | null;
+  gps: 'any' | 'yes' | 'no';
 }
 
-export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
-  afterDate: '',
-  beforeDate: '',
-  folderRoot: '',
-  flightId: '',
-  minDistanceM: '',
-  segmentType: '',
-  minSmoothness: 0,
-  onlyInMapView: false,
+const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
+  minDurationSec: 0,
+  maxDurationSec: null,
+  gps: 'any',
 };
 
-const DAY_MS = 86_400_000;
-const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseDayStartMs(dateStr: string): number | undefined {
-  if (!ISO_DAY_RE.test(dateStr)) return undefined;
-  const ms = Date.parse(`${dateStr}T00:00:00.000Z`);
-  return Number.isFinite(ms) ? ms : undefined;
+function flightDurationSec(flight: ArchiveFlightDto): number {
+  return flight.clips.reduce((total, clip) => total + (clip.video?.durationSec ?? 0), 0);
 }
 
-function parsePositiveDistance(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (trimmed === '') return undefined;
-  const value = Number(trimmed);
-  return Number.isFinite(value) && value > 0 ? value : undefined;
-}
-
-export function countActiveArchiveFilters(filters: ArchiveFilterState): number {
-  let count = 0;
-  if (parseDayStartMs(filters.afterDate) !== undefined) count += 1;
-  if (parseDayStartMs(filters.beforeDate) !== undefined) count += 1;
-  if (filters.folderRoot !== '') count += 1;
-  if (filters.flightId !== '') count += 1;
-  if (parsePositiveDistance(filters.minDistanceM) !== undefined) count += 1;
-  if (filters.segmentType !== '') count += 1;
-  if (filters.minSmoothness > 0) count += 1;
-  if (filters.onlyInMapView) count += 1;
-  return count;
-}
-
-export function buildArchiveQueryFilters(
-  filters: ArchiveFilterState,
-  viewportBbox: Bbox | null,
-): ArchiveQueryFilters | undefined {
-  const query: ArchiveQueryFilters = {};
-  let hasFilter = false;
-
-  const afterMs = parseDayStartMs(filters.afterDate);
-  if (afterMs !== undefined) {
-    query.afterMs = afterMs;
-    hasFilter = true;
+function flightMatchesFilters(flight: ArchiveFlightDto, filters: ArchiveFilterState): boolean {
+  const duration = flightDurationSec(flight);
+  if (duration < filters.minDurationSec || (filters.maxDurationSec !== null && duration > filters.maxDurationSec)) {
+    return false;
   }
-
-  const beforeStartMs = parseDayStartMs(filters.beforeDate);
-  if (beforeStartMs !== undefined) {
-    query.beforeMs = beforeStartMs + DAY_MS;
-    hasFilter = true;
-  }
-
-  if (filters.folderRoot !== '') {
-    query.folderRoot = filters.folderRoot;
-    hasFilter = true;
-  }
-
-  if (filters.flightId !== '') {
-    query.flightId = filters.flightId;
-    hasFilter = true;
-  }
-
-  const minDistanceM = parsePositiveDistance(filters.minDistanceM);
-  if (minDistanceM !== undefined) {
-    query.minDistanceM = minDistanceM;
-    hasFilter = true;
-  }
-
-  if (filters.segmentType !== '') {
-    query.segmentType = filters.segmentType;
-    hasFilter = true;
-  }
-
-  if (filters.minSmoothness > 0) {
-    query.minSmoothness = filters.minSmoothness;
-    hasFilter = true;
-  }
-
-  if (filters.onlyInMapView && viewportBbox !== null) {
-    query.bbox = viewportBbox;
-    hasFilter = true;
-  }
-
-  return hasFilter ? query : undefined;
+  if (filters.gps === 'any') return true;
+  const hasGps = flight.clips.some(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
+  return hasGps === (filters.gps === 'yes');
 }
 
 export interface ArchiveWorkspaceState {
   roots: string[];
   offlineRoots: ReadonlySet<string>;
   flights: ArchiveFlightDto[];
-  availableFlightIds: string[];
+  durationLimitSec: number;
   totalCount: number;
   offlineCount: number;
+  visibleOfflineCount: number;
   scanning: boolean;
   pruning: boolean;
   lastPrunedCount: number | null;
   scanProgress: ArchiveScanProgress | null;
   error: StructuredError | null;
-  viewportBbox: Bbox | null;
   mapView: ArchiveMapView | null;
   selectedClipPath: string | null;
   filtersOpen: boolean;
@@ -149,8 +69,7 @@ export interface ArchiveWorkspaceState {
   pointQueryActive: boolean;
   filters: ArchiveFilterState;
   activeFilterCount: number;
-  activeQueryFilters: ArchiveQueryFilters | undefined;
-  setViewportBbox: (bbox: Bbox | null) => void;
+  exportFlightIds: string[] | undefined;
   setDetailViewportBbox: (bbox: Bbox | null) => void;
   setMapView: (view: ArchiveMapView | null) => void;
   setSelectedClipPath: (clipPath: string | null) => void;
@@ -226,7 +145,6 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [roots, setRoots] = useState<string[]>([]);
   const [offlineRoots, setOfflineRoots] = useState<ReadonlySet<string>>(() => new Set());
   const [flights, setFlights] = useState<ArchiveFlightDto[]>([]);
-  const [availableFlightIds, setAvailableFlightIds] = useState<string[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [offlineCount, setOfflineCount] = useState(0);
   const [scanning, setScanning] = useState(false);
@@ -234,7 +152,6 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [lastPrunedCount, setLastPrunedCount] = useState<number | null>(null);
   const [scanProgress, setScanProgress] = useState<ArchiveScanProgress | null>(null);
   const [error, setError] = useState<StructuredError | null>(null);
-  const [viewportBbox, setViewportBboxState] = useState<Bbox | null>(null);
   const [mapView, setMapView] = useState<ArchiveMapView | null>(null);
   const [selectedClipPath, setSelectedClipPath] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -242,15 +159,13 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [pointQueryCoord, setPointQueryCoord] = useState<LatLon | null>(null);
   const [pointQueryLoading, setPointQueryLoading] = useState(false);
   const [pointQueryActive, setPointQueryActive] = useState(false);
-  const [filters, setFiltersState] = useState<ArchiveFilterState>(DEFAULT_ARCHIVE_FILTERS);
+  const [filters, setFilters] = useState<ArchiveFilterState>(DEFAULT_ARCHIVE_FILTERS);
   const [detailTracksByPath, setDetailTracksByPath] = useState<
     ReadonlyMap<string, ArchiveTrackPoint[][]>
   >(() => new Map());
 
   const mounted = useMountedRef();
-  const viewportBboxRef = useRef<Bbox | null>(null);
   const detailBboxRef = useRef<Bbox | null>(null);
-  const filtersRef = useRef<ArchiveFilterState>(DEFAULT_ARCHIVE_FILTERS);
   const querySeqRef = useRef(0);
   const detailQuerySeqRef = useRef(0);
   const pointQuerySeqRef = useRef(0);
@@ -264,14 +179,12 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   }, [onInitialRoots]);
 
   const fetchDetailTracks = useCallback(
-    async (bbox: Bbox, nextFilters: ArchiveFilterState = filtersRef.current) => {
+    async (bbox: Bbox) => {
       const bridge = tryAppBridge();
       if (!bridge || typeof bridge.queryArchive !== 'function') return;
       const seq = (detailQuerySeqRef.current += 1);
-      const baseFilters = buildArchiveQueryFilters(nextFilters, null);
       try {
         const result = await bridge.queryArchive({
-          ...(baseFilters ?? {}),
           bbox,
           detail: 'full',
         });
@@ -292,31 +205,21 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   );
 
   const refreshQuery = useCallback(
-    async (
-      bbox: Bbox | null = viewportBboxRef.current,
-      nextRoots?: readonly string[],
-      nextFilters: ArchiveFilterState = filtersRef.current,
-    ) => {
+    async (nextRoots?: readonly string[]) => {
       const bridge = tryAppBridge();
       if (!bridge || typeof bridge.queryArchive !== 'function') return;
       const seq = (querySeqRef.current += 1);
-      const queryFilters = buildArchiveQueryFilters(nextFilters, bbox);
       try {
-        const result = await (queryFilters
-          ? bridge.queryArchive(queryFilters)
-          : bridge.queryArchive());
+        const result = await bridge.queryArchive();
         if (!mounted.current || querySeqRef.current !== seq) return;
         const activeRoots = nextRoots ?? rootsRef.current;
         setFlights(result.flights);
-        if (nextFilters.flightId === '') {
-          setAvailableFlightIds(result.flights.map((flight) => flight.flightId));
-        }
         setTotalCount(result.totalCount);
         setOfflineCount(result.offlineCount);
         setOfflineRoots(computeOfflineRoots(activeRoots, result.flights, result.offlineRoots));
         setDetailTracksByPath((prev) => (prev.size > 0 ? new Map() : prev));
         if (detailBboxRef.current !== null) {
-          void fetchDetailTracks(detailBboxRef.current, nextFilters);
+          void fetchDetailTracks(detailBboxRef.current);
         }
       } catch (e) {
         if (!mounted.current || querySeqRef.current !== seq) return;
@@ -324,18 +227,6 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       }
     },
     [fetchDetailTracks, mounted],
-  );
-
-  const setViewportBbox = useCallback(
-    (bbox: Bbox | null) => {
-      if (bboxEqual(viewportBboxRef.current, bbox)) return;
-      viewportBboxRef.current = bbox;
-      setViewportBboxState(bbox);
-      if (filtersRef.current.onlyInMapView) {
-        void refreshQuery(bbox);
-      }
-    },
-    [refreshQuery],
   );
 
   const setDetailViewportBbox = useCallback(
@@ -392,18 +283,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [mounted],
   );
 
-  const setFilters = useCallback(
-    (next: ArchiveFilterState) => {
-      filtersRef.current = next;
-      setFiltersState(next);
-      void refreshQuery(viewportBboxRef.current, undefined, next);
-    },
-    [refreshQuery],
-  );
+  const clearFilters = useCallback(() => setFilters(DEFAULT_ARCHIVE_FILTERS), []);
 
-  const clearFilters = useCallback(() => {
-    setFilters(DEFAULT_ARCHIVE_FILTERS);
-  }, [setFilters]);
   const runScan = useCallback(
     async (targetRoots?: string[]) => {
       const bridge = tryAppBridge();
@@ -453,7 +334,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         setRoots(initialRoots);
         if (initialRoots.length > 0) {
           onInitialRootsRef.current?.();
-          await refreshQuery(viewportBboxRef.current, initialRoots);
+          await refreshQuery(initialRoots);
           if (!cancelled && mounted.current) {
             void runScan();
           }
@@ -508,15 +389,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         setRoots(result.roots);
         setSelectedClipPath((prev) => (prev !== null && isPathUnderRoot(dir, prev) ? null : prev));
         clearPointQuery();
-        const nextFilters =
-          filtersRef.current.folderRoot === dir
-            ? { ...filtersRef.current, folderRoot: '' }
-            : filtersRef.current;
-        if (nextFilters !== filtersRef.current) {
-          filtersRef.current = nextFilters;
-          setFiltersState(nextFilters);
-        }
-        await refreshQuery(viewportBboxRef.current, result.roots, nextFilters);
+        await refreshQuery(result.roots);
       } catch (e) {
         if (mounted.current) setError(classifyError(e));
       }
@@ -585,36 +458,57 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const dismissPruneStatus = useCallback(() => setLastPrunedCount(null), []);
   const dismissError = useCallback(() => setError(null), []);
 
-  const activeFilterCount = useMemo(() => countActiveArchiveFilters(filters), [filters]);
-  const activeQueryFilters = useMemo(
-    () => buildArchiveQueryFilters(filters, viewportBbox),
-    [filters, viewportBbox],
+  const durationLimitSec = useMemo(
+    () => flights.reduce((limit, flight) => Math.max(limit, Math.ceil(flightDurationSec(flight))), 0),
+    [flights],
   );
+  const durationActive = filters.minDurationSec > 0 || filters.maxDurationSec !== null;
+  const activeFilterCount = Number(durationActive) + Number(filters.gps !== 'any');
+  const visibleFlights = useMemo(
+    () => activeFilterCount > 0 ? flights.filter((flight) => flightMatchesFilters(flight, filters)) : flights,
+    [activeFilterCount, filters, flights],
+  );
+  const exportFlightIds = useMemo(
+    () => activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined,
+    [activeFilterCount, visibleFlights],
+  );
+  const visibleCounts = useMemo(() => {
+    if (activeFilterCount === 0) return { recordings: totalCount, offline: offlineCount };
+    let recordings = 0;
+    let offline = 0;
+    for (const { clips } of visibleFlights) {
+      recordings += clips.length;
+      for (const clip of clips) {
+        if (clip.availability === 'offline') offline += 1;
+      }
+    }
+    return { recordings, offline };
+  }, [activeFilterCount, offlineCount, totalCount, visibleFlights]);
 
   const displayFlights = useMemo(() => {
-    if (detailTracksByPath.size === 0) return flights;
-    return flights.map((flight) => ({
+    if (detailTracksByPath.size === 0) return visibleFlights;
+    return visibleFlights.map((flight) => ({
       ...flight,
       clips: flight.clips.map((clip) => {
         const detailTrack = detailTracksByPath.get(clip.path);
         return detailTrack ? { ...clip, track: detailTrack } : clip;
       }),
     }));
-  }, [detailTracksByPath, flights]);
+  }, [detailTracksByPath, visibleFlights]);
 
   return {
     roots,
     offlineRoots,
     flights: displayFlights,
-    availableFlightIds,
-    totalCount,
+    durationLimitSec,
+    totalCount: visibleCounts.recordings,
     offlineCount,
+    visibleOfflineCount: visibleCounts.offline,
     scanning,
     pruning,
     lastPrunedCount,
     scanProgress,
     error,
-    viewportBbox,
     mapView,
     selectedClipPath,
     filtersOpen,
@@ -624,8 +518,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     pointQueryActive,
     filters,
     activeFilterCount,
-    activeQueryFilters,
-    setViewportBbox,
+    exportFlightIds,
     setDetailViewportBbox,
     setMapView,
     setSelectedClipPath,

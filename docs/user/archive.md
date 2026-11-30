@@ -1,6 +1,6 @@
 # Archive workspace
 
-The Archive workspace lets you index folders of DJI drone recordings, browse inferred flights on a single map, search for clips that flew near or filmed a spot, filter by telemetry and shot type, and export combined tracks or interactive maps.
+The Archive workspace lets you index folders of DJI drone recordings, browse inferred flights on a single map, search for clips that flew near or filmed a spot, filter by flight duration and GPS availability, and export combined tracks or interactive maps.
 
 ## Adding, rescanning, and removing watched folders
 
@@ -45,7 +45,6 @@ The right-hand pane displays all matching GPS tracks on a Canvas-rendered map co
 - **Clustering:** At wider zoom levels (`zoom` 11 and below), nearby clips group into numbered coral clusters. Hover a cluster to see how many recordings it holds, and click it to zoom in until the individual flight tracks appear.
 - **Selection & readout:** Hovering or clicking a track highlights it and shows its filename, flight number, distance, and duration in the bottom-left readout bar, along with an **Open in Review** button for the selected online clip.
 - **Map style & navigation:** Switch between **Satellite** and **Topographic** basemaps in the top-left toolbar (shared with [Map appearance](desktop-app.md#map-appearance) in Review). Use **Fit all**, `+`, and `−` at the bottom right to frame all matching tracks or step zoom levels. See [Tiles and attribution](tiles-and-attribution.md) for map sources and tile caching.
-- **Viewport sync:** Panning or zooming updates the active map bounds automatically when **Only in map view** is enabled in the filter rail.
 
 ![Compact Archive workspace with the map search prompt and Cancel control](../images/app-archive-compact.jpg)
 
@@ -73,17 +72,14 @@ Each match shows the filename, the clip-relative timestamp (`tSec`), its match t
 
 ## Filtering recordings
 
-Click **Filters** above the recording list to expand or collapse the filter rail. When filters are active, the button displays the active filter count.
+Click **Filters** above the recording list to expand or collapse the controls. The controls stay visible as you scroll through flights, and the button displays the active filter count.
 
 | Filter | Effect |
 | --- | --- |
-| **From date** / **To date** | Matches recordings whose zoned `cameraCreationTime` falls within the chosen inclusive start and inclusive end calendar dates (UTC). |
-| **Folder** | Restricts results to clips inside one watched folder. |
-| **Flight** | Restricts results to one inferred flight. |
-| **Min distance** | Requires at least the entered GPS track length in meters (`m`). |
-| **Shot type** | Matches clips containing a kinematic shot segment of the selected type (`Takeoff`, `Landing`, `Hover`, `Smooth glide`, `Orbit`, `Gimbal reveal`, or `Reposition`). |
-| **Min smoothness** | Matches clips with a shot segment at or above the slider's smoothness score (`0.00` to `1.00`, or **Any** at `0`). |
-| **Only in map view** | Keeps only clips whose bounding box intersects the current map viewport. |
+| **Flight duration** | Set the minimum and maximum total flight duration with the two slider handles. A flight's duration includes all its clips, and both endpoints are inclusive. |
+| **GPS** | Choose **Any** for all flights, **Yes** for flights with GPS fixes in at least one clip, or **No** for flights without GPS fixes. |
+
+When both filters are active, a flight must match both.
 
 Click **Clear filters** to reset every filter back to its default.
 

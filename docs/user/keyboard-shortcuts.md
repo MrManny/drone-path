@@ -40,12 +40,14 @@ The menu bar at the top of the workspace follows the Windows menu conventions:
 
 ## Archive workspace
 
-The [Archive workspace](archive.md) supports keyboard navigation in the header tabs, recording list, and point-query popover:
+The [Archive workspace](archive.md) supports keyboard navigation in the header tabs, duration filter, recording list, and point-query popover:
 
 | Keys | Action |
 | --- | --- |
 | `Left` / `Right` | Switch between the focused **Archive** and **Review** header tabs |
 | `Home` / `End` | Jump to the **Archive** / **Review** header tab when tabs are focused |
+| Arrow keys | Adjust the focused handle of the flight duration slider |
+| `Home` / `End` | Move the focused duration handle to its lowest or highest allowed value |
 | `Up` / `Down` | Move focus and selection through recordings in the Archive clip list |
 | `Enter` / `Space` | Open the focused recording in Review (when online) or activate the focused control |
 | `Esc` | Close the **Clips at this spot** point-query popover or an open dialog |
