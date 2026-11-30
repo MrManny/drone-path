@@ -40,8 +40,8 @@
     "directory": "packages/archive"
   },
   "dependencies": {
-    "drone-path-core": "~1.2.1",
-    "leaflet": "~1.9.4",
-    "p-queue": "~10.0.0"
+    "drone-path-core": "^1.2.1",
+    "leaflet": "^1.9.4",
+    "p-queue": "^10.0.0"
   }
 }

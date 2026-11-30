@@ -9,7 +9,10 @@ and [README.md](README.md) is the quick-start. Follow the
 - Node.js 24 or 26, npm. Use `npm ci` at the root for the shared lockfile.
 - Run `npm run lint`, `npm test`, and `npm run build` at the root to check the
   whole repository (`npm run clean` removes build outputs and caches).
-- When adding a dependency, pin it to a patch-level range (for example, `~1.2.3`).
+- For dependencies consumed by users of the published libraries (Core, Archive,
+  and Engine), use a caret range for versions starting at 1.0.0 and a tilde range
+  for 0.x versions. Use patch-level ranges (for example, `~1.2.3`) for application,
+  tooling, and development dependencies.
   New dependencies must have no high or critical security issues — check
   `https://security.snyk.io/package/npm/<package_name>` before adding one.
 

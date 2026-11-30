@@ -40,9 +40,9 @@
     "directory": "packages/core"
   },
   "dependencies": {
-    "zod": "~4.6.7"
+    "zod": "^4.6.7"
   },
   "optionalDependencies": {
-    "ffmpeg-ffprobe-static": "~7.1.0-rc.1"
+    "ffmpeg-ffprobe-static": "^7.1.0-rc.1"
   }
 }
