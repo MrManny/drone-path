@@ -24,11 +24,11 @@ const fakeScene = vi.hoisted((): Scene => ({
   ready: Promise.resolve(),
   dispose: vi.fn(),
 }));
-const replayCamera = vi.hoisted(() => ({ select: vi.fn(), adjust: vi.fn(), reset: vi.fn() }));
+const replayCamera = vi.hoisted(() => ({ adjust: vi.fn() }));
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
-  ReplayIsland: ({ onReady }: { onReady: (camera: typeof replayCamera) => void }) => (
-    <button type="button" onClick={() => onReady(replayCamera)}>Ready replay</button>
+  ReplayIsland: ({ onReady }: { onReady: (camera: typeof replayCamera, buildings: null) => void }) => (
+    <button type="button" onClick={() => onReady(replayCamera, null)}>Ready replay</button>
   ),
 }));
 
@@ -741,19 +741,14 @@ describe('PlayerChrome map zoom (#270)', () => {
     expect(onSettingsChange).toHaveBeenCalledWith({ ...SETTINGS, zoom: 15 });
   });
 
-  it('zooms the active 3D camera without switching away from Follow or saving map settings', async () => {
+  it('zooms the active 3D camera in Follow mode without saving map settings', async () => {
     const settings = { ...SETTINGS, zoom: 14 };
     const onSettingsChange = renderZoom(settings);
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     fireEvent.click(screen.getByText('Ready replay'));
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    fireEvent.click(follow);
     key(window, { key: '+' });
     key(window, { key: '-' });
-    expect(replayCamera.select).toHaveBeenCalledExactlyOnceWith('follow');
     expect(replayCamera.adjust.mock.calls).toEqual([['zoom', 1], ['zoom', -1]]);
-    expect(follow.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Follow' })).toBe(follow);
     expect(onSettingsChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: '2D' }));

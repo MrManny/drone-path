@@ -27,6 +27,9 @@ it('requests only on opt-in, displays attribution, and hides loaded buildings', 
   bridge.loadReplayBuildings.mockResolvedValue({ ok: true, data });
   render(<ReplayBuildings controls={controls} onCredit={onCredit} />);
   const button = screen.getByRole('button', { name: 'Buildings' });
+  expect(button.textContent).toBe('');
+  expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  expect(button.getAttribute('title')).toContain('FOSSGIS');
   expect(bridge.loadReplayBuildings).not.toHaveBeenCalled();
   expect(button.getAttribute('aria-pressed')).toBe('false');
   fireEvent.click(button);

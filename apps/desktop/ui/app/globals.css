@@ -2885,164 +2885,106 @@ input[type='radio']:disabled {
 .replay-toolbar {
   position: absolute;
   z-index: 500;
-  top: 6px;
-  left: 6px;
-  right: 6px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
   pointer-events: none;
   font-size: 12px;
+  opacity: 0.78;
+  transition: opacity var(--motion) var(--ease);
+}
+
+.map-card-map:hover .replay-toolbar,
+.replay-toolbar:focus-within {
+  opacity: 1;
 }
 
 .replay-toolbar span,
-.replay-dimensions {
-  padding: 3px;
+.replay-dimensions,
+button.replay-buildings {
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
-  background: var(--bar);
+  background: var(--surface-1);
+}
+
+.map-card-map:hover .replay-toolbar span,
+.map-card-map:hover .replay-dimensions,
+.map-card-map:hover button.replay-buildings,
+.replay-toolbar:focus-within span,
+.replay-toolbar:focus-within .replay-dimensions,
+.replay-toolbar:focus-within button.replay-buildings {
+  background: var(--surface-1);
 }
 
 .replay-toolbar span {
-  padding-inline: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
 }
 
 .replay-dimensions {
   display: flex;
   gap: 2px;
+  padding: 2px;
   pointer-events: auto;
 }
 
 .replay-dimensions button {
-  min-width: 32px;
+  min-width: 34px;
   min-height: 24px;
-  padding: 0 4px;
+  padding: 0 6px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: calc(var(--radius-control) - 2px);
   background: transparent;
   color: var(--text);
+  font-size: 13px;
   cursor: pointer;
+}
+
+.replay-dimensions button:not([aria-pressed='true']):hover {
+  background: var(--surface-3);
 }
 
 .replay-dimensions button[aria-pressed='true'],
 .replay-dimensions button[aria-pressed='true']:hover {
   background: var(--accent);
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
-.replay-dimensions button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.replay-altitude-reference {
-  pointer-events: auto;
-  border-radius: var(--radius-control);
-  background: var(--bar);
-}
-
-.replay-altitude-reference summary {
-  padding: 6px;
-  cursor: pointer;
-}
-
-.replay-altitude-reference form {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
-  display: grid;
-  max-width: 100%;
-  gap: 6px;
-  padding: 8px;
-  background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-float);
-}
-
-.map-card-overlay .replay-toolbar:has(> .replay-altitude-reference[open]) {
-  max-height: calc(100% - 12px);
-  align-content: flex-start;
-  overflow-y: auto;
-  pointer-events: auto;
-}
-
-.map-card-overlay .replay-altitude-reference {
-  max-width: 100%;
-}
-
-.map-card-overlay .replay-altitude-reference form {
-  position: static;
-}
-
-.replay-altitude-reference label {
-  display: grid;
-  gap: 4px;
-}
-
-.replay-altitude-reference input {
-  min-width: 0;
-  width: 100%;
-  min-height: 28px;
-  padding-inline: 6px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-}
-
-.replay-altitude-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.replay-altitude-actions button {
-  min-height: 28px;
-  padding-inline: 6px;
-}
-
-.replay-camera-adjustments {
-  pointer-events: auto;
-  border-radius: var(--radius-control);
-  background: var(--bar);
-}
-
-.replay-camera-adjustments summary {
-  display: grid;
-  place-items: center;
+button.replay-buildings {
   min-width: 32px;
   min-height: 30px;
-  list-style: none;
-  cursor: pointer;
+  padding: 0;
+  color: var(--text);
+  pointer-events: auto;
 }
 
-.replay-camera-adjustments summary::-webkit-details-marker {
-  display: none;
+button.replay-buildings svg {
+  width: 15px;
+  height: 15px;
 }
 
-.replay-camera-actions {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 100%;
-  gap: 4px;
-  padding: 6px;
-  background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-float);
+button.replay-buildings:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: var(--hairline-hover);
 }
 
-.replay-camera-actions button {
-  min-height: 28px;
-  padding-inline: 6px;
+button.replay-buildings[aria-pressed='true'],
+button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
 }
 
-.replay-dimensions button > svg {
-  vertical-align: middle;
+.replay-dimensions button:focus-visible,
+button.replay-buildings:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { House } from 'lucide-react';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
@@ -58,11 +59,16 @@ export function ReplayBuildings({ controls, onCredit }: {
 
   return (
     <>
-      <div className="replay-dimensions">
-        <button type="button" aria-pressed={on} title={t('replay.buildingsRequest')} onClick={() => void toggle()}>
-          {t('replay.buildings')}
-        </button>
-      </div>
+      <button
+        type="button"
+        className="replay-buildings"
+        aria-label={t('replay.buildings')}
+        aria-pressed={on}
+        title={t('replay.buildingsRequest')}
+        onClick={() => void toggle()}
+      >
+        <House size={15} aria-hidden="true" />
+      </button>
       {status === 'loading' ? <span role="status">{t('replay.buildingsLoading')}</span> : null}
       {status === 'empty' ? <span role="status">{t('replay.buildingsEmpty')}</span> : null}
       {status === 'area' ? <span role="status">{t('replay.buildingsArea')}</span> : null}

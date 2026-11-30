@@ -15,7 +15,6 @@ interface ReplayIslandProps {
   onReady: (
     controls: ReplayCameraControls,
     buildings: ReplayBuildingControls,
-    setStartingHeight: (height: number) => void,
   ) => void;
   onFailure: () => void;
 }
@@ -39,8 +38,8 @@ export function ReplayIsland({ data, altitude, showBuildingCredit, onFrame, onRe
         host,
         data,
         altitude,
-        onReady: (controls, buildings, setStartingHeight) => {
-          if (!disposed) onReady(controls, buildings, setStartingHeight);
+        onReady: (controls, buildings) => {
+          if (!disposed) onReady(controls, buildings);
         },
         onError: fail,
       });
