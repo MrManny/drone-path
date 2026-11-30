@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,22 +20,22 @@ const fakeScene = vi.hoisted((): Scene => ({
 }));
 
 const slots = vi.hoisted(() => ({ scene: fakeScene }));
-const replayCamera = vi.hoisted(() => ({ select: vi.fn(), adjust: vi.fn(), reset: vi.fn() }));
+const replayCamera = vi.hoisted(() => ({ adjust: vi.fn() }));
+const replayBuildings = vi.hoisted(() => ({ bounds: null, display: vi.fn() }));
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');
   return slotMapIslandMock(() => slots.scene);
 });
 
-const setStartingHeight = vi.hoisted(() => vi.fn());
 const replayIsland = vi.hoisted(() => vi.fn());
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ReplayIsland: ({ onReady, onFailure }: {
-    onReady: (camera: typeof replayCamera, buildings: null, setHeight: typeof setStartingHeight) => void;
+    onReady: (camera: typeof replayCamera, buildings: typeof replayBuildings) => void;
     onFailure: () => void;
   }) => {
-    const ready = () => onReady(replayCamera, null, setStartingHeight);
+    const ready = () => onReady(replayCamera, replayBuildings);
     replayIsland({ onReady, onFailure, ready });
     return (
       <>
@@ -101,71 +100,28 @@ describe('MapCard', () => {
 describe('MapCard replay', () => {
   const noop = () => {};
 
-  function ReplayCard() {
-    const heightControl = useState<number | null>(null);
-    return (
-      <MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} replayHeightControl={heightControl} />
-    );
-  }
-
   function renderReplay() {
-    return render(<ReplayCard />);
+    return render(<MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} />);
   }
 
-  it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
+  it('loads 3D on request, keeps the 2D island mounted across switches, and omits camera/altitude bars', async () => {
     renderReplay();
     const island = screen.getByTestId('map-island');
     expect(screen.queryByText('Ready replay')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
     fireEvent.click(screen.getByText('Ready replay'));
-    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset camera' })).toBeNull();
+    expect(screen.queryByText(/Estimated altitude|Starting height/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(screen.queryByText('Ready replay')).toBeNull();
-    await act(async () => {});
-  });
-
-  it('applies a starting height without replacing the scene and restores the estimate on request', async () => {
-    renderReplay();
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    fireEvent.click(screen.getByText('Ready replay'));
-    const ready = replayIsland.mock.lastCall![0].onReady;
-    const estimate = 'Estimated altitude · 0 m at first fix';
-    const entry = 'Drone height above ground at first GPS fix (m)';
-    fireEvent.click(screen.getByText(estimate));
-    const input = screen.getByLabelText(entry);
-    const form = input.closest('form')!;
-    fireEvent.change(input, { target: { value: '-2' } });
-    fireEvent.submit(form);
-    expect(screen.getByText(estimate)).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenCalledExactlyOnceWith(0);
-    fireEvent.change(input, { target: { value: '17.5' } });
-    fireEvent.submit(form);
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-    expect(replayIsland.mock.lastCall![0].onReady).toBe(ready);
-
-    fireEvent.click(screen.getByRole('button', { name: '2D' }));
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    fireEvent.click(screen.getByText('Ready replay'));
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-
-    fireEvent.click(screen.getByText('Starting height set · 17.5 m'));
-    const revisedInput = screen.getByRole<HTMLInputElement>('spinbutton', { name: entry });
-    fireEvent.change(revisedInput, { target: { value: '1e40' } });
-    expect(revisedInput.validity.rangeOverflow).toBe(true);
-    fireEvent.submit(revisedInput.closest('form')!);
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-    fireEvent.change(revisedInput, { target: { value: '0' } });
-    fireEvent.submit(revisedInput.closest('form')!);
-    expect(screen.getByText('Starting height set · 0 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(0);
-    fireEvent.click(screen.getByText('Starting height set · 0 m'));
-    fireEvent.click(screen.getByRole('button', { name: 'Use estimate' }));
-    expect(screen.getByText(estimate)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     await act(async () => {});
   });
 
@@ -178,7 +134,6 @@ describe('MapCard replay', () => {
         onScene={onScene}
         layout="split"
         onReplayFrame={onReplayFrame}
-        replayHeightControl={[null, vi.fn()]}
       />
     );
     const { rerender } = render(card(DATA));
@@ -195,7 +150,7 @@ describe('MapCard replay', () => {
     expect(replacement.onReady).not.toBe(first.onReady);
     expect(island.parentElement?.style.visibility).toBe('');
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
-    expect(screen.queryByText('Estimated altitude · 0 m at first fix')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
 
     act(() => {
       first.ready();
@@ -206,7 +161,7 @@ describe('MapCard replay', () => {
 
     fireEvent.click(screen.getByText('Ready replay'));
     act(() => first.ready());
-    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
     expect(island.parentElement?.style.visibility).toBe('hidden');
     await act(async () => {});
   });
@@ -218,26 +173,7 @@ describe('MapCard replay', () => {
     expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('Fail replay')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
-    await act(async () => {});
-  });
-
-  it('shows camera controls only after 3D is ready and sends mode, adjustment and reset commands', async () => {
-    renderReplay();
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
-    fireEvent.click(screen.getByText('Ready replay'));
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(follow);
-    expect(follow.getAttribute('aria-pressed')).toBe('true');
-    expect(replayCamera.select).toHaveBeenCalledWith('follow');
-    fireEvent.click(screen.getByLabelText('Adjust camera'));
-    fireEvent.click(screen.getByRole('button', { name: 'Orbit right' }));
-    expect(replayCamera.adjust).toHaveBeenCalledWith('bearing', 1);
-    fireEvent.click(screen.getByRole('button', { name: 'Reset camera' }));
-    expect(replayCamera.reset).toHaveBeenCalledOnce();
-    expect(follow.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     await act(async () => {});
   });
 });
@@ -302,19 +238,35 @@ describe('MapCard map-loading busy state', () => {
   );
 });
 
-describe('MapCard chip strip (#236)', () => {
+describe('MapCard chip strip (#236, #475)', () => {
+  const TELEMETRY_DATA = {
+    hud: { heading: false, alt: true, speed: true },
+    speed: [0.4],
+    alt: [9],
+    zoom: 14,
+  } as unknown as SceneData;
+  const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
+
   it.for(['split', 'overlay'] as const)(
-    'mounts the strip outside the map area in the %s layout',
+    'mounts the strip outside the map area when telemetry or zoom is present in the %s layout',
     (layout) => {
-      const { container } = render(<MapCard data={DATA} onScene={() => {}} layout={layout} />);
+      const { container } = render(
+        <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
+      );
       const card = container.querySelector('.map-card') as HTMLElement;
       const map = card.querySelector('.map-card-map') as HTMLElement;
       const strip = card.querySelector('.map-card-strip') as HTMLElement;
       expect(map).toBeTruthy();
       expect(strip).toBeTruthy();
       expect(map.nextElementSibling).toBe(strip);
+      expect(strip.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
     },
   );
+
+  it('renders no strip when neither telemetry nor zoom controls are present', () => {
+    const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
+    expect(container.querySelector('.map-card-strip')).toBeNull();
+  });
 
   it('keeps the island in the map area and the busy label on the card', () => {
     const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
@@ -329,15 +281,15 @@ describe('MapCard chip strip (#236)', () => {
     expect(container.querySelector('.map-card-map')).toBeNull();
   });
 
-  it('keeps one strip and its readout host alive across layout swaps for the scene', () => {
+  it('keeps one strip alive across layout swaps when zoom or telemetry is shown', () => {
     const { container, rerender } = render(
-      <MapCard data={DATA} onScene={() => {}} layout="split" />,
+      <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout="split" zoomControls={CONTROLS} />,
     );
     const strip = container.querySelector('.map-card-strip');
-    const readouts = container.querySelector('.map-strip-readouts');
-    rerender(<MapCard data={DATA} onScene={() => {}} layout="overlay" />);
+    rerender(
+      <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout="overlay" zoomControls={CONTROLS} />,
+    );
     expect(container.querySelector('.map-card-strip')).toBe(strip);
-    expect(container.querySelector('.map-strip-readouts')).toBe(readouts);
   });
 });
 
@@ -389,73 +341,33 @@ describe('MapCard zoom column (#270, #272)', () => {
     expect(onStep).toHaveBeenNthCalledWith(2, -1);
   });
 
-  it('renders the readout host but no zoom column without zoom controls', () => {
-    const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
+  it('renders the telemetry row without a zoom column when zoomControls is omitted', () => {
+    const { container } = render(
+      <MapCard
+        data={{ hud: { heading: false, alt: true, speed: false }, speed: [], alt: [12], zoom: 14 } as unknown as SceneData}
+        onScene={() => {}}
+        layout="split"
+      />,
+    );
     expect(container.querySelector('.map-strip-zoom')).toBeNull();
-    expect(container.querySelector('.map-strip-readouts')).toBeTruthy();
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 12 m');
   });
 });
 
-describe('MapCard style contract (#236)', () => {
+describe('MapCard style contract (#236, #475)', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
 
-  it('keeps the readouts in one bottom strip outside the map image', () => {
+  it('keeps the strip in one compact flex footer outside the map image', () => {
     expect(cssText).toMatch(/\.map-card \{[^}]*flex-direction: column/);
     expect(cssText).toMatch(/\.map-card-map \{[^}]*flex: 1 1 auto/);
     expect(cssText).toMatch(/\.map-card-strip \{[^}]*flex: none/);
-    // The strip never hides (#272): disabled chips keep their column and read "--".
-    expect(cssText).not.toContain('.map-card-strip:empty');
+    expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: flex/);
+    expect(cssText).toMatch(/\.map-strip-telemetry \{[^}]*font-variant-numeric: tabular-nums/);
+    expect(cssText).toMatch(/\.map-strip-settings \{[^}]*width: 24px/);
   });
 
-  it('stacks the strip labels above dimmable values', () => {
-    expect(cssText).toMatch(/\.map-readout \.label,[^}]*font-size: var\(--type-label\)/);
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*font-size: var\(--type-readout-emphasis\)/);
-    expect(cssText).toMatch(/\.map-readout-off \.value,\s*\.readout\.readout-off \{[^}]*color: var\(--text-3\)/);
-  });
-
-  it('aligns labels and values on two shared grid rows (#272 feedback)', () => {
-    // One two-row grid: labels share a line and values and the stepper share
-    // one baseline; the scene cells join the rows through display: contents.
-    expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: grid/);
-    expect(cssText).toMatch(/\.map-card-strip \{[^}]*align-items: baseline/);
-    expect(cssText).toMatch(/\.map-strip-readouts,[^}]*display: contents/);
-    expect(cssText).toMatch(/\.map-readout \.label,[^}]*grid-row: 1/);
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*grid-row: 2/);
-    expect(cssText).toMatch(/#chip-speed \.label,[^}]*grid-column: 1/);
-    expect(cssText).toMatch(/#chip-alt \.label,[^}]*grid-column: 2/);
-    expect(cssText).toMatch(/\.map-strip-zoom \.map-zoom-stepper \{[^}]*grid-row: 2/);
-  });
-
-  it('keeps every value-line box on one 30px baseline (#272 feedback)', () => {
-    // The value and the stepper buttons share identical 30px line boxes in
-    // plain inline flow, so the glyphs sit on one text baseline by
-    // construction — no flex baseline synthesis to drift.
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper button \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper button \{[^}]*display: inline-block/);
-  });
-
-  it('scales the strip micro-labels down in the compact card', () => {
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.label,[^}]*font-size: 9px/);
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.value \{[^}]*font-size: 12px/);
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.unit \{[^}]*font-size: 9px/);
-  });
-
-  it('keeps the zoom readout column in the compact strip (#287)', () => {
-    // The PiP strip keeps the Zoom column down to its readout: a third grid
-    // column, placed like the values and scaled to the compact value line.
-    expect(cssText).toMatch(
-      /\.map-card-overlay \.map-card-strip \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) auto/,
-    );
-    expect(cssText).toMatch(/\.map-strip-zoom > \.map-zoom-level \{[^}]*grid-row: 2/);
-    expect(cssText).toMatch(
-      /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
-    );
-  });
-
-  it('keeps the zoom stepper bare with no pill container or borders (#272)', () => {
+  it('keeps zoom stepper bare with no pill container or borders (#272)', () => {
     expect(cssText).not.toContain('.map-zoom-pill');
     expect(cssText).not.toContain('.map-card-zoom');
     const group = /\.map-zoom-stepper \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
@@ -464,6 +376,14 @@ describe('MapCard style contract (#236)', () => {
     const buttons = /\.map-zoom-stepper button \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(buttons).toContain('border: 0');
     expect(buttons).toContain('background: transparent');
+  });
+
+  it('scales the compact overlay strip down in the PiP card', () => {
+    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-telemetry \{[^}]*font-size: 11px/);
+    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-zoom \.label \{[^}]*font-size: 9px/);
+    expect(cssText).toMatch(
+      /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
+    );
   });
 
   it('renders the compact attribution flush on the map bottom row', () => {
@@ -485,5 +405,15 @@ describe('MapCard style contract (#236)', () => {
     expect(cssText).toMatch(/\.pane-video > \.busy-status \{[^}]*bottom: calc\(50% \+ 56px\)/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 34px/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*bottom: auto/);
+  });
+
+  it('keeps replay overlay controls translucent at rest and solid opaque on hover or focus (#477, #478)', () => {
+    expect(cssText).not.toContain('.replay-altitude-reference');
+    expect(cssText).not.toContain('.replay-camera-adjustments');
+    expect(cssText).toMatch(/\.replay-toolbar \{[^}]*opacity: 0\.78/);
+    expect(cssText).toMatch(
+      /\.map-card-map:hover \.replay-toolbar,\s*\.replay-toolbar:focus-within \{[^}]*opacity: 1/,
+    );
+    expect(cssText).toMatch(/\.replay-toolbar span,\s*\.replay-dimensions,\s*button\.replay-buildings \{[^}]*background: var\(--surface-1\)/);
   });
 });

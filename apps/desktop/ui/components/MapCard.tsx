@@ -8,12 +8,11 @@ import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
+import type { StripTelemetry } from '../lib/stripreadout.js';
+import { stripTelemetryAt } from '../lib/stripreadout.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
-import { ReplayCameraBar } from './ReplayCameraBar.js';
-import { ReplayAltitudeReference } from './ReplayAltitudeReference.js';
-import type { ReplayHeightControl } from './ReplayAltitudeReference.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
 
@@ -22,11 +21,12 @@ type MapCardProps =
       data: SceneData;
       onScene: (scene: Scene) => void;
       layout: StageLayout;
+      telemetry?: StripTelemetry;
+      onOpenMapAppearance?: () => void;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
       onReplayCamera?: (camera: ReplayCameraControls | null) => void;
       replayAltitude?: readonly number[];
-      replayHeightControl?: ReplayHeightControl;
     }
   | { data: null; layout: StageLayout };
 
@@ -55,17 +55,13 @@ export function MapCard(props: MapCardProps) {
       : null,
     [replay, data, altitude, onReplayFrame],
   );
-  const heightControl = withScene?.replayHeightControl;
-  const startingHeight = heightControl?.[0] ?? null;
   const [readyReplay, setReadyReplay] = useState<{
     source: NonNullable<typeof activeSource>;
     camera: ReplayCameraControls;
     buildings: ReplayBuildingControls;
-    setStartingHeight: (height: number) => void;
   } | null>(null);
   const readyCamera = readyReplay?.source === activeSource ? readyReplay.camera : null;
   const readyBuildings = readyReplay?.source === activeSource ? readyReplay.buildings : null;
-  const updateStartingHeight = readyReplay?.source === activeSource ? readyReplay.setStartingHeight : null;
   const [creditedBuildings, setCreditedBuildings] = useState<ReplayBuildingControls | null>(null);
   const showBuildingCredit = readyBuildings !== null && creditedBuildings === readyBuildings;
   const replayReady = readyCamera !== null;
@@ -84,26 +80,17 @@ export function MapCard(props: MapCardProps) {
     };
   }, [activeSource]);
 
-  useLayoutEffect(() => {
-    updateStartingHeight?.(startingHeight ?? 0);
-  }, [startingHeight, updateStartingHeight]);
-
   const onReplayReady = useCallback((
     camera: ReplayCameraControls,
     buildings: ReplayBuildingControls,
-    setStartingHeight: (height: number) => void,
   ) => {
     if (activeSource && currentSource.current === activeSource) {
-      setReadyReplay({ source: activeSource, camera, buildings, setStartingHeight });
+      setReadyReplay({ source: activeSource, camera, buildings });
     }
   }, [activeSource]);
   const onReplayFailure = useCallback(() => {
     if (activeSource && currentSource.current === activeSource) setReplay('failed');
   }, [activeSource]);
-  // The scene writes the chip readouts into the strip's readout host. It stays
-  // mounted for the whole scene lifetime so the element the scene holds never
-  // goes stale when the HUD toggles.
-  const stripRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!delivery) return;
@@ -136,7 +123,7 @@ export function MapCard(props: MapCardProps) {
         <>
           <div className="map-card-map">
             <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
-              <MapIsland data={withScene.data} onScene={handleScene} hudHostRef={stripRef} />
+              <MapIsland data={withScene.data} onScene={handleScene} />
             </div>
             {activeSource ? (
               <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
@@ -156,19 +143,16 @@ export function MapCard(props: MapCardProps) {
                     if (!activeSource) setReplay('requested');
                   }}>3D</button>
                 </div>
+                {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
                 {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
                 {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
-                {readyCamera ? <ReplayCameraBar camera={readyCamera} /> : null}
-                {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-                {replayReady && heightControl ? (
-                  <ReplayAltitudeReference height={startingHeight} onChange={heightControl[1]} />
-                ) : null}
               </div>
             ) : null}
           </div>
           <MapStrip
-            hudHostRef={stripRef}
             layout={layout}
+            telemetry={withScene.telemetry ?? stripTelemetryAt(withScene.data, 0)}
+            onOpenMapAppearance={withScene.onOpenMapAppearance}
             zoomControls={replayReady ? undefined : withScene.zoomControls}
             visibleZoom={withScene.data.zoom}
           />

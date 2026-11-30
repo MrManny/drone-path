@@ -37,8 +37,8 @@ vi.mock('drone-path-engine/renderer/boot', async () => {
 });
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
-  ReplayIsland: ({ onReady }: { onReady: (camera: object, buildings: null, setHeight: () => void) => void }) => (
-    <button type="button" onClick={() => onReady({}, null, () => {})}>Ready replay</button>
+  ReplayIsland: ({ onReady }: { onReady: (camera: object, buildings: null) => void }) => (
+    <button type="button" onClick={() => onReady({}, null)}>Ready replay</button>
   ),
 }));
 
@@ -912,41 +912,6 @@ describe('Archive workspace and mode switch', () => {
     expect(
       screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected'),
     ).toBeNull();
-  });
-
-  it('keeps the 3D starting height across workspace changes and resets it on open', async () => {
-    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
-    render(<Page />);
-
-    function openReplay() {
-      fireEvent.click(screen.getByRole('button', { name: '3D' }));
-      fireEvent.click(screen.getByText('Ready replay'));
-    }
-
-    const estimate = 'Estimated altitude · 0 m at first fix';
-    const known = 'Starting height set · 24 m';
-    await expandFirstFlight();
-    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    await screen.findByRole('button', { name: '3D' });
-    openReplay();
-    fireEvent.click(screen.getByText(estimate));
-    const input = screen.getByRole('spinbutton', { name: 'Drone height above ground at first GPS fix (m)' });
-    fireEvent.change(input, { target: { value: '24' } });
-    fireEvent.submit(input.closest('form')!);
-    expect(screen.getByText(known)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Archive' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Review' }));
-    openReplay();
-    expect(screen.getByText(known)).toBeTruthy();
-
-    bridge.pickRecording.mockResolvedValueOnce({ ok: true });
-    bridge.getSession.mockResolvedValueOnce({ ...SESSION, video: { ...SESSION.video, src: '/second-video' } });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Open…' }));
-    await waitFor(() => expect(document.querySelector('video')?.getAttribute('src')).toBe('/second-video'));
-    openReplay();
-    expect(screen.getByText(estimate)).toBeTruthy();
   });
 
   it('switches between Archive and Review via header tab keyboard navigation while preserving tab focus', async () => {

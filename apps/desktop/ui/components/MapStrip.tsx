@@ -1,31 +1,68 @@
 'use client';
 
-import { useTranslation } from '../lib/i18n.js';
-import type { RefObject } from 'react';
+import { Settings } from 'lucide-react';
 
+import { useTranslation } from '../lib/i18n.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
+import { EMPTY_TELEMETRY } from '../lib/stripreadout.js';
+import type { StripTelemetry } from '../lib/stripreadout.js';
 import { ZoomReadout } from './ZoomReadout.js';
 import { ZoomStepper } from './ZoomStepper.js';
 
 export interface MapStripProps {
-  /** The scene writes the readout columns into this host; it stays mounted. */
-  hudHostRef: RefObject<HTMLDivElement | null>;
   layout: StageLayout;
+  telemetry?: StripTelemetry;
+  onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   /** The level the map currently shows, as planned for the preview. */
   visibleZoom: number;
 }
 
-/** The one compact surface below the map: Speed | Altitude readouts beside the
-    Zoom column. The readouts are scene-owned; the Zoom column carries the bare
-    stepper in split view and only its readout in the compact PiP card — the
-    level and its live region stay mounted in both layouts (#287). */
-export function MapStrip({ hudHostRef, layout, zoomControls, visibleZoom }: MapStripProps) {
+/** Optional footer strip below the map: inline live telemetry (only when
+    enabled and available) with a Map appearance cog, plus 2D zoom controls. */
+export function MapStrip({
+  layout,
+  telemetry = EMPTY_TELEMETRY,
+  onOpenMapAppearance,
+  zoomControls,
+  visibleZoom,
+}: MapStripProps) {
   const t = useTranslation();
+  const hasSpeed = telemetry.speed !== null;
+  const hasAlt = telemetry.alt !== null;
+  const hasTelemetry = hasSpeed || hasAlt;
+
+  if (!hasTelemetry && !zoomControls) return null;
+
   return (
     <div className="map-card-strip">
-      <div className="map-strip-readouts" ref={hudHostRef} />
+      {hasTelemetry ? (
+        <div className="map-strip-telemetry">
+          {hasSpeed ? (
+            <span className="map-strip-reading">
+              {t('mapStrip.speedValue', { value: telemetry.speed! })}
+            </span>
+          ) : null}
+          {hasSpeed && hasAlt ? (
+            <span className="map-strip-sep" aria-hidden="true">{' · '}</span>
+          ) : null}
+          {hasAlt ? (
+            <span className="map-strip-reading">
+              {t('mapStrip.altitudeValue', { value: telemetry.alt! })}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="map-strip-settings"
+            aria-label={t('mapStrip.mapAppearance')}
+            title={t('mapStrip.mapAppearance')}
+            onClick={onOpenMapAppearance}
+          >
+            <Settings size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       {zoomControls ? (
         <div className="map-strip-zoom">
           <span className="label">{t('mapStrip.zoom')}</span>

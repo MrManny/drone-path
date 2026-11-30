@@ -111,7 +111,7 @@ class SceneState implements Scene {
   private altChip: HTMLElement | null = null;
   private speedChip: HTMLElement | null = null;
   /** Chip container: inside the map frame for exports, or an external strip. */
-  private readonly hudRoot: HTMLElement;
+  private hudRoot: HTMLElement | null;
   /** External strips get the column markup; the export frame keeps its pills. */
   private readonly externalHud: boolean;
   private curIdx = 0;
@@ -126,10 +126,13 @@ class SceneState implements Scene {
     this.styleEl = document.createElement('style');
     document.head.appendChild(this.styleEl);
     // One definedness rule for both: a caller either supplies the external
-    // strip host or gets the in-frame export HUD, never a mix of the two.
+    // strip host or gets the in-frame export HUD (unless hudPills is false),
+    // never a mix of the two.
     const externalHud = hudHost !== undefined;
-    host.innerHTML = mapMarkup(externalHud ? null : firstData.hud, firstData.attribution);
-    this.hudRoot = hudHost ?? el<HTMLElement>(host, '#hud');
+    const suppressHud = externalHud || firstData.hudPills === false;
+    host.innerHTML = mapMarkup(suppressHud ? null : firstData.hud, firstData.attribution);
+    this.frameEl = el<HTMLElement>(host, '#map-frame');
+    this.hudRoot = hudHost ?? host.querySelector<HTMLElement>('#hud');
     this.externalHud = externalHud;
     this.attrEl = el<HTMLElement>(host, '#attr');
     this.applyChrome();
@@ -155,7 +158,6 @@ class SceneState implements Scene {
     this.latlngs = this.latlngsOf(firstData);
     this.bb = L.latLngBounds(this.latlngs);
 
-    this.frameEl = el<HTMLElement>(host, '#map-frame');
     this.scalelineEl = el<HTMLElement>(host, '#scaleline');
     this.scaletextEl = el<HTMLElement>(host, '#scaletext');
 
@@ -362,14 +364,25 @@ class SceneState implements Scene {
     // Scoped to the chip container so an external strip and a second scene
     // (the export preview) can never cross-write. A scene whose caller
     // overlays its own pills draws none of its own (#283).
-    this.hudRoot.innerHTML = this.externalHud
-      ? stripReadoutMarkup(this.data.hud, this.data.stripLabels)
-      : this.data.hudPills === false
-        ? ''
-        : hudMarkup(this.data.hud);
-    this.headingChip = this.hudRoot.querySelector<HTMLElement>('#chip-heading');
-    this.altChip = this.hudRoot.querySelector<HTMLElement>('#chip-alt');
-    this.speedChip = this.hudRoot.querySelector<HTMLElement>('#chip-speed');
+    if (this.externalHud) {
+      if (this.hudRoot) {
+        this.hudRoot.innerHTML = stripReadoutMarkup(this.data.hud, this.data.stripLabels);
+      }
+    } else if (this.data.hudPills === false) {
+      this.hudRoot?.remove();
+      this.hudRoot = null;
+    } else {
+      if (!this.hudRoot) {
+        const hud = document.createElement('div');
+        hud.id = 'hud';
+        this.frameEl.insertBefore(hud, this.attrEl);
+        this.hudRoot = hud;
+      }
+      this.hudRoot.innerHTML = hudMarkup(this.data.hud);
+    }
+    this.headingChip = this.hudRoot?.querySelector<HTMLElement>('#chip-heading') ?? null;
+    this.altChip = this.hudRoot?.querySelector<HTMLElement>('#chip-alt') ?? null;
+    this.speedChip = this.hudRoot?.querySelector<HTMLElement>('#chip-speed') ?? null;
     if (this.decor.arrowEl) {
       this.decor.arrowEl.style.display = this.data.hud.heading ? '' : 'none';
     }

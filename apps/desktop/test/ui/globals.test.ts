@@ -167,4 +167,15 @@ describe('selection-state style contract (#285)', () => {
     expect(cssText).toMatch(rulePattern('.workspace-main', 'flex: 1 1 auto'));
     expect(cssText).toMatch(rulePattern('.workspace-main', 'display: flex'));
   });
+
+  it('gives the split separator a high-contrast focus ring and grip dots (#476)', () => {
+    expect(cssText).toMatch(rulePattern('.stage-splitter:focus-visible .stage-splitter-thumb', 'outline: 2px solid var(--focus)'));
+    expect(cssText).toMatch(rulePattern('.stage-splitter:focus-visible .stage-splitter-thumb', 'outline-offset: 2px'));
+    const surface3 = parseColor(tokenValue('--surface-3')).slice(0, 3) as [number, number, number];
+    const dot = parseColor(tokenValue('--text')).slice(0, 3) as [number, number, number];
+    const focus = parseColor(tokenValue('--focus')).slice(0, 3) as [number, number, number];
+    const page = parseColor(tokenValue('--page')).slice(0, 3) as [number, number, number];
+    expect(contrastRatio(dot, surface3)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(focus, page)).toBeGreaterThanOrEqual(3);
+  });
 });

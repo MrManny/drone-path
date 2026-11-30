@@ -104,7 +104,9 @@ select {
   input[type='radio'],
   input[type='number'],
   select,
-  .progress-fill {
+  .progress-fill,
+  .stage-splitter::before,
+  .stage-splitter-thumb {
     transition: none;
   }
 }
@@ -373,6 +375,72 @@ button.primary {
   box-sizing: border-box;
   overflow: hidden;
 }
+.stage[data-resizable='true'] {
+  gap: 0;
+}
+.stage-splitter {
+  position: relative;
+  flex: none;
+  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.stage-splitter::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-0.5px);
+  background: var(--hairline);
+  transition: background-color var(--motion) var(--ease);
+}
+.stage-splitter:hover::before,
+.stage-splitter.dragging::before {
+  background: var(--hairline-strong);
+}
+.stage-splitter-thumb {
+  position: relative;
+  width: 8px;
+  height: 46px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition:
+    background-color var(--motion) var(--ease),
+    border-color var(--motion) var(--ease);
+}
+.stage-splitter:hover .stage-splitter-thumb {
+  background: var(--surface-4);
+  border-color: var(--hairline-hover);
+}
+.stage-splitter.dragging .stage-splitter-thumb {
+  background: var(--surface-4);
+  border-color: var(--accent);
+}
+.stage-splitter:focus-visible .stage-splitter-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--focus);
+}
+.stage-splitter-dot {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--text);
+}
 .pane-video {
   position: relative;
   flex: 1 1 auto;
@@ -442,80 +510,77 @@ button.primary {
   flex: 1 1 auto;
   min-height: 0;
 }
-/* One compact strip along the card's bottom edge, outside the map image so the
-   readouts never cover the map (#272). The strip is ONE two-row grid — labels
-   above values — so every column's label shares a line and every value and the
-   bare zoom stepper share one baseline (#272 feedback). display: contents lets
-   the scene-written readout cells join the strip's grid rows directly. The
-   strip never hides: a disabled chip keeps its column and shows a dimmed "--"
-   instead of a value. */
+/* Optional compact strip along the card's bottom edge, outside the map image:
+   inline telemetry (when enabled and available) with a Map appearance cog,
+   and/or 2D zoom controls. */
 .map-card-strip {
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  column-gap: 16px;
-  row-gap: 2px;
-  align-items: baseline;
-  padding: 8px 12px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 6px 12px;
   background: var(--surface-1);
   border-top: 1px solid var(--hairline);
 }
-.map-strip-readouts,
-.map-readout,
-.map-strip-zoom {
-  display: contents;
+.map-strip-telemetry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--type-readout);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  color: var(--text-2);
 }
-.map-readout .label,
+.map-strip-sep {
+  color: var(--text-3);
+}
+.map-strip-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+}
+.map-strip-settings svg {
+  width: 14px;
+  height: 14px;
+}
+.map-strip-settings:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-3);
+}
+.map-strip-settings:active:not(:disabled) {
+  background: var(--surface-4);
+}
+.map-strip-zoom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
 .map-strip-zoom .label {
-  grid-row: 1;
   font-size: var(--type-label);
   font-weight: 600;
   letter-spacing: 0.5px;
   color: var(--text-2);
 }
-.map-readout .value {
-  grid-row: 2;
-  /* One 30px line box shared with the stepper buttons: every value and the
-     stepper glyphs sit on the same text baseline (#272 feedback). */
-  line-height: 30px;
-  font-size: var(--type-readout-emphasis);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-#chip-speed .label,
-#chip-speed .value {
-  grid-column: 1;
-}
-#chip-alt .label,
-#chip-alt .value {
-  grid-column: 2;
-}
-.map-strip-zoom .label,
-.map-strip-zoom .map-zoom-stepper {
-  grid-column: 3;
-}
-.map-strip-zoom .map-zoom-stepper {
-  grid-row: 2;
-}
-/* In the PiP strip the Zoom column carries only its readout — a direct grid
-   child placed like the values, left-aligned with its label (#287). The child
-   combinator keeps the stepper's nested readout out of this placement. */
 .map-strip-zoom > .map-zoom-level {
-  grid-column: 3;
-  grid-row: 2;
   min-width: 0;
   margin: 0;
   text-align: left;
 }
-.map-readout .unit {
-  margin-left: 4px;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--text-3);
-}
-/* Off readouts use a dimmed "--" placeholder. */
-.map-readout-off .value,
 .readout.readout-off {
   font-weight: 500;
   color: var(--text-3);
@@ -558,28 +623,24 @@ button.primary {
   color: var(--text);
   white-space: nowrap;
 }
-/* The compact PiP card scales the strip's micro-labels with the furniture and
-   keeps the Zoom column down to its readout (no stepper buttons in PiP). */
+/* The compact PiP card scales the strip's micro-labels down and keeps the
+   Zoom column down to its readout (no stepper buttons in PiP). */
 .map-card-overlay .map-card-strip {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  column-gap: 6px;
-  row-gap: 1px;
-  padding: 4px 6px;
+  gap: 4px 8px;
+  padding: 4px 8px;
 }
-.map-card-overlay .map-readout .label,
+.map-card-overlay .map-strip-telemetry {
+  font-size: 11px;
+  line-height: 18px;
+}
+.map-card-overlay .map-strip-settings {
+  width: 20px;
+  height: 20px;
+}
 .map-card-overlay .map-strip-zoom .label {
   font-size: 9px;
   letter-spacing: 0.5px;
 }
-.map-card-overlay .map-readout .value {
-  font-size: 12px;
-  line-height: 20px;
-}
-.map-card-overlay .map-readout .unit {
-  font-size: 9px;
-}
-/* The PiP zoom readout shares the compact value line so the strip's
-   baselines hold (#287). */
 .map-card-overlay .map-strip-zoom > .map-zoom-level {
   font-size: 12px;
   line-height: 20px;
@@ -1584,9 +1645,8 @@ button.primary {
   color: var(--danger-text);
 }
 .map-zoom-message {
-  grid-column: 1 / -1;
-  grid-row: 3;
-  justify-self: end;
+  flex-basis: 100%;
+  text-align: right;
   white-space: normal;
 }
 .settings-group {
@@ -2885,164 +2945,106 @@ input[type='radio']:disabled {
 .replay-toolbar {
   position: absolute;
   z-index: 500;
-  top: 6px;
-  left: 6px;
-  right: 6px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
   pointer-events: none;
   font-size: 12px;
+  opacity: 0.78;
+  transition: opacity var(--motion) var(--ease);
+}
+
+.map-card-map:hover .replay-toolbar,
+.replay-toolbar:focus-within {
+  opacity: 1;
 }
 
 .replay-toolbar span,
-.replay-dimensions {
-  padding: 3px;
+.replay-dimensions,
+button.replay-buildings {
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
-  background: var(--bar);
+  background: var(--surface-1);
+}
+
+.map-card-map:hover .replay-toolbar span,
+.map-card-map:hover .replay-dimensions,
+.map-card-map:hover button.replay-buildings,
+.replay-toolbar:focus-within span,
+.replay-toolbar:focus-within .replay-dimensions,
+.replay-toolbar:focus-within button.replay-buildings {
+  background: var(--surface-1);
 }
 
 .replay-toolbar span {
-  padding-inline: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
 }
 
 .replay-dimensions {
   display: flex;
   gap: 2px;
+  padding: 2px;
   pointer-events: auto;
 }
 
 .replay-dimensions button {
-  min-width: 32px;
+  min-width: 34px;
   min-height: 24px;
-  padding: 0 4px;
+  padding: 0 6px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: calc(var(--radius-control) - 2px);
   background: transparent;
   color: var(--text);
+  font-size: 13px;
   cursor: pointer;
+}
+
+.replay-dimensions button:not([aria-pressed='true']):hover {
+  background: var(--surface-3);
 }
 
 .replay-dimensions button[aria-pressed='true'],
 .replay-dimensions button[aria-pressed='true']:hover {
   background: var(--accent);
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
-.replay-dimensions button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.replay-altitude-reference {
-  pointer-events: auto;
-  border-radius: var(--radius-control);
-  background: var(--bar);
-}
-
-.replay-altitude-reference summary {
-  padding: 6px;
-  cursor: pointer;
-}
-
-.replay-altitude-reference form {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
-  display: grid;
-  max-width: 100%;
-  gap: 6px;
-  padding: 8px;
-  background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-float);
-}
-
-.map-card-overlay .replay-toolbar:has(> .replay-altitude-reference[open]) {
-  max-height: calc(100% - 12px);
-  align-content: flex-start;
-  overflow-y: auto;
-  pointer-events: auto;
-}
-
-.map-card-overlay .replay-altitude-reference {
-  max-width: 100%;
-}
-
-.map-card-overlay .replay-altitude-reference form {
-  position: static;
-}
-
-.replay-altitude-reference label {
-  display: grid;
-  gap: 4px;
-}
-
-.replay-altitude-reference input {
-  min-width: 0;
-  width: 100%;
-  min-height: 28px;
-  padding-inline: 6px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-}
-
-.replay-altitude-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.replay-altitude-actions button {
-  min-height: 28px;
-  padding-inline: 6px;
-}
-
-.replay-camera-adjustments {
-  pointer-events: auto;
-  border-radius: var(--radius-control);
-  background: var(--bar);
-}
-
-.replay-camera-adjustments summary {
-  display: grid;
-  place-items: center;
+button.replay-buildings {
   min-width: 32px;
   min-height: 30px;
-  list-style: none;
-  cursor: pointer;
+  padding: 0;
+  color: var(--text);
+  pointer-events: auto;
 }
 
-.replay-camera-adjustments summary::-webkit-details-marker {
-  display: none;
+button.replay-buildings svg {
+  width: 15px;
+  height: 15px;
 }
 
-.replay-camera-actions {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 100%;
-  gap: 4px;
-  padding: 6px;
-  background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-float);
+button.replay-buildings:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: var(--hairline-hover);
 }
 
-.replay-camera-actions button {
-  min-height: 28px;
-  padding-inline: 6px;
+button.replay-buildings[aria-pressed='true'],
+button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
 }
 
-.replay-dimensions button > svg {
-  vertical-align: middle;
+.replay-dimensions button:focus-visible,
+button.replay-buildings:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

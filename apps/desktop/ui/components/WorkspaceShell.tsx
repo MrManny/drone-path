@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { PlayerActionHandlers } from '../hooks/usePlayerHotkeys.js';
@@ -33,6 +33,7 @@ interface WorkspaceShellProps {
   extraActions?: Partial<Record<MenuItemId, () => void>>;
   hotkeyHandlers?: Omit<PlayerActionHandlers, 'openRecording' | 'closeOverlay'>;
   hotkeyTiming?: { fps: number; frames: number };
+  mainStyle?: CSSProperties;
   stage: ReactNode;
   transport?: Omit<TransportBarProps, 'dispatch'>;
   timeline?: Omit<TimelinePanelProps, 'dispatch'>;
@@ -57,6 +58,7 @@ export function WorkspaceShell({
   extraActions,
   hotkeyHandlers,
   hotkeyTiming,
+  mainStyle,
   stage,
   transport,
   timeline,
@@ -117,7 +119,7 @@ export function WorkspaceShell({
         showModeSwitch={showModeSwitch}
         onModeChange={onModeChange}
       />
-      <main className="workspace-main">
+      <main className="workspace-main" style={mainStyle}>
         {stage}
         {showFooterControls ? (
           <>

@@ -127,8 +127,9 @@ function mapAction(
   if (isTextEntry(event.target)) return null;
   if (ctrl || meta || alt) return null;
 
+  const targetRole = roleOf(event.target);
   if (
-    roleOf(event.target) === 'tab' &&
+    (targetRole === 'tab' || targetRole === 'separator') &&
     (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End')
   ) {
     return null;

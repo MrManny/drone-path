@@ -288,7 +288,7 @@ describe('createScene', () => {
     const { host } = mount();
     const { L } = fakeL(host);
     const scene = createScene(host, sceneData({ hudPills: false }), { L });
-    expect(host.querySelector('#hud')?.textContent?.trim()).toBe('');
+    expect(host.querySelector('#hud')).toBeNull();
     expect(host.querySelector('#chip-heading')).toBeNull();
     expect(host.querySelector('#chip-alt')).toBeNull();
     expect(host.querySelector('#chip-speed')).toBeNull();

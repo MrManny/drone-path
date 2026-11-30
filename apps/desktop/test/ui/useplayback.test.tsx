@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Playback } from '../../ui/hooks/usePlayback.js';
 import { usePlayback } from '../../ui/hooks/usePlayback.js';
+import type { TelemetrySource } from '../../ui/lib/stripreadout.js';
 import { createFakeScene, flushRaf, installRafStub } from './harness.js';
 
 const VIDEO: PageVideo = { src: '/video', fps: 30, frames: 90, width: 1512, height: 2688 };
@@ -15,8 +16,12 @@ const fakeScene = createFakeScene();
 
 let api: Playback;
 
-function Harness(): ReactElement {
-  api = usePlayback(VIDEO, 3);
+function Harness({
+  telemetry,
+  onRender,
+}: { telemetry?: TelemetrySource; onRender?: () => void } = {}): ReactElement {
+  onRender?.();
+  api = usePlayback(VIDEO, 3, undefined, undefined, telemetry);
   return (
     <>
       <video ref={api.videoRef} />
@@ -317,5 +322,33 @@ describe('usePlayback', () => {
     });
     expect(media.state.playbackRate).toBe(3);
     expect(api.speed).toBe(3);
+  });
+
+  it('tracks formatted telemetry across scrubs and skips unchanged updates (#475)', () => {
+    const telemetry: TelemetrySource = {
+      hud: { heading: false, alt: true, speed: true },
+      speed: [0, 0.04, 2.5, null],
+      alt: [0, 0.2, -4.4, 9],
+    };
+    const renders = vi.fn();
+    render(<Harness telemetry={telemetry} onRender={renders} />);
+    stubPlayback();
+    expect(api.telemetry).toEqual({ speed: '0.0', alt: '0' });
+    const countAfterMount = renders.mock.calls.length;
+    const firstSnapshot = api.telemetry;
+
+    act(() => api.scrubTo(1));
+    act(() => flushRaf());
+    expect(renders.mock.calls.length).toBe(countAfterMount);
+    expect(api.telemetry).toBe(firstSnapshot);
+
+    act(() => api.scrubTo(2));
+    act(() => flushRaf());
+    expect(api.telemetry).toEqual({ speed: '2.5', alt: '-4' });
+    expect(renders.mock.calls.length).toBe(countAfterMount + 1);
+
+    act(() => api.scrubTo(3));
+    act(() => flushRaf());
+    expect(api.telemetry).toEqual({ speed: null, alt: '9' });
   });
 });
