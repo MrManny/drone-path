@@ -121,7 +121,7 @@ describe('useAppModals', () => {
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
-      result.current.openTrackSave(null, 'full recording (0:03)');
+      result.current.openTrackSave();
     });
     await waitFor(() => expect(result.current.dialogs.active).toBe('track-save'));
     expect(result.current.dialogs.dismissible).toBe(false);
@@ -142,7 +142,7 @@ describe('useAppModals', () => {
   it('clears export state when closing via dispatchDialog', () => {
     const { result } = renderHook(() => useAppModals());
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
+      result.current.openExport(DEFAULT_CONFIG);
     });
     expect(result.current.dialogs.active).toBe('export');
     expect(result.current.exportFlow.state).not.toBeNull();
@@ -159,7 +159,7 @@ describe('useAppModals', () => {
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
+      result.current.openExport(DEFAULT_CONFIG);
     });
     emitUpdateReady();
     expect(result.current.dialogs.active).toBe('export');
@@ -174,8 +174,8 @@ describe('useAppModals', () => {
 
     // Opening player modals is blocked while the update prompt is active.
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
-      result.current.openTrackSave(null, 'full recording (0:03)');
+      result.current.openExport(DEFAULT_CONFIG);
+      result.current.openTrackSave();
     });
     expect(result.current.dialogs.active).toBe('update');
 
@@ -203,19 +203,19 @@ describe('useAppModals', () => {
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
+      result.current.openExport(DEFAULT_CONFIG);
     });
     expect(result.current.dialogs.active).toBe('export');
 
     act(() => {
-      result.current.openTrackSave(null, 'full recording (0:03)');
+      result.current.openTrackSave();
     });
     await waitFor(() => expect(result.current.dialogs.active).toBe('track-save'));
     expect(result.current.exportFlow.state).toBeNull();
 
     // Cannot switch to export while track-save is still saving.
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
+      result.current.openExport(DEFAULT_CONFIG);
     });
     expect(result.current.dialogs.active).toBe('track-save');
 
@@ -224,7 +224,7 @@ describe('useAppModals', () => {
     });
     expect(result.current.dialogs.dismissible).toBe(true);
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG, { in: null, out: null }, 90);
+      result.current.openExport(DEFAULT_CONFIG);
     });
     expect(result.current.dialogs.active).toBe('export');
     expect(result.current.trackSave.phase).toBeNull();

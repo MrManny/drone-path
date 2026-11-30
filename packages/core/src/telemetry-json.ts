@@ -3,8 +3,6 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-import { resolveFrameRange } from './frame-range.js';
-import type { FrameRange } from './frame-range.js';
 import type { HeadingMode, TelemetrySource } from './telemetry-math.js';
 
 export const TELEMETRY_JSON_SCHEMA_VERSION = 1;
@@ -65,7 +63,6 @@ export interface TelemetryDocumentInput {
   source: TelemetrySource;
   headingMode: HeadingMode;
   frameCount: number;
-  frameStart?: number;
   gimbalDevice?: TelemetryGimbalDevice | null;
   frames: readonly TelemetryFrameInput[];
   headingDeg: readonly number[];
@@ -121,28 +118,13 @@ function buildRecord(
 ): TelemetryRecord {
   const row = input.frames[index] ?? {};
   const record: Record<string, number | string | undefined> = {
-    frame: (input.frameStart ?? 0) + index,
+    frame: index,
   };
   for (const key of BEFORE_HEADING_KEYS) copyValue(record, key, row[key]);
   record.headingDeg = input.headingDeg[index];
   record.headingSource = input.headingMode;
   for (const key of EXPOSURE_KEYS) copyValue(record, key, row[key]);
   return record as TelemetryRecord;
-}
-
-export function segmentTelemetryInput(
-  input: TelemetryDocumentInput,
-  range: FrameRange | null,
-): TelemetryDocumentInput {
-  const segment = resolveFrameRange(range, input.frameCount);
-  if (!segment) return input;
-  return {
-    ...input,
-    frameCount: segment.end - segment.start + 1,
-    frames: input.frames.slice(segment.start, segment.end + 1),
-    headingDeg: input.headingDeg.slice(segment.start, segment.end + 1),
-    frameStart: segment.start,
-  };
 }
 
 export function buildTelemetryDocument(

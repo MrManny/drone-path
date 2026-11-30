@@ -33,8 +33,6 @@
   --danger-text: #f37d75;
   --warning: #f0a967;
   --info: #7fa3c4;
-  --loop: #ecc9a8;
-  --loop-text: #f4e2d2;
   --radius-control: 8px;
   --radius-panel: 12px;
   --radius-pill: 999px;
@@ -770,7 +768,7 @@ button.primary {
 /* Transport row: the time readout at the left edge and rewind / play / forward
    centered under the footage. The grid mirrors the stage's columns so the
    cluster sits on the video pane's center in both layouts. The timeline panel
-   owns the scrubber and the loop. */
+   owns the scrubber. */
 .transport {
   flex: none;
   height: var(--transport-h);
@@ -808,7 +806,7 @@ button.primary {
   padding: 0 8px;
 }
 
-/* Segmented controls: the loop group and view choice share the pill. */
+/* Segmented controls: view and mode choices share the pill. */
 .segmented {
   display: inline-flex;
   flex: none;
@@ -848,9 +846,6 @@ button.primary {
   color: var(--text-2);
   white-space: nowrap;
 }
-.readout.loop-readout {
-  color: var(--loop-text);
-}
 
 /* Labels inside compact visible readouts, for screen readers only. */
 .sr-only {
@@ -865,11 +860,10 @@ button.primary {
   border: 0;
 }
 
-/* Timeline panel: loop actions and readout in the header, a time ruler, and
-   the video track — a tiled filmstrip, the loop band with draggable ends,
+/* Timeline panel: a time ruler and the video track — a tiled filmstrip,
    the playhead, and the range slider (the keyboard-accessible scrub
    control) over it all. The ruler shares the track's exact span so its
-   ticks stay aligned with the band and playhead. The panel is a flush
+   ticks stay aligned with the playhead. The panel is a flush
    surface — full window width, square, meeting the window bottom — because
    the workspace rows carry no margins: the fixed row heights account for
    the whole window height. */
@@ -896,21 +890,6 @@ button.primary {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-}
-.timeline-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* The readout keeps a fixed slot — sized past the widest loop span — left of
-   the loop button group, so the group hugs the right edge and never moves as
-   a readout appears or changes; the slot's slack dissolves into the header
-   whitespace. */
-.timeline-actions .loop-readout {
-  display: inline-block;
-  min-width: 16ch;
-  margin-right: 8px;
-  text-align: right;
 }
 .ruler {
   position: relative;
@@ -959,31 +938,6 @@ button.primary {
   box-sizing: border-box;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-}
-.loop-band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 5;
-  background: color-mix(in srgb, var(--loop) 20%, transparent);
-  border: 2px solid var(--loop);
-  border-radius: 4px;
-  pointer-events: none;
-}
-.loop-handle {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 4px;
-  background: var(--loop-text);
-  cursor: ew-resize;
-  pointer-events: auto;
-}
-.loop-handle-in {
-  left: -2px;
-}
-.loop-handle-out {
-  right: -2px;
 }
 .playhead {
   position: absolute;
@@ -1850,25 +1804,6 @@ input[type='radio']:disabled {
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-3);
-}
-/* The range choices read as one choice set: a single bordered surface with
-   hairline-separated rows inside, not two chip-like controls. */
-.export-range {
-  overflow: hidden;
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-}
-.export-choice {
-  box-sizing: border-box;
-  padding: 0 16px;
-  cursor: pointer;
-}
-.export-choice:hover {
-  background: var(--surface-3);
-}
-.export-choice + .export-choice {
-  border-top: 1px solid var(--hairline);
 }
 .export-encode {
   margin-top: 16px;

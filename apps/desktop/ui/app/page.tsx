@@ -15,7 +15,6 @@ import { useArchiveWorkspace } from '../hooks/useArchiveWorkspace.js';
 import { useLanguageSettings } from '../hooks/useLanguageSettings.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import { LanguageProvider } from '../lib/i18n.js';
-import type { LoopState } from '../lib/loop.js';
 import { normalizeZoom, resetZoom } from '../lib/mapzoom.js';
 import { pickRecordingFlow } from '../lib/pickflow.js';
 import { pickReducer } from '../lib/pickstate.js';
@@ -26,14 +25,11 @@ interface LoadedSession {
   initialSeekSec?: number;
 }
 
-const NO_LOOP: LoopState = { in: null, out: null };
-
 export default function Page() {
   const [pickState, dispatch] = useReducer(pickReducer, { kind: 'idle' });
   const [loaded, setLoaded] = useState<LoadedSession | null>(null);
   const [mode, setMode] = useState<WorkspaceMode>('review');
   const [settings, setSettings] = useState<RenderConfig>(DEFAULT_CONFIG);
-  const [loop, setLoop] = useState<LoopState>(NO_LOOP);
   const modals = useAppModals();
   const language = useLanguageSettings();
   const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
@@ -110,7 +106,6 @@ export default function Page() {
             nextId.current += 1;
             setLoaded({ id: nextId.current, value: session, initialSeekSec });
             setSettings((prev) => resetZoom(prev));
-            setLoop(NO_LOOP);
             setMode('review');
             resetForRecording();
           },
@@ -197,12 +192,11 @@ export default function Page() {
           dialogs={dialogs}
           openState={pickState}
           onDismissOpenState={dismissOpen}
-          loopControl={[loop, setLoop]}
           initialSeekSec={loaded.initialSeekSec}
           mode={mode}
           showModeSwitch={showModeSwitch}
           onModeChange={setMode}
-          onExportVideo={() => openExport(settings, loop, loaded.value.video.frames)}
+          onExportVideo={() => openExport(settings)}
           onExportTelemetry={openTrackSave}
         />
       ) : (
@@ -223,7 +217,6 @@ export default function Page() {
         modals={modals}
         session={loaded?.value ?? null}
         settings={settings}
-        loop={loop}
         onSettingsChange={handleSettingsChange}
         language={language}
       />

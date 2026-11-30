@@ -2,14 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 
-import type { FrameRange } from 'drone-path-core/frame-range';
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import type { DialogEvent, DialogId } from '../lib/dialogstate.js';
 import { isPlayerDialog } from '../lib/dialogstate.js';
-import type { LoopState } from '../lib/loop.js';
 import type { UpdatePhase, UpdateState } from '../lib/updatestate.js';
 import { INITIAL_UPDATE, updateReducer } from '../lib/updatestate.js';
 import type { Dialogs } from './useDialogs.js';
@@ -24,8 +22,8 @@ export interface AppModals {
   exportFlow: ExportController;
   trackSave: TrackSaveController;
   update: UpdateState;
-  openExport: (settings: RenderConfig, loop: LoopState, frames: number) => void;
-  openTrackSave: (range: FrameRange | null, scope: string) => void;
+  openExport: (settings: RenderConfig) => void;
+  openTrackSave: () => void;
   restartUpdate: () => void;
   resetForRecording: () => void;
 }
@@ -136,24 +134,21 @@ export function useAppModals(): AppModals {
   );
 
   const openExport = useCallback(
-    (settings: RenderConfig, loop: LoopState, frames: number): void => {
+    (settings: RenderConfig): void => {
       const active = activeRef.current;
       if (isBusyRef.current(active) || active === 'update') return;
       if (active === 'track-save') trackSaveReset();
-      exportOpen(settings, loop, frames);
+      exportOpen(settings);
       rawDispatchDialog({ type: 'openExport' });
     },
     [exportOpen, trackSaveReset, rawDispatchDialog],
   );
 
-  const openTrackSave = useCallback(
-    (range: FrameRange | null, scope: string): void => {
-      const active = activeRef.current;
-      if (isBusyRef.current(active) || active === 'update') return;
-      trackSaveSave(range, scope);
-    },
-    [trackSaveSave],
-  );
+  const openTrackSave = useCallback((): void => {
+    const active = activeRef.current;
+    if (isBusyRef.current(active) || active === 'update') return;
+    trackSaveSave();
+  }, [trackSaveSave]);
 
   const restartUpdate = useCallback((): void => {
     restartingRef.current = true;

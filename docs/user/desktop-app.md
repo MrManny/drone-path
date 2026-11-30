@@ -46,7 +46,7 @@ At the compact 1024×600 minimum window size the same workspace fits into less s
 
 ### 3D flight replay
 
-Choose **3D** on the Review map to see the flight from an aerial angle. The 3D view starts directly in follow camera mode, keeping the camera aimed at the drone as you play or scrub, and switching between **2D** and **3D** preserves playback and the marked passage. Right-drag horizontally to orbit or vertically to tilt, and use the mouse wheel (or `+` / `-`) to zoom while keeping your angle and zoom as the camera tracks the drone.
+Choose **3D** on the Review map to see the flight from an aerial angle. The 3D view starts directly in follow camera mode, keeping the camera aimed at the drone as you play or scrub, and switching between **2D** and **3D** preserves playback. Right-drag horizontally to orbit or vertically to tilt, and use the mouse wheel (or `+` / `-`) to zoom while keeping your angle and zoom as the camera tracks the drone.
 
 Review estimates ground-relative 3D altitude automatically from the recording's telemetry, placing the first usable GPS position near ground level and applying relative altitude changes from there as the drone crosses the terrain. Real clearance over terrain can differ from the display.
 
@@ -56,26 +56,11 @@ Review estimates ground-relative 3D altitude automatically from the recording's 
 
 Building heights use the OpenStreetMap height when available, an estimate of 3 m per floor when only the floor count is known, or a 6 m default. Review uses the mapped façade color when available and a neutral color otherwise. Buildings can show gabled, hipped, pyramidal, and skillion roofs where OpenStreetMap supplies the shape and the footprint can support it. Other buildings have flat roofs.
 
-## Marking a passage
-
-The timeline header holds the in/out-point controls — one button group with **Set in point (I)**, **Set out point (O)** and **Clear in and out points (Esc)** — and a readout of the marked passage (`in 0:12 · out 0:34`). Below it the timeline shows the recording as a filmstrip with the In–Out segment over it.
-
-Press `I` to mark the in point and `O` the out point. One point already marks a passage: the in point plays to the end of the recording, the out point from its start, and the readout and the segment show that passage; setting the second point narrows it. Setting a point past the other replaces it — marking an in point beyond an out point clears that out point, and the other way around — so the in point always stays before the out point. Dragging the In–Out segment's edge handles is a pointer-only way to fine-tune the marked points; the keyboard path is `I` / `O` and the in/out-point buttons. The marked passage plays on repeat until you clear the points with `Esc`.
-
-![Timeline with in and out points marked](../images/app-loop-points.jpg)
-
-*In and out points marked on the timeline; the passage between them plays on repeat.*
-
 ## Export
 
 The **Export video…** item in the File menu is the export entry point; it stays disabled until a recording is loaded. The dialog opens with an **Output preview** beside the form: the preview shows the exact map output — the very scene the export captures, planned at the output size — and states the rule under the frame: *Export captures the map, not the source recording.*
 
-The form groups into *Export range* and *Output and encoding*:
-
-- *Export range* — *Full recording* or the *In–Out segment*. Mark the in or out point with `I` / `O` first; once one is marked, the segment comes preselected — a lone in point exports to the end of the recording, a lone out point from its start.
-- *Output and encoding* — the output size and the encoding: codec (H.264 or H.265), quality (*Near-lossless* down to *Low*) and encoding preset (*Balanced* or *Faster*).
-
-Without an In–Out segment, the form just sets size and encoding.
+The form sets *Output and encoding*: the output size and the encoding — codec (H.264 or H.265), quality (*Near-lossless* down to *Low*) and encoding preset (*Balanced* or *Faster*).
 
 Press **Start export**, pick the destination file, and follow the progress beside the preview until the done state names the exported file. The app remembers the encoding choices between launches like the look settings, and the output size while the recording is open.
 
@@ -101,15 +86,13 @@ At the compact 1024×600 minimum window size the preview shrinks and the form st
 
 ## Exporting telemetry
 
-The **Export telemetry…** item in the File menu writes the same per-frame telemetry document as the CLI's `--telemetry-json`, straight from the loaded recording and without producing a video. One record per source frame covers the time, position, altitude, body and gimbal attitude, heading and camera exposure.
+The **Export telemetry…** item in the File menu writes the same per-frame telemetry document as the CLI's `--telemetry-json`, straight from the loaded recording and without producing a video. One record per source frame covers the time, position, altitude, body and gimbal attitude, heading and camera exposure across the full recording.
 
-The scope follows the in and out points automatically: with the In–Out segment marked — one point is enough — the document covers just those frames, resolved the same way as the segment export (a lone in point to the end of the recording, a lone out point from its start), keeping the recording's own frame numbers, and with no points marked the full recording. The item's tooltip states the scope before you choose it.
-
-Choosing it opens the native save dialog, which suggests `<recording>.telemetry.json` in the export folder; cancelling it starts nothing and leaves the workspace untouched. On confirm a compact dialog reports the export and then names the kept file and the scope it covers, with **Reveal in folder** opening its folder. For the same recording and range the file is byte-identical to the CLI output (see [CLI usage](cli.md)).
+Choosing it opens the native save dialog, which suggests `<recording>.telemetry.json` in the export folder; cancelling it starts nothing and leaves the workspace untouched. On confirm a compact dialog reports the export and then names the kept file, with **Reveal in folder** opening its folder.
 
 The save dialog offers the same five formats as the CLI's `--track-out`: a GPX track (`.gpx`), a GeoJSON track (`.geojson`), a KML or KMZ track (`.kml`, `.kmz`), and the telemetry document (`.json`). The file name picks the format — the typed extension decides what is written, and the suggested `.telemetry.json` name keeps the document the default for a bare name. The track formats carry the flight path itself: vertices at decoded GPS fixes, gaps breaking the line into segments, absolute/GPS altitude in meters above mean sea level, and times only where a recording carries trustworthy UTC (today none does, so a KML track is a plain line per segment). The full field policy lives in [CLI usage](cli.md#flight-track-export).
 
-Every format honors the In–Out range exactly like the telemetry document: with the segment marked the file covers just those frames, and without it the full recording. For the same recording and range the app and the CLI write byte-identical files.
+Every format exports the full recording, so for the same recording the app and the CLI write byte-identical files (see [CLI usage](cli.md)).
 
 ## Map appearance
 

@@ -15,8 +15,6 @@ export interface PlaybackActionHandlers {
   togglePlay: () => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
-  setLoopPoint: (which: 'in' | 'out') => void;
-  clearLoop: () => void;
   swap: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
@@ -53,15 +51,6 @@ export function usePlayerHotkeys(
         return;
       case 'seekEnd':
         handlers.scrubTo?.(frames - 1);
-        return;
-      case 'setLoopIn':
-        handlers.setLoopPoint?.('in');
-        return;
-      case 'setLoopOut':
-        handlers.setLoopPoint?.('out');
-        return;
-      case 'clearLoop':
-        handlers.clearLoop?.();
         return;
       case 'swapView':
         handlers.swap?.();

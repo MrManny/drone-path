@@ -114,14 +114,14 @@ describe('EmptyWorkspace skeleton', () => {
     expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
   });
 
-  it('disables the scrubber and the loop controls with no filmstrip', () => {
+  it('disables the scrubber with no filmstrip and no in/out buttons', () => {
     renderWorkspace();
     expect(screen.queryByTestId('filmstrip')).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>('slider', { name: 'Playback position' }).disabled).toBe(
       true,
     );
     for (const name of ['Set in point', 'Set out point', 'Clear in and out points']) {
-      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
 
@@ -168,8 +168,6 @@ describe('EmptyWorkspace keyboard', () => {
     { name: 'Right', key: 'ArrowRight' },
     { name: 'Home', key: 'Home' },
     { name: 'End', key: 'End' },
-    { name: 'I', key: 'i' },
-    { name: 'O', key: 'o' },
     { name: 'P', key: 'p' },
     { name: '2', key: '2' },
   ])('lets the $name playback shortcut no-op until a recording loads', ({ key }) => {

@@ -5,8 +5,6 @@ import { z } from 'zod';
 import { TILE_BASE, mediaUrlFor } from '#shared/appurls.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
-import { parseFrameRange } from 'drone-path-core/frame-range';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
 import { classifyError, codedDesktopError } from 'drone-path-desktop/shared/errors';
 import type {
@@ -83,7 +81,6 @@ export function parseOpenArchiveClipRequest(raw: unknown): OpenArchiveClipReques
 
 const TRACK_SAVE_SHAPE = {
   outPath: z.unknown().optional(),
-  range: z.unknown().optional(),
 } as z.ZodRawShape;
 
 export function parseTrackSaveRequest(raw: unknown): TrackSaveRequest {
@@ -113,11 +110,7 @@ export function parseTrackSaveRequest(raw: unknown): TrackSaveRequest {
       e,
     );
   }
-  const range =
-    request.range === undefined || request.range === null
-      ? null
-      : parseFrameRange(request.range);
-  return { outPath, range };
+  return { outPath };
 }
 
 export type PrepareUiSessionFn = (
@@ -169,7 +162,7 @@ export const prepareUiSession: PrepareUiSessionFn = async (
 
 export interface SessionIo {
   isFile(filePath: string): boolean;
-  writeTrack(file: string, input: TrackExportInput, range: FrameRange | null): void;
+  writeTrack(file: string, input: TrackExportInput): void;
 }
 
 export interface AppSessionOptions {
@@ -187,7 +180,7 @@ export interface AppSession {
   openFile(filePath: string, request: PickRequest): Promise<PickResult>;
   getSession(): UiSession | null;
   videoPath(): string | null;
-  saveTrack(file: string, range: FrameRange | null): void;
+  saveTrack(file: string): void;
 }
 
 function isReadableVideo(filePath: string, isFile: (path: string) => boolean): boolean {
@@ -251,9 +244,9 @@ export function createAppSession(options: AppSessionOptions): AppSession {
     },
     getSession: () => prepared?.session ?? null,
     videoPath: () => videoPath,
-    saveTrack(file: string, range: FrameRange | null): void {
+    saveTrack(file: string): void {
       if (!prepared) throw codedDesktopError('NO_RECORDING', 'no recording loaded');
-      io.writeTrack(file, { document: prepared.telemetry, track: prepared.track }, range);
+      io.writeTrack(file, { document: prepared.telemetry, track: prepared.track });
     },
   };
 }

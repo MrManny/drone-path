@@ -306,7 +306,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       requireVideo();
       const request = parseTrackSaveRequest(raw);
       const approved = outputs.consumeTrack(request.outPath);
-      session.saveTrack(approved, request.range);
+      session.saveTrack(approved);
       outputs.recordTrackOut(approved);
       return approved;
     },

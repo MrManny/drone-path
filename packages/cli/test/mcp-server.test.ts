@@ -504,10 +504,9 @@ describe('end-to-end offline MCP workflow', () => {
     const runBatchCalls: Array<{
       videos: string[];
       outDir: string | null;
-      range?: { start: number; end: number };
     }> = [];
-    const runBatchStub = vi.fn(async (videos, config, _log, emit, options) => {
-      runBatchCalls.push({ videos, outDir: config.outDir, range: options?.range });
+    const runBatchStub = vi.fn(async (videos, config, _log, emit) => {
+      runBatchCalls.push({ videos, outDir: config.outDir });
       for (const video of videos) {
         const out = path.join(config.outDir ?? path.dirname(video), 'DJI_0100_map.mp4');
         fs.writeFileSync(out, 'rendered-mp4');
@@ -516,9 +515,8 @@ describe('end-to-end offline MCP workflow', () => {
           out,
           status: 'ok' as const,
           elapsedSec: 1,
-          frames: 31,
+          frames: 180,
           fps: '30',
-          frameRange: options?.range,
         });
       }
       return { ok: videos.length, skipped: 0, failed: 0 };
@@ -639,13 +637,19 @@ describe('end-to-end offline MCP workflow', () => {
         camera: 'overview',
         trailColor: 'e63946',
         trackOut: trackPath,
-        frameStart: 10,
-        frameEnd: 40,
       },
     );
     expect(render.parsed).toMatchObject({ ok: 1, skipped: 0, failed: 0 });
     expect(runBatchCalls).toHaveLength(1);
-    expect(runBatchCalls[0]?.range).toEqual({ start: 10, end: 40 });
+    expect(runBatchCalls[0]).toEqual({ videos: [videoPath], outDir: fs.realpathSync(outDir) });
+
+    const rejectedRange = await h.callTool('render_map_video', {
+      inputs: [videoPath],
+      outDir,
+      frameStart: 10,
+      frameEnd: 40,
+    });
+    expect(rejectedRange.envelope.isError).toBe(true);
 
     await h.shutdown();
   });

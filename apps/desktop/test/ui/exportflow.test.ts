@@ -36,8 +36,7 @@ function flowRun(overrides: Partial<ReturnType<typeof makeDeps>> = {}) {
 
 const INPUT: ExportFlowInput = {
   settings: { ...DEFAULT_CONFIG, width: 768, height: 768 },
-  form: { width: 768, height: 768, range: null },
-  segment: null,
+  form: { width: 768, height: 768 },
 };
 
 describe('chooseAndExport event ordering', () => {
@@ -60,30 +59,8 @@ describe('chooseAndExport event ordering', () => {
     expect(run.deps.startExport).toHaveBeenCalledTimes(1);
     expect(run.deps.startExport.mock.calls[0][0]).toMatchObject({
       outPath: '/exports/a.mp4',
-      range: null,
     });
-  });
-
-  it('exports the frames marked at confirm when the loop moved under the dialog', async () => {
-    const run = flowRun();
-    const input: ExportFlowInput = {
-      ...INPUT,
-      form: { ...INPUT.form, range: { start: 300, end: 360 } },
-      segment: { range: { start: 60, end: 120 } },
-    };
-    await chooseAndExport(run.deps, input, run.emit);
-    expect(run.deps.startExport.mock.calls[0][0].range).toEqual({ start: 60, end: 120 });
-  });
-
-  it('exports the full recording when a stale segment is no longer engaged', async () => {
-    const run = flowRun();
-    const input: ExportFlowInput = {
-      ...INPUT,
-      form: { ...INPUT.form, range: { start: 10, end: 29 } },
-      segment: null,
-    };
-    await chooseAndExport(run.deps, input, run.emit);
-    expect(run.deps.startExport.mock.calls[0][0].range).toBeNull();
+    expect(run.deps.startExport.mock.calls[0][0]).not.toHaveProperty('range');
   });
 
   it('carries the encoder settings into the export request', async () => {
@@ -109,7 +86,7 @@ describe('chooseAndExport event ordering', () => {
     const run = flowRun();
     const input: ExportFlowInput = {
       ...INPUT,
-      form: { width: 768, height: 764, range: null },
+      form: { width: 768, height: 764 },
     };
     await chooseAndExport(run.deps, input, run.emit);
     expect(run.deps.startExport.mock.calls[0][0].config).toMatchObject({

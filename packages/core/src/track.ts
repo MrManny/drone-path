@@ -4,8 +4,6 @@
 // per-source-frame records as the telemetry JSON document, so the CLI and the
 // desktop app export byte-identical tracks for the same records.
 
-import { resolveFrameRange } from './frame-range.js';
-import type { FrameRange } from './frame-range.js';
 import type { TelemetryFrameInput } from './telemetry-json.js';
 
 export interface TrackVertex {
@@ -76,10 +74,8 @@ export function buildTrack(rows: readonly TelemetryFrameInput[]): TrackSegment[]
   return segments;
 }
 
-// The track stream carries the source time of every record. Frame-aligned
-// sources (CAM-meta packets, SRT cues) hold one record per frame, but the
-// cammeta-scan fallback holds one record per byte-scan hit at its own sample
-// time - so ranges select records by time, never by record position.
+// The track stream carries the source time of every record alongside the
+// recording's frame rate and frame count.
 export interface TrackRecord extends TelemetryFrameInput {
   /** Source time in seconds from the start of the recording. */
   tSec: number;
@@ -87,31 +83,8 @@ export interface TrackRecord extends TelemetryFrameInput {
 
 export interface TrackStream {
   records: readonly TrackRecord[];
-  /** Frame rate that maps record times onto frame indices. */
+  /** Frame rate of the recording. */
   fpsValue: number;
-  /** Frame count of the recording: bounds-checks ranges and clamps the clip end. */
+  /** Frame count of the recording. */
   frameCount: number;
-}
-
-function frameOf(record: TrackRecord, stream: TrackStream): number {
-  // The final sample of a spread sample stream sits at exactly the clip
-  // duration - it belongs to the last frame, never past it.
-  return Math.min(Math.round(record.tSec * stream.fpsValue), stream.frameCount - 1);
-}
-
-/**
- * Selects the records for a frame range (inclusive bounds) by their source
- * time; a null range keeps every record, however many there are per frame.
- * Invalid and out-of-bounds ranges are rejected like on the document path.
- */
-export function selectTrackRecords(
-  stream: TrackStream,
-  range: FrameRange | null,
-): readonly TrackRecord[] {
-  const span = resolveFrameRange(range, stream.frameCount);
-  if (!span) return stream.records;
-  return stream.records.filter((record) => {
-    const frame = frameOf(record, stream);
-    return frame >= span.start && frame <= span.end;
-  });
 }

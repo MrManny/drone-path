@@ -363,8 +363,6 @@ describe('keyboard before a recording loads', () => {
     { name: 'Shift+Left', key: 'ArrowLeft', shiftKey: true },
     { name: 'Home', key: 'Home' },
     { name: 'End', key: 'End' },
-    { name: 'I', key: 'i' },
-    { name: 'O', key: 'o' },
     { name: 'P', key: 'p' },
     { name: '1', key: '1' },
     { name: '4', key: '4' },

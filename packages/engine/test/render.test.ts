@@ -4,6 +4,7 @@ import { Writable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 
 import { mocks, renderOpts, TOOLS } from '../../../test/fixtures/render.js';
+import type { RenderJobOptions } from '../src/render.js';
 import { OrderedFrameStream, renderVideo } from '../src/render.js';
 
 describe('renderVideo encode and capture failures', () => {
@@ -238,5 +239,13 @@ describe('OrderedFrameStream backpressure', () => {
     stream.abort(new Error('render canceled'));
     await expect(w1).rejects.toThrow('render canceled');
     await expect(w2).rejects.toThrow('render canceled');
+  });
+});
+
+describe('renderVideo full-recording frame indexing', () => {
+  it('always captures from frame 0 without applying a frameStart offset', async () => {
+    const opts = { ...renderOpts({ frames: 4, workers: 1 }), frameStart: 10 } as RenderJobOptions;
+    await renderVideo(opts);
+    expect(mocks.evaluatedFrames).toEqual([0, 1, 2, 3]);
   });
 });

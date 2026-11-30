@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
 import type { FfmpegToolOverrides } from 'drone-path-core/ffmpeg-tools';
-import { parseFrameRange } from 'drone-path-core/frame-range';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import { asRecord, isRecord, numberValue, parseValue, strictShape } from 'drone-path-core/validation';
 
 export const MAP_STYLE_VALUES = ['satellite', 'topo'] as const;
@@ -717,7 +715,6 @@ export function finalizeRenderConfig(config: RenderConfig): RenderConfig {
 export interface ExportRequest {
   outPath: string;
   config: RenderConfig;
-  range: FrameRange | null;
 }
 
 const MAIN_OWNED_KEYS = [
@@ -749,7 +746,6 @@ const EXPORT_REQUEST_SCHEMA = z.preprocess(
     {
       outPath: z.unknown().optional(),
       config: z.unknown().optional(),
-      range: z.unknown().optional(),
     },
     {
       invalid: 'invalid export request',
@@ -764,9 +760,5 @@ export function parseExportRequest(raw: unknown, base: RenderConfig): ExportRequ
   if (!outPath.toLowerCase().endsWith('.mp4')) {
     throw new Error(`export request: outPath must be an .mp4 file: ${outPath}`);
   }
-  const range =
-    request.range === undefined || request.range === null
-      ? null
-      : parseFrameRange(request.range);
-  return { outPath, config: parseRequestConfig(request.config, base), range };
+  return { outPath, config: parseRequestConfig(request.config, base) };
 }

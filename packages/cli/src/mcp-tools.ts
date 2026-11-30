@@ -782,22 +782,10 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           trackOut: z.string().min(1).optional(),
           skipExisting: z.boolean().optional(),
           recurse: z.boolean().optional(),
-          frameStart: z.number().int().min(0).optional(),
-          frameEnd: z.number().int().min(0).optional(),
         })
         .strict(),
     },
     wrap(async (args) => {
-      if ((args.frameStart !== undefined) !== (args.frameEnd !== undefined)) {
-        throw new Error('frameStart and frameEnd must be provided together');
-      }
-      if (
-        args.frameStart !== undefined &&
-        args.frameEnd !== undefined &&
-        args.frameStart > args.frameEnd
-      ) {
-        throw new Error('frameStart must be at or before frameEnd');
-      }
       if (args.view !== undefined && args.camera !== undefined && args.view !== args.camera) {
         throw new Error('view and camera cannot specify conflicting modes');
       }
@@ -888,16 +876,12 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       if (config.outDir) fs.mkdirSync(config.outDir, { recursive: true });
 
       const summaries: RecordingSummary[] = [];
-      const range =
-        args.frameStart !== undefined && args.frameEnd !== undefined
-          ? { start: args.frameStart, end: args.frameEnd }
-          : undefined;
       const batch = await ctx.runBatch(
         videos,
         config,
         (msg) => ctx.log(sanitizeMcpErrorMessage(msg)),
         (summary) => summaries.push(summary),
-        { tools, range },
+        { tools },
       );
 
       return {

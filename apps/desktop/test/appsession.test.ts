@@ -132,11 +132,10 @@ describe('createAppSession', () => {
     const session = createAppSession({ config: CONFIG, pickFile: async () => virtualFile, io, prepare });
 
     expect(await session.pick(REQUEST)).toEqual({ ok: true });
-    session.saveTrack(path.resolve('virtual', 'out.json'), { start: 0, end: 2 });
+    session.saveTrack(path.resolve('virtual', 'out.json'));
     expect(writeTrack).toHaveBeenCalledWith(
       path.resolve('virtual', 'out.json'),
       { document: PREPARED.telemetry, track: PREPARED.track },
-      { start: 0, end: 2 },
     );
   });
 
@@ -539,26 +538,15 @@ async function loadedSession(file: string, deps = saveDeps()) {
 }
 
 describe('parseTrackSaveRequest', () => {
-  it('takes the destination and the range off the renderer request', () => {
+  it('takes the destination off the renderer request', () => {
     expect(
       parseTrackSaveRequest({
         outPath: '/exports/flight.telemetry.json',
-        range: { start: 1, end: 3 },
       }),
-    ).toEqual({ outPath: '/exports/flight.telemetry.json', range: { start: 1, end: 3 } });
+    ).toEqual({ outPath: '/exports/flight.telemetry.json' });
   });
 
-  it('treats a missing or null range as the full recording', () => {
-    const expected = { outPath: '/exports/flight.telemetry.json', range: null };
-    expect(parseTrackSaveRequest({ outPath: '/exports/flight.telemetry.json' })).toEqual(
-      expected,
-    );
-    expect(
-      parseTrackSaveRequest({ outPath: '/exports/flight.telemetry.json', range: null }),
-    ).toEqual(expected);
-  });
-
-  it('rejects junk payloads, unknown keys and empty or relative paths', () => {
+  it('rejects junk payloads, unknown keys (including legacy range) and empty or relative paths', () => {
     expect(() => parseTrackSaveRequest(null)).toThrow('invalid track save request');
     expect(() => parseTrackSaveRequest([])).toThrow('invalid track save request');
     expect(() => parseTrackSaveRequest({})).toThrow('outPath');
@@ -573,6 +561,9 @@ describe('parseTrackSaveRequest', () => {
     expect(() =>
       parseTrackSaveRequest({ outPath: '/a.json', surprise: 1 }),
     ).toThrow('unknown track save request key surprise');
+    expect(() =>
+      parseTrackSaveRequest({ outPath: '/a.json', range: { start: 1, end: 3 } }),
+    ).toThrow('unknown track save request key range');
   });
 
   it('rejects an unsupported destination extension, like the export request rejects non-.mp4', () => {
@@ -597,48 +588,26 @@ describe('parseTrackSaveRequest', () => {
       `/exports/${name}`,
     );
   });
-
-  it('rejects an invalid range through the shared frame-range rule', () => {
-    expect(() =>
-      parseTrackSaveRequest({ outPath: '/a.json', range: { start: 3, end: 2 } }),
-    ).toThrow('0 <= start <= end');
-    expect(() =>
-      parseTrackSaveRequest({ outPath: '/a.json', range: { start: 0, end: 1, extra: 2 } }),
-    ).toThrow('unknown frame range key extra');
-  });
 });
 
 describe('AppSession.saveTrack', () => {
   it('writes the versioned document for the full recording', async () => {
     const session = await loadedSession(mp4());
     const out = path.join(tmpDir(), 'flight.telemetry.json');
-    session.saveTrack(out, null);
+    session.saveTrack(out);
 
     const doc = JSON.parse(fs.readFileSync(out, 'utf8')) as Record<string, unknown>;
     expect(doc.schemaVersion).toBe(1);
     expect(doc.frameCount).toBe(5);
     expect((doc.frames as { frame: number }[]).map((f) => f.frame)).toEqual([0, 1, 2, 3, 4]);
     expect(doc.protoFile).toBe('dvtm_NEO2.proto v02.00.07');
-  });
-
-  it('writes only the In-Out segment, keeping the source frame numbers', async () => {
-    const session = await loadedSession(mp4());
-    const out = path.join(tmpDir(), 'segment.telemetry.json');
-    session.saveTrack(out, { start: 1, end: 3 });
-
-    const doc = JSON.parse(fs.readFileSync(out, 'utf8'));
-    expect(doc.frameCount).toBe(3);
-    expect(doc.frames.map((f: { frame: number }) => f.frame)).toEqual([1, 2, 3]);
-    expect(doc.frames.map((f: { headingDeg: number }) => f.headingDeg)).toEqual([91, 92, 93]);
-    expect(doc.frames[0]).toMatchObject({ frame: 1, altRel: 3.4, headingSource: 'cog' });
-    expect(doc.frames[2]).toEqual({ frame: 3, headingDeg: 93, headingSource: 'cog' });
     expect(TelemetryDocumentSchema.safeParse(doc).success).toBe(true);
   });
 
   it('omits missing values as absent keys and never writes nulls', async () => {
     const session = await loadedSession(mp4());
     const out = path.join(tmpDir(), 'fields.telemetry.json');
-    session.saveTrack(out, null);
+    session.saveTrack(out);
 
     const raw = fs.readFileSync(out, 'utf8');
     expect(raw).not.toContain('null');
@@ -650,31 +619,18 @@ describe('AppSession.saveTrack', () => {
     expect(doc.frames[1]).not.toHaveProperty('iso');
   });
 
-  it('writes a single-frame segment for a lone In-Out point', async () => {
+  it('writes every GPS fix in the full recording for track formats', async () => {
     const session = await loadedSession(mp4());
-    const out = path.join(tmpDir(), 'single.telemetry.json');
-    session.saveTrack(out, { start: 2, end: 2 });
+    const out = path.join(tmpDir(), 'full.gpx');
+    session.saveTrack(out);
 
-    const doc = JSON.parse(fs.readFileSync(out, 'utf8'));
-    expect(doc.frameCount).toBe(1);
-    expect(doc.frames.map((f: { frame: number }) => f.frame)).toEqual([2]);
-    expect(TelemetryDocumentSchema.safeParse(doc).success).toBe(true);
-  });
-
-  it('honors the In-Out range for the track formats', async () => {
-    const session = await loadedSession(mp4());
-    const out = path.join(tmpDir(), 'segment.gpx');
-    session.saveTrack(out, { start: 3, end: 4 });
-
-    // rows 3-4 hold one fix (row 4), so the export is a single-vertex track
     const gpx = fs.readFileSync(out, 'utf8');
-    expect(gpx.match(/<trkpt /g)).toHaveLength(1);
+    expect(gpx.match(/<trkpt /g)).toHaveLength(2);
+    expect(gpx).toContain('<trkpt lat="46.6" lon="14.2"/>');
     expect(gpx).toContain('<trkpt lat="46.64" lon="14.24"/>');
-    expect(gpx).not.toContain('46.6"');
   });
 
-  it('selects sample-indexed track records (cammeta-scan) by time, not by position', async () => {
-    // 3 scan records over a 5-frame clip: record count unrelated to frames
+  it('exports all sample-indexed track records (cammeta-scan) across the recording', async () => {
     const telemetry = telemetryFixture();
     const deps = stubDeps({
       probe: probeFixture({ frames: 5 }),
@@ -683,46 +639,17 @@ describe('AppSession.saveTrack', () => {
         telemetry,
         frameValues: [],
         trackValues: [
-          { lat: 46.6, lng: 14.2, tSec: 0 }, // frame 0
-          { lat: 46.62, lng: 14.22, tSec: 0.1 }, // frame 3
-          { lat: 46.64, lng: 14.24, tSec: 0.133333 }, // frame 4
+          { lat: 46.6, lng: 14.2, tSec: 0 },
+          { lat: 46.62, lng: 14.22, tSec: 0.1 },
+          { lat: 46.64, lng: 14.24, tSec: 0.133333 },
         ],
       }),
     });
     const session = await loadedSession(mp4(), deps);
 
-    const out = path.join(tmpDir(), 'scan.gpx');
-    session.saveTrack(out, { start: 0, end: 2 });
-    const gpx = fs.readFileSync(out, 'utf8');
-    // frames 0-2 hold only the frame-0 fix; a positional slice would have
-    // written the first three records
-    expect(gpx.match(/<trkpt /g)).toHaveLength(1);
-    expect(gpx).toContain('46.6"');
-    expect(gpx).not.toContain('46.62');
-
     const full = path.join(tmpDir(), 'scan-full.gpx');
-    session.saveTrack(full, null);
+    session.saveTrack(full);
     expect((fs.readFileSync(full, 'utf8').match(/<trkpt /g) ?? []).length).toBe(3);
-  });
-
-  it.for([
-    { what: 'a negative start', range: { start: -1, end: 2 }, message: '0 <= start <= end' },
-    { what: 'a reversed range', range: { start: 3, end: 1 }, message: '0 <= start <= end' },
-    { what: 'fractional frames', range: { start: 0.5, end: 2 }, message: 'integer frame indices' },
-    { what: 'an end past the recording', range: { start: 3, end: 5 }, message: 'beyond the recording' },
-    {
-      what: 'a far out-of-bounds range',
-      range: { start: 0, end: 5000 },
-      message: 'beyond the recording (5 frames)',
-    },
-  ])('rejects $what and writes nothing', async ({ range, message }) => {
-    const session = await loadedSession(mp4());
-    // every format validates the range - document and track formats alike
-    for (const name of ['range.telemetry.json', 'range.gpx', 'range.kmz']) {
-      const out = path.join(tmpDir(), name);
-      expect(() => session.saveTrack(out, range)).toThrow(message);
-      expect(fs.existsSync(out)).toBe(false);
-    }
   });
 
   it('refuses to save when no recording is loaded', () => {
@@ -731,7 +658,7 @@ describe('AppSession.saveTrack', () => {
       pickFile: async () => null,
       prepare: vi.fn(),
     });
-    expect(() => session.saveTrack(path.join(tmpDir(), 'x.json'), null)).toThrow(
+    expect(() => session.saveTrack(path.join(tmpDir(), 'x.json'))).toThrow(
       'no recording loaded',
     );
   });
@@ -755,7 +682,7 @@ describe('saveTrack byte parity', () => {
         { deps },
       );
       const session = await loadedSession(file, deps);
-      session.saveTrack(desktopFile, null);
+      session.saveTrack(desktopFile);
 
       expect(fs.readFileSync(desktopFile)).toEqual(fs.readFileSync(cliFile));
     },

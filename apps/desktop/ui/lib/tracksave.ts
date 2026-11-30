@@ -3,9 +3,7 @@ import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { classifyError, fromIpcFailure, structuredError } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
 import type { TrackSaveRequest } from '../../shared/ipc.js';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { ExportAck, PickOutputResult } from './backend.js';
-import { formatFrameRange, formatTime } from './frametime.js';
 
 interface TrackSaveDeps {
   pickTrackOutput(): Promise<PickOutputResult>;
@@ -19,12 +17,12 @@ type TrackSaveEvent =
 
 export type TrackSavePhase =
   | { kind: 'saving' }
-  | { kind: 'done'; path: string; scope: string; error?: StructuredError }
+  | { kind: 'done'; path: string; error?: StructuredError }
   | { kind: 'error'; error: StructuredError };
 
 type TrackSaveAction =
   | { type: 'started' }
-  | { type: 'result'; event: TrackSaveEvent; scope: string }
+  | { type: 'result'; event: TrackSaveEvent }
   | { type: 'clearError' }
   | { type: 'revealFailed'; error: StructuredError }
   | { type: 'reset' };
@@ -52,11 +50,11 @@ export function trackSaveReducer(
     case 'result':
       if (action.event.type === 'canceled') return state;
       return action.event.type === 'saved'
-        ? { kind: 'done', path: action.event.path, scope: action.scope }
+        ? { kind: 'done', path: action.event.path }
         : { kind: 'error', error: action.event.error };
     case 'clearError':
       return state?.kind === 'done' && state.error !== undefined
-        ? { kind: 'done', path: state.path, scope: state.scope }
+        ? { kind: 'done', path: state.path }
         : state;
     case 'revealFailed':
       return state?.kind === 'done' ? { ...state, error: action.error } : state;
@@ -65,20 +63,8 @@ export function trackSaveReducer(
   }
 }
 
-export function trackScope(
-  range: FrameRange | null,
-  fps: number,
-  durationSec: number,
-  t: Translate = tEnglish,
-): string {
-  return range
-    ? t('tracksave.segment', { range: formatFrameRange({ in: range.start, out: range.end }, fps, t) })
-    : t('tracksave.fullRecording', { duration: formatTime(durationSec) });
-}
-
 export async function trackSaveFlow(
   deps: TrackSaveDeps,
-  range: FrameRange | null,
   onSaving: () => void,
   isMounted: () => boolean = () => true,
 ): Promise<TrackSaveEvent> {
@@ -94,7 +80,7 @@ export async function trackSaveFlow(
       return { type: 'failed', error: structuredError('UNKNOWN') };
     }
     onSaving();
-    const ack = await deps.saveTrack({ outPath: picked.path, range });
+    const ack = await deps.saveTrack({ outPath: picked.path });
     if (!ack.ok) {
       return { type: 'failed', error: fromIpcFailure(ack, 'TRACK_SAVE_FAILED') };
     }

@@ -148,228 +148,32 @@ describe('createFrameDriver', () => {
   });
 });
 
-describe('createFrameDriver loop wrap', () => {
-  it('wraps played frames past the out point back to the loop start', () => {
+describe('createFrameDriver full playback', () => {
+  it('plays straight through to video.ended without wrapping or auto-replaying', () => {
     const video = fakeVideo();
     const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
     driver.start();
     video.paused = false;
-    video.currentTime = 21 / 30;
+    video.currentTime = 299 / 30;
     flushRaf();
-    expect(video.currentTime).toBeCloseTo(10.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(10);
-    expect(applyFrame).not.toHaveBeenCalledWith(21);
+    expect(applyFrame).toHaveBeenCalledWith(299);
+    video.paused = true;
+    video.ended = true;
+    flushRaf();
+    expect(video.play).not.toHaveBeenCalled();
+    expect(video.currentTime).toBeCloseTo(299 / 30);
+    expect(video.ended).toBe(true);
   });
 
-  it('plays the region through its out point before wrapping', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 20 / 30;
-    flushRaf();
-    expect(applyFrame).toHaveBeenCalledWith(20);
-    expect(video.currentTime).toBeCloseTo(20 / 30);
-  });
-
-  it('wraps played frames on the presented-frame path without flashing the next frame', () => {
+  it('plays straight through on the presented-frame path', () => {
     const { video, present } = fakeVideoRvfc();
     const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
     driver.start();
     video.paused = false;
-    present(20.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(20);
-    present(21 / 30);
-    expect(video.currentTime).toBeCloseTo(10.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(10);
-    expect(applyFrame).not.toHaveBeenCalledWith(21);
-  });
-
-  it('honors paused seek frames outside the region verbatim', () => {
-    const { video, present } = fakeVideoRvfc();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
-    driver.start();
-    driver.scrub(25);
-    flushRaf();
-    present(25 / 30);
-    expect(video.currentTime).toBeCloseTo(25.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(25);
-    expect(applyFrame).not.toHaveBeenCalledWith(10);
-  });
-
-  it('honors explicit scrub targets outside the region verbatim', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
-    driver.start();
-    driver.scrub(25);
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(25.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(25);
-    flushRaf();
-    expect(applyFrame).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores an inverted region until it is ordered', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 20, out: 10 });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 25 / 30;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(25 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(25);
-  });
-
-  it('ignores a degenerate single-frame region', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.setLoop({ in: 15, out: 15 });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 25 / 30;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(25 / 30);
-  });
-
-  it('restores plain playback when the loop is cleared', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 10, out: 20 });
-    driver.setLoop(null);
-    driver.start();
-    video.paused = false;
-    video.currentTime = 25 / 30;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(25 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(25);
-  });
-
-  it('wraps from the end of the file and resumes playback', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.setLoop({ in: 5, out: 299 });
-    driver.start();
-    video.paused = false;
-    flushRaf();
-    video.currentTime = 299 / 30;
-    video.paused = true;
-    video.ended = true;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(5.5 / 30);
-    expect(video.play).toHaveBeenCalled();
-    expect(video.ended).toBe(false);
-  });
-
-  it('wraps a lone in point from the end of the file back to the in point', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.setLoop({ in: 5, out: null });
-    driver.start();
-    video.paused = false;
-    flushRaf();
-    video.currentTime = 299 / 30;
-    video.paused = true;
-    video.ended = true;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(5.5 / 30);
-    expect(video.play).toHaveBeenCalled();
-    expect(video.ended).toBe(false);
-  });
-
-  it('wraps past a lone out point back to the track start', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: null, out: 20 });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 21 / 30;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(0.5 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(0);
-    expect(applyFrame).not.toHaveBeenCalledWith(21);
-  });
-
-  it('plays a lone out point through its out point before wrapping', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: null, out: 20 });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 20 / 30;
-    flushRaf();
-    expect(applyFrame).toHaveBeenCalledWith(20);
-    expect(video.currentTime).toBeCloseTo(20 / 30);
-  });
-
-  it('leaves frames before a lone in point playing outside the range', () => {
-    const video = fakeVideo();
-    const { applyFrame, driver } = build(video);
-    driver.setLoop({ in: 50, out: null });
-    driver.start();
-    video.paused = false;
-    video.currentTime = 10 / 30;
-    flushRaf();
-    expect(video.currentTime).toBeCloseTo(10 / 30);
-    expect(applyFrame).toHaveBeenCalledWith(10);
-  });
-
-  it('does not wrap when paused at the end without a loop', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.start();
-    video.ended = true;
-    flushRaf();
+    present(20 / 30);
+    present(299 / 30);
+    expect(applyFrame).toHaveBeenLastCalledWith(299);
     expect(video.play).not.toHaveBeenCalled();
-    expect(video.currentTime).toBe(0);
-  });
-
-  it('does not auto-play when a loop point is set while paused at the end', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.start();
-    video.paused = false;
-    flushRaf();
-    video.currentTime = 299 / 30;
-    video.paused = true;
-    video.ended = true;
-    flushRaf();
-    driver.setLoop({ in: 5, out: null });
-    flushRaf();
-    expect(video.play).not.toHaveBeenCalled();
-    expect(video.currentTime).toBeCloseTo(299 / 30);
-  });
-
-  it('does not auto-play when started while already paused at the end with a loop', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.setLoop({ in: 5, out: 299 });
-    video.currentTime = 299 / 30;
-    video.ended = true;
-    driver.start();
-    flushRaf();
-    expect(video.play).not.toHaveBeenCalled();
-    expect(video.currentTime).toBeCloseTo(299 / 30);
-  });
-
-  it('ignores a lone in point at the last frame instead of re-triggering play', () => {
-    const video = fakeVideo();
-    const { driver } = build(video);
-    driver.setLoop({ in: 299, out: null });
-    driver.start();
-    video.paused = false;
-    flushRaf();
-    video.currentTime = 299 / 30;
-    video.paused = true;
-    video.ended = true;
-    flushRaf();
-    expect(video.play).not.toHaveBeenCalled();
-    expect(video.currentTime).toBeCloseTo(299 / 30);
   });
 });
 

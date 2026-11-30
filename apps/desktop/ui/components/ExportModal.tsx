@@ -1,6 +1,5 @@
 'use client';
 
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { EncodeSettings, RenderConfig } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
 import type { ExportAck } from '../lib/backend.js';
@@ -13,10 +12,7 @@ import {
   exportStatusText,
   previewFrame,
 } from '../lib/exportstate.js';
-import { formatFrameRange, formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
-import type { LoopState } from '../lib/loop.js';
-import { frameRangeOf, resolveLoop } from '../lib/loop.js';
 import { DialogShell } from './DialogShell.js';
 import { ExportDone } from './ExportDone.js';
 import { ExportForm } from './ExportForm.js';
@@ -26,11 +22,10 @@ import { ExportRunning } from './ExportRunning.js';
 export interface ExportModalProps {
   session: UiSession;
   settings: RenderConfig;
-  loop: LoopState;
   state: ExportState;
   dismissible: boolean;
   onDispatch: (event: ExportEvent) => void;
-  onStart: (segment: { range: FrameRange } | null) => void;
+  onStart: () => void;
   onCancel: () => void;
   onRunDone: (call: (deps: ExportFlowDeps) => Promise<ExportAck>) => void;
   onEncoderChange: (patch: Partial<EncodeSettings>) => void;
@@ -40,7 +35,6 @@ export interface ExportModalProps {
 export function ExportModal({
   session,
   settings,
-  loop,
   state,
   dismissible,
   onDispatch,
@@ -51,19 +45,10 @@ export function ExportModal({
   onClose,
 }: ExportModalProps) {
   const t = useTranslation();
-  const { video, durationSec } = session;
-  const loopPoints = resolveLoop(loop, video.frames - 1);
+  const { video } = session;
   const { phase, form, result, error, notice, canceling } = state;
 
   const previewConfig = state.request?.config ?? settings;
-  const previewRange = state.request ? state.request.range : form.range;
-  const totalText = formatTime(durationSec);
-  const segment: { range: FrameRange; label: string } | null = loopPoints
-    ? {
-        range: frameRangeOf(loopPoints),
-        label: formatFrameRange(loopPoints, video.fps, t),
-      }
-    : null;
 
   const changeEncoder = (patch: Partial<EncodeSettings>): void => {
     onDispatch({ type: 'clearError' });
@@ -84,7 +69,7 @@ export function ExportModal({
           session={session}
           config={previewConfig}
           size={{ width: form.width, height: form.height }}
-          frame={previewFrame(previewRange, video.frames)}
+          frame={previewFrame(video.frames)}
           note={phase === 'form'}
         />
         <div className="export-phase">
@@ -97,8 +82,6 @@ export function ExportModal({
           {phase === 'form' ? (
             <ExportForm
               form={form}
-              segment={segment}
-              totalText={totalText}
               encode={{ codec: settings.codec, quality: settings.quality, preset: settings.preset }}
               error={error}
               notice={notice ? canceledSentence(t) : null}
@@ -124,7 +107,7 @@ export function ExportModal({
               type="button"
               className="dialog-primary"
               data-phase-focus
-              onClick={() => onStart(segment ? { range: segment.range } : null)}
+              onClick={onStart}
             >
               {t('exportModal.startExport')}
             </button>

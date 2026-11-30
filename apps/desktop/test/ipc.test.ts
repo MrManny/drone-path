@@ -519,7 +519,7 @@ describe('main-held dialog selection guards (#390)', () => {
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: chosen });
     await invoke(IPC_INVOKE_CHANNELS.pickTrackOutput);
     expect(await invoke(IPC_INVOKE_CHANNELS.saveTrack, { outPath: chosen })).toEqual({ ok: true });
-    expect(session.saveTrack).toHaveBeenCalledWith(chosen, null);
+    expect(session.saveTrack).toHaveBeenCalledWith(chosen);
     expect(await invoke(IPC_INVOKE_CHANNELS.revealExportOutput, { out: chosen })).toEqual({
       ok: true,
     });
@@ -745,13 +745,11 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
       await invoke(IPC_INVOKE_CHANNELS.startExport, {
         outPath,
         config: { width: 1280, height: 720 },
-        range: { start: 10, end: 50 },
       }),
     ).toEqual({ ok: true });
     expect(exportRunner.start).toHaveBeenCalledWith(video, {
       outPath,
       config: expect.objectContaining({ width: 1280, height: 720 }),
-      range: { start: 10, end: 50 },
     });
 
     // Invalid request leaves pending approval unconsumed and does not start export.
@@ -846,7 +844,7 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
     expect(harness.shell.openPath).toHaveBeenCalledWith(exportOut);
   });
 
-  it('saves track ranges with logging and rejects invalid track requests', async () => {
+  it('saves full-recording tracks with logging and rejects invalid track requests', async () => {
     const log = vi.fn();
     const { controller, session } = makeController();
     setup(controller, log);
@@ -855,9 +853,9 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: chosen });
     await invoke(IPC_INVOKE_CHANNELS.pickTrackOutput);
     expect(
-      await invoke(IPC_INVOKE_CHANNELS.saveTrack, { outPath: chosen, range: { start: 5, end: 25 } }),
+      await invoke(IPC_INVOKE_CHANNELS.saveTrack, { outPath: chosen }),
     ).toEqual({ ok: true });
-    expect(session.saveTrack).toHaveBeenCalledWith(chosen, { start: 5, end: 25 });
+    expect(session.saveTrack).toHaveBeenCalledWith(chosen);
     expect(log).toHaveBeenCalledWith(`track: wrote ${chosen}`);
     expect(await invoke(IPC_INVOKE_CHANNELS.revealExportOutput, { out: chosen })).toEqual({
       ok: true,
@@ -873,8 +871,8 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
       }),
     ).toMatchObject({ ok: false, code: 'INVALID_REQUEST' });
     expect(
-      await invoke(IPC_INVOKE_CHANNELS.saveTrack, { outPath: chosen, range: { start: 10, end: 5 } }),
-    ).toMatchObject({ ok: false, code: 'BACKEND_ERROR' });
+      await invoke(IPC_INVOKE_CHANNELS.saveTrack, { outPath: chosen, range: { start: 0, end: 5 } }),
+    ).toMatchObject({ ok: false, code: 'INVALID_REQUEST' });
 
     const noVideo = makeController({ video: null });
     setup(noVideo.controller);

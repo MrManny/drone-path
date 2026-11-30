@@ -32,8 +32,6 @@ import { renderVideo } from './render.js';
 import type { CaptureProgress } from './render.js';
 import type { HudLayout, RenderConfig } from './config.js';
 import { effectiveZoomOut, hasAltitude, resolveHudLayout } from './config.js';
-import { resolveFrameRange } from 'drone-path-core/frame-range';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import {
   fixCountLabel,
   noLockCountLabel,
@@ -69,7 +67,6 @@ export interface RecordingSummary
   hud?: HudLayout;
   frames?: number;
   fps?: string;
-  frameRange?: FrameRange;
   bbox?: Bbox;
   zoomFixed?: boolean;
   tilesDownloaded?: number;
@@ -240,7 +237,6 @@ function resolveDeps(
 interface PipelineOptions {
   deps?: Partial<PipelineDeps>;
   tools?: FfmpegToolPaths;
-  range?: FrameRange;
   signal?: AbortSignal;
   onProgress?: PrepareProgressFn;
   onCapture?: (progress: CaptureProgress) => void;
@@ -444,8 +440,6 @@ interface RunContext extends PreparedRecording {
   outPath: string;
   config: RenderConfig;
   log: LogFn;
-  outFrames: number;
-  frameRange: FrameRange | null;
   tileStats: PrefetchStats;
 }
 
@@ -477,9 +471,8 @@ function buildOkSummary(ctx: RunContext, elapsedSec: number): RecordingSummary {
     fixes: telemetry.fixCount,
     noLock: telemetry.noLock,
     trackDistanceM: telemetry.trackDistanceM,
-    frames: ctx.outFrames,
+    frames: probe.frames,
     fps: probe.fps.str,
-    frameRange: ctx.frameRange ?? undefined,
     bbox: tel.bbox,
     zoom: overview.zoom,
     zoomFixed: config.zoom > 0,
@@ -492,27 +485,23 @@ function buildOkSummary(ctx: RunContext, elapsedSec: number): RecordingSummary {
 
 async function verifyRenderedOutput(env: RunStageEnv): Promise<void> {
   const { ctx, deps, tools } = env;
-  const verify = await deps.verifyOutput(tools, ctx.outPath, ctx.outFrames, ctx.probe.fps.value);
+  const verify = await deps.verifyOutput(tools, ctx.outPath, ctx.probe.frames, ctx.probe.fps.value);
   if (!verify.ok) {
     throw codedError(
       `${ERR_OUTPUT_VERIFICATION}got ${verify.frames} frames @ ${verify.fps ?? 'unknown'}, ` +
-        `expected ${ctx.outFrames} @ ${ctx.probe.fps.str}`,
+        `expected ${ctx.probe.frames} @ ${ctx.probe.fps.str}`,
       {
         code: 'OUTPUT_VERIFICATION',
         params: {
           frames: verify.frames,
           fps: verify.fps ?? 'unknown',
-          expectedFrames: ctx.outFrames,
+          expectedFrames: ctx.probe.frames,
           expectedFps: ctx.probe.fps.str,
         },
       },
     );
   }
-  ctx.log(
-    ctx.frameRange
-      ? 'verified: frame count and frame rate are 1:1 within the exported range'
-      : 'verified: frame count and frame rate match the source',
-  );
+  ctx.log('verified: frame count and frame rate match the source');
 }
 
 async function renderToOutput(env: RunStageEnv): Promise<void> {
@@ -531,8 +520,7 @@ async function renderToOutput(env: RunStageEnv): Promise<void> {
       tools,
       width: ctx.width,
       height: ctx.height,
-      frames: ctx.outFrames,
-      frameStart: ctx.frameRange?.start ?? 0,
+      frames: ctx.probe.frames,
       fpsStr: ctx.probe.fps.str,
       workers: ctx.config.workers,
       outPath: ctx.outPath,
@@ -573,13 +561,7 @@ function writeTrackExport(
   prep: PreparedRecording,
   log: LogFn,
 ): void {
-  // The export intentionally covers the whole recording: a frame range
-  // limits the render, never this export.
-  writeTrackFile(
-    file,
-    { document: telemetryExportInput(prep), track: trackExportStream(prep) },
-    null,
-  );
+  writeTrackFile(file, { document: telemetryExportInput(prep), track: trackExportStream(prep) });
   log(`track: wrote ${file}`);
 }
 
@@ -611,16 +593,12 @@ export async function processRecording(
   }
 
   const tileStats = await tileWarmStage(deps, config, prep.overview, log, options.signal);
-  const range = resolveFrameRange(options.range, prep.probe.frames);
-  const outFrames = range ? range.end - range.start + 1 : prep.probe.frames;
   const ctx: RunContext = {
     ...prep,
     videoPath,
     outPath,
     config,
     log,
-    outFrames,
-    frameRange: range,
     tileStats,
   };
   await renderToOutput({ ctx, deps, tools, options });
