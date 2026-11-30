@@ -14,7 +14,7 @@
   "replay.failed": "3D map unavailable. Showing 2D.",
   "replay.estimate": "Estimated altitude · 0 m at first fix",
   "replay.buildings": "Buildings",
-  "replay.buildingsRequest": "Load buildings by sharing the approximate flight area with Overpass",
+  "replay.buildingsRequest": "Share the approximate flight area with FOSSGIS, then Private.coffee and VK Maps (Russia) if needed",
   "replay.buildingsLoading": "Loading buildings…",
   "replay.buildingsEmpty": "No buildings found.",
   "replay.buildingsArea": "Flight area is too large to load buildings.",

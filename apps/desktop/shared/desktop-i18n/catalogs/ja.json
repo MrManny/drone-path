@@ -14,7 +14,7 @@
   "replay.failed": "3D 地図を利用できないため、2D 地図を表示しています。",
   "replay.estimate": "推定高度 · 最初の測位地点を 0 m として表示",
   "replay.buildings": "建物",
-  "replay.buildingsRequest": "おおよその飛行範囲を Overpass に送信して建物を読み込む",
+  "replay.buildingsRequest": "おおよその飛行範囲を FOSSGIS に送信し、必要に応じて Private.coffee と VK Maps（ロシア）にも送信する",
   "replay.buildingsLoading": "建物を読み込んでいます…",
   "replay.buildingsEmpty": "建物は見つかりませんでした。",
   "replay.buildingsArea": "飛行範囲が広すぎるため、建物を読み込めません。",

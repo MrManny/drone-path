@@ -1,9 +1,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
+import { buildingCache } from '../src/buildingcache.js';
 import { buildingQuery, createBuildingLookup } from '../src/overpassbuildings.js';
 
 const BOUNDS = { minLat: 46, maxLat: 46.01, minLon: 14, maxLon: 14.01 };
+const ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+const EMPTY = '{"elements":[]}';
 
 afterEach(cleanupTmpDirs);
 
@@ -11,7 +19,7 @@ it('splits both dateline lobes in one query with a bounded element limit', () =>
   const query = buildingQuery({ ...BOUNDS, minLon: 179.99, maxLon: 180.01 });
   expect(query).toContain('(46,179.99,46.01,180)');
   expect(query).toMatch(/\(46,-180,46\.01,-179\.99\d*\)/);
-  expect(query).toContain('out geom 5001;');
+  expect(query).toMatch(/out geom qt 5001;$/);
   expect(query).toContain('relation["type"="multipolygon"]');
 });
 
@@ -21,7 +29,7 @@ it('identifies the app in the POST, caches the result, and refuses oversized reg
   const find = createBuildingLookup(directory, request);
   const result = await find.load('first', BOUNDS);
   expect(result).toEqual({ ok: true, data: { type: 'FeatureCollection', features: [] } });
-  expect(request).toHaveBeenCalledExactlyOnceWith('https://overpass.private.coffee/api/interpreter', expect.objectContaining({
+  expect(request).toHaveBeenCalledExactlyOnceWith(ENDPOINTS[0], expect.objectContaining({
     method: 'POST', headers: expect.objectContaining({ 'User-Agent': expect.stringContaining('Drone Path') }),
     body: expect.any(URLSearchParams), redirect: 'error',
   }));
@@ -32,11 +40,21 @@ it('identifies the app in the POST, caches the result, and refuses oversized reg
   expect(request).toHaveBeenCalledOnce();
 });
 
-it('times out a stalled fetch without retrying', async () => {
+it('stops at the overall deadline even if the first provider is still stalled', async () => {
   const request = vi.fn<typeof fetch>(() => new Promise(() => {}));
   const lookup = createBuildingLookup(tmpDir(), request, 50);
   expect(await lookup.load('stalled', BOUNDS)).toEqual({ ok: false, reason: 'unavailable' });
   expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+});
+
+it('times out a stalled provider and succeeds with the next provider', async () => {
+  const request = vi.fn<typeof fetch>()
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockResolvedValueOnce(new Response(EMPTY));
+  const lookup = createBuildingLookup(tmpDir(), request, 1_000, 50);
+  expect(await lookup.load('stalled', BOUNDS)).toMatchObject({ ok: true });
+  expect(request.mock.calls.map(([url]) => url)).toEqual(ENDPOINTS.slice(0, 2));
   expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
 });
 
@@ -58,14 +76,41 @@ it('cancels a stalled body and permits the next explicit request', async () => {
   expect(request).toHaveBeenCalledTimes(2);
 });
 
-it('rejects provider failure and oversize bodies without caching', async () => {
+it('tries providers in order with one query and caches a usable fallback result', async () => {
+  const directory = tmpDir();
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response('error', { status: 503 }))
     .mockResolvedValueOnce(new Response('x'.repeat(4 * 1024 * 1024 + 1)))
-    .mockResolvedValueOnce(new Response('{"elements":[]}'));
-  const lookup = createBuildingLookup(tmpDir(), request);
-  expect(await lookup.load('one', BOUNDS)).toEqual({ ok: false, reason: 'unavailable' });
-  expect(await lookup.load('two', BOUNDS)).toEqual({ ok: false, reason: 'unavailable' });
-  expect(await lookup.load('three', BOUNDS)).toMatchObject({ ok: true });
+    .mockResolvedValueOnce(new Response(EMPTY));
+  const lookup = createBuildingLookup(directory, request);
+  const result = await lookup.load('one', BOUNDS);
+  expect(result).toMatchObject({ ok: true });
+  expect(request.mock.calls.map(([url, init]) => [url, (init?.body as URLSearchParams).get('data')])).toEqual(
+    ENDPOINTS.map((url) => [url, buildingQuery(BOUNDS)]),
+  );
+  await vi.waitFor(async () => expect((await readdir(directory)).some((name) => name.endsWith('.json'))).toBe(true));
+  expect(await createBuildingLookup(directory, request).load('two', BOUNDS)).toEqual(result);
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('reports unavailable and keeps the cache empty when no provider returns usable data', async () => {
+  const directory = tmpDir();
+  const request = vi.fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error('network failure'))
+    .mockResolvedValueOnce(new Response('invalid json'))
+    .mockResolvedValueOnce(new Response('{"elements":[],"remark":"runtime error: timeout"}'));
+  const lookup = createBuildingLookup(directory, request);
+  expect(await lookup.load('one', BOUNDS)).toEqual({ ok: false, reason: 'unavailable' });
+  expect(request.mock.calls.map(([url]) => url)).toEqual(ENDPOINTS);
+  expect(await readdir(directory)).toEqual([]);
+});
+
+it('reuses a cached result under its original query key', async () => {
+  const directory = tmpDir();
+  const original = buildingQuery(BOUNDS).replace('out geom qt', 'out geom');
+  const key = createHash('sha256').update(original).digest('hex');
+  await buildingCache(directory).write(key, EMPTY);
+  const request = vi.fn<typeof fetch>();
+  expect(await createBuildingLookup(directory, request).load('one', BOUNDS)).toMatchObject({ ok: true });
+  expect(request).not.toHaveBeenCalled();
 });
