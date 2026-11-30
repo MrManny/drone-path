@@ -99,7 +99,7 @@ describe('the packaged desktop app embeds ffmpeg/ffprobe', () => {
 
 describe('the packaged desktop app ships playwright-core', () => {
   it('keeps playwright-core a normal runtime dependency', () => {
-    expect(engine.dependencies['playwright-core']).toMatch(/^~\d+\.\d+\.\d+$/);
+    expect(engine.dependencies['playwright-core']).toMatch(/^\^[1-9]\d*\.\d+\.\d+$/);
     expect(pkg.devDependencies['playwright-core']).toBeUndefined();
   });
 
