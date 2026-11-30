@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   exitCode: 0,
   screenshotFailAt: 0,
   screenshots: 0,
+  evaluatedFrames: [] as number[],
   launchFail: false,
   spawnCmds: [] as string[],
   spawnArgs: [] as string[][],
@@ -71,7 +72,9 @@ vi.mock('playwright-core', () => ({
         newPage: async () => ({
           goto: async () => {},
           waitForFunction: async () => {},
-          evaluate: async () => {},
+          evaluate: async (_fn: unknown, arg?: unknown) => {
+            if (typeof arg === 'number') mocks.evaluatedFrames.push(arg);
+          },
           screenshot: async () => {
             mocks.screenshots++;
             if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
@@ -91,6 +94,7 @@ beforeEach(() => {
   mocks.exitCode = 0;
   mocks.screenshotFailAt = 0;
   mocks.screenshots = 0;
+  mocks.evaluatedFrames = [];
   mocks.launchFail = false;
   mocks.spawnCmds = [];
   mocks.spawnArgs = [];
