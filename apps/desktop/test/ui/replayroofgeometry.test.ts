@@ -70,3 +70,32 @@ it('keeps the original footprint for courtyard, concave, and self-crossing rings
   expect(replayRoofGeometry([crossed], props)).toBeNull();
   expect(roofVertices('pyramidal', {}, [...RECTANGLE].reverse())).toHaveLength(12);
 });
+
+it.each(['along', 'across'])('keeps hipped trapezoids flat with %s ridge orientation', (orientation) => {
+  const trapezoid: RoofPoint[] = [[0, 0], [20, 0], [16, 12], [4, 12], [0, 0]];
+  expect(replayRoofGeometry([trapezoid], {
+    height: 14, base: 2, 'roof:shape': 'hipped', 'roof:height': '4', 'roof:orientation': orientation,
+  })).toBeNull();
+});
+
+it.each(['along', 'across'])('keeps hipped eaves level on rotated rectangles with a split edge and %s ridge orientation', (orientation) => {
+  const split: RoofPoint[] = [[0, 0], [10, 0], [20, 0], [20, 12], [0, 12], [0, 0]];
+  const angle = Math.PI / 7;
+  const rotated = split.map<RoofPoint>(([x, y]) => [
+    50 + x * Math.cos(angle) - y * Math.sin(angle),
+    -30 + x * Math.sin(angle) + y * Math.cos(angle),
+  ]);
+  const tags = { height: 14, base: 2, 'roof:shape': 'hipped', 'roof:height': '4', 'roof:orientation': orientation };
+  const triangles = replayRoofGeometry([rotated], tags);
+  expect(triangles).not.toBeNull();
+  const eaves = triangles!.filter(({ surface }) => surface === 'wall')
+    .flatMap(({ vertices, bottomVertices }) => vertices.slice(bottomVertices).map(([, , z]) => z));
+  expect(Math.min(...eaves)).toBeCloseTo(10);
+  expect(Math.max(...eaves)).toBeCloseTo(10);
+  expect(Math.max(...roofVertices('hipped', tags, rotated).map(([, , z]) => z))).toBeCloseTo(14);
+});
+
+it('allows small mapped-coordinate offsets at the eaves', () => {
+  const mapped: RoofPoint[] = [[0, 0], [20, 0], [20, 12], [0.006, 12], [0, 0]];
+  expect(replayRoofGeometry([mapped], { height: 14, base: 2, 'roof:shape': 'hipped' })).not.toBeNull();
+});

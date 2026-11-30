@@ -66,7 +66,24 @@ function extent(corners: RoofPoint[], axis: RoofPoint) {
   return { low: Math.min(...coordinates), high: Math.max(...coordinates) };
 }
 
-function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, properties: Record<string, unknown>): Plane[] {
+function followsRectangle(corners: RoofPoint[], across: RoofPoint, along: RoofPoint): boolean {
+  const width = extent(corners, across);
+  const length = extent(corners, along);
+  // Allow small projection and mapped-coordinate rounding at the eaves.
+  const tolerance = EPSILON + Math.min(0.05, 0.002 * Math.min(width.high - width.low, length.high - length.low));
+  const sides: [RoofPoint, number][] = [
+    [across, width.low], [across, width.high], [along, length.low], [along, length.high],
+  ];
+  return corners.every((point, i) => {
+    const following = next(corners, i);
+    return sides.some(([axis, side]) =>
+      Math.abs(dot(point, axis) - side) <= tolerance &&
+      Math.abs(dot(following, axis) - side) <= tolerance,
+    );
+  });
+}
+
+function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, properties: Record<string, unknown>): Plane[] | null {
   if (shape === 'pyramidal') {
     return corners.map((point, i) => {
       const [x, y] = minus(next(corners, i), point);
@@ -84,6 +101,7 @@ function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, p
   const ascending: Plane = [across[0], across[1], -low];
   if (shape === 'gabled') return [ascending, descending];
 
+  if (!followsRectangle(corners, across, along)) return null;
   const ends = extent(corners, along);
   // Shorten the ridge by up to half the roof width at each hip.
   const pitch = Math.max(1, 1.5 * span / (ends.high - ends.low));
@@ -146,6 +164,7 @@ export function replayRoofGeometry(rings: RoofPoint[][], properties: Record<stri
     ([x, y], [u, v]) => [x + u / corners.length, y + v / corners.length], [0, 0],
   );
   const candidatePlanes = roofPlanes(shape, corners, center, properties);
+  if (!candidatePlanes) return null;
   // Collinear pyramid edges produce identical planes and would duplicate faces.
   const planes = candidatePlanes.filter((plane, index) => !candidatePlanes.slice(0, index)
     .some((other) => plane.every((value, i) => Math.abs(value - other[i]) < EPSILON)));
