@@ -389,6 +389,25 @@ describe('ArchiveMap', () => {
     expect(leafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { name: 'one fix', track: [[{ lat: 46.6, lon: 14.2, tSec: 0 }]] },
+    { name: 'a short track', track: [[{ lat: 46.6, lon: 14.2, tSec: 0 }, { lat: 46.6001, lon: 14.2001, tSec: 1 }]] },
+  ])('shows a dot for $name in a later clip when the flight starts offscreen', async ({ track }) => {
+    const flights = [{
+      flightId: 'f1',
+      clips: [
+        { ...FLIGHTS[0].clips[0], bbox: null, track: [[{ lat: 47, lon: 15, tSec: 0 }]] },
+        { ...FLIGHTS[0].clips[1], bbox: null, track },
+      ],
+    }];
+    render(<ArchiveMap flights={flights} style="satellite" selectedClipPath={null}
+      onSelectClip={vi.fn()} initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }}
+      hoveredFlightId="f1" />);
+    await waitFor(() => expect(leafletMock.L.circleMarker).toHaveBeenCalledWith(
+      [46.6, 14.2], expect.objectContaining({ interactive: false, fillColor: '#f0a967' }),
+    ));
+  });
+
   it('initializes Canvas-rendered Leaflet map with tile proxy and style switching', async () => {
     const onStyleChange = vi.fn();
     const { rerender } = render(

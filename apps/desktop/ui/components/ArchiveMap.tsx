@@ -153,14 +153,18 @@ function drawFlightHover(
   const segments = items.flatMap(({ track }) => track)
     .filter((segment) => segment.length > 0)
     .map((segment) => segment.map(({ lat, lon }): Leaflet.LatLngTuple => [lat, lon]));
-  const start = segments[0]?.[0];
-  if (!start) return;
+  if (segments.length === 0) return;
 
   const viewport = L.bounds([0, 0], map.getSize());
   const visibleSegments: Leaflet.LatLngTuple[][] = [];
+  let firstVisibleFix: Leaflet.LatLngTuple | undefined;
   let distinguishable = false;
   for (const segment of segments) {
     const points = segment.map((point) => map.latLngToContainerPoint(point));
+    if (!firstVisibleFix) {
+      const firstVisibleIndex = points.findIndex((point) => viewport.contains(point));
+      if (firstVisibleIndex >= 0) firstVisibleFix = segment[firstVisibleIndex];
+    }
     const visiblePoints: Leaflet.Point[] = [];
     for (let index = 1; index < points.length; index += 1) {
       const edge = L.LineUtil.clipSegment(points[index - 1], points[index], viewport);
@@ -173,8 +177,8 @@ function drawFlightHover(
   }
 
   const options = { renderer, interactive: false };
-  if (!distinguishable && viewport.contains(map.latLngToContainerPoint(start))) {
-    L.circleMarker(start, {
+  if (!distinguishable && firstVisibleFix) {
+    L.circleMarker(firstVisibleFix, {
       ...options, radius: 6, color: CLUSTER_BORDER, weight: 2,
       fillColor: HOVER_COLOR, fillOpacity: 1,
     }).addTo(group);
