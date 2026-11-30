@@ -10,7 +10,7 @@ import { flightBuildingBounds } from 'drone-path-desktop/shared/buildingbounds';
 import { replayBuildingControls } from './replaybuildings.js';
 import type { ReplayBuildingControls } from './replaybuildings.js';
 import { replayLayer } from './replaylayer.js';
-import { OVERVIEW_FIT, OVERVIEW_PITCH, replayCamera } from './replaycamera.js';
+import { FOLLOW_ZOOM, OVERVIEW_PITCH, replayCamera } from './replaycamera.js';
 import type { ReplayCameraControls } from './replaycamera.js';
 
 const TERRAIN = 'terrain';
@@ -25,7 +25,6 @@ interface ReplaySceneOptions {
   onReady: (
     camera: ReplayCameraControls,
     buildings: ReplayBuildingControls,
-    setStartingHeight: (height: number) => void,
   ) => void;
   onError: (error: unknown) => void;
 }
@@ -39,17 +38,6 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
   }
   const launch: [number, number] = [data.lon[first], data.lat[first]];
   const anchor = MercatorCoordinate.fromLngLat(launch);
-  const bounds: [[number, number], [number, number]] = [[launch[0], launch[1]], [launch[0], launch[1]]];
-  for (let frame = first + 1; frame < data.lat.length; frame++) {
-    const lat = data.lat[frame];
-    const lon = data.lon[frame];
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const x = lon + 360 * Math.round((launch[0] - lon) / 360);
-    bounds[0][0] = Math.min(bounds[0][0], x);
-    bounds[0][1] = Math.min(bounds[0][1], lat);
-    bounds[1][0] = Math.max(bounds[1][0], x);
-    bounds[1][1] = Math.max(bounds[1][1], lat);
-  }
 
   setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
   setMaxParallelImageRequests(6);
@@ -75,8 +63,8 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
       terrain: { source: TERRAIN, exaggeration: 1 },
       layers: [{ id: IMAGERY, type: 'raster', source: IMAGERY, paint: { 'raster-fade-duration': 0 } }],
     },
-    bounds,
-    fitBoundsOptions: OVERVIEW_FIT,
+    center: launch,
+    zoom: FOLLOW_ZOOM,
     pitch: OVERVIEW_PITCH,
     keyboard: false,
     dragPan: false,
@@ -90,9 +78,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     maxTileCacheSize: 48,
     refreshExpiredTiles: false,
   });
-  let startingHeight = 0;
-  const getStartingHeight = () => startingHeight;
-  const camera = replayCamera(map, data, altitude, bounds, first, getStartingHeight);
+  const camera = replayCamera(map, data, altitude, first);
 
   let frame = first;
   let ready = false;
@@ -134,7 +120,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     const ground = map.queryTerrainElevation(launch);
     if (ground === null || !Number.isFinite(ground)) return;
     try {
-      map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame, getStartingHeight));
+      map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame));
     } catch (error) {
       fail(error);
       return;
@@ -143,12 +129,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     ready = true;
     window.clearTimeout(timer);
     camera.ready(ground);
-    onReady(camera.controls, replayBuildingControls(map, flightBuildingBounds(data.lat, data.lon)), (height) => {
-      if (failed || startingHeight === height) return;
-      startingHeight = height;
-      camera.heightChanged();
-      map.triggerRepaint();
-    });
+    onReady(camera.controls, replayBuildingControls(map, flightBuildingBounds(data.lat, data.lon)));
   });
 
   const observer = new ResizeObserver(camera.resize);

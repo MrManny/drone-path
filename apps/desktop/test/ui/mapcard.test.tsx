@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,22 +20,22 @@ const fakeScene = vi.hoisted((): Scene => ({
 }));
 
 const slots = vi.hoisted(() => ({ scene: fakeScene }));
-const replayCamera = vi.hoisted(() => ({ select: vi.fn(), adjust: vi.fn(), reset: vi.fn() }));
+const replayCamera = vi.hoisted(() => ({ adjust: vi.fn() }));
+const replayBuildings = vi.hoisted(() => ({ bounds: null, display: vi.fn() }));
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');
   return slotMapIslandMock(() => slots.scene);
 });
 
-const setStartingHeight = vi.hoisted(() => vi.fn());
 const replayIsland = vi.hoisted(() => vi.fn());
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ReplayIsland: ({ onReady, onFailure }: {
-    onReady: (camera: typeof replayCamera, buildings: null, setHeight: typeof setStartingHeight) => void;
+    onReady: (camera: typeof replayCamera, buildings: typeof replayBuildings) => void;
     onFailure: () => void;
   }) => {
-    const ready = () => onReady(replayCamera, null, setStartingHeight);
+    const ready = () => onReady(replayCamera, replayBuildings);
     replayIsland({ onReady, onFailure, ready });
     return (
       <>
@@ -101,71 +100,28 @@ describe('MapCard', () => {
 describe('MapCard replay', () => {
   const noop = () => {};
 
-  function ReplayCard() {
-    const heightControl = useState<number | null>(null);
-    return (
-      <MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} replayHeightControl={heightControl} />
-    );
-  }
-
   function renderReplay() {
-    return render(<ReplayCard />);
+    return render(<MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} />);
   }
 
-  it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
+  it('loads 3D on request, keeps the 2D island mounted across switches, and omits camera/altitude bars', async () => {
     renderReplay();
     const island = screen.getByTestId('map-island');
     expect(screen.queryByText('Ready replay')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
     fireEvent.click(screen.getByText('Ready replay'));
-    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset camera' })).toBeNull();
+    expect(screen.queryByText(/Estimated altitude|Starting height/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(screen.queryByText('Ready replay')).toBeNull();
-    await act(async () => {});
-  });
-
-  it('applies a starting height without replacing the scene and restores the estimate on request', async () => {
-    renderReplay();
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    fireEvent.click(screen.getByText('Ready replay'));
-    const ready = replayIsland.mock.lastCall![0].onReady;
-    const estimate = 'Estimated altitude · 0 m at first fix';
-    const entry = 'Drone height above ground at first GPS fix (m)';
-    fireEvent.click(screen.getByText(estimate));
-    const input = screen.getByLabelText(entry);
-    const form = input.closest('form')!;
-    fireEvent.change(input, { target: { value: '-2' } });
-    fireEvent.submit(form);
-    expect(screen.getByText(estimate)).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenCalledExactlyOnceWith(0);
-    fireEvent.change(input, { target: { value: '17.5' } });
-    fireEvent.submit(form);
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-    expect(replayIsland.mock.lastCall![0].onReady).toBe(ready);
-
-    fireEvent.click(screen.getByRole('button', { name: '2D' }));
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    fireEvent.click(screen.getByText('Ready replay'));
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-
-    fireEvent.click(screen.getByText('Starting height set · 17.5 m'));
-    const revisedInput = screen.getByRole<HTMLInputElement>('spinbutton', { name: entry });
-    fireEvent.change(revisedInput, { target: { value: '1e40' } });
-    expect(revisedInput.validity.rangeOverflow).toBe(true);
-    fireEvent.submit(revisedInput.closest('form')!);
-    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
-    fireEvent.change(revisedInput, { target: { value: '0' } });
-    fireEvent.submit(revisedInput.closest('form')!);
-    expect(screen.getByText('Starting height set · 0 m')).toBeTruthy();
-    expect(setStartingHeight).toHaveBeenLastCalledWith(0);
-    fireEvent.click(screen.getByText('Starting height set · 0 m'));
-    fireEvent.click(screen.getByRole('button', { name: 'Use estimate' }));
-    expect(screen.getByText(estimate)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     await act(async () => {});
   });
 
@@ -178,7 +134,6 @@ describe('MapCard replay', () => {
         onScene={onScene}
         layout="split"
         onReplayFrame={onReplayFrame}
-        replayHeightControl={[null, vi.fn()]}
       />
     );
     const { rerender } = render(card(DATA));
@@ -195,7 +150,7 @@ describe('MapCard replay', () => {
     expect(replacement.onReady).not.toBe(first.onReady);
     expect(island.parentElement?.style.visibility).toBe('');
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
-    expect(screen.queryByText('Estimated altitude · 0 m at first fix')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
 
     act(() => {
       first.ready();
@@ -206,7 +161,7 @@ describe('MapCard replay', () => {
 
     fireEvent.click(screen.getByText('Ready replay'));
     act(() => first.ready());
-    expect(screen.getByText('Estimated altitude · 0 m at first fix')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
     expect(island.parentElement?.style.visibility).toBe('hidden');
     await act(async () => {});
   });
@@ -218,26 +173,7 @@ describe('MapCard replay', () => {
     expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('Fail replay')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
-    await act(async () => {});
-  });
-
-  it('shows camera controls only after 3D is ready and sends mode, adjustment and reset commands', async () => {
-    renderReplay();
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
-    fireEvent.click(screen.getByText('Ready replay'));
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(follow);
-    expect(follow.getAttribute('aria-pressed')).toBe('true');
-    expect(replayCamera.select).toHaveBeenCalledWith('follow');
-    fireEvent.click(screen.getByLabelText('Adjust camera'));
-    fireEvent.click(screen.getByRole('button', { name: 'Orbit right' }));
-    expect(replayCamera.adjust).toHaveBeenCalledWith('bearing', 1);
-    fireEvent.click(screen.getByRole('button', { name: 'Reset camera' }));
-    expect(replayCamera.reset).toHaveBeenCalledOnce();
-    expect(follow.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     await act(async () => {});
   });
 });
@@ -469,5 +405,15 @@ describe('MapCard style contract (#236, #475)', () => {
     expect(cssText).toMatch(/\.pane-video > \.busy-status \{[^}]*bottom: calc\(50% \+ 56px\)/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 34px/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*bottom: auto/);
+  });
+
+  it('keeps replay overlay controls translucent at rest and solid opaque on hover or focus (#477, #478)', () => {
+    expect(cssText).not.toContain('.replay-altitude-reference');
+    expect(cssText).not.toContain('.replay-camera-adjustments');
+    expect(cssText).toMatch(/\.replay-toolbar \{[^}]*opacity: 0\.78/);
+    expect(cssText).toMatch(
+      /\.map-card-map:hover \.replay-toolbar,\s*\.replay-toolbar:focus-within \{[^}]*opacity: 1/,
+    );
+    expect(cssText).toMatch(/\.replay-toolbar span,\s*\.replay-dimensions,\s*button\.replay-buildings \{[^}]*background: var\(--surface-1\)/);
   });
 });

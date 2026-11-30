@@ -19,7 +19,6 @@ import { restyleSession } from '../lib/restylemeta.js';
 import { trackScope } from '../lib/tracksave.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerStage } from './PlayerStage.js';
-import type { ReplayHeightControl } from './ReplayAltitudeReference.js';
 import type { WorkspaceMode } from './WorkspaceHeader.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
@@ -36,7 +35,6 @@ export interface PlayerChromeProps {
   onDismissOpenState?: () => void;
   loopControl?: [LoopState, Dispatch<SetStateAction<LoopState>>];
   initialSeekSec?: number;
-  replayHeightControl?: ReplayHeightControl;
   mode?: WorkspaceMode;
   showModeSwitch?: boolean;
   onModeChange?: (mode: WorkspaceMode) => void;
@@ -59,7 +57,6 @@ export function PlayerChrome({
   onDismissOpenState,
   loopControl,
   initialSeekSec,
-  replayHeightControl,
   mode,
   showModeSwitch,
   onModeChange,
@@ -190,7 +187,6 @@ export function PlayerChrome({
           onReplayFrame={handleReplayFrame}
           onReplayCamera={handleReplayCamera}
           replayAltitude={session.replayAltitude}
-          replayHeightControl={replayHeightControl}
           onPlayState={setPlaying}
           notice={openNotice}
           telemetry={telemetry}
