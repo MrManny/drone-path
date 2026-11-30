@@ -85,9 +85,10 @@ interface ArchiveFlightCardProps extends ClipActions {
   matches: ReadonlySet<string> | null;
   expanded: boolean;
   onToggle: () => void;
+  onHover: (flightId: string | null) => void;
 }
 
-export function ArchiveFlightCard({ flight, index, matches, expanded, onToggle, ...actions }: ArchiveFlightCardProps) {
+export function ArchiveFlightCard({ flight, index, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
   const { clips } = flight;
@@ -104,7 +105,11 @@ export function ArchiveFlightCard({ flight, index, matches, expanded, onToggle, 
   const allNoGps = clips.every(({ status }) => status === 'no-telemetry' || status === 'no-gps');
 
   return (
-    <li className={`archive-flight${selected ? ' is-selected' : ''}`}>
+    <li className={`archive-flight${selected ? ' is-selected' : ''}`}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') onHover(flight.flightId);
+      }}
+      onPointerLeave={() => onHover(null)}>
       <div className="archive-flight-summary">
         <button className={`archive-flight-button${allOffline && !multiple ? ' is-offline' : ''}`}
           {...(multiple ? {

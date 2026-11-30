@@ -39,12 +39,15 @@ const FLIGHT_PALETTE = [
 ] as const;
 
 const VIEWPORT_DEBOUNCE_MS = 180;
+const FLIGHT_HOVER_PANE = 'archive-flight-hover';
+const MIN_VISIBLE_TRACK_PX = 12;
 export const ARCHIVE_DETAIL_MIN_ZOOM = 14;
 const DEFAULT_CENTER: [number, number] = [20, 0];
 const DEFAULT_ZOOM = 2;
 
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
+  hoveredFlightId?: string | null;
   style: MapStyle;
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
@@ -139,8 +142,59 @@ function pathStyleFor(
   };
 }
 
+function drawFlightHover(
+  L: typeof Leaflet,
+  map: Leaflet.Map,
+  group: Leaflet.LayerGroup,
+  renderer: Leaflet.Canvas,
+  items: readonly ArchiveMapClipItem[],
+) {
+  group.clearLayers();
+  const segments = items.flatMap(({ track }) => track)
+    .filter((segment) => segment.length > 0)
+    .map((segment) => segment.map(({ lat, lon }): Leaflet.LatLngTuple => [lat, lon]));
+  if (segments.length === 0) return;
+
+  const viewport = L.bounds([0, 0], map.getSize());
+  const visibleSegments: Leaflet.LatLngTuple[][] = [];
+  let firstVisibleFix: Leaflet.LatLngTuple | undefined;
+  let distinguishable = false;
+  for (const segment of segments) {
+    const points = segment.map((point) => map.latLngToContainerPoint(point));
+    if (!firstVisibleFix) {
+      const firstVisibleIndex = points.findIndex((point) => viewport.contains(point));
+      if (firstVisibleIndex >= 0) firstVisibleFix = segment[firstVisibleIndex];
+    }
+    const visiblePoints: Leaflet.Point[] = [];
+    for (let index = 1; index < points.length; index += 1) {
+      const edge = L.LineUtil.clipSegment(points[index - 1], points[index], viewport);
+      if (edge) visiblePoints.push(...edge);
+    }
+    if (visiblePoints.length === 0) continue;
+    visibleSegments.push(segment);
+    const span = L.bounds(visiblePoints).getSize();
+    distinguishable ||= Math.hypot(span.x, span.y) >= MIN_VISIBLE_TRACK_PX;
+  }
+
+  const options = { renderer, interactive: false };
+  if (!distinguishable && firstVisibleFix) {
+    L.circleMarker(firstVisibleFix, {
+      ...options, radius: 6, color: CLUSTER_BORDER, weight: 2,
+      fillColor: HOVER_COLOR, fillOpacity: 1,
+    }).addTo(group);
+  } else if (visibleSegments.length > 0) {
+    L.polyline(visibleSegments, {
+      ...options, color: CLUSTER_BORDER, weight: 7, smoothFactor: 0,
+    }).addTo(group);
+    L.polyline(visibleSegments, {
+      ...options, color: HOVER_COLOR, weight: 4, smoothFactor: 0,
+    }).addTo(group);
+  }
+}
+
 export function ArchiveMap({
   flights,
+  hoveredFlightId = null,
   style,
   selectedClipPath,
   onSelectClip,
@@ -367,6 +421,32 @@ export function ArchiveMap({
       vectorGroupRef.current = null;
     };
   }, [emitDetailViewport, emitMapView, scheduleViewportUpdate]);
+
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!mapReady || !L || !map || !hoveredFlightId) return;
+    const items = spatialItems.filter(({ flightId }) => flightId === hoveredFlightId);
+    if (items.length === 0) return;
+
+    let pane = map.getPane(FLIGHT_HOVER_PANE);
+    if (!pane) {
+      pane = map.createPane(FLIGHT_HOVER_PANE);
+      // Numbered cluster tooltips are in Leaflet's 650 pane.
+      pane.style.zIndex = '660';
+      pane.style.pointerEvents = 'none';
+    }
+    const renderer = L.canvas({ pane: FLIGHT_HOVER_PANE });
+    const group = L.layerGroup().addTo(map);
+    const redraw = () => drawFlightHover(L, map, group, renderer, items);
+    redraw();
+    map.on('moveend resize', redraw);
+    return () => {
+      map.off('moveend resize', redraw);
+      group.remove();
+      renderer.remove();
+    };
+  }, [hoveredFlightId, mapReady, spatialItems]);
 
   useEffect(() => {
     const L = leafletRef.current;
