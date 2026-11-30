@@ -15,7 +15,9 @@ import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import { runBatch } from 'drone-path-engine/pipeline';
 ```
 
-Each module ships TypeScript declarations.
+Each module ships TypeScript declarations. If you construct a `RenderConfig`,
+remove the retired `introSec` and `outroSec` fields. Renders use the selected
+camera mode for the entire recording.
 
 Install `@types/node` for your Node.js major version. In TypeScript 6, list
 `node` in `compilerOptions.types` to load the Node declarations.

@@ -43,8 +43,11 @@ import {
   ENCODER_PRESET_VALUES,
   MAP_STYLE_VALUES,
   QUALITY_VALUES,
+  RETIRED_ZOOM_HELP,
+  RETIRED_ZOOM_OPTIONS,
   asTrailColor,
   parseHud,
+  retiredZoomWarning,
 } from 'drone-path-engine/config';
 import type { ConfigOverrides } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
@@ -772,8 +775,8 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           camera: z.enum(['follow', 'overview']).optional(),
           zoom: z.number().finite().min(0).optional(),
           zoomOut: z.number().finite().min(0).optional(),
-          introSec: z.number().finite().min(0).optional(),
-          outroSec: z.number().finite().min(0).optional(),
+          introSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
+          outroSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
           trailColor: z.string().nullable().optional(),
           hud: HudInputSchema.optional(),
           codec: z.enum(CODEC_VALUES).optional(),
@@ -814,8 +817,6 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         ...(args.view ?? args.camera ? { view: args.view ?? args.camera } : {}),
         ...(args.zoom !== undefined ? { zoom: args.zoom } : {}),
         ...(args.zoomOut !== undefined ? { zoomOut: args.zoomOut } : {}),
-        ...(args.introSec !== undefined ? { introSec: args.introSec } : {}),
-        ...(args.outroSec !== undefined ? { outroSec: args.outroSec } : {}),
         ...(args.trailColor !== undefined
           ? { trailColor: asTrailColor(args.trailColor, 'trailColor') }
           : {}),
@@ -830,6 +831,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         ...(args.recurse !== undefined ? { recurse: args.recurse } : {}),
       };
 
+      const warnings = RETIRED_ZOOM_OPTIONS
+        .filter(({ key }) => args[key] !== undefined)
+        .map(({ key }) => retiredZoomWarning(key));
       const { config } = resolveConfig({
         cli,
         cwd: ctx.allowedRoots[0],
@@ -888,6 +892,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         ...batch,
         outDir: config.outDir,
         summaries,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     }),
   );

@@ -21,7 +21,6 @@ export function restyleSceneData(
     width: size.width,
     height: size.height,
     config,
-    source: { fps: meta.fps, frames: meta.frames },
     frames: prev,
     previous: {
       zoom: prev.zoom,

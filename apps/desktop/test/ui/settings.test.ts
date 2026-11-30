@@ -13,7 +13,7 @@ describe('patchConfig', () => {
 
   it('rejects values the CLI would reject', () => {
     expect(patchConfig(DEFAULT_CONFIG, { zoom: -1 })).toBeNull();
-    expect(patchConfig(DEFAULT_CONFIG, { introSec: -0.5 })).toBeNull();
+    expect(patchConfig(DEFAULT_CONFIG, { zoomOut: -0.5 })).toBeNull();
     expect(patchConfig(DEFAULT_CONFIG, { outSuffix: '' })).toBeNull();
   });
 

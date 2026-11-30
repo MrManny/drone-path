@@ -90,10 +90,10 @@ describe('MapAppearanceModal structure', () => {
     const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(screen.getByText('Every change shows in the preview at once.')).toBeTruthy();
-    for (const legend of ['Map look', 'Camera', 'On-frame readouts', 'Intro & outro']) {
+    expect(screen.queryByRole('group', { name: 'Flight structure' })).toBeNull();
+    for (const legend of ['Map look', 'Camera', 'On-frame readouts']) {
       expect(screen.getByText(legend)).toBeTruthy();
     }
-    expect(screen.getByRole('group', { name: 'Flight structure' })).toBeTruthy();
     expect(document.querySelectorAll('.map-appearance-frame')).toHaveLength(1);
   });
 
@@ -156,18 +156,6 @@ const CONTROL_CASES: ControlCase[] = [
       want: { zoomOut: 3 },
     },
     {
-      name: 'intro stepper',
-      initial: DEFAULT_CONFIG,
-      act: () => fireEvent.change(screen.getByLabelText('Intro length'), { target: { value: '3' } }),
-      want: { introSec: 3 },
-    },
-    {
-      name: 'outro stepper',
-      initial: DEFAULT_CONFIG,
-      act: () => fireEvent.change(screen.getByLabelText('Outro length'), { target: { value: '0' } }),
-      want: { outroSec: 0 },
-    },
-    {
       name: 'chip toggle',
       initial: DEFAULT_CONFIG,
       act: () => {
@@ -201,8 +189,6 @@ describe('MapAppearanceModal controls', () => {
         view: 'overview',
         zoom: 9,
         zoomOut: 4,
-        introSec: 5,
-        outroSec: 0.5,
         trailColor: '#41f0ff',
         outDir: '/exports',
         codec: 'h265',
@@ -217,8 +203,6 @@ describe('MapAppearanceModal controls', () => {
       view: 'follow',
       zoom: 0,
       zoomOut: 1,
-      introSec: 2,
-      outroSec: 2,
       trailColor: null,
       outDir: '/exports',
       codec: 'h265',
@@ -345,16 +329,4 @@ describe('MapAppearanceModal preview', () => {
     expect(screen.getByText(`auto-fit → ${resolved}`)).toBeTruthy();
   });
 
-  it('moves the preview frame through the structure bar segments', async () => {
-    renderModal({ session: null });
-    await waitFor(() => expect(boot.calls).toHaveLength(1));
-    const frames = boot.calls[0].data.lat.length;
-    const bar = screen.getByRole('group', { name: 'Flight structure' });
-    fireEvent.click(within(bar).getByRole('button', { name: /intro/ }));
-    await waitFor(() => expect(boot.scenes[0].setFrame).toHaveBeenCalledWith(0));
-    fireEvent.click(within(bar).getByRole('button', { name: /outro/ }));
-    await waitFor(() =>
-      expect(boot.scenes[0].setFrame).toHaveBeenCalledWith(frames - 1),
-    );
-  });
 });

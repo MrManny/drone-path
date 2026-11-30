@@ -26,6 +26,10 @@ shared timeline.*
 
 ## Quick start
 
+Renders use the selected camera mode from the first frame through the last.
+If your scripts or config files still supply opening or closing zoom durations,
+see the [migration details](docs/user/cli.md#render-flight-path-videos).
+
 ```sh
 # Render a flight-path map overlay (writes out/my-flight_map.mp4)
 npx drone-path "my-flight.mp4"

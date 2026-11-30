@@ -1401,61 +1401,6 @@ button.primary {
   font-size: 13px;
   color: var(--text-3);
 }
-/* Opening & ending: the structure bar's segments resize with the steppers and
-   also pick which end of the flight the preview shows. */
-.opening-ending {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-}
-.structure-bar {
-  display: flex;
-  gap: 4px;
-  height: 32px;
-}
-.structure-seg {
-  flex-basis: 0;
-  min-width: 52px;
-  height: 100%;
-  padding: 0 10px;
-  overflow: hidden;
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-  color: var(--text-2);
-  font-size: 12px;
-  text-align: left;
-  white-space: nowrap;
-}
-.structure-seg-flight {
-  background: var(--surface-3);
-}
-.structure-seg[aria-pressed='true'],
-.structure-seg[aria-pressed='true']:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-.opening-ending-steppers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-}
-.opening-ending-steppers .settings-row {
-  flex: none;
-  max-width: 100%;
-  min-height: 0;
-}
-.opening-ending-steppers .settings-label {
-  width: auto;
-}
-.opening-ending-steppers .hint {
-  flex: 1 1 180px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: center;
-}
 @media (max-width: 1100px) {
   .map-appearance-body {
     grid-template-columns: minmax(0, 1fr);

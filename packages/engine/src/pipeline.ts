@@ -22,10 +22,9 @@ import type { PrefetchStats } from './tiles.js';
 import {
   INITIAL_PREPARE_PROGRESS,
   PREPARE_STAGE_ORDER,
-  planIntroOutroFrames,
   planView,
 } from './plan.js';
-import type { IntroOutroFrames, OverviewPlan, PrepareProgress, PrepareStage } from './plan.js';
+import type { OverviewPlan, PrepareProgress, PrepareStage } from './plan.js';
 import { buildPageHtml, planPageOpts } from './render-page.js';
 import type { RenderPageOpts } from './render-page.js';
 import { renderVideo } from './render.js';
@@ -252,7 +251,6 @@ interface PreparedRecording {
   protoFile: string | null;
   gimbalDevice: GimbalDeviceConstants | null;
   hud: HudLayout;
-  introOutro: IntroOutroFrames;
   overview: OverviewPlan;
   frames: FrameChannels;
 }
@@ -281,23 +279,14 @@ interface PrepareStageEnv {
 
 async function probeStage(
   env: PrepareStageEnv,
-): Promise<{ probe: VideoProbe; introOutro: IntroOutroFrames }> {
-  const { videoPath, config, log, deps, tools, report } = env;
+): Promise<VideoProbe> {
+  const { videoPath, log, deps, tools, report } = env;
   report('probe');
   const probe = await deps.probeVideo(tools, videoPath, log);
   log(
     `source: ${path.basename(videoPath)}  ${probe.width}x${probe.height} @ ${probe.fps.str} fps, ${probe.frames} frames`,
   );
-  const introOutro = planIntroOutroFrames(config, {
-    fps: probe.fps.value,
-    frames: probe.frames,
-  });
-  if (introOutro.clamped) {
-    log(
-      `intro/outro shortened to ${introOutro.introN}/${introOutro.outroN} frames for this clip`,
-    );
-  }
-  return { probe, introOutro };
+  return probe;
 }
 
 async function telemetryStage(
@@ -376,7 +365,7 @@ async function tileWarmStage(
 async function prepareWithEnv(env: PrepareStageEnv): Promise<PreparedRecording> {
   const { width, height } = env.config;
 
-  const { probe, introOutro } = await probeStage(env);
+  const probe = await probeStage(env);
   const { tel, frameValues, trackValues, protoFile, gimbalDevice, hud } = await telemetryStage(
     env,
     probe,
@@ -394,7 +383,6 @@ async function prepareWithEnv(env: PrepareStageEnv): Promise<PreparedRecording> 
     protoFile,
     gimbalDevice,
     hud,
-    introOutro,
     overview,
     frames,
   };
@@ -425,11 +413,9 @@ export function recordingPageOpts(
     width: prep.width,
     height: prep.height,
     config,
-    source: { fps: prep.probe.fps.value, frames: prep.probe.frames },
     frames: prep.frames,
     planned: {
       overview: prep.overview,
-      introOutro: prep.introOutro,
       hud: prep.hud,
     },
   });
@@ -451,7 +437,7 @@ interface RunStageEnv {
 }
 
 function buildOkSummary(ctx: RunContext, elapsedSec: number): RecordingSummary {
-  const { config, probe, tel, hud, introOutro, overview, tileStats } = ctx;
+  const { config, probe, tel, hud, overview, tileStats } = ctx;
   const telemetry = telemetrySummary(tel);
   return {
     video: ctx.videoPath,
@@ -461,8 +447,8 @@ function buildOkSummary(ctx: RunContext, elapsedSec: number): RecordingSummary {
     height: ctx.height,
     style: config.style,
     view: config.view,
-    introFrames: introOutro.introN,
-    outroFrames: introOutro.outroN,
+    introFrames: 0,
+    outroFrames: 0,
     hud,
     // Field by field, not a spread: a TelemetrySummary rename must land here visibly, not silently drop a --json key.
     source: telemetry.source,

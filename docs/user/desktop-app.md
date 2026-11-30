@@ -103,7 +103,8 @@ The settings on the right are grouped:
 - **Map look** — the map style as two thumbnail tiles (Satellite, Topographic), and the trail color as a swatch row: *Style default* keeps the map style's own trail color; Coral, White and Black pin one of those; **Custom…** reveals a hex field for any RGB or RGBA color like `#e63946` or `#e63946cc`.
 - **Camera** — *Overview* shows the whole track at once; *Follow* keeps the drone centered with the map sliding under it. **Auto-fit zoom** frames the flight path automatically: while it is on, the zoom level slider is disabled and shows the level auto-fit resolves to (like *auto-fit → 13*); turning it off pins that level, and the slider sets any whole level from 2 to 19. **Frame padding** pulls the auto-fit camera back that many levels.
 - **On-frame readouts** — the Heading, Altitude, and Speed controls. The preview abbreviates these as HDG, ALT, and SPD. Clicking a chip here or over the preview toggles it, and both stay in sync; a turned-off chip shows a dimmed **--**. Altitude and speed are off by default, and the Altitude chip stays off with a text notice when the recording's telemetry has no altitude.
-- **Intro & outro** — the structure bar under the preview shows the `[intro | flight | outro]` shape and its segments pick which end of the flight the preview shows. *Intro length* and *Outro length* set how long the camera eases in and out; the hint reads *the camera eases in and out · 0 s disables it*.
+
+Exports use the selected camera mode throughout the recording. Previously saved opening and closing zoom durations are discarded when preferences are next saved.
 
 **Restore defaults** resets the map look settings to their defaults. Use **Done**, **Close**, or `Esc` to dismiss the dialog. The dialog is modal, so the [player shortcuts](keyboard-shortcuts.md) pause while it is open and keystrokes in a field never reach the player.
 
@@ -117,7 +118,7 @@ Every change applies at once to the preview and the next export. The app remembe
 
 ![The Map appearance dialog: live export-frame preview beside the grouped map look, camera and readout settings](../images/app-review-map-appearance.jpg)
 
-*The Map appearance dialog: the live preview and the intro & outro strip on the left, the grouped settings on the right.*
+*The Map appearance dialog: the live preview on the left, the grouped settings on the right.*
 
 ## Updates
 

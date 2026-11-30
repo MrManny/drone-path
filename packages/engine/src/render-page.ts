@@ -4,8 +4,8 @@ import { decimateTrack } from './decimate.js';
 import type { DecimatedTrack } from './decimate.js';
 import { unproject } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import { planIntroOutroFrames, planView } from './plan.js';
-import type { IntroOutroFrames, OverviewPlan } from './plan.js';
+import { planView } from './plan.js';
+import type { OverviewPlan } from './plan.js';
 import type { SceneData } from './renderer/scene.js';
 import { TILE_SOURCES } from './renderer/tilesources.js';
 import type { FrameChannels } from 'drone-path-core/telemetry-math';
@@ -17,8 +17,6 @@ export interface RenderPageOpts
   center: LatLon;
   attribution: string;
   decimated: DecimatedTrack;
-  introN?: number;
-  outroN?: number;
 }
 
 export function planPageOpts(opts: {
@@ -26,14 +24,12 @@ export function planPageOpts(opts: {
   width: number;
   height: number;
   config: AppearanceSettings;
-  source: { fps: number; frames: number };
   frames: FrameChannels;
-  planned?: { overview: OverviewPlan; introOutro: IntroOutroFrames; hud: HudLayout };
+  planned?: { overview: OverviewPlan; hud: HudLayout };
   previous?: { zoom: number; decimated: DecimatedTrack };
 }): RenderPageOpts {
-  const { bbox, width, height, config, source, frames, planned, previous } = opts;
+  const { bbox, width, height, config, frames, planned, previous } = opts;
   const overview = planned?.overview ?? planView(bbox, width, height, config);
-  const introOutro = planned?.introOutro ?? planIntroOutroFrames(config, source);
   const hud = planned?.hud ?? resolveHudLayout(config.hud, hasAltitude(frames.alt));
   const decimated =
     previous && previous.zoom === overview.zoom
@@ -48,8 +44,6 @@ export function planPageOpts(opts: {
     center: unproject(overview.centerPx.x, overview.centerPx.y, overview.zoom),
     zoom: overview.zoom,
     attribution: TILE_SOURCES[config.style].attribution,
-    introN: introOutro.introN,
-    outroN: introOutro.outroN,
     lat: frames.lat,
     lon: frames.lon,
     alt: frames.alt,
@@ -64,7 +58,6 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
   const {
     width, height, style, trailColor, view, center, zoom, attribution,
     lat, lon, alt, speed, headingDeg, hud, decimated,
-    introN = 0, outroN = 0,
   } = opts;
   return {
     style,
@@ -76,8 +69,6 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
     zoom,
     center: { lat: center.lat, lon: center.lon },
     attribution,
-    introN,
-    outroN,
     lat, lon, alt, speed, headingDeg,
     hud,
     trailLat: decimated.lat,

@@ -7,23 +7,6 @@ export function smoothstep(t: number): number {
   return clamped * clamped * (3 - 2 * clamped);
 }
 
-export function introOutroScale(
-  i: number,
-  introN: number,
-  outroN: number,
-  totalN: number,
-): number {
-  let kIn = 1;
-  let kOut = 1;
-  if (introN > 0 && i < introN) {
-    kIn = Math.pow(2, -(1 - smoothstep(i / introN)));
-  }
-  if (outroN > 0 && i > totalN - 1 - outroN) {
-    kOut = Math.pow(2, -(1 - smoothstep((totalN - 1 - i) / outroN)));
-  }
-  return Math.min(kIn, kOut);
-}
-
 export function metersPerPixel(lat: number, zoom: number): number {
   return (156543.033928 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
 }

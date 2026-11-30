@@ -44,8 +44,6 @@ describe('appearanceOf', () => {
       zoom: DEFAULT_CONFIG.zoom,
       zoomOut: DEFAULT_CONFIG.zoomOut,
       hud: DEFAULT_CONFIG.hud,
-      introSec: DEFAULT_CONFIG.introSec,
-      outroSec: DEFAULT_CONFIG.outroSec,
       trailColor: DEFAULT_CONFIG.trailColor,
     });
     expect(look.hud).not.toBe(DEFAULT_CONFIG.hud);
@@ -226,8 +224,6 @@ describe('validateRenderConfig', () => {
     { name: 'tiny width', patch: { width: 10 } },
     { name: 'negative zoom', patch: { zoom: -1 } },
     { name: 'negative zoom-out', patch: { zoomOut: -1 } },
-    { name: 'negative intro', patch: { introSec: -1 } },
-    { name: 'negative outro', patch: { outroSec: -1 } },
     { name: 'empty out-suffix', patch: { outSuffix: '' } },
     { name: 'NaN zoom', patch: { zoom: NaN } },
   ])('rejects $name', ({ patch }) => {
@@ -244,8 +240,6 @@ describe('bounds wording stays per-surface', () => {
     zoom: 0,
     zoomOut: 1,
     hud: { heading: true, alt: false, speed: false },
-    introSec: 2,
-    outroSec: 2,
     trailColor: null,
   };
 
@@ -256,12 +250,6 @@ describe('bounds wording stays per-surface', () => {
     expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, zoomOut: -1 })).toThrow(
       new Error('zoom-out must be >= 0'),
     );
-    expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, introSec: -1 })).toThrow(
-      new Error('intro-sec and outro-sec must be >= 0'),
-    );
-    expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, outroSec: -1 })).toThrow(
-      new Error('intro-sec and outro-sec must be >= 0'),
-    );
   });
 
   it('keeps the IPC messages of parseAppearanceSettings', () => {
@@ -270,12 +258,6 @@ describe('bounds wording stays per-surface', () => {
     );
     expect(() => parseAppearanceSettings({ ...look, zoomOut: -1 })).toThrow(
       new Error('zoom-out must be >= 0'),
-    );
-    expect(() => parseAppearanceSettings({ ...look, introSec: -1 })).toThrow(
-      new Error('intro must be 0 or more'),
-    );
-    expect(() => parseAppearanceSettings({ ...look, outroSec: -1 })).toThrow(
-      new Error('outro must be 0 or more'),
     );
   });
 });
@@ -506,8 +488,6 @@ describe('parseSettingsPatch', () => {
     zoom: 16,
     zoomOut: 2,
     hud: { heading: true, alt: false, speed: true },
-    introSec: 1.5,
-    outroSec: 0,
     trailColor: null,
     codec: 'h265',
     quality: 'low',
@@ -538,7 +518,7 @@ describe('parseSettingsPatch', () => {
     ['a known config key outside the panel', { ...complete, outDir: 'x' }],
     ['a machine-owned key', { ...complete, tileCache: 'D:\\cache' }],
     ['a tool override key', { ...complete, ffmpeg: 'D:\\ff\\ffmpeg.exe' }],
-    ['a missing key', { style: 'topo', view: 'follow', zoom: 0, zoomOut: 1, hud: 'none', introSec: 2 }],
+    ['a missing key', { style: 'topo', view: 'follow', zoom: 0, zoomOut: 1, hud: 'none' }],
     ['an invalid enum', { ...complete, style: 'neon' }],
     ['an unknown codec', { ...complete, codec: 'av1' }],
     ['an unknown quality', { ...complete, quality: 'ultra' }],
@@ -547,7 +527,7 @@ describe('parseSettingsPatch', () => {
     ['a malformed hud object', { ...complete, hud: { heading: 'yes' } }],
     ['an unknown hud component', { ...complete, hud: 'heading,bogus' }],
     ['a look value the pipeline would reject', { ...complete, zoom: -1 }],
-    ['a mistyped flag', { ...complete, outroSec: '2' }],
+    ['a mistyped flag', { ...complete, zoom: '2' }],
     ['an unreadable trail color', { ...complete, trailColor: 'neon' }],
     ['a mistyped trail color', { ...complete, trailColor: 5 }],
   ])('rejects %s', (_label, raw) => {

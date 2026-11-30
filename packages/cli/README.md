@@ -11,7 +11,8 @@ npx drone-path mcp --allow-root "./flights"
 npx drone-path --help
 ```
 
-By default, rendering writes the overlay to `out/my-flight_map.mp4`.
+By default, rendering writes the overlay to `out/my-flight_map.mp4`. The
+legacy opening and closing zoom durations are deprecated and ignored.
 See the [CLI guide](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md)
 for configuration, archive search, MCP tools, rendering requirements, and track
 export.

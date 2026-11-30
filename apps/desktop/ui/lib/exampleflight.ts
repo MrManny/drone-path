@@ -218,7 +218,6 @@ function buildExampleFlight(): ExampleFlight {
     width: PREVIEW_WIDTH,
     height: PREVIEW_HEIGHT,
     config: appearanceOf(DEFAULT_CONFIG),
-    source: { fps: EXAMPLE_FPS, frames: EXAMPLE_FRAMES },
     frames: channels,
   });
   return {

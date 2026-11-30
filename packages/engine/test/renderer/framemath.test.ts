@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeScale,
-  introOutroScale,
   metersPerPixel,
   scaleBarMeters,
   smoothstep,
@@ -28,20 +27,6 @@ describe('smoothstep', () => {
     { t: 7, want: 1 },
   ])('smoothstep($t) = $want', ({ t, want }) => {
     expect(smoothstep(t)).toBeCloseTo(want);
-  });
-});
-
-describe('introOutroScale', () => {
-  it.for([
-    { name: 'no intro or outro', i: 5, introN: 0, outroN: 0, totalN: 10, want: 1 },
-    { name: 'intro start', i: 0, introN: 4, outroN: 0, totalN: 10, want: 0.5 },
-    { name: 'intro end is full size', i: 4, introN: 4, outroN: 0, totalN: 10, want: 1 },
-    { name: 'outro end', i: 9, introN: 0, outroN: 2, totalN: 10, want: 0.5 },
-    { name: 'outro start boundary is full size', i: 7, introN: 0, outroN: 2, totalN: 10, want: 1 },
-    { name: 'mid outro', i: 8, introN: 0, outroN: 2, totalN: 10, want: Math.pow(2, -0.5) },
-    { name: 'both ends take the minimum', i: 0, introN: 4, outroN: 4, totalN: 4, want: 0.5 },
-  ])('$name', ({ i, introN, outroN, totalN, want }) => {
-    expect(introOutroScale(i, introN, outroN, totalN)).toBeCloseTo(want);
   });
 });
 
