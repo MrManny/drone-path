@@ -4,6 +4,7 @@ export type RoofVertex = [number, number, number];
 interface RoofTriangle {
   vertices: [RoofVertex, RoofVertex, RoofVertex];
   surface: 'roof' | 'wall' | 'underside';
+  bottomVertices: number;
 }
 
 type Plane = [number, number, number];
@@ -165,8 +166,8 @@ export function replayRoofGeometry(rings: RoofPoint[][], properties: Record<stri
   const bottom = ([x, y]: RoofPoint): RoofVertex => [x, y, base];
 
   const triangles: RoofTriangle[] = [];
-  function add(surface: RoofTriangle['surface'], a: RoofVertex, b: RoofVertex, c: RoofVertex) {
-    triangles.push({ surface, vertices: [a, b, c] });
+  function add(surface: RoofTriangle['surface'], a: RoofVertex, b: RoofVertex, c: RoofVertex, bottomVertices = 0) {
+    triangles.push({ surface, vertices: [a, b, c], bottomVertices });
   }
   for (const face of faces) {
     for (let i = 2; i < face.length; i++) {
@@ -181,8 +182,8 @@ export function replayRoofGeometry(rings: RoofPoint[][], properties: Record<stri
     for (let j = 1; j < edge.length; j++) {
       const p = edge[j - 1];
       const q = edge[j];
-      add('wall', bottom(p), roof(q), roof(p));
-      add('wall', bottom(p), bottom(q), roof(q));
+      add('wall', bottom(p), roof(q), roof(p), 1);
+      add('wall', bottom(p), bottom(q), roof(q), 2);
     }
   }
   if (base > 0) {

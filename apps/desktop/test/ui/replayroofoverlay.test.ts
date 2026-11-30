@@ -1,4 +1,5 @@
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson';
+import { MercatorCoordinate } from 'maplibre-gl';
 import type { Map } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReplayBuildingData } from '../../shared/ipc.js';
@@ -23,19 +24,21 @@ const HOLE: Position[] = [[0.00102, 0.00002], [0.00103, 0.00002], [0.00103, 0.00
 const PROPERTIES = { height: 20, base: 0, 'roof:shape': 'gabled' };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   upload.mockReset();
 });
 
-function fixture(geometry: Polygon | MultiPolygon) {
-  const feature: Feature<Polygon | MultiPolygon> = { type: 'Feature', geometry, properties: PROPERTIES };
+function fixture(geometry: Polygon | MultiPolygon, properties = PROPERTIES) {
+  vi.useFakeTimers();
+  const feature: Feature<Polygon | MultiPolygon> = { type: 'Feature', geometry, properties };
   const data: ReplayBuildingData = { type: 'FeatureCollection', features: [feature] };
   const layers = new Set<string>();
   let sourcePresent = false;
   const source = { setData: vi.fn().mockResolvedValue(undefined) };
   const map = {
     getCenter: () => ({ lng: 0, lat: 0 }),
-    terrain: { getDrawnElevationForLngLat: vi.fn() },
+    terrain: { getDrawnElevationForLngLat: vi.fn(), getCoverageIndex: vi.fn().mockReturnValue({}) },
     getLayer: (name: string) => layers.has(name),
     addLayer: vi.fn(({ id }: { id: string }) => layers.add(id)),
     removeLayer: vi.fn((id: string) => layers.delete(id)),
@@ -44,6 +47,7 @@ function fixture(geometry: Polygon | MultiPolygon) {
     removeSource: vi.fn(() => { sourcePresent = false; }),
     on: vi.fn(),
     off: vi.fn(),
+    triggerRepaint: vi.fn(),
   };
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
   return { data, map, source, controls: replayBuildingControls(map as unknown as Map, null) };
@@ -60,17 +64,21 @@ it('keeps missing DEM pieces flat until their terrain arrives, including sea-lev
     type: 'FeatureCollection',
     features: [expect.objectContaining({ geometry: { type: 'Polygon', coordinates: [EAST] } })],
   });
-  const update = map.on.mock.calls[0][1];
+  const render = map.on.mock.calls[0][1];
+  map.terrain.getCoverageIndex.mockReturnValue({});
   map.terrain.getDrawnElevationForLngLat.mockReturnValue(25);
-  update();
+  render();
+  vi.advanceTimersByTime(250);
   expect(source.setData).toHaveBeenLastCalledWith({ type: 'FeatureCollection', features: [] });
   expect(upload.mock.calls[1][0].length).toBe(2 * upload.mock.calls[0][0].length);
-  expect(map.off).toHaveBeenCalledWith('idle', update);
-
+  map.terrain.getCoverageIndex.mockReturnValue({});
+  render();
   controls.display(null);
+  expect(map.off).toHaveBeenCalledWith('render', render);
   expect(map.removeLayer.mock.calls).toEqual([[ROOFS], [FLAT]]);
   expect(map.removeSource).toHaveBeenCalledWith(FLAT);
-  update();
+  render();
+  vi.advanceTimersByTime(250);
   expect(upload).toHaveBeenCalledTimes(2);
 });
 
@@ -82,7 +90,7 @@ it('keeps the complete flat footprint when custom graphics cannot allocate a mes
   expect(source.setData).toHaveBeenCalledExactlyOnceWith(data);
   expect(map.getLayer(ROOFS)).toBe(false);
   expect(map.getLayer(FLAT)).toBe(true);
-  expect(map.off).toHaveBeenCalledWith('idle', expect.any(Function));
+  expect(map.off).toHaveBeenCalledWith('render', expect.any(Function));
 });
 
 it('leaves courtyard holes intact while shaping a different component of a multipolygon', () => {
@@ -94,4 +102,64 @@ it('leaves courtyard holes intact while shaping a different component of a multi
     type: 'FeatureCollection',
     features: [expect.objectContaining({ geometry: { type: 'Polygon', coordinates: [EAST, HOLE] } })],
   });
+});
+
+function lastElevations() {
+  const scale = MercatorCoordinate.fromLngLat([0, 0]).meterInMercatorCoordinateUnits();
+  const buffer: Float32Array = upload.mock.lastCall![0];
+  return [...buffer.filter((_value, index) => index % 6 === 2)].map((z) => z / scale);
+}
+
+it('reanchors after large DEM changes and avoids uploads for insignificant changes', () => {
+  const { controls, data, map, source } = fixture({ type: 'Polygon', coordinates: [WEST] });
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(60);
+  upload.mockReturnValue(true);
+  controls.display(data);
+  const render = map.on.mock.calls[0][1];
+  expect(Math.max(...lastElevations())).toBeCloseTo(80);
+
+  render();
+  vi.advanceTimersByTime(250);
+  expect(upload).toHaveBeenCalledTimes(1);
+
+  map.terrain.getCoverageIndex.mockReturnValue({});
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(60.1);
+  render();
+  vi.advanceTimersByTime(250);
+  expect(upload).toHaveBeenCalledTimes(1);
+
+  map.terrain.getCoverageIndex.mockReturnValue({});
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(90);
+  render();
+  render();
+  vi.advanceTimersByTime(250);
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(Math.max(...lastElevations())).toBeCloseTo(110);
+  expect(source.setData).toHaveBeenCalledTimes(1);
+
+  map.terrain.getCoverageIndex.mockReturnValue(null);
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(undefined);
+  render();
+  vi.advanceTimersByTime(250);
+  expect(lastElevations()).toEqual([]);
+  expect(source.setData).toHaveBeenLastCalledWith(data);
+});
+
+it('keeps eaves above a steep uphill corner while ground-level walls still reach below the downhill edge', () => {
+  const { controls, data, map } = fixture({ type: 'Polygon', coordinates: [WEST] });
+  map.terrain.getDrawnElevationForLngLat.mockImplementation(({ lng }) => lng > 0 ? 100 : 60);
+  upload.mockReturnValue(true);
+  controls.display(data);
+  const elevations = lastElevations();
+  expect(Math.min(...elevations)).toBeCloseTo(59.5);
+  expect(Math.min(...elevations.filter((elevation) => elevation > 60))).toBeCloseTo(100.5);
+});
+
+it('keeps an elevated building part above its tagged base', () => {
+  const { controls, data, map } = fixture({ type: 'Polygon', coordinates: [WEST] }, { ...PROPERTIES, base: 8 });
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(60);
+  upload.mockReturnValue(true);
+  controls.display(data);
+  expect(Math.min(...lastElevations())).toBeCloseTo(68);
+  expect(Math.max(...lastElevations())).toBeCloseTo(80);
 });
