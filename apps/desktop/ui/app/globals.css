@@ -2276,13 +2276,8 @@ input[type='radio']:disabled {
   border-radius: var(--radius-control);
   background: var(--surface-1);
   color: var(--text);
+  white-space: normal;
   overflow-wrap: anywhere;
-  pointer-events: none;
-  visibility: hidden;
-}
-.archive-flight-summary:has(.archive-flight-title:hover, :focus-visible) .archive-flight-filename-tooltip,
-.archive-flight-summary:focus-visible .archive-flight-filename-tooltip {
-  visibility: visible;
 }
 .archive-flight-meta {
   white-space: nowrap;

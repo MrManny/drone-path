@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ChevronDown, Film, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
 
 import { archivePosterUrlFor } from '../../shared/appurls.js';
@@ -91,6 +91,23 @@ interface ArchiveFlightCardProps extends ClipActions {
 export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
+  const [filenameHovered, setFilenameHovered] = useState(false);
+  const [filenameFocused, setFilenameFocused] = useState(false);
+  const [filenameDismissed, setFilenameDismissed] = useState(false);
+  const filenameVisible = (filenameHovered || filenameFocused) && !filenameDismissed;
+
+  useEffect(() => {
+    if (!filenameVisible) return;
+    const dismissFilename = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setFilenameDismissed(true);
+    };
+    window.addEventListener('keydown', dismissFilename, { capture: true });
+    return () => window.removeEventListener('keydown', dismissFilename, { capture: true });
+  }, [filenameVisible]);
+
   const { clips } = flight;
   const candidates = matches ? clips.filter(({ path }) => matches.has(path)) : clips;
   const representative = candidates.find(({ posterId }) => posterId && !failedPosters.has(posterId)) ?? candidates[0];
@@ -126,7 +143,14 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
       <div className="archive-flight-summary" tabIndex={offlineSummary ? 0 : undefined}
         role={offlineSummary ? 'group' : undefined}
         aria-describedby={offlineSummary ? descriptionIds : undefined}
-        aria-label={offlineSummary ? t('archiveWorkspace.offlineClipLabel', { name }) : undefined}>
+        aria-label={offlineSummary ? t('archiveWorkspace.offlineClipLabel', { name }) : undefined}
+        onPointerLeave={() => setFilenameHovered(false)}
+        onFocus={(event) => {
+          if (!event.target.matches(':focus-visible')) return;
+          setFilenameFocused(true);
+          setFilenameDismissed(false);
+        }}
+        onBlur={() => setFilenameFocused(false)}>
         <button className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
           {...(multiple ? {
             type: 'button' as const,
@@ -137,7 +161,12 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
           <Poster posterId={posterId && !failedPosters.has(posterId) ? posterId : undefined}
             onError={() => posterId && setFailedPosters((previous) => new Set([...previous, posterId]))} />
           <span className="archive-flight-details">
-            <span className="archive-flight-title" aria-hidden="true">
+            <span className="archive-flight-title" aria-hidden="true"
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'touch' || filenameHovered) return;
+                setFilenameHovered(true);
+                setFilenameDismissed(false);
+              }}>
               <span className="archive-flight-name-prefix">{namePrefix}</span>
               <span>{nameSuffix}</span>
             </span>
@@ -163,8 +192,8 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
             ) : null}
           </span>
           {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
+          <span className="archive-flight-filename-tooltip" aria-hidden="true" hidden={!filenameVisible}>{name}</span>
         </button>
-        <span className="archive-flight-filename-tooltip" aria-hidden="true">{name}</span>
         <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
       </div>
       {multiple && expanded ? (

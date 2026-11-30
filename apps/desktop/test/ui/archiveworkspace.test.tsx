@@ -687,6 +687,44 @@ describe('Archive workspace and mode switch', () => {
     expect(within(noGps).queryByText('No GPS')).toBeNull();
   });
 
+  it('keeps the full filename visible under the pointer and dismisses it with Escape', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [{
+          flightId: 'no-track',
+          clips: [{ ...first, telemetry: null, bbox: null, track: [] }, second],
+        }],
+      },
+    });
+    render(<Page />);
+
+    const card = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    const title = card.querySelector('.archive-flight-title')!;
+    const tooltip = card.parentElement!.querySelector<HTMLElement>('.archive-flight-filename-tooltip')!;
+    expect(tooltip.hidden).toBe(true);
+
+    fireEvent.pointerOver(title);
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.pointerOut(title, { relatedTarget: tooltip });
+    fireEvent.pointerOver(tooltip, { relatedTarget: title });
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(tooltip.hidden).toBe(true);
+    fireEvent.pointerOver(title, { relatedTarget: tooltip });
+    expect(tooltip.hidden).toBe(true);
+
+    fireEvent.pointerOut(title, { relatedTarget: document.body });
+    act(() => card.focus());
+    expect(document.activeElement).toBe(card);
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.keyDown(card, { key: 'Escape' });
+    expect(tooltip.hidden).toBe(true);
+    expect(document.activeElement).toBe(card);
+  });
+
   it('opens a single clip directly from its flight card without a reveal icon', async () => {
     const { bridge } = installArchiveBridge({
       initialRoots: ['E:\\Drone\\Flights'],

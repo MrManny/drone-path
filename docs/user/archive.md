@@ -86,7 +86,7 @@ Click **Clear filters** to reset every filter back to its default.
 
 ## Thumbnails, Reveal in folder, and archive exports
 
-Each flight card shows a thumbnail, the first clip’s filename, the recording date, total duration and track distance, and a GPS status icon. Flights without GPS omit track distance. Hover over the filename or focus the card to see the full name. The thumbnail falls back to a film icon when a poster is unavailable.
+Each flight card shows a thumbnail, the first clip’s filename, the recording date, total duration and track distance, and a GPS status icon. Flights without GPS omit track distance. Hover over the filename or focus the card to see the full name. Press **Esc** to close it. The thumbnail falls back to a film icon when a poster is unavailable.
 
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
