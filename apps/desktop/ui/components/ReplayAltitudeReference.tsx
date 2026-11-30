@@ -5,6 +5,8 @@ import { useTranslation } from '../lib/i18n.js';
 
 const MAX_STARTING_HEIGHT_M = 10_000;
 
+export type ReplayHeightControl = [height: number | null, onChange: (height: number | null) => void];
+
 interface ReplayAltitudeReferenceProps {
   height: number | null;
   onChange: (height: number | null) => void;

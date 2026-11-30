@@ -2961,12 +2961,28 @@ input[type='radio']:disabled {
   box-shadow: var(--shadow-float);
 }
 
+.map-card-overlay .replay-toolbar:has(> .replay-altitude-reference[open]) {
+  max-height: calc(100% - 12px);
+  align-content: flex-start;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.map-card-overlay .replay-altitude-reference {
+  max-width: 100%;
+}
+
+.map-card-overlay .replay-altitude-reference form {
+  position: static;
+}
+
 .replay-altitude-reference label {
   display: grid;
   gap: 4px;
 }
 
 .replay-altitude-reference input {
+  min-width: 0;
   width: 100%;
   min-height: 28px;
   padding-inline: 6px;

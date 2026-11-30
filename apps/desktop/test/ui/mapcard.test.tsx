@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,10 +99,17 @@ describe('MapCard', () => {
 });
 
 describe('MapCard replay', () => {
-  function renderReplay() {
-    return render(
-      <MapCard data={DATA} onScene={() => {}} layout="split" onReplayFrame={() => {}} />,
+  const noop = () => {};
+
+  function ReplayCard() {
+    const heightControl = useState<number | null>(null);
+    return (
+      <MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} replayHeightControl={heightControl} />
     );
+  }
+
+  function renderReplay() {
+    return render(<ReplayCard />);
   }
 
   it('loads 3D on request and keeps the 2D island mounted across switches', async () => {
@@ -165,7 +173,13 @@ describe('MapCard replay', () => {
     const onReplayFrame = vi.fn();
     const onScene = vi.fn();
     const card = (data: SceneData) => (
-      <MapCard data={data} onScene={onScene} layout="split" onReplayFrame={onReplayFrame} />
+      <MapCard
+        data={data}
+        onScene={onScene}
+        layout="split"
+        onReplayFrame={onReplayFrame}
+        replayHeightControl={[null, vi.fn()]}
+      />
     );
     const { rerender } = render(card(DATA));
     const island = screen.getByTestId('map-island');

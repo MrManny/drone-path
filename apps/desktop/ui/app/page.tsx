@@ -24,6 +24,7 @@ interface LoadedSession {
   id: number;
   value: UiSession;
   initialSeekSec?: number;
+  startingHeight: number | null;
 }
 
 const NO_LOOP: LoopState = { in: null, out: null };
@@ -38,13 +39,14 @@ export default function Page() {
   const language = useLanguageSettings();
   const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
   const { dispatchDialog } = dialogs;
+  const loadedId = loaded?.id;
   const nextId = useRef(0);
   const picking = useRef(false);
   const settingsVersion = useRef(0);
   const archive = useArchiveWorkspace(
     useCallback(() => {
-      setMode((current) => (loaded === null ? 'archive' : current));
-    }, [loaded]),
+      setMode((current) => (loadedId === undefined ? 'archive' : current));
+    }, [loadedId]),
   );
 
   useEffect(() => {
@@ -107,7 +109,7 @@ export default function Page() {
           },
           (session) => {
             nextId.current += 1;
-            setLoaded({ id: nextId.current, value: session, initialSeekSec });
+            setLoaded({ id: nextId.current, value: session, initialSeekSec, startingHeight: null });
             setSettings((prev) => resetZoom(prev));
             setLoop(NO_LOOP);
             setMode('review');
@@ -120,6 +122,12 @@ export default function Page() {
     },
     [settings, resetForRecording],
   );
+
+  const setStartingHeight = useCallback((startingHeight: number | null) => {
+    setLoaded((current) => current && current.id === loadedId && current.startingHeight !== startingHeight
+      ? { ...current, startingHeight }
+      : current);
+  }, [loadedId]);
 
   const handlePick = useCallback(() => {
     openWith((openSettings) =>
@@ -198,6 +206,7 @@ export default function Page() {
           onDismissOpenState={dismissOpen}
           loopControl={[loop, setLoop]}
           initialSeekSec={loaded.initialSeekSec}
+          replayHeightControl={[loaded.startingHeight, setStartingHeight]}
           mode={mode}
           showModeSwitch={showModeSwitch}
           onModeChange={setMode}

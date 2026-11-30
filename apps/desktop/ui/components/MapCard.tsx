@@ -13,6 +13,7 @@ import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayCameraBar } from './ReplayCameraBar.js';
 import { ReplayAltitudeReference } from './ReplayAltitudeReference.js';
+import type { ReplayHeightControl } from './ReplayAltitudeReference.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
 
@@ -25,6 +26,7 @@ type MapCardProps =
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
       onReplayCamera?: (camera: ReplayCameraControls | null) => void;
       replayAltitude?: readonly number[];
+      replayHeightControl?: ReplayHeightControl;
     }
   | { data: null; layout: StageLayout };
 
@@ -53,7 +55,8 @@ export function MapCard(props: MapCardProps) {
       : null,
     [replay, data, altitude, onReplayFrame],
   );
-  const [startingHeight, setStartingHeight] = useState<number | null>(null);
+  const heightControl = withScene?.replayHeightControl;
+  const startingHeight = heightControl?.[0] ?? null;
   const [readyReplay, setReadyReplay] = useState<{
     source: NonNullable<typeof activeSource>;
     camera: ReplayCameraControls;
@@ -157,7 +160,9 @@ export function MapCard(props: MapCardProps) {
                 {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
                 {readyCamera ? <ReplayCameraBar camera={readyCamera} /> : null}
                 {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-                {replayReady ? <ReplayAltitudeReference height={startingHeight} onChange={setStartingHeight} /> : null}
+                {replayReady && heightControl ? (
+                  <ReplayAltitudeReference height={startingHeight} onChange={heightControl[1]} />
+                ) : null}
               </div>
             ) : null}
           </div>
