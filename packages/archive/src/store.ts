@@ -425,7 +425,7 @@ export class ArchiveStore {
 
   readExportCandidates(
     bbox: Bbox | undefined, availability: IndexedClip['availability'] | undefined,
-    matches: (clip: IndexedClip) => boolean, options: { includeGaze: boolean; redact: boolean },
+    matches: (clip: IndexedFlightClip) => boolean, options: { includeGaze: boolean; redact: boolean },
     segmentFilter?: SegmentFilter,
   ) {
     return this.transaction('BEGIN', () => {

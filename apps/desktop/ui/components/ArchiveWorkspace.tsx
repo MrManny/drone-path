@@ -7,7 +7,7 @@ import {
   Folder,
   FolderPlus,
   RefreshCw,
-  SlidersHorizontal,
+  Funnel,
   Trash2,
   X,
 } from 'lucide-react';
@@ -78,9 +78,10 @@ export function ArchiveWorkspace({
     roots,
     offlineRoots,
     flights,
-    availableFlightIds,
+    durationLimitSec,
     totalCount,
     offlineCount,
+    visibleOfflineCount,
     scanning,
     pruning,
     lastPrunedCount,
@@ -95,8 +96,7 @@ export function ArchiveWorkspace({
     pointQueryActive,
     filters,
     activeFilterCount,
-    activeQueryFilters,
-    setViewportBbox,
+    exportFlightIds,
     setDetailViewportBbox,
     setMapView,
     setSelectedClipPath,
@@ -206,8 +206,8 @@ export function ArchiveWorkspace({
                           ? t('archiveWorkspace.searchCount', { count: matchCount, total: totalCount })
                           : t('archiveWorkspace.recordingCount', { count: totalCount })}
                       </span>
-                      {offlineCount > 0 ? (
-                        <span className="hint">{t('archiveWorkspace.offlineCount', { count: offlineCount })}</span>
+                      {visibleOfflineCount > 0 ? (
+                        <span className="hint">{t('archiveWorkspace.offlineCount', { count: visibleOfflineCount })}</span>
                       ) : null}
                     </div>
                   </div>
@@ -230,7 +230,7 @@ export function ArchiveWorkspace({
                     aria-expanded={filtersOpen}
                     onClick={() => setFiltersOpen((open) => !open)}
                   >
-                    <SlidersHorizontal aria-hidden="true" />
+                    <Funnel aria-hidden="true" />
                     <span>{t('archiveFilters.toggle')}</span>
                     {activeFilterCount > 0 ? (
                       <span className="archive-filter-count">{activeFilterCount}</span>
@@ -252,6 +252,15 @@ export function ArchiveWorkspace({
                   </select>
                 </div>
               </div>
+              {filtersOpen ? (
+                <ArchiveFilterRail
+                  filters={filters}
+                  durationLimitSec={durationLimitSec}
+                  activeCount={activeFilterCount}
+                  onChange={setFilters}
+                  onClear={clearFilters}
+                />
+              ) : null}
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {openState.kind === 'preparing' || openState.kind === 'error' ? (
                   <OpenNotice state={openState} onDismiss={onDismissOpenState} />
@@ -261,16 +270,6 @@ export function ArchiveWorkspace({
                   <Notice tone="info" onDismiss={dismissPruneStatus}>
                     {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
                   </Notice>
-                ) : null}
-                {filtersOpen ? (
-                  <ArchiveFilterRail
-                    filters={filters}
-                    roots={roots}
-                    flightIds={availableFlightIds}
-                    activeCount={activeFilterCount}
-                    onChange={setFilters}
-                    onClear={clearFilters}
-                  />
                 ) : null}
                 {dates.length === 0 ? (
                   <div className="archive-empty">
@@ -284,7 +283,9 @@ export function ArchiveWorkspace({
                     ) : (
                       <p className="hint">{search.trim()
                         ? t('archiveWorkspace.noFilenameMatches')
-                        : t('archiveWorkspace.noRecordings')}</p>
+                        : activeFilterCount > 0
+                          ? t('archiveFilters.noMatches')
+                          : t('archiveWorkspace.noRecordings')}</p>
                     )}
                   </div>
                 ) : (
@@ -312,19 +313,6 @@ export function ArchiveWorkspace({
                   </div>
                 )}
               </div>
-              <footer className="archive-index-status hint">
-                {roots.length > 0 ? (
-                  <span title={roots.join('\n')}>{roots.length === 1
-                    ? (leafName(roots[0]) || roots[0])
-                    : t('archiveWorkspace.folderSummaryMulti', {
-                      count: roots.length, name: leafName(roots[0]) || roots[0], rest: roots.length - 1,
-                    })}
-                  </span>
-                ) : null}
-                <span role="status">{scanStatusText ?? (roots.length > 0
-                  ? t('archiveWorkspace.indexStatus')
-                  : t('archiveWorkspace.noFoldersStatus'))}</span>
-              </footer>
             </section>
           </aside>
 
@@ -335,7 +323,6 @@ export function ArchiveWorkspace({
               selectedClipPath={selectedClipPath}
               onSelectClip={handleSelectClipFromMap}
               onOpenClip={onOpenClip}
-              onViewportChange={setViewportBbox}
               onDetailViewportChange={setDetailViewportBbox}
               initialMapView={mapView}
               onMapViewChange={setMapView}
@@ -439,8 +426,7 @@ export function ArchiveWorkspace({
           ) : null}
           {exportModalOpen ? (
             <ArchiveExportModal
-              filters={activeQueryFilters}
-              hasActiveFilters={activeFilterCount > 0}
+              flightIds={exportFlightIds}
               onClose={() => setExportModalOpen(false)}
             />
           ) : null}

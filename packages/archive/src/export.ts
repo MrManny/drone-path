@@ -26,21 +26,24 @@ import { withArchiveStore } from './store.js';
 
 interface ExportOptions {
   filters?: ListFilters;
+  flightIds?: readonly string[];
   redactLaunchM?: number;
   includeGaze?: boolean;
 }
 
 function exportFlights(
-  db: string, { filters = {}, redactLaunchM = 0, includeGaze = false }: ExportOptions, splitDateline = false,
+  db: string, { filters = {}, flightIds, redactLaunchM = 0, includeGaze = false }: ExportOptions, splitDateline = false,
 ): MapFlight[] {
   if (!Number.isFinite(redactLaunchM) || redactLaunchM < 0) {
     throw new Error('expected a nonnegative launch redaction radius in meters');
   }
   const redact = redactLaunchM > 0;
   const segmentFilter = segmentFilterOf(filters);
+  const selectedFlightIds = flightIds === undefined ? undefined : new Set(flightIds);
   return withArchiveStore(db, (store) => {
     const { clips, endpoints } = store.readExportCandidates(
-      filters.bbox, filters.availability, ({ record }) => matchesMetadata(record, filters),
+      filters.bbox, filters.availability,
+      ({ record, flight }) => (selectedFlightIds === undefined || selectedFlightIds.has(flight.flightId)) && matchesMetadata(record, filters),
       { redact, includeGaze: includeGaze && !redact },
       segmentFilter,
     );

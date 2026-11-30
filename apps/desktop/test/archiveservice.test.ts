@@ -339,20 +339,24 @@ describe('createArchiveService', () => {
       outPath: outGpx,
       format: 'gpx',
       filters: { minDistanceM: 25, folderRoot: tmpDir(), flightId: 'flight-1' },
+      flightIds: ['flight-1'],
       redactLaunchM: 200,
     });
     expect(exportArchiveTracks).toHaveBeenCalledWith(expect.any(String), outGpx, {
       filters: { minDistanceM: 25 },
+      flightIds: ['flight-1'],
       redactLaunchM: 200,
     });
 
     service.exportArchive({
       outPath: outHtml,
       format: 'html',
+      flightIds: [],
       includeGaze: true,
       offline: true,
     });
     expect(exportArchiveMap).toHaveBeenCalledWith(expect.any(String), outHtml, {
+      flightIds: [],
       includeGaze: true,
       offline: true,
     });

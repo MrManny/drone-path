@@ -2,16 +2,13 @@
 
 import { useId } from 'react';
 
-import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
-import type { ShotType } from 'drone-path-core/shot-segmentation';
-import { leafName } from '../../shared/errors.js';
 import type { ArchiveFilterState } from '../hooks/useArchiveWorkspace.js';
+import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 
 export interface ArchiveFilterRailProps {
   filters: ArchiveFilterState;
-  roots: readonly string[];
-  flightIds: readonly string[];
+  durationLimitSec: number;
   activeCount: number;
   onChange: (next: ArchiveFilterState) => void;
   onClear: () => void;
@@ -19,167 +16,76 @@ export interface ArchiveFilterRailProps {
 
 export function ArchiveFilterRail({
   filters,
-  roots,
-  flightIds,
+  durationLimitSec,
   activeCount,
   onChange,
   onClear,
 }: ArchiveFilterRailProps) {
   const t = useTranslation();
-  const baseId = useId();
-  const afterId = `${baseId}-after`;
-  const beforeId = `${baseId}-before`;
-  const folderId = `${baseId}-folder`;
-  const flightSelectId = `${baseId}-flight`;
-  const distanceId = `${baseId}-distance`;
-  const shotTypeId = `${baseId}-shot`;
-  const smoothnessId = `${baseId}-smoothness`;
-
-  const shotLabels: Record<ShotType, string> = {
-    takeoff: t('archiveFilters.shotTakeoff'),
-    landing: t('archiveFilters.shotLanding'),
-    hover: t('archiveFilters.shotHover'),
-    'smooth-glide': t('archiveFilters.shotSmoothGlide'),
-    orbit: t('archiveFilters.shotOrbit'),
-    'gimbal-reveal': t('archiveFilters.shotGimbalReveal'),
-    reposition: t('archiveFilters.shotReposition'),
-  };
+  const gpsId = useId();
+  const { minDurationSec, maxDurationSec } = filters;
+  const durationLimit = Math.max(durationLimitSec, minDurationSec, maxDurationSec ?? 0);
+  const maxDuration = maxDurationSec ?? durationLimit;
+  const start = durationLimit === 0 ? 0 : (minDurationSec / durationLimit) * 100;
+  const end = durationLimit === 0 ? 100 : (maxDuration / durationLimit) * 100;
 
   return (
     <div className="archive-filter-rail" role="region" aria-label={t('archiveFilters.heading')}>
-      <div className="archive-filter-grid">
-        <label className="archive-filter-field" htmlFor={afterId}>
-          <span className="archive-filter-label">{t('archiveFilters.afterDate')}</span>
-          <input
-            id={afterId}
-            type="date"
-            value={filters.afterDate}
-            onChange={(event) => onChange({ ...filters, afterDate: event.target.value })}
-          />
-        </label>
-
-        <label className="archive-filter-field" htmlFor={beforeId}>
-          <span className="archive-filter-label">{t('archiveFilters.beforeDate')}</span>
-          <input
-            id={beforeId}
-            type="date"
-            value={filters.beforeDate}
-            onChange={(event) => onChange({ ...filters, beforeDate: event.target.value })}
-          />
-        </label>
-
-        <label className="archive-filter-field" htmlFor={folderId}>
-          <span className="archive-filter-label">{t('archiveFilters.folder')}</span>
-          <select
-            id={folderId}
-            value={filters.folderRoot}
-            onChange={(event) => onChange({ ...filters, folderRoot: event.target.value })}
-          >
-            <option value="">{t('archiveFilters.allFolders')}</option>
-            {roots.map((root) => (
-              <option key={root} value={root} title={root}>
-                {leafName(root) || root}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="archive-filter-field" htmlFor={flightSelectId}>
-          <span className="archive-filter-label">{t('archiveFilters.flight')}</span>
-          <select
-            id={flightSelectId}
-            value={filters.flightId}
-            onChange={(event) => onChange({ ...filters, flightId: event.target.value })}
-          >
-            <option value="">{t('archiveFilters.allFlights')}</option>
-            {flightIds.map((id, index) => (
-              <option key={id} value={id}>
-                {t('archiveWorkspace.flightHeading', { index: index + 1 })}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="archive-filter-field">
-          <label className="archive-filter-label" htmlFor={distanceId}>
-            {t('archiveFilters.minDistance')}
-          </label>
-          <div className="archive-filter-distance">
-            <input
-              id={distanceId}
-              type="number"
-              min={0}
-              step={10}
-              placeholder="0"
-              value={filters.minDistanceM}
-              onChange={(event) => onChange({ ...filters, minDistanceM: event.target.value })}
-            />
-            <span className="field-unit">{t('archiveFilters.metersUnit')}</span>
-          </div>
+      <fieldset className="archive-filter-duration">
+        <legend className="archive-filter-label">{t('archiveFilters.duration')}</legend>
+        <div className="archive-filter-readouts" aria-hidden="true">
+          <span>{formatTime(minDurationSec)}</span>
+          <span>{formatTime(maxDuration)}</span>
         </div>
-
-        <label className="archive-filter-field" htmlFor={shotTypeId}>
-          <span className="archive-filter-label">{t('archiveFilters.shotType')}</span>
-          <select
-            id={shotTypeId}
-            value={filters.segmentType}
-            onChange={(event) =>
-              onChange({ ...filters, segmentType: event.target.value as ShotType | '' })
-            }
-          >
-            <option value="">{t('archiveFilters.allShotTypes')}</option>
-            {SHOT_TYPES.map((shot) => (
-              <option key={shot} value={shot}>
-                {shotLabels[shot]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="archive-filter-field archive-filter-field-wide">
-          <div className="archive-filter-range-head">
-            <label className="archive-filter-label" htmlFor={smoothnessId}>
-              {t('archiveFilters.minSmoothness')}
-            </label>
-            <span className="readout">
-              {filters.minSmoothness > 0
-                ? filters.minSmoothness.toFixed(2)
-                : t('archiveFilters.anySmoothness')}
-            </span>
+        <div className="archive-filter-range" data-overlap={minDurationSec === maxDuration}>
+          <div className="archive-filter-range-track" aria-hidden="true">
+            <div className="archive-filter-range-fill" style={{ left: `${start}%`, right: `${100 - end}%` }} />
           </div>
           <input
-            id={smoothnessId}
             type="range"
+            data-native-range-keys
+            aria-label={t('archiveFilters.minDuration')}
+            aria-valuemax={maxDuration}
+            aria-valuetext={formatTime(minDurationSec)}
             min={0}
-            max={1}
-            step={0.05}
-            value={filters.minSmoothness}
-            onChange={(event) =>
-              onChange({ ...filters, minSmoothness: Number(event.target.value) })
-            }
+            max={durationLimit}
+            value={minDurationSec}
+            disabled={durationLimit === 0}
+            onChange={(event) => onChange({
+              ...filters,
+              minDurationSec: Math.min(maxDuration, event.currentTarget.valueAsNumber),
+            })}
+          />
+          <input
+            type="range"
+            data-native-range-keys
+            aria-label={t('archiveFilters.maxDuration')}
+            aria-valuemin={minDurationSec}
+            aria-valuetext={formatTime(maxDuration)}
+            min={0}
+            max={durationLimit}
+            value={maxDuration}
+            disabled={durationLimit === 0}
+            onChange={(event) => {
+              const next = Math.max(minDurationSec, event.currentTarget.valueAsNumber);
+              onChange({ ...filters, maxDurationSec: next === durationLimit ? null : next });
+            }}
           />
         </div>
-      </div>
-
+      </fieldset>
       <div className="archive-filter-footer">
-        <label className="settings-row toggle-row archive-filter-viewport-toggle">
-          <input
-            type="checkbox"
-            className="toggle"
-            checked={filters.onlyInMapView}
-            onChange={(event) =>
-              onChange({ ...filters, onlyInMapView: event.target.checked })
-            }
-          />
-          <span>{t('archiveFilters.onlyInMapView')}</span>
+        <label className="archive-filter-field" htmlFor={gpsId}>
+          <span className="archive-filter-label">{t('archiveFilters.gps')}</span>
+          <select id={gpsId} value={filters.gps} onChange={(event) => {
+            const gps = event.currentTarget.value;
+            if (gps === 'any' || gps === 'yes' || gps === 'no') onChange({ ...filters, gps });
+          }}>
+            <option value="any">{t('archiveFilters.gpsAny')}</option>
+            <option value="yes">{t('archiveFilters.gpsYes')}</option>
+            <option value="no">{t('archiveFilters.gpsNo')}</option>
+          </select>
         </label>
-
-        <button
-          type="button"
-          className="archive-filter-clear"
-          disabled={activeCount === 0}
-          onClick={onClear}
-        >
+        <button type="button" className="archive-filter-clear" disabled={activeCount === 0} onClick={onClear}>
           {t('archiveFilters.clear')}
         </button>
       </div>

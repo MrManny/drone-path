@@ -124,8 +124,10 @@ function mapAction(
   if (ctrl || meta || alt) return null;
 
   const targetRole = roleOf(event.target);
+  const nativeRangeKeys = tag === 'INPUT' && inputTypeOf(event.target) === 'range' &&
+    (event.target as { hasAttribute?: (name: string) => boolean }).hasAttribute?.('data-native-range-keys');
   if (
-    (targetRole === 'tab' || targetRole === 'separator') &&
+    (targetRole === 'tab' || targetRole === 'separator' || nativeRangeKeys) &&
     (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End')
   ) {
     return null;

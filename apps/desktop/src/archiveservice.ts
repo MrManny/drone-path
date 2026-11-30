@@ -112,6 +112,7 @@ const ARCHIVE_EXPORT_SCHEMA = strictShape(
     outPath: z.string().min(1, { error: () => 'invalid archive export request: outPath' }),
     format: z.enum(ARCHIVE_EXPORT_FORMATS),
     filters: QUERY_FILTERS_SCHEMA.optional(),
+    flightIds: z.array(z.string().min(1)).optional(),
     redactLaunchM: z.number().finite().min(0).optional(),
     includeGaze: z.boolean().optional(),
     offline: z.boolean().optional(),
@@ -400,9 +401,11 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     exportArchive(request: ArchiveExportRequest): void {
       const parsed = parseArchiveExportRequest(request);
       const listFilters = parsed.filters ? toListFilters(parsed.filters) : undefined;
+      const selection = parsed.flightIds === undefined ? {} : { flightIds: parsed.flightIds };
       try {
         if (parsed.format === 'html') {
           exportArchiveMapFn(dbPath, parsed.outPath, {
+            ...selection,
             ...(listFilters ? { filters: listFilters } : {}),
             ...(parsed.redactLaunchM !== undefined ? { redactLaunchM: parsed.redactLaunchM } : {}),
             ...(parsed.includeGaze !== undefined ? { includeGaze: parsed.includeGaze } : {}),
@@ -410,6 +413,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           });
         } else {
           exportArchiveTracksFn(dbPath, parsed.outPath, {
+            ...selection,
             ...(listFilters ? { filters: listFilters } : {}),
             ...(parsed.redactLaunchM !== undefined ? { redactLaunchM: parsed.redactLaunchM } : {}),
           });

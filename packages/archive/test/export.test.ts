@@ -89,6 +89,23 @@ it('uses filtered clip selection but protects full-flight endpoints and removes 
   expect(geojson.features.map(({ geometry }) => geometry.coordinates)).toEqual([[[[0.004, 0], [0.004, 0]], [[0.02, 0], [0.03, 0]]]]);
 });
 
+it('exports all clips of selected flights and keeps an explicit empty selection empty', () => {
+  const { dir, db } = fixture();
+  const [flight] = listArchiveFlights(db);
+  const html = path.join(dir, 'flights.html');
+  exportArchiveMap(db, html, { flightIds: [flight.flightId] });
+  const map = fs.readFileSync(html, 'utf8');
+  expect(map).toContain('DJI_0001.MP4');
+  expect(map).toContain('DJI_0002.MP4');
+  expect(map).not.toContain('plan.MP4');
+
+  const track = path.join(dir, 'flights.gpx');
+  exportArchiveTracks(db, track, { flightIds: [flight.flightId] });
+  expect(fs.readFileSync(track, 'utf8').match(/<trk>/gu)).toHaveLength(1);
+  exportArchiveTracks(db, track, { flightIds: [] });
+  expect(fs.readFileSync(track, 'utf8')).not.toContain('<trk>');
+});
+
 it('rejects unsupported formats and prevents overwriting the archive at a custom filename', () => {
   const dir = tmpDir();
   const db = path.join(dir, 'archive.geojson');

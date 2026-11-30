@@ -5,15 +5,14 @@ import { useId, useState } from 'react';
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
 import { ARCHIVE_EXPORT_FORMATS } from '../../shared/ipc.js';
-import type { ArchiveExportFormat, ArchiveQueryFilters } from '../lib/backend.js';
+import type { ArchiveExportFormat } from '../lib/backend.js';
 import { appBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 
 export interface ArchiveExportModalProps {
-  filters?: ArchiveQueryFilters;
-  hasActiveFilters: boolean;
+  flightIds?: string[];
   onClose: () => void;
 }
 
@@ -26,8 +25,7 @@ function formatFromPath(filePath: string, fallback: ArchiveExportFormat): Archiv
 }
 
 export function ArchiveExportModal({
-  filters,
-  hasActiveFilters,
+  flightIds,
   onClose,
 }: ArchiveExportModalProps) {
   const t = useTranslation();
@@ -72,7 +70,7 @@ export function ArchiveExportModal({
       const result = await bridge.exportArchive({
         outPath: pick.path,
         format: targetFormat,
-        ...(filters ? { filters } : {}),
+        ...(flightIds !== undefined ? { flightIds } : {}),
         ...(redactEnabled ? { redactLaunchM: parsedRedact } : {}),
         ...(targetFormat === 'html'
           ? { includeGaze: includeGaze && !redactEnabled, offline }
@@ -184,7 +182,7 @@ export function ArchiveExportModal({
                     value={redactInput}
                     onChange={(event) => setRedactInput(event.target.value)}
                   />
-                  <span className="field-unit">{t('archiveFilters.metersUnit')}</span>
+                  <span className="field-unit">{t('archiveExportModal.metersUnit')}</span>
                   {!redactValid ? (
                     <span className="field-message">
                       {t('field.mustBe', { rule: t('archiveExportModal.positiveMeters') })}
@@ -219,7 +217,7 @@ export function ArchiveExportModal({
               ) : null}
             </fieldset>
 
-            {hasActiveFilters ? (
+            {flightIds !== undefined ? (
               <p className="hint">{t('archiveExportModal.filteredNote')}</p>
             ) : null}
           </div>
