@@ -56,7 +56,7 @@ Review estimates the 3D altitude by placing the first usable GPS position at 0 m
 
 **Buildings** is off by default. On a cache miss, turning it on shares the approximate flight area, with up to 500 m of padding, to look up OpenStreetMap footprints. Providers are tried in order until one returns a usable result. The order is [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). The request contains the search bounds and contains no recording audio or video. Review reuses up to eight successful lookups from its local cache for 24 hours. Wide flight areas and provider failures show a message and leave the replay usable. Choose **Buildings** again to retry an unavailable lookup.
 
-Building heights use the OpenStreetMap height when available, an estimate of 3 m per floor when only the floor count is known, or a 6 m default. Review uses the mapped façade color when available and a neutral color otherwise.
+Building heights use the OpenStreetMap height when available, an estimate of 3 m per floor when only the floor count is known, or a 6 m default. Review uses the mapped façade color when available and a neutral color otherwise. Buildings can show gabled, hipped, pyramidal, and skillion roofs where OpenStreetMap supplies the shape and the footprint can support it. Other buildings have flat roofs.
 
 ## Marking a passage
 
