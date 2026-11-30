@@ -2,6 +2,8 @@ import type { Map } from 'maplibre-gl';
 import type { Bbox } from 'drone-path-core/geo';
 import type { ReplayBuildingData } from 'drone-path-desktop/shared/ipc';
 
+import { DEFAULT_BUILDING_COLOR, showReplayRoofs } from './replayroofoverlay.js';
+
 const BUILDINGS = 'replay-buildings';
 
 export interface ReplayBuildingControls {
@@ -10,7 +12,11 @@ export interface ReplayBuildingControls {
 }
 
 export function replayBuildingControls(map: Map, bounds: Bbox | null): ReplayBuildingControls {
+  let clearRoofs = () => {};
+
   function clear() {
+    clearRoofs();
+    clearRoofs = () => {};
     if (map.getLayer(BUILDINGS)) map.removeLayer(BUILDINGS);
     if (map.getSource(BUILDINGS)) map.removeSource(BUILDINGS);
   }
@@ -29,13 +35,14 @@ export function replayBuildingControls(map: Map, bounds: Bbox | null): ReplayBui
           paint: {
             'fill-extrusion-base': ['get', 'base'],
             'fill-extrusion-height': ['get', 'height'],
-            'fill-extrusion-color': ['to-color', ['get', 'building:colour'], '#b4afa7'],
+            'fill-extrusion-color': ['to-color', ['get', 'building:colour'], DEFAULT_BUILDING_COLOR],
           },
         }, 'replay-flight');
       } catch (error) {
         clear();
         throw error;
       }
+      clearRoofs = showReplayRoofs(map, BUILDINGS, data);
     },
   };
 }

@@ -112,7 +112,7 @@ The app supports two connected modes: **Archive** for indexing watched folders,
 browsing inferred flights on a multi-flight map, searching **"What filmed here?"**
 by location or camera gaze, filtering by shot type or smoothness, managing
 offline drives, and exporting combined tracks or interactive HTML maps; and
-**Review** for inspecting a recording beside its synchronized 2D or 3D flight map with adjustable 3D Overview and Follow cameras and optional buildings (or
+**Review** for inspecting a recording beside its synchronized 2D or 3D flight map with adjustable 3D Overview and Follow cameras and optional buildings with roof shapes (or
 corner map overlay) on one shared timeline. See the
 [Desktop app guide](docs/user/desktop-app.md) and
 [Archive workspace guide](docs/user/archive.md).
