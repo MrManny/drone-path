@@ -385,8 +385,6 @@
   "transportBar.pauseHint": "Pausar (Espacio / K)",
   "transportBar.play": "Reproducir",
   "transportBar.playHint": "Reproducir (Espacio / K)",
-  "transportBar.playbackSpeed": "Velocidad de reproducción",
-  "transportBar.speedHint": "Velocidad de reproducción {rate}× (tecla {rate})",
   "updatePrompt.busyClose": "La aplicación se está reiniciando.",
   "updatePrompt.later": "Más tarde",
   "updatePrompt.ready": "Hay una versión nueva lista para instalarse. Reinicia ahora para actualizar o sigue trabajando y la actualización se instalará al salir.",

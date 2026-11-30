@@ -5,7 +5,6 @@ The review player in the desktop app is fully keyboard-operable, including the m
 | Keys | Action |
 |---|---|
 | `Space` / `K` | Play or pause |
-| `1` `2` `3` `4` | Playback speed 1x, 2x, 3x, 4x |
 | `Left` / `Right` | Step one frame |
 | `Shift+Left` / `Shift+Right` | Jump one second |
 | `Home` / `End` | Jump to the start / end |

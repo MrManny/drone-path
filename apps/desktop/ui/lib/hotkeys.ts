@@ -1,6 +1,5 @@
 export type HotkeyAction =
   | { type: 'togglePlay' }
-  | { type: 'speed'; rate: 1 | 2 | 3 | 4 }
   | { type: 'step'; frames: -1 | 1 }
   | { type: 'jump'; seconds: -1 | 1 }
   | { type: 'seekStart' }
@@ -145,14 +144,6 @@ function mapAction(
     case 'k':
     case 'K':
       return { type: 'togglePlay' };
-    case '1':
-      return { type: 'speed', rate: 1 };
-    case '2':
-      return { type: 'speed', rate: 2 };
-    case '3':
-      return { type: 'speed', rate: 3 };
-    case '4':
-      return { type: 'speed', rate: 4 };
     case 'Home':
       return { type: 'seekStart' };
     case 'End':

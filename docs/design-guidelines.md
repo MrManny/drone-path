@@ -27,7 +27,7 @@ Color tokens live in the `:root` block of `apps/desktop/ui/app/globals.css`. The
 | `--frame-bg` | `#000` | Letterbox fill behind footage and preview media |
 | `--hairline` / `--hairline-strong` / `--hairline-hover` | `#e8e8e8` at 12% / 24% / 42% | Decorative separators / control, dialog and map card borders / hover borders |
 | `--text` / `--text-2` / `--text-3` | `#e8e8e8` / 75% / 68% | Primary text, titles and emphasized readouts / labels, readouts and paths / hints and "Technical details" |
-| `--accent` (hover `--accent-hover`, pressed `--accent-press`) | `#e87f54` (`#f0a967`, `#c96640`) | Primary fill, selected speed, checked toggle, playhead, progress fill, flight trail |
+| `--accent` (hover `--accent-hover`, pressed `--accent-press`) | `#e87f54` (`#f0a967`, `#c96640`) | Primary fill, checked toggle, playhead, progress fill, flight trail |
 | `--accent-ink` | `#2b1207` | Text and check mark on accent |
 | `--accent-text` | `#f0a967` | Accent-colored text and icons on surfaces (links, current page) |
 | `--menu-open-tint` / `--menu-active-tint` | `rgba(232, 127, 84, 0.16)` / `rgba(232, 127, 84, 0.14)` | Menu state fills (see [Menu bar](#menu-bar)) |

@@ -374,8 +374,6 @@
   "transportBar.pauseHint": "一時停止（Space / K）",
   "transportBar.play": "再生",
   "transportBar.playHint": "再生（Space / K）",
-  "transportBar.playbackSpeed": "再生速度",
-  "transportBar.speedHint": "再生速度 {rate} 倍（{rate} キー）",
   "updatePrompt.busyClose": "アプリを再起動しています。",
   "updatePrompt.later": "あとで",
   "updatePrompt.ready": "新しいバージョンをインストールできます。今すぐ再起動して更新を完了するか、そのまま作業を続けると終了時に更新されます。",

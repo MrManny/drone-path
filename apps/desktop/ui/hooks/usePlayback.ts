@@ -18,8 +18,6 @@ export interface Playback {
   ready: boolean;
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  speed: 1 | 2 | 3 | 4;
-  setSpeed: (rate: 1 | 2 | 3 | 4) => void;
   loop: LoopState;
   setLoopPoint: (which: 'in' | 'out') => void;
   setLoopFrame: (which: 'in' | 'out', frame: number) => void;
@@ -58,7 +56,6 @@ export function usePlayback(
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2 | 3 | 4>(1);
   const [internalLoop, setInternalLoop] = useState<LoopState>(NO_LOOP);
   const [loop, setLoop] = loopControl ?? [internalLoop, setInternalLoop];
   const [telemetry, setTelemetry] = useState<StripTelemetry>(() =>
@@ -122,11 +119,6 @@ export function usePlayback(
     driverRef.current?.setLoop(loop);
   }, [video, loop]);
 
-  useEffect(() => {
-    const videoEl = videoRef.current;
-    if (videoEl) videoEl.playbackRate = speed;
-  }, [speed, video]);
-
   const scrubTo = useCallback(
     (i: number) => {
       const clamped = clampFrame(i, video.frames);
@@ -183,8 +175,6 @@ export function usePlayback(
     ready,
     playing,
     setPlaying,
-    speed,
-    setSpeed,
     loop,
     setLoopPoint,
     setLoopFrame,

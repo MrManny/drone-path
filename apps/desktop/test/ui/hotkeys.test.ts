@@ -51,14 +51,14 @@ describe('mapKey', () => {
     { name: 'Space yields to a focused link', event: { key: ' ', target: { tagName: 'A' } }, want: null },
     { name: 'Space yields to a focused disclosure', event: { key: ' ', target: { tagName: 'SUMMARY' } }, want: null },
     { name: 'K on a focused button still toggles play', event: { key: 'k', target: button }, want: { type: 'togglePlay' } },
-    ...([1, 2, 3, 4] as const).map(
-      (rate): Case => ({
-        name: `digit ${rate} sets speed ${rate}x`,
-        event: { key: String(rate) },
-        want: { type: 'speed', rate },
+    ...(['1', '2', '3', '4'] as const).map(
+      (digit): Case => ({
+        name: `digit ${digit} is inert after retiring playback speed (#474)`,
+        event: { key: digit },
+        want: null,
       }),
     ),
-    { name: 'shifted digit is not a speed', event: { key: '!', shiftKey: true }, want: null },
+    { name: 'shifted digit is inert', event: { key: '!', shiftKey: true }, want: null },
     { name: 'ArrowLeft steps back a frame', event: { key: 'ArrowLeft' }, want: { type: 'step', frames: -1 } },
     { name: 'ArrowRight steps forward a frame', event: { key: 'ArrowRight' }, want: { type: 'step', frames: 1 } },
     {
@@ -94,9 +94,9 @@ describe('mapKey', () => {
       want: { type: 'togglePlay' },
     },
     {
-      name: 'digits set speed over the timeline scrubber (#157)',
+      name: 'digits are inert over the timeline scrubber (#474)',
       event: { key: '2', target: range },
-      want: { type: 'speed', rate: 2 },
+      want: null,
     },
     {
       name: 'arrows step frames over the timeline scrubber (#157)',
@@ -212,7 +212,6 @@ describe('mapKey', () => {
 
   it.for<Case>([
     { name: 'arrows while a modal is open', event: { key: 'ArrowRight' }, ctx: MODAL, want: null },
-    { name: 'speed keys while a modal is open', event: { key: '2' }, ctx: MODAL, want: null },
     { name: 'toggle PiP while a modal is open', event: { key: 'p' }, ctx: MODAL, want: null },
     { name: 'zoom keys while a modal is open', event: { key: '+' }, ctx: MODAL, want: null },
     { name: 'Ctrl+O while a modal is open', event: { key: 'o', ctrlKey: true }, ctx: MODAL, want: null },
@@ -273,7 +272,6 @@ describe('mapKey while a menu is open', () => {
   it.for<{ name: string; event: HotkeyEvent }>([
     { name: 'Space', event: { key: ' ' } },
     { name: 'K', event: { key: 'k' } },
-    { name: 'speed digits', event: { key: '2' } },
     { name: 'arrows', event: { key: 'ArrowRight' } },
     { name: 'loop keys', event: { key: 'i' } },
     { name: 'toggle PiP', event: { key: 'p' } },

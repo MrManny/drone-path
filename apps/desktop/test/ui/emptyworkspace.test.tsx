@@ -106,11 +106,12 @@ describe('EmptyWorkspace skeleton', () => {
     expect(within(menu()).getByRole('menuitem', { name: 'Exit' }).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('disables the transport cluster and the speed group', () => {
+  it('disables the transport cluster and omits speed controls', () => {
     renderWorkspace();
-    for (const name of ['Jump to start', 'Play', 'Jump to end', '1×', '2×', '3×', '4×']) {
+    for (const name of ['Jump to start', 'Play', 'Jump to end']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     }
+    expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
   });
 
   it('disables the scrubber and the loop controls with no filmstrip', () => {

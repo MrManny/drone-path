@@ -767,10 +767,10 @@ button.primary {
   margin-top: 0;
 }
 
-/* Transport row: the time readout at the left edge, rewind / play / forward
-   centered under the footage, playback speed at the right. The grid mirrors
-   the stage's columns so the cluster sits on the video pane's center in both
-   layouts. The timeline panel owns the scrubber and the loop. */
+/* Transport row: the time readout at the left edge and rewind / play / forward
+   centered under the footage. The grid mirrors the stage's columns so the
+   cluster sits on the video pane's center in both layouts. The timeline panel
+   owns the scrubber and the loop. */
 .transport {
   flex: none;
   height: var(--transport-h);
@@ -796,14 +796,6 @@ button.primary {
   grid-column: 1;
   justify-self: center;
 }
-.transport-speed {
-  grid-row: 1;
-  grid-column: 2;
-  justify-self: end;
-}
-.stage-overlay ~ .transport .transport-speed {
-  grid-column: 1;
-}
 .transport-group {
   display: flex;
   align-items: center;
@@ -815,12 +807,8 @@ button.primary {
 .transport-step {
   padding: 0 8px;
 }
-.transport-label {
-  font-size: 13px;
-  color: var(--text-2);
-}
 
-/* Segmented controls: playback speed and the view choice share the pill. */
+/* Segmented controls: the loop group and view choice share the pill. */
 .segmented {
   display: inline-flex;
   flex: none;

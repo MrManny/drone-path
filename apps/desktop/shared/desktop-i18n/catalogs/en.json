@@ -385,8 +385,6 @@
   "transportBar.pauseHint": "Pause (Space / K)",
   "transportBar.play": "Play",
   "transportBar.playHint": "Play (Space / K)",
-  "transportBar.playbackSpeed": "Playback speed",
-  "transportBar.speedHint": "Playback speed {rate}× (key {rate})",
   "updatePrompt.busyClose": "The app is restarting.",
   "updatePrompt.later": "Later",
   "updatePrompt.ready": "A new version is ready to install. Restart now to finish updating, or keep working and the update installs when you quit.",

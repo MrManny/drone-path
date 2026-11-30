@@ -74,8 +74,6 @@ export function PlayerChrome({
     ready,
     playing,
     setPlaying,
-    speed,
-    setSpeed,
     loop,
     setLoopPoint,
     setLoopFrame,
@@ -167,7 +165,6 @@ export function PlayerChrome({
       }}
       hotkeyHandlers={{
         togglePlay,
-        setSpeed,
         stepBy,
         scrubTo,
         setLoopPoint,
@@ -196,7 +193,7 @@ export function PlayerChrome({
           onRailWidthChange={setRailWidth}
         />
       }
-      transport={{ ready, playing, speed, fps: video.fps, durationSec, timeRef }}
+      transport={{ ready, playing, fps: video.fps, durationSec, timeRef }}
       timeline={{
         loop,
         setLoopFrame,
