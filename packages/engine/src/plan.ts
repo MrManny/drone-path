@@ -142,12 +142,6 @@ export function computeOverview({
   };
 }
 
-export interface IntroOutroFrames {
-  introN: number;
-  outroN: number;
-  clamped: boolean;
-}
-
 export function planView(
   bbox: Bbox,
   width: number,
@@ -165,22 +159,6 @@ export function planView(
     zoomOverride: config.zoom,
     follow: config.view === 'follow',
   });
-}
-
-export function planIntroOutroFrames(
-  config: Pick<RenderConfig, 'introSec' | 'outroSec'>,
-  source: { fps: number; frames: number },
-): IntroOutroFrames {
-  let introN = Math.max(0, Math.round(config.introSec * source.fps));
-  let outroN = Math.max(0, Math.round(config.outroSec * source.fps));
-  const budget = Math.max(2, Math.floor(source.frames / 2));
-  const clamped = introN + outroN > budget;
-  if (clamped) {
-    const scale = budget / (introN + outroN);
-    introN = Math.floor(introN * scale);
-    outroN = Math.floor(outroN * scale);
-  }
-  return { introN, outroN, clamped };
 }
 
 export const PREPARE_STAGE_ORDER = ['probe', 'telemetry', 'plan'] as const;

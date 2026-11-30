@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   DEFAULT_CONFIG,
   SETTINGS_KEYS,
+  RETIRED_ZOOM_OPTIONS,
   formatHud,
   parseSettingsPatch,
 } from 'drone-path-engine/config';
@@ -45,6 +46,7 @@ export function normalizeArchiveRoots(dirs: readonly string[]): string[] {
 function fillMissingSettings(raw: unknown): unknown {
   if (!isRecord(raw) || Array.isArray(raw)) return raw;
   const filled = { ...raw };
+  for (const { key } of RETIRED_ZOOM_OPTIONS) delete filled[key];
   for (const key of SETTINGS_KEYS) {
     if (!(key in filled)) filled[key] = DEFAULT_CONFIG[key];
   }

@@ -615,10 +615,10 @@ describe('PlayerChrome keyboard shortcuts', () => {
 
 describe('PlayerChrome map zoom (#270)', () => {
   function plannedZoom(settings: RenderConfig): number {
-    const { style, trailColor, view, zoom, zoomOut, introSec, outroSec, hud } = settings;
+    const { style, trailColor, view, zoom, zoomOut, hud } = settings;
     return restyleSceneData(
       SESSION.scene,
-      { style, trailColor, view, zoom, zoomOut, introSec, outroSec, hud },
+      { style, trailColor, view, zoom, zoomOut, hud },
       restyleMeta(SESSION),
     ).zoom;
   }
@@ -702,7 +702,7 @@ describe('PlayerChrome map zoom (#270)', () => {
   it('keeps the zoom keys inert while typing in a field', () => {
     const onSettingsChange = renderZoom({ ...SETTINGS, zoom: 14 });
     clickMenuItem('Map appearance…');
-    key(screen.getByLabelText('Intro length'), { key: '+' });
+    key(screen.getByRole('button', { name: 'Topographic' }), { key: '+' });
     expect(onSettingsChange).not.toHaveBeenCalled();
   });
 
@@ -913,7 +913,8 @@ describe('PlayerChrome shortcut guard rails', () => {
     const onOpen = vi.fn();
     const fake = await renderPlayer(onOpen);
     clickMenuItem('Map appearance…');
-    const field = screen.getByLabelText('Intro length');
+    fireEvent.click(screen.getByRole('button', { name: /Custom/ }));
+    const field = screen.getByRole('textbox');
     key(field, { key: '3' });
     key(field, { key: ' ' });
     expect(fake.state.playbackRate).toBe(1);

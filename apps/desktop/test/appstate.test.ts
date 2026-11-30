@@ -60,6 +60,17 @@ describe('parseAppState / serializeAppState', () => {
     expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
   });
 
+  it('drops legacy camera durations while preserving other preferences on save', () => {
+    const current = stateFixture();
+    const raw = JSON.parse(serializeAppState(current));
+    raw.settings.introSec = 2;
+    raw.settings.outroSec = 0;
+    const loaded = parseAppState(raw);
+    expect(loaded).toEqual(current);
+    expect(JSON.parse(serializeAppState(loaded)).settings).not.toHaveProperty('introSec');
+    expect(JSON.parse(serializeAppState(loaded)).settings).not.toHaveProperty('outroSec');
+  });
+
   it('round-trips the last-opened folder', () => {
     const state = rememberOpenedFile(stateFixture(), path.join('recs', 'flight.mp4'));
     const text = serializeAppState(state);
@@ -98,8 +109,6 @@ describe('tolerant settings reading', () => {
     zoom: 16,
     zoomOut: 2,
     hud: 'heading,alt,speed',
-    introSec: 1.5,
-    outroSec: 0,
   };
 
   it('loads a v1 state without encoder settings or a trail color at the defaults', () => {

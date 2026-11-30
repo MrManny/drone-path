@@ -1,12 +1,11 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import type { UiSession } from '../../shared/ipc.js';
 import { appearanceOf, hasAltitude } from 'drone-path-engine/config';
 import type { ConfigOverrides, RenderConfig } from 'drone-path-engine/config';
-import { planIntroOutroFrames } from 'drone-path-engine/plan';
 import { restyleSceneData } from 'drone-path-engine/restyle';
 import type { HudChipId } from '../lib/chipreadouts.js';
 import { chipReadoutsAt } from '../lib/chipreadouts.js';
@@ -20,8 +19,6 @@ import { HudChips } from './HudChips.js';
 import { MapAppearancePreview } from './MapAppearancePreview.js';
 import { MapStyleTiles } from './MapStyleTiles.js';
 import { Notice } from './Notice.js';
-import { OpeningEndingStrip } from './OpeningEndingStrip.js';
-import type { PreviewSegment } from './OpeningEndingStrip.js';
 import { TrailColorSwatches } from './TrailColorSwatches.js';
 
 const PREVIEW_SIZE = { width: 1280, height: 720 };
@@ -38,7 +35,6 @@ interface MapAppearanceModalProps {
     the preview at once and applies to the map and future exports. */
 export function MapAppearanceModal({ session, config, onChange, onClose }: MapAppearanceModalProps) {
   const t = useTranslation();
-  const [segment, setSegment] = useState<PreviewSegment>('flight');
   const example = session === null ? getExampleFlight() : null;
 
   const appearance = useMemo(() => appearanceOf(config), [config]);
@@ -53,16 +49,8 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
     return { ...data, hudPills: false };
   }, [session, example, appearance, config]);
 
-  const fps = example ? example.fps : session!.video.fps;
   const frames = example ? example.frames : session!.video.frames;
-  const flightSec = example ? example.durationSec : session!.durationSec;
-  const shortened = planIntroOutroFrames(config, { fps, frames }).clamped;
-  const frame =
-    segment === 'intro'
-      ? 0
-      : segment === 'outro'
-        ? Math.max(0, frames - 1)
-        : previewFrame(frames);
+  const frame = previewFrame(frames);
   const readouts = chipReadoutsAt(preview, frame);
   const altUnavailable = session !== null && !hasAltitude(session.scene.alt);
 
@@ -89,15 +77,6 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
             readouts={readouts}
             altUnavailable={altUnavailable}
             onToggleChip={toggleChip}
-          />
-          <OpeningEndingStrip
-            introSec={config.introSec}
-            outroSec={config.outroSec}
-            flightSec={flightSec}
-            shortened={shortened}
-            selected={segment}
-            onSelect={setSegment}
-            onChange={apply}
           />
         </div>
         <div className="map-appearance-cards">

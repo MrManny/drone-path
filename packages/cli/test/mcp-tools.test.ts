@@ -47,7 +47,7 @@ type RegisteredTool = {
   }>;
 };
 
-function createToolRegistry(allowedRoot: string): Map<string, RegisteredTool> {
+function createToolRegistry(allowedRoot: string, render = runBatch): Map<string, RegisteredTool> {
   const tools = new Map<string, RegisteredTool>();
   const fakeServer = {
     registerTool(
@@ -63,7 +63,7 @@ function createToolRegistry(allowedRoot: string): Map<string, RegisteredTool> {
     archiveDb: path.join(allowedRoot, 'archive.sqlite'),
     allowedRoots: [allowedRoot],
     getTools: async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }),
-    runBatch,
+    runBatch: render,
     log: () => {},
   });
   return tools;
@@ -321,5 +321,31 @@ describe('archive sharpness MCP tools', () => {
       count: 2,
     });
     expect(JSON.stringify(exportOk.structuredContent)).not.toContain(realRoot);
+  });
+});
+
+describe('render_map_video MCP tool', () => {
+  it('accepts legacy zoom arguments and returns a warning without applying them', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'clip.mp4');
+    fs.writeFileSync(videoPath, 'mp4');
+    const render = vi.fn<typeof runBatch>().mockResolvedValue({ ok: 1, skipped: 0, failed: 0 });
+    const tool = createToolRegistry(root, render).get('render_map_video')!;
+    const active = { inputs: [videoPath], view: 'overview' };
+    const legacy = { ...active, introSec: 0, outroSec: 4 };
+    const warning = await tool.handler(tool.config.inputSchema.parse(legacy) as typeof legacy);
+    const normal = await tool.handler(tool.config.inputSchema.parse(active) as typeof active);
+
+    expect(warning.isError).toBeUndefined();
+    expect(warning.structuredContent).toMatchObject({
+      ok: 1,
+      warnings: [expect.stringContaining('introSec is ignored'), expect.stringContaining('outroSec is ignored')],
+    });
+    expect(normal.structuredContent).not.toHaveProperty('warnings');
+    expect(render).toHaveBeenCalledTimes(2);
+    const [legacyConfig, normalConfig] = render.mock.calls.map(([, config]) => config);
+    expect(legacyConfig).toEqual(normalConfig);
+    expect(legacyConfig).not.toHaveProperty('introSec');
+    expect(legacyConfig).not.toHaveProperty('outroSec');
   });
 });

@@ -160,8 +160,6 @@ function sceneData(overrides: Partial<SceneData> = {}): SceneData {
     zoom: 15,
     center: { lat: 46.61, lon: 14.26 },
     attribution: 'Test Attribution',
-    introN: 0,
-    outroN: 0,
     lat: [46.61, 46.611, 46.612],
     lon: [14.26, 14.261, 14.262],
     alt: [10, 11, null],
@@ -492,13 +490,19 @@ describe('createScene', () => {
     expect(drone.latlngs.at(-1)).toEqual([46.612, 14.262]);
   });
 
-  it('zooms the map out during the intro', async () => {
+  it.for(['overview', 'follow'] as const)('uses the normal %s camera from first through last frame', async (view) => {
     const { host } = mount();
     const { L } = fakeL(host);
-    const scene = createScene(host, sceneData({ introN: 4 }), { L });
-    await applyFrame(scene, 0);
-    const style = (host.querySelector('#map') as HTMLElement).getAttribute('style') ?? '';
-    expect(style).toContain('scale(0.5)');
+    const scene = createScene(host, sceneData({ view }), { L });
+    const map = host.querySelector<HTMLElement>('#map')!;
+    const transforms: string[] = [];
+    for (const frame of [0, 1, 2]) {
+      await applyFrame(scene, frame);
+      expect(map.style.transform).toMatch(/^translate\(/);
+      expect(map.style.transform).not.toContain('scale');
+      transforms.push(map.style.transform);
+    }
+    expect(new Set(transforms).size).toBe(view === 'follow' ? 3 : 1);
   });
 
   it('stays quiet on an empty trail', async () => {

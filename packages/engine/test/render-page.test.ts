@@ -41,14 +41,6 @@ describe('buildSceneData', () => {
     );
   });
 
-  it('defaults intro and outro to zero and passes overrides through', () => {
-    expect(buildSceneData(baseOpts(), '/tiles')['introN']).toBe(0);
-    expect(buildSceneData(baseOpts(), '/tiles')['outroN']).toBe(0);
-    const data = buildSceneData(baseOpts({ introN: 25, outroN: 12 }), '/tiles');
-    expect(data['introN']).toBe(25);
-    expect(data['outroN']).toBe(12);
-  });
-
   it('passes the trail color through to the scene', () => {
     expect(buildSceneData(baseOpts(), '/tiles')['trailColor']).toBeNull();
     expect(buildSceneData(baseOpts({ trailColor: '#41f0ff' }), '/tiles')['trailColor']).toBe(
@@ -79,8 +71,6 @@ describe('planPageOpts', () => {
     view: 'overview' as const,
     zoom: 0,
     zoomOut: 0,
-    introSec: 2,
-    outroSec: 3,
     hud: { heading: true, alt: true, speed: true },
   };
 
@@ -90,11 +80,8 @@ describe('planPageOpts', () => {
       width: 768,
       height: 768,
       config: { ...CONFIG, trailColor: '#e63946' },
-      source: { fps: 30, frames: 3000 },
       frames: FRAMES,
     });
-    expect(opts.introN).toBe(60);
-    expect(opts.outroN).toBe(90);
     expect(opts.zoom).toBeGreaterThanOrEqual(2);
     expect(opts.hud).toEqual({ heading: true, alt: true, speed: true });
     expect(opts.trailColor).toBe('#e63946');
@@ -103,7 +90,6 @@ describe('planPageOpts', () => {
   it('uses precomputed planning values instead of recomputing', () => {
     const planned = {
       overview: { centerPx: { x: 1024, y: 2048 }, zoom: 12, tiles: [] },
-      introOutro: { introN: 5, outroN: 7, clamped: true },
       hud: { heading: true, alt: false, speed: false },
     };
     const opts = planPageOpts({
@@ -111,13 +97,10 @@ describe('planPageOpts', () => {
       width: 768,
       height: 768,
       config: CONFIG,
-      source: { fps: 30, frames: 3000 },
       frames: FRAMES,
       planned,
     });
     expect(opts.zoom).toBe(12);
-    expect(opts.introN).toBe(5);
-    expect(opts.outroN).toBe(7);
     expect(opts.hud).toEqual({ heading: true, alt: false, speed: false });
   });
 
@@ -127,7 +110,6 @@ describe('planPageOpts', () => {
       width: 768,
       height: 768,
       config: CONFIG,
-      source: { fps: 30, frames: 3000 },
       frames: { ...FRAMES, alt: [null, null] },
     });
     expect(opts.hud).toEqual({ heading: true, alt: false, speed: true });

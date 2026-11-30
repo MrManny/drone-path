@@ -101,18 +101,8 @@ describe('restyleSceneData', () => {
     expect(zoomed.zoom).toBe(12);
     expect(zoomed.trailLat).not.toBe(scene.trailLat);
 
-    const hudOnly = restyleSceneData(scene, testConfig({ introSec: 0 }), meta);
+    const hudOnly = restyleSceneData(scene, testConfig({ hud: { heading: true, alt: false, speed: false } }), meta);
     expect(hudOnly.trailLat).toBe(scene.trailLat);
-  });
-
-  it('clamps intro and outro like the pipeline for short clips', async () => {
-    const config = testConfig({ introSec: 2, outroSec: 2 });
-    const { meta, scene } = await pipelineScene(config);
-
-    const next = restyleSceneData(scene, config, meta);
-
-    expect(next.introN).toBeGreaterThan(0);
-    expect(next.introN + next.outroN).toBeLessThanOrEqual(Math.floor(PROBE.frames / 2));
   });
 
   it('hides the alt chip when the telemetry has no altitude', async () => {

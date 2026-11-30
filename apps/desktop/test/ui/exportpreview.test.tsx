@@ -39,8 +39,6 @@ const DATA: SceneData = {
   zoom: 15,
   center: { lat: 46.61, lon: 14.26 },
   attribution: 'Test Attribution',
-  introN: 0,
-  outroN: 0,
   lat: [46.61, 46.611, 46.612],
   lon: [14.26, 14.261, 14.262],
   alt: [10, 11, 12],

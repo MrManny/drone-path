@@ -58,8 +58,6 @@ const REQUEST: PickRequest = {
     zoom: 0,
     zoomOut: 0,
     hud: { heading: true, alt: false, speed: false },
-    introSec: 0,
-    outroSec: 0,
     trailColor: null,
   },
 };
@@ -382,8 +380,6 @@ describe('parsePickRequest', () => {
     zoom: 12,
     zoomOut: 2,
     hud: { heading: false, alt: true, speed: true },
-    introSec: 1.5,
-    outroSec: 0,
     trailColor: null,
   };
 
@@ -421,12 +417,6 @@ describe('parsePickRequest', () => {
     );
     expect(() => parsePickRequest({ settings: { ...settings, zoomOut: -1 } })).toThrow(
       'zoom-out must be >= 0',
-    );
-    expect(() => parsePickRequest({ settings: { ...settings, introSec: -1 } })).toThrow(
-      'intro must be 0 or more',
-    );
-    expect(() => parsePickRequest({ settings: { ...settings, outroSec: -1 } })).toThrow(
-      'outro must be 0 or more',
     );
   });
 

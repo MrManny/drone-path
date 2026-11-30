@@ -4,7 +4,7 @@ import { TILE_SOURCES } from './tilesources.js';
 import { droneMarkerMarkup, el, hudMarkup, mapMarkup, quietAttributionLinks, sceneCss, stripReadoutMarkup } from './dom.js';
 import type { StripLabels } from './dom.js';
 import type * as Leaflet from 'leaflet';
-import { computeScale, introOutroScale, metersPerPixel, scaleBarMeters } from './framemath.js';
+import { computeScale, metersPerPixel, scaleBarMeters } from './framemath.js';
 import type { FrameChannels } from 'drone-path-core/telemetry-math';
 import type { Theme } from './theme.js';
 import { themeFor } from './theme.js';
@@ -25,8 +25,6 @@ export interface SceneData extends FrameChannels {
   zoom: number;
   center: LatLon;
   attribution: string;
-  introN: number;
-  outroN: number;
   hud: HudLayout;
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
@@ -67,7 +65,6 @@ interface Decor {
   drone: Leaflet.Marker;
   trailCtl: TrailController;
   arrowEl: HTMLElement | null;
-  wrapEl: HTMLElement | null;
 }
 
 /** A missing value renders exactly like a disabled chip: the dimmed "--". */
@@ -349,7 +346,6 @@ class SceneState implements Scene {
         trailLayers,
       ),
       arrowEl: this.host.querySelector<HTMLElement>('#drone-arrow'),
-      wrapEl: this.host.querySelector<HTMLElement>('.drone-wrap'),
     };
     if (!this.data.hud.heading && decor.arrowEl) decor.arrowEl.style.display = 'none';
     return decor;
@@ -388,7 +384,7 @@ class SceneState implements Scene {
     }
   }
 
-  private updateTransform(i: number, k: number): void {
+  private updateTransform(i: number): void {
     const { data, layout, decor, mapEl } = this;
     let dx = 0;
     let dy = 0;
@@ -398,12 +394,9 @@ class SceneState implements Scene {
       dy = p.y - layout.c0.y;
     }
     mapEl.style.transform =
-      'translate(' + (layout.vw / 2 - layout.bigW / 2 - k * dx) + 'px,' +
-      (layout.vh / 2 - layout.bigH / 2 - k * dy) + 'px) scale(' + k + ')';
-    if (decor.wrapEl) {
-      decor.wrapEl.style.transform = k === 1 ? '' : 'scale(' + 1 / k + ')';
-    }
-    this.scalelineEl.style.width = Math.round((layout.bestM / layout.mPerPx) * k) + 'px';
+      'translate(' + (layout.vw / 2 - layout.bigW / 2 - dx) + 'px,' +
+      (layout.vh / 2 - layout.bigH / 2 - dy) + 'px)';
+    this.scalelineEl.style.width = Math.round(layout.bestM / layout.mPerPx) + 'px';
     if (data.hud.heading && decor.arrowEl) {
       decor.arrowEl.style.transform = 'rotate(' + data.headingDeg[i] + 'deg)';
     }
@@ -445,8 +438,7 @@ class SceneState implements Scene {
     this.curIdx = i;
     this.decor.trailCtl.setFrame(i);
     this.decor.drone.setLatLng(this.latlngs[i]);
-    const k = introOutroScale(i, this.data.introN, this.data.outroN, this.data.lat.length);
-    this.updateTransform(i, k);
+    this.updateTransform(i);
     this.updateHud(i);
     // Canvas painting is deferred to requestAnimationFrame
     return new Promise((resolve) => {

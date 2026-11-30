@@ -123,25 +123,6 @@ describe('prepareSession', () => {
     expect(prep.hud).toEqual({ heading: true, alt: false, speed: false });
   });
 
-  it('logs the intro/outro clamp note once when the clip forces clamping', async () => {
-    const lines: string[] = [];
-    const config = testConfig();
-    const prep = await prepareSession(VIDEO, config, (msg) => lines.push(msg), {
-      deps: stubDeps(),
-    });
-    recordingPageOpts(prep, config);
-    expect(lines.filter((l) => l.startsWith('intro/outro shortened'))).toEqual([
-      'intro/outro shortened to 1/1 frames for this clip',
-    ]);
-  });
-
-  it('stays silent about intro and outro when the clip fits the plan', async () => {
-    const lines: string[] = [];
-    await prepareSession(VIDEO, testConfig(), (msg) => lines.push(msg), {
-      deps: stubDeps({ probe: probeFixture({ frames: 3000 }) }),
-    });
-    expect(lines.some((l) => l.startsWith('intro/outro shortened'))).toBe(false);
-  });
 });
 
 describe('prepareSession progress reports', () => {
@@ -535,6 +516,8 @@ describe('recording summary mapping', () => {
       fixes: 3,
       noLock: 2,
       trackDistanceM: 42,
+      introFrames: 0,
+      outroFrames: 0,
     });
 
     const jsonKeys = Object.keys(

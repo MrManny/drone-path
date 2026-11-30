@@ -31,8 +31,6 @@ export interface RenderConfig extends FfmpegToolOverrides {
   view: ViewMode;
   zoom: number;
   zoomOut: number;
-  introSec: number;
-  outroSec: number;
   trailColor: string | null;
   hud: HudLayout;
   workers: number;
@@ -216,8 +214,6 @@ export const OVERRIDE_NORMALIZERS = {
   view: (v, name) => ({ view: parseValue(enumValue(name, VIEW_MODE_VALUES), v) }),
   zoom: (v, name) => ({ zoom: parseValue(numberValue(name), v) }),
   zoomOut: (v, name) => ({ zoomOut: parseValue(numberValue(name), v) }),
-  introSec: (v, name) => ({ introSec: parseValue(numberValue(name), v) }),
-  outroSec: (v, name) => ({ outroSec: parseValue(numberValue(name), v) }),
   trailColor: (v, name) => ({ trailColor: asTrailColor(v, name) }),
   hud: (v, name) => ({ hud: parseHud(parseValue(stringValue(name), v)) }),
   workers: (v, name) => ({ workers: parseValue(numberValue(name), v) }),
@@ -289,18 +285,6 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
     cli: { flags: '--zoom-out <n>', help: 'auto-fit only: pull back n zoom levels', parse: cliNumber },
     default: 1,
     normalize: OVERRIDE_NORMALIZERS.zoomOut,
-  },
-  {
-    key: 'introSec',
-    cli: { flags: '--intro-sec <s>', help: 'intro: zoom in from one level out over s seconds', parse: cliNumber },
-    default: 2,
-    normalize: OVERRIDE_NORMALIZERS.introSec,
-  },
-  {
-    key: 'outroSec',
-    cli: { flags: '--outro-sec <s>', help: 'outro: zoom back out over s seconds', parse: cliNumber },
-    default: 2,
-    normalize: OVERRIDE_NORMALIZERS.outroSec,
   },
   {
     key: 'trailColor',
@@ -489,6 +473,17 @@ export const DEFAULT_CONFIG: RenderConfig = Object.freeze(
 );
 Object.freeze(DEFAULT_CONFIG.hud);
 
+export const RETIRED_ZOOM_OPTIONS = [
+  { key: 'introSec', flags: '--intro-sec <s>' },
+  { key: 'outroSec', flags: '--outro-sec <s>' },
+] as const;
+
+export const RETIRED_ZOOM_HELP = 'Deprecated and ignored. Remove this option from your settings.';
+
+export function retiredZoomWarning(option: string): string {
+  return `deprecated option ${option} is ignored: automatic opening and closing zoom has been removed`;
+}
+
 const OVERRIDE_SHAPE = {
   ...Object.fromEntries(
     CONFIG_OPTIONS.map((row) => [row.key, z.unknown().optional()]),
@@ -496,6 +491,7 @@ const OVERRIDE_SHAPE = {
   // The deprecated alias is accepted as an input spelling only; it never
   // becomes its own config key.
   [TELEMETRY_JSON_ALIAS.inputKey]: z.unknown().optional(),
+  ...Object.fromEntries(RETIRED_ZOOM_OPTIONS.map(({ key }) => [key, z.unknown().optional()])),
 } as z.ZodRawShape;
 
 export function normalizeOverrides(
@@ -513,6 +509,10 @@ export function normalizeOverrides(
   const out: ConfigOverrides = {};
   for (const key of Object.keys(raw)) {
     if (key === TELEMETRY_JSON_ALIAS.inputKey) continue;
+    if (RETIRED_ZOOM_OPTIONS.some((option) => option.key === key)) {
+      onDeprecated?.(retiredZoomWarning(key));
+      continue;
+    }
     const normalize = OVERRIDE_NORMALIZERS[key as keyof RenderConfig];
     const value = raw[key];
     if (value === undefined) continue;
@@ -544,8 +544,6 @@ const LOOK_SETTINGS_KEYS = [
   'zoom',
   'zoomOut',
   'hud',
-  'introSec',
-  'outroSec',
   'trailColor',
 ] as const;
 const ENCODE_SETTINGS_KEYS = ['codec', 'quality', 'preset'] as const;
@@ -564,8 +562,6 @@ export function appearanceOf(config: AppearanceSettings): AppearanceSettings {
     zoom: config.zoom,
     zoomOut: config.zoomOut,
     hud: { ...config.hud },
-    introSec: config.introSec,
-    outroSec: config.outroSec,
     trailColor: config.trailColor,
   };
 }
@@ -627,10 +623,6 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
   const zoomOut = parseValue(numberValue('zoom-out'), look.zoomOut);
   requireNonNegative(zoom, 'zoom must be >= 0 (0 = auto-fit)');
   requireNonNegative(zoomOut, 'zoom-out must be >= 0');
-  const introSec = parseValue(numberValue('intro'), look.introSec);
-  const outroSec = parseValue(numberValue('outro'), look.outroSec);
-  requireNonNegative(introSec, 'intro must be 0 or more');
-  requireNonNegative(outroSec, 'outro must be 0 or more');
   const trailColor = asTrailColor(look.trailColor ?? null, 'trail color');
   const chips = asRecord(hud);
   return {
@@ -639,8 +631,6 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
     zoom,
     zoomOut,
     hud: { heading: !!chips.heading, alt: !!chips.alt, speed: !!chips.speed },
-    introSec,
-    outroSec,
     trailColor,
   };
 }
@@ -688,8 +678,6 @@ export function isValidRenderConfig(config: RenderConfig): boolean {
     isValidWorkerCount(config.workers) &&
     isNonNegative(config.zoom) &&
     isNonNegative(config.zoomOut) &&
-    isNonNegative(config.introSec) &&
-    isNonNegative(config.outroSec) &&
     config.outSuffix !== ''
   );
 }
@@ -701,9 +689,6 @@ export function validateRenderConfig(config: RenderConfig): void {
   }
   requireNonNegative(config.zoom, 'zoom must be >= 0 (0 = auto-fit)');
   requireNonNegative(config.zoomOut, 'zoom-out must be >= 0');
-  if (!isNonNegative(config.introSec) || !isNonNegative(config.outroSec)) {
-    throw new Error('intro-sec and outro-sec must be >= 0');
-  }
   if (!config.outSuffix) throw new Error('out-suffix must not be empty');
 }
 

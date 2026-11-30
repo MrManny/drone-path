@@ -74,11 +74,6 @@ describe('selection-state style contract (#285)', () => {
       selector: ".trail-swatch[aria-pressed='true']:hover",
       marker: ['border-color: var(--accent)'],
     },
-    {
-      control: 'structure segments',
-      selector: ".structure-seg[aria-pressed='true']:hover",
-      marker: ['border-color: var(--accent)', 'color: var(--accent-text)'],
-    },
   ])('keeps the selection marker on $control while hovered', ({ selector, marker }) => {
     for (const fragment of marker) {
       expect(cssText).toMatch(rulePattern(selector, fragment));
@@ -136,7 +131,6 @@ describe('selection-state style contract (#285)', () => {
 
   it('wraps form rows and allows messages and hints to wrap under zoom (#410)', () => {
     expect(cssText).toMatch(rulePattern('.settings-row', 'flex-wrap: wrap'));
-    expect(cssText).toMatch(rulePattern('.opening-ending-steppers', 'flex-wrap: wrap'));
     expect(cssText).toMatch(rulePattern('.field-message', 'overflow-wrap: anywhere'));
     expect(cssText).not.toMatch(rulePattern('.field-message', 'white-space: nowrap'));
     expect(cssText).toMatch(rulePattern('.settings-row .hint', 'overflow-wrap: anywhere'));
