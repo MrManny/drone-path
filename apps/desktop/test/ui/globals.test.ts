@@ -1,17 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
+import { desktopStyles as cssText } from './stylesheet.js';
 
 // Cross-component style contracts for ui/app/globals.css: state recipes that
 // span the shared controls and no single component test owns. Written like
 // the component style contracts (zoomstepper.test.tsx, mapcard.test.tsx) —
 // the stylesheet text is the unit under test.
 describe('selection-state style contract (#285)', () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-
   function tokenValue(name: string): string {
     const match = new RegExp(`${escape(name)}:\\s*([^;]+);`).exec(cssText);
     if (!match) throw new Error(`missing CSS token ${name}`);

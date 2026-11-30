@@ -1,31 +1,19 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { createRef } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { TimelinePanel } from '../../ui/components/TimelinePanel.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../ui/components/Filmstrip.js', () => ({
   Filmstrip: () => <div data-testid="filmstrip" />,
 }));
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
 // The layout contract tests read the real stylesheet, like transportbar.test.tsx.
-let stylesheet: HTMLStyleElement;
-
 beforeAll(() => {
-  stylesheet = document.createElement('style');
-  stylesheet.textContent = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-  document.head.append(stylesheet);
-});
-
-afterAll(() => {
-  stylesheet.remove();
+  const stylesheet = mountDesktopStyles();
+  return () => stylesheet.remove();
 });
 
 afterEach(() => {

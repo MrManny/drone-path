@@ -118,7 +118,7 @@ export function ArchivePointPopover({
                   </div>
                   <div className="archive-point-hit-badges">
                     <span
-                      className={`archive-point-match-badge${isGaze ? ' is-gaze' : ' is-track'}`}
+                      className={`archive-point-match-badge${isGaze ? ' is-gaze' : ''}`}
                     >
                       {isGaze ? (
                         <Video size={12} aria-hidden="true" />

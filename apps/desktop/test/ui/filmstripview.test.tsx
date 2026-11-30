@@ -1,22 +1,15 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Filmstrip } from '../../ui/components/Filmstrip.js';
 import type { ThumbSampler } from '../../ui/lib/thumbsampler.js';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+import { mountDesktopStyles } from './stylesheet.js';
 
 let stylesheet: HTMLStyleElement;
 
 beforeAll(() => {
-  stylesheet = document.createElement('style');
-  stylesheet.textContent = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-  document.head.append(stylesheet);
+  stylesheet = mountDesktopStyles();
 });
 
 afterAll(() => {

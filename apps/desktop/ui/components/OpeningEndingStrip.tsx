@@ -66,7 +66,7 @@ export function OpeningEndingStrip({
           <button
             key={id}
             type="button"
-            className={`structure-seg structure-seg-${id}`}
+            className={`structure-seg${id === 'flight' ? ' structure-seg-flight' : ''}`}
             style={{ flexGrow: grow }}
             aria-pressed={selected === id}
             aria-label={accessible}

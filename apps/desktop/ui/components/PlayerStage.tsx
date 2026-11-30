@@ -152,7 +152,7 @@ export function PlayerStage({
   return (
     <div
       ref={stageRef}
-      className={`stage stage-${layout}`}
+      className={`stage${layout === 'overlay' ? ' stage-overlay' : ''}`}
       data-resizable={layout === 'split' ? 'true' : undefined}
     >
       <div className="pane-video">

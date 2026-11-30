@@ -53,7 +53,7 @@ export function ExportForm({
     <>
       <fieldset className="settings-group">
         <legend>{t('exportForm.outputAndEncoding')}</legend>
-        <div className="export-size">
+        <div>
           <NumberField
             label={t('exportForm.width')}
             value={form.width}

@@ -40,7 +40,7 @@ export function MapStrip({
       {hasTelemetry ? (
         <div className="map-strip-telemetry">
           {hasSpeed ? (
-            <span className="map-strip-reading">
+            <span>
               {t('mapStrip.speedValue', { value: telemetry.speed! })}
             </span>
           ) : null}
@@ -48,7 +48,7 @@ export function MapStrip({
             <span className="map-strip-sep" aria-hidden="true">{' · '}</span>
           ) : null}
           {hasAlt ? (
-            <span className="map-strip-reading">
+            <span>
               {t('mapStrip.altitudeValue', { value: telemetry.alt! })}
             </span>
           ) : null}

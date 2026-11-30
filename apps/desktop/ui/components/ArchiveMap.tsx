@@ -607,7 +607,7 @@ export function ArchiveMap({
     <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region" aria-label={t('archiveMap.regionLabel')}>
       <div
         ref={hostRef}
-        className={`archive-map-canvas style-${style}${pointQueryActive ? ' is-point-query' : ''}`}
+        className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
         data-testid="archive-map-canvas"
       />
 

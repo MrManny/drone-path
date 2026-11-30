@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
 import type { IpcAck, PickOutputResult, PickResult } from '../../shared/ipc.js';
@@ -14,6 +10,7 @@ import type { PrepareProgress } from 'drone-path-engine/pipeline';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import Page from '../../ui/app/page.js';
 import { SESSION, flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
+import { desktopStyles as cssText, mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../shared/desktop-i18n/generated/loaders.js', () => ({
   localeLoaders: {
@@ -48,18 +45,9 @@ vi.mock('../../ui/components/ExportPreview.js', async () => {
   return stubExportPreviewMock();
 });
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-let stylesheet: HTMLStyleElement;
-
 beforeAll(() => {
-  stylesheet = document.createElement('style');
-  stylesheet.textContent = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-  document.head.append(stylesheet);
-});
-
-afterAll(() => {
-  stylesheet.remove();
+  const stylesheet = mountDesktopStyles();
+  return () => stylesheet.remove();
 });
 
 function installBridge() {
@@ -217,7 +205,7 @@ describe('the empty workspace at launch', () => {
     expect(rowGeometry().map((row) => row.split(' @ ')[0])).toEqual([
       'menu-bar',
       'workspace-header',
-      'stage stage-split',
+      'stage',
       'transport',
       'timeline',
     ]);
@@ -319,8 +307,6 @@ describe('workspace row fitting (#234)', () => {
   // The fixed chrome rows must fit the app's 600px minimum window height
   // (app/main.mjs minHeight) with room left for the footage stage at every
   // timeline height, or rows clip and the window grows stray scrollbars.
-  const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-
   function allTokenPx(name: string): number[] {
     return [...cssText.matchAll(new RegExp(`${name}:\\s*(\\d+)px`, 'g'))].map((m) => Number(m[1]));
   }

@@ -53,32 +53,20 @@ export function installResizeObserverStub(): FakeObserver[] {
   return observers;
 }
 
-export function createFakeScene(): Scene {
+export function createFakeScene(ready = Promise.resolve()): Scene {
   return {
     setFrame: vi.fn(() => Promise.resolve()),
     relayout: vi.fn(),
     update: vi.fn(() => Promise.resolve()),
-    ready: Promise.resolve(),
+    ready,
     dispose: vi.fn(),
   };
 }
 
 /** A scene whose `ready` promise settles only when the test says so. */
 export function createDeferredScene(): { scene: Scene; resolveReady: () => void } {
-  let resolveReady = (): void => {};
-  const ready = new Promise<void>((resolve) => {
-    resolveReady = resolve;
-  });
-  return {
-    scene: {
-      setFrame: vi.fn(() => Promise.resolve()),
-      relayout: vi.fn(),
-      update: vi.fn(() => Promise.resolve()),
-      ready,
-      dispose: vi.fn(),
-    },
-    resolveReady,
-  };
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { scene: createFakeScene(promise), resolveReady: resolve };
 }
 
 export const SESSION: UiSession = {

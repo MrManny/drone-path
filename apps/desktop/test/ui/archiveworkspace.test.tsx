@@ -632,7 +632,7 @@ describe('Archive workspace and mode switch', () => {
 
     fireEvent.error(img!);
     expect(disclosure.querySelector('img')).toBeNull();
-    expect(disclosure.querySelector('.archive-clip-poster-fallback')).not.toBeNull();
+    expect(disclosure.querySelector('.archive-clip-poster svg')).not.toBeNull();
 
     await expandFirstFlight();
     const revealOnline = screen.getByRole<HTMLButtonElement>('button', {

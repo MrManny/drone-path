@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +6,7 @@ import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { MapAppearancePreview } from '../../ui/components/MapAppearancePreview.js';
 import type { FakeObserver } from './harness.js';
 import { installResizeObserverStub } from './harness.js';
+import { desktopStyles as cssText } from './stylesheet.js';
 
 const boot = vi.hoisted(() => ({
   calls: [] as { host: HTMLElement; data: SceneData; frame?: number }[],
@@ -144,9 +141,6 @@ describe('MapAppearancePreview', () => {
 });
 
 describe('MapAppearancePreview style contract (#283)', () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-
   it('puts the pill toggles where the export puts its pills', () => {
     const chips = /\.preview-chips \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(chips).toContain('top: 16px');

@@ -14,7 +14,7 @@ type Clip = ArchiveFlightClipDto;
 
 function Poster({ posterId, onError }: { posterId?: string; onError: () => void }) {
   return (
-    <span className={`archive-clip-poster${posterId ? '' : ' archive-clip-poster-fallback'}`} aria-hidden="true">
+    <span className="archive-clip-poster" aria-hidden="true">
       {posterId ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="archive-clip-poster-img" src={archivePosterUrlFor(posterId)} alt="" loading="lazy" onError={onError} />

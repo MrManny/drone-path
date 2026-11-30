@@ -290,7 +290,7 @@ export function ArchiveWorkspace({
                 ) : (
                   <div className="archive-flights">
                     {dates.map(([day, items]) => (
-                      <section key={day ?? 'undated'} className="archive-date-group">
+                      <section key={day ?? 'undated'}>
                         <h3 className="archive-date-heading">
                           {day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated')}
                         </h3>
@@ -414,7 +414,7 @@ export function ArchiveWorkspace({
                       })}
                     </ul>
                   )}
-                  {scanStatusText ? <p className="archive-scan-status hint" role="status">{scanStatusText}</p> : null}
+                  {scanStatusText ? <p className="hint" role="status">{scanStatusText}</p> : null}
                   <div className="dialog-actions archive-folder-actions">
                     {roots.length > 0 ? (
                       <button type="button" data-phase-focus disabled={offlineCount === 0 || scanning || pruning} onClick={() => setConfirmPruneOpen(true)}>

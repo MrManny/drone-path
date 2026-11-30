@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ZoomStepper } from '../../ui/components/ZoomStepper.js';
+import { desktopStyles as cssText } from './stylesheet.js';
 
 afterEach(() => {
   cleanup();
@@ -139,9 +136,6 @@ describe('ZoomStepper (#270)', () => {
 });
 
 describe('ZoomStepper style contract (#272)', () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-
   it('keeps the stepper bare: no pill container and no button borders', () => {
     const group = /\.map-zoom-stepper \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(group).not.toContain('border');
