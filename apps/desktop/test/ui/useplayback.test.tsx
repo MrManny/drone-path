@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Playback } from '../../ui/hooks/usePlayback.js';
 import { usePlayback } from '../../ui/hooks/usePlayback.js';
-import type { TelemetrySource } from '../../ui/lib/stripreadout.js';
 import { createFakeScene, flushRaf, installRafStub } from './harness.js';
 
 const VIDEO: PageVideo = { src: '/video', fps: 30, frames: 90, width: 1512, height: 2688 };
@@ -16,12 +15,9 @@ const fakeScene = createFakeScene();
 
 let api: Playback;
 
-function Harness({
-  telemetry,
-  onRender,
-}: { telemetry?: TelemetrySource; onRender?: () => void } = {}): ReactElement {
+function Harness({ onRender }: { onRender?: () => void } = {}): ReactElement {
   onRender?.();
-  api = usePlayback(VIDEO, 3, undefined, undefined, telemetry);
+  api = usePlayback(VIDEO, 3);
   return (
     <>
       <video ref={api.videoRef} />
@@ -324,31 +320,24 @@ describe('usePlayback', () => {
     expect(api.speed).toBe(3);
   });
 
-  it('tracks formatted telemetry across scrubs and skips unchanged updates (#475)', () => {
-    const telemetry: TelemetrySource = {
-      hud: { heading: false, alt: true, speed: true },
-      speed: [0, 0.04, 2.5, null],
-      alt: [0, 0.2, -4.4, 9],
-    };
+  it('notifies frame subscribers on scrub without re-rendering the hook owner (#475)', () => {
     const renders = vi.fn();
-    render(<Harness telemetry={telemetry} onRender={renders} />);
+    render(<Harness onRender={renders} />);
     stubPlayback();
-    expect(api.telemetry).toEqual({ speed: '0.0', alt: '0' });
     const countAfterMount = renders.mock.calls.length;
-    const firstSnapshot = api.telemetry;
 
-    act(() => api.scrubTo(1));
-    act(() => flushRaf());
-    expect(renders.mock.calls.length).toBe(countAfterMount);
-    expect(api.telemetry).toBe(firstSnapshot);
+    const listener = vi.fn();
+    const unsubscribe = api.subscribeFrame(listener);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(0);
 
     act(() => api.scrubTo(2));
     act(() => flushRaf());
-    expect(api.telemetry).toEqual({ speed: '2.5', alt: '-4' });
-    expect(renders.mock.calls.length).toBe(countAfterMount + 1);
+    expect(listener).toHaveBeenLastCalledWith(2);
+    expect(renders.mock.calls.length).toBe(countAfterMount);
 
-    act(() => api.scrubTo(3));
+    unsubscribe();
+    act(() => api.scrubTo(5));
     act(() => flushRaf());
-    expect(api.telemetry).toEqual({ speed: null, alt: '9' });
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

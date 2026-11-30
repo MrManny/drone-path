@@ -9,8 +9,6 @@ import { createFrameDriver } from '../lib/framedriver.js';
 import { clampFrame, formatTimeReadout, frameMidTime, framesForSeconds } from '../lib/frametime.js';
 import type { LoopState } from '../lib/loop.js';
 import { clampHandleFrame, markLoopPoint, resolveLoop } from '../lib/loop.js';
-import type { StripTelemetry, TelemetrySource } from '../lib/stripreadout.js';
-import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
 
 const NO_LOOP: LoopState = { in: null, out: null };
 
@@ -24,7 +22,7 @@ export interface Playback {
   setLoopPoint: (which: 'in' | 'out') => void;
   setLoopFrame: (which: 'in' | 'out', frame: number) => void;
   clearLoop: () => void;
-  telemetry: StripTelemetry;
+  subscribeFrame: (listener: (frame: number) => void) => () => void;
   scrubTo: (i: number) => void;
   stepBy: (deltaFrames: number) => void;
   togglePlay: () => void;
@@ -41,7 +39,6 @@ export function usePlayback(
   durationSec: number,
   loopControl?: [LoopState, Dispatch<SetStateAction<LoopState>>],
   initialSeekSec?: number,
-  telemetrySource?: TelemetrySource,
 ): Playback {
   const initialFrame =
     initialSeekSec !== undefined && Number.isFinite(initialSeekSec) && initialSeekSec > 0
@@ -53,7 +50,7 @@ export function usePlayback(
   const playheadRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
-  const telemetrySourceRef = useRef<TelemetrySource | undefined>(telemetrySource);
+  const frameListenersRef = useRef(new Set<(frame: number) => void>());
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [ready, setReady] = useState(false);
@@ -61,9 +58,6 @@ export function usePlayback(
   const [speed, setSpeed] = useState<1 | 2 | 3 | 4>(1);
   const [internalLoop, setInternalLoop] = useState<LoopState>(NO_LOOP);
   const [loop, setLoop] = loopControl ?? [internalLoop, setInternalLoop];
-  const [telemetry, setTelemetry] = useState<StripTelemetry>(() =>
-    stripTelemetryAt(telemetrySource, initialFrame),
-  );
 
   const handleScene = useCallback((scene: Scene) => {
     sceneRef.current = scene;
@@ -74,6 +68,14 @@ export function usePlayback(
   const handleReplayFrame = useCallback((sink: ((frame: number) => void) | null) => {
     replayFrameRef.current = sink;
     sink?.(latestIndexRef.current);
+  }, []);
+
+  const subscribeFrame = useCallback((listener: (frame: number) => void): (() => void) => {
+    frameListenersRef.current.add(listener);
+    listener(latestIndexRef.current);
+    return () => {
+      frameListenersRef.current.delete(listener);
+    };
   }, []);
 
   useEffect(() => {
@@ -88,8 +90,7 @@ export function usePlayback(
       },
       onIndex: (i) => {
         latestIndexRef.current = i;
-        const nextTelemetry = stripTelemetryAt(telemetrySourceRef.current, i);
-        setTelemetry((prev) => (sameStripTelemetry(prev, nextTelemetry) ? prev : nextTelemetry));
+        for (const listener of frameListenersRef.current) listener(i);
         const readout = formatTimeReadout(i, video.fps, durationSec);
         if (scrubRef.current) {
           scrubRef.current.value = String(i);
@@ -111,12 +112,6 @@ export function usePlayback(
       driverRef.current = null;
     };
   }, [video, durationSec, initialFrame]);
-
-  useEffect(() => {
-    telemetrySourceRef.current = telemetrySource;
-    const next = stripTelemetryAt(telemetrySource, latestIndexRef.current);
-    setTelemetry((prev) => (sameStripTelemetry(prev, next) ? prev : next));
-  }, [telemetrySource]);
 
   useEffect(() => {
     driverRef.current?.setLoop(loop);
@@ -189,7 +184,7 @@ export function usePlayback(
     setLoopPoint,
     setLoopFrame,
     clearLoop,
-    telemetry,
+    subscribeFrame,
     scrubTo,
     stepBy,
     togglePlay,

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { RefObject } from 'react';
 
 import { bootScene } from 'drone-path-engine/renderer/boot';
 import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
@@ -10,23 +9,19 @@ export interface SceneIslandOptions {
   data: SceneData;
   frame?: number;
   onScene?: (scene: Scene) => void;
-  /** External chip container (a map-card strip) outside the map image. */
-  hudHostRef?: RefObject<HTMLElement | null>;
 }
 
-export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIslandOptions) {
+export function useSceneIsland({ data, frame, onScene }: SceneIslandOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const dataRef = useRef(data);
   const frameRef = useRef(frame);
   const onSceneRef = useRef(onScene);
-  const hudHostRefRef = useRef(hudHostRef);
 
   useEffect(() => {
     dataRef.current = data;
     frameRef.current = frame;
     onSceneRef.current = onScene;
-    hudHostRefRef.current = hudHostRef;
   });
 
   useEffect(() => {
@@ -42,9 +37,7 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIsland
         default: LeafletApi;
       };
       if (cancelled) return;
-      const created = bootScene(host, dataRef.current, L, {
-        hudHost: hudHostRefRef.current?.current ?? undefined,
-      });
+      const created = bootScene(host, dataRef.current, L);
       sceneRef.current = created;
       onSceneRef.current?.(created);
       if (frameRef.current !== undefined) created.setFrame(frameRef.current);

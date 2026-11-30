@@ -314,6 +314,7 @@ describe('createScene', () => {
     flushRaf();
     flushRaf();
     await on;
+    expect(host.querySelector('#hud')?.nextElementSibling?.id).toBe('attr');
     expect(host.querySelector('#chip-heading')).toBeTruthy();
     expect(host.querySelector('#chip-alt')).toBeTruthy();
   });

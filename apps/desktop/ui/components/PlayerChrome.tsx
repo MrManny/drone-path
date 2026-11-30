@@ -80,7 +80,7 @@ export function PlayerChrome({
     setLoopPoint,
     setLoopFrame,
     clearLoop,
-    telemetry,
+    subscribeFrame,
     scrubTo,
     stepBy,
     togglePlay,
@@ -90,7 +90,7 @@ export function PlayerChrome({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, loopControl, initialSeekSec, sceneData);
+  } = usePlayback(video, durationSec, loopControl, initialSeekSec);
   const { dispatchDialog } = dialogs;
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -189,7 +189,7 @@ export function PlayerChrome({
           replayAltitude={session.replayAltitude}
           onPlayState={setPlaying}
           notice={openNotice}
-          telemetry={telemetry}
+          subscribeFrame={subscribeFrame}
           onOpenMapAppearance={openMapAppearance}
           zoomControls={{ zoom, style, onStep: stepZoom, notice: zoomNoticeText }}
           railWidth={railWidth}

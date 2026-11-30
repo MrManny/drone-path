@@ -410,7 +410,7 @@ describe('MapCard style contract (#236, #475)', () => {
   it('keeps replay overlay controls translucent at rest and solid opaque on hover or focus (#477, #478)', () => {
     expect(cssText).not.toContain('.replay-altitude-reference');
     expect(cssText).not.toContain('.replay-camera-adjustments');
-    expect(cssText).toMatch(/\.replay-toolbar \{[^}]*opacity: 0\.78/);
+    expect(cssText).toMatch(/\.replay-toolbar \{[^}]*opacity: 0\.88/);
     expect(cssText).toMatch(
       /\.map-card-map:hover \.replay-toolbar,\s*\.replay-toolbar:focus-within \{[^}]*opacity: 1/,
     );

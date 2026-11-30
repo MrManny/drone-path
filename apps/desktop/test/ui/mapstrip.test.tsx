@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MapStrip } from '../../ui/components/MapStrip.js';
 import type { ZoomControls } from '../../ui/lib/mapzoom.js';
-import type { StripTelemetry } from '../../ui/lib/stripreadout.js';
+import type { StripTelemetry, TelemetrySource } from '../../ui/lib/stripreadout.js';
 
 afterEach(() => {
   cleanup();
@@ -148,5 +148,30 @@ describe('MapStrip (#475)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
     expect(onStep).toHaveBeenNthCalledWith(1, 1);
     expect(onStep).toHaveBeenNthCalledWith(2, -1);
+  });
+
+  it('subscribes to frame changes locally without re-rendering when formatted text matches', () => {
+    const source: TelemetrySource = {
+      hud: { heading: false, alt: true, speed: true },
+      speed: [0, 0.04, 2.5],
+      alt: [0, 0.2, -4.4],
+    };
+    let notify: (frame: number) => void = () => {};
+    const subscribeFrame = (listener: (frame: number) => void) => {
+      notify = listener;
+      listener(0);
+      return () => {};
+    };
+    const { container } = render(
+      <MapStrip layout="split" telemetrySource={source} subscribeFrame={subscribeFrame} visibleZoom={14} />,
+    );
+    const row = () => container.querySelector('.map-strip-telemetry') as HTMLElement;
+    expect(row().textContent).toBe('Speed: 0.0 m/s · Altitude: 0 m');
+
+    act(() => notify(1));
+    expect(row().textContent).toBe('Speed: 0.0 m/s · Altitude: 0 m');
+
+    act(() => notify(2));
+    expect(row().textContent).toBe('Speed: 2.5 m/s · Altitude: -4 m');
   });
 });

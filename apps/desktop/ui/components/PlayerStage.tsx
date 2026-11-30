@@ -18,7 +18,6 @@ import {
   resolveSplitWidth,
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
-import type { StripTelemetry } from '../lib/stripreadout.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 
@@ -33,7 +32,7 @@ interface PlayerStageProps {
   replayAltitude?: number[];
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
-  telemetry?: StripTelemetry;
+  subscribeFrame?: (listener: (frame: number) => void) => () => void;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   railWidth?: number | null;
@@ -51,7 +50,7 @@ export function PlayerStage({
   replayAltitude,
   onPlayState,
   notice,
-  telemetry,
+  subscribeFrame,
   onOpenMapAppearance,
   zoomControls,
   railWidth,
@@ -197,7 +196,7 @@ export function PlayerStage({
         onReplayCamera={onReplayCamera}
         replayAltitude={replayAltitude}
         layout={layout}
-        telemetry={telemetry}
+        subscribeFrame={subscribeFrame}
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={zoomControls}
       />

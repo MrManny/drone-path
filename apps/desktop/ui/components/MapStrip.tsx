@@ -1,18 +1,21 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
 
 import { useTranslation } from '../lib/i18n.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
-import { EMPTY_TELEMETRY } from '../lib/stripreadout.js';
-import type { StripTelemetry } from '../lib/stripreadout.js';
+import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
+import type { StripTelemetry, TelemetrySource } from '../lib/stripreadout.js';
 import { ZoomReadout } from './ZoomReadout.js';
 import { ZoomStepper } from './ZoomStepper.js';
 
 export interface MapStripProps {
   layout: StageLayout;
   telemetry?: StripTelemetry;
+  telemetrySource?: Partial<TelemetrySource>;
+  subscribeFrame?: (listener: (frame: number) => void) => () => void;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   /** The level the map currently shows, as planned for the preview. */
@@ -23,14 +26,41 @@ export interface MapStripProps {
     enabled and available) with a Map appearance cog, plus 2D zoom controls. */
 export function MapStrip({
   layout,
-  telemetry = EMPTY_TELEMETRY,
+  telemetry,
+  telemetrySource,
+  subscribeFrame,
   onOpenMapAppearance,
   zoomControls,
   visibleZoom,
 }: MapStripProps) {
   const t = useTranslation();
-  const hasSpeed = telemetry.speed !== null;
-  const hasAlt = telemetry.alt !== null;
+  const [liveState, setLiveState] = useState<{
+    source: Partial<TelemetrySource> | undefined;
+    value: StripTelemetry;
+  }>(() => ({
+    source: telemetrySource,
+    value: stripTelemetryAt(telemetrySource, 0),
+  }));
+
+  useEffect(() => {
+    if (telemetry || !telemetrySource || !subscribeFrame) return;
+    return subscribeFrame((frame) => {
+      const next = stripTelemetryAt(telemetrySource, frame);
+      setLiveState((prev) =>
+        prev.source === telemetrySource && sameStripTelemetry(prev.value, next)
+          ? prev
+          : { source: telemetrySource, value: next },
+      );
+    });
+  }, [telemetry, telemetrySource, subscribeFrame]);
+
+  const activeTelemetry =
+    telemetry ??
+    (liveState.source === telemetrySource
+      ? liveState.value
+      : stripTelemetryAt(telemetrySource, 0));
+  const hasSpeed = activeTelemetry.speed !== null;
+  const hasAlt = activeTelemetry.alt !== null;
   const hasTelemetry = hasSpeed || hasAlt;
 
   if (!hasTelemetry && !zoomControls) return null;
@@ -41,7 +71,7 @@ export function MapStrip({
         <div className="map-strip-telemetry">
           {hasSpeed ? (
             <span className="map-strip-reading">
-              {t('mapStrip.speedValue', { value: telemetry.speed! })}
+              {t('mapStrip.speedValue', { value: activeTelemetry.speed! })}
             </span>
           ) : null}
           {hasSpeed && hasAlt ? (
@@ -49,7 +79,7 @@ export function MapStrip({
           ) : null}
           {hasAlt ? (
             <span className="map-strip-reading">
-              {t('mapStrip.altitudeValue', { value: telemetry.alt! })}
+              {t('mapStrip.altitudeValue', { value: activeTelemetry.alt! })}
             </span>
           ) : null}
           <button

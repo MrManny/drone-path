@@ -178,4 +178,29 @@ describe('selection-state style contract (#285)', () => {
     expect(contrastRatio(dot, surface3)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(focus, page)).toBeGreaterThanOrEqual(3);
   });
+
+  it('keeps the translucent 3D overlay >= 4.5:1 text contrast over any map backdrop (#477)', () => {
+    const block = /\.replay-toolbar \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
+    const opacity = Number(/opacity:\s*([\d.]+)/.exec(block)?.[1] ?? '0');
+    expect(opacity).toBeGreaterThanOrEqual(0.85);
+    expect(cssText).toMatch(/\.map-card-map:hover \.replay-toolbar,\s*\.replay-toolbar:focus-within \{[^}]*opacity: 1/);
+
+    const surface1 = parseColor(tokenValue('--surface-1')).slice(0, 3) as [number, number, number];
+    const text = parseColor(tokenValue('--text')).slice(0, 3) as [number, number, number];
+    const accent = parseColor(tokenValue('--accent')).slice(0, 3) as [number, number, number];
+    const accentInk = parseColor(tokenValue('--accent-ink')).slice(0, 3) as [number, number, number];
+    for (const backdrop of [
+      [0, 0, 0],
+      [128, 128, 128],
+      [255, 255, 255],
+    ] as [number, number, number][]) {
+      const effectiveSurface = composite([...surface1, opacity], backdrop);
+      const effectiveText = composite([...text, opacity], backdrop);
+      expect(contrastRatio(effectiveText, effectiveSurface)).toBeGreaterThanOrEqual(4.5);
+
+      const effectiveAccent = composite([...accent, opacity], backdrop);
+      const effectiveInk = composite([...accentInk, opacity], backdrop);
+      expect(contrastRatio(effectiveInk, effectiveAccent)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

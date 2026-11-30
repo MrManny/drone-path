@@ -2954,7 +2954,7 @@ input[type='radio']:disabled {
   gap: 8px;
   pointer-events: none;
   font-size: 12px;
-  opacity: 0.78;
+  opacity: 0.88;
   transition: opacity var(--motion) var(--ease);
 }
 
@@ -2968,15 +2968,6 @@ input[type='radio']:disabled {
 button.replay-buildings {
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
-  background: var(--surface-1);
-}
-
-.map-card-map:hover .replay-toolbar span,
-.map-card-map:hover .replay-dimensions,
-.map-card-map:hover button.replay-buildings,
-.replay-toolbar:focus-within span,
-.replay-toolbar:focus-within .replay-dimensions,
-.replay-toolbar:focus-within button.replay-buildings {
   background: var(--surface-1);
 }
 
