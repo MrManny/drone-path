@@ -3,6 +3,8 @@
 import { useRef } from 'react';
 import { useTranslation } from '../lib/i18n.js';
 
+const MAX_STARTING_HEIGHT_M = 10_000;
+
 interface ReplayAltitudeReferenceProps {
   height: number | null;
   onChange: (height: number | null) => void;
@@ -28,7 +30,7 @@ export function ReplayAltitudeReference({ height, onChange }: ReplayAltitudeRefe
         event.preventDefault();
         const input = event.currentTarget.elements.namedItem('startingHeight') as HTMLInputElement;
         const value = input.valueAsNumber;
-        if (Number.isFinite(value) && value >= 0) choose(value);
+        if (value >= 0 && value <= MAX_STARTING_HEIGHT_M) choose(value);
       }}>
         <label>
           {t('replay.startingHeightInput')}
@@ -37,6 +39,7 @@ export function ReplayAltitudeReference({ height, onChange }: ReplayAltitudeRefe
             name="startingHeight"
             type="number"
             min="0"
+            max={MAX_STARTING_HEIGHT_M}
             step="any"
             defaultValue={height ?? ''}
             required

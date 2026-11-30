@@ -145,7 +145,12 @@ describe('MapCard replay', () => {
     expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
 
     fireEvent.click(screen.getByText('Starting height set · 17.5 m'));
-    const revisedInput = screen.getByLabelText(entry);
+    const revisedInput = screen.getByRole<HTMLInputElement>('spinbutton', { name: entry });
+    fireEvent.change(revisedInput, { target: { value: '1e40' } });
+    expect(revisedInput.validity.rangeOverflow).toBe(true);
+    fireEvent.submit(revisedInput.closest('form')!);
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
     fireEvent.change(revisedInput, { target: { value: '0' } });
     fireEvent.submit(revisedInput.closest('form')!);
     expect(screen.getByText('Starting height set · 0 m')).toBeTruthy();
