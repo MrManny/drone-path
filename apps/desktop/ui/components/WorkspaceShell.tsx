@@ -124,7 +124,7 @@ export function WorkspaceShell({
         {showFooterControls ? (
           <>
             {transport ? <TransportBar dispatch={dispatch} {...transport} /> : <TransportBar disabled />}
-            {timeline ? <TimelinePanel dispatch={dispatch} {...timeline} /> : <TimelinePanel disabled />}
+            {timeline ? <TimelinePanel {...timeline} /> : <TimelinePanel disabled />}
           </>
         ) : null}
       </main>

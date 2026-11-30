@@ -18,7 +18,6 @@ import type { ExportEvent, ExportState } from '../../ui/lib/exportstate.js';
 const REQUEST: ExportRequest = {
   outPath: '/exports/a.mp4',
   config: { ...DEFAULT_CONFIG, width: 1280, height: 720 },
-  range: null,
 };
 
 const OK_SUMMARY = {
@@ -37,24 +36,17 @@ function running(): ExportState {
 describe('export form', () => {
   it('starts with the settings dimensions', () => {
     const state = initialExportState(1280, 720);
-    expect(state.form).toEqual({ width: 1280, height: 720, range: null });
+    expect(state.form).toEqual({ width: 1280, height: 720 });
     expect(state.phase).toBe('form');
   });
 
-  it('starts on the seeded segment when one is given', () => {
-    const state = initialExportState(768, 768, { start: 4, end: 9 });
-    expect(state.form.range).toEqual({ start: 4, end: 9 });
-  });
-
-  it('records the chosen dimensions and range', () => {
+  it('records the chosen dimensions', () => {
     let state = initialExportState(768, 768);
     state = exportReducer(state, { type: 'setWidth', width: 1024 });
     state = exportReducer(state, { type: 'setHeight', height: 576 });
-    state = exportReducer(state, { type: 'setRange', range: { start: 3, end: 9 } });
     expect(state.form).toEqual({
       width: 1024,
       height: 576,
-      range: { start: 3, end: 9 },
     });
   });
 
@@ -99,7 +91,7 @@ describe('effective dimension commits (#94)', () => {
 
   it('starts with the effective sizes of odd settings dimensions', () => {
     const state = initialExportState(769, 501);
-    expect(state.form).toEqual({ width: 768, height: 500, range: null });
+    expect(state.form).toEqual({ width: 768, height: 500 });
   });
 });
 
@@ -267,25 +259,12 @@ describe('captureFraction', () => {
 });
 
 describe('previewFrame', () => {
-  it.for<{
-    name: string;
-    range: { start: number; end: number } | null;
-    frames: number;
-    mid: number;
-  }>([
-    { name: 'the chosen segment', range: { start: 300, end: 360 }, frames: 621, mid: 330 },
-    { name: 'the full recording', range: null, frames: 621, mid: 310 },
-    { name: 'a single-frame segment', range: { start: 7, end: 7 }, frames: 10, mid: 7 },
-  ])('stands on the middle of $name', ({ range, frames, mid }) => {
-    expect(previewFrame(range, frames)).toBe(mid);
-  });
-
-  it('clamps a segment past the recording to its last frame', () => {
-    expect(previewFrame({ start: 900, end: 1000 }, 621)).toBe(620);
+  it('stands on the middle of the full recording', () => {
+    expect(previewFrame(621)).toBe(310);
   });
 
   it('stays inside an empty recording', () => {
-    expect(previewFrame(null, 0)).toBe(0);
+    expect(previewFrame(0)).toBe(0);
   });
 });
 
@@ -383,7 +362,6 @@ describe('outcome notices', () => {
   it.for<{ name: string; event: ExportEvent }>([
     { name: 'a width edit', event: { type: 'setWidth', width: 1024 } },
     { name: 'a height edit', event: { type: 'setHeight', height: 576 } },
-    { name: 'a range edit', event: { type: 'setRange', range: { start: 3, end: 9 } } },
     { name: 'a dismissed message', event: { type: 'clearError' } },
     { name: 'a new failure', event: { type: 'failed', error: { code: 'UNKNOWN', detail: 'boom' } } },
   ])('clears the notice on $name', ({ event }) => {

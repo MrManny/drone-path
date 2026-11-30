@@ -1,16 +1,13 @@
 // The imperative shell for track exports: routes one export input to the
 // format its file extension selects and writes the bytes. The .json format is
-// the existing telemetry document, byte-for-byte unchanged (it is segmented
-// and written by the very functions the --telemetry-json export has used);
-// the track formats select their records by source time against the range.
+// the telemetry document, byte-for-byte unchanged; the track formats export
+// every decoded record of the recording.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { FrameRange } from './frame-range.js';
 import {
   buildTelemetryDocument,
-  segmentTelemetryInput,
   serializeTelemetryDocument,
   writeTelemetryDocument,
 } from './telemetry-json.js';
@@ -20,7 +17,7 @@ import { serializeGpx } from './track-gpx.js';
 import { serializeKml } from './track-kml.js';
 import { kmzBytes } from './track-kmz.js';
 import { trackFormatOf } from './track-format.js';
-import { buildTrack, selectTrackRecords } from './track.js';
+import { buildTrack } from './track.js';
 import type { TrackStream } from './track.js';
 
 export interface TrackExportInput {
@@ -33,9 +30,8 @@ export interface TrackExportInput {
 function serializeTrack(
   format: Exclude<ReturnType<typeof trackFormatOf>, 'json'>,
   input: TrackExportInput,
-  range: FrameRange | null,
 ): string | Buffer {
-  const track = buildTrack(selectTrackRecords(input.track, range));
+  const track = buildTrack(input.track.records);
   switch (format) {
     case 'gpx':
       return serializeGpx(track);
@@ -51,28 +47,24 @@ function serializeTrack(
 export function trackFileBytes(
   file: string,
   input: TrackExportInput,
-  range: FrameRange | null,
 ): string | Buffer {
   const format = trackFormatOf(file);
   if (format === 'json') {
-    return serializeTelemetryDocument(
-      buildTelemetryDocument(segmentTelemetryInput(input.document, range)),
-    );
+    return serializeTelemetryDocument(buildTelemetryDocument(input.document));
   }
-  return serializeTrack(format, input, range);
+  return serializeTrack(format, input);
 }
 
 export function writeTrackFile(
   file: string,
   input: TrackExportInput,
-  range: FrameRange | null,
 ): void {
   const format = trackFormatOf(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (format === 'json') {
     // Delegated so the telemetry document bytes can never drift.
-    writeTelemetryDocument(file, segmentTelemetryInput(input.document, range));
+    writeTelemetryDocument(file, input.document);
     return;
   }
-  fs.writeFileSync(file, serializeTrack(format, input, range));
+  fs.writeFileSync(file, serializeTrack(format, input));
 }

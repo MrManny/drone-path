@@ -2,7 +2,6 @@ import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import type { ExportRequest } from 'drone-path-engine/config';
 import { normalizeDimensions } from 'drone-path-engine/config';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { StructuredError } from '../../shared/errors.js';
 import { structuredError } from '../../shared/errors.js';
 import type { ExportOutcome } from '../../shared/ipc.js';
@@ -55,16 +54,14 @@ export function exportStatusText(state: ExportState, t: Translate = tEnglish): s
   }
 }
 
-export function previewFrame(range: FrameRange | null, frames: number): number {
-  const start = range ? range.start : 0;
-  const end = range ? range.end : Math.max(0, frames - 1);
-  return Math.max(0, Math.min(Math.max(0, frames - 1), Math.round((start + end) / 2)));
+export function previewFrame(frames: number): number {
+  const maxFrame = Math.max(0, frames - 1);
+  return Math.max(0, Math.min(maxFrame, Math.round(maxFrame / 2)));
 }
 
 export interface ExportForm {
   width: number;
   height: number;
-  range: FrameRange | null;
 }
 
 export interface ExportState {
@@ -83,7 +80,6 @@ export interface ExportState {
 export type ExportEvent =
   | { type: 'setWidth'; width: number }
   | { type: 'setHeight'; height: number }
-  | { type: 'setRange'; range: FrameRange | null }
   | { type: 'failed'; error: StructuredError }
   | { type: 'start'; request: ExportRequest }
   | { type: 'startFailed'; error: StructuredError }
@@ -96,11 +92,10 @@ export type ExportEvent =
 export function initialExportState(
   width: number,
   height: number,
-  range: FrameRange | null = null,
 ): ExportState {
   return {
     phase: 'form',
-    form: { ...normalizeDimensions(width, height), range },
+    form: normalizeDimensions(width, height),
     request: null,
     capture: null,
     result: null,
@@ -129,10 +124,6 @@ export function exportReducer(state: ExportState, event: ExportEvent): ExportSta
             error: null,
             notice: null,
           }
-        : state;
-    case 'setRange':
-      return state.phase === 'form'
-        ? { ...state, form: { ...state.form, range: event.range }, error: null, notice: null }
         : state;
     case 'failed':
       return { ...state, error: event.error, notice: null };

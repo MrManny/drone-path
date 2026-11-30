@@ -1,4 +1,3 @@
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } from 'drone-path-engine/config';
@@ -89,7 +88,6 @@ export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData }
 
 export interface TrackSaveRequest {
   outPath: string;
-  range: FrameRange | null;
 }
 
 export type IpcFailure = { ok: false; canceled?: false } & StructuredError;

@@ -26,8 +26,8 @@ function summaryFor(out: string): RecordingSummary {
   return { video: SOURCE, out, status: 'ok', elapsedSec: 1, frames: 3, fps: '30' };
 }
 
-function requestFor(outPath: string, range: ExportRequest['range'] = null): ExportRequest {
-  return { outPath, config: { ...DEFAULT_CONFIG, tileCache: tmpDir() }, range };
+function requestFor(outPath: string): ExportRequest {
+  return { outPath, config: { ...DEFAULT_CONFIG, tileCache: tmpDir() } };
 }
 
 const writesOutput: PipelineDeps['renderVideo'] = async ({ outPath }) => {
@@ -66,20 +66,6 @@ describe('export runner: successful export', () => {
     if (outcome.status === 'ok') expect(outcome.summary.out).toBe(out);
     expect(fs.readFileSync(out, 'utf8')).toBe('rendered');
     expect(fs.existsSync(seen.working as string)).toBe(false);
-  });
-
-  it('forwards the frozen range to the pipeline', async () => {
-    const out = path.join(tmpDir(), 'seg.mp4');
-    let received: ExportRequest | null = null;
-    const { runner, settled } = harness(async (_v, request, _log, working) => {
-      received = request;
-      fs.writeFileSync(working, 'x');
-      return summaryFor(working);
-    });
-    runner.start(SOURCE, requestFor(out, { start: 4, end: 9 }));
-    await settled();
-    expect(received).not.toBeNull();
-    expect((received as unknown as ExportRequest).range).toEqual({ start: 4, end: 9 });
   });
 
   it('replaces a pre-existing destination only after the render succeeded', async () => {
@@ -409,7 +395,6 @@ describe('export runner: the default run honors injected deps', () => {
       runner.start(SOURCE, {
         outPath: out,
         config: { ...DEFAULT_CONFIG, tileCache: cacheDir },
-        range: null,
       });
     });
 
@@ -436,7 +421,6 @@ describe('export runner: the default run honors injected deps', () => {
       runner.start(SOURCE, {
         outPath: out,
         config: { ...DEFAULT_CONFIG, tileCache: tmpDir() },
-        range: null,
       });
     });
 
@@ -474,7 +458,6 @@ describe('export runner: the default run honors injected deps', () => {
       runner.start(SOURCE, {
         outPath: path.join(dir, 'flight_map.mp4'),
         config: { ...DEFAULT_CONFIG, tileCache: cacheDir },
-        range: null,
       });
     });
     const onDemand = Promise.all([

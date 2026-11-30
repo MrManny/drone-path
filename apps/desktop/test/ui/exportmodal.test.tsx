@@ -10,8 +10,6 @@ import type { EncodeSettings, ExportRequest, RenderConfig } from 'drone-path-eng
 import type { CaptureProgress } from 'drone-path-engine/render';
 import type { ExportOutputPayload } from '../../ui/lib/backend.js';
 import { initialExportState } from '../../ui/lib/exportstate.js';
-import type { LoopState } from '../../ui/lib/loop.js';
-import { frameRangeOf, resolveLoop } from '../../ui/lib/loop.js';
 import { useExport } from '../../ui/hooks/useExport.js';
 import { ExportModal } from '../../ui/components/ExportModal.js';
 
@@ -116,13 +114,11 @@ function installBridge(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 function Harness({
-  loop,
   onEncoderChange,
   settings = SETTINGS,
   initialSizes,
   onCloseCalled,
 }: {
-  loop: LoopState;
   onEncoderChange?: (patch: Partial<EncodeSettings>) => void;
   settings?: RenderConfig;
   initialSizes?: { width: number; height: number } | null;
@@ -133,10 +129,6 @@ function Harness({
     initialExportState(
       initialSizes?.width ?? settings.width,
       initialSizes?.height ?? settings.height,
-      (() => {
-        const points = resolveLoop(loop, SESSION.video.frames - 1);
-        return points ? frameRangeOf(points) : null;
-      })(),
     ),
   );
   if (!open || !exportFlow.state) return null;
@@ -145,11 +137,10 @@ function Harness({
     <ExportModal
       session={SESSION}
       settings={settings}
-      loop={loop}
       state={exportFlow.state}
       dismissible={dismissible}
       onDispatch={exportFlow.dispatch}
-      onStart={(segment) => exportFlow.start(settings, segment)}
+      onStart={() => exportFlow.start(settings)}
       onCancel={exportFlow.cancel}
       onRunDone={exportFlow.runDone}
       onEncoderChange={onEncoderChange ?? (() => {})}
@@ -164,14 +155,12 @@ function Harness({
 }
 
 function renderModal(
-  loop: LoopState,
   onEncoderChange?: (patch: Partial<EncodeSettings>) => void,
   settings?: RenderConfig,
   onCloseCalled?: () => void,
 ) {
   return render(
     <Harness
-      loop={loop}
       onEncoderChange={onEncoderChange}
       settings={settings}
       onCloseCalled={onCloseCalled}
@@ -180,7 +169,7 @@ function renderModal(
 }
 
 async function reachPhase(phase: Scenario, emitDone: (outcome: ExportOutcome) => void) {
-  renderModal({ in: null, out: null });
+  renderModal();
   if (phase === 'form') return;
   fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
   await screen.findByRole('button', { name: 'Cancel export' });
@@ -207,57 +196,29 @@ function headerClose(): HTMLButtonElement {
 }
 
 describe('ExportModal form memory', () => {
-  it('opens on the engaged segment', () => {
-    render(<Harness loop={{ in: 300, out: 360 }} />);
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Full recording/ }).checked).toBe(false);
-  });
-
-  it('opens on the half-open segment for a lone in point (#245)', () => {
-    render(<Harness loop={{ in: 100, out: null }} />);
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
-    expect(screen.getByText(/In–Out segment \(0:03–0:10 · 200 frames\)/)).toBeTruthy();
-  });
-
-  it('opens on the half-open segment for a lone out point (#245)', () => {
-    render(<Harness loop={{ in: null, out: 150 }} />);
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
-    expect(screen.getByText(/In–Out segment \(0:00–0:05 · 151 frames\)/)).toBeTruthy();
-  });
-
-  it('offers no segment choice without a loop', () => {
-    render(<Harness loop={{ in: null, out: null }} />);
+  it('offers no Export range fieldset', () => {
+    render(<Harness />);
     expect(screen.queryByRole('group', { name: 'Export range' })).toBeNull();
   });
 
   it('seeds the sizes from the session', () => {
-    render(<Harness loop={{ in: null, out: null }} initialSizes={{ width: 1024, height: 576 }} />);
+    render(<Harness initialSizes={{ width: 1024, height: 576 }} />);
     expect(screen.getByLabelText<HTMLInputElement>('Width').value).toBe('1024');
     expect(screen.getByLabelText<HTMLInputElement>('Height').value).toBe('576');
   });
 
   it('commits every size edit in its effective form', () => {
-    render(<Harness loop={{ in: null, out: null }} />);
+    render(<Harness />);
     const width = screen.getByLabelText<HTMLInputElement>('Width');
     fireEvent.change(width, { target: { value: '769' } });
     fireEvent.blur(width);
     expect(width.value).toBe('768');
-  });
-
-  it('exports the frames marked at confirm when the loop moved under the dialog', async () => {
-    const { bridge } = installBridge();
-    const view = render(<Harness loop={{ in: 300, out: 360 }} />);
-    view.rerender(<Harness loop={{ in: 60, out: 120 }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
-    await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(1));
-    expect(bridge.startExport.mock.calls[0][0].range).toEqual({ start: 60, end: 120 });
   });
 });
 
 describe('ExportModal encoder choices', () => {
   it('starts the form from the persisted encoder settings', () => {
     renderModal(
-      { in: null, out: null },
       undefined,
       { ...SETTINGS, codec: 'h265', quality: 'low', preset: 'veryfast' },
     );
@@ -268,7 +229,7 @@ describe('ExportModal encoder choices', () => {
 
   it('reports encoder edits for the page to persist', () => {
     const onEncoderChange = vi.fn();
-    renderModal({ in: null, out: null }, onEncoderChange);
+    renderModal(onEncoderChange);
     fireEvent.change(screen.getByLabelText('Codec'), { target: { value: 'h265' } });
     expect(onEncoderChange).toHaveBeenCalledWith({ codec: 'h265' });
   });
@@ -281,7 +242,7 @@ describe('ExportModal encoder choices', () => {
         detail: 'an export is already running',
       })),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('alert');
     fireEvent.change(screen.getByLabelText('Quality'), { target: { value: 'low' } });
@@ -291,7 +252,6 @@ describe('ExportModal encoder choices', () => {
   it('carries the encoder settings into the export request', async () => {
     const { bridge } = installBridge();
     renderModal(
-      { in: null, out: null },
       undefined,
       { ...SETTINGS, codec: 'h265', quality: 'low', preset: 'veryfast' },
     );
@@ -305,28 +265,12 @@ describe('ExportModal encoder choices', () => {
   });
 });
 
-describe('ExportModal what-to-export choice', () => {
-  it('does not offer a segment choice when no loop is engaged', () => {
-    installBridge();
-    renderModal({ in: null, out: null });
-    expect(screen.queryByRole('group', { name: 'Export range' })).toBeNull();
-    expect(screen.queryByText(/set loop points first/)).toBeNull();
-  });
-
-  it('offers the segment choice once a loop is engaged', () => {
-    installBridge();
-    renderModal({ in: 10, out: 29 });
-    expect(screen.getByRole('radio', { name: /In–Out segment/ })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /Full recording/ })).toBeTruthy();
-  });
-});
-
 describe('ExportModal save-first flow', () => {
   it('opens the save dialog on Start export and starts nothing when it is cancelled', async () => {
     const { bridge } = installBridge({
       pickExportOutput: vi.fn(async () => ({ ok: false, canceled: true })),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await waitFor(() => expect(bridge.pickExportOutput).toHaveBeenCalledTimes(1));
     expect(bridge.startExport).not.toHaveBeenCalled();
@@ -334,31 +278,13 @@ describe('ExportModal save-first flow', () => {
 
   it('starts the export with the chosen path once the dialog returns one', async () => {
     const { bridge } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(1));
     expect(bridge.startExport.mock.calls[0][0]).toMatchObject({
       outPath: '/exports/a.mp4',
-      range: null,
     });
-  });
-
-  it('exports the full recording when a stale segment is no longer engaged', async () => {
-    const { bridge } = installBridge();
-    const { rerender } = renderModal({ in: 10, out: 29 });
-    fireEvent.click(screen.getByRole('radio', { name: /In–Out segment/ }));
-    rerender(<Harness loop={{ in: null, out: null }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
-    await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(1));
-    expect(bridge.startExport.mock.calls[0][0].range).toBeNull();
-  });
-
-  it('exports the resolved half-open range for a lone point (#245)', async () => {
-    const { bridge } = installBridge();
-    renderModal({ in: 100, out: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
-    await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(1));
-    expect(bridge.startExport.mock.calls[0][0].range).toEqual({ start: 100, end: 299 });
+    expect(bridge.startExport.mock.calls[0][0]).not.toHaveProperty('range');
   });
 });
 
@@ -437,7 +363,7 @@ describe('ExportModal while an export runs', () => {
 
 describe('ExportModal dismissal', () => {
   it('closes the form through Cancel', () => {
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
   });
@@ -452,7 +378,7 @@ describe('ExportModal dismissal', () => {
 
   it('closes on a backdrop click once the job has settled', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
     expect(headerClose().disabled).toBe(true);
@@ -467,7 +393,7 @@ describe('ExportModal dismissal', () => {
 describe('ExportModal busy locking', () => {
   it('derives dismissible directly from the running phase without effect lag', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     expect(headerClose().disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
@@ -487,7 +413,7 @@ describe('ExportModal outcomes', () => {
 
   it('shows the media duration, never the encode wall time (#284)', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
     emitDone({ status: 'ok', summary: { ...SUMMARY, frames: 361, elapsedSec: 9 } });
@@ -497,7 +423,7 @@ describe('ExportModal outcomes', () => {
 
   it('drops the rate and duration clauses when the summary carries no frame rate', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
     emitDone({ status: 'ok', summary: { ...SUMMARY, fps: undefined } });
@@ -559,7 +485,7 @@ describe('ExportModal dimension fields commit the effective size (#94)', () => {
     { label: 'Height', typed: '765', committed: '764' },
   ])('$label: typing $typed and blurring shows $committed', ({ label, typed, committed }) => {
     installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const input = screen.getByLabelText<HTMLInputElement>(label, { exact: true });
     fireEvent.change(input, { target: { value: typed } });
     fireEvent.blur(input);
@@ -570,7 +496,7 @@ describe('ExportModal dimension fields commit the effective size (#94)', () => {
 
   it('sends the committed sizes in the export request', async () => {
     const { bridge } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
     const height = screen.getByLabelText<HTMLInputElement>('Height', { exact: true });
     fireEvent.change(width, { target: { value: '769' } });
@@ -584,7 +510,7 @@ describe('ExportModal dimension fields commit the effective size (#94)', () => {
 
   it('keeps the done summary consistent with the committed size', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
     fireEvent.change(width, { target: { value: '769' } });
     fireEvent.blur(width);
@@ -599,7 +525,7 @@ describe('ExportModal dimension fields commit the effective size (#94)', () => {
     { typed: '', label: 'a non-finite value' },
   ])('drops $label on blur and shows the last valid size', ({ typed }) => {
     installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
     fireEvent.change(width, { target: { value: typed } });
     expect(screen.getByText('Must be at least 64 px.')).toBeTruthy();
@@ -619,7 +545,7 @@ describe('ExportModal rainy paths', () => {
         detail: 'an export is already running',
       })),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     expect(
       await screen.findByText('An export is already running. Wait for it to finish or cancel it.'),
@@ -629,7 +555,7 @@ describe('ExportModal rainy paths', () => {
 
   it('marks a width below the minimum with a message that names the rule', () => {
     installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
     fireEvent.change(width, { target: { value: '10' } });
     expect(screen.getByText('Must be at least 64 px.')).toBeTruthy();
@@ -702,17 +628,15 @@ describe.each<Outcome>(['canceled', 'error'])(
 );
 
 describe('ExportModal output preview content', () => {
-  it('stands on the middle of the chosen range', () => {
-    render(<Harness loop={{ in: 60, out: 120 }} />);
+  it('stands on the middle of the full recording', () => {
+    render(<Harness />);
     const preview = screen.getByTestId('export-preview');
-    expect(preview.getAttribute('data-frame')).toBe('90');
-    fireEvent.click(screen.getByRole('radio', { name: /Full recording/ }));
     expect(preview.getAttribute('data-frame')).toBe('150');
   });
 
   it('previews the committed output size', () => {
     render(
-      <Harness loop={{ in: null, out: null }} settings={{ ...SETTINGS, width: 1024, height: 576 }} />,
+      <Harness settings={{ ...SETTINGS, width: 1024, height: 576 }} />,
     );
     expect(screen.getByTestId('export-preview').getAttribute('data-size')).toBe('1024x576');
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '769' } });
@@ -722,12 +646,12 @@ describe('ExportModal output preview content', () => {
   it('freezes on the request look while the job runs', async () => {
     installBridge();
     const { rerender } = render(
-      <Harness loop={{ in: null, out: null }} settings={{ ...SETTINGS, codec: 'h264' }} />,
+      <Harness settings={{ ...SETTINGS, codec: 'h264' }} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
     expect(screen.getByTestId('export-preview').getAttribute('data-codec')).toBe('h264');
-    rerender(<Harness loop={{ in: null, out: null }} settings={{ ...SETTINGS, codec: 'h265' }} />);
+    rerender(<Harness settings={{ ...SETTINGS, codec: 'h265' }} />);
     expect(screen.getByTestId('export-preview').getAttribute('data-codec')).toBe('h264');
   });
 });
@@ -746,7 +670,7 @@ describe('ExportModal phase lead', () => {
 
   it('announces the phase text in one persistent status region', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const status = liveStatus();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
@@ -766,7 +690,7 @@ describe('ExportModal phase lead', () => {
 
   it('keeps visible percent continuous while throttling role="status" announcements to 25% quartiles (#408)', async () => {
     const { emitCapture, emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     const visible = document.querySelector('.phase-status') as HTMLElement;
     const status = liveStatus();
     expect(visible.getAttribute('aria-hidden')).toBe('true');
@@ -810,7 +734,7 @@ describe('ExportModal phase lead', () => {
 describe('ExportModal focus on phase changes', () => {
   it('moves focus to the new phase action and never to <body>', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     const cancel = await screen.findByRole('button', { name: 'Cancel export' });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
@@ -845,7 +769,7 @@ describe('ExportModal focus on phase changes', () => {
         };
       }),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByText('An export is already running. Wait for it to finish or cancel it.');
     await waitFor(() =>
@@ -878,7 +802,7 @@ describe('ExportModal terminal outcomes return to the form (#282)', () => {
 describe('ExportModal map-only note', () => {
   it('shows the rule at the form phase only, once per flow', async () => {
     const { emitDone } = installBridge();
-    renderModal({ in: null, out: null });
+    renderModal();
     expect(screen.getByTestId('export-preview').getAttribute('data-note')).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
@@ -900,7 +824,7 @@ describe('ExportModal save-picker guards (#313)', () => {
           }),
       ),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     const startButton = screen.getByRole('button', { name: 'Start export' });
     fireEvent.click(startButton);
     fireEvent.click(startButton);
@@ -928,7 +852,7 @@ describe('ExportModal save-picker guards (#313)', () => {
           }),
       ),
     });
-    renderModal({ in: null, out: null });
+    renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     expect(bridge.pickExportOutput).toHaveBeenCalledTimes(1);
 

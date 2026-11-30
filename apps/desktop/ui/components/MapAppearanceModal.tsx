@@ -62,7 +62,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
       ? 0
       : segment === 'outro'
         ? Math.max(0, frames - 1)
-        : previewFrame(null, frames);
+        : previewFrame(frames);
   const readouts = chipReadoutsAt(preview, frame);
   const altUnavailable = session !== null && !hasAltitude(session.scene.alt);
 

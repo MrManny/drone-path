@@ -10,7 +10,6 @@ afterEach(cleanup);
 const DONE = {
   kind: 'done' as const,
   path: '/exports/flight.telemetry.json',
-  scope: 'In–Out segment (0:04–0:10 · 181 frames)',
 };
 
 function renderModal(overrides: Partial<TrackSaveModalProps> = {}) {
@@ -62,11 +61,11 @@ describe('TrackSaveModal saving phase', () => {
 });
 
 describe('TrackSaveModal done phase', () => {
-  it('reports the kept file and the scope captured at save time', () => {
+  it('reports the kept file with no scope hint', () => {
     renderModal();
     expect(screen.getByText('Telemetry exported.')).toBeTruthy();
     expect(screen.getByText('/exports/flight.telemetry.json')).toBeTruthy();
-    expect(screen.getByText('Covers the In–Out segment (0:04–0:10 · 181 frames)').className).toBe('hint');
+    expect(screen.queryByText(/Covers the/)).toBeNull();
   });
 
   it('keeps the file name visible and carries the full path as its tooltip', () => {

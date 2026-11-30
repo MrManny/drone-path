@@ -11,11 +11,10 @@ import { ModalHost } from '../../ui/components/ModalHost.js';
 import { PlayerChrome } from '../../ui/components/PlayerChrome.js';
 import type { PlayerChromeProps } from '../../ui/components/PlayerChrome.js';
 import { useAppModals } from '../../ui/hooks/useAppModals.js';
-import type { LoopState } from '../../ui/lib/loop.js';
 import { INITIAL_PREPARE_PROGRESS } from 'drone-path-engine/plan';
 import type { PickState } from '../../ui/lib/pickstate.js';
 import { restyleMeta } from '../../ui/lib/restylemeta.js';
-import { SESSION, flushRaf, installRafStub, installResizeObserverStub, pointer } from './harness.js';
+import { SESSION, flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -72,7 +71,6 @@ function Chrome({
   onHelp?: () => void;
   onExit?: () => void;
 }) {
-  const [loop, setLoop] = useState<LoopState>({ in: null, out: null });
   const modals = useAppModals();
   return (
     <>
@@ -81,17 +79,13 @@ function Chrome({
         onHelp={onHelp}
         onExit={onExit}
         dialogs={modals.dialogs}
-        loopControl={[loop, setLoop]}
-        onExportVideo={() =>
-          modals.openExport(props.settings, loop, props.session.video.frames)
-        }
+        onExportVideo={() => modals.openExport(props.settings)}
         onExportTelemetry={modals.openTrackSave}
       />
       <ModalHost
         modals={modals}
         session={props.session}
         settings={props.settings}
-        loop={loop}
         onSettingsChange={props.onSettingsChange}
         language={NOOP_LANGUAGE}
       />
@@ -111,21 +105,16 @@ afterEach(() => {
 });
 
 describe('PlayerChrome export form memory', () => {
-  it('remembers the segment seed and the sizes across dialog opens', () => {
+  it('remembers the sizes across dialog opens and omits export range controls', () => {
     render(<Chrome session={SESSION} settings={SETTINGS} onSettingsChange={() => {}} onOpen={() => {}} />);
-    const scrub = screen.getByRole('slider', { name: 'Playback position' });
-    fireEvent.change(scrub, { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set in point' }));
-    fireEvent.change(scrub, { target: { value: '60' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set out point' }));
 
     clickMenuItem('Export video…');
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
+    expect(screen.queryByRole('group', { name: 'Export range' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /In–Out segment/ })).toBeNull();
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '1024' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     clickMenuItem('Export video…');
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Width').value).toBe('1024');
   });
 });
@@ -173,9 +162,9 @@ describe('PlayerChrome workspace structure', () => {
     expect(screen.getByRole('button', { name: 'Jump to end' })).toBeTruthy();
     expect(screen.getAllByText('0:00 / 0:03')).toHaveLength(1);
     expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Set in point' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Set out point' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Clear in and out points' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set in point' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set out point' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear in and out points' })).toBeNull();
     expect(screen.getByRole('slider', { name: 'Playback position' })).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
     // The moved commands live in the menu bar only.
@@ -470,15 +459,6 @@ async function renderPlayer(onOpen: () => void = () => {}): Promise<FakePlayback
   return stubPlayback();
 }
 
-function setLoopRegion(from: number, to: number): void {
-  const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-  fireEvent.change(scrub, { target: { value: String(from) } });
-  key(window, { key: 'i' });
-  fireEvent.change(scrub, { target: { value: String(to) } });
-  key(window, { key: 'o' });
-  act(() => flushRaf());
-}
-
 describe('PlayerChrome keyboard shortcuts', () => {
   it('toggles playback with Space and claims the key', async () => {
     const fake = await renderPlayer();
@@ -595,14 +575,15 @@ describe('PlayerChrome keyboard shortcuts', () => {
     expect(fake.state.currentTime).toBeCloseTo(1.5 / 30);
   });
 
-  it('sets the loop points with I and O while the scrubber holds focus (#157)', async () => {
+  it('leaves I and O inert while the scrubber holds focus', async () => {
     await renderPlayer();
     const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
+    const eventI = key(scrub, { key: 'i' });
+    const eventO = key(scrub, { key: 'o' });
+    expect(eventI.defaultPrevented).toBe(false);
+    expect(eventO.defaultPrevented).toBe(false);
     expect(document.querySelector('.loop-band')).toBeNull();
-    key(scrub, { key: 'i' });
-    key(scrub, { key: 'ArrowRight' });
-    key(scrub, { key: 'o' });
-    expect(document.querySelector('.loop-band')).toBeTruthy();
+    expect(document.querySelector('.loop-readout')).toBeNull();
   });
 
   it('leaves unclaimed keys to their default behavior', async () => {
@@ -611,14 +592,14 @@ describe('PlayerChrome keyboard shortcuts', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it('opens the recording dialog with Ctrl+O and leaves O to the loop', async () => {
+  it('opens the recording dialog with Ctrl+O and leaves plain O inert', async () => {
     const onOpen = vi.fn();
     await renderPlayer(onOpen);
     key(window, { key: 'o', ctrlKey: true });
     expect(onOpen).toHaveBeenCalledTimes(1);
-    key(window, { key: 'o' });
+    const plainO = key(window, { key: 'o' });
+    expect(plainO.defaultPrevented).toBe(false);
     expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('in 0:00 · out 0:00')).toBeTruthy();
     const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
     key(scrub, { key: 'o', ctrlKey: true });
     expect(onOpen).toHaveBeenCalledTimes(2);
@@ -892,214 +873,24 @@ describe('PlayerChrome PiP zoom readout (#287)', () => {
   });
 });
 
-describe('PlayerChrome loop region', () => {
-  it('sets the loop with I and O, shows the region, and wraps playback into it', async () => {
+describe('PlayerChrome full-recording playback', () => {
+  it('plays straight through past former loop boundaries without wrapping', async () => {
     const fake = await renderPlayer();
-    setLoopRegion(30, 60);
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:01 · out 0:02');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo((30 / 89) * 100);
-    expect(parseFloat(band.style.width)).toBeCloseTo((30 / 89) * 100);
+    key(window, { key: 'i' });
+    key(window, { key: 'o' });
     fake.state.paused = false;
     fake.state.currentTime = 70 / 30;
     act(() => flushRaf());
-    expect(fake.state.currentTime).toBeCloseTo(30.5 / 30);
-    await waitFor(() => expect(fakeScene.setFrame).toHaveBeenCalledWith(30));
+    expect(fake.state.currentTime).toBeCloseTo(70 / 30);
+    await waitFor(() => expect(fakeScene.setFrame).toHaveBeenCalledWith(70));
   });
 
-  it('closes the dialog on Esc first and clears the loop on the second', async () => {
+  it('closes an open dialog on Esc', async () => {
     await renderPlayer();
-    setLoopRegion(30, 60);
     clickMenuItem('Map appearance…');
+    expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
     key(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Map appearance' })).toBeNull();
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:01 · out 0:02');
-    key(window, { key: 'Escape' });
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Clear in and out points' }).disabled).toBe(true);
-  });
-
-  it('clears the loop from the Clear button', async () => {
-    await renderPlayer();
-    setLoopRegion(30, 60);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear in and out points' }));
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('');
-  });
-
-  it('pins the readout slot left of the loop controls at the right edge (#233)', async () => {
-    await renderPlayer();
-    setLoopRegion(30, 60);
-    const actions = document.querySelector('.timeline-actions') as HTMLElement;
-    expect([...actions.children].map((child) => child.className)).toEqual([
-      'readout loop-readout',
-      'segmented',
-    ]);
-  });
-
-  it('states why Clear is disabled without a loop', async () => {
-    await renderPlayer();
-    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear in and out points' });
-    expect(clear.disabled).toBe(true);
-    expect(clear.getAttribute('title')).toBe('No in or out point to clear');
-    setLoopRegion(30, 60);
-    expect(clear.getAttribute('title')).toBe('Clear in and out points (Esc)');
-  });
-
-  it('supersedes a stale out point when the in point lands past it (#245)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'o' });
-    fireEvent.change(scrub, { target: { value: '60' } });
-    key(window, { key: 'i' });
-    act(() => flushRaf());
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:02 · out 0:03');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo((60 / 89) * 100);
-    expect(parseFloat(band.style.width)).toBeCloseTo((29 / 89) * 100);
-    const handles = document.querySelectorAll('.loop-handle');
-    expect(handles).toHaveLength(1);
-    expect(handles[0].className).toContain('loop-handle-in');
-  });
-
-  it('supersedes a stale in point when the out point lands before it (#245)', async () => {
-    await renderPlayer();
-    setLoopRegion(60, 30);
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:00 · out 0:01');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo(0);
-    expect(parseFloat(band.style.width)).toBeCloseTo((30 / 89) * 100);
-    const handles = document.querySelectorAll('.loop-handle');
-    expect(handles).toHaveLength(1);
-    expect(handles[0].className).toContain('loop-handle-out');
-  });
-
-  it('shows a lone in point as a half-open band to the track end (#245)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'i' });
-    act(() => flushRaf());
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:01 · out 0:03');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo((30 / 89) * 100);
-    expect(parseFloat(band.style.width)).toBeCloseTo((59 / 89) * 100);
-    expect(document.querySelectorAll('.loop-handle')).toHaveLength(1);
-  });
-
-  it('wraps playback past a lone out point back to the track start (#245)', async () => {
-    const fake = await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '60' } });
-    key(window, { key: 'o' });
-    act(() => flushRaf());
-    fake.state.paused = false;
-    fake.state.currentTime = 70 / 30;
-    act(() => flushRaf());
-    expect(fake.state.currentTime).toBeCloseTo(0.5 / 30);
-  });
-
-  it('resumes an end-of-file lone in point at the in point (#245)', async () => {
-    const fake = await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'i' });
-    act(() => flushRaf());
-    fake.state.ended = true;
-    fake.state.paused = true;
-    key(window, { key: ' ' });
-    expect(fake.play).toHaveBeenCalledTimes(1);
-    act(() => flushRaf());
-    expect(fake.state.currentTime).toBeCloseTo(30.5 / 30);
-    await waitFor(() => expect(fakeScene.setFrame).toHaveBeenCalledWith(30));
-  });
-
-  it('preselects the In–Out segment in the export dialog for a lone point (#245)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'i' });
-    clickMenuItem('Export video…');
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /In–Out segment/ }).checked).toBe(true);
-  });
-
-  it('keeps a mid-drag point move from crossing the points (#245)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'i' });
-    fireEvent.change(scrub, { target: { value: '60' } });
-    key(window, { key: 'o' });
-    act(() => flushRaf());
-    const track = document.querySelector('.track') as HTMLElement;
-    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 100 } as DOMRect);
-    pointer('pointerdown', document.querySelector('.loop-handle-in') as HTMLElement);
-    // The out point supersedes the held in point mid-gesture (#245): further
-    // pointer moves must not write the stale in point back over it.
-    fireEvent.change(scrub, { target: { value: '20' } });
-    key(window, { key: 'o' });
-    act(() => flushRaf());
-    pointer('pointermove', window, { clientX: 50 });
-    pointer('pointerup', window);
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:00 · out 0:01');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo(0);
-    expect(parseFloat(band.style.width)).toBeCloseTo((20 / 89) * 100);
-  });
-
-  it('keeps a drag from resurrecting a point cleared with Esc (#245)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '50' } });
-    key(window, { key: 'i' });
-    act(() => flushRaf());
-    const track = document.querySelector('.track') as HTMLElement;
-    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 100 } as DOMRect);
-    pointer('pointerdown', document.querySelector('.loop-handle-in') as HTMLElement);
-    key(window, { key: 'Escape' });
-    pointer('pointermove', window, { clientX: 70 });
-    pointer('pointerup', window);
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('');
-    expect(document.querySelector('.loop-band')).toBeNull();
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Clear in and out points' }).disabled,
-    ).toBe(true);
-  });
-
-  it('clamps a dragged handle against the live out point when moved outward mid-drag (#314)', async () => {
-    await renderPlayer();
-    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(scrub, { target: { value: '30' } });
-    key(window, { key: 'i' });
-    fireEvent.change(scrub, { target: { value: '60' } });
-    key(window, { key: 'o' });
-    act(() => flushRaf());
-    const track = document.querySelector('.track') as HTMLElement;
-    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 100 } as DOMRect);
-    pointer('pointerdown', document.querySelector('.loop-handle-in') as HTMLElement);
-    // Move the out point outward to frame 89 mid-drag via O: the in handle must
-    // drag past the stale frame-60 bound instead of clamping at 59.
-    fireEvent.change(scrub, { target: { value: '89' } });
-    key(window, { key: 'o' });
-    act(() => flushRaf());
-    pointer('pointermove', window, { clientX: 80 });
-    pointer('pointerup', window);
-    // 0.8 * 89 = 71.2 -> frame 71 (~2s at 30 fps); frame 89 rounds to 0:03
-    expect(document.querySelector('.loop-readout')?.textContent).toBe('in 0:02 · out 0:03');
-    const band = document.querySelector('.loop-band') as HTMLElement;
-    expect(parseFloat(band.style.left)).toBeCloseTo((71 / 89) * 100);
-    expect(parseFloat(band.style.width)).toBeCloseTo(((89 - 71) / 89) * 100);
-  });
-
-  it('resumes an end-of-file loop at the loop start, not the file start', async () => {
-    const fake = await renderPlayer();
-    setLoopRegion(30, 60);
-    fake.state.ended = true;
-    fake.state.paused = true;
-    key(window, { key: ' ' });
-    expect(fake.play).toHaveBeenCalledTimes(1);
-    act(() => flushRaf());
-    expect(fake.state.currentTime).toBeCloseTo(30.5 / 30);
   });
 });
 
@@ -1311,28 +1102,7 @@ describe('PlayerChrome export telemetry', () => {
     expect(screen.getByRole('dialog', { name: 'Export telemetry' })).toBeTruthy();
   });
 
-  it('reports the scope captured at save time, not a later loop edit', async () => {
-    let finish = null as ((ack: { ok: boolean; error?: string }) => void) | null;
-    installTelemetryBridge({
-      saveTrack: vi.fn(
-        () =>
-          new Promise<{ ok: boolean; error?: string }>((resolve) => {
-            finish = resolve;
-          }),
-      ),
-    });
-    await renderPlayer();
-    setLoopRegion(10, 60);
-    clickMenuItem('Export telemetry…');
-    await settle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear in and out points' }));
-    if (finish) finish({ ok: true });
-    await settle();
-    expect(screen.getByText('Covers the In–Out segment (0:00–0:02 · 51 frames)')).toBeTruthy();
-  });
-
-  it('resolves a lone in point into the saved telemetry range (#245)', async () => {
+  it('always saves the full recording without a range field even if I or O was pressed', async () => {
     const bridge = installTelemetryBridge();
     await renderPlayer();
     const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
@@ -1340,10 +1110,13 @@ describe('PlayerChrome export telemetry', () => {
     key(window, { key: 'i' });
     clickMenuItem('Export telemetry…');
     await settle();
+    expect(bridge.saveTrack).toHaveBeenCalledTimes(1);
     expect(bridge.saveTrack).toHaveBeenCalledWith(
-      expect.objectContaining({ range: { start: 10, end: 89 } }),
+      expect.not.objectContaining({ range: expect.anything() }),
     );
-    expect(screen.getByText('Covers the In–Out segment (0:00–0:03 · 80 frames)')).toBeTruthy();
+    expect(bridge.saveTrack).toHaveBeenCalledWith(
+      expect.objectContaining({ outPath: '/exports/flight.telemetry.json' }),
+    );
   });
 });
 

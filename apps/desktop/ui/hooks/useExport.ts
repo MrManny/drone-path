@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { normalizeDimensions } from 'drone-path-engine/config';
 import type { ExportAck } from '../lib/backend.js';
@@ -11,19 +10,17 @@ import type { ExportFlowDeps } from '../lib/exportflow.js';
 import { cancelExport, chooseAndExport, runDoneAction } from '../lib/exportflow.js';
 import type { ExportEvent, ExportState } from '../lib/exportstate.js';
 import { exportReducer, initialExportState } from '../lib/exportstate.js';
-import type { LoopState } from '../lib/loop.js';
-import { frameRangeOf, resolveLoop } from '../lib/loop.js';
 import { useMountedRef } from './useMountedRef.js';
 
 type Action =
-  | { type: 'open'; width: number; height: number; range: FrameRange | null }
+  | { type: 'open'; width: number; height: number }
   | { type: 'close' }
   | { type: 'event'; event: ExportEvent };
 
 function reduceExport(state: ExportState | null, action: Action): ExportState | null {
   switch (action.type) {
     case 'open':
-      return initialExportState(action.width, action.height, action.range);
+      return initialExportState(action.width, action.height);
     case 'close':
       return null;
     case 'event':
@@ -44,11 +41,11 @@ function flowDeps(): ExportFlowDeps {
 export interface ExportController {
   state: ExportState | null;
   busy: boolean;
-  open: (settings: RenderConfig, loop: LoopState, frames: number) => void;
+  open: (settings: RenderConfig) => void;
   close: () => void;
   reset: () => void;
   dispatch: (event: ExportEvent) => void;
-  start: (settings: RenderConfig, segment: { range: FrameRange } | null) => void;
+  start: (settings: RenderConfig) => void;
   cancel: () => void;
   runDone: (call: (deps: ExportFlowDeps) => Promise<ExportAck>) => void;
 }
@@ -76,8 +73,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
   }, []);
 
   const open = useCallback(
-    (settings: RenderConfig, loop: LoopState, frames: number): void => {
-      const loopPoints = resolveLoop(loop, frames - 1);
+    (settings: RenderConfig): void => {
       const width = sizesRef.current?.width ?? settings.width;
       const height = sizesRef.current?.height ?? settings.height;
       generationRef.current += 1;
@@ -86,7 +82,6 @@ export function useExport(initial: ExportState | null = null): ExportController 
         type: 'open',
         width,
         height,
-        range: loopPoints ? frameRangeOf(loopPoints) : null,
       });
     },
     [],
@@ -119,14 +114,14 @@ export function useExport(initial: ExportState | null = null): ExportController 
   );
 
   const start = useCallback(
-    (settings: RenderConfig, segment: { range: FrameRange } | null): void => {
+    (settings: RenderConfig): void => {
       if (!state || state.phase !== 'form' || pickingRef.current) return;
       pickingRef.current = true;
       const gen = generationRef.current;
       const isActive = (): boolean => mountedRef.current && generationRef.current === gen;
       void chooseAndExport(
         flowDeps(),
-        { settings, form: state.form, segment },
+        { settings, form: state.form },
         (event) => dispatchRaw({ type: 'event', event }),
         isActive,
       ).finally(() => {

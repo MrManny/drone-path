@@ -1,27 +1,19 @@
 'use client';
 
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import { createFrameDriver } from '../lib/framedriver.js';
-import { clampFrame, formatTimeReadout, frameMidTime, framesForSeconds } from '../lib/frametime.js';
-import type { LoopState } from '../lib/loop.js';
-import { clampHandleFrame, markLoopPoint, resolveLoop } from '../lib/loop.js';
+import { clampFrame, formatTimeReadout, framesForSeconds } from '../lib/frametime.js';
 import type { StripTelemetry, TelemetrySource } from '../lib/stripreadout.js';
 import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
-
-const NO_LOOP: LoopState = { in: null, out: null };
 
 export interface Playback {
   ready: boolean;
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  loop: LoopState;
-  setLoopPoint: (which: 'in' | 'out') => void;
-  setLoopFrame: (which: 'in' | 'out', frame: number) => void;
-  clearLoop: () => void;
   telemetry: StripTelemetry;
   scrubTo: (i: number) => void;
   stepBy: (deltaFrames: number) => void;
@@ -37,7 +29,6 @@ export interface Playback {
 export function usePlayback(
   video: PageVideo,
   durationSec: number,
-  loopControl?: [LoopState, Dispatch<SetStateAction<LoopState>>],
   initialSeekSec?: number,
   telemetrySource?: TelemetrySource,
 ): Playback {
@@ -56,8 +47,6 @@ export function usePlayback(
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [internalLoop, setInternalLoop] = useState<LoopState>(NO_LOOP);
-  const [loop, setLoop] = loopControl ?? [internalLoop, setInternalLoop];
   const [telemetry, setTelemetry] = useState<StripTelemetry>(() =>
     stripTelemetryAt(telemetrySource, initialFrame),
   );
@@ -115,10 +104,6 @@ export function usePlayback(
     setTelemetry((prev) => (sameStripTelemetry(prev, next) ? prev : next));
   }, [telemetrySource]);
 
-  useEffect(() => {
-    driverRef.current?.setLoop(loop);
-  }, [video, loop]);
-
   const scrubTo = useCallback(
     (i: number) => {
       const clamped = clampFrame(i, video.frames);
@@ -132,16 +117,11 @@ export function usePlayback(
     const videoEl = videoRef.current;
     if (!videoEl || !ready) return;
     if (videoEl.paused) {
-      const active = resolveLoop(loop, video.frames - 1);
-      if (videoEl.ended && active && active.in < active.out) {
-        videoEl.currentTime = frameMidTime(active.in, video.fps);
-        latestIndexRef.current = active.in;
-      }
       videoEl.play().catch(() => {});
     } else {
       videoEl.pause();
     }
-  }, [ready, loop, video.fps, video.frames]);
+  }, [ready]);
 
   const stepBy = useCallback(
     (deltaFrames: number) => {
@@ -152,33 +132,10 @@ export function usePlayback(
     [scrubTo],
   );
 
-  const setLoopPoint = useCallback((which: 'in' | 'out') => {
-    setLoop((prev) => markLoopPoint(prev, which, latestIndexRef.current));
-  }, [setLoop]);
-
-  const setLoopFrame = useCallback(
-    (which: 'in' | 'out', frame: number) => {
-      setLoop((prev) => {
-        // A drag writes against the live state: a clamp captured when the
-        // gesture started can cross a point moved mid-drag, and a point
-        // cleared mid-drag stays cleared (#245).
-        if (prev[which] === null) return prev;
-        return { ...prev, [which]: clampHandleFrame(which, frame, prev, video.frames - 1) };
-      });
-    },
-    [video.frames, setLoop],
-  );
-
-  const clearLoop = useCallback(() => setLoop(NO_LOOP), [setLoop]);
-
   return {
     ready,
     playing,
     setPlaying,
-    loop,
-    setLoopPoint,
-    setLoopFrame,
-    clearLoop,
     telemetry,
     scrubTo,
     stepBy,

@@ -31,7 +31,6 @@ const runViaPipeline =
   (deps: Partial<PipelineDeps> | undefined): RunExportJobFn =>
   (videoPath, request, log, workingPath, signal, onCapture) =>
     processRecording(videoPath, request.config, log, workingPath, {
-      range: request.range ?? undefined,
       signal,
       onCapture,
       deps,

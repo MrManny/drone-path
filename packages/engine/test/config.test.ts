@@ -365,20 +365,20 @@ describe('parseExportRequest', () => {
   const base = { ...DEFAULT_CONFIG, outDir: null, tileCache: '/cache' };
   const validConfig = { width: 1280, height: 720, style: 'topo', hud: { heading: true, alt: true, speed: false } };
 
-  it('builds the snapshot on top of the base config, with the range', () => {
+  it('builds the snapshot on top of the base config', () => {
     const request = parseExportRequest(
-      { outPath: '/exports/flight_map.mp4', config: validConfig, range: { start: 4, end: 9 } },
+      { outPath: '/exports/flight_map.mp4', config: validConfig },
       base,
     );
     expect(request.outPath).toBe('/exports/flight_map.mp4');
-    expect(request.range).toEqual({ start: 4, end: 9 });
     expect(request.config).toMatchObject({ width: 1280, height: 720, style: 'topo', tileCache: '/cache' });
     expect(request.config.hud).toEqual({ heading: true, alt: true, speed: false });
   });
 
-  it('treats a missing or null range as the full recording', () => {
-    expect(parseExportRequest({ outPath: '/x/a.mp4', config: {} }, base).range).toBeNull();
-    expect(parseExportRequest({ outPath: '/x/a.mp4', config: {}, range: null }, base).range).toBeNull();
+  it('rejects a legacy range key as unknown', () => {
+    expect(() =>
+      parseExportRequest({ outPath: '/x/a.mp4', config: {}, range: { start: 0, end: 5 } }, base),
+    ).toThrow(/unknown export request key range/);
   });
 
   it('normalizes odd dimensions to the effective even canvas', () => {
@@ -398,7 +398,6 @@ describe('parseExportRequest', () => {
     ['a too-small width', { outPath: '/x/a.mp4', config: { width: 32 } }, /at least 64/],
     ['a string width', { outPath: '/x/a.mp4', config: { width: '640' } }, /invalid number for export request: config: width/],
     ['a malformed hud object', { outPath: '/x/a.mp4', config: { hud: { heading: 'yes' } } }, /heading/],
-    ['an invalid range', { outPath: '/x/a.mp4', config: {}, range: { start: 8, end: 3 } }, /invalid/],
   ])('rejects %s', (_label, raw, pattern) => {
     expect(() => parseExportRequest(raw, base)).toThrow(pattern);
   });
@@ -428,16 +427,15 @@ describe('export request boundary', () => {
   const base = { ...DEFAULT_CONFIG, outDir: '/recs', tileCache: '/main/cache', browser: null, workers: 4 };
   const modalSnapshot = { ...DEFAULT_CONFIG, width: 768, height: 768, tileCache: '' };
 
-  it('accepts the modal payload and keeps the segment range intact', () => {
+  it('accepts the modal payload', () => {
     const payload = JSON.parse(
       JSON.stringify({
-        outPath: '/exports/seg.mp4',
+        outPath: '/exports/full.mp4',
         config: modalSnapshot,
-        range: { start: 100, end: 250 },
       }),
     );
     const request = parseExportRequest(payload, base);
-    expect(request.range).toEqual({ start: 100, end: 250 });
+    expect(request.outPath).toBe('/exports/full.mp4');
     expect(request.config.width).toBe(768);
   });
 

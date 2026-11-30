@@ -481,8 +481,8 @@ describe('tool threading', () => {
   });
 });
 
-describe('processRecording frame ranges', () => {
-  function rangeDeps() {
+describe('processRecording full-recording render', () => {
+  function renderDeps() {
     const calls: { render?: { frames: number; frameStart?: number }; verify?: number } = {};
     const deps = stubDeps({
       probe: probeFixture({ frames: 40 }),
@@ -498,68 +498,18 @@ describe('processRecording frame ranges', () => {
     return { deps, calls };
   }
 
-  it('renders only the segment, starting at the range start, and verifies its length', async () => {
-    const { deps, calls } = rangeDeps();
-    const out = path.join(tmpDir(), 'segment.mp4');
-    const summary = await processRecording(VIDEO, testConfig(), () => {}, out, {
-      deps,
-      range: { start: 10, end: 29 },
-    });
-    expect(calls.render).toEqual({ frames: 20, frameStart: 10 });
-    expect(calls.verify).toBe(20);
-    expect(summary.frames).toBe(20);
-    expect(summary.frameRange).toEqual({ start: 10, end: 29 });
-  });
-
-  it('renders the full recording from frame 0 when no range is given', async () => {
-    const { deps, calls } = rangeDeps();
+  it('renders the full recording and verifies its frame count', async () => {
+    const { deps, calls } = renderDeps();
     const out = path.join(tmpDir(), 'full.mp4');
     const summary = await processRecording(VIDEO, testConfig(), () => {}, out, { deps });
-    expect(calls.render).toEqual({ frames: 40, frameStart: 0 });
+    expect(calls.render).toEqual({ frames: 40, frameStart: undefined });
     expect(calls.verify).toBe(40);
     expect(summary.frames).toBe(40);
-    expect(summary.frameRange).toBeUndefined();
-  });
-
-  it('exports a range that ends on the last frame', async () => {
-    const { deps, calls } = rangeDeps();
-    const out = path.join(tmpDir(), 'tail.mp4');
-    await processRecording(VIDEO, testConfig(), () => {}, out, {
-      deps,
-      range: { start: 30, end: 39 },
-    });
-    expect(calls.render).toEqual({ frames: 10, frameStart: 30 });
-  });
-
-  it('renders a single-frame span for a lone In-Out point', async () => {
-    const { deps, calls } = rangeDeps();
-    const out = path.join(tmpDir(), 'single.mp4');
-    const summary = await processRecording(VIDEO, testConfig(), () => {}, out, {
-      deps,
-      range: { start: 5, end: 5 },
-    });
-    expect(calls.render).toEqual({ frames: 1, frameStart: 5 });
-    expect(calls.verify).toBe(1);
-    expect(summary.frames).toBe(1);
-    expect(summary.frameRange).toEqual({ start: 5, end: 5 });
-  });
-
-  it.each([
-    ['start after end', { start: 9, end: 2 }, /0 <= start <= end/],
-    ['end beyond the recording', { start: 0, end: 40 }, /beyond the recording \(40 frames\)/],
-  ])('rejects %s before rendering anything', async (_label, range, pattern) => {
-    const { deps, calls } = rangeDeps();
-    await expect(
-      processRecording(VIDEO, testConfig(), () => {}, path.join(tmpDir(), 'x.mp4'), {
-        deps,
-        range,
-      }),
-    ).rejects.toThrow(pattern);
-    expect(calls.render).toBeUndefined();
+    expect(summary).not.toHaveProperty('frameRange');
   });
 
   it('refuses to start when the signal is already aborted', async () => {
-    const { deps, calls } = rangeDeps();
+    const { deps, calls } = renderDeps();
     const controller = new AbortController();
     controller.abort();
     await expect(
@@ -698,7 +648,7 @@ describe('--track-out export', () => {
     expect(fs.readFileSync(file)).toEqual(first);
   });
 
-  it('covers the whole recording even when the render is limited to a frame range', async () => {
+  it('writes all frames of the recording to the telemetry document', async () => {
     const dir = tmpDir();
     const file = path.join(dir, 'telemetry.json');
     await processRecording(
@@ -706,7 +656,7 @@ describe('--track-out export', () => {
       testConfig({ trackOut: file }),
       () => {},
       path.join(dir, 'out.mp4'),
-      { deps: exportDeps(), range: { start: 0, end: 1 } },
+      { deps: exportDeps() },
     );
 
     const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as {

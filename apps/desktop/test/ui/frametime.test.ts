@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   clampFrame,
-  formatFrameRange,
-  formatFrameSpan,
-  formatLoopReadout,
   formatTime,
   formatTimeReadout,
   frameFromMediaTime,
@@ -82,67 +79,6 @@ describe('formatTimeReadout', () => {
     { name: 'no recording loaded', frame: 0, fps: 0, durationSec: 0, want: '0:00 / 0:00' },
   ])('$name', ({ frame, fps, durationSec, want }) => {
     expect(formatTimeReadout(frame, fps, durationSec)).toBe(want);
-  });
-});
-
-describe('formatFrameSpan', () => {
-  it.for([
-    { name: 'both points set', start: 300, end: 360, fps: 30, want: '0:10–0:12' },
-    { name: 'a single-frame span', start: 300, end: 300, fps: 30, want: '0:10–0:10' },
-  ])('$name', ({ start, end, fps, want }) => {
-    expect(formatFrameSpan(start, end, fps)).toBe(want);
-  });
-});
-
-describe('formatFrameRange', () => {
-  it('reads the segment as times and the inclusive frame count', () => {
-    expect(formatFrameRange({ in: 300, out: 360 }, 30)).toBe('0:10–0:12 · 61 frames');
-  });
-
-  it('counts a single-frame segment as one frame', () => {
-    expect(formatFrameRange({ in: 300, out: 300 }, 30)).toBe('0:10–0:10 · 1 frames');
-  });
-});
-
-describe('formatLoopReadout', () => {
-  it.for([
-    {
-      name: 'engaged loop',
-      loop: { in: 300, out: 360 },
-      fps: 30,
-      maxFrame: 599,
-      want: 'in 0:10 · out 0:12',
-    },
-    {
-      name: 'a lone in point reads the clip end as its out (#245)',
-      loop: { in: 300, out: null },
-      fps: 30,
-      maxFrame: 599,
-      want: 'in 0:10 · out 0:20',
-    },
-    {
-      name: 'a lone out point reads the clip start as its in (#245)',
-      loop: { in: null, out: 360 },
-      fps: 30,
-      maxFrame: 599,
-      want: 'in 0:00 · out 0:12',
-    },
-    {
-      name: 'out-of-order points still read verbatim',
-      loop: { in: 360, out: 300 },
-      fps: 30,
-      maxFrame: 599,
-      want: 'in 0:12 · out 0:10',
-    },
-    {
-      name: 'no points reads empty',
-      loop: { in: null, out: null },
-      fps: 30,
-      maxFrame: 599,
-      want: '',
-    },
-  ])('$name', ({ loop, fps, maxFrame, want }) => {
-    expect(formatLoopReadout(loop, fps, maxFrame)).toBe(want);
   });
 });
 

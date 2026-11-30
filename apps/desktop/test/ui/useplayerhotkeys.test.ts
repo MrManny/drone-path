@@ -18,8 +18,6 @@ function fakeHandlers(): PlayerActionHandlers {
     togglePlay: vi.fn(),
     stepBy: vi.fn(),
     scrubTo: vi.fn(),
-    setLoopPoint: vi.fn(),
-    clearLoop: vi.fn(),
     swap: vi.fn(),
     openRecording: vi.fn(),
     closeOverlay: vi.fn(),
@@ -77,21 +75,6 @@ describe('usePlayerHotkeys action map', () => {
       name: 'seekEnd seeks to the last frame',
       action: { type: 'seekEnd' },
       verify: (h) => expect(h.scrubTo).toHaveBeenCalledWith(89),
-    },
-    {
-      name: 'setLoopIn marks the in point',
-      action: { type: 'setLoopIn' },
-      verify: (h) => expect(h.setLoopPoint).toHaveBeenCalledWith('in'),
-    },
-    {
-      name: 'setLoopOut marks the out point',
-      action: { type: 'setLoopOut' },
-      verify: (h) => expect(h.setLoopPoint).toHaveBeenCalledWith('out'),
-    },
-    {
-      name: 'clearLoop clears the region',
-      action: { type: 'clearLoop' },
-      verify: (h) => expect(h.clearLoop).toHaveBeenCalledTimes(1),
     },
     {
       name: 'swapView swaps the panes',
@@ -177,7 +160,6 @@ describe('usePlayerHotkeys key subscription', () => {
     mountHotkeys(handlers, { ...CTX, modalOpen: true });
     pressKey({ key: 'Escape' });
     expect(handlers.closeOverlay).toHaveBeenCalledTimes(1);
-    expect(handlers.clearLoop).not.toHaveBeenCalled();
   });
 
   it('keeps player keys inert while the Map appearance dialog is open (#274)', () => {

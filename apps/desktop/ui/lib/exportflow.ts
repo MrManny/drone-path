@@ -1,5 +1,4 @@
 import type { ExportRequest, RenderConfig } from 'drone-path-engine/config';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { AppErrorCode, StructuredError } from '../../shared/errors.js';
 import type { ExportAck, ExportOutputPayload, PickOutputResult } from './backend.js';
@@ -17,7 +16,6 @@ export interface ExportFlowDeps {
 export interface ExportFlowInput {
   settings: RenderConfig;
   form: ExportForm;
-  segment: { range: FrameRange } | null;
 }
 
 type EmitExportEvent = (event: ExportEvent) => void;
@@ -26,7 +24,6 @@ function buildRequest(input: ExportFlowInput, outPath: string): ExportRequest {
   return {
     outPath,
     config: { ...input.settings, width: input.form.width, height: input.form.height },
-    range: input.segment && input.form.range ? input.segment.range : null,
   };
 }
 

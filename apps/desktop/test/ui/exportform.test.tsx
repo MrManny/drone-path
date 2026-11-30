@@ -9,8 +9,7 @@ import type { ExportForm as ExportFormState } from '../../ui/lib/exportstate.js'
 
 afterEach(cleanup);
 
-const FORM: ExportFormState = { width: 768, height: 768, range: null };
-const SEGMENT = { range: { start: 300, end: 360 }, label: '0:10–0:12 · 61 frames' };
+const FORM: ExportFormState = { width: 768, height: 768 };
 const ENCODE: EncodeSettings = { codec: 'h264', quality: 'high', preset: 'medium' };
 
 function renderForm(overrides: Partial<ExportFormProps> = {}) {
@@ -19,8 +18,6 @@ function renderForm(overrides: Partial<ExportFormProps> = {}) {
   render(
     <ExportForm
       form={FORM}
-      segment={null}
-      totalText="0:34"
       encode={ENCODE}
       error={null}
       notice={null}
@@ -32,41 +29,10 @@ function renderForm(overrides: Partial<ExportFormProps> = {}) {
   return { dispatch, onEncoderChange };
 }
 
-describe('ExportForm what-to-export choice', () => {
-  it('stays out of the way without an engaged loop', () => {
+describe('ExportForm groups', () => {
+  it('renders only Output and encoding with no Export range fieldset', () => {
     renderForm();
     expect(screen.queryByRole('group', { name: 'Export range' })).toBeNull();
-  });
-
-  it('offers the full recording and the segment with an engaged loop', () => {
-    renderForm({ segment: SEGMENT });
-    expect(screen.getByRole('radio', { name: /Full recording \(0:34\)/ })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /In–Out segment \(0:10–0:12 · 61 frames\)/ })).toBeTruthy();
-  });
-
-  it('reports the segment choice back to the form state', () => {
-    const { dispatch } = renderForm({ segment: SEGMENT });
-    fireEvent.click(screen.getByRole('radio', { name: /In–Out segment/ }));
-    expect(dispatch).toHaveBeenCalledWith({ type: 'setRange', range: SEGMENT.range });
-  });
-
-  it('reports the full-recording choice back to the form state', () => {
-    const { dispatch } = renderForm({
-      segment: SEGMENT,
-      form: { ...FORM, range: SEGMENT.range },
-    });
-    fireEvent.click(screen.getByRole('radio', { name: /Full recording/ }));
-    expect(dispatch).toHaveBeenCalledWith({ type: 'setRange', range: null });
-  });
-
-  it('keeps the Output and encoding legend even without a choice to make', () => {
-    renderForm();
-    expect(screen.getByRole('group', { name: 'Output and encoding' })).toBeTruthy();
-  });
-
-  it('names both groups when the segment offers a choice', () => {
-    renderForm({ segment: SEGMENT });
-    expect(screen.getByRole('group', { name: 'Export range' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Output and encoding' })).toBeTruthy();
   });
 });
@@ -138,19 +104,10 @@ describe('ExportForm notices', () => {
 
 describe('ExportForm scan hierarchy', () => {
   it('runs the output-size fields above the encoding controls', () => {
-    renderForm({ segment: SEGMENT });
+    renderForm();
     const how = screen.getByRole('group', { name: 'Output and encoding' });
     const labels = [...how.querySelectorAll('.settings-label')].map((el) => el.textContent);
     expect(labels).toEqual(['Width', 'Height', 'Codec', 'Quality', 'Encoding preset']);
-  });
-
-  it('renders the range choices as one choice set', () => {
-    renderForm({ segment: SEGMENT });
-    const range = screen.getByRole('group', { name: 'Export range' });
-    expect(range.querySelectorAll('.export-range')).toHaveLength(1);
-    const container = range.querySelector('.export-range') as HTMLElement;
-    expect(container.querySelectorAll('.export-choice')).toHaveLength(2);
-    const how = screen.getByRole('group', { name: 'Output and encoding' });
     expect(how.querySelectorAll('.export-size .settings-row')).toHaveLength(2);
     expect(how.querySelectorAll('.export-encode .settings-row')).toHaveLength(3);
   });

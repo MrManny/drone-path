@@ -2,7 +2,6 @@
 
 import { useTranslation } from '../lib/i18n.js';
 import type { Codec, EncodeSettings, EncoderPreset, Quality } from 'drone-path-engine/config';
-import type { FrameRange } from 'drone-path-core/frame-range';
 import {
   CODEC_VALUES,
   MIN_DIMENSION,
@@ -19,8 +18,6 @@ import { SelectField } from './SelectField.js';
 
 export interface ExportFormProps {
   form: ExportFormState;
-  segment: { range: FrameRange; label: string } | null;
-  totalText: string;
   encode: EncodeSettings;
   error: StructuredError | null;
   notice: string | null;
@@ -35,8 +32,6 @@ const CODEC_LABELS: Record<Codec, string> = {
 
 export function ExportForm({
   form,
-  segment,
-  totalText,
   encode,
   error,
   notice,
@@ -56,32 +51,6 @@ export function ExportForm({
   };
   return (
     <>
-      {segment ? (
-        <fieldset className="settings-group">
-          <legend>{t('exportForm.exportRange')}</legend>
-          <div className="export-range">
-            <label className="settings-row export-choice">
-              <input
-                type="radio"
-                name="export-range"
-                checked={form.range === null}
-                onChange={() => dispatch({ type: 'setRange', range: null })}
-              />
-              <span>{t('exportForm.fullRecording', { duration: totalText })}</span>
-            </label>
-            <label className="settings-row export-choice">
-              <input
-                type="radio"
-                name="export-range"
-                checked={form.range !== null}
-                onChange={() => dispatch({ type: 'setRange', range: segment.range })}
-              />
-              <span>{t('exportForm.inOutSegment', { range: segment.label })}</span>
-            </label>
-          </div>
-        </fieldset>
-      ) : null}
-
       <fieldset className="settings-group">
         <legend>{t('exportForm.outputAndEncoding')}</legend>
         <div className="export-size">

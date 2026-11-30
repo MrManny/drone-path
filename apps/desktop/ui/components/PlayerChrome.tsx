@@ -1,22 +1,18 @@
 'use client';
 
-import type { CSSProperties, Dispatch, SetStateAction } from 'react';
+import type { CSSProperties } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { FrameRange } from 'drone-path-core/frame-range';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import { usePlayback } from '../hooks/usePlayback.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { StageLayout } from '../lib/layout.js';
-import type { LoopState } from '../lib/loop.js';
-import { frameRangeOf, resolveLoop } from '../lib/loop.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { PickState } from '../lib/pickstate.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
-import { trackScope } from '../lib/tracksave.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerStage } from './PlayerStage.js';
 import type { WorkspaceMode } from './WorkspaceHeader.js';
@@ -33,13 +29,12 @@ export interface PlayerChromeProps {
   dialogs: Dialogs;
   openState?: PickState;
   onDismissOpenState?: () => void;
-  loopControl?: [LoopState, Dispatch<SetStateAction<LoopState>>];
   initialSeekSec?: number;
   mode?: WorkspaceMode;
   showModeSwitch?: boolean;
   onModeChange?: (mode: WorkspaceMode) => void;
   onExportVideo?: () => void;
-  onExportTelemetry?: (range: FrameRange | null, scope: string) => void;
+  onExportTelemetry?: () => void;
 }
 
 const IDLE_OPEN: PickState = { kind: 'idle' };
@@ -55,7 +50,6 @@ export function PlayerChrome({
   dialogs,
   openState = IDLE_OPEN,
   onDismissOpenState,
-  loopControl,
   initialSeekSec,
   mode,
   showModeSwitch,
@@ -74,10 +68,6 @@ export function PlayerChrome({
     ready,
     playing,
     setPlaying,
-    loop,
-    setLoopPoint,
-    setLoopFrame,
-    clearLoop,
     telemetry,
     scrubTo,
     stepBy,
@@ -88,7 +78,7 @@ export function PlayerChrome({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, loopControl, initialSeekSec, sceneData);
+  } = usePlayback(video, durationSec, initialSeekSec, sceneData);
   const { dispatchDialog } = dialogs;
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -140,10 +130,6 @@ export function PlayerChrome({
       <OpenNotice state={openState} onDismiss={onDismissOpenState} />
     ) : null;
 
-  const loopPoints = resolveLoop(loop, maxFrame);
-  const trackRange = loopPoints ? frameRangeOf(loopPoints) : null;
-  const scope = trackScope(trackRange, video.fps, durationSec, t);
-
   return (
     <WorkspaceShell
       hasRecording
@@ -157,18 +143,15 @@ export function PlayerChrome({
       mode={mode}
       showModeSwitch={showModeSwitch}
       onModeChange={onModeChange}
-      itemTitles={{ exportTelemetry: t('playerChrome.telemetryScope', { scope }) }}
       extraActions={{
         exportVideo: onExportVideo ?? (() => dispatchDialog({ type: 'openExport' })),
-        exportTelemetry: () => onExportTelemetry?.(trackRange, scope),
+        exportTelemetry: () => onExportTelemetry?.(),
         swap,
       }}
       hotkeyHandlers={{
         togglePlay,
         stepBy,
         scrubTo,
-        setLoopPoint,
-        clearLoop,
         swap,
         zoomStep: stepReviewZoom,
       }}
@@ -195,8 +178,6 @@ export function PlayerChrome({
       }
       transport={{ ready, playing, fps: video.fps, durationSec, timeRef }}
       timeline={{
-        loop,
-        setLoopFrame,
         fps: video.fps,
         frames: video.frames,
         durationSec,

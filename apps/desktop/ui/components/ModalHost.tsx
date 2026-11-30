@@ -7,7 +7,6 @@ import type { UiSession } from '../../shared/ipc.js';
 import type { Locale } from '../../shared/desktop-i18n/loader.js';
 import type { AppModals } from '../hooks/useAppModals.js';
 import { BUILD_GIT, BUILD_VERSION } from '../lib/buildinfo/generated/buildinfo.js';
-import type { LoopState } from '../lib/loop.js';
 import { MANUAL } from '../lib/manual/generated/manual.js';
 import { AboutDialog } from './AboutDialog.js';
 import { ExportModal } from './ExportModal.js';
@@ -21,7 +20,6 @@ export interface ModalHostProps {
   modals: AppModals;
   session: UiSession | null;
   settings: RenderConfig;
-  loop: LoopState;
   onSettingsChange: (config: RenderConfig) => void;
   language: {
     locale: Locale;
@@ -36,7 +34,6 @@ export function ModalHost({
   modals,
   session,
   settings,
-  loop,
   onSettingsChange,
   language,
 }: ModalHostProps) {
@@ -84,11 +81,10 @@ export function ModalHost({
         <ExportModal
           session={session}
           settings={settings}
-          loop={loop}
           state={exportFlow.state}
           dismissible={dismissible}
           onDispatch={exportFlow.dispatch}
-          onStart={(segment) => exportFlow.start(settings, segment)}
+          onStart={() => exportFlow.start(settings)}
           onCancel={exportFlow.cancel}
           onRunDone={exportFlow.runDone}
           onEncoderChange={(encode) => onSettingsChange({ ...settings, ...encode })}

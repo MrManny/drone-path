@@ -4,9 +4,6 @@ export type HotkeyAction =
   | { type: 'jump'; seconds: -1 | 1 }
   | { type: 'seekStart' }
   | { type: 'seekEnd' }
-  | { type: 'setLoopIn' }
-  | { type: 'setLoopOut' }
-  | { type: 'clearLoop' }
   | { type: 'swapView' }
   | { type: 'openRecording' }
   | { type: 'closeOverlay' }
@@ -114,7 +111,7 @@ function mapAction(
 
   if (key === 'Escape') {
     if (tag === 'SELECT' && !selectEscaped) return null;
-    return ctx.modalOpen ? { type: 'closeOverlay' } : { type: 'clearLoop' };
+    return ctx.modalOpen ? { type: 'closeOverlay' } : null;
   }
 
   if (ctx.modalOpen) return null;
@@ -148,12 +145,6 @@ function mapAction(
       return { type: 'seekStart' };
     case 'End':
       return { type: 'seekEnd' };
-    case 'i':
-    case 'I':
-      return { type: 'setLoopIn' };
-    case 'o':
-    case 'O':
-      return { type: 'setLoopOut' };
     case 'p':
     case 'P':
       return { type: 'swapView' };

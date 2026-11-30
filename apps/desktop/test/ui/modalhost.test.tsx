@@ -31,14 +31,13 @@ function HostHarness({
   const modals = useAppModals();
   onReady({
     open: modals.dialogs.dispatchDialog,
-    openExport: () => modals.openExport(DEFAULT_CONFIG, { in: null, out: null }, SESSION.video.frames),
+    openExport: () => modals.openExport(DEFAULT_CONFIG),
   });
   return (
     <ModalHost
       modals={modals}
       session={SESSION}
       settings={DEFAULT_CONFIG}
-      loop={{ in: null, out: null }}
       onSettingsChange={() => {}}
       language={{
         locale: 'en',

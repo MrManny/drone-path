@@ -7,10 +7,7 @@ import {
   trackPhaseText,
   trackSaveFlow,
   trackSaveReducer,
-  trackScope,
 } from '../../ui/lib/tracksave.js';
-
-const RANGE = { start: 120, end: 300 };
 
 function deps(overrides: {
   pickTrackOutput?: () => Promise<PickOutputResult>;
@@ -25,25 +22,15 @@ function deps(overrides: {
 }
 
 describe('trackSaveFlow', () => {
-  it('picks a destination, saves the range and reports the written path', async () => {
+  it('picks a destination, saves the full recording and reports the written path', async () => {
     const d = deps();
     const onSaving = vi.fn();
-    const event = await trackSaveFlow(d, RANGE, onSaving);
+    const event = await trackSaveFlow(d, onSaving);
 
     expect(event).toEqual({ type: 'saved', path: '/exports/flight.telemetry.json' });
     expect(onSaving).toHaveBeenCalledTimes(1);
     expect(d.saveTrack).toHaveBeenCalledWith({
       outPath: '/exports/flight.telemetry.json',
-      range: RANGE,
-    });
-  });
-
-  it('passes the full recording as a null range', async () => {
-    const d = deps();
-    await trackSaveFlow(d, null, vi.fn());
-    expect(d.saveTrack).toHaveBeenCalledWith({
-      outPath: '/exports/flight.telemetry.json',
-      range: null,
     });
   });
 
@@ -55,7 +42,7 @@ describe('trackSaveFlow', () => {
       })),
     });
     const onSaving = vi.fn();
-    const event = await trackSaveFlow(d, RANGE, onSaving);
+    const event = await trackSaveFlow(d, onSaving);
 
     expect(event).toEqual({ type: 'canceled' });
     expect(d.saveTrack).not.toHaveBeenCalled();
@@ -71,7 +58,7 @@ describe('trackSaveFlow', () => {
       }),
     });
     const onSaving = vi.fn();
-    const event = await trackSaveFlow(d, RANGE, onSaving, () => mounted);
+    const event = await trackSaveFlow(d, onSaving, () => mounted);
 
     expect(event).toEqual({ type: 'canceled' });
     expect(onSaving).not.toHaveBeenCalled();
@@ -112,7 +99,6 @@ describe.each<{
     const onSaving = vi.fn();
     const event = await trackSaveFlow(
       { pickTrackOutput, saveTrack },
-      null,
       onSaving,
     );
     expect(event).toEqual({ type: 'failed', error });
@@ -148,7 +134,6 @@ describe.each<{
     const onSaving = vi.fn();
     const event = await trackSaveFlow(
       { pickTrackOutput: async () => ({ ok: true, path: '/exports/a.json' }), saveTrack },
-      null,
       onSaving,
     );
     expect(event).toEqual({ type: 'failed', error });
@@ -158,7 +143,7 @@ describe.each<{
 
 describe('trackSaveReducer', () => {
   const SAVING = { kind: 'saving' } as const;
-  const DONE = { kind: 'done', path: '/exports/a.json', scope: 'full recording (0:10)' } as const;
+  const DONE = { kind: 'done', path: '/exports/a.json' } as const;
   const DISK_FULL: StructuredError = { code: 'FS_DISK_FULL', detail: 'disk full' };
   const REVEAL_ERR: StructuredError = { code: 'REVEAL_FAILED', detail: 'the file could not be revealed' };
   const MISSING_DIR: StructuredError = { code: 'FS_NOT_FOUND', detail: 'the folder is missing' };
@@ -168,11 +153,10 @@ describe('trackSaveReducer', () => {
     expect(trackSaveReducer(null, { type: 'started' })).toEqual(SAVING);
   });
 
-  it('lands on done with the path and scope when the save succeeds', () => {
+  it('lands on done with the path when the save succeeds', () => {
     const state = trackSaveReducer(SAVING, {
       type: 'result',
       event: { type: 'saved', path: '/exports/a.json' },
-      scope: 'full recording (0:10)',
     });
     expect(state).toEqual(DONE);
   });
@@ -181,7 +165,6 @@ describe('trackSaveReducer', () => {
     const state = trackSaveReducer(SAVING, {
       type: 'result',
       event: { type: 'failed', error: DISK_FULL },
-      scope: 'full recording (0:10)',
     });
     expect(state).toEqual({ kind: 'error', error: DISK_FULL });
   });
@@ -190,7 +173,6 @@ describe('trackSaveReducer', () => {
     const state = trackSaveReducer(SAVING, {
       type: 'result',
       event: { type: 'canceled' },
-      scope: 'full recording (0:10)',
     });
     expect(state).toBe(SAVING);
   });
@@ -240,16 +222,6 @@ describe('trackSaveReducer', () => {
   });
 });
 
-describe('trackScope', () => {
-  it('names the full recording without a loop', () => {
-    expect(trackScope(null, 30, 10)).toBe('full recording (0:10)');
-  });
-
-  it('names the In-Out segment with its frames', () => {
-    expect(trackScope(RANGE, 30, 10)).toBe('In–Out segment (0:04–0:10 · 181 frames)');
-  });
-});
-
 describe('trackPhaseText', () => {
   it('reads the saving phase', () => {
     expect(trackPhaseText({ kind: 'saving' })).toBe('Exporting telemetry…');
@@ -257,7 +229,7 @@ describe('trackPhaseText', () => {
 
   it('leads the done phase with the success sentence', () => {
     expect(
-      trackPhaseText({ kind: 'done', path: '/exports/a.json', scope: 'full recording (0:10)' }),
+      trackPhaseText({ kind: 'done', path: '/exports/a.json' }),
     ).toBe('Telemetry exported.');
   });
 

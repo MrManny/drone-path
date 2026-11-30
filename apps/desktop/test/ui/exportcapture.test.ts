@@ -19,7 +19,7 @@ describe('capture progress events', () => {
 
     let state = exportReducer(initialExportState(768, 768), {
       type: 'start',
-      request: { outPath: '/exports/a.mp4', config: { ...DEFAULT_CONFIG }, range: null },
+      request: { outPath: '/exports/a.mp4', config: { ...DEFAULT_CONFIG } },
     });
     const fractions: (number | null)[] = [];
     for (const progress of events) {

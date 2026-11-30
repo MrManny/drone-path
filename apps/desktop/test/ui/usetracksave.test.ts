@@ -16,7 +16,6 @@ afterEach(() => {
 const DONE = {
   kind: 'done' as const,
   path: '/exports/flight.telemetry.json',
-  scope: 'full recording (0:10)',
 };
 
 interface BridgeOverrides {
@@ -52,7 +51,7 @@ function mountTrackSave() {
   const view = renderHook(() => useTrackSave({ onOpen }));
   const save = (): void => {
     act(() => {
-      view.result.current.save(null, 'full recording (0:10)');
+      view.result.current.save();
     });
   };
   const reveal = (): void => {
@@ -73,14 +72,13 @@ function mountTrackSave() {
 }
 
 describe('useTrackSave save', () => {
-  it('lands on done with the written path and the scope', async () => {
+  it('lands on done with the written path', async () => {
     const bridge = installBridge();
     const track = mountTrackSave();
     await track.reachDone();
     expect(track.result.current.phase).toEqual(DONE);
     expect(bridge.saveTrack).toHaveBeenCalledWith({
       outPath: '/exports/flight.telemetry.json',
-      range: null,
     });
   });
 

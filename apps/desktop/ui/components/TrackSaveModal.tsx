@@ -45,7 +45,6 @@ export function TrackSaveModal({
             <p className="export-path" title={phase.path}>
               {phase.path}
             </p>
-            <p className="hint">{t('trackSaveModal.covers', { scope: phase.scope })}</p>
           </>
         ) : null}
 

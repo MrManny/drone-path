@@ -68,26 +68,25 @@ function installBridge(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe('useExport', () => {
-  it('starts closed and initializes from settings and loop on open', () => {
+  it('starts closed and initializes from settings on open', () => {
     const { result } = renderHook(() => useExport());
     expect(result.current.state).toBeNull();
     expect(result.current.busy).toBe(false);
 
     act(() => {
-      result.current.open(DEFAULT_CONFIG, { in: 10, out: 50 }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     expect(result.current.state?.phase).toBe('form');
     expect(result.current.state?.form).toEqual({
       width: DEFAULT_CONFIG.width,
       height: DEFAULT_CONFIG.height,
-      range: { start: 10, end: 50 },
     });
   });
 
   it('remembers committed sizes across close/open and forgets them on recording reset', () => {
     const { result } = renderHook(() => useExport());
     act(() => {
-      result.current.open(DEFAULT_CONFIG, { in: null, out: null }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     act(() => {
       result.current.dispatch({ type: 'setWidth', width: 1025 });
@@ -98,13 +97,13 @@ describe('useExport', () => {
     expect(result.current.state).toBeNull();
 
     act(() => {
-      result.current.open(DEFAULT_CONFIG, { in: null, out: null }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     expect(result.current.state?.form.width).toBe(1024);
 
     act(() => {
       result.current.reset();
-      result.current.open(DEFAULT_CONFIG, { in: null, out: null }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     expect(result.current.state?.form.width).toBe(DEFAULT_CONFIG.width);
   });
@@ -113,10 +112,10 @@ describe('useExport', () => {
     const { emitCapture, emitDone } = installBridge();
     const { result } = renderHook(() => useExport());
     act(() => {
-      result.current.open(DEFAULT_CONFIG, { in: null, out: null }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     act(() => {
-      result.current.start(DEFAULT_CONFIG, null);
+      result.current.start(DEFAULT_CONFIG);
     });
     await waitFor(() => expect(result.current.busy).toBe(true));
     emitCapture({ done: 1, total: 2 });
@@ -138,10 +137,10 @@ describe('useExport', () => {
     });
     const { result } = renderHook(() => useExport());
     act(() => {
-      result.current.open(DEFAULT_CONFIG, { in: null, out: null }, 100);
+      result.current.open(DEFAULT_CONFIG);
     });
     act(() => {
-      result.current.start(DEFAULT_CONFIG, null);
+      result.current.start(DEFAULT_CONFIG);
     });
     act(() => {
       result.current.reset();
