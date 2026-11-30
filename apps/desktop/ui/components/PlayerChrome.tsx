@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { FrameRange } from 'drone-path-core/frame-range';
@@ -68,6 +68,11 @@ export function PlayerChrome({
 }: PlayerChromeProps) {
   const t = useTranslation();
   const { video, durationSec } = session;
+  const { style, zoom } = settings;
+  const sceneData = useMemo(
+    () => ({ ...restyleSession(session, settings), hudPills: false }),
+    [session, settings],
+  );
   const {
     ready,
     playing,
@@ -78,6 +83,7 @@ export function PlayerChrome({
     setLoopPoint,
     setLoopFrame,
     clearLoop,
+    telemetry,
     scrubTo,
     stepBy,
     togglePlay,
@@ -87,13 +93,14 @@ export function PlayerChrome({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, loopControl, initialSeekSec);
+  } = usePlayback(video, durationSec, loopControl, initialSeekSec, sceneData);
   const { dispatchDialog } = dialogs;
   const [layout, setLayout] = useState<StageLayout>('split');
+  const [railWidth, setRailWidth] = useState<number | null>(null);
   const swap = useCallback(() => setLayout((prev) => (prev === 'split' ? 'overlay' : 'split')), []);
-
-  const { style, zoom } = settings;
-  const sceneData = useMemo(() => restyleSession(session, settings), [session, settings]);
+  const openMapAppearance = useCallback(() => {
+    dispatchDialog({ type: 'openMapAppearance' });
+  }, [dispatchDialog]);
 
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
@@ -172,6 +179,7 @@ export function PlayerChrome({
         zoomStep: stepReviewZoom,
       }}
       hotkeyTiming={{ fps: video.fps, frames: video.frames }}
+      mainStyle={railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined}
       stage={
         <PlayerStage
           video={video}
@@ -185,7 +193,11 @@ export function PlayerChrome({
           replayHeightControl={replayHeightControl}
           onPlayState={setPlaying}
           notice={openNotice}
+          telemetry={telemetry}
+          onOpenMapAppearance={openMapAppearance}
           zoomControls={{ zoom, style, onStep: stepZoom, notice: zoomNoticeText }}
+          railWidth={railWidth}
+          onRailWidthChange={setRailWidth}
         />
       }
       transport={{ ready, playing, speed, fps: video.fps, durationSec, timeRef }}

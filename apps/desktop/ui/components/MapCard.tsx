@@ -8,6 +8,8 @@ import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
+import type { StripTelemetry } from '../lib/stripreadout.js';
+import { stripTelemetryAt } from '../lib/stripreadout.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
@@ -22,6 +24,8 @@ type MapCardProps =
       data: SceneData;
       onScene: (scene: Scene) => void;
       layout: StageLayout;
+      telemetry?: StripTelemetry;
+      onOpenMapAppearance?: () => void;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
       onReplayCamera?: (camera: ReplayCameraControls | null) => void;
@@ -100,10 +104,6 @@ export function MapCard(props: MapCardProps) {
   const onReplayFailure = useCallback(() => {
     if (activeSource && currentSource.current === activeSource) setReplay('failed');
   }, [activeSource]);
-  // The scene writes the chip readouts into the strip's readout host. It stays
-  // mounted for the whole scene lifetime so the element the scene holds never
-  // goes stale when the HUD toggles.
-  const stripRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!delivery) return;
@@ -136,7 +136,7 @@ export function MapCard(props: MapCardProps) {
         <>
           <div className="map-card-map">
             <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
-              <MapIsland data={withScene.data} onScene={handleScene} hudHostRef={stripRef} />
+              <MapIsland data={withScene.data} onScene={handleScene} />
             </div>
             {activeSource ? (
               <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
@@ -167,8 +167,9 @@ export function MapCard(props: MapCardProps) {
             ) : null}
           </div>
           <MapStrip
-            hudHostRef={stripRef}
             layout={layout}
+            telemetry={withScene.telemetry ?? stripTelemetryAt(withScene.data, 0)}
+            onOpenMapAppearance={withScene.onOpenMapAppearance}
             zoomControls={replayReady ? undefined : withScene.zoomControls}
             visibleZoom={withScene.data.zoom}
           />

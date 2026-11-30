@@ -1359,3 +1359,55 @@ describe('PlayerChrome export telemetry', () => {
     expect(screen.getByText('Covers the In–Out segment (0:00–0:03 · 80 frames)')).toBeTruthy();
   });
 });
+
+describe('PlayerChrome review telemetry strip (#475)', () => {
+  it('hides telemetry and cog when HUD readouts are off while keeping 2D zoom reachable', () => {
+    render(<Chrome session={SESSION} settings={SETTINGS} onSettingsChange={() => {}} onOpen={() => {}} />);
+    expect(document.querySelector('.map-strip-telemetry')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Zoom level' })).toBeTruthy();
+  });
+
+  it('shows live inline telemetry and opens Map appearance from the cog button', () => {
+    const enabled: RenderConfig = {
+      ...SETTINGS,
+      hud: { heading: false, alt: true, speed: true },
+    };
+    render(<Chrome session={SESSION} settings={enabled} onSettingsChange={() => {}} onOpen={() => {}} />);
+    expect(document.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 10 m');
+
+    const scrub = document.querySelector('input[type="range"]') as HTMLInputElement;
+    fireEvent.change(scrub, { target: { value: '1' } });
+    act(() => flushRaf());
+    expect(document.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 2.5 m/s · Altitude: 11 m');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Map appearance' }));
+    expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
+  });
+});
+
+describe('PlayerChrome resizable split pane (#476)', () => {
+  it('resizes via the separator without stepping playback frames', async () => {
+    const fake = await renderPlayer();
+    const sep = screen.getByRole('separator', { name: 'Resize map pane' });
+    sep.focus();
+    key(sep, { key: 'ArrowLeft' });
+    act(() => flushRaf());
+    expect(fake.state.currentTime).toBe(0);
+    const main = document.querySelector('.workspace-main') as HTMLElement;
+    expect(main.style.getPropertyValue('--rail-w')).toBe('296px');
+  });
+
+  it('preserves the resized split width across PiP swaps', () => {
+    render(<Chrome session={SESSION} settings={SETTINGS} onSettingsChange={() => {}} onOpen={() => {}} />);
+    const sep = screen.getByRole('separator', { name: 'Resize map pane' });
+    fireEvent.keyDown(sep, { key: 'End' });
+    const main = document.querySelector('.workspace-main') as HTMLElement;
+    expect(main.style.getPropertyValue('--rail-w')).toBe('372px');
+
+    key(window, { key: 'p' });
+    expect(screen.queryByRole('separator')).toBeNull();
+    key(window, { key: 'p' });
+    expect(screen.getByRole('separator', { name: 'Resize map pane' }).getAttribute('aria-valuenow')).toBe('372');
+  });
+});

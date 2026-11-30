@@ -302,19 +302,35 @@ describe('MapCard map-loading busy state', () => {
   );
 });
 
-describe('MapCard chip strip (#236)', () => {
+describe('MapCard chip strip (#236, #475)', () => {
+  const TELEMETRY_DATA = {
+    hud: { heading: false, alt: true, speed: true },
+    speed: [0.4],
+    alt: [9],
+    zoom: 14,
+  } as unknown as SceneData;
+  const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
+
   it.for(['split', 'overlay'] as const)(
-    'mounts the strip outside the map area in the %s layout',
+    'mounts the strip outside the map area when telemetry or zoom is present in the %s layout',
     (layout) => {
-      const { container } = render(<MapCard data={DATA} onScene={() => {}} layout={layout} />);
+      const { container } = render(
+        <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
+      );
       const card = container.querySelector('.map-card') as HTMLElement;
       const map = card.querySelector('.map-card-map') as HTMLElement;
       const strip = card.querySelector('.map-card-strip') as HTMLElement;
       expect(map).toBeTruthy();
       expect(strip).toBeTruthy();
       expect(map.nextElementSibling).toBe(strip);
+      expect(strip.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
     },
   );
+
+  it('renders no strip when neither telemetry nor zoom controls are present', () => {
+    const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
+    expect(container.querySelector('.map-card-strip')).toBeNull();
+  });
 
   it('keeps the island in the map area and the busy label on the card', () => {
     const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
@@ -329,15 +345,15 @@ describe('MapCard chip strip (#236)', () => {
     expect(container.querySelector('.map-card-map')).toBeNull();
   });
 
-  it('keeps one strip and its readout host alive across layout swaps for the scene', () => {
+  it('keeps one strip alive across layout swaps when zoom or telemetry is shown', () => {
     const { container, rerender } = render(
-      <MapCard data={DATA} onScene={() => {}} layout="split" />,
+      <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout="split" zoomControls={CONTROLS} />,
     );
     const strip = container.querySelector('.map-card-strip');
-    const readouts = container.querySelector('.map-strip-readouts');
-    rerender(<MapCard data={DATA} onScene={() => {}} layout="overlay" />);
+    rerender(
+      <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout="overlay" zoomControls={CONTROLS} />,
+    );
     expect(container.querySelector('.map-card-strip')).toBe(strip);
-    expect(container.querySelector('.map-strip-readouts')).toBe(readouts);
   });
 });
 
@@ -389,73 +405,33 @@ describe('MapCard zoom column (#270, #272)', () => {
     expect(onStep).toHaveBeenNthCalledWith(2, -1);
   });
 
-  it('renders the readout host but no zoom column without zoom controls', () => {
-    const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
+  it('renders the telemetry row without a zoom column when zoomControls is omitted', () => {
+    const { container } = render(
+      <MapCard
+        data={{ hud: { heading: false, alt: true, speed: false }, speed: [], alt: [12], zoom: 14 } as unknown as SceneData}
+        onScene={() => {}}
+        layout="split"
+      />,
+    );
     expect(container.querySelector('.map-strip-zoom')).toBeNull();
-    expect(container.querySelector('.map-strip-readouts')).toBeTruthy();
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 12 m');
   });
 });
 
-describe('MapCard style contract (#236)', () => {
+describe('MapCard style contract (#236, #475)', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
 
-  it('keeps the readouts in one bottom strip outside the map image', () => {
+  it('keeps the strip in one compact flex footer outside the map image', () => {
     expect(cssText).toMatch(/\.map-card \{[^}]*flex-direction: column/);
     expect(cssText).toMatch(/\.map-card-map \{[^}]*flex: 1 1 auto/);
     expect(cssText).toMatch(/\.map-card-strip \{[^}]*flex: none/);
-    // The strip never hides (#272): disabled chips keep their column and read "--".
-    expect(cssText).not.toContain('.map-card-strip:empty');
+    expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: flex/);
+    expect(cssText).toMatch(/\.map-strip-telemetry \{[^}]*font-variant-numeric: tabular-nums/);
+    expect(cssText).toMatch(/\.map-strip-settings \{[^}]*width: 24px/);
   });
 
-  it('stacks the strip labels above dimmable values', () => {
-    expect(cssText).toMatch(/\.map-readout \.label,[^}]*font-size: var\(--type-label\)/);
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*font-size: var\(--type-readout-emphasis\)/);
-    expect(cssText).toMatch(/\.map-readout-off \.value,\s*\.readout\.readout-off \{[^}]*color: var\(--text-3\)/);
-  });
-
-  it('aligns labels and values on two shared grid rows (#272 feedback)', () => {
-    // One two-row grid: labels share a line and values and the stepper share
-    // one baseline; the scene cells join the rows through display: contents.
-    expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: grid/);
-    expect(cssText).toMatch(/\.map-card-strip \{[^}]*align-items: baseline/);
-    expect(cssText).toMatch(/\.map-strip-readouts,[^}]*display: contents/);
-    expect(cssText).toMatch(/\.map-readout \.label,[^}]*grid-row: 1/);
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*grid-row: 2/);
-    expect(cssText).toMatch(/#chip-speed \.label,[^}]*grid-column: 1/);
-    expect(cssText).toMatch(/#chip-alt \.label,[^}]*grid-column: 2/);
-    expect(cssText).toMatch(/\.map-strip-zoom \.map-zoom-stepper \{[^}]*grid-row: 2/);
-  });
-
-  it('keeps every value-line box on one 30px baseline (#272 feedback)', () => {
-    // The value and the stepper buttons share identical 30px line boxes in
-    // plain inline flow, so the glyphs sit on one text baseline by
-    // construction — no flex baseline synthesis to drift.
-    expect(cssText).toMatch(/\.map-readout \.value \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper button \{[^}]*line-height: 30px/);
-    expect(cssText).toMatch(/\.map-zoom-stepper button \{[^}]*display: inline-block/);
-  });
-
-  it('scales the strip micro-labels down in the compact card', () => {
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.label,[^}]*font-size: 9px/);
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.value \{[^}]*font-size: 12px/);
-    expect(cssText).toMatch(/\.map-card-overlay \.map-readout \.unit \{[^}]*font-size: 9px/);
-  });
-
-  it('keeps the zoom readout column in the compact strip (#287)', () => {
-    // The PiP strip keeps the Zoom column down to its readout: a third grid
-    // column, placed like the values and scaled to the compact value line.
-    expect(cssText).toMatch(
-      /\.map-card-overlay \.map-card-strip \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) auto/,
-    );
-    expect(cssText).toMatch(/\.map-strip-zoom > \.map-zoom-level \{[^}]*grid-row: 2/);
-    expect(cssText).toMatch(
-      /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
-    );
-  });
-
-  it('keeps the zoom stepper bare with no pill container or borders (#272)', () => {
+  it('keeps zoom stepper bare with no pill container or borders (#272)', () => {
     expect(cssText).not.toContain('.map-zoom-pill');
     expect(cssText).not.toContain('.map-card-zoom');
     const group = /\.map-zoom-stepper \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
@@ -464,6 +440,14 @@ describe('MapCard style contract (#236)', () => {
     const buttons = /\.map-zoom-stepper button \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(buttons).toContain('border: 0');
     expect(buttons).toContain('background: transparent');
+  });
+
+  it('scales the compact overlay strip down in the PiP card', () => {
+    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-telemetry \{[^}]*font-size: 11px/);
+    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-zoom \.label \{[^}]*font-size: 9px/);
+    expect(cssText).toMatch(
+      /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
+    );
   });
 
   it('renders the compact attribution flush on the map bottom row', () => {

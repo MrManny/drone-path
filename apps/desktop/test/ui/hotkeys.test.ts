@@ -17,6 +17,10 @@ const tab = {
   tagName: 'BUTTON',
   getAttribute: (name: string) => (name === 'role' ? 'tab' : null),
 };
+const separator = {
+  tagName: 'DIV',
+  getAttribute: (name: string) => (name === 'role' ? 'separator' : null),
+};
 
 function mapSequence(
   events: HotkeyEvent[],
@@ -188,6 +192,13 @@ describe('mapKey', () => {
     { name: 'ArrowRight yields to a focused tab', event: { key: 'ArrowRight', target: tab }, want: null },
     { name: 'Home yields to a focused tab', event: { key: 'Home', target: tab }, want: null },
     { name: 'End yields to a focused tab', event: { key: 'End', target: tab }, want: null },
+    { name: 'ArrowLeft yields to a focused separator (#476)', event: { key: 'ArrowLeft', target: separator }, want: null },
+    { name: 'ArrowRight yields to a focused separator (#476)', event: { key: 'ArrowRight', target: separator }, want: null },
+    { name: 'Shift+ArrowLeft yields to a focused separator (#476)', event: { key: 'ArrowLeft', shiftKey: true, target: separator }, want: null },
+    { name: 'Shift+ArrowRight yields to a focused separator (#476)', event: { key: 'ArrowRight', shiftKey: true, target: separator }, want: null },
+    { name: 'Home yields to a focused separator (#476)', event: { key: 'Home', target: separator }, want: null },
+    { name: 'End yields to a focused separator (#476)', event: { key: 'End', target: separator }, want: null },
+    { name: 'Space still toggles play on a focused separator', event: { key: ' ', target: separator }, want: { type: 'togglePlay' } },
     { name: 'Space yields to a focused checkbox', event: { key: ' ', target: checkbox }, want: null },
     { name: 'first Esc leaves a select dropdown alone', event: { key: 'Escape', target: select }, ctx: MODAL, want: null },
     {
