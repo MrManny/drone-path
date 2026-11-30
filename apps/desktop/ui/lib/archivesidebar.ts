@@ -8,7 +8,7 @@ export type ArchiveSort = 'oldest' | 'newest';
 export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort) {
   const needle = search.trim().toLowerCase();
   let matchCount = 0;
-  const visible = flights.flatMap((flight, index) => {
+  const visible = flights.flatMap((flight) => {
     if (flight.clips.length === 0) return [];
     const matches = needle
       ? new Set(flight.clips
@@ -19,7 +19,7 @@ export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: str
     matchCount += matches?.size ?? flight.clips.length;
     const firstTime = flight.clips[0]?.cameraCreationTime;
     const start = flight.startMs !== undefined ? flight.startMs : firstTime ? zonedTimeMs(firstTime) : null;
-    return [{ flight, index, matches, start: Number.isFinite(start) ? start : null }];
+    return [{ flight, matches, start: Number.isFinite(start) ? start : null }];
   });
 
   visible.sort((a, b) => {

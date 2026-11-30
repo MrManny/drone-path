@@ -87,10 +87,6 @@
   "archiveWorkspace.undated": "Sin fecha",
   "archiveWorkspace.addFolder": "Añadir carpeta…",
   "archiveWorkspace.cancelScan": "Cancelar análisis",
-  "archiveWorkspace.clipCount": {
-    "one": "{count} clip",
-    "other": "{count} clips"
-  },
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
   "archiveWorkspace.emptyPrompt": "Añade una carpeta con grabaciones de dron para explorar vuelos y abrir cualquier clip para revisarlo.",

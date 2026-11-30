@@ -87,10 +87,6 @@
   "archiveWorkspace.undated": "Sans date",
   "archiveWorkspace.addFolder": "Ajouter un dossier…",
   "archiveWorkspace.cancelScan": "Annuler l’analyse",
-  "archiveWorkspace.clipCount": {
-    "one": "{count} clip",
-    "other": "{count} clips"
-  },
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
   "archiveWorkspace.emptyPrompt": "Ajoute un dossier d’enregistrements de drone pour parcourir les vols et ouvrir un extrait pour l’examiner.",

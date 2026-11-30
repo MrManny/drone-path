@@ -87,10 +87,6 @@
   "archiveWorkspace.undated": "Undated",
   "archiveWorkspace.addFolder": "Add folder…",
   "archiveWorkspace.cancelScan": "Cancel scan",
-  "archiveWorkspace.clipCount": {
-    "one": "{count} clip",
-    "other": "{count} clips"
-  },
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
   "archiveWorkspace.emptyPrompt": "Add a folder of drone recordings to browse flights and open any clip for review.",

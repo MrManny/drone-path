@@ -85,9 +85,6 @@
   "archiveWorkspace.undated": "日付なし",
   "archiveWorkspace.addFolder": "フォルダーを追加…",
   "archiveWorkspace.cancelScan": "スキャンをキャンセル",
-  "archiveWorkspace.clipCount": {
-    "other": "{count} 件のクリップ"
-  },
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
   "archiveWorkspace.emptyPrompt": "ドローンの撮影動画が入ったフォルダーを追加すると、飛行一覧を表示して任意のクリップをレビューできます。",
