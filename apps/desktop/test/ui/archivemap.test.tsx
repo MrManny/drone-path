@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
@@ -8,6 +9,7 @@ import { installResizeObserverStub } from './harness.js';
 
 const leafletMock = vi.hoisted(() => {
   type Handler = (ev?: unknown) => void;
+  type FakeGroup = { layers: Set<FakeLayer> };
   interface FakeLayer {
     options: Record<string, unknown>;
     handlers: Map<string, Handler[]>;
@@ -15,7 +17,7 @@ const leafletMock = vi.hoisted(() => {
     tooltip?: string;
     on: (ev: string, fn: Handler) => FakeLayer;
     trigger: (ev: string, evData?: unknown) => void;
-    addTo: (group: unknown) => FakeLayer;
+    addTo: (group: FakeGroup) => FakeLayer;
     remove: () => void;
     setStyle: (opts: Record<string, unknown>) => void;
     bringToFront: () => void;
@@ -37,7 +39,8 @@ const leafletMock = vi.hoisted(() => {
       trigger(ev, evData) {
         for (const fn of handlers.get(ev) ?? []) fn(evData);
       },
-      addTo() {
+      addTo(group) {
+        group.layers?.add(layer);
         return layer;
       },
       remove: vi.fn(),
@@ -78,6 +81,7 @@ const leafletMock = vi.hoisted(() => {
   const circleMarkers: FakeLayer[] = [];
   const canvasInstances: Record<string, unknown>[] = [];
   const mapCalls: Record<string, unknown>[] = [];
+  const panes = new Map<string, HTMLElement>();
 
   const fakeMap = {
     fitBounds: vi.fn((bounds: { _southWest: { lat: number; lng: number }; _northEast: { lat: number; lng: number } }) => {
@@ -97,6 +101,17 @@ const leafletMock = vi.hoisted(() => {
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
     getBounds: vi.fn(() => currentBounds),
+    getPane: vi.fn((name: string) => panes.get(name)),
+    createPane: vi.fn((name: string) => {
+      const pane = document.createElement('div');
+      panes.set(name, pane);
+      return pane;
+    }),
+    getSize: vi.fn((): [number, number] => [100, 100]),
+    latLngToContainerPoint: vi.fn(([lat, lon]: [number, number]) => {
+      const scale = 1000 * 2 ** (zoomLevel - 13);
+      return [50 + (lon - currentCenter.lng) * scale, 50 - (lat - currentCenter.lat) * scale] as const;
+    }),
     zoomIn: vi.fn(() => {
       zoomLevel += 1;
       for (const fn of mapHandlers.get('zoomend') ?? []) fn();
@@ -107,9 +122,16 @@ const leafletMock = vi.hoisted(() => {
     }),
     invalidateSize: vi.fn(),
     on: vi.fn((ev: string, fn: Handler) => {
-      const list = mapHandlers.get(ev) ?? [];
-      list.push(fn);
-      mapHandlers.set(ev, list);
+      for (const type of ev.split(' ')) {
+        const list = mapHandlers.get(type) ?? [];
+        list.push(fn);
+        mapHandlers.set(type, list);
+      }
+    }),
+    off: vi.fn((ev: string, fn: Handler) => {
+      for (const type of ev.split(' ')) {
+        mapHandlers.set(type, (mapHandlers.get(type) ?? []).filter((handler) => handler !== fn));
+      }
     }),
     remove: vi.fn(),
   };
@@ -120,7 +142,7 @@ const leafletMock = vi.hoisted(() => {
       return fakeMap;
     }),
     canvas: vi.fn((opts: Record<string, unknown>) => {
-      const renderer = { _canvasOpts: opts };
+      const renderer = { _canvasOpts: opts, remove: vi.fn() };
       canvasInstances.push(renderer);
       return renderer;
     }),
@@ -156,12 +178,18 @@ const leafletMock = vi.hoisted(() => {
       return tl;
     }),
     layerGroup: vi.fn(() => {
+      const layers = new Set<FakeLayer>();
+      const clearLayers = vi.fn(() => {
+        for (const collection of [polylines, circleMarkers]) {
+          collection.splice(0, collection.length, ...collection.filter((layer) => !layers.has(layer)));
+        }
+        layers.clear();
+      });
       const group = {
+        layers,
         addTo: vi.fn(() => group),
-        clearLayers: vi.fn(() => {
-          polylines.length = 0;
-          circleMarkers.length = 0;
-        }),
+        clearLayers,
+        remove: clearLayers,
       };
       return group;
     }),
@@ -205,12 +233,27 @@ const leafletMock = vi.hoisted(() => {
       circleMarkers.length = 0;
       canvasInstances.length = 0;
       mapCalls.length = 0;
+      panes.clear();
       vi.clearAllMocks();
     },
   };
 });
 
-vi.mock('leaflet', () => ({ default: leafletMock.L }));
+vi.mock('leaflet', async (importOriginal) => {
+  const actual = (await importOriginal<{ default: typeof Leaflet }>()).default;
+  return {
+    default: {
+      ...leafletMock.L,
+      bounds: actual.bounds,
+      LineUtil: actual.LineUtil,
+      map: (...args: Parameters<typeof leafletMock.L.map>) => ({
+        ...leafletMock.L.map(...args),
+        latLngToContainerPoint: (point: [number, number]) =>
+          actual.point(...leafletMock.fakeMap.latLngToContainerPoint(point)),
+      }),
+    },
+  };
+});
 
 const FLIGHTS: ArchiveFlightDto[] = [
   {
@@ -281,6 +324,71 @@ afterEach(() => {
 });
 
 describe('ArchiveMap', () => {
+  it('draws a start dot above a cluster and highlights both clips after zooming', async () => {
+    const onSelectClip = vi.fn();
+    const view = { center: { lat: 46.6, lon: 14.2 }, zoom: 10 };
+    const { rerender } = render(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+        onSelectClip={onSelectClip} initialMapView={view} />,
+    );
+    await waitFor(() => expect(leafletMock.circleMarkers[0]?.tooltip).toBe('2'));
+    rerender(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+        onSelectClip={onSelectClip} initialMapView={view} hoveredFlightId="f1" />,
+    );
+    expect(leafletMock.L.circleMarker).toHaveBeenLastCalledWith([46.6, 14.2],
+      expect.objectContaining({ interactive: false, fillColor: '#f0a967' }));
+    expect(leafletMock.fakeMap.getPane('archive-flight-hover')?.style.zIndex).toBe('660');
+    expect(leafletMock.circleMarkers).toHaveLength(2);
+
+    act(() => {
+      leafletMock.setZoom(15);
+      leafletMock.triggerMap('moveend');
+    });
+    expect(leafletMock.circleMarkers).toHaveLength(0);
+    expect(leafletMock.polylines.filter(({ options }) => options.interactive === false)).toHaveLength(2);
+    expect(leafletMock.L.polyline).toHaveBeenCalledWith(
+      [[[46.6, 14.2], [46.605, 14.205]], [[46.606, 14.206], [46.61, 14.21]]],
+      expect.objectContaining({ interactive: false, color: '#f0a967' }),
+    );
+
+    rerender(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+        onSelectClip={onSelectClip} initialMapView={view} />,
+    );
+    expect(leafletMock.polylines).toHaveLength(2);
+    expect(leafletMock.polylines.every(({ options }) => options.interactive !== false)).toBe(true);
+    expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(1);
+    expect(leafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+    expect(onSelectClip).not.toHaveBeenCalled();
+  });
+
+  it('highlights a track that crosses the viewport and clears after panning it fully out of view', async () => {
+    const clip = { ...FLIGHTS[0].clips[0], bbox: null, track: [[
+      { lat: 46.6, lon: 14, tSec: 0 },
+      { lat: 46.6, lon: 14.4, tSec: 5 },
+    ]] };
+    const flights = [FLIGHTS[0], { flightId: 'crossing', clips: [clip] },
+      { flightId: 'no-gps', clips: [{ ...clip, bbox: null, track: [], telemetry: null }] }];
+    const props = {
+      flights, style: 'satellite' as const, selectedClipPath: null, onSelectClip: vi.fn(),
+      initialMapView: { center: { lat: 46.6, lon: 14.2 }, zoom: 15 },
+    };
+    const { rerender } = render(<ArchiveMap {...props} hoveredFlightId="crossing" />);
+    const hoverLayers = () => [...leafletMock.polylines, ...leafletMock.circleMarkers]
+      .filter(({ options }) => options.interactive === false);
+    await waitFor(() => expect(hoverLayers()).toHaveLength(2));
+    act(() => {
+      leafletMock.setCenter(47, 15);
+      leafletMock.triggerMap('moveend');
+    });
+    expect(hoverLayers()).toHaveLength(0);
+    rerender(<ArchiveMap {...props} hoveredFlightId="no-gps" />);
+    expect(hoverLayers()).toHaveLength(0);
+    expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(1);
+    expect(leafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+  });
+
   it('initializes Canvas-rendered Leaflet map with tile proxy and style switching', async () => {
     const onStyleChange = vi.fn();
     const { rerender } = render(

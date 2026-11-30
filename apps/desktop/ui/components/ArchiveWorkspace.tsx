@@ -72,6 +72,7 @@ export function ArchiveWorkspace({
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ArchiveSort>('oldest');
+  const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const {
@@ -123,6 +124,10 @@ export function ArchiveWorkspace({
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
   const { dates, matchCount } = useMemo(() => archiveSidebar(flights, search, sort), [flights, search, sort]);
+  if (hoveredFlightId !== null && !dates.some(([, items]) =>
+    items.some(({ flight }) => flight.flightId === hoveredFlightId))) {
+    setHoveredFlightId(null);
+  }
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
 
   const handleSelectClipFromMap = useCallback(
@@ -298,6 +303,7 @@ export function ArchiveWorkspace({
                         <ul className="archive-flight-list">
                           {items.map(({ flight, index, matches }) => (
                             <ArchiveFlightCard key={flight.flightId} flight={flight} index={index}
+                              onHover={setHoveredFlightId}
                               matches={matches} expanded={expandedFlights.has(flight.flightId)}
                               onToggle={() => setExpandedFlights((previous) => {
                                 const next = new Set(previous);
@@ -319,6 +325,7 @@ export function ArchiveWorkspace({
           <section className="archive-map-pane">
             <ArchiveMap
               flights={flights}
+              hoveredFlightId={hoveredFlightId}
               style={mapStyle}
               selectedClipPath={selectedClipPath}
               onSelectClip={handleSelectClipFromMap}
