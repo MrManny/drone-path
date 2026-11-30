@@ -207,7 +207,7 @@ const SAMPLE_QUERY: ArchiveQueryResult = {
 };
 
 async function expandFirstFlight() {
-  const disclosure = await screen.findByRole('button', { name: 'Show clips for Flight 1' });
+  const disclosure = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
   if (disclosure.getAttribute('aria-expanded') === 'false') fireEvent.click(disclosure);
 }
 
@@ -619,7 +619,7 @@ describe('Archive workspace and mode switch', () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
-    const disclosure = await screen.findByRole('button', { name: 'Show clips for Flight 1' });
+    const disclosure = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
     const img = disclosure.querySelector<HTMLImageElement>('img');
     expect(img).not.toBeNull();
     expect(img!.getAttribute('loading')).toBe('lazy');
@@ -643,7 +643,89 @@ describe('Archive workspace and mode switch', () => {
     await waitFor(() => expect(bridge.revealArchiveClip).toHaveBeenCalledWith(SAMPLE_CLIP_PATH));
   });
 
-  it('opens or reveals a single clip directly from its flight card', async () => {
+  it('summarizes a flight using the first filename and all clip totals', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    const longName = 'DJI_0001_a_long_first_recording_filename_0001.MP4';
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [{
+          flightId: 'flight',
+          clips: [
+            { ...first, path: longName, posterId: undefined },
+            { ...second, posterId: SAMPLE_POSTER_ID, telemetry: { ...first.telemetry!, trackDistanceM: 230 } },
+          ],
+        }, {
+          flightId: 'no-gps',
+          clips: [{ ...second, availability: 'online' }],
+        }],
+      },
+    });
+    render(<Page />);
+
+    const card = await screen.findByRole('button', {
+      name: 'Show clips for ' + longName, description: /January 1, 2026.*0:08.*350 m.*GPS track/,
+    });
+    const details = card.querySelector('.archive-flight-details')!;
+    expect([...details.children].map((child) => child.classList[0])).toEqual([
+      'archive-flight-title', 'archive-flight-date', 'archive-flight-meta', 'lucide',
+    ]);
+    expect(details.querySelector('.archive-flight-title')?.textContent).toBe(longName);
+    const prefix = details.querySelector('.archive-flight-name-prefix');
+    expect(prefix?.nextElementSibling?.textContent).toBe('0001.MP4');
+    expect(card.parentElement?.querySelector('.archive-flight-filename-tooltip')?.textContent).toBe(longName);
+    expect(details.querySelector('.archive-flight-date')?.textContent).toBe('January 1, 2026');
+    expect(details.querySelector('.archive-flight-meta')?.textContent).toBe('0:08 · 350 m');
+    expect(details.querySelector('.lucide-locate-fixed')).not.toBeNull();
+    expect(within(card).queryByText('GPS track')).toBeNull();
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('app://bundle/archive/poster/' + SAMPLE_POSTER_ID);
+
+    const noGps = screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review', description: /0:05.*No GPS/ });
+    expect(noGps.querySelector('.archive-flight-meta')?.textContent).toBe('0:05');
+    expect(noGps.querySelector('.lucide-locate-off')).not.toBeNull();
+    expect(within(noGps).queryByText('No GPS')).toBeNull();
+  });
+
+  it('keeps the full filename visible under the pointer and dismisses it with Escape', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [{
+          flightId: 'no-track',
+          clips: [{ ...first, telemetry: null, bbox: null, track: [] }, second],
+        }],
+      },
+    });
+    render(<Page />);
+
+    const card = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    const title = card.querySelector('.archive-flight-title')!;
+    const tooltip = card.parentElement!.querySelector<HTMLElement>('.archive-flight-filename-tooltip')!;
+    expect(tooltip.hidden).toBe(true);
+
+    fireEvent.pointerOver(title);
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.pointerOut(title, { relatedTarget: tooltip });
+    fireEvent.pointerOver(tooltip, { relatedTarget: title });
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(tooltip.hidden).toBe(true);
+    fireEvent.pointerOver(title, { relatedTarget: tooltip });
+    expect(tooltip.hidden).toBe(true);
+
+    fireEvent.pointerOut(title, { relatedTarget: document.body });
+    act(() => card.focus());
+    expect(document.activeElement).toBe(card);
+    expect(tooltip.hidden).toBe(false);
+    fireEvent.keyDown(card, { key: 'Escape' });
+    expect(tooltip.hidden).toBe(true);
+    expect(document.activeElement).toBe(card);
+  });
+
+  it('opens a single clip directly from its flight card without a reveal icon', async () => {
     const { bridge } = installArchiveBridge({
       initialRoots: ['E:\\Drone\\Flights'],
       queryResult: {
@@ -656,8 +738,7 @@ describe('Archive workspace and mode switch', () => {
 
     const card = await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     expect(card.getAttribute('aria-expanded')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal DJI_0001.MP4 in folder' }));
-    expect(bridge.revealArchiveClip).toHaveBeenCalledWith(SAMPLE_CLIP_PATH);
+    expect(screen.queryByRole('button', { name: 'Reveal DJI_0001.MP4 in folder' })).toBeNull();
     fireEvent.click(card);
     await waitFor(() => expect(bridge.openArchiveClip).toHaveBeenCalledWith(
       expect.objectContaining({ path: SAMPLE_CLIP_PATH }),
@@ -858,7 +939,6 @@ describe('Archive workspace and mode switch', () => {
     expect(screen.queryByRole('dialog', { name: 'Watched folders' })).toBeNull();
     expect(screen.queryByText('Archive index')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove Flights' })).toBeNull();
-    expect(screen.getByText('2 clips')).toBeTruthy();
     expect(screen.getByText('0:08')).toBeTruthy();
 
     fireEvent.click(toggle);
@@ -983,7 +1063,7 @@ describe('Archive workspace and mode switch', () => {
     ).toBeTruthy();
   });
 
-  it('hides flight duration when totalDurationSec is zero', async () => {
+  it('shows a known zero duration as 0:00', async () => {
     installArchiveBridge({
       initialRoots: ['E:\\Drone\\Flights'],
       queryResult: {
@@ -1010,8 +1090,8 @@ describe('Archive workspace and mode switch', () => {
     });
     const { container } = render(<Page />);
 
-    await screen.findByText('Flight 1');
-    expect(container.querySelector('.archive-flight-meta')?.textContent).toBe('1 clip');
+    await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    expect(container.querySelector('.archive-flight-meta')?.textContent).toBe('0:00 · 120 m');
   });
 
   it('groups and sorts flights by start date and searches filenames within the active Archive filters', async () => {
@@ -1027,7 +1107,7 @@ describe('Archive workspace and mode switch', () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'], queryResult: all });
     const { container } = render(<Page />);
 
-    await screen.findByText('January 1, 2026');
+    await screen.findByRole('heading', { name: 'January 1, 2026' });
     const headings = () => [...container.querySelectorAll('.archive-date-heading')].map((heading) => heading.textContent);
     expect(headings()).toEqual(['January 1, 2026', 'January 3, 2026', 'Undated']);
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
@@ -1039,8 +1119,8 @@ describe('Archive workspace and mode switch', () => {
     expect(screen.getByText('1 filename match out of 4')).toBeTruthy();
     expect(headings()).toEqual(['January 1, 2026']);
     expect(bridge.queryArchive.mock.calls).toHaveLength(queryCount);
-    const card = screen.getByRole('button', { name: 'Show clips for Flight 3' });
-    expect(within(card).getByText('DJI_0002.MP4').getAttribute('title')).toBe(SAMPLE_OFFLINE_PATH);
+    const card = screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    expect(card.querySelector('.archive-flight-title')?.textContent).toBe('DJI_0001.MP4');
     fireEvent.click(card);
     const rows = [...container.querySelectorAll('.archive-clip-row')];
     expect(rows.map((row) => row.getAttribute('data-archive-clip'))).toEqual([SAMPLE_CLIP_PATH, SAMPLE_OFFLINE_PATH]);
@@ -1067,7 +1147,7 @@ describe('Archive workspace and mode switch', () => {
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
     try {
       render(<Page />);
-      const card = await screen.findByRole('button', { name: 'Show clips for Flight 1' });
+      const card = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
       expect(card.getAttribute('aria-expanded')).toBe('false');
       await waitFor(() => expect(workspaceLeafletMock.polylines.length).toBeGreaterThan(0));
       act(() => workspaceLeafletMock.polylines[0].trigger('click'));
@@ -1086,7 +1166,7 @@ describe('Archive workspace and mode switch', () => {
     bridge.findArchiveAtPoint.mockImplementation(() => new Promise((resolve) => { resolveHits = resolve; }));
     render(<Page />);
     const toggle = await screen.findByRole('button', { name: 'What filmed here?' });
-    await screen.findByText('Flight 1');
+    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalled());
     fireEvent.click(toggle);
     expect(screen.getByText('Select a point on the map')).toBeTruthy();
@@ -1132,7 +1212,7 @@ describe('Archive workspace and mode switch', () => {
     });
 
     render(<Page />);
-    await screen.findByText('Flight 1');
+    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
 
     const detailCallsBefore = bridge.queryArchive.mock.calls.filter(

@@ -295,27 +295,28 @@ export function ArchiveWorkspace({
                   </div>
                 ) : (
                   <div className="archive-flights">
-                    {dates.map(([day, items]) => (
-                      <section key={day ?? 'undated'}>
-                        <h3 className="archive-date-heading">
-                          {day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated')}
-                        </h3>
-                        <ul className="archive-flight-list">
-                          {items.map(({ flight, index, matches }) => (
-                            <ArchiveFlightCard key={flight.flightId} flight={flight} index={index}
-                              onHover={setHoveredFlightId}
-                              matches={matches} expanded={expandedFlights.has(flight.flightId)}
-                              onToggle={() => setExpandedFlights((previous) => {
-                                const next = new Set(previous);
-                                if (!next.delete(flight.flightId)) next.add(flight.flightId);
-                                return next;
-                              })}
-                              opening={opening} selectedClipPath={selectedClipPath} onSelectClip={setSelectedClipPath}
-                              onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)} />
-                          ))}
-                        </ul>
-                      </section>
-                    ))}
+                    {dates.map(([day, items]) => {
+                      const recordingDate = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated');
+                      return (
+                        <section key={day ?? 'undated'}>
+                          <h3 className="archive-date-heading">{recordingDate}</h3>
+                          <ul className="archive-flight-list">
+                            {items.map(({ flight, matches }) => (
+                              <ArchiveFlightCard key={flight.flightId} flight={flight} recordingDate={recordingDate}
+                                onHover={setHoveredFlightId}
+                                matches={matches} expanded={expandedFlights.has(flight.flightId)}
+                                onToggle={() => setExpandedFlights((previous) => {
+                                  const next = new Set(previous);
+                                  if (!next.delete(flight.flightId)) next.add(flight.flightId);
+                                  return next;
+                                })}
+                                opening={opening} selectedClipPath={selectedClipPath} onSelectClip={setSelectedClipPath}
+                                onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)} />
+                            ))}
+                          </ul>
+                        </section>
+                      );
+                    })}
                   </div>
                 )}
               </div>

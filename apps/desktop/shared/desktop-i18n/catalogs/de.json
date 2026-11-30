@@ -87,10 +87,6 @@
   "archiveWorkspace.undated": "Ohne Datum",
   "archiveWorkspace.addFolder": "Ordner hinzufügen…",
   "archiveWorkspace.cancelScan": "Scan abbrechen",
-  "archiveWorkspace.clipCount": {
-    "one": "{count} Clip",
-    "other": "{count} Clips"
-  },
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
   "archiveWorkspace.emptyPrompt": "Füge einen Ordner mit Drohnenaufnahmen hinzu, um Flüge zu durchsuchen und Clips zur Prüfung zu öffnen.",

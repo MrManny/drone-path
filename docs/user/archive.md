@@ -86,7 +86,9 @@ Click **Clear filters** to reset every filter back to its default.
 
 ## Thumbnails, Reveal in folder, and archive exports
 
-Each flight group header shows the flight number, clip count, and total flight duration. Each 2-line clip row shows a lazy-loaded JPEG poster thumbnail extracted from the video (falling back to a film icon when unavailable), a readable filename (with the full file path in a hover tooltip), tabular duration and track distance, status badges (`No GPS`, `Offline`, or `Unreadable`) when applicable, and a **Reveal in folder** icon button beside online clips to highlight the file in your system file manager.
+Each flight card shows a thumbnail, the first clip’s filename, the recording date, total duration and track distance, and a GPS status icon. Flights without GPS omit track distance. Hover over the filename or focus the card to see the full name. Press **Esc** to close it. The thumbnail falls back to a film icon when a poster is unavailable.
+
+Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
 Click **Export…** above the recording list to open **Export archive**. If filters are active, the export includes only the recordings matching those filters.
 

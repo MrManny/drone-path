@@ -2221,6 +2221,7 @@ input[type='radio']:disabled {
   border-color: var(--accent);
 }
 .archive-flight-summary {
+  position: relative;
   display: flex;
   align-items: center;
 }
@@ -2255,9 +2256,38 @@ input[type='radio']:disabled {
   min-width: 0;
 }
 .archive-flight-title {
+  display: flex;
+  max-width: 100%;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
+.archive-flight-name-prefix {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.archive-flight-filename-tooltip {
+  position: absolute;
+  z-index: 1;
+  inset: 8px 8px auto;
+  padding: 4px 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.archive-flight-meta {
+  white-space: nowrap;
+}
+.archive-flight-gps {
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+.archive-flight-date,
 .archive-flight-meta,
 .archive-flight-match {
   color: var(--text-2);

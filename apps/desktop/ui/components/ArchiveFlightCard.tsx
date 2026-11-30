@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { ChevronDown, Film, FolderOpen } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { ChevronDown, Film, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
 
 import { archivePosterUrlFor } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
@@ -81,28 +81,58 @@ function RevealClip({ clip, onRevealClip }: { clip: Clip; onRevealClip: ClipActi
 
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
-  index: number;
+  recordingDate: string;
   matches: ReadonlySet<string> | null;
   expanded: boolean;
   onToggle: () => void;
   onHover: (flightId: string | null) => void;
 }
 
-export function ArchiveFlightCard({ flight, index, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
+export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
+  const [filenameHovered, setFilenameHovered] = useState(false);
+  const [filenameFocused, setFilenameFocused] = useState(false);
+  const [filenameDismissed, setFilenameDismissed] = useState(false);
+  const filenameVisible = (filenameHovered || filenameFocused) && !filenameDismissed;
+
+  useEffect(() => {
+    if (!filenameVisible) return;
+    const dismissFilename = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setFilenameDismissed(true);
+    };
+    window.addEventListener('keydown', dismissFilename, { capture: true });
+    return () => window.removeEventListener('keydown', dismissFilename, { capture: true });
+  }, [filenameVisible]);
+
   const { clips } = flight;
   const candidates = matches ? clips.filter(({ path }) => matches.has(path)) : clips;
   const representative = candidates.find(({ posterId }) => posterId && !failedPosters.has(posterId)) ?? candidates[0];
   const { posterId } = representative;
-  const name = leafName(representative.path);
+  const name = leafName(clips[0].path);
+  const nameCharacters = Array.from(name);
+  const suffixLength = Math.min(8, Math.floor(nameCharacters.length / 2));
+  const suffixStart = nameCharacters.length - suffixLength;
+  const namePrefix = nameCharacters.slice(0, suffixStart).join('');
+  const nameSuffix = nameCharacters.slice(suffixStart).join('');
   const multiple = clips.length > 1;
-  const label = t('archiveWorkspace.flightHeading', { index: index + 1 });
   const selected = clips.some(({ path }) => path === actions.selectedClipPath);
-  const totalDuration = clips.reduce((sum, clip) => sum + (clip.video?.durationSec ?? 0), 0);
+  const durations = clips.map(({ video }) => video?.durationSec).filter((duration) => typeof duration === 'number');
+  const totalDuration = durations.reduce((sum, duration) => sum + duration, 0);
   const allOffline = clips.every(({ availability }) => availability === 'offline');
-  const allGps = clips.every(({ telemetry }) => telemetry && telemetry.fixCount > 0);
-  const allNoGps = clips.every(({ status }) => status === 'no-telemetry' || status === 'no-gps');
+  const gpsClips = clips.filter(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
+  const totalDistance = gpsClips.reduce((sum, clip) => sum + (clip.telemetry?.trackDistanceM ?? 0), 0);
+  const GpsIcon = gpsClips.length > 0 ? LocateFixed : LocateOff;
+  const gpsLabel = gpsClips.length > 0 ? t('archiveWorkspace.gpsTrack') : t('archiveWorkspace.noTelemetryBadge');
+  const detailsId = useId();
+  const dateId = detailsId + '-date';
+  const totalsId = detailsId + '-totals';
+  const gpsLabelId = detailsId + '-gps';
+  const descriptionIds = [dateId, totalsId, gpsLabelId].join(' ');
+  const offlineSummary = !multiple && allOffline;
 
   return (
     <li className={`archive-flight${selected ? ' is-selected' : ''}`}
@@ -110,34 +140,61 @@ export function ArchiveFlightCard({ flight, index, matches, expanded, onToggle, 
         if (event.pointerType !== 'touch') onHover(flight.flightId);
       }}
       onPointerLeave={() => onHover(null)}>
-      <div className="archive-flight-summary">
-        <button className={`archive-flight-button${allOffline && !multiple ? ' is-offline' : ''}`}
+      <div className="archive-flight-summary" tabIndex={offlineSummary ? 0 : undefined}
+        role={offlineSummary ? 'group' : undefined}
+        aria-describedby={offlineSummary ? descriptionIds : undefined}
+        aria-label={offlineSummary ? t('archiveWorkspace.offlineClipLabel', { name }) : undefined}
+        onPointerLeave={() => setFilenameHovered(false)}
+        onFocus={(event) => {
+          if (!event.target.matches(':focus-visible')) return;
+          setFilenameFocused(true);
+          setFilenameDismissed(false);
+        }}
+        onBlur={() => setFilenameFocused(false)}>
+        <button className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
           {...(multiple ? {
             type: 'button' as const,
-            'aria-label': t('archiveWorkspace.flightClips', { flight: label }),
+            'aria-label': t('archiveWorkspace.flightClips', { flight: name }),
             'aria-expanded': expanded,
             onClick: onToggle,
-          } : clipButton(representative, actions, t))}>
+          } : clipButton(representative, actions, t))} aria-describedby={descriptionIds}>
           <Poster posterId={posterId && !failedPosters.has(posterId) ? posterId : undefined}
             onError={() => posterId && setFailedPosters((previous) => new Set([...previous, posterId]))} />
           <span className="archive-flight-details">
-            <span className="archive-flight-title">{label}</span>
-            <span className="archive-flight-meta readout">
-              <span>{t('archiveWorkspace.clipCount', { count: clips.length })}</span>
-              {totalDuration > 0 ? <span><span aria-hidden="true">{' · '}</span><span>{formatTime(totalDuration)}</span></span> : null}
+            <span className="archive-flight-title" aria-hidden="true"
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'touch' || filenameHovered) return;
+                setFilenameHovered(true);
+                setFilenameDismissed(false);
+              }}>
+              <span className="archive-flight-name-prefix">{namePrefix}</span>
+              <span>{nameSuffix}</span>
             </span>
-            <span className="archive-clip-name" title={representative.path}>{name}</span>
-            {multiple ? (
-              <>
-                {allOffline ? <span className="archive-badge archive-badge-offline">{t('archiveWorkspace.offlineBadge')}</span> : null}
-                {allGps || allNoGps ? <span className="archive-badge">{allGps ? t('archiveWorkspace.gpsTrack') : t('archiveWorkspace.noTelemetryBadge')}</span> : null}
-                {matches ? <span className="archive-flight-match">{t('archiveWorkspace.filenameMatches', { count: matches.size })}</span> : null}
-              </>
-            ) : <ClipBadge clip={representative} />}
+            <span className="archive-flight-date" id={dateId}>{recordingDate}</span>
+            <span className="archive-flight-meta readout" id={totalsId}>
+              <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
+              {gpsClips.length > 0 ? (
+                <>
+                  <span aria-hidden="true">{' · '}</span>
+                  <span>{formatArchiveDistance(totalDistance, t)}</span>
+                </>
+              ) : null}
+            </span>
+            <GpsIcon className="archive-flight-gps" aria-hidden="true" />
+            {allOffline ? (
+              <span className="archive-badge archive-badge-offline">{t('archiveWorkspace.offlineBadge')}</span>
+            ) : null}
+            {!multiple && !allOffline && representative.status === 'error' ? (
+              <span className="archive-badge archive-badge-error">{t('archiveWorkspace.errorBadge')}</span>
+            ) : null}
+            {multiple && matches ? (
+              <span className="archive-flight-match">{t('archiveWorkspace.filenameMatches', { count: matches.size })}</span>
+            ) : null}
           </span>
           {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
+          <span className="archive-flight-filename-tooltip" aria-hidden="true" hidden={!filenameVisible}>{name}</span>
         </button>
-        {multiple ? null : <RevealClip clip={representative} onRevealClip={actions.onRevealClip} />}
+        <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
       </div>
       {multiple && expanded ? (
         <ul className="archive-clip-list">
