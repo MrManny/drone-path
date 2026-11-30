@@ -66,7 +66,7 @@ describe('EmptyWorkspace skeleton', () => {
     const main = screen.getByRole('main');
     expect(main.className).toBe('workspace-main');
     expect([...main.children].map((row) => row.className)).toEqual([
-      'stage stage-split',
+      'stage',
       'transport',
       'timeline',
     ]);

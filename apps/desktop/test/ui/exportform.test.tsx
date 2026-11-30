@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { EncodeSettings } from 'drone-path-engine/config';
@@ -108,7 +108,7 @@ describe('ExportForm scan hierarchy', () => {
     const how = screen.getByRole('group', { name: 'Output and encoding' });
     const labels = [...how.querySelectorAll('.settings-label')].map((el) => el.textContent);
     expect(labels).toEqual(['Width', 'Height', 'Codec', 'Quality', 'Encoding preset']);
-    expect(how.querySelectorAll('.export-size .settings-row')).toHaveLength(2);
+    expect(within(how).getAllByRole('spinbutton')).toHaveLength(2);
     expect(how.querySelectorAll('.export-encode .settings-row')).toHaveLength(3);
   });
 });

@@ -313,14 +313,14 @@ describe('PlayerChrome view swap', () => {
     expect(card.className).toContain('map-card-split');
   });
 
-  it('flips the stage layout class the transport mirrors', () => {
+  it('toggles the picture-in-picture stage layout', () => {
     render(<Chrome session={SESSION} settings={SETTINGS} onSettingsChange={() => {}} onOpen={() => {}} />);
     const stage = document.querySelector('.stage') as HTMLElement;
-    expect(stage.className).toContain('stage-split');
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
     clickMenuItem('Picture in picture');
     expect(stage.className).toContain('stage-overlay');
     clickMenuItem('Picture in picture');
-    expect(stage.className).toContain('stage-split');
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
   });
 
   it('keeps the map island mounted across the swap, so playback stays synchronized', () => {

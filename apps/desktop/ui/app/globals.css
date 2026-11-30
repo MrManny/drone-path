@@ -826,11 +826,6 @@ button.primary {
 .segmented button.segment:hover:not(:disabled) {
   background: var(--surface-3);
 }
-/* Icon-only segments: a 16px glyph plus 7px padding keeps each segment at
-   one ~30px slot, matching the text segments' density. */
-.segmented button.segment-icon {
-  padding: 0 7px;
-}
 .segmented button.segment[aria-pressed='true'] {
   color: var(--accent-ink);
   background: var(--accent);
@@ -1274,10 +1269,7 @@ button.primary {
   font-size: var(--type-label);
   color: var(--text-2);
 }
-.map-style-tile[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
+.map-style-tile[aria-pressed='true'],
 .map-style-tile[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
@@ -1318,9 +1310,7 @@ button.primary {
 .trail-swatch-label {
   white-space: nowrap;
 }
-.trail-swatch[aria-pressed='true'] {
-  border-color: var(--accent);
-}
+.trail-swatch[aria-pressed='true'],
 .trail-swatch[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent);
 }
@@ -1441,10 +1431,7 @@ button.primary {
 .structure-seg-flight {
   background: var(--surface-3);
 }
-.structure-seg[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
+.structure-seg[aria-pressed='true'],
 .structure-seg[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent-text);

@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +6,7 @@ import type { Scene } from 'drone-path-engine/renderer/scene';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { MapCard } from '../../ui/components/MapCard.js';
 import { createDeferredScene } from './harness.js';
+import { desktopStyles as cssText } from './stylesheet.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -355,9 +352,6 @@ describe('MapCard zoom column (#270, #272)', () => {
 });
 
 describe('MapCard style contract (#236, #475)', () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const cssText = fs.readFileSync(path.join(root, 'ui', 'app', 'globals.css'), 'utf8');
-
   it('keeps the strip in one compact flex footer outside the map image', () => {
     expect(cssText).toMatch(/\.map-card \{[^}]*flex-direction: column/);
     expect(cssText).toMatch(/\.map-card-map \{[^}]*flex: 1 1 auto/);

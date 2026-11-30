@@ -20,7 +20,7 @@ export function EmptyStage({ state, onPick, onDismiss }: EmptyStageProps) {
       <OpenNotice state={state} onDismiss={onDismiss} />
     ) : null;
   return (
-    <div className="stage stage-split">
+    <div className="stage">
       <div className="pane-video">
         <div className="stage-empty">
           <button type="button" className="primary" onClick={onPick} disabled={preparing}>
