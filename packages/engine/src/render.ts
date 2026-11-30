@@ -325,7 +325,6 @@ export interface RenderJobOptions
   > {
   html: string;
   frames: number;
-  frameStart?: number;
   fpsStr: string;
   outPath: string;
   log?: LogFn;
@@ -357,7 +356,6 @@ interface RenderContext
   > {
   // The job's optional knobs, resolved to concrete values at entry: same
   // names and types, required here.
-  frameStart: NonNullable<RenderJobOptions['frameStart']>;
   signal: RenderJobOptions['signal'];
   log: NonNullable<RenderJobOptions['log']>;
   onCapture: RenderJobOptions['onCapture'];
@@ -393,7 +391,7 @@ async function captureFrame(
   await page.evaluate(
     (frame: number) =>
       (globalThis as unknown as { __setFrame: (n: number) => Promise<void> }).__setFrame(frame),
-    run.frameStart + idx,
+    idx,
   );
   run.timing.evalMs += Date.now() - evalStart;
 
@@ -529,7 +527,7 @@ export async function renderVideo(
     workers, outPath, log = () => {}, browserPath = null,
     tools,
     capture = 'jpeg', codec = 'h264', quality = 'high', preset = 'medium',
-    frameStart = 0, signal,
+    signal,
     onCapture,
   } = opts;
 
@@ -538,7 +536,6 @@ export async function renderVideo(
     width,
     height,
     frames,
-    frameStart,
     fpsStr,
     outPath,
     capture,

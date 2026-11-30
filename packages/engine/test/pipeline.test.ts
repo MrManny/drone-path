@@ -483,11 +483,11 @@ describe('tool threading', () => {
 
 describe('processRecording full-recording render', () => {
   function renderDeps() {
-    const calls: { render?: { frames: number; frameStart?: number }; verify?: number } = {};
+    const calls: { render?: { frames: number }; verify?: number } = {};
     const deps = stubDeps({
       probe: probeFixture({ frames: 40 }),
       renderVideo: async (opts) => {
-        calls.render = { frames: opts.frames, frameStart: opts.frameStart };
+        calls.render = { frames: opts.frames };
         return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
       },
       verifyOutput: async (_tools, _outPath, expected) => {
@@ -502,7 +502,7 @@ describe('processRecording full-recording render', () => {
     const { deps, calls } = renderDeps();
     const out = path.join(tmpDir(), 'full.mp4');
     const summary = await processRecording(VIDEO, testConfig(), () => {}, out, { deps });
-    expect(calls.render).toEqual({ frames: 40, frameStart: undefined });
+    expect(calls.render).toEqual({ frames: 40 });
     expect(calls.verify).toBe(40);
     expect(summary.frames).toBe(40);
     expect(summary).not.toHaveProperty('frameRange');

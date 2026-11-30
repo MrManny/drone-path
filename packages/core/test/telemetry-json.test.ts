@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -229,9 +231,9 @@ describe('buildTelemetryDocument', () => {
 });
 
 describe('retired frame-range subpath', () => {
-  it('does not resolve drone-path-core/frame-range', async () => {
-    const pkg = 'drone-path-core';
-    await expect(import(`${pkg}/frame-range`)).rejects.toThrow();
+  it('removes packages/core/src/frame-range.ts so drone-path-core/frame-range stays retired', () => {
+    const retiredSource = path.resolve(import.meta.dirname, '../src/frame-range.ts');
+    expect(fs.existsSync(retiredSource)).toBe(false);
   });
 });
 
