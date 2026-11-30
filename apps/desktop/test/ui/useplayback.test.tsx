@@ -309,13 +309,18 @@ describe('usePlayback', () => {
     expect(media.state.currentTime).toBeCloseTo(30.5 / 30);
   });
 
-  it('applies the playback rate to the media element', () => {
+  it('always plays at 1× without exposing speed controls', async () => {
     render(<Harness />);
     const media = stubPlayback();
+    expect('speed' in api).toBe(false);
+    expect('setSpeed' in api).toBe(false);
+    api.handleScene(fakeScene);
+    await waitFor(() => expect(api.ready).toBe(true));
+    api.togglePlay();
+    expect(media.state.playbackRate).toBe(1);
     act(() => {
-      api.setSpeed(3);
+      api.stepBy(1);
     });
-    expect(media.state.playbackRate).toBe(3);
-    expect(api.speed).toBe(3);
+    expect(media.state.playbackRate).toBe(1);
   });
 });

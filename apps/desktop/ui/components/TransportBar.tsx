@@ -13,7 +13,6 @@ export interface TransportBarProps {
   disabled?: boolean;
   ready?: boolean;
   playing?: boolean;
-  speed?: 1 | 2 | 3 | 4;
   fps?: number;
   durationSec?: number;
   timeRef?: RefObject<HTMLSpanElement | null>;
@@ -24,7 +23,6 @@ export function TransportBar({
   disabled = false,
   ready = false,
   playing = false,
-  speed = 1,
   fps = 0,
   durationSec = 0,
   timeRef,
@@ -66,24 +64,6 @@ export function TransportBar({
         >
           <SkipForward size={16} />
         </button>
-      </div>
-      <div className="transport-group transport-speed">
-        <span className="transport-label">{t('transportBar.playbackSpeed')}</span>
-        <div className="segmented" role="group" aria-label={t('transportBar.playbackSpeed')}>
-          {([1, 2, 3, 4] as const).map((rate) => (
-            <button
-              key={rate}
-              type="button"
-              className="segment"
-              aria-pressed={speed === rate}
-              title={t('transportBar.speedHint', { rate })}
-              disabled={disabled}
-              onClick={() => dispatch?.({ type: 'speed', rate })}
-            >
-              {rate}×
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   );

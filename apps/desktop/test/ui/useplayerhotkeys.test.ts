@@ -16,7 +16,6 @@ const CTX = { modalOpen: false, menuOpen: false, fps: 30, frames: 90 };
 function fakeHandlers(): PlayerActionHandlers {
   return {
     togglePlay: vi.fn(),
-    setSpeed: vi.fn(),
     stepBy: vi.fn(),
     scrubTo: vi.fn(),
     setLoopPoint: vi.fn(),
@@ -58,11 +57,6 @@ describe('usePlayerHotkeys action map', () => {
       name: 'togglePlay plays and pauses',
       action: { type: 'togglePlay' },
       verify: (h) => expect(h.togglePlay).toHaveBeenCalledTimes(1),
-    },
-    {
-      name: 'speed sets the rate',
-      action: { type: 'speed', rate: 3 },
-      verify: (h) => expect(h.setSpeed).toHaveBeenCalledWith(3),
     },
     {
       name: 'step steps the frame delta',
@@ -143,11 +137,13 @@ describe('usePlayerHotkeys key subscription', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('leaves unclaimed keys to their default behavior', () => {
+  it('leaves unclaimed keys and retired speed digits to their default behavior', () => {
     const handlers = fakeHandlers();
     mountHotkeys(handlers);
-    const event = pressKey({ key: 'x' });
-    expect(event.defaultPrevented).toBe(false);
+    for (const key of ['x', '1', '2', '3', '4']) {
+      const event = pressKey({ key });
+      expect(event.defaultPrevented).toBe(false);
+    }
     expect(handlers.togglePlay).not.toHaveBeenCalled();
     expect(handlers.openRecording).not.toHaveBeenCalled();
   });

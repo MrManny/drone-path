@@ -172,7 +172,7 @@ describe('PlayerChrome workspace structure', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Jump to end' })).toBeTruthy();
     expect(screen.getAllByText('0:00 / 0:03')).toHaveLength(1);
-    expect(screen.getByRole('group', { name: 'Playback speed' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Set in point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Set out point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear in and out points' })).toBeTruthy();
@@ -256,22 +256,12 @@ describe('PlayerChrome workspace structure', () => {
     expect(screen.queryByText('Playback & loop points')).toBeNull();
   });
 
-  it('collects the speed buttons in one labeled group', () => {
+  it('does not render playback speed controls', () => {
     render(<Chrome session={SESSION} settings={SETTINGS} onSettingsChange={() => {}} onOpen={() => {}} />);
-    const group = screen.getByRole('group', { name: 'Playback speed' });
-    const rates = within(group)
-      .getAllByRole('button')
-      .map((b) => b.textContent);
-    expect(rates).toEqual(['1×', '2×', '3×', '4×']);
-    const titles = within(group)
-      .getAllByRole('button')
-      .map((b) => b.getAttribute('title'));
-    expect(titles).toEqual([
-      'Playback speed 1× (key 1)',
-      'Playback speed 2× (key 2)',
-      'Playback speed 3× (key 3)',
-      'Playback speed 4× (key 4)',
-    ]);
+    expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
+    for (const label of ['1×', '2×', '3×', '4×']) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull();
+    }
   });
 
   it('applies the frame the driver already reached when the scene arrives', async () => {
@@ -512,14 +502,16 @@ describe('PlayerChrome keyboard shortcuts', () => {
     expect(fake.play).not.toHaveBeenCalled();
   });
 
-  it('sets playback speed from the number keys and the speed buttons', async () => {
+  it('leaves 1-4 number keys inert and keeps playback at 1× (#474)', async () => {
     const fake = await renderPlayer();
-    key(window, { key: '3' });
-    expect(fake.state.playbackRate).toBe(3);
-    fireEvent.click(screen.getByRole('button', { name: '2×' }));
-    expect(fake.state.playbackRate).toBe(2);
-    expect(screen.getByRole('button', { name: '2×' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: '3×' }).getAttribute('aria-pressed')).toBe('false');
+    for (const digit of ['1', '2', '3', '4']) {
+      const event = key(window, { key: digit });
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(fake.state.playbackRate).toBe(1);
+    key(window, { key: ' ' });
+    expect(fake.play).toHaveBeenCalledTimes(1);
+    expect(fake.state.playbackRate).toBe(1);
   });
 
   it('steps a frame and parks playback with the arrows', async () => {

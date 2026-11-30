@@ -36,7 +36,6 @@ function renderBar(
       dispatch={dispatch}
       ready
       playing={false}
-      speed={1}
       fps={30}
       durationSec={3}
       timeRef={timeRef}
@@ -83,42 +82,27 @@ describe('TransportBar', () => {
     expect(timeRef.current?.textContent).toBe('0:00 / 0:03');
   });
 
-  it('collects the speed segments in one labeled group', () => {
-    const { dispatch } = renderBar({ speed: 2 });
-    const group = screen.getByRole('group', { name: 'Playback speed' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      '1×',
-      '2×',
-      '3×',
-      '4×',
-    ]);
-    const pressed = within(group)
-      .getAllByRole('button')
-      .map((b) => b.getAttribute('aria-pressed'));
-    expect(pressed).toEqual(['false', 'true', 'false', 'false']);
-    fireEvent.click(screen.getByRole('button', { name: '3×' }));
-    expect(dispatch).toHaveBeenLastCalledWith({ type: 'speed', rate: 3 });
-    expect(
-      screen.getByRole('button', { name: '3×' }).getAttribute('title'),
-    ).toBe('Playback speed 3× (key 3)');
+  it('omits playback speed controls', () => {
+    renderBar();
+    expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
+    for (const label of ['1×', '2×', '3×', '4×']) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull();
+    }
   });
 });
 
 describe('TransportBar arrangement', () => {
   function regions() {
-    const [readout, cluster, speed] = Array.from(
-      (document.querySelector('.transport') as HTMLElement).children,
-    );
-    return { readout, cluster, speed };
+    const children = Array.from((document.querySelector('.transport') as HTMLElement).children);
+    return { children, readout: children[0], cluster: children[1] };
   }
 
-  it('places the time readout, the control cluster and the speed group left to right', () => {
+  it('places the time readout and the control cluster left to center', () => {
     renderBar();
-    const { readout, cluster, speed } = regions();
-    expect([readout, cluster, speed].map((region) => region.className)).toEqual([
+    const { children, readout, cluster } = regions();
+    expect(children.map((region) => region.className)).toEqual([
       'readout transport-time',
       'transport-group transport-cluster',
-      'transport-group transport-speed',
     ]);
     expect(readout.textContent).toBe('0:00 / 0:03');
     expect(
@@ -126,12 +110,12 @@ describe('TransportBar arrangement', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
     ).toEqual(['Jump to start', 'Play', 'Jump to end']);
-    within(speed as HTMLElement).getByRole('group', { name: 'Playback speed' });
   });
 
-  it('holds the three regions while playback is not ready', () => {
+  it('holds the two regions while playback is not ready', () => {
     renderBar({ ready: false });
-    const { cluster } = regions();
+    const { children, cluster } = regions();
+    expect(children).toHaveLength(2);
     expect(
       within(cluster as HTMLElement)
         .getAllByRole('button')
@@ -208,12 +192,11 @@ describe('TransportBar centering contract', () => {
       const transport = mountTransport(layout);
       const time = transport.querySelector('.transport-time') as HTMLElement;
       const cluster = transport.querySelector('.transport-cluster') as HTMLElement;
-      const speed = transport.querySelector('.transport-speed') as HTMLElement;
       expect(getComputedStyle(time).justifySelf).toBe('start');
       expect(getComputedStyle(time).gridColumn).toBe('1');
       expect(getComputedStyle(cluster).justifySelf).toBe('center');
       expect(getComputedStyle(cluster).gridColumn).toBe('1');
-      expect(getComputedStyle(speed).justifySelf).toBe('end');
+      expect(transport.querySelector('.transport-speed')).toBeNull();
     },
   );
 
@@ -221,14 +204,11 @@ describe('TransportBar centering contract', () => {
     {
       layout: 'split' as const,
       columns: 'minmax(0px, 1fr) clamp(280px, 28%, 372px)',
-      speedColumn: '2',
     },
-    { layout: 'overlay' as const, columns: 'minmax(0px, 1fr)', speedColumn: '1' },
-  ])('mirrors the stage columns in the $layout layout', ({ layout, columns, speedColumn }) => {
+    { layout: 'overlay' as const, columns: 'minmax(0px, 1fr)' },
+  ])('mirrors the stage columns in the $layout layout', ({ layout, columns }) => {
     const transport = mountTransport(layout);
     expect(getComputedStyle(transport).gridTemplateColumns).toBe(columns);
-    const speed = transport.querySelector('.transport-speed') as HTMLElement;
-    expect(getComputedStyle(speed).gridColumn).toBe(speedColumn);
   });
 
   it('reads the rail width from one shared token', () => {
@@ -243,15 +223,12 @@ describe('TransportBar centering contract', () => {
 });
 
 describe('TransportBar disabled mode', () => {
-  it('disables the whole cluster and speed group while nothing is loaded', () => {
+  it('disables the whole cluster while nothing is loaded', () => {
     renderBar({ disabled: true, ready: false, fps: 0, durationSec: 0 });
     for (const name of ['Jump to start', 'Play', 'Jump to end']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     }
-    const group = screen.getByRole('group', { name: 'Playback speed' });
-    for (const button of within(group).getAllByRole<HTMLButtonElement>('button')) {
-      expect(button.disabled).toBe(true);
-    }
+    expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
   });
 
   it('keeps the row intact with a dimmed off-state readout', () => {
@@ -263,7 +240,6 @@ describe('TransportBar disabled mode', () => {
     expect(regions).toEqual([
       'readout transport-time readout-off',
       'transport-group transport-cluster',
-      'transport-group transport-speed',
     ]);
     expect(screen.getByRole('button', { name: 'Play' }).textContent).toBe('');
   });
@@ -278,6 +254,6 @@ describe('TransportBar disabled mode', () => {
     render(<TransportBar disabled />);
     expect(document.querySelector('.transport-time')?.textContent).toBe('--');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: '1×' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: '1×' })).toBeNull();
   });
 });

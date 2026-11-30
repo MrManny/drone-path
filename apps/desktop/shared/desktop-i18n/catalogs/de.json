@@ -395,8 +395,6 @@
   "transportBar.pauseHint": "Pausieren (Leertaste / K)",
   "transportBar.play": "Abspielen",
   "transportBar.playHint": "Abspielen (Leertaste / K)",
-  "transportBar.playbackSpeed": "Tempo",
-  "transportBar.speedHint": "Tempo {rate}× (Taste {rate})",
   "updatePrompt.busyClose": "Die App startet neu.",
   "updatePrompt.later": "Später",
   "updatePrompt.ready": "Eine neue Version ist zur Installation bereit. Starte die App jetzt neu oder arbeite weiter. Beim Beenden wird die neue Version installiert.",

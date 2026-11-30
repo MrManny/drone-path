@@ -227,7 +227,7 @@ describe('the empty workspace at launch', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(menuItem('Open…').getAttribute('aria-disabled')).toBeNull();
     expect(menuItem('Export video…').getAttribute('aria-disabled')).toBe('true');
-    for (const name of ['Jump to start', 'Play', 'Jump to end', '1×', '2×', '3×', '4×']) {
+    for (const name of ['Jump to start', 'Play', 'Jump to end']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     }
     expect(

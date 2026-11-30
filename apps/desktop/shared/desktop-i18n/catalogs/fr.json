@@ -395,8 +395,6 @@
   "transportBar.pauseHint": "Mettre en pause (Espace / K)",
   "transportBar.play": "Lire",
   "transportBar.playHint": "Lire (Espace / K)",
-  "transportBar.playbackSpeed": "Vitesse de lecture",
-  "transportBar.speedHint": "Vitesse de lecture {rate}× (touche {rate})",
   "updatePrompt.busyClose": "L’application redémarre.",
   "updatePrompt.later": "Plus tard",
   "updatePrompt.ready": "Une nouvelle version est prête à être installée. Redémarre pour terminer la mise à jour ou continue à travailler. La mise à jour s’installera lorsque tu quitteras l’application.",

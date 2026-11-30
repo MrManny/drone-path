@@ -13,7 +13,6 @@ export interface ShellActionHandlers {
 
 export interface PlaybackActionHandlers {
   togglePlay: () => void;
-  setSpeed: (rate: 1 | 2 | 3 | 4) => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
   setLoopPoint: (which: 'in' | 'out') => void;
@@ -42,9 +41,6 @@ export function usePlayerHotkeys(
     switch (action.type) {
       case 'togglePlay':
         handlers.togglePlay?.();
-        return;
-      case 'speed':
-        handlers.setSpeed?.(action.rate);
         return;
       case 'step':
         handlers.stepBy?.(action.frames);
