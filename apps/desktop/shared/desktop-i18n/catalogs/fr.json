@@ -18,7 +18,7 @@
   "replay.useEstimatedHeight": "Utiliser l’estimation",
   "replay.estimate": "Altitude estimée · 0 m à la première position",
   "replay.buildings": "Bâtiments",
-  "replay.buildingsRequest": "Charger les bâtiments en partageant la zone de vol approximative avec Overpass",
+  "replay.buildingsRequest": "Partager la zone de vol approximative avec FOSSGIS, puis avec Private.coffee et VK Maps (Russie) si nécessaire",
   "replay.buildingsLoading": "Chargement des bâtiments…",
   "replay.buildingsEmpty": "Aucun bâtiment trouvé.",
   "replay.buildingsArea": "La zone de vol est trop étendue pour charger les bâtiments.",

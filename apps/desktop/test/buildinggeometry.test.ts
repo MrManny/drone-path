@@ -42,10 +42,12 @@ it('joins multipolygon ways, preserves holes and roof tags, and avoids duplicate
 
 it('keeps the parent’s uncovered footprint and a shorter wing’s own height and color', () => {
   const wing = [[1, 0], [2, 0], [2, 2], [1, 2], [1, 0]];
-  const result = decodeBuildings({ elements: [
+  const elements = [
     { type: 'way', id: 1, geometry: points(square), tags: { building: 'yes', height: '30' } },
     { type: 'way', id: 2, geometry: points(wing), tags: { 'building:part': 'yes', height: '6', 'building:colour': 'red' } },
-  ] });
+  ];
+  const result = decodeBuildings({ elements });
+  expect(decodeBuildings({ elements: elements.toReversed() })).toEqual(result);
   expect(result.features).toMatchObject([
     { id: 'way/1', properties: { height: 30 }, geometry: {
       type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 2], [0, 2], [0, 0]]],

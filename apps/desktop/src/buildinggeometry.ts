@@ -142,6 +142,8 @@ function buildingFeature(element: OsmElement, polygons: Ring[][]): BuildingFootp
 export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
   const { elements, remark } = OSM_RESPONSE.parse(raw);
   if (remark) throw new Error('overpass did not complete the building lookup');
+  // Keep the same clipping work order regardless of the provider's output order.
+  elements.sort((a, b) => a.id - b.id);
   const features: BuildingFootprint[] = [];
   const relationOutlines = new Set<number>();
   for (const element of elements) {

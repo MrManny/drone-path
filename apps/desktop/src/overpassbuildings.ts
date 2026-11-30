@@ -5,11 +5,16 @@ import { isBuildingBounds } from '#shared/buildingbounds.js';
 import { buildingCache, BUILDING_CACHE_TTL_MS, MAX_BUILDING_BYTES } from './buildingcache.js';
 import { decodeBuildings, MAX_BUILDING_ELEMENTS } from './buildinggeometry.js';
 
-const ENDPOINT = 'https://overpass.private.coffee/api/interpreter';
+const ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
 const USER_AGENT = 'Drone Path (https://github.com/MrManny/drone-path)';
-const DEADLINE_MS = 12_000;
+const ATTEMPT_MS = 12_000;
+const DEADLINE_MS = 36_000;
 
-export function buildingQuery({ minLat, maxLat, minLon, maxLon }: Bbox): string {
+function buildingSelection({ minLat, maxLat, minLon, maxLon }: Bbox): string {
   const boxes = maxLon <= 180 ? [[minLat, minLon, maxLat, maxLon]] : [
     [minLat, minLon, maxLat, 180], [minLat, -180, maxLat, maxLon - 360],
   ];
@@ -20,7 +25,12 @@ export function buildingQuery({ minLat, maxLat, minLon, maxLon }: Bbox): string 
       `relation["type"="multipolygon"]["${tag}"]["${tag}"!="no"]${polygon};`,
     ]);
   });
-  return `[out:json][timeout:8][maxsize:33554432];(${selectors.join('')});out geom ${MAX_BUILDING_ELEMENTS + 1};`;
+  return `[out:json][timeout:8][maxsize:33554432];(${selectors.join('')});`;
+}
+
+export function buildingQuery(bounds: Bbox): string {
+  // Overpass must return full rings so buildings crossing the search boundary stay closed.
+  return `${buildingSelection(bounds)}out geom qt ${MAX_BUILDING_ELEMENTS + 1};`;
 }
 
 async function abortable<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -59,7 +69,32 @@ async function responseText(response: Response, signal: AbortSignal): Promise<st
   }
 }
 
-export function createBuildingLookup(directory: string, request: typeof fetch = (...args) => fetch(...args), deadlineMs = DEADLINE_MS) {
+async function fetchBuildings(request: typeof fetch, query: string, signal: AbortSignal, attemptMs: number) {
+  for (const endpoint of ENDPOINTS) {
+    signal.throwIfAborted();
+    const attempt = AbortSignal.any([signal, AbortSignal.timeout(attemptMs)]);
+    try {
+      const response = await abortable(request(endpoint, {
+        method: 'POST', redirect: 'error', signal: attempt,
+        headers: { 'User-Agent': USER_AGENT }, body: new URLSearchParams({ data: query }),
+      }), attempt);
+      const body = await responseText(response, attempt);
+      const data = decodeBuildings(JSON.parse(body));
+      attempt.throwIfAborted();
+      return { body, data };
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  throw new Error('all building lookup providers failed');
+}
+
+export function createBuildingLookup(
+  directory: string,
+  request: typeof fetch = (...args) => fetch(...args),
+  deadlineMs = DEADLINE_MS,
+  attemptMs = ATTEMPT_MS,
+) {
   const cache = buildingCache(directory);
   let active: { id: string; controller: AbortController } | null = null;
   let recent: { key: string; data: ReplayBuildingData; expires: number } | null = null;
@@ -70,8 +105,8 @@ export function createBuildingLookup(directory: string, request: typeof fetch = 
       const controller = new AbortController();
       active = { id, controller };
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(deadlineMs)]);
-      const query = buildingQuery(bounds);
-      const key = createHash('sha256').update(query).digest('hex');
+      // Preserve disk cache keys from before the server-side output order changed.
+      const key = createHash('sha256').update(`${buildingSelection(bounds)}out geom ${MAX_BUILDING_ELEMENTS + 1};`).digest('hex');
       try {
         if (recent?.key === key && Date.now() < recent.expires) return { ok: true, data: recent.data };
         const cached = await abortable(cache.read(key), signal);
@@ -79,14 +114,7 @@ export function createBuildingLookup(directory: string, request: typeof fetch = 
           try { return { ok: true, data: decodeBuildings(JSON.parse(cached)) }; }
           catch { /* Read the current provider result if an on-disk entry is damaged. */ }
         }
-        signal.throwIfAborted();
-        const response = await abortable(request(ENDPOINT, {
-          method: 'POST', redirect: 'error', signal,
-          headers: { 'User-Agent': USER_AGENT }, body: new URLSearchParams({ data: query }),
-        }), signal);
-        const body = await responseText(response, signal);
-        const data = decodeBuildings(JSON.parse(body));
-        signal.throwIfAborted();
+        const { body, data } = await fetchBuildings(request, buildingQuery(bounds), signal, attemptMs);
         recent = { key, data, expires: Date.now() + BUILDING_CACHE_TTL_MS };
         void cache.write(key, body);
         return { ok: true, data };
