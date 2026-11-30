@@ -46,11 +46,9 @@ At the compact 1024×600 minimum window size the same workspace fits into less s
 
 ### 3D flight replay
 
-Choose **3D** on the Review map to see the flight from an aerial angle. The drone and flight trail share the recording's playhead, and switching between **2D** and **3D** preserves playback and the marked passage.
+Choose **3D** on the Review map to see the flight from an aerial angle. The 3D view starts directly in follow camera mode, keeping the camera aimed at the drone as you play or scrub, and switching between **2D** and **3D** preserves playback and the marked passage. Right-drag horizontally to orbit or vertically to tilt, and use the mouse wheel (or `+` / `-`) to zoom while keeping your angle and zoom as the camera tracks the drone.
 
-**Overview** frames the route and **Follow** keeps the camera aimed at the drone as you play or scrub. In either mode, right-drag horizontally to orbit or vertically to tilt and use the mouse wheel to zoom. **Adjust camera** provides the same actions as buttons. Follow keeps your angle and zoom while tracking the drone. Choose **Reset camera** to restore the selected mode's default framing.
-
-Review estimates the 3D altitude by placing the first usable GPS position at 0 m above the terrain. If you know the drone’s height above ground at that position, open the altitude label, enter the height in meters (0 to 10,000), and choose **Apply height**. Choose **Use estimate** to return to 0 m. Review uses one starting elevation and applies the recorded relative altitude changes from there as the drone crosses the terrain. The height setting lasts while the recording is open. Real clearance over terrain can differ from the display.
+Review estimates ground-relative 3D altitude automatically from the recording's telemetry, placing the first usable GPS position near ground level and applying relative altitude changes from there as the drone crosses the terrain. Real clearance over terrain can differ from the display.
 
 3D needs an internet connection and WebGL. Terrain comes from [Mapterhorn](https://mapterhorn.com/attribution/) and satellite imagery from [EOxCloudless 2016, CC BY 4.0](https://cloudless.eox.at/documentation/license). Coverage is global within about 85° north and south, with detail varying by location. The satellite mosaic has about 10 m resolution, so close-up views of short flights can look soft. Review keeps the 2D map available if 3D fails to load.
 
