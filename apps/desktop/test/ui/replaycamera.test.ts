@@ -3,7 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { replayCamera } from '../../ui/lib/replaycamera.js';
 
-function setup(fitZoom: (bearing: number) => number = () => 13) {
+function setup(fitZoom: (bearing: number) => number = () => 13, startingHeight = () => 0) {
   const listeners = new Map<string, (event?: { originalEvent: Event }) => void>();
   const map = {
     on: (name: string, listener: (event?: { originalEvent: Event }) => void) => {
@@ -30,7 +30,9 @@ function setup(fitZoom: (bearing: number) => number = () => 13) {
     lat: [NaN, 25, NaN, 26],
     lon: [NaN, 179, NaN, -179],
   } as SceneData;
-  const camera = replayCamera(map as unknown as MapLibreMap, data, [0, 0, 0, 28], [[179, 25], [181, 26]], 1);
+  const camera = replayCamera(
+    map as unknown as MapLibreMap, data, [0, 0, 0, 28], [[179, 25], [181, 26]], 1, startingHeight,
+  );
   camera.ready(500);
   return { camera, map, listeners };
 }
@@ -88,6 +90,20 @@ describe('3D Review camera', () => {
     expect(map.jumpTo).toHaveBeenLastCalledWith({
       center: [179, 25], elevation: 500.5, bearing: 0, pitch: 52, zoom: 15,
     });
+  });
+
+  it('updates Follow in place from one terrain anchor plus known height and relative changes', () => {
+    let height = 0;
+    const { camera, map } = setup(undefined, () => height);
+    camera.controls.select('follow');
+    height = 24.5;
+    camera.heightChanged();
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [179, 25], elevation: 525 });
+    camera.setFrame(3);
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [181, 26], elevation: 553 });
+    height = 0;
+    camera.heightChanged();
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [181, 26], elevation: 528.5 });
   });
 
   it('catches up to the latest frame after a gesture and remembers its framing through mode changes', () => {

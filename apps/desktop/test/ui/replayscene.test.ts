@@ -29,7 +29,7 @@ vi.mock('maplibre-gl', () => ({
     triggerRepaint = map.triggerRepaint;
     remove = map.remove;
   },
-  MercatorCoordinate: { fromLngLat: () => ({ x: 0.5, y: 0.5, z: 0 }) },
+  MercatorCoordinate: { fromLngLat: () => ({ x: 0.5, y: 0.5, z: 0, meterInMercatorCoordinateUnits: () => 1 }) },
   setMaxParallelImageRequests: vi.fn(),
   setWorkerUrl: vi.fn(),
 }));

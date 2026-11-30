@@ -50,7 +50,7 @@ Choose **3D** on the Review map to see the flight from an aerial angle. The dron
 
 **Overview** frames the route and **Follow** keeps the camera aimed at the drone as you play or scrub. In either mode, right-drag horizontally to orbit or vertically to tilt and use the mouse wheel to zoom. **Adjust camera** provides the same actions as buttons. Follow keeps your angle and zoom while tracking the drone. Choose **Reset camera** to restore the selected mode's default framing.
 
-Review labels the 3D altitude as estimated. It places the first usable position at 0 m above the terrain and applies the recorded relative altitude changes from there. Real clearance over terrain can differ from the display.
+Review estimates the 3D altitude by placing the first usable GPS position at 0 m above the terrain. If you know the drone’s height above ground at that position, open the altitude label, enter the height in meters, and choose **Apply height**. Choose **Use estimate** to return to 0 m. Review uses one starting elevation and applies the recorded relative altitude changes from there as the drone crosses the terrain. The height setting lasts while the recording is open. Real clearance over terrain can differ from the display.
 
 3D needs an internet connection and WebGL. Terrain comes from [Mapterhorn](https://mapterhorn.com/attribution/) and satellite imagery from [EOxCloudless 2016, CC BY 4.0](https://cloudless.eox.at/documentation/license). Coverage is global within about 85° north and south, with detail varying by location. The satellite mosaic has about 10 m resolution, so close-up views of short flights can look soft. Review keeps the 2D map available if 3D fails to load.
 

@@ -12,7 +12,11 @@ interface ReplayIslandProps {
   altitude: readonly number[];
   showBuildingCredit: boolean;
   onFrame: (sink: ((frame: number) => void) | null) => void;
-  onReady: (controls: ReplayCameraControls, buildings: ReplayBuildingControls) => void;
+  onReady: (
+    controls: ReplayCameraControls,
+    buildings: ReplayBuildingControls,
+    setStartingHeight: (height: number) => void,
+  ) => void;
   onFailure: () => void;
 }
 
@@ -35,7 +39,9 @@ export function ReplayIsland({ data, altitude, showBuildingCredit, onFrame, onRe
         host,
         data,
         altitude,
-        onReady: (controls, buildings) => { if (!disposed) onReady(controls, buildings); },
+        onReady: (controls, buildings, setStartingHeight) => {
+          if (!disposed) onReady(controls, buildings, setStartingHeight);
+        },
         onError: fail,
       });
       dispose = scene.dispose;

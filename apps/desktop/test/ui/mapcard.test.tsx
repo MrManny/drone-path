@@ -27,14 +27,15 @@ vi.mock('../../ui/components/MapIsland.js', async () => {
   return slotMapIslandMock(() => slots.scene);
 });
 
+const setStartingHeight = vi.hoisted(() => vi.fn());
 const replayIsland = vi.hoisted(() => vi.fn());
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ReplayIsland: ({ onReady, onFailure }: {
-    onReady: (camera: typeof replayCamera) => void;
+    onReady: (camera: typeof replayCamera, buildings: null, setHeight: typeof setStartingHeight) => void;
     onFailure: () => void;
   }) => {
-    const ready = () => onReady(replayCamera);
+    const ready = () => onReady(replayCamera, null, setStartingHeight);
     replayIsland({ onReady, onFailure, ready });
     return (
       <>
@@ -114,6 +115,44 @@ describe('MapCard replay', () => {
     fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(screen.queryByText('Ready replay')).toBeNull();
+    await act(async () => {});
+  });
+
+  it('applies a starting height without replacing the scene and restores the estimate on request', async () => {
+    renderReplay();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    const ready = replayIsland.mock.lastCall![0].onReady;
+    const estimate = 'Estimated altitude · 0 m at first fix';
+    const entry = 'Drone height above ground at first GPS fix (m)';
+    fireEvent.click(screen.getByText(estimate));
+    const input = screen.getByLabelText(entry);
+    const form = input.closest('form')!;
+    fireEvent.change(input, { target: { value: '-2' } });
+    fireEvent.submit(form);
+    expect(screen.getByText(estimate)).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenCalledExactlyOnceWith(0);
+    fireEvent.change(input, { target: { value: '17.5' } });
+    fireEvent.submit(form);
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
+    expect(replayIsland.mock.lastCall![0].onReady).toBe(ready);
+
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(screen.getByText('Starting height set · 17.5 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(17.5);
+
+    fireEvent.click(screen.getByText('Starting height set · 17.5 m'));
+    const revisedInput = screen.getByLabelText(entry);
+    fireEvent.change(revisedInput, { target: { value: '0' } });
+    fireEvent.submit(revisedInput.closest('form')!);
+    expect(screen.getByText('Starting height set · 0 m')).toBeTruthy();
+    expect(setStartingHeight).toHaveBeenLastCalledWith(0);
+    fireEvent.click(screen.getByText('Starting height set · 0 m'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use estimate' }));
+    expect(screen.getByText(estimate)).toBeTruthy();
     await act(async () => {});
   });
 
