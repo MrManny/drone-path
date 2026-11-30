@@ -50,6 +50,10 @@ function slopeDirection(corners: RoofPoint[], properties: Record<string, unknown
       return [Math.sin(angle), -Math.cos(angle)];
     }
   }
+  return footprintSlope(corners, properties['roof:orientation']);
+}
+
+function footprintSlope(corners: RoofPoint[], orientation: unknown): RoofPoint {
   let longest: RoofPoint = [0, 0];
   for (const [i, point] of corners.entries()) {
     const edge = minus(next(corners, i), point);
@@ -58,7 +62,7 @@ function slopeDirection(corners: RoofPoint[], properties: Record<string, unknown
   const length = Math.hypot(...longest);
   let [x, y] = longest.map((value) => value / length);
   if (x < -EPSILON || (Math.abs(x) <= EPSILON && y < 0)) [x, y] = [-x, -y];
-  return properties['roof:orientation'] === 'across' ? [x, y] : [-y, x];
+  return orientation === 'across' ? [x, y] : [-y, x];
 }
 
 function extent(corners: RoofPoint[], axis: RoofPoint) {
@@ -66,7 +70,8 @@ function extent(corners: RoofPoint[], axis: RoofPoint) {
   return { low: Math.min(...coordinates), high: Math.max(...coordinates) };
 }
 
-function followsRectangle(corners: RoofPoint[], across: RoofPoint, along: RoofPoint): boolean {
+function followsRectangle(corners: RoofPoint[], across: RoofPoint): boolean {
+  const along: RoofPoint = [-across[1], across[0]];
   const width = extent(corners, across);
   const length = extent(corners, along);
   // Allow small projection and mapped-coordinate rounding at the eaves.
@@ -83,7 +88,7 @@ function followsRectangle(corners: RoofPoint[], across: RoofPoint, along: RoofPo
   });
 }
 
-function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, properties: Record<string, unknown>): Plane[] | null {
+function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, across: RoofPoint): Plane[] {
   if (shape === 'pyramidal') {
     return corners.map((point, i) => {
       const [x, y] = minus(next(corners, i), point);
@@ -92,7 +97,6 @@ function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, p
     });
   }
 
-  const across = slopeDirection(corners, properties);
   const along: RoofPoint = [-across[1], across[0]];
   const { low, high } = extent(corners, across);
   const span = high - low;
@@ -101,7 +105,6 @@ function roofPlanes(shape: RoofShape, corners: RoofPoint[], center: RoofPoint, p
   const ascending: Plane = [across[0], across[1], -low];
   if (shape === 'gabled') return [ascending, descending];
 
-  if (!followsRectangle(corners, across, along)) return null;
   const ends = extent(corners, along);
   // Shorten the ridge by up to half the roof width at each hip.
   const pitch = Math.max(1, 1.5 * span / (ends.high - ends.low));
@@ -163,8 +166,13 @@ export function replayRoofGeometry(rings: RoofPoint[][], properties: Record<stri
   const center: RoofPoint = corners.reduce<RoofPoint>(
     ([x, y], [u, v]) => [x + u / corners.length, y + v / corners.length], [0, 0],
   );
-  const candidatePlanes = roofPlanes(shape, corners, center, properties);
-  if (!candidatePlanes) return null;
+  let across = slopeDirection(corners, properties);
+  if (shape === 'hipped' && !followsRectangle(corners, across)) {
+    // An approximate compass tag shouldn't rule out a sound footprint.
+    across = footprintSlope(corners, properties['roof:orientation']);
+    if (!followsRectangle(corners, across)) return null;
+  }
+  const candidatePlanes = roofPlanes(shape, corners, center, across);
   // Collinear pyramid edges produce identical planes and would duplicate faces.
   const planes = candidatePlanes.filter((plane, index) => !candidatePlanes.slice(0, index)
     .some((other) => plane.every((value, i) => Math.abs(value - other[i]) < EPSILON)));
@@ -174,7 +182,6 @@ export function replayRoofGeometry(rings: RoofPoint[][], properties: Record<stri
   const peak = Math.max(...faces.flatMap((face, i) => face.map((p) => planeHeight(planes[i], p))));
   if (peak <= EPSILON) return null;
 
-  const across = slopeDirection(corners, properties);
   const { high, low } = extent(corners, across);
   const rise = roofRise(properties['roof:height'], high - low, height - base);
   const eaves = height - rise;

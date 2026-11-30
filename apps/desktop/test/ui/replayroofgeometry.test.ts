@@ -74,7 +74,7 @@ it('keeps the original footprint for courtyard, concave, and self-crossing rings
 it.each(['along', 'across'])('keeps hipped trapezoids flat with %s ridge orientation', (orientation) => {
   const trapezoid: RoofPoint[] = [[0, 0], [20, 0], [16, 12], [4, 12], [0, 0]];
   expect(replayRoofGeometry([trapezoid], {
-    height: 14, base: 2, 'roof:shape': 'hipped', 'roof:height': '4', 'roof:orientation': orientation,
+    height: 14, base: 2, 'roof:shape': 'hipped', 'roof:height': '4', 'roof:orientation': orientation, 'roof:direction': 'N',
   })).toBeNull();
 });
 
@@ -98,4 +98,15 @@ it.each(['along', 'across'])('keeps hipped eaves level on rotated rectangles wit
 it('allows small mapped-coordinate offsets at the eaves', () => {
   const mapped: RoofPoint[] = [[0, 0], [20, 0], [20, 12], [0.006, 12], [0, 0]];
   expect(replayRoofGeometry([mapped], { height: 14, base: 2, 'roof:shape': 'hipped' })).not.toBeNull();
+});
+
+it.each(['along', 'across'])('uses footprint axes for %s hipped ridges when compass tags are approximate', (orientation) => {
+  const angle = Math.PI / 36;
+  const ring = RECTANGLE.map<RoofPoint>(([x, y]) => [
+    x * Math.cos(angle) - y * Math.sin(angle),
+    x * Math.sin(angle) + y * Math.cos(angle),
+  ]);
+  const tags = { 'roof:orientation': orientation };
+  expect(roofVertices('hipped', { ...tags, 'roof:direction': 'N' }, ring))
+    .toEqual(roofVertices('hipped', tags, ring));
 });
