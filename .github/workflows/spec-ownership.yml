@@ -32,9 +32,9 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Ensure PR base and head commits are present
+      - name: Ensure PR head commit is present without shallowing history
         run: |
-          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" || true
+          git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr/${{ github.event.pull_request.number }}"
 
       - name: Check specification ownership review gate
         run: node scripts/check-spec-ownership.mjs
