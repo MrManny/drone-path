@@ -27,6 +27,8 @@ export const CLEAN_PATHS = [
   'apps/desktop/ui/lib/buildinfo/generated',
   'apps/desktop/ui/lib/manual/generated',
   'apps/desktop/shared/desktop-i18n/generated',
+  'out/acceptance',
+  'out/acceptance-build',
   'tsconfig.tests.tsbuildinfo',
 ];
 

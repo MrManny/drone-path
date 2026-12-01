@@ -106,7 +106,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['test/**/*.ts', 'packages/*/test/**/*.ts', 'apps/*/test/**/*.{ts,tsx}'],
+    files: ['acceptance/**/*.ts', 'test/**/*.ts', 'packages/*/test/**/*.ts', 'apps/*/test/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', noProcessExit, noTestGating],
     },

@@ -141,6 +141,12 @@ desktop app as offline help:
 
 Run `npm ci`, `npm run lint`, `npm test`, and `npm run build` from the
 repository root. All workspaces share a single lockfile and version in lockstep.
+To run the human-owned Gherkin acceptance suites locally:
+
+```sh
+npm run test:acceptance:archive
+npm run build && npm run test:acceptance:desktop
+```
 
 | Workspace | Package | Owns |
 | --- | --- | --- |

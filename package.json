@@ -26,15 +26,19 @@
     "changeset": "changeset",
     "changeset:version": "changeset version && npm install --package-lock-only",
     "test": "node scripts/build.mjs prep && tsc --noEmit -p tsconfig.tests.json && vitest run",
+    "test:acceptance:archive": "node scripts/run-acceptance.mjs archive",
+    "test:acceptance:desktop": "node scripts/run-acceptance.mjs desktop",
     "lint": "node scripts/build.mjs prep && eslint ."
   },
   "devDependencies": {
     "@changesets/cli": "~3.0.3",
+    "@cucumber/cucumber": "~13.3.0",
     "@eslint/js": "~10.0.1",
     "@next/eslint-plugin-next": "~16.4.6",
     "@types/node": "~24.19.4",
     "eslint": "~10.15.0",
     "eslint-plugin-react-hooks": "~7.1.1",
+    "playwright-core": "~1.65.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "~8.74.0",
     "vitest": "~5.1.2"

@@ -11,3 +11,7 @@
 - Keep `ArchiveStore` schema migrations (`ARCHIVE_SCHEMA_VERSION`) deterministic
   and transactional, and apply launch/landing redaction before any exported
   geometry leaves the store.
+- Canonical Archive acceptance `.feature` specifications live in
+  `specs/archive/` and are human-owned (do not add, edit, or delete files under
+  `specs/**` or `**/*.feature`; draft wording goes in `.scratch/` and drivers
+  live in `acceptance/archive/`). Verify with `npm run test:acceptance:archive`.

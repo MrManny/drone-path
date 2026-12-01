@@ -4,6 +4,7 @@
   - `npm run docs:reference` — generates `docs/user/cli-reference.md` from `drone-path-engine/config`.
   - `npm run docs:schema` — generates the telemetry JSON schema from `src/telemetry-json-schema.ts`.
 - Desktop build generators (`src/manual/build.ts` for offline help and `src/buildinfo.ts` for build identity metadata) run automatically as part of `npm run build`, `npm test`, and `npm run app:dev`.
+- `src/spec-ownership-gate.ts` implements the pure specification ownership review gate used by `scripts/check-spec-ownership.mjs`; canonical `.feature` files and companion docs under `specs/**` remain strictly human-owned.
 
 ## User manual
 
