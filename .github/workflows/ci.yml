@@ -63,7 +63,7 @@ jobs:
           name: desktop-acceptance-diagnostics
           path: out/acceptance/desktop/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   package-smoke:
     name: Build, pack, and desktop packaging smoke
