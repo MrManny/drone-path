@@ -2,7 +2,7 @@
 // safe_push: verify the current branch, then push it to origin.
 // Use instead of a bare `git push`; open-pr.mjs runs this first.
 // Runs `npm run lint`, `npm test`, `npm run build` and prints "lint ok",
-// "tests okay", "build okay" as each passes, then pushes the current branch.
+// "tests ok", "build ok" as each passes, then pushes the current branch.
 // On the first failure the full command output goes to stderr and nothing
 // is pushed. No parameters.
 // Part of the agent tooling in scripts/; not shipped in the app or bundle.
@@ -12,8 +12,8 @@ import { exec, npm } from './lib/exec.mjs';
 
 const steps = [
   ['lint ok', npm, ['run', 'lint']],
-  ['tests okay', npm, ['test']],
-  ['build okay', npm, ['run', 'build']],
+  ['tests ok', npm, ['test']],
+  ['build ok', npm, ['run', 'build']],
 ];
 
 function run(command, args) {
