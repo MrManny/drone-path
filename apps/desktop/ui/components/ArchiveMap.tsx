@@ -332,7 +332,7 @@ export function ArchiveMap({
     const clipLayers = clipLayersRef.current;
 
     const resizeObserver = new ResizeObserver(() => {
-      mapRef.current?.invalidateSize();
+      mapRef.current?.invalidateSize({ animate: false, pan: false });
     });
     resizeObserver.observe(host);
 
@@ -374,6 +374,7 @@ export function ArchiveMap({
         suppressViewportRef.current = true;
         map.fitBounds(toLeafletBounds(L, initialBounds), { padding: [32, 32], maxZoom: 16 });
         suppressViewportRef.current = false;
+        emitMapView(map);
       } else {
         suppressViewportRef.current = true;
         map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
@@ -409,6 +410,7 @@ export function ArchiveMap({
       if (viewportTimerRef.current) {
         clearTimeout(viewportTimerRef.current);
         viewportTimerRef.current = null;
+        if (mapRef.current) emitDetailViewport(mapRef.current);
       }
       queryMarkerRef.current?.remove();
       queryMarkerRef.current = null;
@@ -485,8 +487,9 @@ export function ArchiveMap({
       suppressViewportRef.current = false;
       setZoom(map.getZoom());
       emitDetailViewport(map);
+      emitMapView(map);
     }
-  }, [emitDetailViewport, mapReady, spatialBounds]);
+  }, [emitDetailViewport, emitMapView, mapReady, spatialBounds]);
 
   useEffect(() => {
     const L = leafletRef.current;

@@ -1380,4 +1380,183 @@ describe('Unified archive-first explorer shell', () => {
       bridge.queryArchive.mock.calls.filter(([arg]) => arg?.detail === 'full').length,
     ).toBe(detailCountAtZoom15);
   });
+
+  it('restores the initial fitted viewport across filter narrowing and player swap without re-fitting', async () => {
+    const [gpsClip, noGpsClip] = SAMPLE_QUERY.flights[0].clips;
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 2,
+      offlineCount: 0,
+      flights: [
+        { flightId: 'gps-flight', clips: [gpsClip] },
+        { flightId: 'nogps-flight', clips: [{ ...noGpsClip, availability: 'online' }] },
+      ],
+    };
+    workspaceLeafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+      workspaceLeafletMock.setViewState({ lat: 46.605, lng: 14.205 }, 14);
+    });
+    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
+    render(<Page />);
+
+    await waitFor(() => expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
+
+    // Narrow visible flights via filters without manually panning/zooming first.
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+    expect(bridge.openArchiveClip).toHaveBeenCalledTimes(1);
+
+    workspaceLeafletMock.fakeMap.fitBounds.mockClear();
+    workspaceLeafletMock.fakeMap.setView.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
+    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.605, 14.205], 14);
+    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
+  });
+
+  it('switches recordings directly from the sidepane while the player is open without losing scroll, search, filters, or expanded flights', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    const secondPath = `${SAMPLE_ROOT}\\DJI_0002.MP4`;
+    const thirdPath = `${SAMPLE_ROOT}\\DJI_0003.MP4`;
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 3,
+      offlineCount: 0,
+      flights: [
+        {
+          flightId: 'flight-1',
+          clips: [
+            first,
+            { ...second, path: secondPath, availability: 'online' },
+          ],
+        },
+        {
+          flightId: 'flight-2',
+          clips: [
+            { ...first, path: thirdPath, cameraCreationTime: '2026-01-02T10:00:00Z' },
+          ],
+        },
+      ],
+    };
+    const secondSession = {
+      ...SESSION,
+      durationSec: 5,
+      video: { ...SESSION.video, src: '/video-2', frames: 150 },
+    };
+    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
+    bridge.getSession
+      .mockResolvedValueOnce(SESSION)
+      .mockResolvedValueOnce(secondSession);
+
+    render(<Page />);
+
+    await expandFirstFlight();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    fireEvent.change(searchInput, { target: { value: 'DJI_000' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
+
+    const scrollContainer = document.querySelector('.archive-list-scroll') as HTMLDivElement;
+    scrollContainer.scrollTop = 180;
+
+    // Open first clip into PlayerPane.
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => {
+      const video = document.querySelector<HTMLVideoElement>('.pane-video video');
+      expect(video?.getAttribute('src')).toBe('/video');
+    });
+    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
+    expect(scrollContainer.scrollTop).toBe(180);
+
+    // Switch directly to the second clip from the sidepane while the player stays open.
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }));
+    await waitFor(() => {
+      const video = document.querySelector<HTMLVideoElement>('.pane-video video');
+      expect(video?.getAttribute('src')).toBe('/video-2');
+    });
+
+    expect(bridge.openArchiveClip).toHaveBeenNthCalledWith(2, {
+      path: secondPath,
+      settings: expect.objectContaining({ zoom: 0 }),
+    });
+    expect(screen.getByText('Recording · 0:05')).toBeTruthy();
+    expect(scrollContainer.scrollTop).toBe(180);
+    expect(searchInput.value).toBe('DJI_000');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort flights' }).value).toBe('newest');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
+    expect(screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
+  });
+
+  it('opens and closes a standalone file via File -> Open… without disturbing indexed archive or map context', async () => {
+    const pointHits: ArchiveNearHit[] = [
+      {
+        clip: SAMPLE_QUERY.flights[0].clips[0],
+        tSec: 2,
+        distanceM: 5,
+        matchType: 'gaze',
+      },
+    ];
+    const standaloneSession = {
+      ...SESSION,
+      durationSec: 7,
+      video: { ...SESSION.video, src: '/standalone-video', frames: 210 },
+    };
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      pointHits,
+    });
+    bridge.pickRecording.mockResolvedValueOnce({ ok: true });
+    bridge.getSession.mockResolvedValueOnce(standaloneSession);
+
+    render(<Page />);
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
+
+    await expandFirstFlight();
+    fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), {
+      target: { value: 'DJI_0001' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+
+    workspaceLeafletMock.setViewState({ lat: 46.615, lng: 14.215 }, 16);
+    act(() => {
+      workspaceLeafletMock.triggerMap('moveend');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+    act(() => {
+      workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.601, lng: 14.201 } });
+    });
+    await screen.findByRole('region', { name: 'Clips at selected point' });
+
+    // Open a standalone recording via File -> Open…
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Open…' }));
+    await waitFor(() => {
+      const video = document.querySelector<HTMLVideoElement>('.pane-video video');
+      expect(video?.getAttribute('src')).toBe('/standalone-video');
+    });
+    expect(screen.getByText('Recording · 0:07')).toBeTruthy();
+
+    workspaceLeafletMock.fakeMap.fitBounds.mockClear();
+    workspaceLeafletMock.fakeMap.setView.mockClear();
+
+    // Close the standalone player and verify archive, sidepane, and map context are intact.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
+    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.615, 14.215], 16);
+    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+    expect(screen.queryByText('Recording · 0:07')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Folders · 1' })).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' }).value).toBe('DJI_0001');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
+    expect(screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
+  });
 });
