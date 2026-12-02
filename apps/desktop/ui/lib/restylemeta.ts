@@ -63,13 +63,32 @@ export function archivePreviewFrames(clip: ArchiveClipDto): number {
   return count > 0 ? count : getExampleFlight().frames;
 }
 
+export interface ArchiveClipPreviewTelemetry {
+  alt?: (number | null)[];
+  speed?: (number | null)[];
+  headingDeg?: number[];
+}
+
 export function archiveClipScene(
   clip: ArchiveClipDto,
   config: RenderConfig,
   size?: { width: number; height: number },
+  telemetry?: ArchiveClipPreviewTelemetry,
 ): SceneData {
   const points = clip.track.flat();
   if (points.length === 0) return examplePreviewScene(config, size);
+  const alt =
+    telemetry?.alt && telemetry.alt.length === points.length
+      ? telemetry.alt
+      : points.map(() => null);
+  const speed =
+    telemetry?.speed && telemetry.speed.length === points.length
+      ? telemetry.speed
+      : points.map(() => null);
+  const headingDeg =
+    telemetry?.headingDeg && telemetry.headingDeg.length === points.length
+      ? telemetry.headingDeg
+      : headingForTrack(points);
   const planned = planPageOpts({
     bbox: clip.bbox ?? bboxOfPoints(points),
     width: size?.width ?? config.width,
@@ -78,9 +97,9 @@ export function archiveClipScene(
     frames: {
       lat: points.map((pt) => pt.lat),
       lon: points.map((pt) => pt.lon),
-      alt: points.map(() => null),
-      speed: points.map(() => null),
-      headingDeg: headingForTrack(points),
+      alt,
+      speed,
+      headingDeg,
     },
   });
   return buildSceneData(planned, TILE_BASE);

@@ -678,3 +678,43 @@ describe('saveTrack byte parity', () => {
     },
   );
 });
+
+describe('AppSession.previewFile', () => {
+  it('loads target clip telemetry without replacing the active player session or firing onPreparing', async () => {
+    const active = mp4('active.mp4');
+    const preview = mp4('preview.mp4');
+    const onPreparing = vi.fn();
+    const prepare: PrepareUiSessionFn = vi.fn(async (videoPath: string): Promise<PreparedUiSession> => ({
+      ...PREPARED,
+      session: {
+        ...SESSION,
+        scene: {
+          ...SESSION.scene,
+          alt: videoPath === preview ? [42, 43] : [1, 2],
+          speed: videoPath === preview ? [6.5, 7.0] : [1.0, 1.5],
+        },
+        video: { src: videoPath, fps: 30, frames: 2, width: 1280, height: 720 },
+        tileBase: 'app://bundle/tiles',
+        bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+        durationSec: 1,
+      },
+    }));
+    const session = makeSession({
+      config: CONFIG,
+      pickFile: async () => active,
+      prepare,
+      onPreparing,
+    });
+
+    await session.pick(REQUEST);
+    expect(onPreparing).toHaveBeenCalledTimes(1);
+    const activeBefore = session.getSession();
+
+    const previewSession = await session.previewFile!(preview, REQUEST);
+    expect(previewSession.scene.alt).toEqual([42, 43]);
+    expect(previewSession.scene.speed).toEqual([6.5, 7.0]);
+    expect(session.getSession()).toBe(activeBefore);
+    expect(session.videoPath()).toBe(path.resolve(active));
+    expect(onPreparing).toHaveBeenCalledTimes(1);
+  });
+});

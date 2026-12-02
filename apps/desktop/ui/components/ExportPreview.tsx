@@ -7,12 +7,14 @@ import { useMemo } from 'react';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { RenderConfig } from 'drone-path-engine/config';
+import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
 import { useSceneIsland } from '../hooks/useSceneIsland.js';
 import { archiveClipScene, examplePreviewScene, restyleSession } from '../lib/restylemeta.js';
 import 'leaflet/dist/leaflet.css';
 
 interface ExportPreviewProps {
   session?: UiSession | null;
+  previewSession?: UiSession | null;
   clip?: ArchiveClipDto | null;
   config: RenderConfig;
   size: { width: number; height: number };
@@ -21,14 +23,28 @@ interface ExportPreviewProps {
   note?: boolean;
 }
 
-export function ExportPreview({ session, clip, config, size, frame, note = false }: ExportPreviewProps) {
+export function ExportPreview({
+  session,
+  previewSession,
+  clip,
+  config,
+  size,
+  frame,
+  note = false,
+}: ExportPreviewProps) {
   const t = useTranslation();
   const { width, height } = size;
+  const ownPreviewSession = useArchiveClipPreview(
+    clip,
+    config,
+    previewSession === undefined && !session,
+  );
+  const activeSession = session ?? (previewSession !== undefined ? previewSession : ownPreviewSession);
   const data = useMemo(() => {
+    if (activeSession) return restyleSession(activeSession, config, { width, height });
     if (clip) return archiveClipScene(clip, config, { width, height });
-    if (session) return restyleSession(session, config, { width, height });
     return examplePreviewScene(config, { width, height });
-  }, [clip, session, config, width, height]);
+  }, [activeSession, clip, config, width, height]);
   const hostRef = useSceneIsland({ data, frame });
 
   return (

@@ -82,6 +82,7 @@ function makeController(options: {
   const session: AppSession = {
     pick: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
     openFile: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
+    previewFile: vi.fn(async () => null as never),
     getSession: vi.fn(() => null),
     videoPath: () => video,
     saveTrack: vi.fn(() => {}),
@@ -646,7 +647,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       Parameters<IpcEventSender>[1] extends infer _ ? Parameters<Parameters<AppBridge<Locale>['onUpdateRestartFailed']>[0]>[0] : never
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(37);
+    expect(new Set(allChannels).size).toBe(38);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -1170,5 +1171,48 @@ describe('archive IPC handlers (#326)', () => {
       detail: `not a readable .mp4 file: ${path.join(dir, 'notes.txt')}`,
       params: { name: 'notes.txt' },
     });
+  });
+
+  it('previews archive clip telemetry without altering the active session (#500)', async () => {
+    const dir = tmpDir();
+    const archiveClip = path.join(dir, 'harbor-pass.mp4');
+    const activeSession = { durationSec: 12 };
+    const previewSession = { durationSec: 4, scene: { alt: [10, 20], speed: [3.2, 4.1] } };
+    const { controller, session } = makeController();
+    (session.getSession as ReturnType<typeof vi.fn>).mockReturnValue(activeSession);
+    (session.previewFile as ReturnType<typeof vi.fn>).mockResolvedValue(previewSession);
+    let availability: 'online' | 'offline' | null = 'online';
+    controller.attachArchiveService({
+      listRoots: () => [dir],
+      addRoot: () => [dir],
+      removeRoot: () => [],
+      scan: async () => ({ scanned: 0 }),
+      cancelScan: () => {},
+      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      findAtPoint: () => [],
+      exportArchive: vi.fn(),
+      pruneOffline: () => 0,
+      clipAvailability: () => availability,
+      fileExists: () => true,
+    });
+    setup(controller);
+
+    const preview = await invoke(IPC_INVOKE_CHANNELS.previewArchiveClip, {
+      path: archiveClip,
+      settings: { ...settingsPatchOf(DEFAULT_CONFIG), style: 'topo' },
+    });
+    expect(preview).toEqual(previewSession);
+    expect(session.previewFile).toHaveBeenCalledWith(archiveClip, {
+      settings: expect.objectContaining({ style: 'topo' }),
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.getSession)).toBe(activeSession);
+
+    availability = 'offline';
+    await expect(
+      invoke(IPC_INVOKE_CHANNELS.previewArchiveClip, {
+        path: archiveClip,
+        settings: settingsPatchOf(DEFAULT_CONFIG),
+      }),
+    ).rejects.toThrow(`recording is offline or missing: ${archiveClip}`);
   });
 });

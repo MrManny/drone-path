@@ -178,6 +178,7 @@ export interface AppSessionOptions {
 export interface AppSession {
   pick(request: PickRequest): Promise<PickResult>;
   openFile(filePath: string, request: PickRequest): Promise<PickResult>;
+  previewFile?(filePath: string, request: PickRequest): Promise<UiSession>;
   getSession(): UiSession | null;
   videoPath(): string | null;
   saveTrack(file: string): void;
@@ -241,6 +242,18 @@ export function createAppSession(options: AppSessionOptions): AppSession {
     },
     openFile(filePath: string, request: PickRequest): Promise<PickResult> {
       return runExclusive(() => loadResolvedVideo(filePath, request));
+    },
+    async previewFile(filePath: string, request: PickRequest): Promise<UiSession> {
+      const resolved = path.resolve(filePath);
+      if (!isReadableVideo(resolved, io.isFile)) {
+        throw codedDesktopError(
+          'NOT_READABLE_MP4',
+          `not a readable .mp4 file: ${resolved}`,
+          { name: path.basename(resolved) },
+        );
+      }
+      const next = await prepare(resolved, { ...config, ...request.settings }, log, undefined);
+      return next.session;
     },
     getSession: () => prepared?.session ?? null,
     videoPath: () => videoPath,

@@ -129,6 +129,7 @@ export interface IpcController {
   queryArchive(filters?: unknown): ArchiveQueryResult;
   findArchiveAtPoint(point: unknown, radiusM?: unknown, includeGaze?: unknown): ArchiveNearHit[];
   openArchiveClip(raw: unknown): Promise<PickResult>;
+  previewArchiveClip(raw: unknown): Promise<UiSession | null>;
   resolveArchiveClipForReveal(clipPath: unknown): string;
   beginArchiveExportPick(format?: unknown): {
     defaultPath: string;
@@ -419,6 +420,23 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         pendingExportVideo = undefined;
       }
       return result;
+    },
+    async previewArchiveClip(raw: unknown): Promise<UiSession | null> {
+      if (!session) throw new Error('session not initialized');
+      const request = parseOpenArchiveClipRequest(raw);
+      const resolved = path.resolve(request.path);
+      if (
+        archiveService &&
+        (archiveService.clipAvailability(resolved) === 'offline' ||
+          (isRecordingName(resolved) && !archiveService.fileExists(resolved)))
+      ) {
+        throw codedDesktopError(
+          'ARCHIVE_CLIP_OFFLINE',
+          `recording is offline or missing: ${resolved}`,
+          { name: path.basename(resolved), path: resolved },
+        );
+      }
+      return (await session.previewFile?.(resolved, { settings: request.settings })) ?? null;
     },
     resolveArchiveClipForReveal(clipPath: unknown): string {
       if (typeof clipPath !== 'string' || clipPath.trim().length === 0) {

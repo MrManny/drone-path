@@ -34,6 +34,7 @@ export const IPC_INVOKE_CHANNELS = {
   queryArchive: 'dronepath:archive:query',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
   openArchiveClip: 'dronepath:archive:open-clip',
+  previewArchiveClip: 'dronepath:archive:preview-clip',
   revealArchiveClip: 'dronepath:archive:reveal-clip',
   pickArchiveExportOutput: 'dronepath:archive:pick-export-output',
   exportArchive: 'dronepath:archive:export',
@@ -335,6 +336,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.openArchiveClip]: {
     args: [request: OpenArchiveClipRequest];
     result: PickResult;
+  };
+  [IPC_INVOKE_CHANNELS.previewArchiveClip]: {
+    args: [request: OpenArchiveClipRequest];
+    result: UiSession | null;
   };
   [IPC_INVOKE_CHANNELS.revealArchiveClip]: {
     args: [clipPath: string];

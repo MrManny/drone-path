@@ -13,6 +13,7 @@ import {
   exportStatusText,
   previewFrame,
 } from '../lib/exportstate.js';
+import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
 import { useTranslation } from '../lib/i18n.js';
 import { archivePreviewFrames } from '../lib/restylemeta.js';
 import { DialogShell } from './DialogShell.js';
@@ -49,7 +50,10 @@ export function ExportModal({
   onClose,
 }: ExportModalProps) {
   const t = useTranslation();
-  const frames = clip ? archivePreviewFrames(clip) : (session?.video.frames ?? EXAMPLE_FRAMES);
+  const previewSession = useArchiveClipPreview(clip, settings);
+  const frames =
+    previewSession?.video.frames ??
+    (clip ? archivePreviewFrames(clip) : (session?.video.frames ?? EXAMPLE_FRAMES));
   const { phase, form, result, error, notice, canceling } = state;
 
   const previewConfig = state.request?.config ?? settings;
@@ -71,6 +75,7 @@ export function ExportModal({
       <div className="export-body">
         <ExportPreview
           session={session}
+          previewSession={clip ? previewSession : undefined}
           clip={clip}
           config={previewConfig}
           size={{ width: form.width, height: form.height }}

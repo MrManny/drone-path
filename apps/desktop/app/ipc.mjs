@@ -282,6 +282,9 @@ function registerArchiveHandlers(controller, devUrl, log) {
     controller.findArchiveAtPoint(point, radiusM, includeGaze),
   );
   handle(devUrl, IPC_INVOKE_CHANNELS.openArchiveClip, (raw) => controller.openArchiveClip(raw));
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.previewArchiveClip, (raw) =>
+    controller.previewArchiveClip(raw),
+  );
   handle(devUrl, IPC_INVOKE_CHANNELS.revealArchiveClip, (clipPath) => {
     shell.showItemInFolder(controller.resolveArchiveClipForReveal(clipPath));
     return { ok: true };
