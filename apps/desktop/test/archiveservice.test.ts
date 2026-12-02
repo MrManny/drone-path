@@ -237,10 +237,28 @@ describe('createArchiveService', () => {
     });
     expect(listArchiveFlights).toHaveBeenCalledWith(expect.any(String), { minDistanceM: 10 });
 
+    service.query({
+      afterMs: 1000,
+      beforeMs: 2000,
+      minDurationSec: 5,
+      maxDurationSec: 60,
+      hasGps: true,
+      query: 'harbor',
+    });
+    expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), {
+      afterMs: 1000,
+      beforeMs: 2000,
+      minDurationSec: 5,
+      maxDurationSec: 60,
+      hasGps: true,
+      query: 'harbor',
+    });
+
     expect(service.findAtPoint({ lat: 46.6, lon: 14.2 }, 150)).toEqual([hit]);
     expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 46.6, lon: 14.2 }, 150, true);
 
     expect(() => service.query({ minSmoothness: 2 })).toThrow();
+    expect(() => service.query({ minDurationSec: -1 })).toThrow();
     expect(() => service.findAtPoint({ lat: 95, lon: 14.2 })).toThrow();
   });
 

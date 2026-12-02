@@ -9,8 +9,6 @@ import {
   FolderPlus,
   Funnel,
   RefreshCw,
-  Trash2,
-  X,
 } from 'lucide-react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
@@ -33,6 +31,7 @@ import { ErrorNotice } from './ErrorNotice.js';
 import { Notice } from './Notice.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerPane } from './PlayerPane.js';
+import { formatArchiveScanStatus, WatchedFoldersPanel } from './WatchedFoldersPanel.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
 export interface LoadedPlayerSession {
@@ -90,7 +89,6 @@ export function ArchiveWorkspace({
   const sidebarId = useId();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [foldersOpen, setFoldersOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ArchiveSort>('oldest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
@@ -102,6 +100,8 @@ export function ArchiveWorkspace({
     roots,
     offlineRoots,
     flights,
+    mapFlights,
+    libraryBounds,
     durationLimitSec,
     totalCount,
     offlineCount,
@@ -118,16 +118,20 @@ export function ArchiveWorkspace({
     pointQueryCoord,
     pointQueryLoading,
     pointQueryActive,
+    search,
     filters,
     activeFilterCount,
+    hasAnyFilter,
     exportFlightIds,
     setDetailViewportBbox,
     setMapView,
+    setMapBounds,
     setSelectedClipPath,
     setFiltersOpen,
     togglePointQuery,
     queryAtPoint,
     clearPointQuery,
+    setSearch,
     setFilters,
     clearFilters,
     removeFolder,
@@ -217,18 +221,7 @@ export function ArchiveWorkspace({
     if (!exportModalBusy) setExportTarget(null);
   }
 
-  const scanStatusText = scanning
-    ? scanProgress?.currentPath
-      ? t('archiveWorkspace.scanningFile', {
-          count: scanProgress.scanned,
-          name: leafName(scanProgress.currentPath),
-        })
-      : t('archiveWorkspace.scanning', { count: scanProgress?.scanned ?? 0 })
-    : scanProgress?.phase === 'done'
-      ? t('archiveWorkspace.scanDone', { count: scanProgress.scanned })
-      : scanProgress?.phase === 'canceled'
-        ? t('archiveWorkspace.scanCanceled')
-        : null;
+  const scanStatusText = formatArchiveScanStatus(scanning, scanProgress, t);
 
   const openNotice =
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
@@ -315,10 +308,24 @@ export function ArchiveWorkspace({
                       ) : null}
                     </div>
                   </div>
-                  <button type="button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
-                    <Folder aria-hidden="true" />
-                    {t('archiveWorkspace.folders', { count: roots.length })}
-                  </button>
+                  <div className="archive-header-actions">
+                    {roots.length > 0 && !foldersOpen ? (
+                      <button
+                        type="button"
+                        className="archive-rescan-icon"
+                        disabled={scanning}
+                        aria-label={t('archiveWorkspace.rescan')}
+                        title={t('archiveWorkspace.rescan')}
+                        onClick={() => void rescan()}
+                      >
+                        <RefreshCw aria-hidden="true" />
+                      </button>
+                    ) : null}
+                    <button type="button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
+                      <Folder aria-hidden="true" />
+                      {t('archiveWorkspace.folders', { count: roots.length })}
+                    </button>
+                  </div>
                 </div>
                 <input
                   type="search"
@@ -340,6 +347,15 @@ export function ArchiveWorkspace({
                       <span className="archive-filter-count">{activeFilterCount}</span>
                     ) : null}
                   </button>
+                  {hasAnyFilter ? (
+                    <button
+                      type="button"
+                      className="archive-filter-clear-all"
+                      onClick={clearFilters}
+                    >
+                      {t('archiveFilters.clearAll')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="archive-export-trigger"
@@ -366,6 +382,7 @@ export function ArchiveWorkspace({
                   filters={filters}
                   durationLimitSec={durationLimitSec}
                   activeCount={activeFilterCount}
+                  hasSearch={search.trim() !== ''}
                   onChange={setFilters}
                   onClear={clearFilters}
                 />
@@ -373,6 +390,14 @@ export function ArchiveWorkspace({
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {!loaded && !sidebarCollapsed ? openNotice : null}
                 {!sidebarCollapsed ? archiveErrorNotice : null}
+                {scanning && !foldersOpen && scanStatusText ? (
+                  <div className="archive-scan-banner" role="status">
+                    <span className="hint">{scanStatusText}</span>
+                    <button type="button" className="archive-scan-cancel" onClick={() => void cancelScan()}>
+                      {t('archiveWorkspace.cancelScan')}
+                    </button>
+                  </div>
+                ) : null}
                 {lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
                   <Notice tone="info" onDismiss={dismissPruneStatus}>
                     {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
@@ -459,7 +484,8 @@ export function ArchiveWorkspace({
             ) : (
               <section className="archive-map-pane">
                 <ArchiveMap
-                  flights={flights}
+                  flights={mapFlights}
+                  libraryBounds={libraryBounds}
                   hoveredFlightId={sidebarCollapsed ? null : hoveredFlightId}
                   style={settings.style}
                   selectedClipPath={selectedClipPath}
@@ -467,6 +493,7 @@ export function ArchiveWorkspace({
                   onOpenClip={onOpenClip}
                   onExportClipVideo={onExportClipVideo}
                   onExportFlightTrack={openFlightTrackExportById}
+                  onBoundsChange={setMapBounds}
                   onDetailViewportChange={setDetailViewportBbox}
                   initialMapView={mapView}
                   onMapViewChange={setMapView}
@@ -495,82 +522,25 @@ export function ArchiveWorkspace({
               closeOnBackdrop={!pruning}
               onClose={closeFoldersDialog}
             >
-              {confirmPruneOpen ? (
-                <>
-                  {error ? <ErrorNotice error={error} onDismiss={dismissError} /> : null}
-                  <Notice tone="warning">
-                    {t('archiveWorkspace.pruneOfflineConfirm', { count: offlineCount })}
-                  </Notice>
-                  <div className="dialog-actions">
-                    <button type="button" data-phase-focus disabled={pruning} onClick={() => setConfirmPruneOpen(false)}>
-                      {t('archiveWorkspace.pruneOfflineCancel')}
-                    </button>
-                    <button type="button" className="dialog-primary" disabled={pruning || offlineCount === 0}
-                      onClick={() => void pruneOffline().then((removed) => {
-                        if (removed !== null) setConfirmPruneOpen(false);
-                      })}>
-                      {pruning ? t('archiveWorkspace.pruningOffline') : t('archiveWorkspace.pruneOfflineConfirmAction')}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {error ? <ErrorNotice error={error} onDismiss={dismissError} /> : null}
-                  {lastPrunedCount !== null && lastPrunedCount > 0 ? (
-                    <Notice tone="info" onDismiss={dismissPruneStatus}>
-                      {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
-                    </Notice>
-                  ) : null}
-                  {roots.length === 0 ? (
-                    <p className="hint">{t('archiveWorkspace.noFolders')}</p>
-                  ) : (
-                    <ul className="archive-folder-list">
-                      {roots.map((root) => {
-                        const name = leafName(root) || root;
-                        const offline = offlineRoots.has(root);
-                        return (
-                          <li key={root} className={`archive-folder-row${offline ? ' archive-folder-row-offline' : ''}`}>
-                            <div className="archive-folder-meta">
-                              <div className="archive-folder-heading">
-                                <span className="archive-folder-name">{name}</span>
-                                {offline ? <span className="archive-badge archive-badge-offline">
-                                  {t('archiveWorkspace.offlineBadge')}
-                                </span> : null}
-                              </div>
-                              <span className="archive-folder-path hint" title={root}>{root}</span>
-                            </div>
-                            <button type="button" className="archive-folder-remove"
-                              aria-label={t('archiveWorkspace.removeFolderLabel', { name })}
-                              onClick={() => void removeFolder(root)}>
-                              <Trash2 aria-hidden="true" />
-                              {t('archiveWorkspace.removeFolder')}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  {scanStatusText ? <p className="hint" role="status">{scanStatusText}</p> : null}
-                  <div className="dialog-actions archive-folder-actions">
-                    {roots.length > 0 ? (
-                      <button type="button" data-phase-focus disabled={offlineCount === 0 || scanning || pruning} onClick={() => setConfirmPruneOpen(true)}>
-                        <Trash2 aria-hidden="true" />
-                        {t('archiveWorkspace.pruneOffline')}
-                      </button>
-                    ) : null}
-                    {roots.length > 0 ? (
-                      <button type="button" onClick={() => void (scanning ? cancelScan() : rescan())}>
-                        {scanning ? <X aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-                        {scanning ? t('archiveWorkspace.cancelScan') : t('archiveWorkspace.rescan')}
-                      </button>
-                    ) : null}
-                    <button type="button" className="dialog-primary" onClick={onOpenFolder}>
-                      <FolderPlus aria-hidden="true" />
-                      {t('archiveWorkspace.addFolder')}
-                    </button>
-                  </div>
-                </>
-              )}
+              <WatchedFoldersPanel
+                roots={roots}
+                offlineRoots={offlineRoots}
+                offlineCount={offlineCount}
+                scanning={scanning}
+                pruning={pruning}
+                lastPrunedCount={lastPrunedCount}
+                scanProgress={scanProgress}
+                error={error}
+                confirmPruneOpen={confirmPruneOpen}
+                onConfirmPruneChange={setConfirmPruneOpen}
+                onAddFolder={onOpenFolder}
+                onRemoveFolder={(root) => void removeFolder(root)}
+                onRescan={() => void rescan()}
+                onCancelScan={() => void cancelScan()}
+                onPruneOffline={pruneOffline}
+                onDismissPruneStatus={dismissPruneStatus}
+                onDismissError={dismissError}
+              />
             </DialogShell>
           ) : null}
           {exportTarget ? (

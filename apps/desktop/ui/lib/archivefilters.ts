@@ -1,0 +1,286 @@
+import { dateRangeToBounds, zonedTimeMs } from 'drone-path-archive/camera-time';
+import type { Bbox, LatLon } from 'drone-path-core/geo';
+import {
+  bboxIntersects,
+  longitudeRanges,
+  nearestOnTrack,
+  radiusBbox,
+  resolveTrackBbox,
+} from 'drone-path-core/spatial';
+import { splitTrackAtAntimeridian } from 'drone-path-core/track-antimeridian';
+
+import { leafName } from '../../shared/errors.js';
+import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
+
+export const DEFAULT_LOCATION_RADIUS_M = 5_000;
+
+export interface ArchiveFilterState {
+  minDurationSec: number;
+  maxDurationSec: number | null;
+  gps: 'any' | 'yes' | 'no';
+  fromDate: string;
+  toDate: string;
+  inMapView: boolean;
+  location: string;
+}
+
+export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
+  minDurationSec: 0,
+  maxDurationSec: null,
+  gps: 'any',
+  fromDate: '',
+  toDate: '',
+  inMapView: false,
+  location: '',
+};
+
+const LOCATION_COORDS_RE = /^\s*(-?\d+(?:\.\d+)?)\s*(?:,|\s)\s*(-?\d+(?:\.\d+)?)\s*$/u;
+
+export function flightDurationSec(flight: ArchiveFlightDto): number {
+  return flight.clips.reduce((total, clip) => total + (clip.video?.durationSec ?? 0), 0);
+}
+
+export function parseLocationPoint(raw: string): LatLon | null {
+  const match = LOCATION_COORDS_RE.exec(raw);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lon = Number(match[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return { lat, lon };
+}
+
+export function isDateRangeValid(fromDate: string, toDate: string): boolean {
+  const from = fromDate.trim();
+  const to = toDate.trim();
+  if (!from || !to) return true;
+  try {
+    const { afterMs, beforeMs } = dateRangeToBounds(from, to);
+    return afterMs !== undefined && beforeMs !== undefined && afterMs < beforeMs;
+  } catch {
+    return false;
+  }
+}
+
+export function countActiveFilters(filters: ArchiveFilterState): number {
+  const durationActive = filters.minDurationSec > 0 || filters.maxDurationSec !== null;
+  const gpsActive = filters.gps !== 'any';
+  const dateActive = filters.fromDate.trim() !== '' || filters.toDate.trim() !== '';
+  const mapViewActive = filters.inMapView;
+  const locationActive = filters.location.trim() !== '';
+  return (
+    Number(durationActive) +
+    Number(gpsActive) +
+    Number(dateActive) +
+    Number(mapViewActive) +
+    Number(locationActive)
+  );
+}
+
+function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
+  if (clip.bbox) return clip.bbox;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let count = 0;
+  for (const segment of clip.track) {
+    for (const pt of segment) {
+      if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) continue;
+      minLat = Math.min(minLat, pt.lat);
+      maxLat = Math.max(maxLat, pt.lat);
+      minLon = Math.min(minLon, pt.lon);
+      maxLon = Math.max(maxLon, pt.lon);
+      count += 1;
+    }
+  }
+  return count > 0 ? { minLat, maxLat, minLon, maxLon } : null;
+}
+
+function flightTimestampMs(flight: ArchiveFlightDto): number {
+  if (typeof flight.startMs === 'number' && Number.isFinite(flight.startMs)) {
+    return flight.startMs;
+  }
+  for (const clip of flight.clips) {
+    if (!clip.cameraCreationTime) continue;
+    const parsed = zonedTimeMs(clip.cameraCreationTime);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return NaN;
+}
+
+function flightMatchesDateRange(flight: ArchiveFlightDto, fromDate: string, toDate: string): boolean {
+  const from = fromDate.trim();
+  const to = toDate.trim();
+  if (!from && !to) return true;
+  let bounds: { afterMs?: number; beforeMs?: number };
+  try {
+    bounds = dateRangeToBounds(from || undefined, to || undefined);
+  } catch {
+    return false;
+  }
+  const timeMs = flightTimestampMs(flight);
+  if (!Number.isFinite(timeMs)) return false;
+  if (bounds.afterMs !== undefined && timeMs < bounds.afterMs) return false;
+  if (bounds.beforeMs !== undefined && timeMs >= bounds.beforeMs) return false;
+  return true;
+}
+
+function pointInRect(
+  point: LatLon,
+  minLat: number,
+  maxLat: number,
+  minLon: number,
+  maxLon: number,
+): boolean {
+  return (
+    point.lat >= minLat &&
+    point.lat <= maxLat &&
+    point.lon >= minLon &&
+    point.lon <= maxLon
+  );
+}
+
+function segmentIntersectsRect(
+  a: LatLon,
+  b: LatLon,
+  minLat: number,
+  maxLat: number,
+  minLon: number,
+  maxLon: number,
+): boolean {
+  const dx = b.lon - a.lon;
+  const dy = b.lat - a.lat;
+  let t0 = 0;
+  let t1 = 1;
+  const checks: readonly [number, number][] = [
+    [-dx, a.lon - minLon],
+    [dx, maxLon - a.lon],
+    [-dy, a.lat - minLat],
+    [dy, maxLat - a.lat],
+  ];
+  for (const [p, q] of checks) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function clipIntersectsViewport(clip: ArchiveFlightClipDto, mapBounds: Bbox): boolean {
+  const rawBounds = clipBounds(clip);
+  if (rawBounds === null) return false;
+  const hasTrack = clip.track.some((segment) => segment.length > 0);
+  const coarseBounds = hasTrack ? resolveTrackBbox(rawBounds, clip.track) : rawBounds;
+  if (!bboxIntersects(coarseBounds, mapBounds)) return false;
+  if (!hasTrack) return true;
+
+  const splitSegments = splitTrackAtAntimeridian(clip.track);
+  const lonRanges = longitudeRanges(mapBounds);
+  for (const segment of splitSegments) {
+    if (segment.length === 0) continue;
+    for (const [minLon, maxLon] of lonRanges) {
+      if (segment.length === 1) {
+        if (pointInRect(segment[0], mapBounds.minLat, mapBounds.maxLat, minLon, maxLon)) {
+          return true;
+        }
+        continue;
+      }
+      for (let i = 1; i < segment.length; i++) {
+        if (
+          segmentIntersectsRect(
+            segment[i - 1],
+            segment[i],
+            mapBounds.minLat,
+            mapBounds.maxLat,
+            minLon,
+            maxLon,
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function flightMatchesLocation(
+  flight: ArchiveFlightDto,
+  location: string,
+  locationClipPaths: ReadonlySet<string> | null = null,
+): boolean {
+  const needle = location.trim();
+  if (!needle) return true;
+  const point = parseLocationPoint(needle);
+  if (point) {
+    if (locationClipPaths !== null) {
+      return flight.clips.some((clip) => locationClipPaths.has(clip.path));
+    }
+    const searchBbox = radiusBbox(point, DEFAULT_LOCATION_RADIUS_M);
+    return flight.clips.some((clip) => {
+      const hasTrack = clip.track.some((segment) => segment.length > 0);
+      if (hasTrack) {
+        const hit = nearestOnTrack(point, clip.track);
+        return hit !== null && hit.distanceM <= DEFAULT_LOCATION_RADIUS_M;
+      }
+      const bounds = clipBounds(clip);
+      return bounds !== null && bboxIntersects(bounds, searchBbox);
+    });
+  }
+  const lower = needle.toLowerCase();
+  return flight.clips.some((clip) => clip.path.toLowerCase().includes(lower));
+}
+
+export function flightMatchesFilters(
+  flight: ArchiveFlightDto,
+  filters: ArchiveFilterState,
+  mapBounds: Bbox | null = null,
+  locationClipPaths: ReadonlySet<string> | null = null,
+): boolean {
+  const duration = flightDurationSec(flight);
+  if (
+    duration < filters.minDurationSec ||
+    (filters.maxDurationSec !== null && duration > filters.maxDurationSec)
+  ) {
+    return false;
+  }
+  if (filters.gps !== 'any') {
+    const hasGps = flight.clips.some(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
+    if (hasGps !== (filters.gps === 'yes')) return false;
+  }
+  if (!flightMatchesDateRange(flight, filters.fromDate, filters.toDate)) {
+    return false;
+  }
+  if (filters.inMapView && mapBounds !== null) {
+    const inView = flight.clips.some((clip) => clipIntersectsViewport(clip, mapBounds));
+    if (!inView) return false;
+  }
+  if (!flightMatchesLocation(flight, filters.location, locationClipPaths)) {
+    return false;
+  }
+  return true;
+}
+
+export function filterFlightsBySearch(
+  flights: readonly ArchiveFlightDto[],
+  search: string,
+): ArchiveFlightDto[] {
+  const needle = search.trim().toLowerCase();
+  if (!needle) return [...flights];
+  const matched: ArchiveFlightDto[] = [];
+  for (const flight of flights) {
+    const clips = flight.clips.filter(({ path }) => leafName(path).toLowerCase().includes(needle));
+    if (clips.length > 0) matched.push({ ...flight, clips });
+  }
+  return matched;
+}

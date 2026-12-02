@@ -42,6 +42,10 @@ const workspaceLeafletMock = vi.hoisted(() => {
   type Handler = (ev?: unknown) => void;
   let zoomLevel = 13;
   let currentCenter = { lat: 46.6, lng: 14.2 };
+  let currentBounds = {
+    sw: { lat: 46.5, lng: 14.1 },
+    ne: { lat: 46.7, lng: 14.3 },
+  };
   const mapHandlers = new Map<string, Handler[]>();
   const fakeMap = {
     fitBounds: vi.fn(),
@@ -52,8 +56,8 @@ const workspaceLeafletMock = vi.hoisted(() => {
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
     getBounds: vi.fn(() => ({
-      getSouthWest: () => ({ lat: 46.5, lng: 14.1 }),
-      getNorthEast: () => ({ lat: 46.7, lng: 14.3 }),
+      getSouthWest: () => currentBounds.sw,
+      getNorthEast: () => currentBounds.ne,
     })),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
@@ -119,12 +123,19 @@ const workspaceLeafletMock = vi.hoisted(() => {
       currentCenter = center;
       zoomLevel = zoom;
     },
+    setBounds(sw: { lat: number; lng: number }, ne: { lat: number; lng: number }) {
+      currentBounds = { sw, ne };
+    },
     triggerMap(ev: string, evData?: unknown) {
       for (const fn of mapHandlers.get(ev) ?? []) fn(evData);
     },
     reset() {
       zoomLevel = 13;
       currentCenter = { lat: 46.6, lng: 14.2 };
+      currentBounds = {
+        sw: { lat: 46.5, lng: 14.1 },
+        ne: { lat: 46.7, lng: 14.3 },
+      };
       mapHandlers.clear();
       polylines.length = 0;
       mapFn.mockClear();
@@ -1721,5 +1732,214 @@ describe('Unified archive-first explorer shell', () => {
     expect(
       screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected'),
     ).toBe('true');
+  });
+
+  it('synchronizes date range, spatial/location filters, filename search, and one-click clear-all with ArchiveMap', async () => {
+    const [baseClip] = SAMPLE_QUERY.flights[0].clips;
+    const makeTrack = (lat: number, lon: number) => [[
+      { lat, lon, tSec: 0 },
+      { lat: lat + 0.005, lon: lon + 0.005, tSec: 3 },
+    ]];
+    const harbor = {
+      flightId: 'harbor',
+      clips: [{
+        ...baseClip,
+        path: 'E:\\Drone\\Harbor\\harbor-jan01.mp4',
+        cameraCreationTime: '2026-01-01T10:00:00Z',
+        bbox: { minLat: 46.6, maxLat: 46.605, minLon: 14.2, maxLon: 14.205 },
+        track: makeTrack(46.6, 14.2),
+      }],
+    };
+    const ridge = {
+      flightId: 'ridge',
+      clips: [{
+        ...baseClip,
+        path: 'E:\\Drone\\Alps\\ridge-jan05.mp4',
+        cameraCreationTime: '2026-01-05T10:00:00Z',
+        bbox: { minLat: 47.2, maxLat: 47.205, minLon: 11.4, maxLon: 11.405 },
+        track: makeTrack(47.2, 11.4),
+      }],
+    };
+    const valley = {
+      flightId: 'valley',
+      clips: [{
+        ...baseClip,
+        path: 'E:\\Drone\\Harbor\\valley-jan10.mp4',
+        cameraCreationTime: '2026-01-10T10:00:00Z',
+        bbox: { minLat: 46.61, maxLat: 46.615, minLon: 14.21, maxLon: 14.215 },
+        track: makeTrack(46.61, 14.21),
+      }],
+    };
+
+    workspaceLeafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+      workspaceLeafletMock.setViewState({ lat: 46.6, lng: 14.2 }, 13);
+    });
+    installArchiveBridge({
+      initialRoots: ['E:\\Drone'],
+      queryResult: { flights: [harbor, ridge, valley], totalCount: 3, offlineCount: 0 },
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open harbor-jan01.mp4 in Review' });
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(3));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const rail = screen.getByRole('region', { name: 'Archive filters' });
+
+    const fromInput = within(rail).getByLabelText('From');
+    const toInput = within(rail).getByLabelText('To');
+    fireEvent.change(fromInput, { target: { value: '2026-01-04' } });
+    fireEvent.change(toInput, { target: { value: '2026-01-12' } });
+
+    expect(screen.queryByRole('button', { name: 'Open harbor-jan01.mp4 in Review' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(2));
+
+    // Inverted date range surfaces validation feedback.
+    fireEvent.change(toInput, { target: { value: '2026-01-02' } });
+    expect(within(rail).getByRole('alert').textContent).toBe('Must be on or after the start date.');
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
+
+    // Fix date range and combine with map-view spatial filter.
+    fireEvent.change(toInput, { target: { value: '2026-01-12' } });
+    fireEvent.click(within(rail).getByLabelText('Only in current map view'));
+    expect(screen.queryByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(1));
+
+    // Updating map bounds re-evaluates the map-view filter in place.
+    workspaceLeafletMock.setBounds({ lat: 47.1, lng: 11.3 }, { lat: 47.3, lng: 11.5 });
+    act(() => workspaceLeafletMock.triggerMap('moveend'));
+    expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeNull();
+
+    // Location query matches folder/path or coordinates and synchronizes filename search with ArchiveMap.
+    fireEvent.click(within(rail).getByLabelText('Only in current map view'));
+    fireEvent.change(within(rail).getByLabelText('Location or folder'), { target: { value: 'harbor' } });
+    expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeNull();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), { target: { value: 'nonexistent' } });
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
+
+    // One-click Clear all restores full library across sidepane and ArchiveMap.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByRole('button', { name: 'Open harbor-jan01.mp4 in Review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(3));
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' }).value).toBe('');
+  });
+
+  it('supports in-place folder management from explorer, cold-start onboarding, and SettingsDialog', async () => {
+    const { bridge, emitProgress } = installArchiveBridge({
+      initialRoots: [],
+      queryResult: { flights: [], totalCount: 0, offlineCount: 0 },
+    });
+    render(<Page />);
+    await waitFor(() => expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1));
+
+    // Cold-start onboarding offers Add folder… directly.
+    const addedClip = {
+      ...SAMPLE_QUERY.flights[0].clips[0],
+      path: 'E:\\Drone\\Added\\DJI_0010.MP4',
+      track: [[
+        { lat: 46.6, lon: 14.2, tSec: 0 },
+        { lat: 46.61, lon: 14.21, tSec: 3 },
+      ]],
+    };
+    bridge.queryArchive.mockResolvedValue({
+      flights: [{ flightId: 'added-flight', clips: [addedClip] }],
+      totalCount: 1,
+      offlineCount: 0,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add folder…' }));
+    await screen.findByRole('button', { name: 'Open DJI_0010.MP4 in Review' });
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(1));
+
+    // In-place scan status banner and quick Rescan/Cancel controls work without opening the dialog.
+    emitProgress({
+      phase: 'scanning',
+      scanned: 1,
+      currentPath: 'E:\\Drone\\Added\\DJI_0010.MP4',
+      status: 'running',
+    });
+    expect(screen.getByText('Scanning… 1 · DJI_0010.MP4')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
+    expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
+    emitProgress({ phase: 'done', scanned: 1, total: 1, status: 'done' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }));
+    await waitFor(() => expect(bridge.scanArchive).toHaveBeenCalledTimes(2));
+
+    // SettingsDialog shares the same watched-folder state and updates the explorer and map in place.
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Settings…' }));
+    const settingsDialog = screen.getByRole('dialog', { name: 'Settings' });
+    expect(within(settingsDialog).getByText('E:\\Drone\\Added')).toBeTruthy();
+
+    bridge.queryArchive.mockResolvedValue({ flights: [], totalCount: 0, offlineCount: 0 });
+    fireEvent.click(within(settingsDialog).getByRole('button', { name: 'Remove Added' }));
+    await waitFor(() => expect(bridge.removeArchiveRoot).toHaveBeenCalledWith('E:\\Drone\\Added'));
+
+    fireEvent.keyDown(settingsDialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Folders · 0' })).toBeTruthy();
+    await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit all' }).disabled).toBe(true);
+  });
+
+  it('evaluates coordinate location filters via findArchiveAtPoint indexed spatial samples', async () => {
+    const [baseClip] = SAMPLE_QUERY.flights[0].clips;
+    const truncatedOverviewClip = {
+      ...baseClip,
+      path: 'E:\\Drone\\Flights\\many-segments.mp4',
+      // Overview truncated far away while indexed spatial samples match (46.602, 14.202).
+      bbox: { minLat: 10, maxLat: 46.61, minLon: 10, maxLon: 14.21 },
+      track: [[{ lat: 10, lon: 10, tSec: 0 }, { lat: 10.001, lon: 10.001, tSec: 1 }]],
+    };
+    const { bridge } = installArchiveBridge({
+      initialRoots: ['E:\\Drone\\Flights'],
+      queryResult: {
+        flights: [{ flightId: 'flight-many', clips: [truncatedOverviewClip] }],
+        totalCount: 1,
+        offlineCount: 0,
+      },
+      pointHits: [
+        {
+          clip: truncatedOverviewClip,
+          tSec: 300,
+          distanceM: 42,
+          matchType: 'track',
+        },
+      ],
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open many-segments.mp4 in Review' });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(within(screen.getByRole('region', { name: 'Archive filters' })).getByLabelText('Location or folder'), {
+      target: { value: '46.602, 14.202' },
+    });
+
+    await waitFor(() =>
+      expect(bridge.findArchiveAtPoint).toHaveBeenCalledWith(
+        { lat: 46.602, lon: 14.202 },
+        5000,
+        false,
+      ),
+    );
+    expect(await screen.findByRole('button', { name: 'Open many-segments.mp4 in Review' })).toBeTruthy();
+
+    // When indexed samples report no hits, the flight is excluded.
+    bridge.findArchiveAtPoint.mockResolvedValueOnce([]);
+    fireEvent.change(within(screen.getByRole('region', { name: 'Archive filters' })).getByLabelText('Location or folder'), {
+      target: { value: '48.0, 16.0' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Open many-segments.mp4 in Review' })).toBeNull(),
+    );
   });
 });

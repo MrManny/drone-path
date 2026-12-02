@@ -10,7 +10,7 @@ import type { ScanRecord } from './scanner.js';
 import { withArchiveStore } from './store.js';
 import type { ArchiveStore, IndexedClip, SegmentFilter } from './store.js';
 
-export { parseDateBound } from './camera-time.js';
+export { dateRangeToBounds, parseDateBound } from './camera-time.js';
 
 export const DEFAULT_RADIUS_M = 100;
 export type ArchiveAvailability = IndexedClip['availability'];
@@ -28,6 +28,10 @@ export interface ListFilters {
   afterMs?: number;
   beforeMs?: number;
   minDistanceM?: number;
+  minDurationSec?: number;
+  maxDurationSec?: number;
+  hasGps?: boolean;
+  query?: string;
   availability?: ArchiveAvailability;
   segmentType?: ShotType;
   minSmoothness?: number;
@@ -52,9 +56,33 @@ export function segmentFilterOf({ segmentType, minSmoothness }: ListFilters): Se
   return { segmentType, minSmoothness };
 }
 
-export function matchesMetadata(clip: ScanRecord, { afterMs, beforeMs, minDistanceM }: ListFilters): boolean {
+function validateDurationBounds({ minDurationSec, maxDurationSec }: ListFilters): void {
+  if (minDurationSec !== undefined && (!Number.isFinite(minDurationSec) || minDurationSec < 0)) {
+    throw new Error('expected a nonnegative minimum duration in seconds');
+  }
+  if (maxDurationSec !== undefined && (!Number.isFinite(maxDurationSec) || maxDurationSec < 0)) {
+    throw new Error('expected a nonnegative maximum duration in seconds');
+  }
+}
+
+export function matchesMetadata(
+  clip: ScanRecord,
+  { afterMs, beforeMs, minDistanceM, minDurationSec, maxDurationSec, hasGps, query }: ListFilters,
+): boolean {
   if (minDistanceM !== undefined &&
       (clip.telemetry === null || clip.telemetry.trackDistanceM < minDistanceM)) return false;
+  if (hasGps !== undefined) {
+    const clipHasGps = (clip.telemetry?.fixCount ?? 0) > 0;
+    if (clipHasGps !== hasGps) return false;
+  }
+  if (minDurationSec !== undefined || maxDurationSec !== undefined) {
+    const durationSec = clip.video?.durationSec;
+    if (durationSec === null || durationSec === undefined) return false;
+    if (minDurationSec !== undefined && durationSec < minDurationSec) return false;
+    if (maxDurationSec !== undefined && durationSec > maxDurationSec) return false;
+  }
+  const needle = query?.trim().toLowerCase() ?? '';
+  if (needle.length > 0 && !clip.path.toLowerCase().includes(needle)) return false;
   if (afterMs === undefined && beforeMs === undefined) return true;
   const time = clip.cameraCreationTime === null ? NaN : zonedTimeMs(clip.cameraCreationTime);
   return Number.isFinite(time) &&
@@ -67,6 +95,7 @@ function toClip({ record, availability }: IndexedClip): ArchiveClip {
 }
 
 function matchingClips(store: ArchiveStore, filters: ListFilters, overview = false) {
+  validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   const clips = overview
     ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter)
@@ -109,6 +138,7 @@ export function listArchiveFlightOverviews(db: string, filters: ListFilters = {}
 }
 
 export function listArchiveSegments(db: string, filters: ListFilters = {}): ArchiveSegment[] {
+  validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   return withArchiveStore(db, (store) =>
     store.listSegments({

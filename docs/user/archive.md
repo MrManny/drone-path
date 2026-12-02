@@ -11,20 +11,20 @@ When no watched folders are configured yet, launching the app opens the empty [R
 
 The app switches to **Archive** mode, remembers the folder, and scans it recursively in the background. When watched folders already exist at launch, the app opens directly into **Archive** mode and runs a background rescan.
 
-Click **Folders** above the Archive list to manage the watched folders:
+Click **Folders** above the Archive list (or open **View → Settings…**) to manage the watched folders, or use the quick **Rescan** button beside **Folders** to refresh in place:
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
-- **Cancel scan** replaces **Rescan** during a scan and keeps clips that are already indexed.
+- **Cancel scan** replaces **Rescan** during a scan (or appears in the inline scan status banner) and keeps clips that are already indexed.
 - **Remove** stops watching a folder and deletes its records from the archive index. Your video files stay on disk.
 
-The bottom of the sidebar shows scan progress or the latest scan result. The index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
+The Archive sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
 
 ## Browsing and searching flights
 
 The sidebar groups thumbnail cards by the date each flight started (UTC). Flights without a recording date appear under **Undated**. Use **Oldest first** or **Newest first** above the list to change the order.
 
-Type part of a filename in **Search filenames** to narrow the list. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Filename search only affects the sidebar. The map and exports use the Archive filters.
+Type part of a filename in **Search filenames** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
 
 A single-clip card opens the recording in Review. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
 
@@ -73,16 +73,19 @@ Each match shows the filename, the clip-relative timestamp (`tSec`), its match t
 
 ## Filtering recordings
 
-Click **Filters** above the recording list to expand or collapse the controls. The controls stay visible as you scroll through flights, and the button displays the active filter count.
+Click **Filters** above the recording list to expand or collapse the controls. The controls stay visible as you scroll through flights, the button displays the active filter count, and matching flights stay synchronized between the sidebar list and the Archive map.
 
 | Filter | Effect |
 | --- | --- |
 | **Flight duration** | Set the minimum and maximum total flight duration with the two slider handles. A flight's duration includes all its clips, and both endpoints are inclusive. |
+| **Date range** | Enter optional **From** and **To** dates (inclusive UTC calendar days) to narrow flights by recording date. |
+| **Location or folder** | Enter a folder/path fragment or `lat, lon` coordinates (matching tracks within `5 km`). |
+| **Only in current map view** | Restricts the list to flights intersecting the current Archive map viewport as you pan and zoom. |
 | **GPS** | Choose **Any** for all flights, **Yes** for flights with GPS fixes in at least one clip, or **No** for flights without GPS fixes. |
 
-When both filters are active, a flight must match both.
+When multiple filters are active, a flight must match all of them.
 
-Click **Clear filters** to reset every filter back to its default.
+Click **Clear filters** inside the filter panel (or **Clear all** beside **Filters** when any search or filter is active) to reset every search and filter back to its default and restore the full library on both the list and map.
 
 ## Thumbnails, Reveal in folder, and archive exports
 

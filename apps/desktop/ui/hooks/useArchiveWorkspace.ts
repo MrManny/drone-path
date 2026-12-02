@@ -11,8 +11,21 @@ import type {
   ArchiveScanProgress,
   ArchiveTrackPoint,
 } from '../../shared/ipc.js';
+import { computeItemsBounds, extractClipSpatialItems } from '../lib/archivecluster.js';
+import {
+  countActiveFilters,
+  DEFAULT_ARCHIVE_FILTERS,
+  DEFAULT_LOCATION_RADIUS_M,
+  filterFlightsBySearch,
+  flightDurationSec,
+  flightMatchesFilters,
+  parseLocationPoint,
+} from '../lib/archivefilters.js';
+import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { tryAppBridge } from '../lib/backend.js';
 import { useMountedRef } from './useMountedRef.js';
+
+export type { ArchiveFilterState } from '../lib/archivefilters.js';
 
 const DEFAULT_POINT_QUERY_RADIUS_M = 100;
 
@@ -21,36 +34,12 @@ export interface ArchiveMapView {
   zoom: number;
 }
 
-export interface ArchiveFilterState {
-  minDurationSec: number;
-  maxDurationSec: number | null;
-  gps: 'any' | 'yes' | 'no';
-}
-
-const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
-  minDurationSec: 0,
-  maxDurationSec: null,
-  gps: 'any',
-};
-
-function flightDurationSec(flight: ArchiveFlightDto): number {
-  return flight.clips.reduce((total, clip) => total + (clip.video?.durationSec ?? 0), 0);
-}
-
-function flightMatchesFilters(flight: ArchiveFlightDto, filters: ArchiveFilterState): boolean {
-  const duration = flightDurationSec(flight);
-  if (duration < filters.minDurationSec || (filters.maxDurationSec !== null && duration > filters.maxDurationSec)) {
-    return false;
-  }
-  if (filters.gps === 'any') return true;
-  const hasGps = flight.clips.some(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
-  return hasGps === (filters.gps === 'yes');
-}
-
 export interface ArchiveWorkspaceState {
   roots: string[];
   offlineRoots: ReadonlySet<string>;
   flights: ArchiveFlightDto[];
+  mapFlights: ArchiveFlightDto[];
+  libraryBounds: Bbox | null;
   durationLimitSec: number;
   totalCount: number;
   offlineCount: number;
@@ -61,23 +50,28 @@ export interface ArchiveWorkspaceState {
   scanProgress: ArchiveScanProgress | null;
   error: StructuredError | null;
   mapView: ArchiveMapView | null;
+  mapBounds: Bbox | null;
   selectedClipPath: string | null;
   filtersOpen: boolean;
   pointHits: ArchiveNearHit[] | null;
   pointQueryCoord: LatLon | null;
   pointQueryLoading: boolean;
   pointQueryActive: boolean;
+  search: string;
   filters: ArchiveFilterState;
   activeFilterCount: number;
+  hasAnyFilter: boolean;
   exportFlightIds: string[] | undefined;
   setDetailViewportBbox: (bbox: Bbox | null) => void;
   setMapView: (view: ArchiveMapView | null) => void;
+  setMapBounds: (bbox: Bbox | null) => void;
   setSelectedClipPath: (clipPath: string | null) => void;
   setFiltersOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   setPointQueryActive: (active: boolean) => void;
   togglePointQuery: () => void;
   queryAtPoint: (point: LatLon, radiusM?: number) => Promise<void>;
   clearPointQuery: () => void;
+  setSearch: (next: string) => void;
   setFilters: (next: ArchiveFilterState) => void;
   clearFilters: () => void;
   addFolder: () => Promise<boolean>;
@@ -153,22 +147,29 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [scanProgress, setScanProgress] = useState<ArchiveScanProgress | null>(null);
   const [error, setError] = useState<StructuredError | null>(null);
   const [mapView, setMapView] = useState<ArchiveMapView | null>(null);
+  const [mapBounds, setMapBoundsState] = useState<Bbox | null>(null);
   const [selectedClipPath, setSelectedClipPath] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pointHits, setPointHits] = useState<ArchiveNearHit[] | null>(null);
   const [pointQueryCoord, setPointQueryCoord] = useState<LatLon | null>(null);
   const [pointQueryLoading, setPointQueryLoading] = useState(false);
   const [pointQueryActive, setPointQueryActive] = useState(false);
+  const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<ArchiveFilterState>(DEFAULT_ARCHIVE_FILTERS);
   const [detailTracksByPath, setDetailTracksByPath] = useState<
     ReadonlyMap<string, ArchiveTrackPoint[][]>
   >(() => new Map());
+  const [locationMatch, setLocationMatch] = useState<{
+    key: string;
+    clipPaths: ReadonlySet<string>;
+  } | null>(null);
 
   const mounted = useMountedRef();
   const detailBboxRef = useRef<Bbox | null>(null);
   const querySeqRef = useRef(0);
   const detailQuerySeqRef = useRef(0);
   const pointQuerySeqRef = useRef(0);
+  const locationFilterSeqRef = useRef(0);
   const rootsRef = useRef(roots);
   useLayoutEffect(() => {
     rootsRef.current = roots;
@@ -204,6 +205,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [mounted],
   );
 
+  const setMapBounds = useCallback((bbox: Bbox | null) => {
+    setMapBoundsState((prev) => (bboxEqual(prev, bbox) ? prev : bbox));
+  }, []);
+
   const refreshQuery = useCallback(
     async (nextRoots?: readonly string[]) => {
       const bridge = tryAppBridge();
@@ -217,6 +222,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         setTotalCount(result.totalCount);
         setOfflineCount(result.offlineCount);
         setOfflineRoots(computeOfflineRoots(activeRoots, result.flights, result.offlineRoots));
+        setSelectedClipPath((prev) => {
+          if (prev === null) return null;
+          return result.flights.some((f) => f.clips.some((c) => c.path === prev)) ? prev : null;
+        });
         setDetailTracksByPath((prev) => (prev.size > 0 ? new Map() : prev));
         if (detailBboxRef.current !== null) {
           void fetchDetailTracks(detailBboxRef.current);
@@ -283,7 +292,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [mounted],
   );
 
-  const clearFilters = useCallback(() => setFilters(DEFAULT_ARCHIVE_FILTERS), []);
+  const clearFilters = useCallback(() => {
+    setFilters(DEFAULT_ARCHIVE_FILTERS);
+    setSearch('');
+  }, []);
 
   const runScan = useCallback(
     async (targetRoots?: string[]) => {
@@ -388,6 +400,11 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         rootsRef.current = result.roots;
         setRoots(result.roots);
         setSelectedClipPath((prev) => (prev !== null && isPathUnderRoot(dir, prev) ? null : prev));
+        if (result.roots.length === 0) {
+          setMapView(null);
+          setMapBoundsState(null);
+          setScanProgress(null);
+        }
         clearPointQuery();
         await refreshQuery(result.roots);
       } catch (e) {
@@ -458,18 +475,57 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const dismissPruneStatus = useCallback(() => setLastPrunedCount(null), []);
   const dismissError = useCallback(() => setError(null), []);
 
+  const locationPoint = useMemo(() => parseLocationPoint(filters.location), [filters.location]);
+  const locationKey = locationPoint ? `${locationPoint.lat},${locationPoint.lon}` : null;
+
+  useEffect(() => {
+    const seq = (locationFilterSeqRef.current += 1);
+    if (!locationPoint || !locationKey) return;
+    const bridge = tryAppBridge();
+    if (!bridge || typeof bridge.findArchiveAtPoint !== 'function') return;
+    let cancelled = false;
+    void bridge
+      .findArchiveAtPoint(locationPoint, DEFAULT_LOCATION_RADIUS_M, false)
+      .then((hits) => {
+        if (cancelled || !mounted.current || locationFilterSeqRef.current !== seq) return;
+        setLocationMatch({
+          key: locationKey,
+          clipPaths: new Set(hits.map((hit) => hit.clip.path)),
+        });
+      })
+      .catch((e) => {
+        if (cancelled || !mounted.current || locationFilterSeqRef.current !== seq) return;
+        setError(classifyError(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [flights, locationKey, locationPoint, mounted]);
+
+  const locationClipPaths =
+    locationKey && locationMatch?.key === locationKey ? locationMatch.clipPaths : null;
+
+  const libraryBounds = useMemo(
+    () => computeItemsBounds(extractClipSpatialItems(flights)),
+    [flights],
+  );
   const durationLimitSec = useMemo(
     () => flights.reduce((limit, flight) => Math.max(limit, Math.ceil(flightDurationSec(flight))), 0),
     [flights],
   );
-  const durationActive = filters.minDurationSec > 0 || filters.maxDurationSec !== null;
-  const activeFilterCount = Number(durationActive) + Number(filters.gps !== 'any');
+  const activeFilterCount = countActiveFilters(filters);
+  const hasAnyFilter = activeFilterCount > 0 || search.trim() !== '';
   const visibleFlights = useMemo(
-    () => activeFilterCount > 0 ? flights.filter((flight) => flightMatchesFilters(flight, filters)) : flights,
-    [activeFilterCount, filters, flights],
+    () =>
+      activeFilterCount > 0
+        ? flights.filter((flight) =>
+            flightMatchesFilters(flight, filters, mapBounds, locationClipPaths),
+          )
+        : flights,
+    [activeFilterCount, filters, flights, locationClipPaths, mapBounds],
   );
   const exportFlightIds = useMemo(
-    () => activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined,
+    () => (activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined),
     [activeFilterCount, visibleFlights],
   );
   const visibleCounts = useMemo(() => {
@@ -496,10 +552,17 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     }));
   }, [detailTracksByPath, visibleFlights]);
 
+  const mapFlights = useMemo(
+    () => filterFlightsBySearch(displayFlights, search),
+    [displayFlights, search],
+  );
+
   return {
     roots,
     offlineRoots,
     flights: displayFlights,
+    mapFlights,
+    libraryBounds,
     durationLimitSec,
     totalCount: visibleCounts.recordings,
     offlineCount,
@@ -510,23 +573,28 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     scanProgress,
     error,
     mapView,
+    mapBounds,
     selectedClipPath,
     filtersOpen,
     pointHits,
     pointQueryCoord,
     pointQueryLoading,
     pointQueryActive,
+    search,
     filters,
     activeFilterCount,
+    hasAnyFilter,
     exportFlightIds,
     setDetailViewportBbox,
     setMapView,
+    setMapBounds,
     setSelectedClipPath,
     setFiltersOpen,
     setPointQueryActive,
     togglePointQuery,
     queryAtPoint,
     clearPointQuery,
+    setSearch,
     setFilters,
     clearFilters,
     addFolder,

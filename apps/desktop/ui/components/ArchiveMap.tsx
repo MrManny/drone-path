@@ -47,6 +47,7 @@ const DEFAULT_ZOOM = 2;
 
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
+  libraryBounds?: Bbox | null;
   hoveredFlightId?: string | null;
   style: MapStyle;
   selectedClipPath: string | null;
@@ -55,6 +56,7 @@ export interface ArchiveMapProps {
   onExportClipVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;
   onViewportChange?: (bbox: Bbox | null) => void;
+  onBoundsChange?: (bbox: Bbox | null) => void;
   onDetailViewportChange?: (bbox: Bbox | null) => void;
   initialMapView?: ArchiveMapView | null;
   onMapViewChange?: (view: ArchiveMapView) => void;
@@ -196,6 +198,7 @@ function drawFlightHover(
 
 export function ArchiveMap({
   flights,
+  libraryBounds,
   hoveredFlightId = null,
   style,
   selectedClipPath,
@@ -204,6 +207,7 @@ export function ArchiveMap({
   onExportClipVideo,
   onExportFlightTrack,
   onViewportChange,
+  onBoundsChange,
   onDetailViewportChange,
   initialMapView = null,
   onMapViewChange,
@@ -236,6 +240,7 @@ export function ArchiveMap({
 
   const onSelectClipRef = useRef(onSelectClip);
   const onViewportChangeRef = useRef(onViewportChange);
+  const onBoundsChangeRef = useRef(onBoundsChange);
   const onDetailViewportChangeRef = useRef(onDetailViewportChange);
   const lastDetailActiveRef = useRef(false);
   const initialMapViewRef = useRef(initialMapView);
@@ -246,6 +251,7 @@ export function ArchiveMap({
   useEffect(() => {
     onSelectClipRef.current = onSelectClip;
     onViewportChangeRef.current = onViewportChange;
+    onBoundsChangeRef.current = onBoundsChange;
     onDetailViewportChangeRef.current = onDetailViewportChange;
     initialMapViewRef.current = initialMapView;
     onMapViewChangeRef.current = onMapViewChange;
@@ -264,6 +270,13 @@ export function ArchiveMap({
   const spatialBounds = useMemo(() => computeItemsBounds(spatialItems), [spatialItems]);
 
   useEffect(() => {
+    if (libraryBounds !== undefined) {
+      fullBoundsRef.current = libraryBounds;
+      if (libraryBounds === null) {
+        hasAutoFittedRef.current = false;
+      }
+      return;
+    }
     if (spatialBounds && !fullBoundsRef.current) {
       fullBoundsRef.current = spatialBounds;
       setFullBounds(spatialBounds);
@@ -271,7 +284,7 @@ export function ArchiveMap({
       fullBoundsRef.current = spatialBounds;
       setFullBounds(spatialBounds);
     }
-  }, [spatialBounds]);
+  }, [libraryBounds, spatialBounds]);
 
   const itemByPath = useMemo(() => {
     const byPath = new Map<string, ArchiveMapClipItem>();
@@ -290,6 +303,11 @@ export function ArchiveMap({
     selectedRef.current = selectedClipPath;
     hoveredRef.current = hoveredClipPath;
   }, [selectedClipPath, hoveredClipPath]);
+
+  const emitBounds = useCallback((map: Leaflet.Map) => {
+    if (typeof map.getBounds !== 'function') return;
+    onBoundsChangeRef.current?.(boundsToBbox(map.getBounds()));
+  }, []);
 
   const emitMapView = useCallback((map: Leaflet.Map) => {
     if (typeof map.getCenter !== 'function') return;
@@ -387,10 +405,12 @@ export function ArchiveMap({
 
       setZoom(map.getZoom());
       emitDetailViewport(map);
+      emitBounds(map);
 
       const handleMoveOrZoom = () => {
         setZoom(map.getZoom());
         scheduleViewportUpdate(map);
+        emitBounds(map);
         emitMapView(map);
       };
 
@@ -426,7 +446,7 @@ export function ArchiveMap({
       tileLayerRef.current = null;
       vectorGroupRef.current = null;
     };
-  }, [emitDetailViewport, emitMapView, scheduleViewportUpdate]);
+  }, [emitBounds, emitDetailViewport, emitMapView, scheduleViewportUpdate]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -481,19 +501,21 @@ export function ArchiveMap({
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    if (!mapReady || !L || !map || !spatialBounds) return;
+    const fitTarget = libraryBounds !== undefined ? libraryBounds : spatialBounds;
+    if (!mapReady || !L || !map || !fitTarget) return;
 
     if (!hasAutoFittedRef.current || pendingFitAllRef.current) {
       hasAutoFittedRef.current = true;
       pendingFitAllRef.current = false;
       suppressViewportRef.current = true;
-      map.fitBounds(toLeafletBounds(L, spatialBounds), { padding: [32, 32], maxZoom: 16 });
+      map.fitBounds(toLeafletBounds(L, fitTarget), { padding: [32, 32], maxZoom: 16 });
       suppressViewportRef.current = false;
       setZoom(map.getZoom());
       emitDetailViewport(map);
+      emitBounds(map);
       emitMapView(map);
     }
-  }, [emitDetailViewport, emitMapView, mapReady, spatialBounds]);
+  }, [emitBounds, emitDetailViewport, emitMapView, libraryBounds, mapReady, spatialBounds]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -668,7 +690,7 @@ export function ArchiveMap({
 
     const L = leafletRef.current;
     const map = mapRef.current;
-    const target = fullBoundsRef.current ?? spatialBounds;
+    const target = libraryBounds !== undefined ? libraryBounds : (fullBoundsRef.current ?? spatialBounds);
     if (L && map && target) {
       pendingFitAllRef.current = false;
       suppressViewportRef.current = true;
@@ -676,19 +698,20 @@ export function ArchiveMap({
       suppressViewportRef.current = false;
       setZoom(map.getZoom());
       emitDetailViewport(map);
+      emitBounds(map);
       emitMapView(map);
     } else if (lastDetailActiveRef.current) {
       lastDetailActiveRef.current = false;
       onDetailViewportChangeRef.current?.(null);
     }
-  }, [emitDetailViewport, emitMapView, spatialBounds]);
+  }, [emitBounds, emitDetailViewport, emitMapView, libraryBounds, spatialBounds]);
 
   const activeClipItem =
     (hoveredClipPath ? itemByPath.get(hoveredClipPath) : undefined) ??
     (selectedClipPath ? itemByPath.get(selectedClipPath) : undefined) ??
     null;
 
-  const canFitAll = Boolean(fullBounds ?? spatialBounds);
+  const canFitAll = libraryBounds !== undefined ? Boolean(libraryBounds) : Boolean(fullBounds ?? spatialBounds);
 
   return (
     <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region" aria-label={t('archiveMap.regionLabel')}>

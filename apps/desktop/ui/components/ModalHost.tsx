@@ -15,6 +15,7 @@ import { MapAppearanceModal } from './MapAppearanceModal.js';
 import { SettingsDialog } from './SettingsDialog.js';
 import { TrackSaveModal } from './TrackSaveModal.js';
 import { UpdatePrompt } from './UpdatePrompt.js';
+import type { WatchedFoldersPanelProps } from './WatchedFoldersPanel.js';
 
 export interface ModalHostProps {
   modals: AppModals;
@@ -28,6 +29,7 @@ export interface ModalHostProps {
     error: boolean;
     selectLanguage: (locale: Locale | null) => void;
   };
+  folders?: WatchedFoldersPanelProps;
 }
 
 export function ModalHost({
@@ -36,6 +38,7 @@ export function ModalHost({
   settings,
   onSettingsChange,
   language,
+  folders,
 }: ModalHostProps) {
   const { dialogs, exportFlow, trackSave, update, restartUpdate } = modals;
   const { active, dismissible, dispatchDialog } = dialogs;
@@ -60,6 +63,7 @@ export function ModalHost({
           saving={language.saving}
           error={language.error}
           onSelect={language.selectLanguage}
+          folders={folders}
           onClose={closeOverlay}
         />
       );
