@@ -190,6 +190,23 @@ export default function Page() {
         settings={settings}
         onSettingsChange={handleSettingsChange}
         language={language}
+        folders={{
+          roots: archive.roots,
+          offlineRoots: archive.offlineRoots,
+          offlineCount: archive.offlineCount,
+          scanning: archive.scanning,
+          pruning: archive.pruning,
+          lastPrunedCount: archive.lastPrunedCount,
+          scanProgress: archive.scanProgress,
+          error: archive.error,
+          onAddFolder: handleOpenFolder,
+          onRemoveFolder: (dir) => void archive.removeFolder(dir),
+          onRescan: () => void archive.rescan(),
+          onCancelScan: () => void archive.cancelScan(),
+          onPruneOffline: archive.pruneOffline,
+          onDismissPruneStatus: archive.dismissPruneStatus,
+          onDismissError: archive.dismissError,
+        }}
       />
     </LanguageProvider>
   );

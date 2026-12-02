@@ -174,6 +174,10 @@ export interface ArchiveQueryFilters {
   afterMs?: number;
   beforeMs?: number;
   minDistanceM?: number;
+  minDurationSec?: number;
+  maxDurationSec?: number;
+  hasGps?: boolean;
+  query?: string;
   availability?: ArchiveAvailability;
   segmentType?: ShotType;
   minSmoothness?: number;

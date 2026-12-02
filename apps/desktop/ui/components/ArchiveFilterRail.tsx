@@ -3,6 +3,7 @@
 import { useId } from 'react';
 
 import type { ArchiveFilterState } from '../hooks/useArchiveWorkspace.js';
+import { isDateRangeValid } from '../lib/archivefilters.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 
@@ -10,6 +11,7 @@ export interface ArchiveFilterRailProps {
   filters: ArchiveFilterState;
   durationLimitSec: number;
   activeCount: number;
+  hasSearch?: boolean;
   onChange: (next: ArchiveFilterState) => void;
   onClear: () => void;
 }
@@ -18,16 +20,22 @@ export function ArchiveFilterRail({
   filters,
   durationLimitSec,
   activeCount,
+  hasSearch = false,
   onChange,
   onClear,
 }: ArchiveFilterRailProps) {
   const t = useTranslation();
   const gpsId = useId();
+  const fromDateId = useId();
+  const toDateId = useId();
+  const locationId = useId();
   const { minDurationSec, maxDurationSec } = filters;
   const durationLimit = Math.max(durationLimitSec, minDurationSec, maxDurationSec ?? 0);
   const maxDuration = maxDurationSec ?? durationLimit;
   const start = durationLimit === 0 ? 0 : (minDurationSec / durationLimit) * 100;
   const end = durationLimit === 0 ? 100 : (maxDuration / durationLimit) * 100;
+  const dateRangeOk = isDateRangeValid(filters.fromDate, filters.toDate);
+  const canClear = activeCount > 0 || hasSearch;
 
   return (
     <div className="archive-filter-rail" role="region" aria-label={t('archiveFilters.heading')}>
@@ -73,6 +81,59 @@ export function ArchiveFilterRail({
           />
         </div>
       </fieldset>
+      <fieldset className="archive-filter-dates">
+        <legend className="archive-filter-label">{t('archiveFilters.dateRange')}</legend>
+        <div className="archive-filter-date-row">
+          <label className="archive-filter-field" htmlFor={fromDateId}>
+            <span className="archive-filter-sublabel">{t('archiveFilters.fromDate')}</span>
+            <input
+              id={fromDateId}
+              type="date"
+              value={filters.fromDate}
+              max={filters.toDate || undefined}
+              aria-invalid={!dateRangeOk}
+              onChange={(event) => onChange({ ...filters, fromDate: event.currentTarget.value })}
+            />
+          </label>
+          <label className="archive-filter-field" htmlFor={toDateId}>
+            <span className="archive-filter-sublabel">{t('archiveFilters.toDate')}</span>
+            <input
+              id={toDateId}
+              type="date"
+              value={filters.toDate}
+              min={filters.fromDate || undefined}
+              aria-invalid={!dateRangeOk}
+              onChange={(event) => onChange({ ...filters, toDate: event.currentTarget.value })}
+            />
+          </label>
+        </div>
+        {!dateRangeOk ? (
+          <span className="field-message" role="alert">
+            {t('field.mustBe', { rule: t('archiveFilters.dateOrderRule') })}
+          </span>
+        ) : null}
+      </fieldset>
+      <div className="archive-filter-spatial">
+        <label className="archive-filter-field" htmlFor={locationId}>
+          <span className="archive-filter-label">{t('archiveFilters.location')}</span>
+          <input
+            id={locationId}
+            type="search"
+            placeholder={t('archiveFilters.locationPlaceholder')}
+            value={filters.location}
+            onChange={(event) => onChange({ ...filters, location: event.currentTarget.value })}
+          />
+        </label>
+        <label className="archive-filter-toggle-row">
+          <input
+            type="checkbox"
+            className="toggle"
+            checked={filters.inMapView}
+            onChange={(event) => onChange({ ...filters, inMapView: event.currentTarget.checked })}
+          />
+          <span>{t('archiveFilters.inMapView')}</span>
+        </label>
+      </div>
       <div className="archive-filter-footer">
         <label className="archive-filter-field" htmlFor={gpsId}>
           <span className="archive-filter-label">{t('archiveFilters.gps')}</span>
@@ -85,7 +146,7 @@ export function ArchiveFilterRail({
             <option value="no">{t('archiveFilters.gpsNo')}</option>
           </select>
         </label>
-        <button type="button" className="archive-filter-clear" disabled={activeCount === 0} onClick={onClear}>
+        <button type="button" className="archive-filter-clear" disabled={!canClear} onClick={onClear}>
           {t('archiveFilters.clear')}
         </button>
       </div>

@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/core.js';
 import {
+  dateRangeToBounds,
   listArchive,
   listArchiveFlightOverviews,
   listArchiveFlights,
@@ -267,4 +268,44 @@ it('prunes offline clips via pruneArchiveOffline while keeping online clips inta
   expect(pruneArchiveOffline(db)).toBe(2);
   expect(listArchive(db).map(({ path: p }) => p)).toEqual(['keep.mp4']);
   expect(pruneArchiveOffline(db)).toBe(0);
+});
+
+it('filters by date range bounds, path query, GPS presence, and clip duration', () => {
+  const points = [{ lat: 46.6, lon: 14.2, tSec: 1, segment: 0 }];
+  const harbor = clip('Harbor\\DJI_0001.MP4', points, 'online', '2026-01-01T10:00:00Z');
+  harbor.record.video = probeFixture({ durationSec: 12 });
+  const ridge = clip('Alps\\DJI_0002.MP4', points, 'online', '2026-01-03T23:30:00Z');
+  ridge.record.video = probeFixture({ durationSec: 45 });
+  const noGps = clip('Alps\\DJI_0003.MP4', [], 'online', '2026-01-03T12:00:00Z');
+  noGps.record.video = probeFixture({ durationSec: 30 });
+  const undated = clip('Alps\\DJI_0004.MP4', points, 'online', null);
+  undated.record.video = probeFixture({ durationSec: 20 });
+
+  const db = index(harbor, ridge, noGps, undated);
+
+  expect(dateRangeToBounds('2026-01-02', '2026-01-03')).toEqual({
+    afterMs: Date.parse('2026-01-02T00:00:00.000Z'),
+    beforeMs: Date.parse('2026-01-04T00:00:00.000Z'),
+  });
+  expect(dateRangeToBounds('', '')).toEqual({});
+  expect(() => dateRangeToBounds('2026-02-30')).toThrow('expected an ISO date or timestamp with a time zone');
+
+  expect(listArchive(db, dateRangeToBounds('2026-01-03', '2026-01-03')).map((c) => c.path)).toEqual([
+    'Alps\\DJI_0002.MP4',
+    'Alps\\DJI_0003.MP4',
+  ]);
+  expect(listArchive(db, { query: '  alps  ', hasGps: true }).map((c) => c.path)).toEqual([
+    'Alps\\DJI_0002.MP4',
+    'Alps\\DJI_0004.MP4',
+  ]);
+  expect(listArchive(db, { hasGps: false }).map((c) => c.path)).toEqual(['Alps\\DJI_0003.MP4']);
+  expect(listArchive(db, { minDurationSec: 15, maxDurationSec: 35 }).map((c) => c.path)).toEqual([
+    'Alps\\DJI_0003.MP4',
+    'Alps\\DJI_0004.MP4',
+  ]);
+  expect(listArchiveFlights(db, { ...dateRangeToBounds('2026-01-01', '2026-01-01'), query: 'harbor' })).toHaveLength(1);
+  expect(() => listArchive(db, { minDurationSec: -1 })).toThrow('expected a nonnegative minimum duration in seconds');
+  expect(() => listArchiveSegments(db, { maxDurationSec: Number.NaN })).toThrow(
+    'expected a nonnegative maximum duration in seconds',
+  );
 });

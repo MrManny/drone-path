@@ -6,16 +6,19 @@ import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
 import { Notice } from './Notice.js';
 import { SelectField } from './SelectField.js';
+import { WatchedFoldersPanel } from './WatchedFoldersPanel.js';
+import type { WatchedFoldersPanelProps } from './WatchedFoldersPanel.js';
 
 interface SettingsDialogProps {
   preference: string | null;
   saving: boolean;
   error: boolean;
   onSelect: (locale: Locale | null) => void;
+  folders?: WatchedFoldersPanelProps;
   onClose: () => void;
 }
 
-export function SettingsDialog({ preference, saving, error, onSelect, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ preference, saving, error, onSelect, folders, onClose }: SettingsDialogProps) {
   const t = useTranslation();
   return (
     <DialogShell title={t('settings.title')} onClose={onClose}>
@@ -30,6 +33,12 @@ export function SettingsDialog({ preference, saving, error, onSelect, onClose }:
         onValue={(value) => onSelect(isLocale(value) ? value : null)}
       />
       {error ? <Notice tone="danger">{t('settings.saveError')}</Notice> : null}
+      {folders ? (
+        <fieldset className="settings-group">
+          <legend>{t('archiveWorkspace.watchedFolders')}</legend>
+          <WatchedFoldersPanel {...folders} primaryAdd={false} />
+        </fieldset>
+      ) : null}
     </DialogShell>
   );
 }
