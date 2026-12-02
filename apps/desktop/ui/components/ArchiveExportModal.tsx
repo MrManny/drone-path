@@ -11,8 +11,12 @@ import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 
+export type ArchiveExportScope = 'all' | 'filtered' | 'flight';
+
 export interface ArchiveExportModalProps {
   flightIds?: string[];
+  scope?: ArchiveExportScope;
+  scopeLabel?: string;
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
 }
@@ -27,9 +31,13 @@ function formatFromPath(filePath: string, fallback: ArchiveExportFormat): Archiv
 
 export function ArchiveExportModal({
   flightIds,
+  scope,
+  scopeLabel,
   onClose,
   onBusyChange,
 }: ArchiveExportModalProps) {
+  const effectiveScope: ArchiveExportScope =
+    scope ?? (flightIds !== undefined ? 'filtered' : 'all');
   const t = useTranslation();
   const baseId = useId();
   const formatId = `${baseId}-format`;
@@ -111,7 +119,11 @@ export function ArchiveExportModal({
 
   return (
     <DialogShell
-      title={t('archiveExportModal.title')}
+      title={
+        effectiveScope === 'flight'
+          ? t('archiveExportModal.flightTitle')
+          : t('archiveExportModal.title')
+      }
       panelClass="archive-export-panel"
       onClose={onClose}
       closeOnBackdrop={!busy}
@@ -224,7 +236,13 @@ export function ArchiveExportModal({
               ) : null}
             </fieldset>
 
-            {flightIds !== undefined ? (
+            {effectiveScope === 'flight' ? (
+              <p className="hint">
+                {scopeLabel
+                  ? t('archiveExportModal.selectedFlightNamedNote', { name: scopeLabel })
+                  : t('archiveExportModal.selectedFlightNote')}
+              </p>
+            ) : flightIds !== undefined ? (
               <p className="hint">{t('archiveExportModal.filteredNote')}</p>
             ) : null}
           </div>

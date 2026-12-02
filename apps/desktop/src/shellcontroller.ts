@@ -110,9 +110,9 @@ export interface IpcController {
   saveSettings(raw: unknown): void;
   getLanguage(): LanguageSettings;
   saveLanguage(preference: unknown): LanguageSettings;
-  beginExportPick(): { defaultPath: string; t: Translate };
+  beginExportPick(clipPath?: unknown): { defaultPath: string; t: Translate };
   approveExportOut(outPath: string): void;
-  startExport(raw: unknown): void;
+  startExport(raw: unknown, clipPath?: unknown): void;
   cancelExport(): void;
   beginTrackPick(): { defaultPath: string; t: Translate };
   approveTrackOut(outPath: string): void;
@@ -179,6 +179,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
   let appState: AppState = options.appState ?? emptyAppState();
   let config: RenderConfig = applyAppState(options.config, appState);
   const outputs = createOutputGuard();
+  let pendingExportVideo: string | null | undefined;
 
   function requireArchiveService(): ArchiveService {
     if (!archiveService) throw new Error('archive service not initialized');
@@ -205,6 +206,33 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     const video = session ? session.videoPath() : null;
     if (!video) throw codedDesktopError('NO_RECORDING', 'no recording loaded');
     return video;
+  }
+
+  function resolveExportVideo(clipPath: unknown): string {
+    if (clipPath === undefined) return requireVideo();
+    if (typeof clipPath !== 'string' || clipPath.trim().length === 0) {
+      throw codedDesktopError('INVALID_REQUEST', 'clip path must not be empty');
+    }
+    const resolved = path.resolve(clipPath);
+    if (!isRecordingName(resolved)) {
+      throw codedDesktopError(
+        'NOT_READABLE_MP4',
+        `not a readable .mp4 file: ${resolved}`,
+        { name: path.basename(resolved) },
+      );
+    }
+    if (
+      archiveService &&
+      (archiveService.clipAvailability(resolved) === 'offline' ||
+        !archiveService.fileExists(resolved))
+    ) {
+      throw codedDesktopError(
+        'ARCHIVE_CLIP_OFFLINE',
+        `recording is offline or missing: ${resolved}`,
+        { name: path.basename(resolved), path: resolved },
+      );
+    }
+    return resolved;
   }
 
   function exportDefaultFor(video: string): string {
@@ -244,7 +272,10 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     async pickRecording(raw: unknown): Promise<PickResult> {
       if (!session) throw new Error('session not initialized');
       const result = await session.pick(parsePickRequest(raw));
-      if (result.ok) outputs.clearPending();
+      if (result.ok) {
+        outputs.clearPending();
+        pendingExportVideo = undefined;
+      }
       return result;
     },
     getSession: () => session?.getSession() ?? null,
@@ -267,19 +298,26 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       appState = nextState;
       return languageSettings();
     },
-    beginExportPick(): { defaultPath: string; t: Translate } {
+    beginExportPick(clipPath?: unknown): { defaultPath: string; t: Translate } {
       outputs.clearPendingExport();
-      const video = requireVideo();
+      pendingExportVideo = undefined;
+      const video = resolveExportVideo(clipPath);
+      pendingExportVideo = clipPath === undefined ? null : video;
       return { defaultPath: exportDefaultFor(video), t: currentTranslator() };
     },
     approveExportOut(outPath: string): void {
       outputs.approveExport(outPath);
     },
-    startExport(raw: unknown): void {
+    startExport(raw: unknown, clipPath?: unknown): void {
       if (!exportRunner) throw new Error('export runner not initialized');
-      const video = requireVideo();
+      const video = resolveExportVideo(clipPath);
       const request = parseExportRequest(raw, config);
+      const targetKey = clipPath === undefined ? null : video;
+      if (pendingExportVideo !== undefined && pendingExportVideo !== targetKey) {
+        throw codedDesktopError('OUTPUT_NOT_APPROVED', 'output path was not approved by save dialog');
+      }
       const approved = outputs.consumeExport(request.outPath);
+      pendingExportVideo = undefined;
       exportRunner.start(video, { ...request, outPath: approved });
     },
     cancelExport(): void {
@@ -376,7 +414,10 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         );
       }
       const result = await session.openFile(resolved, { settings: request.settings });
-      if (result.ok) outputs.clearPending();
+      if (result.ok) {
+        outputs.clearPending();
+        pendingExportVideo = undefined;
+      }
       return result;
     },
     resolveArchiveClipForReveal(clipPath: unknown): string {

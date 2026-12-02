@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { ExportRequest } from 'drone-path-engine/config';
-import type { ExportOutcome } from '../../shared/ipc.js';
+import type { ArchiveClipDto, ExportOutcome } from '../../shared/ipc.js';
 import type { CaptureProgress } from 'drone-path-engine/render';
 import { useExport } from '../../ui/hooks/useExport.js';
 import type { ExportAck, PickOutputResult } from '../../ui/lib/backend.js';
@@ -152,5 +152,29 @@ describe('useExport', () => {
     expect(bridge.startExport).not.toHaveBeenCalled();
     expect(result.current.state).toBeNull();
     expect(result.current.busy).toBe(false);
+  });
+
+  it('tracks targetClip on open and clears it on close/reset (#496)', async () => {
+    const clip = { path: 'E:\\Flights\\harbor-pass.mp4' } as ArchiveClipDto;
+    const { bridge } = installBridge();
+    const { result } = renderHook(() => useExport());
+    act(() => {
+      result.current.open(DEFAULT_CONFIG, clip);
+    });
+    expect(result.current.targetClip).toBe(clip);
+    act(() => {
+      result.current.start(DEFAULT_CONFIG);
+    });
+    await waitFor(() => expect(bridge.pickExportOutput).toHaveBeenCalledWith(clip.path));
+    await waitFor(() =>
+      expect(bridge.startExport).toHaveBeenCalledWith(
+        expect.objectContaining({ outPath: '/exports/a.mp4' }),
+        clip.path,
+      ),
+    );
+    act(() => {
+      result.current.close();
+    });
+    expect(result.current.targetClip).toBeNull();
   });
 });

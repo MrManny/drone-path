@@ -15,7 +15,7 @@ import {
 
 import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
-import type { UiSession } from '../../shared/ipc.js';
+import type { ArchiveFlightClipDto, ArchiveFlightDto, UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
@@ -24,6 +24,7 @@ import type { ArchiveSort } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
 import { ArchiveExportModal } from './ArchiveExportModal.js';
+import type { ArchiveExportScope } from './ArchiveExportModal.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
@@ -51,6 +52,7 @@ interface ArchiveWorkspaceProps {
   onOpenFolder: () => void;
   onOpenClip: (path: string, seekSec?: number) => void;
   onBackToMap: () => void;
+  onExportClipVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
@@ -58,6 +60,12 @@ interface ArchiveWorkspaceProps {
   onDismissOpenState?: () => void;
   dialogs: Dialogs;
 }
+
+type ArchiveExportTarget = {
+  scope: ArchiveExportScope;
+  flightIds: string[] | undefined;
+  label?: string;
+};
 
 export function ArchiveWorkspace({
   archive,
@@ -70,6 +78,7 @@ export function ArchiveWorkspace({
   onOpenFolder,
   onOpenClip,
   onBackToMap,
+  onExportClipVideo,
   onExportVideo,
   onExportTelemetry,
   onHelp,
@@ -85,9 +94,10 @@ export function ArchiveWorkspace({
   const [sort, setSort] = useState<ArchiveSort>('oldest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
-  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportModalBusy, setExportModalBusy] = useState(false);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
+  const [exportTarget, setExportTarget] = useState<ArchiveExportTarget | null>(null);
+  const exportModalOpen = exportTarget !== null;
   const {
     roots,
     offlineRoots,
@@ -181,6 +191,22 @@ export function ArchiveWorkspace({
     dialogs.dispatchDialog({ type: 'openMapAppearance' });
   }, [dialogs]);
 
+  const openFlightTrackExport = useCallback((flight: ArchiveFlightDto) => {
+    setExportTarget({
+      scope: 'flight',
+      flightIds: [flight.flightId],
+      label: leafName(flight.clips[0].path),
+    });
+  }, []);
+
+  const openFlightTrackExportById = useCallback(
+    (flightId: string) => {
+      const flight = flights.find((item) => item.flightId === flightId);
+      if (flight) openFlightTrackExport(flight);
+    },
+    [flights, openFlightTrackExport],
+  );
+
   function closeFoldersDialog() {
     if (pruning) return;
     if (confirmPruneOpen) setConfirmPruneOpen(false);
@@ -188,7 +214,7 @@ export function ArchiveWorkspace({
   }
 
   function closeExportDialog() {
-    if (!exportModalBusy) setExportModalOpen(false);
+    if (!exportModalBusy) setExportTarget(null);
   }
 
   const scanStatusText = scanning
@@ -318,7 +344,12 @@ export function ArchiveWorkspace({
                     type="button"
                     className="archive-export-trigger"
                     disabled={totalCount === 0 || scanning}
-                    onClick={() => setExportModalOpen(true)}
+                    onClick={() =>
+                      setExportTarget({
+                        scope: exportFlightIds ? 'filtered' : 'all',
+                        flightIds: exportFlightIds,
+                      })
+                    }
                   >
                     <Download aria-hidden="true" />
                     <span>{t('archiveWorkspace.exportArchive')}</span>
@@ -398,7 +429,9 @@ export function ArchiveWorkspace({
                                   return next;
                                 })}
                                 opening={opening} selectedClipPath={selectedClipPath} onSelectClip={setSelectedClipPath}
-                                onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)} />
+                                onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)}
+                                onExportClipVideo={onExportClipVideo}
+                                onExportFlightTrack={openFlightTrackExport} />
                             ))}
                           </ul>
                         </section>
@@ -432,6 +465,8 @@ export function ArchiveWorkspace({
                   selectedClipPath={selectedClipPath}
                   onSelectClip={handleSelectClipFromMap}
                   onOpenClip={onOpenClip}
+                  onExportClipVideo={onExportClipVideo}
+                  onExportFlightTrack={openFlightTrackExportById}
                   onDetailViewportChange={setDetailViewportBbox}
                   initialMapView={mapView}
                   onMapViewChange={setMapView}
@@ -450,7 +485,6 @@ export function ArchiveWorkspace({
               </section>
             )}
           </div>
-
           {foldersOpen ? (
             <DialogShell
               title={confirmPruneOpen
@@ -539,9 +573,11 @@ export function ArchiveWorkspace({
               )}
             </DialogShell>
           ) : null}
-          {exportModalOpen ? (
+          {exportTarget ? (
             <ArchiveExportModal
-              flightIds={exportFlightIds}
+              flightIds={exportTarget.flightIds}
+              scope={exportTarget.scope}
+              scopeLabel={exportTarget.label}
               onClose={closeExportDialog}
               onBusyChange={setExportModalBusy}
             />

@@ -4,14 +4,16 @@ import { useTranslation } from '../lib/i18n.js';
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
 
-import type { UiSession } from '../../shared/ipc.js';
+import { leafName } from '../../shared/errors.js';
+import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { useSceneIsland } from '../hooks/useSceneIsland.js';
-import { restyleSession } from '../lib/restylemeta.js';
+import { archiveClipScene, examplePreviewScene, restyleSession } from '../lib/restylemeta.js';
 import 'leaflet/dist/leaflet.css';
 
 interface ExportPreviewProps {
-  session: UiSession;
+  session?: UiSession | null;
+  clip?: ArchiveClipDto | null;
   config: RenderConfig;
   size: { width: number; height: number };
   frame: number;
@@ -19,13 +21,14 @@ interface ExportPreviewProps {
   note?: boolean;
 }
 
-export function ExportPreview({ session, config, size, frame, note = false }: ExportPreviewProps) {
+export function ExportPreview({ session, clip, config, size, frame, note = false }: ExportPreviewProps) {
   const t = useTranslation();
   const { width, height } = size;
-  const data = useMemo(
-    () => restyleSession(session, config, { width, height }),
-    [session, config, width, height],
-  );
+  const data = useMemo(() => {
+    if (clip) return archiveClipScene(clip, config, { width, height });
+    if (session) return restyleSession(session, config, { width, height });
+    return examplePreviewScene(config, { width, height });
+  }, [clip, session, config, width, height]);
   const hostRef = useSceneIsland({ data, frame });
 
   return (
@@ -34,6 +37,11 @@ export function ExportPreview({ session, config, size, frame, note = false }: Ex
         <h3 className="preview-title">{t('exportPreview.outputPreview')}</h3>
         <span className="readout">{`${width}×${height}`}</span>
       </div>
+      {clip ? (
+        <p className="export-preview-target hint" title={clip.path}>
+          {leafName(clip.path)}
+        </p>
+      ) : null}
       <div
         className="export-preview-frame"
         style={

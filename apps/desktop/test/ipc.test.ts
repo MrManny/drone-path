@@ -1076,4 +1076,99 @@ describe('archive IPC handlers (#326)', () => {
 
     expect(await invoke(IPC_INVOKE_CHANNELS.removeArchiveRoot, dir)).toEqual({ ok: true, roots: [] });
   });
+
+  it('picks and starts overlay export for an archive clip without an open player recording (#496)', async () => {
+    const dir = tmpDir();
+    const archiveClip = path.join(dir, 'harbor-pass.mp4');
+    const outPath = path.join(dir, 'out', 'harbor-pass_map.mp4');
+    const { controller, exportRunner } = makeController({ video: null });
+    let fileExists = true;
+    let availability: 'online' | 'offline' | null = 'online';
+    controller.attachArchiveService({
+      listRoots: () => [dir],
+      addRoot: () => [dir],
+      removeRoot: () => [],
+      scan: async () => ({ scanned: 0 }),
+      cancelScan: () => {},
+      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      findAtPoint: () => [],
+      exportArchive: vi.fn(),
+      pruneOffline: () => 0,
+      clipAvailability: () => availability,
+      fileExists: () => fileExists,
+    });
+    setup(controller);
+
+    harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: outPath });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: true,
+      path: outPath,
+    });
+    expect(harness.dialog.showSaveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: outPath }),
+    );
+
+    // Mismatched target (omitting clipPath or passing a different clip) is rejected.
+    expect(
+      await invoke(IPC_INVOKE_CHANNELS.startExport, { outPath, config: { width: 1280, height: 720 } }),
+    ).toEqual({
+      ok: false,
+      code: 'NO_RECORDING',
+      detail: 'no recording loaded',
+    });
+    const otherClip = path.join(dir, 'other.mp4');
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.startExport,
+        { outPath, config: { width: 1280, height: 720 } },
+        otherClip,
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'OUTPUT_NOT_APPROVED',
+      detail: 'output path was not approved by save dialog',
+    });
+    expect(exportRunner.start).not.toHaveBeenCalled();
+
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.startExport,
+        { outPath, config: { width: 1280, height: 720 } },
+        archiveClip,
+      ),
+    ).toEqual({ ok: true });
+    expect(exportRunner.start).toHaveBeenCalledWith(archiveClip, {
+      outPath,
+      config: expect.objectContaining({ width: 1280, height: 720 }),
+    });
+
+    availability = 'offline';
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: false,
+      code: 'ARCHIVE_CLIP_OFFLINE',
+      detail: `recording is offline or missing: ${archiveClip}`,
+      params: { name: 'harbor-pass.mp4', path: archiveClip },
+    });
+
+    availability = 'online';
+    fileExists = false;
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: false,
+      code: 'ARCHIVE_CLIP_OFFLINE',
+      detail: `recording is offline or missing: ${archiveClip}`,
+      params: { name: 'harbor-pass.mp4', path: archiveClip },
+    });
+
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, '  ')).toEqual({
+      ok: false,
+      code: 'INVALID_REQUEST',
+      detail: 'clip path must not be empty',
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, path.join(dir, 'notes.txt'))).toEqual({
+      ok: false,
+      code: 'NOT_READABLE_MP4',
+      detail: `not a readable .mp4 file: ${path.join(dir, 'notes.txt')}`,
+      params: { name: 'notes.txt' },
+    });
+  });
 });

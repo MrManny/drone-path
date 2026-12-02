@@ -168,6 +168,7 @@ export default function Page() {
         onOpenFolder={handleOpenFolder}
         onOpenClip={handleOpenArchiveClip}
         onBackToMap={handleBackToMap}
+        onExportClipVideo={(clip) => openExport(settings, clip)}
         onExportVideo={() => openExport(settings)}
         onExportTelemetry={openTrackSave}
         onHelp={openHelp}

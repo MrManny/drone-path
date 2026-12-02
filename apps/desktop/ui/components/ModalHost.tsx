@@ -77,9 +77,10 @@ export function ModalHost({
     case 'about':
       return <AboutDialog version={BUILD_VERSION} git={BUILD_GIT} onClose={closeOverlay} />;
     case 'export':
-      return session && exportFlow.state ? (
+      return (exportFlow.targetClip || session) && exportFlow.state ? (
         <ExportModal
-          session={session}
+          session={exportFlow.targetClip ? null : session}
+          clip={exportFlow.targetClip}
           settings={settings}
           state={exportFlow.state}
           dismissible={dismissible}

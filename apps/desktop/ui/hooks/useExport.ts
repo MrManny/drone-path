@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
+import type { ArchiveClipDto } from '../../shared/ipc.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { normalizeDimensions } from 'drone-path-engine/config';
 import type { ExportAck } from '../lib/backend.js';
@@ -12,26 +13,36 @@ import type { ExportEvent, ExportState } from '../lib/exportstate.js';
 import { exportReducer, initialExportState } from '../lib/exportstate.js';
 import { useMountedRef } from './useMountedRef.js';
 
+interface ExportSlot {
+  state: ExportState | null;
+  clip: ArchiveClipDto | null;
+}
+
 type Action =
-  | { type: 'open'; width: number; height: number }
+  | { type: 'open'; width: number; height: number; clip: ArchiveClipDto | null }
   | { type: 'close' }
   | { type: 'event'; event: ExportEvent };
 
-function reduceExport(state: ExportState | null, action: Action): ExportState | null {
+function reduceExport(slot: ExportSlot, action: Action): ExportSlot {
   switch (action.type) {
     case 'open':
-      return initialExportState(action.width, action.height);
+      return {
+        state: initialExportState(action.width, action.height),
+        clip: action.clip,
+      };
     case 'close':
-      return null;
+      return { state: null, clip: null };
     case 'event':
-      return state ? exportReducer(state, action.event) : null;
+      return slot.state ? { ...slot, state: exportReducer(slot.state, action.event) } : slot;
   }
 }
 
-function flowDeps(): ExportFlowDeps {
+function flowDeps(clipPath?: string | null): ExportFlowDeps {
   return {
-    pickExportOutput: () => appBridge().pickExportOutput(),
-    startExport: (request) => appBridge().startExport(request),
+    pickExportOutput: () =>
+      clipPath ? appBridge().pickExportOutput(clipPath) : appBridge().pickExportOutput(),
+    startExport: (request) =>
+      clipPath ? appBridge().startExport(request, clipPath) : appBridge().startExport(request),
     cancelExport: () => appBridge().cancelExport(),
     revealExportOutput: (payload) => appBridge().revealExportOutput(payload),
     openExportOutput: (payload) => appBridge().openExportOutput(payload),
@@ -40,8 +51,9 @@ function flowDeps(): ExportFlowDeps {
 
 export interface ExportController {
   state: ExportState | null;
+  targetClip: ArchiveClipDto | null;
   busy: boolean;
-  open: (settings: RenderConfig) => void;
+  open: (settings: RenderConfig, clip?: ArchiveClipDto | null) => void;
   close: () => void;
   reset: () => void;
   dispatch: (event: ExportEvent) => void;
@@ -50,8 +62,14 @@ export interface ExportController {
   runDone: (call: (deps: ExportFlowDeps) => Promise<ExportAck>) => void;
 }
 
-export function useExport(initial: ExportState | null = null): ExportController {
-  const [state, dispatchRaw] = useReducer(reduceExport, initial);
+export function useExport(
+  initial: ExportState | null = null,
+  initialClip: ArchiveClipDto | null = null,
+): ExportController {
+  const [{ state, clip }, dispatchRaw] = useReducer(reduceExport, {
+    state: initial,
+    clip: initialClip,
+  });
   const mountedRef = useMountedRef();
   const sizesRef = useRef<{ width: number; height: number } | null>(null);
   const generationRef = useRef(0);
@@ -73,7 +91,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
   }, []);
 
   const open = useCallback(
-    (settings: RenderConfig): void => {
+    (settings: RenderConfig, nextClip: ArchiveClipDto | null = null): void => {
       const width = sizesRef.current?.width ?? settings.width;
       const height = sizesRef.current?.height ?? settings.height;
       generationRef.current += 1;
@@ -82,6 +100,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
         type: 'open',
         width,
         height,
+        clip: nextClip,
       });
     },
     [],
@@ -120,7 +139,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
       const gen = generationRef.current;
       const isActive = (): boolean => mountedRef.current && generationRef.current === gen;
       void chooseAndExport(
-        flowDeps(),
+        flowDeps(clip?.path ?? null),
         { settings, form: state.form },
         (event) => dispatchRaw({ type: 'event', event }),
         isActive,
@@ -128,7 +147,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
         if (generationRef.current === gen) pickingRef.current = false;
       });
     },
-    [state, mountedRef],
+    [state, clip, mountedRef],
   );
 
   const cancel = useCallback((): void => {
@@ -141,6 +160,7 @@ export function useExport(initial: ExportState | null = null): ExportController 
 
   return {
     state,
+    targetClip: clip,
     busy: state?.phase === 'running',
     open,
     close,

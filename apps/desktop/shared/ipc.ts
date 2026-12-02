@@ -265,7 +265,7 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.pickExportOutput]: {
-    args: [];
+    args: [clipPath?: string];
     result: PickOutputResult;
   };
   [IPC_INVOKE_CHANNELS.pickTrackOutput]: {
@@ -277,7 +277,7 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.startExport]: {
-    args: [request: ExportRequest];
+    args: [request: ExportRequest, clipPath?: string];
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.cancelExport]: {

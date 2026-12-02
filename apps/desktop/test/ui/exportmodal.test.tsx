@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ExportOutcome, UiSession } from '../../shared/ipc.js';
+import type { ArchiveClipDto, ExportOutcome, UiSession } from '../../shared/ipc.js';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { EncodeSettings, ExportRequest, RenderConfig } from 'drone-path-engine/config';
 import type { CaptureProgress } from 'drone-path-engine/render';
@@ -863,5 +863,70 @@ describe('ExportModal save-picker guards (#313)', () => {
       resolvePick({ ok: true, path: '/exports/a.mp4' });
     });
     expect(bridge.startExport).not.toHaveBeenCalled();
+  });
+});
+
+describe('ExportModal decoupled archive clip flow (#496)', () => {
+  const ARCHIVE_CLIP: ArchiveClipDto = {
+    path: 'E:\\Flights\\harbor-pass.mp4',
+    size: 1000,
+    mtimeMs: 1000,
+    status: 'ok',
+    availability: 'online',
+    video: {
+      fps: { num: 30, den: 1, value: 30, str: '30' },
+      frames: 120,
+      width: 1920,
+      height: 1080,
+      durationSec: 4,
+    },
+    cameraCreationTime: null,
+    telemetry: { source: 'srt', method: 'srt-cues', fixCount: 3, noLock: 0, trackDistanceM: 120 },
+    bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+    track: [[
+      { lat: 46.6, lon: 14.2, tSec: 0 },
+      { lat: 46.605, lon: 14.205, tSec: 2 },
+      { lat: 46.61, lon: 14.21, tSec: 4 },
+    ]],
+    error: null,
+  };
+
+  function ArchiveHarness() {
+    const exportFlow = useExport(initialExportState(SETTINGS.width, SETTINGS.height), ARCHIVE_CLIP);
+    if (!exportFlow.state) return null;
+    return (
+      <ExportModal
+        session={null}
+        clip={exportFlow.targetClip}
+        settings={SETTINGS}
+        state={exportFlow.state}
+        dismissible={!exportFlow.busy}
+        onDispatch={exportFlow.dispatch}
+        onStart={() => exportFlow.start(SETTINGS)}
+        onCancel={exportFlow.cancel}
+        onRunDone={exportFlow.runDone}
+        onEncoderChange={() => {}}
+        onClose={exportFlow.close}
+      />
+    );
+  }
+
+  it('previews and starts export for an archive clip without a player session', async () => {
+    const { bridge, emitDone } = installBridge();
+    render(<ArchiveHarness />);
+    expect(screen.getByTestId('export-preview').getAttribute('data-frame')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    await waitFor(() =>
+      expect(bridge.pickExportOutput).toHaveBeenCalledWith(ARCHIVE_CLIP.path),
+    );
+    await waitFor(() =>
+      expect(bridge.startExport).toHaveBeenCalledWith(
+        expect.objectContaining({ outPath: '/exports/a.mp4' }),
+        ARCHIVE_CLIP.path,
+      ),
+    );
+    emitDone({ status: 'ok', summary: { ...SUMMARY, video: ARCHIVE_CLIP.path } });
+    await screen.findByRole('button', { name: 'Reveal in folder' });
+    expect(document.querySelector('.phase-status')?.textContent).toBe('Export finished.');
   });
 });

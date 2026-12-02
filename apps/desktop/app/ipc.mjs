@@ -157,8 +157,8 @@ function registerLanguageHandlers(controller, devUrl) {
  * @param {string | null} devUrl
  */
 function registerExportHandlers(controller, devUrl) {
-  handle(devUrl, IPC_INVOKE_CHANNELS.pickExportOutput, async () => {
-    const { defaultPath, t } = controller.beginExportPick();
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickExportOutput, async (clipPath) => {
+    const { defaultPath, t } = controller.beginExportPick(clipPath);
     const result = await pickSavePath(controller, {
       title: t('native.exportVideo'),
       defaultPath,
@@ -170,8 +170,8 @@ function registerExportHandlers(controller, devUrl) {
     if (result.ok) controller.approveExportOut(result.path);
     return result;
   });
-  handle(devUrl, IPC_INVOKE_CHANNELS.startExport, (raw) => {
-    controller.startExport(raw);
+  handle(devUrl, IPC_INVOKE_CHANNELS.startExport, (raw, clipPath) => {
+    controller.startExport(raw, clipPath);
     return { ok: true };
   });
   handle(devUrl, IPC_INVOKE_CHANNELS.cancelExport, () => {

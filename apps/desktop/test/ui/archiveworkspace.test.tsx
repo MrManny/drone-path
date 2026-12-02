@@ -12,6 +12,7 @@ import type {
   ArchiveQueryResult,
   ArchiveScanProgress,
   ArchiveScanResult,
+  ExportOutcome,
   IpcAck,
   PickOutputResult,
   PickResult,
@@ -220,6 +221,7 @@ function installArchiveBridge(options: {
 } = {}) {
   let roots = [...(options.initialRoots ?? [])];
   let progressListener: ((progress: ArchiveScanProgress) => void) | undefined;
+  let exportDoneListener: ((outcome: ExportOutcome) => void) | undefined;
 
   const bridge = {
     getLanguage: vi.fn(async () => ({ preference: null as string | null, locale: 'en' })),
@@ -240,6 +242,15 @@ function installArchiveBridge(options: {
     restartToUpdate: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
     pickExportOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
     startExport: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
+    cancelExport: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
+    openExportOutput: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
+    onExportCapture: vi.fn(() => () => {}),
+    onExportDone: vi.fn((cb: (outcome: ExportOutcome) => void) => {
+      exportDoneListener = cb;
+      return () => {
+        exportDoneListener = undefined;
+      };
+    }),
     pickTrackOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
     saveTrack: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
     closeWindow: vi.fn(async () => {}),
@@ -280,6 +291,11 @@ function installArchiveBridge(options: {
     emitProgress(progress: ArchiveScanProgress) {
       act(() => {
         progressListener?.(progress);
+      });
+    },
+    emitExportDone(outcome: ExportOutcome) {
+      act(() => {
+        exportDoneListener?.(outcome);
       });
     },
   };
@@ -1558,5 +1574,152 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
     expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('exports overlay video for a selected clip from sidepane and map without opening Review or resetting explorer state (#496)', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    const secondFlightClip = {
+      ...first,
+      path: `${SAMPLE_ROOT}\\DJI_0003.MP4`,
+      cameraCreationTime: '2026-01-02T10:00:00Z',
+    };
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 3,
+      offlineCount: 1,
+      flights: [
+        { flightId: 'flight-1', clips: [first, second] },
+        { flightId: 'flight-2', clips: [secondFlightClip] },
+      ],
+    };
+    const { bridge, emitExportDone } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult,
+    });
+    bridge.pickExportOutput.mockResolvedValue({
+      ok: true,
+      path: 'E:\\Drone\\out\\DJI_0001_map.mp4',
+    });
+
+    render(<Page />);
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
+
+    // Set search, filters, map viewport, and expanded clip selection before exporting.
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    fireEvent.change(search, { target: { value: 'DJI_000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+    workspaceLeafletMock.setViewState({ lat: 46.607, lng: 14.207 }, 15);
+    act(() => {
+      workspaceLeafletMock.triggerMap('moveend');
+    });
+
+    await expandFirstFlight();
+    const offlineExportBtn = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Export video for DJI_0002.MP4',
+    });
+    expect(offlineExportBtn.disabled).toBe(true);
+    expect(offlineExportBtn.getAttribute('title')).toContain('Offline or missing');
+
+    // Trigger overlay video export from expanded clip row without calling openArchiveClip.
+    fireEvent.click(screen.getByRole('button', { name: 'Export video for DJI_0001.MP4' }));
+    expect(bridge.openArchiveClip).not.toHaveBeenCalled();
+    expect(document.querySelector('.pane-video')).toBeNull();
+
+    const exportDialog = screen.getByRole('dialog', { name: 'Export video' });
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Start export' }));
+    await waitFor(() => expect(bridge.pickExportOutput).toHaveBeenCalledWith(SAMPLE_CLIP_PATH));
+    await waitFor(() =>
+      expect(bridge.startExport).toHaveBeenCalledWith(
+        expect.objectContaining({ outPath: 'E:\\Drone\\out\\DJI_0001_map.mp4' }),
+        SAMPLE_CLIP_PATH,
+      ),
+    );
+
+    emitExportDone({
+      status: 'ok',
+      summary: {
+        video: SAMPLE_CLIP_PATH,
+        out: 'E:\\Drone\\out\\DJI_0001_map.mp4',
+        status: 'ok',
+        elapsedSec: 2,
+        frames: 90,
+        fps: '30',
+        width: 768,
+        height: 768,
+      },
+    });
+    await within(exportDialog).findByRole('button', { name: 'Reveal in folder' });
+    expect(exportDialog.querySelector('.phase-status')?.textContent).toBe('Export finished.');
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+
+    // Explorer search, filters, selection, expanded state, and map viewport are intact.
+    expect(search.value).toBe('DJI_000');
+    expect(screen.getByRole('button', { name: /^Filters/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('combobox', { name: 'GPS' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected'),
+    ).toBe('true');
+    expect(workspaceLeafletMock.fakeMap.getZoom()).toBe(15);
+
+    // Also verify direct video export from the solo flight card and ArchiveMap readout.
+    fireEvent.click(screen.getByRole('button', { name: 'Export video for DJI_0003.MP4' }));
+    const soloDialog = screen.getByRole('dialog', { name: 'Export video' });
+    fireEvent.click(within(soloDialog).getByRole('button', { name: 'Start export' }));
+    await waitFor(() =>
+      expect(bridge.startExport).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outPath: 'E:\\Drone\\out\\DJI_0001_map.mp4' }),
+        secondFlightClip.path,
+      ),
+    );
+    emitExportDone({ status: 'canceled' });
+    fireEvent.click(await within(soloDialog).findByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export video…' }));
+    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+  });
+
+  it('exports a selected flight track via ArchiveExportModal without resetting explorer state (#496)', async () => {
+    const [first] = SAMPLE_QUERY.flights[0].clips;
+    const secondFlightClip = {
+      ...first,
+      path: `${SAMPLE_ROOT}\\DJI_0003.MP4`,
+    };
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 2,
+      offlineCount: 0,
+      flights: [
+        { flightId: 'flight-1', clips: [first] },
+        { flightId: 'flight-2', clips: [secondFlightClip] },
+      ],
+    };
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult,
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    fireEvent.change(search, { target: { value: 'DJI' } });
+    fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export flight track for DJI_0001.MP4' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export flight' });
+    expect(within(dialog).getByText('Exports the selected flight (DJI_0001.MP4).')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
+    await waitFor(() =>
+      expect(bridge.exportArchive).toHaveBeenCalledWith(
+        expect.objectContaining({ flightIds: ['flight-1'] }),
+      ),
+    );
+    await within(dialog).findByText('Archive exported.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Export flight' })).toBeNull();
+    expect(search.value).toBe('DJI');
+    expect(
+      screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected'),
+    ).toBe('true');
   });
 });
