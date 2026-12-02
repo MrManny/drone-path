@@ -35,3 +35,26 @@ Then(
     await this.driver.assertReviewWorkspaceOpen(recordingName);
   },
 );
+
+When('I start a point-in-view search on the Archive map', async function (this: DesktopWorld) {
+  await this.driver.startPointSearch();
+});
+
+When('I click {string} on the Archive map', async function (this: DesktopWorld, locationName: string) {
+  await this.driver.clickLocationOnMap(locationName);
+});
+
+Then('the point search results list {string}', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.assertPointPopoverContains(recordingName);
+});
+
+When('I open {string} from the point search results', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.openRecordingFromPointPopover(recordingName);
+});
+
+Then(
+  'the Review playhead is positioned near {int} second',
+  async function (this: DesktopWorld, expectedSec: number) {
+    await this.driver.assertReviewTimestampNear(expectedSec);
+  },
+);

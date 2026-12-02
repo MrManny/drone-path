@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { Given, Then, When } from '@cucumber/cucumber';
@@ -56,3 +57,34 @@ Then('no recordings match the search', function (this: ArchiveWorld) {
   assert.equal(this.lastSearch.stderr, '', `unexpected stderr: ${this.lastSearch.stderr}`);
   assert.deepEqual(this.lastSearch.hits, []);
 });
+
+When('I export the archive tracks to {string}', function (this: ArchiveWorld, outputFileName: string) {
+  this.lastExport = this.driver.exportTracks(outputFileName);
+});
+
+Then(
+  'the exported GeoJSON track file {string} contains {int} flight features',
+  function (this: ArchiveWorld, outputFileName: string, expectedCount: number) {
+    assert.ok(this.lastExport !== null, 'expected an archive export to have run');
+    assert.equal(
+      this.lastExport.exitCode,
+      0,
+      `expected CLI exit code 0, got ${this.lastExport.exitCode}: ${this.lastExport.stderr}`,
+    );
+    assert.equal(this.lastExport.stderr, '', `unexpected stderr: ${this.lastExport.stderr}`);
+    assert.equal(path.basename(this.lastExport.outputPath), outputFileName);
+    assert.ok(fs.existsSync(this.lastExport.outputPath), `expected exported file at ${this.lastExport.outputPath}`);
+
+    const parsed = JSON.parse(fs.readFileSync(this.lastExport.outputPath, 'utf8')) as {
+      type?: unknown;
+      features?: Array<{ type?: unknown; geometry?: { type?: unknown; coordinates?: unknown[] } }>;
+    };
+    assert.equal(parsed.type, 'FeatureCollection');
+    assert.ok(Array.isArray(parsed.features), 'expected GeoJSON features array');
+    assert.equal(parsed.features.length, expectedCount);
+    for (const feature of parsed.features) {
+      assert.equal(feature.type, 'Feature');
+      assert.ok(feature.geometry?.coordinates && feature.geometry.coordinates.length > 0);
+    }
+  },
+);

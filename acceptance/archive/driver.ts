@@ -27,6 +27,13 @@ export interface ArchiveSearchOutcome {
   hits: NearHit[];
 }
 
+export interface ArchiveExportOutcome {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  outputPath: string;
+}
+
 export class ArchiveCliDriver {
   private tmpRoot: string | null = null;
   private dbPath: string | null = null;
@@ -147,6 +154,45 @@ export class ArchiveCliDriver {
     const stderr = result.stderr ?? '';
     const hits = exitCode === 0 ? (JSON.parse(stdout) as NearHit[]) : [];
     return { exitCode, stdout, stderr, hits };
+  }
+
+  exportTracks(outputFileName: string): ArchiveExportOutcome {
+    const { tmpRoot, dbPath } = this.ensureInitialized();
+    const dataDir = path.join(tmpRoot, 'xdg-data');
+    const cacheDir = path.join(tmpRoot, 'xdg-cache');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const outputPath = path.join(tmpRoot, 'exports', outputFileName);
+
+    const result = spawnSync(
+      process.execPath,
+      [CLI_ENTRY, 'archive', 'export-tracks', outputPath, '--archive-db', dbPath],
+      {
+        cwd: tmpRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          HOME: tmpRoot,
+          USERPROFILE: tmpRoot,
+          XDG_DATA_HOME: dataDir,
+          XDG_CACHE_HOME: cacheDir,
+          LOCALAPPDATA: cacheDir,
+        },
+      },
+    );
+
+    if (result.error) {
+      throw new Error(`failed to run CLI archive export-tracks: ${result.error.message}`, {
+        cause: result.error,
+      });
+    }
+
+    return {
+      exitCode: result.status ?? 1,
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+      outputPath,
+    };
   }
 
   dispose(): void {

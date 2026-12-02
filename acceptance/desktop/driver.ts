@@ -9,6 +9,7 @@ import { project } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import { solidPng } from 'drone-path-engine/png';
 
+import { resolveLocation } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 import type { DesktopClipFixture, DesktopFixtureWorkspace } from './fixtures.js';
 
@@ -195,6 +196,65 @@ export class DesktopAppDriver {
     if (!sessionMatches || !sessionMatches.includes(encodeURIComponent(recordingName))) {
       throw new Error(`expected active Review session for '${recordingName}', got '${String(sessionMatches)}'`);
     }
+  }
+
+  async startPointSearch(): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('button', { name: 'What filmed here?' }).click({ timeout: 10_000 });
+    await page.getByText('Select a point on the map').waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
+  async clickLocationOnMap(locationName: string): Promise<void> {
+    const workspace = this.requireWorkspace();
+    const page = this.requirePage();
+    const location = resolveLocation(locationName);
+    const canvas = page.getByTestId('archive-map-canvas');
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('archive map canvas has no bounding box');
+
+    const pos = projectPointOnFittedCanvas(workspace.overallBounds, location, box.width, box.height);
+    if (pos.x < 1 || pos.y < 1 || pos.x > box.width - 1 || pos.y > box.height - 1) {
+      throw new Error(`computed map click (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) is outside ${box.width}x${box.height} canvas`);
+    }
+
+    await canvas.click({ position: { x: Math.round(pos.x), y: Math.round(pos.y) } });
+  }
+
+  async assertPointPopoverContains(recordingName: string): Promise<void> {
+    const page = this.requirePage();
+    this.findClip(recordingName);
+    const popover = page.getByRole('region', { name: 'Clips at selected point' });
+    await popover.waitFor({ state: 'visible', timeout: 10_000 });
+    await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+    const hitButton = popover.getByRole('button', {
+      name: new RegExp(`Open ${recordingName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} at .* in Review`),
+    });
+    await hitButton.waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
+  async openRecordingFromPointPopover(recordingName: string): Promise<void> {
+    const page = this.requirePage();
+    this.findClip(recordingName);
+    const popover = page.getByRole('region', { name: 'Clips at selected point' });
+    await popover.waitFor({ state: 'visible', timeout: 10_000 });
+    await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+    const hitButton = popover.getByRole('button', {
+      name: new RegExp(`Open ${recordingName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} at .* in Review`),
+    });
+    await hitButton.click({ timeout: 10_000 });
+    this.selectedRecording = recordingName;
+  }
+
+  async assertReviewTimestampNear(expectedSec: number, toleranceSec = 0.5): Promise<void> {
+    const page = this.requirePage();
+    await page.waitForFunction(
+      ({ target, tolerance }: { target: number; tolerance: number }) => {
+        const video = document.querySelector('video');
+        return video !== null && video.readyState >= 1 && Math.abs(video.currentTime - target) <= tolerance;
+      },
+      { target: expectedSec, tolerance: toleranceSec },
+      { timeout: 15_000 },
+    );
   }
 
   async collectDiagnostics(diagnosticsDir: string): Promise<{
