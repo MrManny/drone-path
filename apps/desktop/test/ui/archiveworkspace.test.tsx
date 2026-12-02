@@ -1063,6 +1063,93 @@ describe('Unified archive-first explorer shell', () => {
     expect(stage.classList.contains('stage-overlay')).toBe(false);
   });
 
+  it('suppresses player hotkeys while ArchiveExportModal or Folders is open without bypassing busy Escape protection', async () => {
+    let resolveExport!: (ack: IpcAck) => void;
+    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+    bridge.exportArchive.mockImplementationOnce(
+      () =>
+        new Promise<IpcAck>((resolve) => {
+          resolveExport = resolve;
+        }),
+    );
+    render(<Page />);
+
+    await expandFirstFlight();
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+
+    const stage = document.querySelector('.stage') as HTMLElement;
+    const playButton = () => screen.getByRole('button', { name: 'Play' });
+    expect(playButton()).toBeTruthy();
+
+    // Folders dialog open over player suppresses P and K.
+    fireEvent.click(screen.getByRole('button', { name: 'Folders · 1' }));
+    expect(screen.getByRole('dialog', { name: 'Watched folders' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'p' });
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Watched folders' })).toBeNull();
+
+    // ArchiveExportModal open over player suppresses P and K, and locks Escape while exporting.
+    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    const exportDialog = screen.getByRole('dialog', { name: 'Export archive' });
+    fireEvent.keyDown(window, { key: 'p' });
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Export…' }));
+    await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Export archive' })).toBeTruthy();
+
+    await act(async () => {
+      resolveExport({ ok: true });
+    });
+    await screen.findByText('Archive exported.');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Export archive' })).toBeNull();
+  });
+
+  it('surfaces archive.error outside the collapsed sidepane in both map and player views', async () => {
+    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
+
+    // Map view while collapsed: archive error surfaces in .explorer-notices.
+    bridge.findArchiveAtPoint.mockRejectedValueOnce(new Error('map query failed'));
+    fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+    act(() => {
+      workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.62, lng: 14.22 } });
+    });
+    const mapAlert = await screen.findByRole('alert');
+    expect(mapAlert.closest('.explorer-notices')).not.toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(within(mapAlert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // Expand, open a clip into player view, then collapse again.
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    await expandFirstFlight();
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
+
+    // Player view while collapsed: archive error surfaces via PlayerPane notice (.player-notices).
+    bridge.pickArchiveFolder.mockRejectedValueOnce(new Error('folder pick failed'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Open folder…' }));
+    const playerAlert = await screen.findByRole('alert');
+    expect(playerAlert.closest('.player-notices')).not.toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(within(playerAlert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('lists multiple watched folders in the Folders dialog', async () => {
     const otherRoot = 'F:\\Drone\\Other';
     installArchiveBridge({ initialRoots: [SAMPLE_ROOT, otherRoot] });

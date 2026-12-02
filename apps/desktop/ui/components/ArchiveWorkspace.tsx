@@ -86,6 +86,7 @@ export function ArchiveWorkspace({
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportModalBusy, setExportModalBusy] = useState(false);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
   const {
     roots,
@@ -186,6 +187,10 @@ export function ArchiveWorkspace({
     else setFoldersOpen(false);
   }
 
+  function closeExportDialog() {
+    if (!exportModalBusy) setExportModalOpen(false);
+  }
+
   const scanStatusText = scanning
     ? scanProgress?.currentPath
       ? t('archiveWorkspace.scanningFile', {
@@ -203,6 +208,24 @@ export function ArchiveWorkspace({
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
       <OpenNotice state={openState} onDismiss={onDismissOpenState} />
     ) : null;
+  const archiveErrorNotice =
+    error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null;
+  const collapsedArchiveErrorNotice = sidebarCollapsed ? archiveErrorNotice : null;
+  const collapsedMapNotices =
+    sidebarCollapsed && (openNotice || collapsedArchiveErrorNotice) ? (
+      <>
+        {openNotice}
+        {collapsedArchiveErrorNotice}
+      </>
+    ) : null;
+  const playerNotice =
+    openNotice || collapsedArchiveErrorNotice ? (
+      <>
+        {openNotice}
+        {collapsedArchiveErrorNotice}
+      </>
+    ) : null;
+  const playerHotkeysActive = loaded !== null && !exportModalOpen && !foldersOpen;
 
   return (
     <WorkspaceShell
@@ -210,7 +233,9 @@ export function ArchiveWorkspace({
       opening={opening}
       durationSec={loaded?.value.durationSec ?? null}
       dialogs={dialogs}
-      onCloseLocalOverlay={foldersOpen ? closeFoldersDialog : undefined}
+      onCloseLocalOverlay={
+        foldersOpen ? closeFoldersDialog : exportModalOpen ? closeExportDialog : undefined
+      }
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
       onHelp={onHelp}
@@ -225,7 +250,7 @@ export function ArchiveWorkspace({
         swap: () => playerControlsRef.current?.swap(),
       }}
       hotkeyHandlers={
-        loaded
+        playerHotkeysActive
           ? {
               togglePlay: () => playerControlsRef.current?.togglePlay(),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
@@ -235,7 +260,11 @@ export function ArchiveWorkspace({
             }
           : undefined
       }
-      hotkeyTiming={loaded ? { fps: loaded.value.video.fps, frames: loaded.value.video.frames } : undefined}
+      hotkeyTiming={
+        playerHotkeysActive
+          ? { fps: loaded.value.video.fps, frames: loaded.value.video.frames }
+          : undefined
+      }
       showFooterControls={false}
       stage={(dispatch) => (
         <div className="archive-stage">
@@ -312,7 +341,7 @@ export function ArchiveWorkspace({
               ) : null}
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {!loaded && !sidebarCollapsed ? openNotice : null}
-                {error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null}
+                {!sidebarCollapsed ? archiveErrorNotice : null}
                 {lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
                   <Notice tone="info" onDismiss={dismissPruneStatus}>
                     {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
@@ -389,7 +418,7 @@ export function ArchiveWorkspace({
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
-                notice={openNotice}
+                notice={playerNotice}
                 onOpenMapAppearance={openMapAppearance}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}
@@ -415,8 +444,8 @@ export function ArchiveWorkspace({
                   onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
                   onClearPointQuery={clearPointQuery}
                 />
-                {sidebarCollapsed && openNotice ? (
-                  <div className="explorer-notices">{openNotice}</div>
+                {collapsedMapNotices ? (
+                  <div className="explorer-notices">{collapsedMapNotices}</div>
                 ) : null}
               </section>
             )}
@@ -513,7 +542,8 @@ export function ArchiveWorkspace({
           {exportModalOpen ? (
             <ArchiveExportModal
               flightIds={exportFlightIds}
-              onClose={() => setExportModalOpen(false)}
+              onClose={closeExportDialog}
+              onBusyChange={setExportModalBusy}
             />
           ) : null}
         </div>

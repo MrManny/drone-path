@@ -943,4 +943,36 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
     expect(screen.getByText('Recording — the preview shows your flight')).toBeTruthy();
   });
+
+  it('ignores stale open completion after Back to map and allows starting a new open', async () => {
+    const harness = installBridge();
+    openWorkspace();
+    await commitLoaded(harness);
+
+    clickMenuItem('Open…');
+    harness.prepare();
+    expect(screen.getByText('Reading the recording…')).toBeTruthy();
+
+    // User backs out to the map while the second recording is still preparing.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(screen.queryByText('Reading the recording…')).toBeNull();
+
+    // Starting a new open immediately is not blocked by the canceled attempt.
+    clickMenuItem('Open…');
+    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
+
+    // Resolving the stale first attempt does not reopen the player or clear the active second pick.
+    await harness.settle({ ok: true });
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(document.querySelector('.pane-video video')).toBeNull();
+
+    // A duplicate Open is still ignored while the second attempt is active.
+    clickMenuItem('Open…');
+    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
+
+    // Resolving the second attempt opens the player normally.
+    await harness.settle({ ok: true });
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+  });
 });

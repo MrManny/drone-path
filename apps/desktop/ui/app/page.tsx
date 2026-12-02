@@ -27,6 +27,7 @@ export default function Page() {
   const { dispatchDialog } = dialogs;
   const nextId = useRef(0);
   const picking = useRef(false);
+  const openAttemptRef = useRef(0);
   const settingsVersion = useRef(0);
   const archive = useArchiveWorkspace();
 
@@ -79,24 +80,32 @@ export default function Page() {
     ) => {
       if (picking.current) return;
       picking.current = true;
+      const attempt = ++openAttemptRef.current;
       dispatch({ type: 'pick' });
       // A freshly opened recording always prepares and opens at auto-fit zoom (#270).
       const openSettings = { ...settings, zoom: 0 };
       void (async () => {
-        const event = await pickRecordingFlow(
-          {
-            pickRecording: () => openFn(openSettings),
-            getSession: () => appBridge().getSession(),
-          },
-          (session) => {
-            nextId.current += 1;
-            setLoaded({ id: nextId.current, value: session, initialSeekSec });
-            setSettings((prev) => resetZoom(prev));
-            resetForRecording();
-          },
-        );
-        dispatch(event);
-        picking.current = false;
+        try {
+          const event = await pickRecordingFlow(
+            {
+              pickRecording: () => openFn(openSettings),
+              getSession: () => appBridge().getSession(),
+            },
+            (session) => {
+              if (attempt !== openAttemptRef.current) return;
+              nextId.current += 1;
+              setLoaded({ id: nextId.current, value: session, initialSeekSec });
+              setSettings((prev) => resetZoom(prev));
+              resetForRecording();
+            },
+          );
+          if (attempt !== openAttemptRef.current) return;
+          dispatch(event);
+        } finally {
+          if (attempt === openAttemptRef.current) {
+            picking.current = false;
+          }
+        }
       })();
     },
     [settings, resetForRecording],
@@ -128,9 +137,11 @@ export default function Page() {
   }, [archive]);
 
   const handleBackToMap = useCallback(() => {
+    openAttemptRef.current += 1;
+    picking.current = false;
     setLoaded(null);
     resetForRecording();
-    dispatch({ type: 'dismiss' });
+    dispatch({ type: 'reset' });
   }, [resetForRecording]);
 
   const dismissOpen = useCallback(() => dispatch({ type: 'dismiss' }), []);

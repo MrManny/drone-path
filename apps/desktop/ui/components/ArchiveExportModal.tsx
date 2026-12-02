@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
@@ -14,6 +14,7 @@ import { ErrorNotice } from './ErrorNotice.js';
 export interface ArchiveExportModalProps {
   flightIds?: string[];
   onClose: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }
 
 const DEFAULT_REDACT_METERS = 500;
@@ -27,6 +28,7 @@ function formatFromPath(filePath: string, fallback: ArchiveExportFormat): Archiv
 export function ArchiveExportModal({
   flightIds,
   onClose,
+  onBusyChange,
 }: ArchiveExportModalProps) {
   const t = useTranslation();
   const baseId = useId();
@@ -101,6 +103,11 @@ export function ArchiveExportModal({
   }
 
   const busy = phase === 'exporting';
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   return (
     <DialogShell
