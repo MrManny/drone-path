@@ -1890,4 +1890,56 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit all' }).disabled).toBe(true);
   });
+
+  it('evaluates coordinate location filters via findArchiveAtPoint indexed spatial samples', async () => {
+    const [baseClip] = SAMPLE_QUERY.flights[0].clips;
+    const truncatedOverviewClip = {
+      ...baseClip,
+      path: 'E:\\Drone\\Flights\\many-segments.mp4',
+      // Overview truncated far away while indexed spatial samples match (46.602, 14.202).
+      bbox: { minLat: 10, maxLat: 46.61, minLon: 10, maxLon: 14.21 },
+      track: [[{ lat: 10, lon: 10, tSec: 0 }, { lat: 10.001, lon: 10.001, tSec: 1 }]],
+    };
+    const { bridge } = installArchiveBridge({
+      initialRoots: ['E:\\Drone\\Flights'],
+      queryResult: {
+        flights: [{ flightId: 'flight-many', clips: [truncatedOverviewClip] }],
+        totalCount: 1,
+        offlineCount: 0,
+      },
+      pointHits: [
+        {
+          clip: truncatedOverviewClip,
+          tSec: 300,
+          distanceM: 42,
+          matchType: 'track',
+        },
+      ],
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open many-segments.mp4 in Review' });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(within(screen.getByRole('region', { name: 'Archive filters' })).getByLabelText('Location or folder'), {
+      target: { value: '46.602, 14.202' },
+    });
+
+    await waitFor(() =>
+      expect(bridge.findArchiveAtPoint).toHaveBeenCalledWith(
+        { lat: 46.602, lon: 14.202 },
+        5000,
+        false,
+      ),
+    );
+    expect(await screen.findByRole('button', { name: 'Open many-segments.mp4 in Review' })).toBeTruthy();
+
+    // When indexed samples report no hits, the flight is excluded.
+    bridge.findArchiveAtPoint.mockResolvedValueOnce([]);
+    fireEvent.change(within(screen.getByRole('region', { name: 'Archive filters' })).getByLabelText('Location or folder'), {
+      target: { value: '48.0, 16.0' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Open many-segments.mp4 in Review' })).toBeNull(),
+    );
+  });
 });

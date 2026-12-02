@@ -132,4 +132,107 @@ describe('archivefilters', () => {
     expect(narrowed).toHaveLength(1);
     expect(narrowed[0].clips.map((c) => c.path)).toEqual(['E:\\Drone\\DJI_0002.MP4']);
   });
+
+  it('excludes U-shaped tracks that wrap the viewport without entering it', () => {
+    const uFlight: ArchiveFlightDto = {
+      flightId: 'u-shape',
+      clips: [
+        {
+          ...makeFlight('u', 'E:\\Drone\\u.mp4').clips[0],
+          bbox: { minLat: 46.0, maxLat: 47.0, minLon: 14.0, maxLon: 15.0 },
+          track: [
+            [
+              { lat: 46.1, lon: 14.1, tSec: 0 },
+              { lat: 46.1, lon: 14.9, tSec: 1 },
+              { lat: 46.9, lon: 14.9, tSec: 2 },
+              { lat: 46.9, lon: 14.1, tSec: 3 },
+            ],
+          ],
+        },
+      ],
+    };
+    const crossingFlight: ArchiveFlightDto = {
+      flightId: 'crossing',
+      clips: [
+        {
+          ...makeFlight('c', 'E:\\Drone\\cross.mp4').clips[0],
+          bbox: { minLat: 46.0, maxLat: 47.0, minLon: 14.0, maxLon: 15.0 },
+          track: [
+            [
+              { lat: 46.0, lon: 14.0, tSec: 0 },
+              { lat: 47.0, lon: 15.0, tSec: 1 },
+            ],
+          ],
+        },
+      ],
+    };
+    const centerViewport = { minLat: 46.3, maxLat: 46.7, minLon: 14.3, maxLon: 14.7 };
+    expect(
+      flightMatchesFilters(uFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, centerViewport),
+    ).toBe(false);
+    expect(
+      flightMatchesFilters(crossingFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, centerViewport),
+    ).toBe(true);
+  });
+
+  it('handles antimeridian-crossing tracks accurately across Greenwich and 179.5 deg views', () => {
+    const antimeridianFlight: ArchiveFlightDto = {
+      flightId: 'dateline',
+      clips: [
+        {
+          ...makeFlight('dateline', 'E:\\Drone\\dateline.mp4').clips[0],
+          // Raw un-wrapped bbox spanning [-179.8, 179.8] as stored before circular resolution.
+          bbox: { minLat: 10.0, maxLat: 10.2, minLon: -179.8, maxLon: 179.8 },
+          track: [
+            [
+              { lat: 10.1, lon: 179.8, tSec: 0 },
+              { lat: 10.1, lon: -179.8, tSec: 1 },
+            ],
+          ],
+        },
+      ],
+    };
+
+    const greenwichView = { minLat: 9.5, maxLat: 10.5, minLon: -1.0, maxLon: 1.0 };
+    const near1795View = { minLat: 9.5, maxLat: 10.5, minLon: 179.4, maxLon: 179.6 };
+    const crossingView = { minLat: 9.5, maxLat: 10.5, minLon: 179.5, maxLon: -179.5 };
+    const eastEdgeView = { minLat: 9.5, maxLat: 10.5, minLon: 179.7, maxLon: 180.0 };
+
+    expect(
+      flightMatchesFilters(antimeridianFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, greenwichView),
+    ).toBe(false);
+    expect(
+      flightMatchesFilters(antimeridianFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, near1795View),
+    ).toBe(false);
+    expect(
+      flightMatchesFilters(antimeridianFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, crossingView),
+    ).toBe(true);
+    expect(
+      flightMatchesFilters(antimeridianFlight, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, eastEdgeView),
+    ).toBe(true);
+  });
+
+  it('uses authoritative indexed clip matches when provided for coordinate location filters', () => {
+    const distantOverview = makeFlight('distant-overview', 'E:\\Drone\\many_segments.mp4', {
+      lat: 10.0,
+      lon: 10.0,
+    });
+    const matchedIds = new Set(['E:\\Drone\\many_segments.mp4']);
+    expect(
+      flightMatchesFilters(
+        distantOverview,
+        { ...DEFAULT_ARCHIVE_FILTERS, location: '46.602, 14.202' },
+        null,
+        matchedIds,
+      ),
+    ).toBe(true);
+    expect(
+      flightMatchesFilters(
+        distantOverview,
+        { ...DEFAULT_ARCHIVE_FILTERS, location: '46.602, 14.202' },
+        null,
+        new Set(),
+      ),
+    ).toBe(false);
+  });
 });

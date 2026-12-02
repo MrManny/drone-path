@@ -1,6 +1,13 @@
 import { dateRangeToBounds, zonedTimeMs } from 'drone-path-archive/camera-time';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import { bboxIntersects, nearestOnTrack, radiusBbox } from 'drone-path-core/spatial';
+import {
+  bboxIntersects,
+  longitudeRanges,
+  nearestOnTrack,
+  radiusBbox,
+  resolveTrackBbox,
+} from 'drone-path-core/spatial';
+import { splitTrackAtAntimeridian } from 'drone-path-core/track-antimeridian';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
@@ -119,11 +126,106 @@ function flightMatchesDateRange(flight: ArchiveFlightDto, fromDate: string, toDa
   return true;
 }
 
-function flightMatchesLocation(flight: ArchiveFlightDto, location: string): boolean {
+function pointInRect(
+  point: LatLon,
+  minLat: number,
+  maxLat: number,
+  minLon: number,
+  maxLon: number,
+): boolean {
+  return (
+    point.lat >= minLat &&
+    point.lat <= maxLat &&
+    point.lon >= minLon &&
+    point.lon <= maxLon
+  );
+}
+
+function segmentIntersectsRect(
+  a: LatLon,
+  b: LatLon,
+  minLat: number,
+  maxLat: number,
+  minLon: number,
+  maxLon: number,
+): boolean {
+  const dx = b.lon - a.lon;
+  const dy = b.lat - a.lat;
+  let t0 = 0;
+  let t1 = 1;
+  const checks: readonly [number, number][] = [
+    [-dx, a.lon - minLon],
+    [dx, maxLon - a.lon],
+    [-dy, a.lat - minLat],
+    [dy, maxLat - a.lat],
+  ];
+  for (const [p, q] of checks) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function clipIntersectsViewport(clip: ArchiveFlightClipDto, mapBounds: Bbox): boolean {
+  const rawBounds = clipBounds(clip);
+  if (rawBounds === null) return false;
+  const hasTrack = clip.track.some((segment) => segment.length > 0);
+  const coarseBounds = hasTrack ? resolveTrackBbox(rawBounds, clip.track) : rawBounds;
+  if (!bboxIntersects(coarseBounds, mapBounds)) return false;
+  if (!hasTrack) return true;
+
+  const splitSegments = splitTrackAtAntimeridian(clip.track);
+  const lonRanges = longitudeRanges(mapBounds);
+  for (const segment of splitSegments) {
+    if (segment.length === 0) continue;
+    for (const [minLon, maxLon] of lonRanges) {
+      if (segment.length === 1) {
+        if (pointInRect(segment[0], mapBounds.minLat, mapBounds.maxLat, minLon, maxLon)) {
+          return true;
+        }
+        continue;
+      }
+      for (let i = 1; i < segment.length; i++) {
+        if (
+          segmentIntersectsRect(
+            segment[i - 1],
+            segment[i],
+            mapBounds.minLat,
+            mapBounds.maxLat,
+            minLon,
+            maxLon,
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function flightMatchesLocation(
+  flight: ArchiveFlightDto,
+  location: string,
+  locationClipPaths: ReadonlySet<string> | null = null,
+): boolean {
   const needle = location.trim();
   if (!needle) return true;
   const point = parseLocationPoint(needle);
   if (point) {
+    if (locationClipPaths !== null) {
+      return flight.clips.some((clip) => locationClipPaths.has(clip.path));
+    }
     const searchBbox = radiusBbox(point, DEFAULT_LOCATION_RADIUS_M);
     return flight.clips.some((clip) => {
       const hasTrack = clip.track.some((segment) => segment.length > 0);
@@ -143,6 +245,7 @@ export function flightMatchesFilters(
   flight: ArchiveFlightDto,
   filters: ArchiveFilterState,
   mapBounds: Bbox | null = null,
+  locationClipPaths: ReadonlySet<string> | null = null,
 ): boolean {
   const duration = flightDurationSec(flight);
   if (
@@ -159,13 +262,10 @@ export function flightMatchesFilters(
     return false;
   }
   if (filters.inMapView && mapBounds !== null) {
-    const inView = flight.clips.some((clip) => {
-      const bounds = clipBounds(clip);
-      return bounds !== null && bboxIntersects(bounds, mapBounds);
-    });
+    const inView = flight.clips.some((clip) => clipIntersectsViewport(clip, mapBounds));
     if (!inView) return false;
   }
-  if (!flightMatchesLocation(flight, filters.location)) {
+  if (!flightMatchesLocation(flight, filters.location, locationClipPaths)) {
     return false;
   }
   return true;

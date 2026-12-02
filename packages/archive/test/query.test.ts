@@ -13,6 +13,7 @@ import {
   parseDateBound,
   pruneArchiveOffline,
 } from '../src/query.js';
+import { decimateSegments } from '../src/scan-track.js';
 import type { SparseSample } from '../src/scan-track.js';
 import { ArchiveStore, CLIP_FINGERPRINT_VERSION } from '../src/store.js';
 import type { ClipUpdate } from '../src/store.js';
@@ -102,6 +103,35 @@ it('ranks near clips, includes offline data, and does not interpolate over gaps'
   expect(hits[1].clip.availability).toBe('offline');
   expect(hits[2].tSec).toBe(3);
   expect(nearArchive(db, { lat: -30, lon: 0 }, 100)).toEqual([]);
+});
+
+it('finds a match in segment 31 via indexed spatial samples even when the 60-point overview drops it', () => {
+  const segments = Array.from({ length: 31 }, (_, seg) => {
+    const baseLat = seg === 30 ? 46.6 : 10.0 + seg * 0.01;
+    const baseLon = seg === 30 ? 14.2 : 10.0 + seg * 0.01;
+    return [
+      { lat: baseLat, lon: baseLon, tSec: seg * 10 },
+      { lat: baseLat + 0.001, lon: baseLon + 0.001, tSec: seg * 10 + 1 },
+    ];
+  });
+  const overview = decimateSegments(segments, 60, 12);
+  expect(overview).toHaveLength(30);
+
+  const samples: SparseSample[] = segments.flatMap((pts, segment) =>
+    pts.map((pt) => ({ ...pt, segment })),
+  );
+  const entry = {
+    ...clip('many-segments.mp4', samples),
+    overview,
+  };
+  const db = index(entry);
+
+  const overviews = listArchiveFlightOverviews(db);
+  expect(overviews[0].clips[0].track).toHaveLength(30);
+
+  const hits = nearArchive(db, { lat: 46.6005, lon: 14.2005 }, 5000, false);
+  expect(hits).toHaveLength(1);
+  expect(hits[0].clip.path).toBe('many-segments.mp4');
 });
 
 it('lists an indexed antimeridian crossing in a narrow wrapped viewport and excludes it near Greenwich', () => {
