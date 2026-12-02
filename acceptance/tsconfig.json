@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../out/acceptance-build",
+    "noEmit": false,
+    "sourceMap": false
+  },
+  "include": [
+    "**/*.ts"
+  ]
+}

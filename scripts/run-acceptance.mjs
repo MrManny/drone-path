@@ -1,0 +1,153 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { loadConfiguration, loadSources, runCucumber } from '@cucumber/cucumber/api';
+
+import { ERROR_PREFIX, errorMessage } from '../packages/core/src/errors.ts';
+import { execOrThrow } from './lib/exec.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const SUITES = new Set(['archive', 'desktop']);
+
+export function parseAcceptanceArgs(argv) {
+  let suite = null;
+  let features = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--features') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('--')) {
+        throw new Error('expected a path after --features');
+      }
+      features = value;
+      i += 1;
+    } else if (arg.startsWith('--features=')) {
+      const value = arg.slice('--features='.length);
+      if (!value) throw new Error('expected a path after --features=');
+      features = value;
+    } else if (arg.startsWith('-')) {
+      throw new Error(`unknown option: ${arg}`);
+    } else if (suite === null) {
+      suite = arg;
+    } else {
+      throw new Error(`unexpected argument: ${arg}`);
+    }
+  }
+  if (!suite || !SUITES.has(suite)) {
+    throw new Error('usage: node scripts/run-acceptance.mjs <archive|desktop> [--features <path>]');
+  }
+  return {
+    suite,
+    featuresDir: features ?? path.join('specs', suite),
+  };
+}
+
+function toPosixGlob(targetPath) {
+  return targetPath.replace(/\\/g, '/');
+}
+
+function prepareSuite(suite, root, runTsc) {
+  if (suite === 'archive') {
+    runTsc(root, ['-b', 'packages/cli']);
+    runTsc(root, ['-p', 'acceptance/tsconfig.json']);
+    return;
+  }
+  const uiIndex = path.join(root, 'apps', 'desktop', 'ui', 'out', 'index.html');
+  const mainBundle = path.join(root, 'apps', 'desktop', 'dist', 'appassets.js');
+  if (!fs.existsSync(uiIndex) || !fs.existsSync(mainBundle)) {
+    throw new Error('desktop build missing; run "npm run build" first');
+  }
+  runTsc(root, ['-p', 'acceptance/tsconfig.json']);
+  const desktopOut = path.join(root, 'out', 'acceptance', 'desktop');
+  fs.rmSync(desktopOut, { recursive: true, force: true });
+  fs.mkdirSync(path.join(desktopOut, 'diagnostics'), { recursive: true });
+}
+
+function defaultRunTsc(root, args) {
+  execOrThrow(process.execPath, [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), ...args], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+}
+
+export async function runAcceptance(argv, deps = {}) {
+  const {
+    root = ROOT,
+    log = console.error,
+    runTsc = defaultRunTsc,
+    cucumber = { loadConfiguration, loadSources, runCucumber },
+  } = deps;
+
+  let options;
+  try {
+    options = parseAcceptanceArgs(argv);
+  } catch (cause) {
+    log(`${ERROR_PREFIX}${errorMessage(cause)}`);
+    return 1;
+  }
+
+  try {
+    prepareSuite(options.suite, root, runTsc);
+  } catch (cause) {
+    log(`${ERROR_PREFIX}${errorMessage(cause)}`);
+    return 1;
+  }
+
+  const resolvedFeatures = path.resolve(root, options.featuresDir);
+  if (!fs.existsSync(resolvedFeatures)) {
+    log(`${ERROR_PREFIX}acceptance feature path not found: ${options.featuresDir}`);
+    return 1;
+  }
+
+  const stat = fs.statSync(resolvedFeatures);
+  const featurePaths = stat.isDirectory()
+    ? [`${toPosixGlob(resolvedFeatures)}/**/*.feature`]
+    : [toPosixGlob(resolvedFeatures)];
+  const supportImport = `${toPosixGlob(path.join(root, 'out', 'acceptance-build', options.suite))}/**/*.js`;
+
+  const formats =
+    options.suite === 'desktop'
+      ? [
+          'progress',
+          `json:${toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.json'))}`,
+          `html:${toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.html'))}`,
+        ]
+      : ['progress'];
+
+  try {
+    const { runConfiguration } = await cucumber.loadConfiguration(
+      {
+        file: false,
+        provided: {
+          paths: featurePaths,
+          import: [supportImport],
+          strict: true,
+          format: formats,
+        },
+      },
+      { cwd: root },
+    );
+
+    const sources = await cucumber.loadSources(runConfiguration.sources, { cwd: root });
+    if (sources.errors.length > 0) {
+      const first = sources.errors[0];
+      log(`${ERROR_PREFIX}failed to parse feature ${first.uri}:${first.location.line}: ${first.message}`);
+      return 1;
+    }
+    if (sources.plan.length === 0) {
+      log(`${ERROR_PREFIX}no acceptance scenarios found in ${options.featuresDir}`);
+      return 1;
+    }
+
+    const result = await cucumber.runCucumber(runConfiguration, { cwd: root });
+    return result.success ? 0 : 1;
+  } catch (cause) {
+    log(`${ERROR_PREFIX}${errorMessage(cause)}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await runAcceptance(process.argv.slice(2));
+}

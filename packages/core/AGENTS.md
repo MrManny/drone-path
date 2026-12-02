@@ -12,3 +12,5 @@
 - Keep external-tool discovery and child-process execution here (`ffmpeg-tools.ts`,
   `ffmpeg.ts`, `keyframes.ts`). FFmpeg and FFprobe run as separate processes and
   may be overridden by callers.
+- Canonical `.feature` specifications and companion criteria under `specs/**` are
+  human-owned: agents must never add, edit, or delete `specs/**` or `**/*.feature`.

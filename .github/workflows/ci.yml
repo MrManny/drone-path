@@ -35,6 +35,35 @@ jobs:
       - if: matrix.node-version == 24
         run: npm run lint
       - run: npm test
+      - run: npm run test:acceptance:archive
+
+  desktop-acceptance:
+    name: Desktop acceptance
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install Electron runtime
+        run: node node_modules/electron/install.js
+      - name: Enable unprivileged user namespaces for Electron sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run build
+      - name: Run desktop acceptance suite
+        run: xvfb-run --auto-servernum npm run test:acceptance:desktop
+      - name: Upload desktop acceptance report and diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-acceptance-diagnostics
+          path: out/acceptance/desktop/
+          if-no-files-found: warn
+          retention-days: 5
 
   package-smoke:
     name: Build, pack, and desktop packaging smoke

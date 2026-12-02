@@ -9,6 +9,9 @@ and [README.md](README.md) is the quick-start. Follow the
 - Node.js 24 or 26, npm. Use `npm ci` at the root for the shared lockfile.
 - Run `npm run lint`, `npm test`, and `npm run build` at the root to check the
   whole repository (`npm run clean` removes build outputs and caches).
+- Run `npm run test:acceptance:archive` for the offline Node-only Archive
+  Cucumber suite (`specs/archive/`), and `npm run test:acceptance:desktop` after
+  `npm run build` for the Electron Desktop Cucumber suite (`specs/desktop/`).
 - For dependencies consumed by users of the published libraries (Core, Archive,
   and Engine), use a caret range for versions starting at 1.0.0 and a tilde range
   for 0.x versions. Use patch-level ranges (for example, `~1.2.3`) for application,
@@ -34,11 +37,30 @@ relative paths across workspace boundaries.
 
 - One `test/<module>.test.ts` per source module in its workspace. Reuse fixtures
   from root `test/fixtures/` (`tmpDir()` + `afterEach(cleanupTmpDirs)`).
-- Deterministic and offline, needing nothing beyond Node: no network, tile
-  downloads, ffmpeg/ffprobe, or browser.
+- Unit tests (`npm test`) are deterministic and offline, needing nothing beyond
+  Node: no network, tile downloads, ffmpeg/ffprobe, or browser.
+- Acceptance tests live in `acceptance/{archive,desktop,shared}/` and execute
+  canonical `.feature` specifications in `specs/` with strict Cucumber checks:
+  `npm run test:acceptance:archive` stays Node-only and offline (no Electron),
+  while `npm run test:acceptance:desktop` drives the built Electron app against
+  isolated local fixtures.
 - Behavior changes ship with tests: sunny and common rainy cases; a bug fix
   gets a regression test. Use parameterized tests (`describe.for`/`describe.each`)
   for bulk cases. Never commit `.only`, `.skip`, or `.todo`.
+
+## Executable specifications & human ownership
+
+- Every canonical `.feature` file (`**/*.feature`) and any companion document
+  under `specs/` (`specs/**`) is **human-owned**: a human must author, own, and
+  personally apply every addition, edit, rename, or deletion in those paths.
+- AI agents may suggest draft wording outside canonical paths (for example in
+  `.scratch/` or PR comments) and may implement step definitions, drivers,
+  fixtures, and CI wiring in `acceptance/`, `scripts/`, and `.github/workflows/`.
+- Pull requests touching `specs/**` or `**/*.feature` require explicit sanction
+  from a designated human maintainer on the current PR `HEAD` commit
+  (`Spec-Sanction: <head-sha>` in the PR review body), enforced by the
+  `Specification ownership` workflow. Human authorship remains a human review
+  responsibility because CI cannot infer who wrote the text.
 
 ## Conventions
 
@@ -64,9 +86,10 @@ relative paths across workspace boundaries.
 
 ## Definition of done
 
-- `npm run lint`, `npm test`, `npm run build` green (CI gates on lint + test
-  over Node 24 + 26, then adds dry-run packs for the published workspaces and
-  a desktop packaging smoke on Node 24).
+- `npm run lint`, `npm test`, `npm run test:acceptance:archive`, `npm run build`,
+  and `npm run test:acceptance:desktop` green (CI gates on lint + unit tests +
+  archive acceptance over Node 24 + 26, then adds desktop acceptance, dry-run
+  packs for published workspaces, and desktop packaging smoke on Node 24).
 - Docs updated (README: user-visible, here: commands and standards).
 - Release bookkeeping for `feat`/`fix` commits is defined in
   [`.changeset/README.md`](.changeset/README.md).

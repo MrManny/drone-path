@@ -24,3 +24,13 @@ for UI tokens and design principles.
 - When copy grows, check settings, dialogs, and playback readouts at the default
   and minimum window sizes. Keep shared diagnostics and the offline manual in
   English.
+
+## Acceptance tests
+
+- Canonical Desktop `.feature` specifications live in `specs/desktop/` and are
+  human-owned: only a human may add, edit, rename, or delete files under
+  `specs/**` or `**/*.feature`.
+- Drivers, fixtures, and step definitions live in `acceptance/desktop/`. After
+  `npm run build`, run `npm run test:acceptance:desktop` (under `xvfb-run` on
+  headless Linux); failures retain scenario reports and diagnostics under
+  `out/acceptance/desktop/`.
