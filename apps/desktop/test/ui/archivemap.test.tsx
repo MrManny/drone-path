@@ -940,7 +940,7 @@ describe('ArchiveMap', () => {
     }
   });
 
-  it('captures the auto-fitted view on initial load and resizes without panning the center', async () => {
+  it('captures the auto-fitted view on initial load and preserves the map center on resize', async () => {
     const onMapViewChange = vi.fn();
     render(
       <ArchiveMap
@@ -965,7 +965,9 @@ describe('ArchiveMap', () => {
     act(() => {
       resizeObservers[0]?.cb([], {} as ResizeObserver);
     });
-    expect(leafletMock.fakeMap.invalidateSize).toHaveBeenCalledWith({ animate: false, pan: false });
+    expect(leafletMock.fakeMap.invalidateSize).toHaveBeenCalledWith({ animate: false, pan: true });
+    expect(leafletMock.fakeMap.getCenter().lat).toBeCloseTo(initialView.center.lat, 6);
+    expect(leafletMock.fakeMap.getCenter().lng).toBeCloseTo(initialView.center.lon, 6);
   });
 
   it('flushes pending detail viewport exit when unmounted before the debounce expires', async () => {

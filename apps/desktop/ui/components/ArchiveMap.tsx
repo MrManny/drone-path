@@ -332,7 +332,7 @@ export function ArchiveMap({
     const clipLayers = clipLayersRef.current;
 
     const resizeObserver = new ResizeObserver(() => {
-      mapRef.current?.invalidateSize({ animate: false, pan: false });
+      mapRef.current?.invalidateSize({ animate: false, pan: true });
     });
     resizeObserver.observe(host);
 
