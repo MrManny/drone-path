@@ -179,7 +179,7 @@ export async function createDesktopFixtureWorkspace(
 
   fs.writeFileSync(
     path.join(userDataDir, 'state.json'),
-    JSON.stringify({ version: 1, archiveRoots: [recordingsDir] }, null, 2) + '\n',
+    JSON.stringify({ version: 1, language: 'en', archiveRoots: [recordingsDir] }, null, 2) + '\n',
     'utf8',
   );
   fs.writeFileSync(

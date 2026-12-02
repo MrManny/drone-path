@@ -50,7 +50,10 @@ describe('runAcceptance', () => {
       log: (line: string) => lines.push(line),
       runTsc,
     });
-    expect(runTsc).toHaveBeenCalledTimes(2);
+    expect(runTsc.mock.calls).toEqual([
+      [root, ['-b', 'packages/cli']],
+      [root, ['-p', 'acceptance/tsconfig.json']],
+    ]);
     expect(code).toBe(1);
     expect(lines).toEqual([`[drone-path] ERROR: acceptance feature path not found: ${path.join('specs', 'archive')}`]);
   });

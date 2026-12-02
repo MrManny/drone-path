@@ -145,7 +145,7 @@ export class ArchiveCliDriver {
     const exitCode = result.status ?? 1;
     const stdout = result.stdout ?? '';
     const stderr = result.stderr ?? '';
-    const hits = exitCode === 0 && stdout.trim() ? (JSON.parse(stdout) as NearHit[]) : [];
+    const hits = exitCode === 0 ? (JSON.parse(stdout) as NearHit[]) : [];
     return { exitCode, stdout, stderr, hits };
   }
 

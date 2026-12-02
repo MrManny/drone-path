@@ -48,9 +48,9 @@ function toPosixGlob(targetPath) {
 }
 
 function prepareSuite(suite, root, runTsc) {
-  runTsc(root, ['-p', 'acceptance/tsconfig.json']);
   if (suite === 'archive') {
     runTsc(root, ['-b', 'packages/cli']);
+    runTsc(root, ['-p', 'acceptance/tsconfig.json']);
     return;
   }
   const uiIndex = path.join(root, 'apps', 'desktop', 'ui', 'out', 'index.html');
@@ -58,6 +58,7 @@ function prepareSuite(suite, root, runTsc) {
   if (!fs.existsSync(uiIndex) || !fs.existsSync(mainBundle)) {
     throw new Error('desktop build missing; run "npm run build" first');
   }
+  runTsc(root, ['-p', 'acceptance/tsconfig.json']);
   const desktopOut = path.join(root, 'out', 'acceptance', 'desktop');
   fs.rmSync(desktopOut, { recursive: true, force: true });
   fs.mkdirSync(path.join(desktopOut, 'diagnostics'), { recursive: true });
