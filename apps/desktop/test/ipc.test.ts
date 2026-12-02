@@ -82,6 +82,7 @@ function makeController(options: {
   const session: AppSession = {
     pick: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
     openFile: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
+    previewFile: vi.fn(async () => null as never),
     getSession: vi.fn(() => null),
     videoPath: () => video,
     saveTrack: vi.fn(() => {}),
@@ -646,7 +647,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       Parameters<IpcEventSender>[1] extends infer _ ? Parameters<Parameters<AppBridge<Locale>['onUpdateRestartFailed']>[0]>[0] : never
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(37);
+    expect(new Set(allChannels).size).toBe(38);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -1075,5 +1076,143 @@ describe('archive IPC handlers (#326)', () => {
     expect(pruneOffline).toHaveBeenCalledTimes(1);
 
     expect(await invoke(IPC_INVOKE_CHANNELS.removeArchiveRoot, dir)).toEqual({ ok: true, roots: [] });
+  });
+
+  it('picks and starts overlay export for an archive clip without an open player recording (#496)', async () => {
+    const dir = tmpDir();
+    const archiveClip = path.join(dir, 'harbor-pass.mp4');
+    const outPath = path.join(dir, 'out', 'harbor-pass_map.mp4');
+    const { controller, exportRunner } = makeController({ video: null });
+    let fileExists = true;
+    let availability: 'online' | 'offline' | null = 'online';
+    controller.attachArchiveService({
+      listRoots: () => [dir],
+      addRoot: () => [dir],
+      removeRoot: () => [],
+      scan: async () => ({ scanned: 0 }),
+      cancelScan: () => {},
+      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      findAtPoint: () => [],
+      exportArchive: vi.fn(),
+      pruneOffline: () => 0,
+      clipAvailability: () => availability,
+      fileExists: () => fileExists,
+    });
+    setup(controller);
+
+    harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: outPath });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: true,
+      path: outPath,
+    });
+    expect(harness.dialog.showSaveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: outPath }),
+    );
+
+    // Mismatched target (omitting clipPath or passing a different clip) is rejected.
+    expect(
+      await invoke(IPC_INVOKE_CHANNELS.startExport, { outPath, config: { width: 1280, height: 720 } }),
+    ).toEqual({
+      ok: false,
+      code: 'NO_RECORDING',
+      detail: 'no recording loaded',
+    });
+    const otherClip = path.join(dir, 'other.mp4');
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.startExport,
+        { outPath, config: { width: 1280, height: 720 } },
+        otherClip,
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'OUTPUT_NOT_APPROVED',
+      detail: 'output path was not approved by save dialog',
+    });
+    expect(exportRunner.start).not.toHaveBeenCalled();
+
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.startExport,
+        { outPath, config: { width: 1280, height: 720 } },
+        archiveClip,
+      ),
+    ).toEqual({ ok: true });
+    expect(exportRunner.start).toHaveBeenCalledWith(archiveClip, {
+      outPath,
+      config: expect.objectContaining({ width: 1280, height: 720 }),
+    });
+
+    availability = 'offline';
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: false,
+      code: 'ARCHIVE_CLIP_OFFLINE',
+      detail: `recording is offline or missing: ${archiveClip}`,
+      params: { name: 'harbor-pass.mp4', path: archiveClip },
+    });
+
+    availability = 'online';
+    fileExists = false;
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, archiveClip)).toEqual({
+      ok: false,
+      code: 'ARCHIVE_CLIP_OFFLINE',
+      detail: `recording is offline or missing: ${archiveClip}`,
+      params: { name: 'harbor-pass.mp4', path: archiveClip },
+    });
+
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, '  ')).toEqual({
+      ok: false,
+      code: 'INVALID_REQUEST',
+      detail: 'clip path must not be empty',
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickExportOutput, path.join(dir, 'notes.txt'))).toEqual({
+      ok: false,
+      code: 'NOT_READABLE_MP4',
+      detail: `not a readable .mp4 file: ${path.join(dir, 'notes.txt')}`,
+      params: { name: 'notes.txt' },
+    });
+  });
+
+  it('previews archive clip telemetry without altering the active session (#500)', async () => {
+    const dir = tmpDir();
+    const archiveClip = path.join(dir, 'harbor-pass.mp4');
+    const activeSession = { durationSec: 12 };
+    const previewSession = { durationSec: 4, scene: { alt: [10, 20], speed: [3.2, 4.1] } };
+    const { controller, session } = makeController();
+    (session.getSession as ReturnType<typeof vi.fn>).mockReturnValue(activeSession);
+    (session.previewFile as ReturnType<typeof vi.fn>).mockResolvedValue(previewSession);
+    let availability: 'online' | 'offline' | null = 'online';
+    controller.attachArchiveService({
+      listRoots: () => [dir],
+      addRoot: () => [dir],
+      removeRoot: () => [],
+      scan: async () => ({ scanned: 0 }),
+      cancelScan: () => {},
+      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      findAtPoint: () => [],
+      exportArchive: vi.fn(),
+      pruneOffline: () => 0,
+      clipAvailability: () => availability,
+      fileExists: () => true,
+    });
+    setup(controller);
+
+    const preview = await invoke(IPC_INVOKE_CHANNELS.previewArchiveClip, {
+      path: archiveClip,
+      settings: { ...settingsPatchOf(DEFAULT_CONFIG), style: 'topo' },
+    });
+    expect(preview).toEqual(previewSession);
+    expect(session.previewFile).toHaveBeenCalledWith(archiveClip, {
+      settings: expect.objectContaining({ style: 'topo' }),
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.getSession)).toBe(activeSession);
+
+    availability = 'offline';
+    await expect(
+      invoke(IPC_INVOKE_CHANNELS.previewArchiveClip, {
+        path: archiveClip,
+        settings: settingsPatchOf(DEFAULT_CONFIG),
+      }),
+    ).rejects.toThrow(`recording is offline or missing: ${archiveClip}`);
   });
 });

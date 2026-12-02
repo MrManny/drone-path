@@ -9,7 +9,7 @@ import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
 import { TILE_BASE } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
-import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
+import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
 import {
   ARCHIVE_CLUSTER_MAX_ZOOM,
   clusterArchiveClips,
@@ -52,6 +52,8 @@ export interface ArchiveMapProps {
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
   onOpenClip?: (clipPath: string, seekSec?: number) => void;
+  onExportClipVideo?: (clip: ArchiveFlightClipDto) => void;
+  onExportFlightTrack?: (flightId: string) => void;
   onViewportChange?: (bbox: Bbox | null) => void;
   onDetailViewportChange?: (bbox: Bbox | null) => void;
   initialMapView?: ArchiveMapView | null;
@@ -199,6 +201,8 @@ export function ArchiveMap({
   selectedClipPath,
   onSelectClip,
   onOpenClip,
+  onExportClipVideo,
+  onExportFlightTrack,
   onViewportChange,
   onDetailViewportChange,
   initialMapView = null,
@@ -804,16 +808,50 @@ export function ArchiveMap({
                 </span>
               ) : null}
             </div>
-            {onOpenClip &&
-            selectedClipPath === activeClipItem.clip.path &&
-            activeClipItem.clip.availability !== 'offline' ? (
-              <button
-                type="button"
-                className="archive-map-open-btn"
-                onClick={() => onOpenClip(activeClipItem.clip.path)}
-              >
-                {t('archiveMap.openSelected')}
-              </button>
+            {selectedClipPath === activeClipItem.clip.path &&
+            (onExportFlightTrack ||
+              (onExportClipVideo && activeClipItem.clip.availability !== 'offline') ||
+              (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
+              <div className="archive-map-readout-actions">
+                {onExportFlightTrack ? (
+                  <button
+                    type="button"
+                    className="archive-map-btn"
+                    onClick={() => onExportFlightTrack(activeClipItem.flightId)}
+                  >
+                    {t('archiveMap.exportTrack')}
+                  </button>
+                ) : null}
+                {onExportClipVideo && activeClipItem.clip.availability !== 'offline' ? (
+                  <button
+                    type="button"
+                    className="archive-map-btn"
+                    disabled={
+                      activeClipItem.clip.status === 'error' ||
+                      (activeClipItem.clip.telemetry?.fixCount ?? 0) === 0
+                    }
+                    title={
+                      activeClipItem.clip.status === 'error'
+                        ? t('archiveWorkspace.exportVideoErrorHint')
+                        : (activeClipItem.clip.telemetry?.fixCount ?? 0) === 0
+                          ? t('archiveWorkspace.exportVideoNoGpsHint')
+                          : undefined
+                    }
+                    onClick={() => onExportClipVideo(activeClipItem.clip)}
+                  >
+                    {t('archiveMap.exportVideo')}
+                  </button>
+                ) : null}
+                {onOpenClip && activeClipItem.clip.availability !== 'offline' ? (
+                  <button
+                    type="button"
+                    className="archive-map-open-btn"
+                    onClick={() => onOpenClip(activeClipItem.clip.path)}
+                  >
+                    {t('archiveMap.openSelected')}
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : !pointQueryCoord && flights.length > 0 && spatialItems.length === 0 ? (

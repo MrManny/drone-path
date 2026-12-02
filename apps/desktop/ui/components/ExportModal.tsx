@@ -1,9 +1,10 @@
 'use client';
 
 import type { EncodeSettings, RenderConfig } from 'drone-path-engine/config';
-import type { UiSession } from '../../shared/ipc.js';
+import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { ExportAck } from '../lib/backend.js';
 import { canceledSentence } from '../lib/errortext.js';
+import { EXAMPLE_FRAMES } from '../lib/exampleflight.js';
 import type { ExportFlowDeps } from '../lib/exportflow.js';
 import type { ExportEvent, ExportState } from '../lib/exportstate.js';
 import {
@@ -12,7 +13,9 @@ import {
   exportStatusText,
   previewFrame,
 } from '../lib/exportstate.js';
+import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
 import { useTranslation } from '../lib/i18n.js';
+import { archivePreviewFrames } from '../lib/restylemeta.js';
 import { DialogShell } from './DialogShell.js';
 import { ExportDone } from './ExportDone.js';
 import { ExportForm } from './ExportForm.js';
@@ -20,7 +23,8 @@ import { ExportPreview } from './ExportPreview.js';
 import { ExportRunning } from './ExportRunning.js';
 
 export interface ExportModalProps {
-  session: UiSession;
+  session?: UiSession | null;
+  clip?: ArchiveClipDto | null;
   settings: RenderConfig;
   state: ExportState;
   dismissible: boolean;
@@ -34,6 +38,7 @@ export interface ExportModalProps {
 
 export function ExportModal({
   session,
+  clip,
   settings,
   state,
   dismissible,
@@ -45,7 +50,10 @@ export function ExportModal({
   onClose,
 }: ExportModalProps) {
   const t = useTranslation();
-  const { video } = session;
+  const previewSession = useArchiveClipPreview(clip, settings);
+  const frames =
+    previewSession?.video.frames ??
+    (clip ? archivePreviewFrames(clip) : (session?.video.frames ?? EXAMPLE_FRAMES));
   const { phase, form, result, error, notice, canceling } = state;
 
   const previewConfig = state.request?.config ?? settings;
@@ -67,9 +75,11 @@ export function ExportModal({
       <div className="export-body">
         <ExportPreview
           session={session}
+          previewSession={clip ? previewSession : undefined}
+          clip={clip}
           config={previewConfig}
           size={{ width: form.width, height: form.height }}
-          frame={previewFrame(video.frames)}
+          frame={previewFrame(frames)}
           note={phase === 'form'}
         />
         <div className="export-phase">

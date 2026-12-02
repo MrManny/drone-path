@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
-import type { IpcAck, PickOutputResult, PickResult } from '../../shared/ipc.js';
+import type { ArchiveQueryResult, IpcAck, PickOutputResult, PickResult } from '../../shared/ipc.js';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { PrepareProgress } from 'drone-path-engine/pipeline';
@@ -974,5 +974,66 @@ describe('recording switch modal safety (#392, #393)', () => {
     // Resolving the second attempt opens the player normally.
     await harness.settle({ ok: true });
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+  });
+
+  it('ignores archive clip video export launches while a recording pick/prepare is in flight', async () => {
+    const clipPath = 'E:\\Drone\\Flights\\DJI_0001.MP4';
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 1,
+      offlineCount: 0,
+      flights: [
+        {
+          flightId: 'flight-1',
+          clips: [
+            {
+              path: clipPath,
+              size: 1024,
+              mtimeMs: 1000,
+              status: 'ok',
+              availability: 'online',
+              video: {
+                fps: { num: 30, den: 1, value: 30, str: '30' },
+                frames: 90,
+                width: 1920,
+                height: 1080,
+                durationSec: 3,
+              },
+              cameraCreationTime: '2026-01-01T10:00:00Z',
+              telemetry: {
+                source: 'srt',
+                method: 'srt-cues',
+                fixCount: 3,
+                noLock: 0,
+                trackDistanceM: 120,
+              },
+              bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+              track: [[{ lat: 46.6, lon: 14.2, tSec: 0 }]],
+              error: null,
+              splitFromKey: null,
+            },
+          ],
+        },
+      ],
+    };
+    const harness = installBridge();
+    Object.assign(harness.bridge, {
+      listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
+      queryArchive: vi.fn(async () => queryResult),
+      scanArchive: vi.fn(async () => ({ ok: true, scanned: 1 })),
+    });
+
+    openWorkspace();
+    const exportBtn = await screen.findByRole('button', { name: 'Export video for DJI_0001.MP4' });
+
+    // Start preparing a recording via File -> Open…, then attempt archive clip export.
+    clickMenuItem('Open…');
+    harness.prepare();
+    fireEvent.click(exportBtn);
+    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+
+    // Once the pick settles (canceled), clip video export works normally again.
+    await harness.settle({ ok: false, canceled: true });
+    fireEvent.click(exportBtn);
+    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
   });
 });

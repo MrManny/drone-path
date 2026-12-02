@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('dronepath', {
   queryArchive: (...args) => ipcRenderer.invoke('dronepath:archive:query', ...args),
   findArchiveAtPoint: (...args) => ipcRenderer.invoke('dronepath:archive:find-at-point', ...args),
   openArchiveClip: (...args) => ipcRenderer.invoke('dronepath:archive:open-clip', ...args),
+  previewArchiveClip: (...args) => ipcRenderer.invoke('dronepath:archive:preview-clip', ...args),
   revealArchiveClip: (...args) => ipcRenderer.invoke('dronepath:archive:reveal-clip', ...args),
   pickArchiveExportOutput: (...args) => ipcRenderer.invoke('dronepath:archive:pick-export-output', ...args),
   exportArchive: (...args) => ipcRenderer.invoke('dronepath:archive:export', ...args),

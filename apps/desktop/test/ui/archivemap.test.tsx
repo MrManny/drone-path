@@ -998,4 +998,26 @@ describe('ArchiveMap', () => {
       vi.useRealTimers();
     }
   });
+
+  it('exposes video and track export triggers on the selected clip readout (#496)', async () => {
+    const onExportClipVideo = vi.fn();
+    const onExportFlightTrack = vi.fn();
+    render(
+      <ArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={FLIGHTS[0].clips[0].path}
+        onSelectClip={vi.fn()}
+        onOpenClip={vi.fn()}
+        onExportClipVideo={onExportClipVideo}
+        onExportFlightTrack={onExportFlightTrack}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Export video…' }));
+    expect(onExportClipVideo).toHaveBeenCalledWith(FLIGHTS[0].clips[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Export track…' }));
+    expect(onExportFlightTrack).toHaveBeenCalledWith('f1');
+  });
 });

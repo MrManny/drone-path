@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } 
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
 import type { RenderConfig } from 'drone-path-engine/config';
+import type { ArchiveClipDto } from '../../shared/ipc.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import type { DialogEvent, DialogId } from '../lib/dialogstate.js';
 import { isPlayerDialog } from '../lib/dialogstate.js';
@@ -22,7 +23,7 @@ export interface AppModals {
   exportFlow: ExportController;
   trackSave: TrackSaveController;
   update: UpdateState;
-  openExport: (settings: RenderConfig) => void;
+  openExport: (settings: RenderConfig, clip?: ArchiveClipDto | null) => void;
   openTrackSave: () => void;
   restartUpdate: () => void;
   resetForRecording: () => void;
@@ -134,11 +135,11 @@ export function useAppModals(): AppModals {
   );
 
   const openExport = useCallback(
-    (settings: RenderConfig): void => {
+    (settings: RenderConfig, clip: ArchiveClipDto | null = null): void => {
       const active = activeRef.current;
       if (isBusyRef.current(active) || active === 'update') return;
       if (active === 'track-save') trackSaveReset();
-      exportOpen(settings);
+      exportOpen(settings, clip);
       rawDispatchDialog({ type: 'openExport' });
     },
     [exportOpen, trackSaveReset, rawDispatchDialog],

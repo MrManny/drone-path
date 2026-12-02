@@ -2,11 +2,12 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { UiSession } from '../../shared/ipc.js';
+import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { ExportPreview } from '../../ui/components/ExportPreview.js';
+import { archiveClipScene } from '../../ui/lib/restylemeta.js';
 import type { FakeObserver } from './harness.js';
 import { installResizeObserverStub } from './harness.js';
 
@@ -189,5 +190,115 @@ describe('ExportPreview output framing', () => {
     const { container } = renderPreview();
     expect(container.querySelector('video')).toBeNull();
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('plans the preview from an archive clip track without an open player session (#496)', async () => {
+    const clip: ArchiveClipDto = {
+      path: 'E:\\Flights\\harbor-pass.mp4',
+      size: 1000,
+      mtimeMs: 1000,
+      status: 'ok',
+      availability: 'online',
+      video: {
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 90,
+        width: 1920,
+        height: 1080,
+        durationSec: 3,
+      },
+      cameraCreationTime: null,
+      telemetry: { source: 'srt', method: 'srt-cues', fixCount: 3, noLock: 0, trackDistanceM: 120 },
+      bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+      track: [[
+        { lat: 46.6, lon: 14.2, tSec: 0 },
+        { lat: 46.605, lon: 14.205, tSec: 1 },
+        { lat: 46.61, lon: 14.21, tSec: 2 },
+      ]],
+      error: null,
+    };
+    render(
+      <ExportPreview
+        session={null}
+        clip={clip}
+        config={{ ...CONFIG, style: 'topo' }}
+        size={{ width: 1280, height: 720 }}
+        frame={1}
+        note
+      />,
+    );
+    await waitFor(() => expect(boot.calls).toHaveLength(1));
+    expect(boot.calls[0].data.lat).toEqual([46.6, 46.605, 46.61]);
+    expect(boot.calls[0].data.tileUrl).toBe('app://bundle/tiles/topo/{z}/{x}/{y}.png');
+    expect(screen.getByText('harbor-pass.mp4')).toBeTruthy();
+  });
+
+  it('loads real altitude and speed telemetry for archive clip previews without replacing the player session', async () => {
+    const clip: ArchiveClipDto = {
+      path: 'E:\\Flights\\harbor-pass.mp4',
+      size: 1000,
+      mtimeMs: 1000,
+      status: 'ok',
+      availability: 'online',
+      video: {
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 90,
+        width: 1920,
+        height: 1080,
+        durationSec: 3,
+      },
+      cameraCreationTime: null,
+      telemetry: { source: 'srt', method: 'srt-cues', fixCount: 3, noLock: 0, trackDistanceM: 120 },
+      bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+      track: [[
+        { lat: 46.6, lon: 14.2, tSec: 0 },
+        { lat: 46.605, lon: 14.205, tSec: 1 },
+        { lat: 46.61, lon: 14.21, tSec: 2 },
+      ]],
+      error: null,
+    };
+    const previewArchiveClip = vi.fn(async () => ({
+      ...SESSION,
+      scene: {
+        ...DATA,
+        alt: [45, 50, 55],
+        speed: [5.2, 6.4, 7.1],
+        hud: { heading: true, alt: true, speed: true },
+      },
+    }));
+    (window as { dronepath?: unknown }).dronepath = { previewArchiveClip };
+
+    render(
+      <ExportPreview
+        session={null}
+        clip={clip}
+        config={{ ...CONFIG, hud: { heading: true, alt: true, speed: true } }}
+        size={{ width: 1280, height: 720 }}
+        frame={1}
+        note
+      />,
+    );
+
+    await waitFor(() => expect(previewArchiveClip).toHaveBeenCalledWith({
+      path: clip.path,
+      settings: expect.objectContaining({ hud: { heading: true, alt: true, speed: true } }),
+    }));
+    await waitFor(() =>
+      expect(scene().update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          alt: [45, 50, 55],
+          speed: [5.2, 6.4, 7.1],
+          hud: { heading: true, alt: true, speed: true },
+        }),
+      ),
+    );
+    expect(screen.getByText('harbor-pass.mp4')).toBeTruthy();
+
+    const withTelemetry = archiveClipScene(clip, { ...CONFIG, hud: { heading: true, alt: true, speed: true } }, { width: 1280, height: 720 }, {
+      alt: [45, 50, 55],
+      speed: [5.2, 6.4, 7.1],
+    });
+    expect(withTelemetry.alt).toEqual([45, 50, 55]);
+    expect(withTelemetry.speed).toEqual([5.2, 6.4, 7.1]);
+    expect(withTelemetry.hud).toEqual({ heading: true, alt: true, speed: true });
   });
 });

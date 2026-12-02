@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
-import type { PickResult } from '../../shared/ipc.js';
+import type { ArchiveClipDto, PickResult } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
 import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
 import { ModalHost } from '../components/ModalHost.js';
@@ -144,6 +144,14 @@ export default function Page() {
     dispatch({ type: 'reset' });
   }, [resetForRecording]);
 
+  const handleExportArchiveClip = useCallback(
+    (clip: ArchiveClipDto) => {
+      if (picking.current) return;
+      openExport(settings, clip);
+    },
+    [openExport, settings],
+  );
+
   const dismissOpen = useCallback(() => dispatch({ type: 'dismiss' }), []);
   const openHelp = useCallback(() => dispatchDialog({ type: 'openHelp' }), [dispatchDialog]);
 
@@ -168,6 +176,7 @@ export default function Page() {
         onOpenFolder={handleOpenFolder}
         onOpenClip={handleOpenArchiveClip}
         onBackToMap={handleBackToMap}
+        onExportClipVideo={handleExportArchiveClip}
         onExportVideo={() => openExport(settings)}
         onExportTelemetry={openTrackSave}
         onHelp={openHelp}
