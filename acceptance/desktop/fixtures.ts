@@ -188,9 +188,34 @@ export async function createDesktopFixtureWorkspace(
     'utf8',
   );
 
+  const allowedEnvKeys = new Set([
+    'PATH',
+    'PATHEXT',
+    'SYSTEMROOT',
+    'COMSPEC',
+    'WINDIR',
+    'TMP',
+    'TEMP',
+    'TMPDIR',
+    'DISPLAY',
+    'WAYLAND_DISPLAY',
+    'XAUTHORITY',
+    'XDG_RUNTIME_DIR',
+    'DBUS_SESSION_BUS_ADDRESS',
+    'LANG',
+    'LC_ALL',
+    'TERM',
+    'TZ',
+    'CI',
+    'NO_COLOR',
+    'FORCE_COLOR',
+    'COLORTERM',
+    'DRONEPATH_FFMPEG',
+    'DRONEPATH_FFPROBE',
+  ]);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
+    if (value !== undefined && allowedEnvKeys.has(key.toUpperCase())) {
       env[key] = value;
     }
   }
