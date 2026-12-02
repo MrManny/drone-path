@@ -296,22 +296,28 @@ afterEach(() => {
   delete (window as { dronepath?: unknown }).dronepath;
 });
 
-describe('Archive workspace and mode switch', () => {
-  it('stays in EmptyWorkspace when no watched folders exist at launch', async () => {
+describe('Unified archive-first explorer shell', () => {
+  it('launches directly into the two-pane explorer on cold start with folder onboarding and open-file option', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: [] });
     render(<Page />);
     await waitFor(() => expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Open…' })).toBeTruthy();
-    expect(screen.queryByRole('tablist', { name: 'Workspace mode' })).toBeNull();
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add folder…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open file…' })).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(bridge.scanArchive).not.toHaveBeenCalled();
   });
 
-  it('opens directly into Archive mode and starts a background scan when watched folders exist', async () => {
+  it('opens directly into the two-pane explorer and starts a background scan when watched folders exist', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
     await screen.findByRole('button', { name: 'Folders · 1' });
     expect(bridge.scanArchive).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText('2 recordings')).toBeTruthy();
     expect(screen.getByText(/1 offline/)).toBeTruthy();
     await expandFirstFlight();
@@ -325,17 +331,17 @@ describe('Archive workspace and mode switch', () => {
     expect(within(offlineButton).getByText('0:05')).toBeTruthy();
     fireEvent.click(offlineButton);
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
-
-    const modeTabs = screen.getByRole('tablist', { name: 'Workspace mode' });
-    expect(within(modeTabs).getByRole('tab', { name: 'Archive' }).getAttribute('aria-selected')).toBe('true');
-    expect(within(modeTabs).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('false');
   });
 
-  it('opens an archive clip directly into Review and preserves Archive state across mode switches', async () => {
+  it('swaps the main pane to PlayerStage without unmounting the sidepane and returns via Back to map', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
+    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
     await expandFirstFlight();
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
+
     const clipButton = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     fireEvent.click(clipButton);
 
@@ -345,17 +351,21 @@ describe('Archive workspace and mode switch', () => {
       settings: expect.objectContaining({ zoom: 0 }),
     });
 
-    const modeTabs = screen.getByRole('tablist', { name: 'Workspace mode' });
-    expect(within(modeTabs).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
+    // Sidepane remains mounted with its search and expansion state intact alongside the player.
+    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(searchInput.value).toBe('DJI_0001');
+    expect(document.querySelector('.transport')).not.toBeNull();
+    expect(document.querySelector('.timeline')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to map' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
 
-    // Switch back to Archive and verify state is preserved in memory without re-querying.
-    fireEvent.click(within(modeTabs).getByRole('tab', { name: 'Archive' }));
-    expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' })).toBeTruthy();
+    // Returning to map restores ArchiveMap without re-querying roots.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(searchInput.value).toBe('DJI_0001');
+    expect(screen.queryByRole('button', { name: 'Back to map' })).toBeNull();
     expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1);
-
-    // Switch back to Review and verify loaded recording is still present.
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', { name: 'Review' }));
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
   });
 
   it('supports File -> Open folder…, rescanning, canceling, and removing watched folders', async () => {
@@ -566,12 +576,8 @@ describe('Archive workspace and mode switch', () => {
       seekSec: 2,
     });
 
-    // Switch back to Archive and verify point-query state is preserved in memory.
-    fireEvent.click(
-      within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-        name: 'Archive',
-      }),
-    );
+    // Return to map and verify point-query state is preserved in memory.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
     expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -910,11 +916,7 @@ describe('Archive workspace and mode switch', () => {
     workspaceLeafletMock.fakeMap.fitBounds.mockClear();
     workspaceLeafletMock.fakeMap.setView.mockClear();
 
-    fireEvent.click(
-      within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-        name: 'Archive',
-      }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
 
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
     expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.609, 14.209], 16);
@@ -993,51 +995,72 @@ describe('Archive workspace and mode switch', () => {
     ).toBeNull();
   });
 
-  it('switches between Archive and Review via header tab keyboard navigation while preserving tab focus', async () => {
+  it('collapses and expands the persistent sidepane in both map and player views and allows Back to map while collapsed', async () => {
+    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+    render(<Page />);
+
+    await expandFirstFlight();
+    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
+
+    const collapseBtn = screen.getByRole('button', { name: 'Collapse flights pane' });
+    expect(collapseBtn.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(collapseBtn);
+
+    expect(sidebar.hidden).toBe(true);
+    expect(sidebar.className).toContain('is-collapsed');
+    expect(screen.getByRole('button', { name: 'Expand flights pane' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    expect(sidebar.hidden).toBe(false);
+    expect(searchInput.value).toBe('DJI_0001');
+
+    // Open a clip into player view, then collapse the sidepane and verify Back to map still works.
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
+    expect(sidebar.hidden).toBe(true);
+    expect(document.querySelector('.pane-video video')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(sidebar.hidden).toBe(true);
+
+    // Triggering a failed single-file open while collapsed still surfaces the error notice over the map.
+    bridge.pickRecording.mockResolvedValueOnce({
+      ok: false,
+      code: 'NOT_READABLE_MP4',
+      params: { name: 'bad.mp4' },
+      detail: 'bad file',
+    });
+    fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
+    const alert = await screen.findByRole('alert');
+    expect(alert.closest('.explorer-notices')).not.toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    expect(sidebar.hidden).toBe(false);
+    expect(searchInput.value).toBe('DJI_0001');
+  });
+
+  it('keeps player shortcuts working in player view including Picture in picture via P', async () => {
     installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
     await expandFirstFlight();
-    const clipButton = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
-    fireEvent.click(clipButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
 
-    fireEvent.click(
-      within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-        name: 'Archive',
-      }),
-    );
-    const archiveTab = within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-      name: 'Archive',
-    });
-    act(() => {
-      archiveTab.focus();
-    });
-    expect(document.activeElement).toBe(archiveTab);
-
-    fireEvent.keyDown(archiveTab, { key: 'ArrowRight' });
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
-    const reviewTab = within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-      name: 'Review',
-    });
-    expect(reviewTab.getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(reviewTab);
-
-    fireEvent.keyDown(reviewTab, { key: 'ArrowLeft' });
-    const remountedArchiveTab = await screen.findByRole('tab', { name: 'Archive' });
-    expect(remountedArchiveTab.getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(remountedArchiveTab);
-
-    fireEvent.keyDown(remountedArchiveTab, { key: 'End' });
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
-    const endReviewTab = within(screen.getByRole('tablist', { name: 'Workspace mode' })).getByRole('tab', {
-      name: 'Review',
-    });
-    expect(document.activeElement).toBe(endReviewTab);
-
-    fireEvent.keyDown(endReviewTab, { key: 'Home' });
-    const homeArchiveTab = await screen.findByRole('tab', { name: 'Archive' });
-    expect(document.activeElement).toBe(homeArchiveTab);
+    const stage = document.querySelector('.stage') as HTMLElement;
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
+    fireEvent.keyDown(window, { key: 'p' });
+    expect(stage.classList.contains('stage-overlay')).toBe(true);
+    fireEvent.keyDown(window, { key: 'p' });
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
   });
 
   it('lists multiple watched folders in the Folders dialog', async () => {

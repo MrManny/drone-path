@@ -1,21 +1,14 @@
 'use client';
 
-import type { CSSProperties } from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback } from 'react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
-import { usePlayback } from '../hooks/usePlayback.js';
-import { useTranslation } from '../lib/i18n.js';
-import type { StageLayout } from '../lib/layout.js';
-import { stepPinnedZoom } from '../lib/mapzoom.js';
+import { usePlayerView } from '../hooks/usePlayerView.js';
 import type { PickState } from '../lib/pickstate.js';
-import type { ReplayCameraControls } from '../lib/replaycamera.js';
-import { restyleSession } from '../lib/restylemeta.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerStage } from './PlayerStage.js';
-import type { WorkspaceMode } from './WorkspaceHeader.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
 export interface PlayerChromeProps {
@@ -30,9 +23,6 @@ export interface PlayerChromeProps {
   openState?: PickState;
   onDismissOpenState?: () => void;
   initialSeekSec?: number;
-  mode?: WorkspaceMode;
-  showModeSwitch?: boolean;
-  onModeChange?: (mode: WorkspaceMode) => void;
   onExportVideo?: () => void;
   onExportTelemetry?: () => void;
 }
@@ -51,79 +41,22 @@ export function PlayerChrome({
   openState = IDLE_OPEN,
   onDismissOpenState,
   initialSeekSec,
-  mode,
-  showModeSwitch,
-  onModeChange,
   onExportVideo,
   onExportTelemetry,
 }: PlayerChromeProps) {
-  const t = useTranslation();
-  const { video, durationSec } = session;
-  const { style, zoom } = settings;
-  const sceneData = useMemo(
-    () => ({ ...restyleSession(session, settings), hudPills: false }),
-    [session, settings],
-  );
-  const {
-    ready,
-    playing,
-    setPlaying,
-    telemetry,
-    scrubTo,
-    stepBy,
-    togglePlay,
-    handleScene,
-    handleReplayFrame,
-    videoRef,
-    scrubRef,
-    timeRef,
-    playheadRef,
-  } = usePlayback(video, durationSec, initialSeekSec, sceneData);
   const { dispatchDialog } = dialogs;
-  const [layout, setLayout] = useState<StageLayout>('split');
-  const [railWidth, setRailWidth] = useState<number | null>(null);
-  const swap = useCallback(() => setLayout((prev) => (prev === 'split' ? 'overlay' : 'split')), []);
   const openMapAppearance = useCallback(() => {
     dispatchDialog({ type: 'openMapAppearance' });
   }, [dispatchDialog]);
 
-  // One step pins the level the map shows as the fixed "Zoom" setting (#270).
-  // A refusal reason is keyed to the level it was announced at, so it can
-  // never speak for a level that arrived through another entry point (#271).
-  const [zoomNotice, setZoomNotice] = useState<{ level: number; direction: 1 | -1 } | null>(null);
-  const stepZoom = useCallback(
-    (delta: 1 | -1) => {
-      const pinned = stepPinnedZoom(sceneData.zoom, delta, style);
-      if (pinned === null) {
-        // A refused step says why instead of doing nothing silently (#271).
-        // An identical repeat cannot re-announce; the button title keeps the
-        // reason available either way.
-        setZoomNotice({
-          level: sceneData.zoom,
-          direction: delta,
-        });
-        return;
-      }
-      setZoomNotice(null);
-      onSettingsChange({ ...settings, zoom: pinned });
-    },
-    [settings, style, sceneData.zoom, onSettingsChange],
-  );
-  const zoomNoticeText =
-    zoomNotice !== null && zoomNotice.level === sceneData.zoom
-      ? zoomNotice.direction > 0 ? t('zoomStepper.alreadyAtMaximum') : t('zoomStepper.alreadyAtMinimum')
-      : '';
-  const replayCameraRef = useRef<ReplayCameraControls | null>(null);
-  const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {
-    replayCameraRef.current = camera;
-  }, []);
-  function stepReviewZoom(delta: 1 | -1) {
-    const camera = replayCameraRef.current;
-    if (camera) camera.adjust('zoom', delta);
-    else stepZoom(delta);
-  }
+  const view = usePlayerView({
+    session,
+    settings,
+    onSettingsChange,
+    initialSeekSec,
+    onOpenMapAppearance: openMapAppearance,
+  });
 
-  const maxFrame = Math.max(0, video.frames - 1);
   const opening = openState.kind === 'preparing';
   const openNotice =
     openState.kind === 'preparing' || openState.kind === 'error' ? (
@@ -134,59 +67,23 @@ export function PlayerChrome({
     <WorkspaceShell
       hasRecording
       opening={opening}
-      durationSec={durationSec}
+      durationSec={session.durationSec}
       dialogs={dialogs}
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
       onHelp={onHelp}
       onExit={onExit}
-      mode={mode}
-      showModeSwitch={showModeSwitch}
-      onModeChange={onModeChange}
       extraActions={{
         exportVideo: onExportVideo ?? (() => dispatchDialog({ type: 'openExport' })),
         exportTelemetry: () => onExportTelemetry?.(),
-        swap,
+        swap: view.controls.swap,
       }}
-      hotkeyHandlers={{
-        togglePlay,
-        stepBy,
-        scrubTo,
-        swap,
-        zoomStep: stepReviewZoom,
-      }}
-      hotkeyTiming={{ fps: video.fps, frames: video.frames }}
-      mainStyle={railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined}
-      stage={
-        <PlayerStage
-          video={video}
-          sceneData={sceneData}
-          layout={layout}
-          videoRef={videoRef}
-          onScene={handleScene}
-          onReplayFrame={handleReplayFrame}
-          onReplayCamera={handleReplayCamera}
-          replayAltitude={session.replayAltitude}
-          onPlayState={setPlaying}
-          notice={openNotice}
-          telemetry={telemetry}
-          onOpenMapAppearance={openMapAppearance}
-          zoomControls={{ zoom, style, onStep: stepZoom, notice: zoomNoticeText }}
-          railWidth={railWidth}
-          onRailWidthChange={setRailWidth}
-        />
-      }
-      transport={{ ready, playing, fps: video.fps, durationSec, timeRef }}
-      timeline={{
-        fps: video.fps,
-        frames: video.frames,
-        durationSec,
-        maxFrame,
-        scrubTo,
-        scrubRef,
-        playheadRef,
-        src: video.src,
-      }}
+      hotkeyHandlers={view.hotkeyHandlers}
+      hotkeyTiming={view.hotkeyTiming}
+      mainStyle={view.mainStyle}
+      stage={<PlayerStage {...view.stageProps} notice={openNotice} />}
+      transport={view.transport}
+      timeline={view.timeline}
     />
   );
 }

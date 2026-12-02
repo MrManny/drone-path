@@ -1,0 +1,189 @@
+'use client';
+
+import type { CSSProperties, RefObject } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+
+import type { RenderConfig } from 'drone-path-engine/config';
+import type { UiSession } from '../../shared/ipc.js';
+import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
+import type { StageLayout } from '../lib/layout.js';
+import { stepPinnedZoom } from '../lib/mapzoom.js';
+import type { ReplayCameraControls } from '../lib/replaycamera.js';
+import { restyleSession } from '../lib/restylemeta.js';
+import type { TimelinePanelProps } from '../components/TimelinePanel.js';
+import type { TransportBarProps } from '../components/TransportBar.js';
+import { usePlayback } from './usePlayback.js';
+import { useTranslation } from '../lib/i18n.js';
+
+export interface PlayerViewControls {
+  togglePlay: () => void;
+  stepBy: (deltaFrames: number) => void;
+  scrubTo: (i: number) => void;
+  swap: () => void;
+  zoomStep: (delta: 1 | -1) => void;
+}
+
+export interface UsePlayerViewOptions {
+  session: UiSession;
+  settings: RenderConfig;
+  onSettingsChange: (config: RenderConfig) => void;
+  initialSeekSec?: number;
+  onOpenMapAppearance: () => void;
+}
+
+export interface PlayerViewModel {
+  layout: StageLayout;
+  railWidth: number | null;
+  setRailWidth: (width: number | null) => void;
+  mainStyle: CSSProperties | undefined;
+  stageProps: {
+    video: UiSession['video'];
+    sceneData: ReturnType<typeof restyleSession> & { hudPills: false };
+    layout: StageLayout;
+    videoRef: RefObject<HTMLVideoElement | null>;
+    onScene: ReturnType<typeof usePlayback>['handleScene'];
+    onReplayFrame: ReturnType<typeof usePlayback>['handleReplayFrame'];
+    onReplayCamera: (camera: ReplayCameraControls | null) => void;
+    replayAltitude: UiSession['replayAltitude'];
+    onPlayState: (playing: boolean) => void;
+    telemetry: ReturnType<typeof usePlayback>['telemetry'];
+    onOpenMapAppearance: () => void;
+    zoomControls: {
+      zoom: number;
+      style: RenderConfig['style'];
+      onStep: (delta: 1 | -1) => void;
+      notice: string;
+    };
+    railWidth: number | null;
+    onRailWidthChange: (width: number | null) => void;
+  };
+  transport: Omit<TransportBarProps, 'dispatch'>;
+  timeline: Omit<TimelinePanelProps, 'dispatch'>;
+  controls: PlayerViewControls;
+  hotkeyHandlers: Omit<PlaybackActionHandlers, never>;
+  hotkeyTiming: { fps: number; frames: number };
+}
+
+export function usePlayerView({
+  session,
+  settings,
+  onSettingsChange,
+  initialSeekSec,
+  onOpenMapAppearance,
+}: UsePlayerViewOptions): PlayerViewModel {
+  const t = useTranslation();
+  const { video, durationSec } = session;
+  const { style, zoom } = settings;
+  const sceneData = useMemo(
+    () => ({ ...restyleSession(session, settings), hudPills: false as const }),
+    [session, settings],
+  );
+  const {
+    ready,
+    playing,
+    setPlaying,
+    telemetry,
+    scrubTo,
+    stepBy,
+    togglePlay,
+    handleScene,
+    handleReplayFrame,
+    videoRef,
+    scrubRef,
+    timeRef,
+    playheadRef,
+  } = usePlayback(video, durationSec, initialSeekSec, sceneData);
+
+  const [layout, setLayout] = useState<StageLayout>('split');
+  const [railWidth, setRailWidth] = useState<number | null>(null);
+  const swap = useCallback(
+    () => setLayout((prev) => (prev === 'split' ? 'overlay' : 'split')),
+    [],
+  );
+
+  // One step pins the level the map shows as the fixed "Zoom" setting (#270).
+  // A refusal reason is keyed to the level it was announced at, so it can
+  // never speak for a level that arrived through another entry point (#271).
+  const [zoomNotice, setZoomNotice] = useState<{ level: number; direction: 1 | -1 } | null>(null);
+  const stepZoom = useCallback(
+    (delta: 1 | -1) => {
+      const pinned = stepPinnedZoom(sceneData.zoom, delta, style);
+      if (pinned === null) {
+        setZoomNotice({
+          level: sceneData.zoom,
+          direction: delta,
+        });
+        return;
+      }
+      setZoomNotice(null);
+      onSettingsChange({ ...settings, zoom: pinned });
+    },
+    [settings, style, sceneData.zoom, onSettingsChange],
+  );
+  const zoomNoticeText =
+    zoomNotice !== null && zoomNotice.level === sceneData.zoom
+      ? zoomNotice.direction > 0
+        ? t('zoomStepper.alreadyAtMaximum')
+        : t('zoomStepper.alreadyAtMinimum')
+      : '';
+
+  const replayCameraRef = useRef<ReplayCameraControls | null>(null);
+  const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {
+    replayCameraRef.current = camera;
+  }, []);
+
+  const stepReviewZoom = useCallback(
+    (delta: 1 | -1) => {
+      const camera = replayCameraRef.current;
+      if (camera) camera.adjust('zoom', delta);
+      else stepZoom(delta);
+    },
+    [stepZoom],
+  );
+
+  const maxFrame = Math.max(0, video.frames - 1);
+  const controls: PlayerViewControls = {
+    togglePlay,
+    stepBy,
+    scrubTo,
+    swap,
+    zoomStep: stepReviewZoom,
+  };
+
+  return {
+    layout,
+    railWidth,
+    setRailWidth,
+    mainStyle: railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined,
+    stageProps: {
+      video,
+      sceneData,
+      layout,
+      videoRef,
+      onScene: handleScene,
+      onReplayFrame: handleReplayFrame,
+      onReplayCamera: handleReplayCamera,
+      replayAltitude: session.replayAltitude,
+      onPlayState: setPlaying,
+      telemetry,
+      onOpenMapAppearance,
+      zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
+      railWidth,
+      onRailWidthChange: setRailWidth,
+    },
+    transport: { ready, playing, fps: video.fps, durationSec, timeRef },
+    timeline: {
+      fps: video.fps,
+      frames: video.frames,
+      durationSec,
+      maxFrame,
+      scrubTo,
+      scrubRef,
+      playheadRef,
+      src: video.src,
+    },
+    controls,
+    hotkeyHandlers: controls,
+    hotkeyTiming: { fps: video.fps, frames: video.frames },
+  };
+}
