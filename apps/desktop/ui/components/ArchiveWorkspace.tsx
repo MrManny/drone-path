@@ -427,7 +427,7 @@ export function ArchiveWorkspace({
               <section className="archive-map-pane">
                 <ArchiveMap
                   flights={flights}
-                  hoveredFlightId={hoveredFlightId}
+                  hoveredFlightId={sidebarCollapsed ? null : hoveredFlightId}
                   style={settings.style}
                   selectedClipPath={selectedClipPath}
                   onSelectClip={handleSelectClipFromMap}

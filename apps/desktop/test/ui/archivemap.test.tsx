@@ -313,9 +313,11 @@ const FLIGHTS: ArchiveFlightDto[] = [
   },
 ];
 
+let resizeObservers: ReturnType<typeof installResizeObserverStub> = [];
+
 beforeEach(() => {
   leafletMock.reset();
-  installResizeObserverStub();
+  resizeObservers = installResizeObserverStub();
 });
 
 afterEach(() => {
@@ -932,6 +934,65 @@ describe('ArchiveMap', () => {
       act(() => {
         vi.advanceTimersByTime(200);
       });
+      expect(onDetailViewportChange).toHaveBeenLastCalledWith(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('captures the auto-fitted view on initial load and preserves the map center on resize', async () => {
+    const onMapViewChange = vi.fn();
+    render(
+      <ArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={null}
+        onSelectClip={vi.fn()}
+        onViewportChange={vi.fn()}
+        onMapViewChange={onMapViewChange}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
+    const initialView = onMapViewChange.mock.calls.at(-1)?.[0] as {
+      center: { lat: number; lon: number };
+      zoom: number;
+    };
+    expect(initialView.center.lat).toBeCloseTo(46.605, 6);
+    expect(initialView.center.lon).toBeCloseTo(14.205, 6);
+    expect(initialView.zoom).toBe(13);
+
+    act(() => {
+      resizeObservers[0]?.cb([], {} as ResizeObserver);
+    });
+    expect(leafletMock.fakeMap.invalidateSize).toHaveBeenCalledWith({ animate: false, pan: true });
+    expect(leafletMock.fakeMap.getCenter().lat).toBeCloseTo(initialView.center.lat, 6);
+    expect(leafletMock.fakeMap.getCenter().lng).toBeCloseTo(initialView.center.lon, 6);
+  });
+
+  it('flushes pending detail viewport exit when unmounted before the debounce expires', async () => {
+    const onDetailViewportChange = vi.fn();
+    leafletMock.setZoom(14);
+    const { unmount } = render(
+      <ArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={null}
+        onSelectClip={vi.fn()}
+        onViewportChange={vi.fn()}
+        onDetailViewportChange={onDetailViewportChange}
+      />,
+    );
+
+    await waitFor(() => expect(onDetailViewportChange).toHaveBeenCalledTimes(1));
+
+    vi.useFakeTimers();
+    try {
+      leafletMock.setZoom(12);
+      act(() => {
+        leafletMock.triggerMap('zoomend');
+      });
+      unmount();
       expect(onDetailViewportChange).toHaveBeenLastCalledWith(null);
     } finally {
       vi.useRealTimers();
