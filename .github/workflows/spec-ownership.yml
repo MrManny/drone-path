@@ -36,6 +36,13 @@ jobs:
       - name: Ensure PR head commit is present without shallowing history
         run: |
           git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr/${{ github.event.pull_request.number }}"
+          if [ ! -f scripts/check-spec-ownership.mjs ]; then
+            git checkout "${{ github.event.pull_request.head.sha }}" -- \
+              scripts/check-spec-ownership.mjs \
+              scripts/lib/exec.mjs \
+              packages/core/src/errors.ts \
+              packages/tooling/src/spec-ownership-gate.ts
+          fi
 
       - name: Check specification ownership review gate
         run: node scripts/check-spec-ownership.mjs
