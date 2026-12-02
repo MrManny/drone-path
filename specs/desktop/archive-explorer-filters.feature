@@ -1,0 +1,39 @@
+Feature: Find flights using the flight sidepane and Archive map
+
+  Background:
+    Given these indexed recordings belong to separate flights:
+      | recording        | route            | recorded on | watched folder |
+      | harbor-early.mp4 | Harbor Promenade | 2026-01-01  | Coast          |
+      | harbor-late.mp4  | South Jetty      | 2026-01-05  | Coast          |
+      | ridge-late.mp4   | Alpine Ridge     | 2026-01-10  | Mountains      |
+    And I launch Drone Path Desktop
+
+  Scenario: Combine a date range with filename search, then clear both
+    When I set the date range from "2026-01-05" to "2026-01-10"
+    Then only the flights for "harbor-late.mp4" and "ridge-late.mp4" are listed and mapped
+    When I search filenames for "harbor"
+    Then only the flight for "harbor-late.mp4" is listed and mapped
+    When I change the filename search to "missing"
+    Then the sidepane reports that no filenames match
+    And the Archive map has no flight paths
+    When I choose "Clear all"
+    Then the filename search and both date fields are empty
+    And all three flights are listed and mapped again
+
+  Scenario: Filter by watched-folder name
+    When I enter "Mountains" in "Location or folder"
+    Then only the flight for "ridge-late.mp4" is listed and mapped
+
+  Scenario: Find tracks near the coordinates of Lakeside Pier
+    When I enter "46.6195, 14.2635" in "Location or folder"
+    Then only the flights for "harbor-early.mp4" and "harbor-late.mp4" are listed and mapped
+
+  Scenario: Filter by the current map view
+    Given the Archive map shows Harbor Promenade and South Jetty with Alpine Ridge outside the viewport
+    When I enable "Only in current map view"
+    Then only the flights for "harbor-early.mp4" and "harbor-late.mp4" are listed and mapped
+    When I pan the map so that only Alpine Ridge is in view
+    Then only the flight for "ridge-late.mp4" is listed and mapped
+    When I choose "Clear all"
+    Then "Only in current map view" is off
+    And all three flights are listed and available on the Archive map
