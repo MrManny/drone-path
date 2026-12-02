@@ -67,6 +67,26 @@ export function usePlayerHotkeys(
     }
   };
 
+  const hasHandlerFor = (action: HotkeyAction): boolean => {
+    switch (action.type) {
+      case 'togglePlay':
+        return Boolean(handlers.togglePlay);
+      case 'step':
+      case 'jump':
+        return Boolean(handlers.stepBy);
+      case 'seekStart':
+      case 'seekEnd':
+        return Boolean(handlers.scrubTo);
+      case 'swapView':
+        return Boolean(handlers.swap);
+      case 'zoomStep':
+        return Boolean(handlers.zoomStep);
+      case 'openRecording':
+      case 'closeOverlay':
+        return true;
+    }
+  };
+
   const hotkeyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const sessionRef = useRef<HotkeySession>(INITIAL_SESSION);
   useLayoutEffect(() => {
@@ -77,7 +97,7 @@ export function usePlayerHotkeys(
         sessionRef.current,
       );
       sessionRef.current = session;
-      if (action === null) return;
+      if (action === null || !hasHandlerFor(action)) return;
       e.preventDefault();
       e.stopPropagation();
       dispatch(action);

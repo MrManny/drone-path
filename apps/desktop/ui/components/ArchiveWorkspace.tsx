@@ -1,21 +1,24 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
   Download,
+  Film,
   Folder,
   FolderPlus,
-  RefreshCw,
   Funnel,
+  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react';
 
-import type { MapStyle } from 'drone-path-engine/config';
+import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
+import type { UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
+import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -28,53 +31,63 @@ import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { Notice } from './Notice.js';
 import { OpenNotice } from './OpenNotice.js';
-import type { WorkspaceMode } from './WorkspaceHeader.js';
+import { PlayerPane } from './PlayerPane.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
+
+export interface LoadedPlayerSession {
+  id: number;
+  value: UiSession;
+  initialSeekSec?: number;
+}
 
 interface ArchiveWorkspaceProps {
   archive: ArchiveWorkspaceState;
   locale: string;
-  hasRecording: boolean;
+  loaded: LoadedPlayerSession | null;
+  settings: RenderConfig;
+  onSettingsChange: (config: RenderConfig) => void;
   openState: PickState;
-  mapStyle?: MapStyle;
-  onMapStyleChange?: (style: MapStyle) => void;
   onOpen: () => void;
   onOpenFolder: () => void;
   onOpenClip: (path: string, seekSec?: number) => void;
+  onBackToMap: () => void;
+  onExportVideo: () => void;
+  onExportTelemetry: () => void;
   onHelp: () => void;
   onExit: () => void;
   onDismissOpenState?: () => void;
-  mode: WorkspaceMode;
-  showModeSwitch: boolean;
-  onModeChange: (mode: WorkspaceMode) => void;
   dialogs: Dialogs;
 }
 
 export function ArchiveWorkspace({
   archive,
   locale,
-  hasRecording,
+  loaded,
+  settings,
+  onSettingsChange,
   openState,
-  mapStyle = 'satellite',
-  onMapStyleChange,
   onOpen,
   onOpenFolder,
   onOpenClip,
+  onBackToMap,
+  onExportVideo,
+  onExportTelemetry,
   onHelp,
   onExit,
   onDismissOpenState,
-  mode,
-  showModeSwitch,
-  onModeChange,
   dialogs,
 }: ArchiveWorkspaceProps) {
   const t = useTranslation();
+  const sidebarId = useId();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ArchiveSort>('oldest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportModalBusy, setExportModalBusy] = useState(false);
+  const playerControlsRef = useRef<PlayerViewControls | null>(null);
   const {
     roots,
     offlineRoots,
@@ -123,6 +136,7 @@ export function ArchiveWorkspace({
   ));
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
+  const hasRecording = loaded !== null;
   const { dates, matchCount } = useMemo(() => archiveSidebar(flights, search, sort), [flights, search, sort]);
   if (hoveredFlightId !== null && !dates.some(([, items]) =>
     items.some(({ flight }) => flight.flightId === hoveredFlightId))) {
@@ -163,10 +177,18 @@ export function ArchiveWorkspace({
     buttons[nextIndex].focus();
   }, []);
 
+  const openMapAppearance = useCallback(() => {
+    dialogs.dispatchDialog({ type: 'openMapAppearance' });
+  }, [dialogs]);
+
   function closeFoldersDialog() {
     if (pruning) return;
     if (confirmPruneOpen) setConfirmPruneOpen(false);
     else setFoldersOpen(false);
+  }
+
+  function closeExportDialog() {
+    if (!exportModalBusy) setExportModalOpen(false);
   }
 
   const scanStatusText = scanning
@@ -182,29 +204,80 @@ export function ArchiveWorkspace({
         ? t('archiveWorkspace.scanCanceled')
         : null;
 
+  const openNotice =
+    openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
+      <OpenNotice state={openState} onDismiss={onDismissOpenState} />
+    ) : null;
+  const archiveErrorNotice =
+    error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null;
+  const collapsedArchiveErrorNotice = sidebarCollapsed ? archiveErrorNotice : null;
+  const collapsedMapNotices =
+    sidebarCollapsed && (openNotice || collapsedArchiveErrorNotice) ? (
+      <>
+        {openNotice}
+        {collapsedArchiveErrorNotice}
+      </>
+    ) : null;
+  const playerNotice =
+    openNotice || collapsedArchiveErrorNotice ? (
+      <>
+        {openNotice}
+        {collapsedArchiveErrorNotice}
+      </>
+    ) : null;
+  const playerHotkeysActive = loaded !== null && !exportModalOpen && !foldersOpen;
+
   return (
     <WorkspaceShell
       hasRecording={hasRecording}
       opening={opening}
-      durationSec={null}
+      durationSec={loaded?.value.durationSec ?? null}
       dialogs={dialogs}
-      onCloseLocalOverlay={foldersOpen ? closeFoldersDialog : undefined}
+      onCloseLocalOverlay={
+        foldersOpen ? closeFoldersDialog : exportModalOpen ? closeExportDialog : undefined
+      }
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
       onHelp={onHelp}
       onExit={onExit}
-      mode={mode}
-      showModeSwitch={showModeSwitch}
-      onModeChange={onModeChange}
+      sidebarCollapsed={sidebarCollapsed}
+      sidebarId={sidebarId}
+      onToggleSidebar={() => setSidebarCollapsed((collapsed) => !collapsed)}
+      onBackToMap={loaded ? onBackToMap : undefined}
+      extraActions={{
+        exportVideo: onExportVideo,
+        exportTelemetry: onExportTelemetry,
+        swap: () => playerControlsRef.current?.swap(),
+      }}
+      hotkeyHandlers={
+        playerHotkeysActive
+          ? {
+              togglePlay: () => playerControlsRef.current?.togglePlay(),
+              stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
+              scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
+              swap: () => playerControlsRef.current?.swap(),
+              zoomStep: (delta) => playerControlsRef.current?.zoomStep(delta),
+            }
+          : undefined
+      }
+      hotkeyTiming={
+        playerHotkeysActive
+          ? { fps: loaded.value.video.fps, frames: loaded.value.video.frames }
+          : undefined
+      }
       showFooterControls={false}
-      stage={
+      stage={(dispatch) => (
         <div className="archive-stage">
-          <aside className="archive-sidebar">
-            <section className="archive-clips" aria-label={t('workspaceHeader.archiveMode')}>
+          <aside
+            id={sidebarId}
+            className={`archive-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}
+            hidden={sidebarCollapsed}
+          >
+            <section className="archive-clips" aria-label={t('archiveWorkspace.title')}>
               <div className="archive-clips-summary">
                 <div className="archive-pane-header">
                   <div>
-                    <h2 className="archive-sidebar-title">{t('workspaceHeader.archiveMode')}</h2>
+                    <h2 className="archive-sidebar-title">{t('archiveWorkspace.title')}</h2>
                     <div className="archive-clips-counts" role="status">
                       <span className="readout">
                         {search.trim()
@@ -267,10 +340,8 @@ export function ArchiveWorkspace({
                 />
               ) : null}
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
-                {openState.kind === 'preparing' || openState.kind === 'error' ? (
-                  <OpenNotice state={openState} onDismiss={onDismissOpenState} />
-                ) : null}
-                {error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null}
+                {!loaded && !sidebarCollapsed ? openNotice : null}
+                {!sidebarCollapsed ? archiveErrorNotice : null}
                 {lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
                   <Notice tone="info" onDismiss={dismissPruneStatus}>
                     {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
@@ -279,12 +350,28 @@ export function ArchiveWorkspace({
                 {dates.length === 0 ? (
                   <div className="archive-empty">
                     {roots.length === 0 ? (
-                      <>
+                      <div className="archive-onboarding">
+                        <h3 className="archive-onboarding-title">
+                          {t('archiveWorkspace.emptyOnboardingTitle')}
+                        </h3>
                         <p>{t('archiveWorkspace.emptyPrompt')}</p>
-                        <button type="button" className="primary" onClick={onOpenFolder}>
-                          {t('archiveWorkspace.addFolder')}
-                        </button>
-                      </>
+                        <div className="archive-onboarding-actions">
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={onOpenFolder}
+                            disabled={opening}
+                          >
+                            <FolderPlus aria-hidden="true" />
+                            {t('archiveWorkspace.addFolder')}
+                          </button>
+                          <p className="hint">{t('archiveWorkspace.emptyOpenPrompt')}</p>
+                          <button type="button" onClick={onOpen} disabled={opening}>
+                            <Film aria-hidden="true" />
+                            {opening ? t('archiveWorkspace.preparing') : t('archiveWorkspace.openSingleFile')}
+                          </button>
+                        </div>
+                      </div>
                     ) : (
                       <p className="hint">{search.trim()
                         ? t('archiveWorkspace.noFilenameMatches')
@@ -323,27 +410,47 @@ export function ArchiveWorkspace({
             </section>
           </aside>
 
-          <section className="archive-map-pane">
-            <ArchiveMap
-              flights={flights}
-              hoveredFlightId={hoveredFlightId}
-              style={mapStyle}
-              selectedClipPath={selectedClipPath}
-              onSelectClip={handleSelectClipFromMap}
-              onOpenClip={onOpenClip}
-              onDetailViewportChange={setDetailViewportBbox}
-              initialMapView={mapView}
-              onMapViewChange={setMapView}
-              onStyleChange={onMapStyleChange}
-              pointQueryActive={pointQueryActive}
-              onTogglePointQuery={togglePointQuery}
-              pointQueryCoord={pointQueryCoord}
-              pointHits={pointHits}
-              pointQueryLoading={pointQueryLoading}
-              onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
-              onClearPointQuery={clearPointQuery}
-            />
-          </section>
+          <div className="explorer-main">
+            {loaded ? (
+              <PlayerPane
+                key={loaded.id}
+                session={loaded.value}
+                settings={settings}
+                onSettingsChange={onSettingsChange}
+                initialSeekSec={loaded.initialSeekSec}
+                notice={playerNotice}
+                onOpenMapAppearance={openMapAppearance}
+                dispatch={dispatch}
+                controlsRef={playerControlsRef}
+              />
+            ) : (
+              <section className="archive-map-pane">
+                <ArchiveMap
+                  flights={flights}
+                  hoveredFlightId={hoveredFlightId}
+                  style={settings.style}
+                  selectedClipPath={selectedClipPath}
+                  onSelectClip={handleSelectClipFromMap}
+                  onOpenClip={onOpenClip}
+                  onDetailViewportChange={setDetailViewportBbox}
+                  initialMapView={mapView}
+                  onMapViewChange={setMapView}
+                  onStyleChange={(style) => onSettingsChange({ ...settings, style })}
+                  pointQueryActive={pointQueryActive}
+                  onTogglePointQuery={togglePointQuery}
+                  pointQueryCoord={pointQueryCoord}
+                  pointHits={pointHits}
+                  pointQueryLoading={pointQueryLoading}
+                  onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
+                  onClearPointQuery={clearPointQuery}
+                />
+                {collapsedMapNotices ? (
+                  <div className="explorer-notices">{collapsedMapNotices}</div>
+                ) : null}
+              </section>
+            )}
+          </div>
+
           {foldersOpen ? (
             <DialogShell
               title={confirmPruneOpen
@@ -435,11 +542,12 @@ export function ArchiveWorkspace({
           {exportModalOpen ? (
             <ArchiveExportModal
               flightIds={exportFlightIds}
-              onClose={() => setExportModalOpen(false)}
+              onClose={closeExportDialog}
+              onBusyChange={setExportModalBusy}
             />
           ) : null}
         </div>
-      }
+      )}
     />
   );
 }

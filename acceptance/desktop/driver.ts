@@ -119,7 +119,7 @@ export class DesktopAppDriver {
     });
 
     await page.waitForLoadState('domcontentloaded');
-    await page.getByRole('tab', { name: 'Archive', selected: true }).waitFor({ timeout: 30_000 });
+    await page.locator('.archive-sidebar').waitFor({ state: 'visible', timeout: 30_000 });
     await page.getByTestId('archive-map-canvas').waitFor({ state: 'visible', timeout: 30_000 });
 
     const expectedCountLabel = `${workspace.clips.length} recording`;
@@ -184,7 +184,8 @@ export class DesktopAppDriver {
     const page = this.requirePage();
     this.findClip(recordingName);
 
-    await page.getByRole('tab', { name: 'Review', selected: true }).waitFor({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: 20_000 });
+    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: 20_000 });
     await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
       timeout: 20_000,
     });

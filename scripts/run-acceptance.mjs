@@ -110,8 +110,8 @@ export async function runAcceptance(argv, deps = {}) {
     options.suite === 'desktop'
       ? [
           'progress',
-          `json:${toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.json'))}`,
-          `html:${toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.html'))}`,
+          `json:${JSON.stringify(toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.json')))}`,
+          `html:${JSON.stringify(toPosixGlob(path.join(root, 'out', 'acceptance', 'desktop', 'report.html')))}`,
         ]
       : ['progress'];
 

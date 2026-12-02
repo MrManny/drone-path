@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkspaceHeader } from '../../ui/components/WorkspaceHeader.js';
@@ -14,7 +14,7 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByText('Recording · 0:03')).toBeTruthy();
   });
 
-  it('carries no commands: the menu bar owns them', () => {
+  it('carries no commands when standalone: the menu bar owns them', () => {
     render(<WorkspaceHeader durationSec={3} />);
     expect(document.querySelectorAll('button')).toHaveLength(0);
   });
@@ -37,93 +37,41 @@ describe('WorkspaceHeader', () => {
     expect(screen.queryByText(/Recording/)).toBeNull();
   });
 
-  it('renders flush mode tabs when showModeSwitch is enabled', () => {
-    render(
+  it('renders the sidepane toggle button with aria-expanded and aria-controls', () => {
+    const onToggleSidebar = vi.fn();
+    const { rerender } = render(
       <WorkspaceHeader
         durationSec={null}
-        mode="archive"
-        showModeSwitch
-        onModeChange={vi.fn()}
+        sidebarCollapsed={false}
+        sidebarId="archive-sidebar"
+        onToggleSidebar={onToggleSidebar}
       />,
     );
-    const tablist = screen.getByRole('tablist', { name: 'Workspace mode' });
-    expect(tablist.className).toBe('header-mode-tabs');
-    const archiveTab = within(tablist).getByRole('tab', { name: 'Archive' });
-    const reviewTab = within(tablist).getByRole('tab', { name: 'Review' });
-    expect(archiveTab.getAttribute('aria-selected')).toBe('true');
-    expect(reviewTab.getAttribute('aria-selected')).toBe('false');
-    expect(archiveTab.getAttribute('tabindex')).toBe('0');
-    expect(reviewTab.getAttribute('tabindex')).toBe('-1');
-  });
+    const collapseButton = screen.getByRole('button', { name: 'Collapse flights pane' });
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+    expect(collapseButton.getAttribute('aria-controls')).toBe('archive-sidebar');
+    fireEvent.click(collapseButton);
+    expect(onToggleSidebar).toHaveBeenCalledTimes(1);
 
-  it('updates aria-selected for review mode and invokes onModeChange on click', () => {
-    const onModeChange = vi.fn();
-    render(
-      <WorkspaceHeader
-        durationSec={12}
-        mode="review"
-        showModeSwitch
-        onModeChange={onModeChange}
-      />,
-    );
-    const archiveTab = screen.getByRole('tab', { name: 'Archive' });
-    const reviewTab = screen.getByRole('tab', { name: 'Review' });
-    expect(archiveTab.getAttribute('aria-selected')).toBe('false');
-    expect(reviewTab.getAttribute('aria-selected')).toBe('true');
-
-    fireEvent.click(archiveTab);
-    expect(onModeChange).toHaveBeenCalledWith('archive');
-
-    fireEvent.click(reviewTab);
-    expect(onModeChange).toHaveBeenCalledWith('review');
-  });
-
-  it('moves focus and switches mode with horizontal arrow keys', () => {
-    const onModeChange = vi.fn();
-    render(
+    rerender(
       <WorkspaceHeader
         durationSec={null}
-        mode="archive"
-        showModeSwitch
-        onModeChange={onModeChange}
+        sidebarCollapsed
+        sidebarId="archive-sidebar"
+        onToggleSidebar={onToggleSidebar}
       />,
     );
-    const archiveTab = screen.getByRole('tab', { name: 'Archive' });
-    const reviewTab = screen.getByRole('tab', { name: 'Review' });
-
-    archiveTab.focus();
-    fireEvent.keyDown(archiveTab, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(reviewTab);
-    expect(onModeChange).toHaveBeenCalledWith('review');
-
-    fireEvent.keyDown(reviewTab, { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(archiveTab);
-    expect(onModeChange).toHaveBeenCalledTimes(1);
+    const expandButton = screen.getByRole('button', { name: 'Expand flights pane' });
+    expect(expandButton.getAttribute('aria-expanded')).toBe('false');
+    expect(expandButton.getAttribute('aria-controls')).toBe('archive-sidebar');
   });
 
-  it('switches mode with Home and End keys and ignores modified presses', () => {
-    const onModeChange = vi.fn();
-    render(
-      <WorkspaceHeader
-        durationSec={null}
-        mode="archive"
-        showModeSwitch
-        onModeChange={onModeChange}
-      />,
-    );
-    const archiveTab = screen.getByRole('tab', { name: 'Archive' });
-    const reviewTab = screen.getByRole('tab', { name: 'Review' });
-
-    archiveTab.focus();
-    fireEvent.keyDown(archiveTab, { key: 'End', shiftKey: true });
-    expect(onModeChange).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(archiveTab, { key: 'End' });
-    expect(document.activeElement).toBe(reviewTab);
-    expect(onModeChange).toHaveBeenCalledWith('review');
-
-    fireEvent.keyDown(reviewTab, { key: 'Home' });
-    expect(document.activeElement).toBe(archiveTab);
-    expect(onModeChange).toHaveBeenCalledTimes(1);
+  it('renders the Back to map control when a recording is open and calls onBackToMap', () => {
+    const onBackToMap = vi.fn();
+    render(<WorkspaceHeader durationSec={12} onBackToMap={onBackToMap} />);
+    const backButton = screen.getByRole('button', { name: 'Back to map' });
+    expect(backButton.className).toBe('header-back-to-map');
+    fireEvent.click(backButton);
+    expect(onBackToMap).toHaveBeenCalledTimes(1);
   });
 });

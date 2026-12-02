@@ -200,7 +200,7 @@ describe('usePlayerHotkeys key subscription', () => {
     expect(first.togglePlay).not.toHaveBeenCalled();
   });
 
-  it('keeps shell shortcuts live and playback shortcuts silent when playback handlers are omitted', () => {
+  it('keeps shell shortcuts live and leaves playback keys unclaimed when playback handlers are omitted', () => {
     const openRecording = vi.fn();
     const closeOverlay = vi.fn();
     renderHook(() =>
@@ -209,14 +209,16 @@ describe('usePlayerHotkeys key subscription', () => {
         { modalOpen: false, menuOpen: false },
       ),
     );
-    pressKey({ key: ' ' });
-    pressKey({ key: 'ArrowRight', shiftKey: true });
-    pressKey({ key: 'End' });
+    expect(pressKey({ key: ' ' }).defaultPrevented).toBe(false);
+    expect(pressKey({ key: 'ArrowRight', shiftKey: true }).defaultPrevented).toBe(false);
+    expect(pressKey({ key: 'End' }).defaultPrevented).toBe(false);
+    expect(pressKey({ key: '+' }).defaultPrevented).toBe(false);
     pressKey({ key: 'Escape' });
     expect(openRecording).not.toHaveBeenCalled();
     expect(closeOverlay).not.toHaveBeenCalled();
 
-    pressKey({ key: 'o', ctrlKey: true });
+    const openEvent = pressKey({ key: 'o', ctrlKey: true });
+    expect(openEvent.defaultPrevented).toBe(true);
     expect(openRecording).toHaveBeenCalledTimes(1);
   });
 });

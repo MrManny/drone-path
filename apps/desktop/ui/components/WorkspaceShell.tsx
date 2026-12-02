@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { PlayerActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import { usePlayerHotkeys } from '../hooks/usePlayerHotkeys.js';
+import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MenuItemId } from '../lib/menumodel.js';
 import { MenuBar } from './MenuBar.js';
 import { TimelinePanel } from './TimelinePanel.js';
@@ -13,7 +14,6 @@ import type { TimelinePanelProps } from './TimelinePanel.js';
 import { TransportBar } from './TransportBar.js';
 import type { TransportBarProps } from './TransportBar.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
-import type { WorkspaceMode } from './WorkspaceHeader.js';
 
 interface WorkspaceShellProps {
   hasRecording: boolean;
@@ -25,16 +25,17 @@ interface WorkspaceShellProps {
   onOpenFolder?: () => void;
   onHelp: () => void;
   onExit: () => void;
-  mode?: WorkspaceMode;
-  showModeSwitch?: boolean;
-  onModeChange?: (mode: WorkspaceMode) => void;
+  sidebarCollapsed?: boolean;
+  sidebarId?: string;
+  onToggleSidebar?: () => void;
+  onBackToMap?: () => void;
   showFooterControls?: boolean;
   itemTitles?: Partial<Record<MenuItemId, string>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
   hotkeyHandlers?: Omit<PlayerActionHandlers, 'openRecording' | 'closeOverlay'>;
   hotkeyTiming?: { fps: number; frames: number };
   mainStyle?: CSSProperties;
-  stage: ReactNode;
+  stage: ReactNode | ((dispatch: (action: HotkeyAction) => void) => ReactNode);
   transport?: Omit<TransportBarProps, 'dispatch'>;
   timeline?: Omit<TimelinePanelProps, 'dispatch'>;
   children?: ReactNode;
@@ -50,9 +51,10 @@ export function WorkspaceShell({
   onOpenFolder,
   onHelp,
   onExit,
-  mode,
-  showModeSwitch,
-  onModeChange,
+  sidebarCollapsed,
+  sidebarId,
+  onToggleSidebar,
+  onBackToMap,
   showFooterControls = true,
   itemTitles,
   extraActions,
@@ -115,12 +117,13 @@ export function WorkspaceShell({
       />
       <WorkspaceHeader
         durationSec={durationSec}
-        mode={mode}
-        showModeSwitch={showModeSwitch}
-        onModeChange={onModeChange}
+        sidebarCollapsed={sidebarCollapsed}
+        sidebarId={sidebarId}
+        onToggleSidebar={onToggleSidebar}
+        onBackToMap={onBackToMap}
       />
       <main className="workspace-main" style={mainStyle}>
-        {stage}
+        {typeof stage === 'function' ? stage(dispatch) : stage}
         {showFooterControls ? (
           <>
             {transport ? <TransportBar dispatch={dispatch} {...transport} /> : <TransportBar disabled />}

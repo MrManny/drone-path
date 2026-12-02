@@ -4,12 +4,10 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
-import type { PickResult, UiSession } from '../../shared/ipc.js';
+import type { PickResult } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
-import { EmptyWorkspace } from '../components/EmptyWorkspace.js';
+import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
 import { ModalHost } from '../components/ModalHost.js';
-import { PlayerChrome } from '../components/PlayerChrome.js';
-import type { WorkspaceMode } from '../components/WorkspaceHeader.js';
 import { useAppModals } from '../hooks/useAppModals.js';
 import { useArchiveWorkspace } from '../hooks/useArchiveWorkspace.js';
 import { useLanguageSettings } from '../hooks/useLanguageSettings.js';
@@ -19,30 +17,19 @@ import { normalizeZoom, resetZoom } from '../lib/mapzoom.js';
 import { pickRecordingFlow } from '../lib/pickflow.js';
 import { pickReducer } from '../lib/pickstate.js';
 
-interface LoadedSession {
-  id: number;
-  value: UiSession;
-  initialSeekSec?: number;
-}
-
 export default function Page() {
   const [pickState, dispatch] = useReducer(pickReducer, { kind: 'idle' });
-  const [loaded, setLoaded] = useState<LoadedSession | null>(null);
-  const [mode, setMode] = useState<WorkspaceMode>('review');
+  const [loaded, setLoaded] = useState<LoadedPlayerSession | null>(null);
   const [settings, setSettings] = useState<RenderConfig>(DEFAULT_CONFIG);
   const modals = useAppModals();
   const language = useLanguageSettings();
   const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
   const { dispatchDialog } = dialogs;
-  const loadedId = loaded?.id;
   const nextId = useRef(0);
   const picking = useRef(false);
+  const openAttemptRef = useRef(0);
   const settingsVersion = useRef(0);
-  const archive = useArchiveWorkspace(
-    useCallback(() => {
-      setMode((current) => (loadedId === undefined ? 'archive' : current));
-    }, [loadedId]),
-  );
+  const archive = useArchiveWorkspace();
 
   useEffect(() => {
     const bridge = tryAppBridge();
@@ -93,25 +80,32 @@ export default function Page() {
     ) => {
       if (picking.current) return;
       picking.current = true;
+      const attempt = ++openAttemptRef.current;
       dispatch({ type: 'pick' });
       // A freshly opened recording always prepares and opens at auto-fit zoom (#270).
       const openSettings = { ...settings, zoom: 0 };
       void (async () => {
-        const event = await pickRecordingFlow(
-          {
-            pickRecording: () => openFn(openSettings),
-            getSession: () => appBridge().getSession(),
-          },
-          (session) => {
-            nextId.current += 1;
-            setLoaded({ id: nextId.current, value: session, initialSeekSec });
-            setSettings((prev) => resetZoom(prev));
-            setMode('review');
-            resetForRecording();
-          },
-        );
-        dispatch(event);
-        picking.current = false;
+        try {
+          const event = await pickRecordingFlow(
+            {
+              pickRecording: () => openFn(openSettings),
+              getSession: () => appBridge().getSession(),
+            },
+            (session) => {
+              if (attempt !== openAttemptRef.current) return;
+              nextId.current += 1;
+              setLoaded({ id: nextId.current, value: session, initialSeekSec });
+              setSettings((prev) => resetZoom(prev));
+              resetForRecording();
+            },
+          );
+          if (attempt !== openAttemptRef.current) return;
+          dispatch(event);
+        } finally {
+          if (attempt === openAttemptRef.current) {
+            picking.current = false;
+          }
+        }
       })();
     },
     [settings, resetForRecording],
@@ -139,11 +133,16 @@ export default function Page() {
   );
 
   const handleOpenFolder = useCallback(() => {
-    void (async () => {
-      const added = await archive.addFolder();
-      if (added) setMode('archive');
-    })();
+    void archive.addFolder();
   }, [archive]);
+
+  const handleBackToMap = useCallback(() => {
+    openAttemptRef.current += 1;
+    picking.current = false;
+    setLoaded(null);
+    resetForRecording();
+    dispatch({ type: 'reset' });
+  }, [resetForRecording]);
 
   const dismissOpen = useCallback(() => dispatch({ type: 'dismiss' }), []);
   const openHelp = useCallback(() => dispatchDialog({ type: 'openHelp' }), [dispatchDialog]);
@@ -156,63 +155,26 @@ export default function Page() {
       .catch(() => {});
   }, []);
 
-  const showModeSwitch = archive.roots.length > 0 || mode === 'archive';
-
   return (
     <LanguageProvider locale={language.locale}>
-      {mode === 'archive' ? (
-        <ArchiveWorkspace
-          archive={archive}
-          locale={language.locale}
-          hasRecording={loaded !== null}
-          openState={pickState}
-          mapStyle={settings.style}
-          onMapStyleChange={(style) => handleSettingsChange({ ...settings, style })}
-          onOpen={handlePick}
-          onOpenFolder={handleOpenFolder}
-          onOpenClip={handleOpenArchiveClip}
-          onHelp={openHelp}
-          onExit={handleExit}
-          onDismissOpenState={dismissOpen}
-          mode={mode}
-          showModeSwitch={showModeSwitch}
-          onModeChange={setMode}
-          dialogs={dialogs}
-        />
-      ) : loaded ? (
-        <PlayerChrome
-          key={loaded.id}
-          session={loaded.value}
-          settings={settings}
-          onSettingsChange={handleSettingsChange}
-          onOpen={handlePick}
-          onOpenFolder={handleOpenFolder}
-          onHelp={openHelp}
-          onExit={handleExit}
-          dialogs={dialogs}
-          openState={pickState}
-          onDismissOpenState={dismissOpen}
-          initialSeekSec={loaded.initialSeekSec}
-          mode={mode}
-          showModeSwitch={showModeSwitch}
-          onModeChange={setMode}
-          onExportVideo={() => openExport(settings)}
-          onExportTelemetry={openTrackSave}
-        />
-      ) : (
-        <EmptyWorkspace
-          state={pickState}
-          onPick={handlePick}
-          onOpenFolder={handleOpenFolder}
-          onHelp={openHelp}
-          onExit={handleExit}
-          onDismiss={dismissOpen}
-          mode={mode}
-          showModeSwitch={showModeSwitch}
-          onModeChange={setMode}
-          dialogs={dialogs}
-        />
-      )}
+      <ArchiveWorkspace
+        archive={archive}
+        locale={language.locale}
+        loaded={loaded}
+        settings={settings}
+        onSettingsChange={handleSettingsChange}
+        openState={pickState}
+        onOpen={handlePick}
+        onOpenFolder={handleOpenFolder}
+        onOpenClip={handleOpenArchiveClip}
+        onBackToMap={handleBackToMap}
+        onExportVideo={() => openExport(settings)}
+        onExportTelemetry={openTrackSave}
+        onHelp={openHelp}
+        onExit={handleExit}
+        onDismissOpenState={dismissOpen}
+        dialogs={dialogs}
+      />
       <ModalHost
         modals={modals}
         session={loaded?.value ?? null}

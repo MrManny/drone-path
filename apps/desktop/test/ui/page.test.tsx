@@ -17,7 +17,7 @@ vi.mock('../../shared/desktop-i18n/generated/loaders.js', () => ({
     de: async () => ({
       catalog: {
         'app.title': 'Deutscher Fenstertitel',
-        'emptyStage.open': 'Öffnen…',
+        'archiveWorkspace.openSingleFile': 'Datei öffnen…',
         'settings.title': 'Einstellungen',
         'settings.language': 'Sprache',
         'settings.system': 'Systemstandard',
@@ -139,10 +139,8 @@ function installBridge() {
   };
 }
 
-function stageCta(): HTMLButtonElement {
-  return document.querySelector<HTMLButtonElement>(
-    '.stage-empty button.primary',
-  ) as HTMLButtonElement;
+function openSingleFileButton(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>('button', { name: 'Open file…' });
 }
 
 function menuItem(name: string): HTMLButtonElement {
@@ -151,6 +149,7 @@ function menuItem(name: string): HTMLButtonElement {
 
 const MENU_OF_ITEM: Record<string, 'File' | 'View' | 'Help'> = {
   'Open…': 'File',
+  'Open folder…': 'File',
   'Export video…': 'File',
   'Export telemetry…': 'File',
   'Map appearance…': 'View',
@@ -167,20 +166,11 @@ function clickMenuItem(name: string): void {
 
 function openWorkspace() {
   render(<Page />);
-  return stageCta();
-}
-
-const ROWS = ['.menu-bar', '.workspace-header', '.stage', '.transport', '.timeline'];
-
-function rowGeometry(): string[] {
-  return ROWS.map((selector) => {
-    const row = document.querySelector(selector) as HTMLElement;
-    return `${row.className} @ ${getComputedStyle(row).height}`;
-  });
+  return openSingleFileButton();
 }
 
 async function commitLoaded(harness: ReturnType<typeof installBridge>) {
-  fireEvent.click(stageCta());
+  fireEvent.click(openSingleFileButton());
   harness.prepare();
   await harness.settle({ ok: true });
   await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
@@ -198,35 +188,30 @@ afterEach(() => {
   delete (window as { dronepath?: unknown }).dronepath;
 });
 
-describe('the empty workspace at launch', () => {
-  it('lands in the five-row skeleton with disabled controls and one accent CTA', () => {
+describe('the cold-start explorer at launch', () => {
+  it('lands in the two-pane explorer with onboarding controls and ArchiveMap', () => {
     installBridge();
     openWorkspace();
-    expect(rowGeometry().map((row) => row.split(' @ ')[0])).toEqual([
-      'menu-bar',
-      'workspace-header',
-      'stage',
-      'transport',
-      'timeline',
-    ]);
+    expect(document.querySelector('.menu-bar')).not.toBeNull();
+    expect(document.querySelector('.workspace-header')).not.toBeNull();
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(document.querySelector('.status-bar')).toBeNull();
-    expect(stageCta().textContent).toContain('Open…');
+    expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add folder…' }).className).toContain('primary');
+    expect(openSingleFileButton()).toBeTruthy();
     expect(document.querySelectorAll('button.primary')).toHaveLength(1);
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(menuItem('Open…').getAttribute('aria-disabled')).toBeNull();
+    expect(menuItem('Open folder…').getAttribute('aria-disabled')).toBeNull();
     expect(menuItem('Export video…').getAttribute('aria-disabled')).toBe('true');
-    for (const name of ['Jump to start', 'Play', 'Jump to end']) {
-      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
-    }
-    expect(
-      screen.getByRole<HTMLButtonElement>('slider', { name: 'Playback position' }).disabled,
-    ).toBe(true);
+    expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     expect(menuItem('Map appearance…').getAttribute('aria-disabled')).toBeNull();
     expect(menuItem('Picture in picture').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     expect(menuItem('User manual').getAttribute('aria-disabled')).toBeNull();
-    expect(screen.getByText('No flight path yet.')).toBeTruthy();
     expect(screen.queryByText('No recording loaded')).toBeNull();
     expect(screen.queryByText(/SRT sidecar/)).toBeNull();
     expect(screen.queryByText(/Recording ·/)).toBeNull();
@@ -247,16 +232,17 @@ describe('the empty workspace at launch', () => {
     const harness = installBridge();
     fireEvent.click(openWorkspace());
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
-    expect(stageCta().disabled).toBe(false);
-    expect(screen.queryByText(/Preparing/)).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(openSingleFileButton().disabled).toBe(false);
+    expect(screen.queryByText('Preparing…')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows Preparing… only after the shell reports a valid file', async () => {
     const harness = installBridge();
     fireEvent.click(openWorkspace());
-    expect(screen.queryByText(/Preparing/)).toBeNull();
+    expect(screen.queryByText('Preparing…')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     harness.prepare();
     expect(screen.getByText('Reading the recording…')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Preparing…' }).disabled).toBe(true);
@@ -281,16 +267,24 @@ describe('the empty workspace at launch', () => {
     await harness.settle({ ok: true });
   });
 
-  it('swaps to the player with unchanged row geometry', async () => {
+  it('swaps the main pane to the player while keeping the sidepane mounted and returns via Back to map', async () => {
     const harness = installBridge();
     openWorkspace();
-    const before = rowGeometry();
+    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
     await commitLoaded(harness);
-    expect(rowGeometry()).toEqual(before);
-    expect(stageCta()).toBeNull();
+    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
     expect(document.querySelector('.workspace')).not.toBeNull();
+    expect(document.querySelector('.stage')).not.toBeNull();
+    expect(document.querySelector('.transport')).not.toBeNull();
+    expect(document.querySelector('.timeline')).not.toBeNull();
     expect(screen.getByText('Recording · 0:03')).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(screen.queryByText('Recording · 0:03')).toBeNull();
   });
 
   it('ignores a second Open while the first pick is still running', async () => {
@@ -357,7 +351,6 @@ describe('keyboard before a recording loads', () => {
     openWorkspace();
     fireEvent.keyDown(window, { key, shiftKey });
     expect(harness.bridge.pickRecording).not.toHaveBeenCalled();
-    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(document.querySelector('.workspace')).not.toBeNull();
   });
@@ -382,14 +375,14 @@ describe('menu bar label navigation (#238)', () => {
 });
 
 describe('accent discipline', () => {
-  it('wears the accent on the stage CTA alone before load and on no action after', async () => {
+  it('wears the accent on the onboarding primary CTA alone before load and never in menus', async () => {
     const harness = installBridge();
     openWorkspace();
     expect(document.querySelectorAll('button.primary')).toHaveLength(1);
+    expect(document.querySelector('button.primary')?.textContent).toContain('Add folder…');
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(document.querySelector('.menu-row.primary')).toBeNull();
     await commitLoaded(harness);
-    expect(document.querySelector('.workspace button.primary')).toBeNull();
     expect(document.querySelector('.workspace button.dialog-primary')).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(document.querySelector('.menu-row.primary')).toBeNull();
@@ -473,21 +466,24 @@ describe.each<{
     role: 'alert',
   },
 ])('when $outcome', ({ result, text, role }) => {
-  it('shows that outcome with the workspace intact and the CTA back in play', async () => {
+  it('shows that outcome with the explorer intact and the CTA back in play', async () => {
     const harness = installBridge();
     const open = openWorkspace();
-    const before = rowGeometry();
     fireEvent.click(open);
     await harness.settle(result);
-    expect(screen.getByRole(role).textContent).toContain(text);
-    expect(screen.queryByText(/Preparing/)).toBeNull();
-    expect(rowGeometry()).toEqual(before);
-    expect(stageCta().disabled).toBe(false);
-    expect(stageCta().textContent).toContain('Open…');
+    if (role === 'alert') {
+      expect(screen.getByRole('alert').textContent).toContain(text);
+    } else {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.queryByText('Preparing…')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(openSingleFileButton().disabled).toBe(false);
+    expect(openSingleFileButton().textContent).toContain('Open file…');
     expect(document.querySelectorAll('button.primary')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(text)).toBeNull();
-    expect(stageCta().disabled).toBe(false);
+    expect(openSingleFileButton().disabled).toBe(false);
   });
 });
 
@@ -597,7 +593,7 @@ describe('map zoom reset on open (#270)', () => {
     const harness = installBridge();
     harness.bridge.getSettings.mockResolvedValue({ ...DEFAULT_CONFIG, zoom: 12 });
     openWorkspace();
-    fireEvent.click(stageCta());
+    fireEvent.click(openSingleFileButton());
     await harness.settle({ ok: false, canceled: true });
 
     clickMenuItem('Map appearance…');
@@ -766,7 +762,7 @@ describe('desktop language selector', () => {
     const localized = within(settings).getByRole<HTMLSelectElement>('combobox', { name: 'Sprache' });
     expect(localized.value).toBe('de');
     expect(bridge.saveLanguage).toHaveBeenCalledWith('de');
-    expect(screen.getByRole('button', { name: 'Öffnen…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Datei öffnen…' })).toBeTruthy();
     await waitFor(() => {
       expect(document.documentElement.lang).toBe('de');
       expect(document.title).toBe('Deutscher Fenstertitel');
@@ -782,7 +778,7 @@ describe('desktop language selector', () => {
     bridge.getLanguage.mockResolvedValue({ preference: null, locale: 'de' });
     bridge.saveLanguage.mockResolvedValue({ ok: false, preference: null, locale: 'de' });
     render(<Page />);
-    expect(await screen.findByRole('button', { name: 'Öffnen…' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Datei öffnen…' })).toBeTruthy();
 
     openSettings();
     const language = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sprache' });
@@ -807,7 +803,8 @@ describe('initial getSettings race guard (#313)', () => {
 
     openWorkspace();
     clickMenuItem('Map appearance…');
-    fireEvent.click(screen.getByRole('button', { name: 'Topographic' }));
+    const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Topographic' }));
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ style: 'topo' }),
     );
@@ -817,7 +814,7 @@ describe('initial getSettings race guard (#313)', () => {
     });
 
     expect(
-      screen.getByRole('button', { name: 'Topographic' }).getAttribute('aria-pressed'),
+      within(dialog).getByRole('button', { name: 'Topographic' }).getAttribute('aria-pressed'),
     ).toBe('true');
   });
 });
@@ -842,6 +839,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(harness.bridge.pickTrackOutput).not.toHaveBeenCalled();
 
     await harness.settle({ ok: true });
+    fireEvent.keyDown(window, { key: 'Escape' });
     clickMenuItem('Export video…');
     expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
   });
@@ -944,5 +942,37 @@ describe('recording switch modal safety (#392, #393)', () => {
     await harness.settle({ ok: true });
     expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
     expect(screen.getByText('Recording — the preview shows your flight')).toBeTruthy();
+  });
+
+  it('ignores stale open completion after Back to map and allows starting a new open', async () => {
+    const harness = installBridge();
+    openWorkspace();
+    await commitLoaded(harness);
+
+    clickMenuItem('Open…');
+    harness.prepare();
+    expect(screen.getByText('Reading the recording…')).toBeTruthy();
+
+    // User backs out to the map while the second recording is still preparing.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(screen.queryByText('Reading the recording…')).toBeNull();
+
+    // Starting a new open immediately is not blocked by the canceled attempt.
+    clickMenuItem('Open…');
+    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
+
+    // Resolving the stale first attempt does not reopen the player or clear the active second pick.
+    await harness.settle({ ok: true });
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(document.querySelector('.pane-video video')).toBeNull();
+
+    // A duplicate Open is still ignored while the second attempt is active.
+    clickMenuItem('Open…');
+    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
+
+    // Resolving the second attempt opens the player normally.
+    await harness.settle({ ok: true });
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
   });
 });
