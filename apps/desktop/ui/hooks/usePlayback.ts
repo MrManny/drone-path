@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import { createFrameDriver } from '../lib/framedriver.js';
-import { clampFrame, formatTimeReadout, framesForSeconds } from '../lib/frametime.js';
+import { framesForSeconds } from 'drone-path-core/frametime';
+import { clampFrame, formatTimeReadout } from '../lib/frametime.js';
 import type { StripTelemetry, TelemetrySource } from '../lib/stripreadout.js';
 import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
 

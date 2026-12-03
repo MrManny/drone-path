@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { exportArchiveMarkers } from 'drone-path-archive/export';
+import { exportArchiveMarkers, segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/export';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import {
   DEFAULT_RADIUS_M,
@@ -13,7 +13,7 @@ import {
   nearArchive,
   parseDateBound,
 } from 'drone-path-archive/query';
-import type { ArchiveSegment, ListFilters } from 'drone-path-archive/query';
+import type { ListFilters } from 'drone-path-archive/query';
 import {
   MAX_SHARPNESS_QUERY_LIMIT,
   analyzeArchiveSharpness,
@@ -27,11 +27,7 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Fps } from 'drone-path-core/frametime';
 import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 import type { KeyframeRequest } from 'drone-path-core/keyframes';
-import {
-  markerFormatOf,
-  serializeDaVinciResolveCsv,
-  serializeFcpxmlMarkers,
-} from 'drone-path-core/nle-markers';
+import { markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { SHOT_TYPES, segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
@@ -238,43 +234,6 @@ function normalizeFps(input: FpsInput): Fps {
   const value = input.value ?? input.num / input.den;
   const str = input.str ?? (input.den === 1 ? String(input.num) : `${input.num}/${input.den}`);
   return { num: input.num, den: input.den, value, str };
-}
-
-function archiveSegmentToMarkerRange(segment: ArchiveSegment): MarkerRange {
-  const video = segment.clip.video;
-  if (
-    !video ||
-    video.durationSec === null ||
-    !Number.isFinite(video.durationSec) ||
-    video.durationSec <= 0 ||
-    !Number.isFinite(video.fps.value) ||
-    video.fps.value <= 0
-  ) {
-    throw new Error(`clip ${segment.clip.path} is missing video timing metadata for marker export`);
-  }
-  const durationSec = video.durationSec;
-  const startSec = Math.max(0, Math.min(durationSec, segment.startSec));
-  const endSec = Math.max(startSec, Math.min(durationSec, segment.endSec));
-  const clipName = segment.clip.path.split(/[\\/]/u).at(-1);
-  return {
-    clipPath: segment.clip.path,
-    ...(clipName ? { clipName } : {}),
-    fps: video.fps,
-    durationSec,
-    startSec,
-    endSec,
-    label: segment.type,
-    note:
-      `smoothness ${segment.smoothness.toFixed(3)}, ` +
-      `speed ${segment.meanSpeedMps.toFixed(2)} m/s, ` +
-      `yawRate ${segment.meanYawRateDegPerSec.toFixed(2)} deg/s`,
-  };
-}
-
-function serializeMarkers(format: 'csv' | 'fcpxml', markers: readonly MarkerRange[]): string {
-  return format === 'csv'
-    ? serializeDaVinciResolveCsv(markers)
-    : serializeFcpxmlMarkers(markers);
 }
 
 const ABSOLUTE_PATH_RX =
@@ -738,7 +697,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       if (allowedSegments.length === allSegments.length) {
         exportArchiveMarkers(ctx.archiveDb, outputPath, { filters });
       } else {
-        const markers = allowedSegments.map(archiveSegmentToMarkerRange);
+        const markers = allowedSegments.map(segmentToMarkerRange);
         const content = serializeMarkers(format, markers);
         fs.mkdirSync(path.dirname(outputPath), { recursive: true });
         fs.writeFileSync(outputPath, content, 'utf8');

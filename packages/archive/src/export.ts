@@ -105,7 +105,7 @@ export function exportArchiveTracks(db: string, output: string, options: Omit<Ex
   }
 }
 
-function segmentToMarkerRange(segment: ArchiveSegment): MarkerRange {
+export function segmentToMarkerRange(segment: ArchiveSegment): MarkerRange {
   const video = segment.clip.video;
   if (
     !video ||
@@ -144,9 +144,11 @@ export function exportArchiveMarkers(
   const format = markerFormatOf(output);
   const segments = listArchiveSegments(db, options.filters);
   const markers = segments.map(segmentToMarkerRange);
-  const content =
-    format === 'csv'
-      ? serializeDaVinciResolveCsv(markers)
-      : serializeFcpxmlMarkers(markers);
-  writeExport(db, output, content);
+  writeExport(db, output, serializeMarkers(format, markers));
+}
+
+export function serializeMarkers(format: 'csv' | 'fcpxml', markers: readonly MarkerRange[]): string {
+  return format === 'csv'
+    ? serializeDaVinciResolveCsv(markers)
+    : serializeFcpxmlMarkers(markers);
 }
