@@ -475,9 +475,9 @@ export class DesktopAppDriver {
     }
     await this.rememberExplorerContext();
 
-    const popover = page.getByRole('region', { name: 'Clips at selected point' });
+    const popover = page.getByRole('region', { name: 'Recordings at selected point' });
     if (await popover.isVisible().catch(() => false)) {
-      await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+      await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
       await this.pointHitButton(recordingName).click({ timeout: 10_000 });
     } else {
       await page.locator('.archive-map-open-btn').click({ timeout: 10_000 });
@@ -487,7 +487,7 @@ export class DesktopAppDriver {
 
   private pointHitButton(recordingName: string): Locator {
     return this.requirePage()
-      .getByRole('region', { name: 'Clips at selected point' })
+      .getByRole('region', { name: 'Recordings at selected point' })
       .getByRole('button', { name: new RegExp(`Open ${escapeRegExp(recordingName)} at .* in Review`) });
   }
 
@@ -505,9 +505,9 @@ export class DesktopAppDriver {
   async assertPointPopoverContains(recordingName: string): Promise<void> {
     const page = this.requirePage();
     this.findClip(recordingName);
-    const popover = page.getByRole('region', { name: 'Clips at selected point' });
+    const popover = page.getByRole('region', { name: 'Recordings at selected point' });
     await popover.waitFor({ state: 'visible', timeout: 10_000 });
-    await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+    await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
     await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: 10_000 });
   }
 
@@ -852,7 +852,7 @@ export class DesktopAppDriver {
   async chooseMapAction(label: string): Promise<void> {
     await this.rememberExplorerContext();
     // Clicking a path also opens the point-search popover, which covers the selection readout.
-    const popover = this.requirePage().getByRole('region', { name: 'Clips at selected point' });
+    const popover = this.requirePage().getByRole('region', { name: 'Recordings at selected point' });
     if (await popover.isVisible().catch(() => false)) {
       await popover.getByRole('button', { name: 'Close', exact: true }).click();
       await popover.waitFor({ state: 'hidden', timeout: 10_000 });

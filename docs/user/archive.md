@@ -60,16 +60,16 @@ Use point-in-view search to find every recording that flew near a coordinate or 
 
 Clicking a flight track also searches that location.
 
-The **Clips at this spot** popover lists the clicked coordinates and ranked matches:
+The **Recordings at this spot** popover lists the clicked coordinates and ranked matches:
 
 - **Camera view** — clips with embedded DVTM telemetry whose estimated ground camera footprint covers the spot (`0 m`).
 - **Track** — clips whose GPS track passed within the zoom-scaled search radius (between `50 m` and `500 m`), sorted by closest distance.
 
 Each match shows the filename, the clip-relative timestamp (`tSec`), its match type badge, and its distance from the clicked point. Click any online match to open that recording in **Review** and jump straight to that second. Press `Esc`, click the close button, or click **Dismiss** (when no clips matched) to close the popover.
 
-![Point-in-view search with the Clips at this spot popover over the satellite map](../images/app-archive-point-search.jpg)
+![Point-in-view search with the Recordings at this spot popover over the satellite map](../images/app-archive-point-search.jpg)
 
-*Point-in-view search: **What filmed here?** shows ranked clip matches for the clicked spot in the **Clips at this spot** popover.*
+*Point-in-view search: **What filmed here?** shows ranked recording matches for the clicked spot in the **Recordings at this spot** popover.*
 
 ## Filtering recordings
 
@@ -95,13 +95,13 @@ Expand a flight with multiple clips to see individual filenames, durations, trac
 
 Click **Export…** above the recording list to open **Export archive**. If filters are active, the export includes only the recordings matching those filters.
 
-- **Format:** Choose **GPX track (.gpx)**, **GeoJSON track (.geojson)**, **KML track (.kml)**, **KMZ archive (.kmz)**, or **Interactive HTML map (.html)**.
+- **Format:** Choose **GPX track (.gpx)**, **GeoJSON track (.geojson)**, **KML track (.kml)**, **KMZ track (.kmz)**, or **Interactive HTML map (.html)**.
 - **Redact launch area:** Trims geometry within the entered positive radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
 - **HTML map options:** When **Interactive HTML map (.html)** is selected, you can toggle **Include camera gaze footprints** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
 
 After choosing a destination and completing the export, click **Reveal in folder** to open the exported file's location or **Done** to close the dialog. See [Export the recording library](cli.md#export-the-recording-library) for full format and redaction policy details.
 
-## Offline drives and missing clips
+## Offline drives and missing recordings
 
 If a watched folder resides on a disconnected external drive or SD card, or if indexed recordings were moved or deleted:
 
@@ -109,7 +109,7 @@ If a watched folder resides on a disconnected external drive or SD card, or if i
 - Watched folders whose files are missing or unreachable show an **Offline** badge and dim the folder name when expanded.
 - Opening an offline recording or using **Reveal in folder** is disabled until you reconnect the drive and click **Rescan**.
 
-To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove missing clips…**, and confirm **Remove missing clips** in the dialog. This removes only the cached flight tracks and telemetry statistics for offline clips from the archive database — video files on disk are never touched.
+To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove missing recordings…**, and confirm **Remove missing recordings** in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
 
 ## Keyboard navigation
 

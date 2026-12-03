@@ -24,7 +24,7 @@ function Host({ outside = false }: { outside?: boolean }) {
   );
 }
 
-const region = () => screen.queryByRole('region', { name: 'Clips at selected point' });
+const region = () => screen.queryByRole('region', { name: 'Recordings at selected point' });
 
 function openFromOpener(): HTMLElement {
   const opener = screen.getByRole('button', { name: 'Opener' });
@@ -59,7 +59,7 @@ describe('ArchivePointPopover focus', () => {
   it('offers a single Close action in the empty state', () => {
     render(<Host />);
     openFromOpener();
-    expect(screen.getByText('No clips passed near or filmed this spot.')).toBeTruthy();
+    expect(screen.getByText('No recordings passed near or filmed this spot.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });

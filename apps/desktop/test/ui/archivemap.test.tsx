@@ -708,7 +708,7 @@ describe('ArchiveMap', () => {
       />,
     );
 
-    const popover = await screen.findByRole('region', { name: 'Clips at selected point' });
+    const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
     expect(popover.textContent).toContain('Camera view');
     expect(popover.textContent).toContain('Track');
     expect(popover.textContent).toContain('1:05');
@@ -750,7 +750,7 @@ describe('ArchiveMap', () => {
         onClearPointQuery={onClearPointQuery}
       />,
     );
-    expect(screen.getByText('No clips passed near or filmed this spot.')).toBeTruthy();
+    expect(screen.getByText('No recordings passed near or filmed this spot.')).toBeTruthy();
     expect(leafletMock.polylines).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
