@@ -428,12 +428,31 @@ export function ArchiveWorkspace({
                           </button>
                         </div>
                       </div>
+                    ) : search.trim() ? (
+                      <p className="hint">{t('archiveWorkspace.noFilenameMatches')}</p>
+                    ) : activeFilterCount > 0 ? (
+                      <p className="hint">{t('archiveFilters.noMatches')}</p>
+                    ) : scanning ? (
+                      <p className="hint" aria-busy="true">{t('archiveWorkspace.indexingRecordings')}</p>
                     ) : (
-                      <p className="hint">{search.trim()
-                        ? t('archiveWorkspace.noFilenameMatches')
-                        : activeFilterCount > 0
-                          ? t('archiveFilters.noMatches')
-                          : t('archiveWorkspace.noRecordings')}</p>
+                      <div className="archive-onboarding">
+                        <p>{t('archiveWorkspace.noRecordings')}</p>
+                        <div className="archive-onboarding-actions">
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={onOpenFolder}
+                            disabled={opening}
+                          >
+                            <FolderPlus aria-hidden="true" />
+                            {t('archiveWorkspace.addFolder')}
+                          </button>
+                          <button type="button" onClick={() => void rescan()}>
+                            <RefreshCw aria-hidden="true" />
+                            {t('archiveWorkspace.rescan')}
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
                 ) : (

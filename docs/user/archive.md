@@ -85,7 +85,7 @@ Click **Filters** above the recording list to expand or collapse the controls. T
 
 When multiple filters are active, a flight must match all of them.
 
-Click **Clear filters** inside the filter panel (or **Clear all** beside **Filters** when any search or filter is active) to reset every search and filter back to its default and restore the full library on both the list and map.
+Click **Clear all** inside the filter panel or beside **Filters** (shown when any search or filter is active) to reset every search and filter back to its default and restore the full library on both the list and map.
 
 ## Thumbnails, Reveal in folder, and archive exports
 
