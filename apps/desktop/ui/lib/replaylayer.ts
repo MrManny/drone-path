@@ -1,6 +1,7 @@
 import { MercatorCoordinate } from 'maplibre-gl';
 import type { CustomLayerInterface, Map } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -62,7 +63,7 @@ function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
 }
 
 function trailColor(hex: string | null): [number, number, number, number] {
-  const color = /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex ?? '') && hex ? hex : '#e87f54';
+  const color = /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex ?? '') && hex ? hex : TRAIL_COLOR;
   const channel = (offset: number) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
   return [channel(1), channel(3), channel(5), color.length === 9 ? channel(7) : 1];
 }

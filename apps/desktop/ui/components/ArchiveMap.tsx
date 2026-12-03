@@ -7,6 +7,7 @@ import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
+import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
 import { TILE_BASE } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
@@ -24,7 +25,7 @@ import type { ArchiveMapView } from '../hooks/useArchiveWorkspace.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
-const SELECTED_COLOR = '#e87f54';
+const SELECTED_COLOR = TRAIL_COLOR;
 const HOVER_COLOR = '#f0a967';
 const CLUSTER_BORDER = '#232323';
 const FLIGHT_PALETTE = [

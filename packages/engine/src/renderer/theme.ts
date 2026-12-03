@@ -12,7 +12,7 @@ export interface Theme {
   vignette: number;
 }
 
-const TRAIL_COLOR = '#e87f54';
+export const TRAIL_COLOR = '#e87f54';
 
 interface Rgb {
   r: number;
