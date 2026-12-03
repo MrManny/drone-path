@@ -18,6 +18,7 @@ import { useTranslation } from '../lib/i18n.js';
 import { archivePreviewFrames } from '../lib/restylemeta.js';
 import { DialogShell } from './DialogShell.js';
 import { ExportDone } from './ExportDone.js';
+import { ExportDoneActions } from './ExportDoneActions.js';
 import { ExportForm } from './ExportForm.js';
 import { ExportPreview } from './ExportPreview.js';
 import { ExportRunning } from './ExportRunning.js';
@@ -134,22 +135,16 @@ export function ExportModal({
           </button>
         ) : null}
         {phase === 'done' && result ? (
-          <>
+          <ExportDoneActions
+            onReveal={() => onRunDone((deps) => deps.revealExportOutput({ out: result.out }))}
+          >
             <button
               type="button"
               onClick={() => onRunDone((deps) => deps.openExportOutput({ out: result.out }))}
             >
               {t('exportModal.openVideo')}
             </button>
-            <button
-              type="button"
-              className="dialog-primary"
-              data-phase-focus
-              onClick={() => onRunDone((deps) => deps.revealExportOutput({ out: result.out }))}
-            >
-              {t('exportModal.revealInFolder')}
-            </button>
-          </>
+          </ExportDoneActions>
         ) : null}
       </div>
     </DialogShell>

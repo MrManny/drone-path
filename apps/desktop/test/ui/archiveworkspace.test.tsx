@@ -1726,7 +1726,7 @@ describe('Unified archive-first explorer shell', () => {
       ),
     );
     await within(dialog).findByText('Archive exported.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Export flight' })).toBeNull();
     expect(search.value).toBe('DJI');
     expect(

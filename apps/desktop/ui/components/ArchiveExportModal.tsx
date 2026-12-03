@@ -10,6 +10,8 @@ import { appBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
+import { ExportDoneActions } from './ExportDoneActions.js';
+import { ExportRunning } from './ExportRunning.js';
 
 export type ArchiveExportScope = 'all' | 'filtered' | 'flight';
 
@@ -111,6 +113,12 @@ export function ArchiveExportModal({
   }
 
   const busy = phase === 'exporting';
+  const phaseText =
+    phase === 'exporting'
+      ? t('archiveExportModal.exporting')
+      : phase === 'done'
+        ? t('archiveExportModal.finished')
+        : '';
 
   useEffect(() => {
     onBusyChange?.(busy);
@@ -130,31 +138,11 @@ export function ArchiveExportModal({
       blockedReason={busy ? t('archiveExportModal.busyClose') : undefined}
       focusKey={phase}
     >
-      {phase === 'done' && exportedPath ? (
-        <div>
-          <p className="phase-status" role="status">
-            {t('archiveExportModal.finished')}
-          </p>
-          {error ? <ErrorNotice error={error} /> : null}
-          <p className="export-path" title={exportedPath}>
-            {exportedPath}
-          </p>
-          <div className="dialog-actions">
-            <button type="button" onClick={onClose}>
-              {t('archiveExportModal.done')}
-            </button>
-            <button
-              type="button"
-              className="dialog-primary"
-              data-phase-focus
-              onClick={() => void handleReveal()}
-            >
-              {t('archiveExportModal.revealInFolder')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div>
+      <div>
+        <p className="phase-status" role="status">
+          {phaseText}
+        </p>
+        {phase === 'form' ? (
           <div className="archive-export-options">
             <div className="settings-row">
               <label className="settings-label" htmlFor={formatId}>
@@ -162,7 +150,6 @@ export function ArchiveExportModal({
               </label>
               <select
                 id={formatId}
-                disabled={busy}
                 value={format}
                 onChange={(event) => setFormat(event.target.value as ArchiveExportFormat)}
               >
@@ -180,7 +167,6 @@ export function ArchiveExportModal({
                 <input
                   type="checkbox"
                   className="toggle"
-                  disabled={busy}
                   checked={redactEnabled}
                   onChange={(event) => setRedactEnabled(event.target.checked)}
                 />
@@ -196,7 +182,6 @@ export function ArchiveExportModal({
                     type="number"
                     min={1}
                     step={50}
-                    disabled={busy}
                     aria-invalid={!redactValid}
                     value={redactInput}
                     onChange={(event) => setRedactInput(event.target.value)}
@@ -216,7 +201,7 @@ export function ArchiveExportModal({
                     <input
                       type="checkbox"
                       className="toggle"
-                      disabled={busy || redactEnabled}
+                      disabled={redactEnabled}
                       checked={includeGaze && !redactEnabled}
                       onChange={(event) => setIncludeGaze(event.target.checked)}
                     />
@@ -226,7 +211,6 @@ export function ArchiveExportModal({
                     <input
                       type="checkbox"
                       className="toggle"
-                      disabled={busy}
                       checked={offline}
                       onChange={(event) => setOffline(event.target.checked)}
                     />
@@ -246,25 +230,36 @@ export function ArchiveExportModal({
               <p className="hint">{t('archiveExportModal.filteredNote')}</p>
             ) : null}
           </div>
-
-          {error ? <ErrorNotice error={error} /> : null}
-
-          <div className="dialog-actions">
-            <button type="button" disabled={busy} onClick={onClose}>
+        ) : null}
+        {phase === 'exporting' ? <ExportRunning fraction={null} error={error} /> : null}
+        {phase !== 'exporting' && error ? <ErrorNotice error={error} /> : null}
+        {phase === 'done' && exportedPath ? (
+          <p className="export-path" title={exportedPath}>
+            {exportedPath}
+          </p>
+        ) : null}
+      </div>
+      <div className="dialog-actions">
+        {phase === 'form' ? (
+          <>
+            <button type="button" onClick={onClose}>
               {t('archiveExportModal.cancel')}
             </button>
             <button
               type="button"
               className="dialog-primary"
               data-phase-focus
-              disabled={busy || !redactValid}
+              disabled={!redactValid}
               onClick={() => void handleStartExport()}
             >
-              {busy ? t('archiveExportModal.exporting') : t('archiveExportModal.startExport')}
+              {t('archiveExportModal.startExport')}
             </button>
-          </div>
-        </div>
-      )}
+          </>
+        ) : null}
+        {phase === 'done' && exportedPath ? (
+          <ExportDoneActions onReveal={() => void handleReveal()} />
+        ) : null}
+      </div>
     </DialogShell>
   );
 }
