@@ -67,7 +67,7 @@ export function ExportPreview({
           } as CSSProperties
         }
       >
-        <div className="scene-host" style={{ isolation: 'isolate' }} ref={hostRef} />
+        <div className="scene-host" ref={hostRef} />
       </div>
       {note ? (
         <p className="export-preview-note">{t('exportPreview.mapOnly')}</p>

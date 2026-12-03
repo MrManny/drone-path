@@ -45,7 +45,7 @@ export function MapAppearancePreview({
         className="map-appearance-frame"
         style={{ aspectRatio: `${data.width} / ${data.height}` }}
       >
-        <div className="scene-host" style={{ isolation: 'isolate' }} ref={hostRef} />
+        <div className="scene-host" ref={hostRef} />
         <div className="preview-chips">
           <HudChips
             abbreviated

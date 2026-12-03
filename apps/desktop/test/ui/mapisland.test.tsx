@@ -8,6 +8,7 @@ import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/sc
 import { MapIsland } from '../../ui/components/MapIsland.js';
 import type { FakeObserver } from './harness.js';
 import { flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 const fakeL = vi.hoisted((): LeafletApi => {
   const layer = { addTo: () => {}, remove: () => {} };
@@ -121,7 +122,9 @@ describe('MapIsland', () => {
   it('isolates the map stacking so leaflet cannot paint over the pip', () => {
     const { container } = render(<MapIsland data={DATA} onScene={vi.fn()} />);
     const host = container.querySelector('#scene-host') as HTMLElement;
-    expect(host.style.isolation).toBe('isolate');
+    const stylesheet = mountDesktopStyles();
+    expect(getComputedStyle(host).isolation).toBe('isolate');
+    stylesheet.remove();
   });
 
   it('restyles the scene in place when the data changes', async () => {

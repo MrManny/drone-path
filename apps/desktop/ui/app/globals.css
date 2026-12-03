@@ -456,6 +456,7 @@ button.primary {
 .scene-host {
   position: absolute;
   inset: 0;
+  isolation: isolate;
 }
 .map-card {
   position: relative;
