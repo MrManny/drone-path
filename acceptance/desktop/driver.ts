@@ -1,49 +1,121 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { _electron } from 'playwright-core';
-import type { ElectronApplication, Page } from 'playwright-core';
+import type { ElectronApplication, Locator, Page } from 'playwright-core';
 
-import { project } from 'drone-path-core/geo';
+import { haversineM, project } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import { solidPng } from 'drone-path-engine/png';
 
 import { resolveLocation } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 import type { DesktopClipFixture, DesktopFixtureWorkspace } from './fixtures.js';
+import {
+  bboxCenter,
+  bboxContains,
+  bboxIntersects,
+  computeFitBoundsZoom,
+  describeViewport,
+  distanceToSegmentPx,
+  isInsideCanvas,
+  probeVectorCanvasInPage,
+  readViewportInPage,
+  routeSamples,
+  sameViewport,
+  toCanvasPoint,
+  toPagePoint,
+  vectorCanvasHasInkInPage,
+  viewBounds,
+} from './mapview.js';
+import type { MapViewport, ScreenPoint } from './mapview.js';
+import { answerNativeDialog, installNativeDialogs, unusedDialogAnswers } from './nativedialogs.js';
 
 const MAIN_SCRIPT = path.join(REPO_ROOT, 'apps', 'desktop', 'app', 'main.mjs');
 const require = createRequire(import.meta.url);
+const POINT_MARKER_FILL: readonly [number, number, number] = [0xe8, 0x7f, 0x54];
+const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
+const VIEW_FIT_PADDING_PX = 48;
+const VIEW_FIT_MAX_ZOOM = 16;
 
-function computeFitBoundsZoom(bounds: Bbox, width: number, height: number, paddingPx: number, maxZoom: number): number {
-  const targetWidth = Math.max(64, width - paddingPx * 2);
-  const targetHeight = Math.max(64, height - paddingPx * 2);
-  for (let zoom = maxZoom; zoom >= 0; zoom -= 1) {
-    const sw = project(bounds.minLon, bounds.minLat, zoom);
-    const ne = project(bounds.maxLon, bounds.maxLat, zoom);
-    if (ne.x - sw.x <= targetWidth && sw.y - ne.y <= targetHeight) {
-      return zoom;
-    }
-  }
-  return 0;
+export type MainPaneContent = 'map' | 'player';
+
+interface LibrarySnapshot {
+  roots: string[];
+  recordings: string[];
 }
 
-function projectPointOnFittedCanvas(
-  bounds: Bbox,
-  point: LatLon,
-  canvasWidth: number,
-  canvasHeight: number,
-): { x: number; y: number } {
-  const zoom = computeFitBoundsZoom(bounds, canvasWidth, canvasHeight, 32, 16);
-  const centerLat = (bounds.minLat + bounds.maxLat) / 2;
-  const centerLon = (bounds.minLon + bounds.maxLon) / 2;
-  const centerPx = project(centerLon, centerLat, zoom);
-  const targetPx = project(point.lon, point.lat, zoom);
-  return {
-    x: canvasWidth / 2 + (targetPx.x - centerPx.x),
-    y: canvasHeight / 2 + (targetPx.y - centerPx.y),
-  };
+interface ExplorerContext {
+  view: MapViewport;
+  library: LibrarySnapshot;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function colorNear(actual: readonly number[], expected: readonly number[], tolerance = 40): boolean {
+  return expected.every((channel, index) => Math.abs((actual[index] ?? 0) - channel) <= tolerance);
+}
+
+async function poll<T>(
+  description: string,
+  attempt: () => Promise<T | null | undefined | false>,
+  timeoutMs = 10_000,
+  intervalMs = 150,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown = null;
+  for (;;) {
+    try {
+      const value = await attempt();
+      if (value !== null && value !== undefined && value !== false) return value;
+    } catch (cause) {
+      lastError = cause;
+    }
+    if (Date.now() >= deadline) {
+      const detail = lastError instanceof Error ? `: ${lastError.message}` : '';
+      throw new Error(`timed out waiting for ${description}${detail}`, lastError ? { cause: lastError } : undefined);
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+function parseGpxTracks(xml: string): LatLon[][] {
+  const tracks: LatLon[][] = [];
+  for (const [, body] of xml.matchAll(/<trk>([\s\S]*?)<\/trk>/g)) {
+    const points: LatLon[] = [];
+    for (const [, lat, lon] of body.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"/g)) {
+      points.push({ lat: Number(lat), lon: Number(lon) });
+    }
+    tracks.push(points);
+  }
+  return tracks;
+}
+
+/** Exported tracks may be simplified, so every exported point must lie on the route and reach both of its ends. */
+function trackFollowsClip(track: readonly LatLon[], clip: DesktopClipFixture): boolean {
+  if (track.length === 0) return false;
+  const ends = [clip.waypoints[0], clip.waypoints[clip.waypoints.length - 1]];
+  return track.every((point) => routeDistanceM(point, clip.waypoints) <= 25) &&
+    ends.every((end) => track.some((point) => haversineM(point, end) <= 25));
+}
+
+function routeDistanceM(point: LatLon, route: readonly LatLon[]): number {
+  let best = Infinity;
+  for (const [index, start] of route.entries()) {
+    const end = route[index + 1] ?? start;
+    for (let step = 0; step <= 20; step += 1) {
+      const t = step / 20;
+      best = Math.min(best, haversineM(point, {
+        lat: start.lat + (end.lat - start.lat) * t,
+        lon: start.lon + (end.lon - start.lon) * t,
+      }));
+    }
+  }
+  return best;
 }
 
 export class DesktopAppDriver {
@@ -51,6 +123,10 @@ export class DesktopAppDriver {
   private app: ElectronApplication | null = null;
   private page: Page | null = null;
   private selectedRecording: string | null = null;
+  private launchPid: number | null = null;
+  private launchMarker: string | null = null;
+  private contextBefore: ExplorerContext | null = null;
+  private sidepaneScrollBefore: number | null = null;
   private readonly mainStderrLines: string[] = [];
   private readonly rendererLogLines: string[] = [];
 
@@ -58,7 +134,7 @@ export class DesktopAppDriver {
     this.workspace = workspace;
   }
 
-  private requireWorkspace(): DesktopFixtureWorkspace {
+  requireWorkspace(): DesktopFixtureWorkspace {
     if (!this.workspace) throw new Error('desktop fixture workspace has not been prepared');
     return this.workspace;
   }
@@ -68,16 +144,29 @@ export class DesktopAppDriver {
     return this.page;
   }
 
-  private findClip(recordingName: string): DesktopClipFixture {
-    const workspace = this.requireWorkspace();
-    const match = workspace.clips.find((clip) => clip.recording === recordingName);
-    if (!match) throw new Error(`unknown fixture recording '${recordingName}'`);
-    return match;
+  private requireApp(): ElectronApplication {
+    if (!this.app) throw new Error('desktop application has not been launched');
+    return this.app;
   }
+
+  private findClip(recordingName: string): DesktopClipFixture {
+    return this.requireWorkspace().findClip(recordingName);
+  }
+
+  private sidepane(): Locator {
+    return this.requirePage().locator('.archive-sidebar');
+  }
+
+  private mapCanvas(): Locator {
+    return this.requirePage().getByTestId('archive-map-canvas');
+  }
+
+  // ---- Launch and lifecycle ------------------------------------------------
 
   async launch(): Promise<void> {
     const workspace = this.requireWorkspace();
     const executablePath = require('electron') as string;
+    workspace.seedMapTiles();
 
     const app = await _electron.launch({
       executablePath,
@@ -87,6 +176,7 @@ export class DesktopAppDriver {
       timeout: 45_000,
     });
     this.app = app;
+    this.launchPid = app.process().pid ?? null;
 
     app.process().stderr?.on('data', (chunk: Buffer) => {
       for (const line of chunk.toString('utf8').split(/\r?\n/)) {
@@ -108,6 +198,7 @@ export class DesktopAppDriver {
         return new Response('offline acceptance test', { status: 503 });
       };
     }, placeholderTileBase64);
+    await installNativeDialogs(app);
 
     const page = await app.firstWindow({ timeout: 45_000 });
     this.page = page;
@@ -119,37 +210,253 @@ export class DesktopAppDriver {
     });
 
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('.archive-sidebar').waitFor({ state: 'visible', timeout: 30_000 });
-    await page.getByTestId('archive-map-canvas').waitFor({ state: 'visible', timeout: 30_000 });
+    await this.sidepane().waitFor({ state: 'visible', timeout: 30_000 });
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: 30_000 });
 
-    const expectedCountLabel = `${workspace.clips.length} recording`;
-    await page.locator('.archive-clips-counts .readout').filter({ hasText: expectedCountLabel }).waitFor({
-      timeout: 30_000,
-    });
-    // Wait for initial map setup and startup scan to settle so fitBounds and vector paths are stable.
+    if (workspace.watchedRoots.length === 0) {
+      await page.locator('.archive-onboarding').waitFor({ state: 'visible', timeout: 30_000 });
+    } else {
+      await this.waitForRecordingCount(workspace.indexedClips.length);
+    }
+    await this.waitForMapSettled();
+    this.launchMarker = `launch-${Date.now()}`;
+    await page.evaluate((marker) => {
+      (window as unknown as Record<string, unknown>).__acceptanceLaunchMarker = marker;
+    }, this.launchMarker);
+  }
+
+  private async waitForRecordingCount(count: number, timeout = 30_000): Promise<void> {
+    const label = new RegExp(`^${count} recordings?$`);
+    await this.requirePage().locator('.archive-clips-counts .readout').filter({ hasText: label }).waitFor({ timeout });
+  }
+
+  private async waitForScanIdle(): Promise<void> {
+    await this.requirePage()
+      .locator('[role="status"]')
+      .filter({ hasText: /^Scanning…/ })
+      .waitFor({ state: 'hidden', timeout: 30_000 })
+      .catch(() => undefined);
+  }
+
+  /** Waits for initial map setup and the startup scan so fitBounds and vector paths are stable. */
+  private async waitForMapSettled(): Promise<void> {
+    const page = this.requirePage();
     await page.getByText('Preparing map…').waitFor({ state: 'hidden', timeout: 30_000 }).catch(() => undefined);
-    await page.locator('[role="status"]').filter({ hasText: /^Scanning…/ }).waitFor({
-      state: 'hidden',
-      timeout: 30_000,
-    }).catch(() => undefined);
+    await this.waitForScanIdle();
+    await this.readViewport();
     await page.waitForTimeout(300);
   }
 
-  async selectFlightPathOnMap(recordingName: string): Promise<void> {
-    const workspace = this.requireWorkspace();
+  async assertNotRestarted(): Promise<void> {
+    const app = this.requireApp();
     const page = this.requirePage();
+    if (page.isClosed()) throw new Error('the Drone Path window was closed');
+    if (app.process().pid !== this.launchPid || app.process().exitCode !== null) {
+      throw new Error('Drone Path Desktop was restarted');
+    }
+    const marker = await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__acceptanceLaunchMarker ?? null,
+    );
+    if (marker !== this.launchMarker) throw new Error('the Drone Path window was reloaded');
+  }
+
+  // ---- Map viewport --------------------------------------------------------
+
+  async readViewport(): Promise<MapViewport> {
+    const page = this.requirePage();
+    let previous: MapViewport | null = null;
+    return poll('a settled Archive map viewport', async () => {
+      const current = await page.evaluate(readViewportInPage);
+      const settled = current !== null && previous !== null && sameViewport(previous, current, 0.5) ? current : null;
+      previous = current;
+      return settled;
+    }, 15_000, 200);
+  }
+
+  private async rememberExplorerContext(): Promise<void> {
+    if (!(await this.mapCanvas().isVisible().catch(() => false))) return;
+    this.contextBefore = { view: await this.readViewport(), library: await this.librarySnapshot() };
+  }
+
+  private async librarySnapshot(): Promise<LibrarySnapshot> {
+    return this.requirePage().evaluate(async () => {
+      const api = (window as unknown as {
+        dronepath: {
+          listArchiveRoots: () => Promise<string[]>;
+          queryArchive: () => Promise<{ flights: Array<{ clips: Array<{ path: string }> }> }>;
+        };
+      }).dronepath;
+      const roots = [...(await api.listArchiveRoots())].sort();
+      const result = await api.queryArchive();
+      const recordings = result.flights.flatMap((flight) => flight.clips.map((clip) => clip.path)).sort();
+      return { roots, recordings };
+    });
+  }
+
+  private requireContextBefore(): ExplorerContext {
+    if (!this.contextBefore) throw new Error('no Archive map view was recorded before leaving the map');
+    return this.contextBefore;
+  }
+
+  async assertSameMapViewAsBefore(): Promise<void> {
+    const before = this.requireContextBefore().view;
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: 20_000 });
+    let after: MapViewport | null = null;
+    try {
+      await poll('the Archive map to restore its view', async () => {
+        after = await this.readViewport();
+        // Leaflet re-centers by a pixel or two when the restored map pane settles its size.
+        return sameViewport(before, after, 4);
+      }, 5_000);
+    } catch (cause) {
+      const actual = after ? describeViewport(after) : 'unknown';
+      throw new Error(`expected the Archive map at ${describeViewport(before)}, got ${actual}`, { cause });
+    }
+  }
+
+  async assertLibrarySameAsBefore(): Promise<void> {
+    const before = this.requireContextBefore().library;
+    const after = await this.librarySnapshot();
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      throw new Error(`expected watched folders and recordings ${JSON.stringify(before)}, got ${JSON.stringify(after)}`);
+    }
+  }
+
+  private async pageXY(point: LatLon): Promise<{ view: MapViewport; page: ScreenPoint }> {
+    const view = await this.readViewport();
+    const local = toCanvasPoint(view, point);
+    if (!isInsideCanvas(view, local, 1)) {
+      throw new Error(`${point.lat}, ${point.lon} is outside the Archive map view (${describeViewport(view)})`);
+    }
+    return { view, page: toPagePoint(view, point) };
+  }
+
+  async panAndZoomToBounds(bounds: Bbox): Promise<void> {
+    const page = this.requirePage();
+    const first = await this.readViewport();
+    const targetZoom = computeFitBoundsZoom(bounds, first.width, first.height, VIEW_FIT_PADDING_PX, VIEW_FIT_MAX_ZOOM);
+    const center = bboxCenter(bounds);
+    await this.panTo(center);
+    for (let guard = 0; guard < 24; guard += 1) {
+      const view = await this.readViewport();
+      if (view.zoom === targetZoom) break;
+      const button = view.zoom < targetZoom ? 'Zoom in' : 'Zoom out';
+      await page.getByRole('button', { name: button, exact: true }).click();
+      await poll(`the Archive map to leave zoom ${view.zoom}`, async () => (await this.readViewport()).zoom !== view.zoom);
+    }
+    await this.panTo(center);
+    // Let debounced viewport consumers (map-view filter, detail queries) catch up.
+    await page.waitForTimeout(600);
+  }
+
+  private async panTo(center: LatLon): Promise<void> {
+    const page = this.requirePage();
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const view = await this.readViewport();
+      const target = project(center.lon, center.lat, view.zoom);
+      let dx = view.centerX - target.x;
+      let dy = view.centerY - target.y;
+      if (Math.hypot(dx, dy) <= 1) return;
+      const maxStep = Math.min(view.width, view.height) / 3;
+      const startX = view.left + view.width / 2;
+      const startY = view.top + view.height / 2;
+      while (Math.hypot(dx, dy) > 0.5) {
+        const scale = Math.min(1, maxStep / Math.hypot(dx, dy));
+        const stepX = dx * scale;
+        const stepY = dy * scale;
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(startX + stepX, startY + stepY, { steps: 12 });
+        // Holding still before release keeps Leaflet from adding inertia.
+        await page.waitForTimeout(350);
+        await page.mouse.up();
+        dx -= stepX;
+        dy -= stepY;
+        await page.waitForTimeout(150);
+      }
+    }
+    const view = await this.readViewport();
+    const target = project(center.lon, center.lat, view.zoom);
+    if (Math.hypot(view.centerX - target.x, view.centerY - target.y) > 2) {
+      throw new Error(`could not pan the Archive map to ${center.lat}, ${center.lon}`);
+    }
+  }
+
+  async assertMapFrames(clips: readonly DesktopClipFixture[]): Promise<void> {
+    const bounds = viewBounds(await this.readViewport());
+    for (const clip of clips) {
+      if (!bboxContains(bounds, clip.bbox)) throw new Error(`the Archive map does not frame '${clip.recording}'`);
+    }
+  }
+
+  async assertBoundsOutsideView(bounds: Bbox): Promise<void> {
+    const view = await this.readViewport();
+    if (bboxIntersects(viewBounds(view), bounds)) {
+      throw new Error(`expected the area to be outside the Archive map view (${describeViewport(view)})`);
+    }
+  }
+
+  // ---- Map paths and point search -----------------------------------------
+
+  private async probe(points: readonly ScreenPoint[], radius = 1): Promise<Array<[number, number, number, number]>> {
+    return this.requirePage().evaluate(probeVectorCanvasInPage, points.map(({ x, y }) => ({ x, y, radius })));
+  }
+
+  private async mappedState(expected: readonly DesktopClipFixture[], exclusive: boolean): Promise<string | null> {
+    const workspace = this.requireWorkspace();
+    const view = await this.readViewport();
+    for (const clip of expected) {
+      const samples = routeSamples(clip.waypoints)
+        .map((point) => toCanvasPoint(view, point))
+        .filter((point) => isInsideCanvas(view, point, 2));
+      // Paths beyond the current view cannot be observed; the sidepane list still covers them.
+      if (samples.length === 0) continue;
+      const pixels = await this.probe(samples.map((point) => ({ x: point.x + view.left, y: point.y + view.top })));
+      const inked = pixels.filter((pixel) => pixel[3] > 0).length;
+      if (inked < Math.ceil(samples.length * 0.6)) return `'${clip.recording}' has no flight path on the Archive map`;
+    }
+    if (!exclusive) return null;
+
+    const expectedSegments = expected.flatMap((clip) => {
+      const points = clip.waypoints.map((point) => toCanvasPoint(view, point));
+      return points.slice(1).map((point, index) => [points[index], point] as const);
+    });
+    const names = new Set(expected.map((clip) => clip.recording));
+    for (const clip of workspace.indexedClips.filter((candidate) => !names.has(candidate.recording))) {
+      const samples = routeSamples(clip.waypoints)
+        .map((point) => toCanvasPoint(view, point))
+        .filter((point) => isInsideCanvas(view, point, 2))
+        .filter((point) => expectedSegments.every(([a, b]) => distanceToSegmentPx(point, a, b) > 8));
+      if (samples.length === 0) continue;
+      const pixels = await this.probe(samples.map((point) => ({ x: point.x + view.left, y: point.y + view.top })));
+      if (pixels.some((pixel) => pixel[3] > 0)) return `'${clip.recording}' is still drawn on the Archive map`;
+    }
+    return null;
+  }
+
+  async assertMapped(recordings: readonly string[], exclusive: boolean): Promise<void> {
+    const clips = recordings.map((name) => this.findClip(name));
+    let problem: string | null = null;
+    try {
+      await poll('the Archive map paths', async () => {
+        problem = await this.mappedState(clips, exclusive);
+        return problem === null;
+      });
+    } catch (cause) {
+      throw new Error(problem ?? 'the Archive map paths did not match', { cause });
+    }
+  }
+
+  async assertNoFlightPaths(): Promise<void> {
+    const page = this.requirePage();
+    await poll('the Archive map to clear its flight paths', async () => !(await page.evaluate(vectorCanvasHasInkInPage)));
+  }
+
+  async selectFlightPathOnMap(recordingName: string): Promise<void> {
     const clip = this.findClip(recordingName);
     const midpoint = clip.waypoints[Math.floor(clip.waypoints.length / 2)];
-    const canvas = page.getByTestId('archive-map-canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('archive map canvas has no bounding box');
-
-    const pos = projectPointOnFittedCanvas(workspace.overallBounds, midpoint, box.width, box.height);
-    if (pos.x < 1 || pos.y < 1 || pos.x > box.width - 1 || pos.y > box.height - 1) {
-      throw new Error(`computed map click (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) is outside ${box.width}x${box.height} canvas`);
-    }
-
-    await canvas.click({ position: { x: Math.round(pos.x), y: Math.round(pos.y) } });
+    const { page: target } = await this.pageXY(midpoint);
+    await this.requirePage().mouse.click(Math.round(target.x), Math.round(target.y));
     this.selectedRecording = recordingName;
   }
 
@@ -166,37 +473,22 @@ export class DesktopAppDriver {
     if (!recordingName) {
       throw new Error('no recording has been selected on the Archive map');
     }
+    await this.rememberExplorerContext();
 
     const popover = page.getByRole('region', { name: 'Clips at selected point' });
     if (await popover.isVisible().catch(() => false)) {
       await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
-      const hitButton = popover.getByRole('button', {
-        name: new RegExp(`Open ${recordingName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} at .* in Review`),
-      });
-      await hitButton.click({ timeout: 10_000 });
-      return;
+      await this.pointHitButton(recordingName).click({ timeout: 10_000 });
+    } else {
+      await page.locator('.archive-map-open-btn').click({ timeout: 10_000 });
     }
-
-    await page.locator('.archive-map-open-btn').click({ timeout: 10_000 });
+    await this.assertPlayerOpen(recordingName);
   }
 
-  async assertReviewWorkspaceOpen(recordingName: string): Promise<void> {
-    const page = this.requirePage();
-    this.findClip(recordingName);
-
-    await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
-      timeout: 20_000,
-    });
-    const sessionMatches = await page.evaluate(async () => {
-      const api = (window as unknown as { dronepath?: { getSession?: () => Promise<{ video?: { src?: string } } | null> } }).dronepath;
-      const session = await api?.getSession?.();
-      return session?.video?.src ?? null;
-    });
-    if (!sessionMatches || !sessionMatches.includes(encodeURIComponent(recordingName))) {
-      throw new Error(`expected active Review session for '${recordingName}', got '${String(sessionMatches)}'`);
-    }
+  private pointHitButton(recordingName: string): Locator {
+    return this.requirePage()
+      .getByRole('region', { name: 'Clips at selected point' })
+      .getByRole('button', { name: new RegExp(`Open ${escapeRegExp(recordingName)} at .* in Review`) });
   }
 
   async startPointSearch(): Promise<void> {
@@ -206,19 +498,8 @@ export class DesktopAppDriver {
   }
 
   async clickLocationOnMap(locationName: string): Promise<void> {
-    const workspace = this.requireWorkspace();
-    const page = this.requirePage();
-    const location = resolveLocation(locationName);
-    const canvas = page.getByTestId('archive-map-canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('archive map canvas has no bounding box');
-
-    const pos = projectPointOnFittedCanvas(workspace.overallBounds, location, box.width, box.height);
-    if (pos.x < 1 || pos.y < 1 || pos.x > box.width - 1 || pos.y > box.height - 1) {
-      throw new Error(`computed map click (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) is outside ${box.width}x${box.height} canvas`);
-    }
-
-    await canvas.click({ position: { x: Math.round(pos.x), y: Math.round(pos.y) } });
+    const { page: target } = await this.pageXY(resolveLocation(locationName));
+    await this.requirePage().mouse.click(Math.round(target.x), Math.round(target.y));
   }
 
   async assertPointPopoverContains(recordingName: string): Promise<void> {
@@ -227,23 +508,109 @@ export class DesktopAppDriver {
     const popover = page.getByRole('region', { name: 'Clips at selected point' });
     await popover.waitFor({ state: 'visible', timeout: 10_000 });
     await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
-    const hitButton = popover.getByRole('button', {
-      name: new RegExp(`Open ${recordingName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} at .* in Review`),
-    });
-    await hitButton.waitFor({ state: 'visible', timeout: 10_000 });
+    await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: 10_000 });
   }
 
   async openRecordingFromPointPopover(recordingName: string): Promise<void> {
+    await this.assertPointPopoverContains(recordingName);
+    await this.rememberExplorerContext();
+    await this.pointHitButton(recordingName).click({ timeout: 10_000 });
+    this.selectedRecording = recordingName;
+  }
+
+  async assertPointMarkerAt(locationName: string): Promise<void> {
+    const location = resolveLocation(locationName);
+    await poll(`the point marker at ${locationName}`, async () => {
+      const { page: center } = await this.pageXY(location);
+      // The fill sits at the point; the light ring 8 px above and below stays clear of east-west paths.
+      const [fill, north, south] = await this.probe([
+        center,
+        { x: center.x, y: center.y - 8 },
+        { x: center.x, y: center.y + 8 },
+      ], 0);
+      return colorNear(fill, POINT_MARKER_FILL) && (colorNear(north, POINT_MARKER_RING) || colorNear(south, POINT_MARKER_RING));
+    });
+  }
+
+  async assertToggleButtonActive(name: string): Promise<void> {
+    await this.requirePage()
+      .getByRole('button', { name, exact: true })
+      .and(this.requirePage().locator('[aria-pressed="true"]'))
+      .waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
+  // ---- Player and layout ---------------------------------------------------
+
+  async assertPlayerOpen(recordingName: string): Promise<void> {
     const page = this.requirePage();
     this.findClip(recordingName);
-    const popover = page.getByRole('region', { name: 'Clips at selected point' });
-    await popover.waitFor({ state: 'visible', timeout: 10_000 });
-    await popover.getByText('Finding matching clips…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
-    const hitButton = popover.getByRole('button', {
-      name: new RegExp(`Open ${recordingName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} at .* in Review`),
+
+    await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: 20_000 });
+    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
+      timeout: 20_000,
     });
-    await hitButton.click({ timeout: 10_000 });
-    this.selectedRecording = recordingName;
+    await poll(`the player to load '${recordingName}'`, async () => {
+      const source = await page.evaluate(async () => {
+        const api = (window as unknown as { dronepath?: { getSession?: () => Promise<{ video?: { src?: string } } | null> } }).dronepath;
+        const session = await api?.getSession?.();
+        return session?.video?.src ?? null;
+      });
+      return source !== null && source.includes(encodeURIComponent(recordingName));
+    }, 20_000);
+  }
+
+  async assertPlayerChrome(): Promise<void> {
+    const page = this.requirePage();
+    await page.locator('.explorer-player .map-card .map-card-map').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.locator('.explorer-player .transport').waitFor({ state: 'visible', timeout: 20_000 });
+  }
+
+  private mainPaneContent(content: MainPaneContent): Locator {
+    const page = this.requirePage();
+    return content === 'map' ? page.locator('.explorer-main .archive-map-pane') : page.locator('.explorer-main .explorer-player');
+  }
+
+  async assertMainPaneBesideSidepane(content: MainPaneContent): Promise<void> {
+    const main = this.mainPaneContent(content);
+    await main.waitFor({ state: 'visible', timeout: 20_000 });
+    await this.sidepane().waitFor({ state: 'visible', timeout: 10_000 });
+    await poll(`the ${content} to sit beside the flight sidepane`, async () => {
+      const side = await this.sidepane().boundingBox();
+      const pane = await main.boundingBox();
+      return side !== null && pane !== null && side.width > 0 && pane.width > 0 && pane.x >= side.x + side.width - 1;
+    });
+  }
+
+  async assertMainPaneFillsWidth(content: MainPaneContent): Promise<void> {
+    const main = this.mainPaneContent(content);
+    await main.waitFor({ state: 'visible', timeout: 20_000 });
+    await this.sidepane().waitFor({ state: 'hidden', timeout: 10_000 });
+    const stage = this.requirePage().locator('.archive-stage');
+    await poll(`the ${content} to fill the workspace width`, async () => {
+      const pane = await main.boundingBox();
+      const full = await stage.boundingBox();
+      return pane !== null && full !== null && Math.abs(pane.x - full.x) <= 1 && Math.abs(pane.width - full.width) <= 2;
+    });
+  }
+
+  async collapseSidepane(): Promise<void> {
+    await this.requirePage().getByRole('button', { name: 'Collapse flights pane', exact: true }).click();
+    await this.sidepane().waitFor({ state: 'hidden', timeout: 10_000 });
+  }
+
+  async expandSidepane(): Promise<void> {
+    await this.requirePage().getByRole('button', { name: 'Expand flights pane', exact: true }).click();
+    await this.sidepane().waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
+  async choose(label: string): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('button', { name: label, exact: true }).locator('visible=true').first().click({ timeout: 10_000 });
+    if (label === 'Back to map') {
+      await this.mapCanvas().waitFor({ state: 'visible', timeout: 20_000 });
+      await this.waitForMapSettled();
+    }
   }
 
   async assertReviewTimestampNear(expectedSec: number, toleranceSec = 0.5): Promise<void> {
@@ -257,6 +624,403 @@ export class DesktopAppDriver {
       { timeout: 15_000 },
     );
   }
+
+  // ---- Flight sidepane -----------------------------------------------------
+
+  private async listedFlightNames(): Promise<string[]> {
+    return this.sidepane().locator('.archive-flight .archive-flight-title').evaluateAll((titles) =>
+      titles.map((title) => (title.textContent ?? '').trim()));
+  }
+
+  async assertListed(recordings: readonly string[], exclusive: boolean): Promise<void> {
+    const expected = [...recordings].sort();
+    let listed: string[] = [];
+    try {
+      await poll('the flight sidepane list', async () => {
+        listed = (await this.listedFlightNames()).sort();
+        return exclusive
+          ? JSON.stringify(listed) === JSON.stringify(expected)
+          : expected.every((name) => listed.includes(name));
+      });
+    } catch (cause) {
+      throw new Error(`expected flights ${JSON.stringify(expected)}, listed ${JSON.stringify(listed)}`, { cause });
+    }
+  }
+
+  async assertSidepaneShows(text: string): Promise<void> {
+    await this.sidepane().getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+  }
+
+  async assertSidepaneOffers(labels: readonly string[]): Promise<void> {
+    for (const label of labels) {
+      await this.sidepane().getByRole('button', { name: label, exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+    }
+  }
+
+  private openClipButton(recordingName: string): Locator {
+    return this.sidepane().getByRole('button', { name: `Open ${recordingName} in Review`, exact: true });
+  }
+
+  private sidepaneScroller(): Locator {
+    return this.sidepane().locator('.archive-list-scroll');
+  }
+
+  async openRecordingFromSidepane(recordingName: string): Promise<void> {
+    if (!(await this.mainPaneContent('player').isVisible().catch(() => false))) {
+      await this.rememberExplorerContext();
+      this.sidepaneScrollBefore = await this.sidepaneScroller().evaluate((el) => el.scrollTop);
+    }
+    await this.openClipButton(recordingName).click({ timeout: 10_000 });
+    this.selectedRecording = recordingName;
+    await this.assertPlayerOpen(recordingName);
+  }
+
+  private flightCardToggle(recordingName: string): Locator {
+    return this.sidepane().getByRole('button', { name: `Show clips for ${recordingName}`, exact: true });
+  }
+
+  private async isWithinSidepaneViewport(target: Locator): Promise<boolean> {
+    const box = await target.boundingBox();
+    const scroller = await this.sidepaneScroller().boundingBox();
+    return box !== null && scroller !== null && box.y >= scroller.y && box.y + box.height <= scroller.y + scroller.height;
+  }
+
+  async scrollSidepaneUntilVisible(recordings: readonly string[]): Promise<void> {
+    const cards = recordings.map((name) => this.sidepane().locator('.archive-flight').filter({
+      has: this.requirePage().locator('.archive-flight-title', { hasText: new RegExp(`^${escapeRegExp(name)}$`) }),
+    }));
+    const scroller = this.sidepaneScroller();
+    await poll(`${recordings.join(' and ')} in the flight sidepane`, async () => {
+      for (const card of cards) {
+        if (!(await this.isWithinSidepaneViewport(card))) {
+          const box = await card.boundingBox();
+          const view = await scroller.boundingBox();
+          if (!box || !view) return false;
+          await this.requirePage().mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+          await this.requirePage().mouse.wheel(0, box.y < view.y ? -120 : 120);
+          await this.requirePage().waitForTimeout(150);
+          return false;
+        }
+      }
+      return true;
+    }, 20_000, 50);
+    const scrollTop = await scroller.evaluate((el) => el.scrollTop);
+    if (scrollTop === 0) throw new Error('the flight sidepane did not need scrolling; the fixture is too short');
+  }
+
+  async expandFlightCards(recordings: readonly string[]): Promise<void> {
+    for (const name of recordings) {
+      const toggle = this.flightCardToggle(name);
+      if ((await toggle.count()) === 0) {
+        throw new Error(`the flight card for '${name}' holds a single recording and has no clips to expand`);
+      }
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      await this.requirePage()
+        .getByRole('button', { name: `Show clips for ${name}`, exact: true })
+        .and(this.requirePage().locator('[aria-expanded="true"]'))
+        .waitFor({ timeout: 10_000 });
+    }
+  }
+
+  async assertFlightCardsExpanded(recordings: readonly string[]): Promise<void> {
+    for (const name of recordings) {
+      const expanded = await this.flightCardToggle(name).getAttribute('aria-expanded');
+      if (expanded !== 'true') throw new Error(`the flight card for '${name}' is collapsed`);
+    }
+  }
+
+  async assertSidepaneScrollKept(): Promise<void> {
+    const before = this.sidepaneScrollBefore;
+    if (before === null) throw new Error('no flight sidepane scroll position was recorded');
+    const now = await this.sidepaneScroller().evaluate((el) => el.scrollTop);
+    if (Math.abs(now - before) > 1) throw new Error(`expected sidepane scroll ${before}, got ${now}`);
+  }
+
+  // ---- Search and filters --------------------------------------------------
+
+  private searchBox(): Locator {
+    return this.sidepane().getByRole('searchbox', { name: 'Search filenames', exact: true });
+  }
+
+  async searchFilenames(query: string): Promise<void> {
+    await this.searchBox().fill(query);
+  }
+
+  async assertFilenameSearch(query: string): Promise<void> {
+    const value = await this.searchBox().inputValue();
+    if (value !== query) throw new Error(`expected filename search '${query}', got '${value}'`);
+  }
+
+  private async openFilterRail(): Promise<Locator> {
+    const rail = this.sidepane().getByRole('region', { name: 'Archive filters' });
+    if (!(await rail.isVisible().catch(() => false))) {
+      await this.sidepane().locator('.archive-filter-toggle').click();
+      await rail.waitFor({ state: 'visible', timeout: 10_000 });
+    }
+    return rail;
+  }
+
+  /** Filter rail fields wrap their control in the label, so the control's value would leak into its accessible name. */
+  private async filterField(label: string): Promise<Locator> {
+    const rail = await this.openFilterRail();
+    const caption = this.requirePage().locator('span', { hasText: new RegExp(`^${escapeRegExp(label)}$`) });
+    return rail.locator('label').filter({ has: caption }).locator('input, select').first();
+  }
+
+  async setGpsFilter(option: string): Promise<void> {
+    await (await this.filterField('GPS')).selectOption({ label: option });
+  }
+
+  async assertGpsFilter(option: string): Promise<void> {
+    const selected = await (await this.filterField('GPS')).evaluate((el) =>
+      (el as HTMLSelectElement).selectedOptions[0]?.textContent ?? '');
+    if (selected !== option) throw new Error(`expected GPS filter '${option}', got '${selected}'`);
+  }
+
+  async setDateRange(from: string, to: string): Promise<void> {
+    await (await this.filterField('From')).fill(from);
+    await (await this.filterField('To')).fill(to);
+  }
+
+  async assertSearchAndDatesEmpty(): Promise<void> {
+    await this.assertFilenameSearch('');
+    for (const label of ['From', 'To']) {
+      const value = await (await this.filterField(label)).inputValue();
+      if (value !== '') throw new Error(`expected an empty '${label}' date, got '${value}'`);
+    }
+  }
+
+  async enterFilterText(label: string, value: string): Promise<void> {
+    await (await this.filterField(label)).fill(value);
+  }
+
+  async setFilterToggle(label: string, on: boolean): Promise<void> {
+    await (await this.filterField(label)).setChecked(on);
+  }
+
+  async assertFilterToggle(label: string, on: boolean): Promise<void> {
+    const checked = await (await this.filterField(label)).isChecked();
+    if (checked !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
+  }
+
+  // ---- Menus and native dialogs -------------------------------------------
+
+  async chooseFromMenu(menu: string, item: string): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true }).click();
+    await page.getByRole('menu', { name: menu, exact: true }).getByRole('menuitem', { name: item, exact: true }).click();
+  }
+
+  async openFileUsingMenu(fileName: string, menuPath: string): Promise<void> {
+    const [menu, item] = menuPath.split('→').map((part) => part.trim());
+    if (!menu || !item) throw new Error(`expected a menu path like "File → Open…", got '${menuPath}'`);
+    const clip = this.findClip(fileName);
+    await this.rememberExplorerContext();
+    await answerNativeDialog(this.requireApp(), 'open', clip.filePath);
+    await this.chooseFromMenu(menu, item);
+    this.selectedRecording = fileName;
+    await this.assertPlayerOpen(fileName);
+  }
+
+  private async waitForDialogAnswersUsed(kind: 'open' | 'save'): Promise<void> {
+    const app = this.requireApp();
+    await poll(`the ${kind} dialog to be used`, async () => (await unusedDialogAnswers(app, kind)) === 0);
+  }
+
+  // ---- Watched folders -----------------------------------------------------
+
+  async addWatchedFolder(buttonLabel: string, folderName: string): Promise<void> {
+    const workspace = this.requireWorkspace();
+    const dir = workspace.folderDir(folderName);
+    await answerNativeDialog(this.requireApp(), 'open', dir);
+    await this.sidepane().getByRole('button', { name: buttonLabel, exact: true }).click();
+    await this.waitForDialogAnswersUsed('open');
+    workspace.watch(folderName);
+    workspace.markIndexed();
+    await this.waitForRecordingCount(workspace.indexedClips.length);
+    await this.waitForScanIdle();
+  }
+
+  async rescan(): Promise<void> {
+    const workspace = this.requireWorkspace();
+    await this.sidepane().getByRole('button', { name: 'Rescan', exact: true }).click();
+    workspace.markIndexed();
+    await this.waitForRecordingCount(workspace.indexedClips.length);
+    await this.waitForScanIdle();
+  }
+
+  async removeWatchedFolder(folderName: string): Promise<void> {
+    const page = this.requirePage();
+    await this.sidepane().getByRole('button', { name: /^Folders · \d+$/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Watched folders', exact: true });
+    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
+    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: 10_000 });
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+    const workspace = this.requireWorkspace();
+    workspace.unwatch(folderName);
+    await this.waitForRecordingCount(workspace.indexedClips.length);
+  }
+
+  async assertWatchedFolders(folderNames: readonly string[], exclusive: boolean): Promise<void> {
+    const workspace = this.requireWorkspace();
+    const expected = folderNames.map((name) => workspace.folderDir(name)).sort();
+    const { roots } = await this.librarySnapshot();
+    const ok = exclusive
+      ? JSON.stringify(roots) === JSON.stringify(expected)
+      : expected.every((dir) => roots.includes(dir));
+    if (!ok) throw new Error(`expected watched folders ${JSON.stringify(expected)}, got ${JSON.stringify(roots)}`);
+  }
+
+  // ---- Exports -------------------------------------------------------------
+
+  async chooseMapAction(label: string): Promise<void> {
+    await this.rememberExplorerContext();
+    // Clicking a path also opens the point-search popover, which covers the selection readout.
+    const popover = this.requirePage().getByRole('region', { name: 'Clips at selected point' });
+    if (await popover.isVisible().catch(() => false)) {
+      await popover.getByRole('button', { name: 'Close', exact: true }).click();
+      await popover.waitFor({ state: 'hidden', timeout: 10_000 });
+    }
+    await this.requirePage()
+      .locator('.archive-map-container')
+      .getByRole('button', { name: label, exact: true })
+      .click({ timeout: 10_000 });
+  }
+
+  async chooseSidepaneAction(label: string): Promise<void> {
+    await this.rememberExplorerContext();
+    await this.sidepane().locator('.archive-clips-summary').getByRole('button', { name: label, exact: true }).click({
+      timeout: 10_000,
+    });
+  }
+
+  private dialog(title: string): Locator {
+    return this.requirePage().getByRole('dialog', { name: title, exact: true });
+  }
+
+  async assertDialogShows(title: string, text: string): Promise<void> {
+    await this.dialog(title).getByText(text).first().waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
+  async assertOverlayPreview(recordingName: string): Promise<void> {
+    const dialog = this.dialog('Export video');
+    await dialog.locator('.export-preview .scene-host').waitFor({ state: 'visible', timeout: 15_000 });
+    await dialog.locator('.export-preview-target').filter({ hasText: new RegExp(`^${escapeRegExp(recordingName)}$`) }).waitFor({
+      timeout: 15_000,
+    });
+  }
+
+  async assertMapInMainPane(): Promise<void> {
+    await this.mainPaneContent('map').waitFor({ state: 'visible', timeout: 10_000 });
+    if ((await this.mainPaneContent('player').count()) > 0) throw new Error('the player replaced the Archive map');
+  }
+
+  /** Picks the output in the save dialog, starting the export first when a form is waiting for it. */
+  async startExportAndSaveAs(fileName: string): Promise<void> {
+    const app = this.requireApp();
+    const outPath = this.requireWorkspace().exportPath(fileName);
+    const dialogWasOpen = await answerNativeDialog(app, 'save', outPath);
+    if (!dialogWasOpen) {
+      await this.requirePage().getByRole('dialog').getByRole('button', { name: 'Start export', exact: true }).click({
+        timeout: 10_000,
+      });
+    }
+    await this.waitForDialogAnswersUsed('save');
+  }
+
+  async exportArchiveTrack(formatLabel: string, fileName: string): Promise<void> {
+    const dialog = this.requirePage().getByRole('dialog');
+    await dialog.getByLabel('Format', { exact: true }).selectOption({ label: formatLabel });
+    await answerNativeDialog(this.requireApp(), 'save', this.requireWorkspace().exportPath(fileName));
+    await dialog.getByRole('button', { name: 'Export…', exact: true }).click();
+    await this.waitForDialogAnswersUsed('save');
+  }
+
+  /** Text of an error shown in an open dialog, including its technical details. */
+  private async dialogError(): Promise<string | null> {
+    const alert = this.requirePage().getByRole('dialog').locator('[role="alert"]').first();
+    if ((await alert.count()) === 0) return null;
+    return (await alert.evaluate((el) => {
+      const text = el.querySelector('.notice-text')?.textContent ?? el.textContent ?? '';
+      const details = el.querySelector('pre')?.textContent ?? '';
+      return details ? `${text} (${details})` : text;
+    })).trim();
+  }
+
+  async assertReported(message: string, timeout = 180_000): Promise<void> {
+    const status = this.requirePage()
+      .locator('[role="status"]')
+      .filter({ hasText: new RegExp(`^${escapeRegExp(message)}$`) })
+      .first();
+    await poll(`Drone Path to report "${message}"`, async () => {
+      const error = await this.dialogError();
+      if (error) throw new Error(`Drone Path reported an error: ${error}`);
+      return (await status.count()) > 0;
+    }, timeout, 250);
+  }
+
+  async closeDialog(title: string): Promise<void> {
+    const dialog = this.dialog(title);
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  }
+
+  async assertOverlayVideo(fileName: string, recordingName: string): Promise<void> {
+    const workspace = this.requireWorkspace();
+    const clip = this.findClip(recordingName);
+    const ffprobe = await workspace.ffprobePath();
+    const outPath = workspace.exportPath(fileName);
+    const probeDuration = (file: string): { duration: number; videoStreams: number } => {
+      const json = JSON.parse(execFileSync(ffprobe, [
+        '-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', file,
+      ], { encoding: 'utf8' })) as { format?: { duration?: string }; streams?: Array<{ codec_type?: string }> };
+      return {
+        duration: Number(json.format?.duration ?? NaN),
+        videoStreams: (json.streams ?? []).filter((stream) => stream.codec_type === 'video').length,
+      };
+    };
+    const expected = probeDuration(clip.filePath).duration;
+    const actual = await poll(`a playable video at ${fileName}`, async () => {
+      const error = await this.dialogError();
+      if (error) throw new Error(`Drone Path reported an error: ${error}`);
+      if (!fs.existsSync(outPath)) return null;
+      const probe = probeDuration(outPath);
+      return probe.videoStreams > 0 && Number.isFinite(probe.duration) ? probe : null;
+    }, 180_000, 1_000);
+    if (Math.abs(actual.duration - expected) > 0.6) {
+      throw new Error(`expected a ${expected.toFixed(2)} s overlay for '${recordingName}', got ${actual.duration.toFixed(2)} s`);
+    }
+  }
+
+  async assertGpxTracks(fileName: string, recordings: readonly string[]): Promise<void> {
+    const outPath = this.requireWorkspace().exportPath(fileName);
+    const xml = await poll(`a GPX file at ${fileName}`, async () => {
+      if (!fs.existsSync(outPath)) return null;
+      const text = fs.readFileSync(outPath, 'utf8');
+      return text.includes('</gpx>') ? text : null;
+    }, 60_000, 250);
+    const tracks = parseGpxTracks(xml);
+    const clips = recordings.map((name) => this.findClip(name));
+    const unmatched = tracks.filter((track) => !clips.some((clip) => trackFollowsClip(track, clip)));
+    const missing = clips.filter((clip) => !tracks.some((track) => trackFollowsClip(track, clip)));
+    if (tracks.length !== clips.length || unmatched.length > 0 || missing.length > 0) {
+      throw new Error(
+        `expected ${fileName} to hold exactly the tracks for ${recordings.join(', ')}; ` +
+          `found ${tracks.length} track(s), missing ${missing.map((clip) => clip.recording).join(', ') || 'none'}, ` +
+          `unexpected ${unmatched.map((track) => this.describeTrack(track)).join(', ') || 'none'}`,
+      );
+    }
+  }
+
+  private describeTrack(track: readonly LatLon[]): string {
+    const clip = this.requireWorkspace().clips.find((candidate) => trackFollowsClip(track, candidate));
+    if (clip) return clip.recording;
+    const first = track[0];
+    return first ? `a track starting at ${first.lat}, ${first.lon}` : 'an empty track';
+  }
+
+  // ---- Diagnostics ---------------------------------------------------------
 
   async collectDiagnostics(diagnosticsDir: string): Promise<{
     screenshotPath: string | null;
@@ -277,6 +1041,10 @@ export class DesktopAppDriver {
         screenshotBuffer = null;
         screenshotPath = null;
       }
+    }
+
+    if (this.workspace && fs.existsSync(this.workspace.exportsDir)) {
+      fs.cpSync(this.workspace.exportsDir, path.join(diagnosticsDir, 'exports'), { recursive: true });
     }
 
     const mainStderr = this.mainStderrLines.join('\n');

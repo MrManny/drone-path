@@ -1,0 +1,70 @@
+import { Then, When } from '@cucumber/cucumber';
+
+import type { DesktopWorld } from './world.js';
+
+const EXPORT_TIMEOUT_MS = 240_000;
+
+When(
+  'I choose {string} for the selected recording on the Archive map',
+  async function (this: DesktopWorld, action: string) {
+    await this.driver.chooseMapAction(action);
+  },
+);
+
+When('I open {string} from {string}', async function (this: DesktopWorld, action: string, source: string) {
+  if (source === 'the selected map path') await this.driver.chooseMapAction(action);
+  else if (source === 'the flight sidepane') await this.driver.chooseSidepaneAction(action);
+  else throw new Error(`unknown export source '${source}'`);
+});
+
+Then(
+  'the {string} dialog shows the overlay preview for {string}',
+  async function (this: DesktopWorld, title: string, recordingName: string) {
+    if (title !== 'Export video') throw new Error(`overlay previews live in "Export video", not "${title}"`);
+    await this.driver.assertOverlayPreview(recordingName);
+  },
+);
+
+Then('the {string} dialog shows {string}', async function (this: DesktopWorld, title: string, text: string) {
+  await this.driver.assertDialogShows(title, text);
+});
+
+Then('the Archive map remains in the main pane', async function (this: DesktopWorld) {
+  await this.driver.assertMapInMainPane();
+});
+
+When('I start the export and save it as {string}', { timeout: EXPORT_TIMEOUT_MS }, async function (
+  this: DesktopWorld,
+  fileName: string,
+) {
+  await this.driver.startExportAndSaveAs(fileName);
+});
+
+When('I export a GPX track to {string}', async function (this: DesktopWorld, fileName: string) {
+  await this.driver.exportArchiveTrack('GPX track (.gpx)', fileName);
+});
+
+Then('Drone Path reports {string}', { timeout: EXPORT_TIMEOUT_MS }, async function (this: DesktopWorld, message: string) {
+  await this.driver.assertReported(message);
+});
+
+When('I close the video export dialog', async function (this: DesktopWorld) {
+  await this.driver.closeDialog('Export video');
+});
+
+Then(
+  /^"([^"]+)" contains the (playable overlay video|GPX track) for "([^"]+)"$/,
+  { timeout: EXPORT_TIMEOUT_MS },
+  async function (this: DesktopWorld, fileName: string, content: string, recordingName: string) {
+    if (content === 'GPX track') await this.driver.assertGpxTracks(fileName, [recordingName]);
+    else await this.driver.assertOverlayVideo(fileName, recordingName);
+  },
+);
+
+Then('{string} contains only the tracks for {string}', { timeout: EXPORT_TIMEOUT_MS }, async function (
+  this: DesktopWorld,
+  fileName: string,
+  recordings: string,
+) {
+  await this.driver.assertGpxTracks(fileName, recordings.split(',').map((name) => name.trim()));
+});
