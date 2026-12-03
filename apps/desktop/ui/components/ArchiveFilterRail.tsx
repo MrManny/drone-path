@@ -2,7 +2,7 @@
 
 import { useId } from 'react';
 
-import type { ArchiveFilterState } from '../hooks/useArchiveWorkspace.js';
+import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { isDateRangeValid } from '../lib/archivefilters.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
