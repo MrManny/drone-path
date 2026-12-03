@@ -824,7 +824,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByText('No flights match your filters.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open DJI_0001.MP4 in Review' })).toBeNull();
 
-    const clear = within(rail).getByRole<HTMLButtonElement>('button', { name: 'Clear filters' });
+    const clear = within(rail).getByRole<HTMLButtonElement>('button', { name: 'Clear all' });
     fireEvent.click(clear);
     expect(clear.disabled).toBe(true);
     expect(screen.getByText('4 recordings')).toBeTruthy();
@@ -1823,8 +1823,10 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), { target: { value: 'nonexistent' } });
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
 
-    // One-click Clear all restores full library across sidepane and ArchiveMap.
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    // One-click Clear all in the header restores full library across sidepane and ArchiveMap.
+    const headerClearAll = screen.getAllByRole('button', { name: 'Clear all' }).find((button) => !rail.contains(button));
+    if (!headerClearAll) throw new Error('missing header clear all button');
+    fireEvent.click(headerClearAll);
     expect(screen.getByRole('button', { name: 'Open harbor-jan01.mp4 in Review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();

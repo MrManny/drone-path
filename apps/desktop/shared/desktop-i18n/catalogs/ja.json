@@ -40,7 +40,6 @@
   "archiveExportModal.selectedFlightNote": "選択したフライトを書き出します。",
   "archiveExportModal.startExport": "書き出し…",
   "archiveExportModal.title": "アーカイブを書き出す",
-  "archiveFilters.clear": "フィルターをクリア",
   "archiveFilters.clearAll": "すべてクリア",
   "archiveFilters.dateOrderRule": "開始日以降",
   "archiveFilters.dateRange": "日付範囲",

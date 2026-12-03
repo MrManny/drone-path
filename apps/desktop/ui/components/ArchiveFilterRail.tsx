@@ -147,7 +147,7 @@ export function ArchiveFilterRail({
           </select>
         </label>
         <button type="button" className="archive-filter-clear" disabled={!canClear} onClick={onClear}>
-          {t('archiveFilters.clear')}
+          {t('archiveFilters.clearAll')}
         </button>
       </div>
     </div>
