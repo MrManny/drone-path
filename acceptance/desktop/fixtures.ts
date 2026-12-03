@@ -6,10 +6,19 @@ import path from 'node:path';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
+import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
+import { project } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
+import { MAP_STYLE_VALUES } from 'drone-path-engine/config';
+import { solidPng } from 'drone-path-engine/png';
+import { tilePaths } from 'drone-path-engine/tilecache';
 
 import { resolveRoute } from '../shared/locations.js';
 import type { RouteWaypoint } from '../shared/locations.js';
+
+const DEFAULT_START_MS = Date.parse('2026-06-15T10:00:00Z');
+const CLIP_DURATION_SEC = 2;
+const PLACEHOLDER_TILE = solidPng('#1b2430', 256);
 
 export interface DesktopClipFixture {
   recording: string;
@@ -17,19 +26,56 @@ export interface DesktopClipFixture {
   filePath: string;
   waypoints: readonly RouteWaypoint[];
   bbox: Bbox;
+  /** Watched folder holding the recording, or null for a standalone file. */
+  folder: string | null;
+  indexed: boolean;
 }
 
-export interface DesktopFixtureWorkspace {
-  rootDir: string;
-  recordingsDir: string;
-  userDataDir: string;
-  chromiumUserDataDir: string;
-  archiveDbPath: string;
-  tileCacheDir: string;
-  env: Record<string, string>;
-  clips: readonly DesktopClipFixture[];
-  overallBounds: Bbox;
-  dispose(): void;
+export interface RecordingSpec {
+  recording: string;
+  route: string;
+  waypoints?: readonly RouteWaypoint[];
+  startMs?: number;
+  mtimeMs?: number;
+  /** Stamp the MP4 creation time, which dates the flight in the Archive. */
+  cameraTime?: boolean;
+}
+
+const ALLOWED_ENV_KEYS = new Set([
+  'PATH',
+  'PATHEXT',
+  'SYSTEMROOT',
+  'COMSPEC',
+  'WINDIR',
+  'TMP',
+  'TEMP',
+  'TMPDIR',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'XAUTHORITY',
+  'XDG_RUNTIME_DIR',
+  'DBUS_SESSION_BUS_ADDRESS',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'TZ',
+  'CI',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'COLORTERM',
+  'DRONEPATH_FFMPEG',
+  'DRONEPATH_FFPROBE',
+  'PLAYWRIGHT_BROWSERS_PATH',
+]);
+
+/** Playwright's browser cache for the real user, which the isolated HOME would otherwise hide from video export. */
+function userPlaywrightBrowsersPath(): string {
+  const home = os.homedir();
+  if (process.platform === 'win32') {
+    return path.join(process.env['LOCALAPPDATA'] ?? path.join(home, 'AppData', 'Local'), 'ms-playwright');
+  }
+  if (process.platform === 'darwin') return path.join(home, 'Library', 'Caches', 'ms-playwright');
+  return path.join(process.env['XDG_CACHE_HOME'] ?? path.join(home, '.cache'), 'ms-playwright');
 }
 
 function formatSrtTimestamp(sec: number): string {
@@ -45,8 +91,7 @@ function formatSrtTimestamp(sec: number): string {
   return `${pad2(h)}:${pad2(m)}:${pad2(s)},${pad3(ms)}`;
 }
 
-function buildSrtText(waypoints: readonly RouteWaypoint[]): string {
-  const startMs = Date.parse('2026-06-15T10:00:00Z');
+function buildSrtText(waypoints: readonly RouteWaypoint[], startMs: number): string {
   return waypoints
     .map((point, index) => {
       const nextSec = waypoints[index + 1]?.tSec ?? point.tSec + 1;
@@ -70,9 +115,9 @@ function buildSrtText(waypoints: readonly RouteWaypoint[]): string {
     .join('\n');
 }
 
-function computeBbox(waypoints: readonly RouteWaypoint[]): Bbox {
-  const lats = waypoints.map((p) => p.lat);
-  const lons = waypoints.map((p) => p.lon);
+export function computeBbox(points: readonly { lat: number; lon: number }[]): Bbox {
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
   return {
     minLat: Math.min(...lats),
     maxLat: Math.max(...lats),
@@ -81,7 +126,7 @@ function computeBbox(waypoints: readonly RouteWaypoint[]): Bbox {
   };
 }
 
-function mergeBboxes(boxes: readonly Bbox[]): Bbox {
+export function mergeBboxes(boxes: readonly Bbox[]): Bbox {
   return {
     minLat: Math.min(...boxes.map((b) => b.minLat)),
     maxLat: Math.max(...boxes.map((b) => b.maxLat)),
@@ -111,135 +156,311 @@ function generateSampleMp4(ffmpegPath: string, outPath: string, durationSec: num
   );
 }
 
+/** Isolated app profile plus on-disk recordings and watched folders for one scenario. */
+export class DesktopFixtureWorkspace {
+  readonly rootDir: string;
+  readonly libraryDir: string;
+  readonly exportsDir: string;
+  readonly userDataDir: string;
+  readonly chromiumUserDataDir: string;
+  readonly archiveDbPath: string;
+  readonly tileCacheDir: string;
+  readonly env: Record<string, string>;
+  readonly clips: DesktopClipFixture[] = [];
+  private readonly folders = new Map<string, string>();
+  private readonly watched: string[] = [];
+  private tools: FfmpegToolPaths | null = null;
+  private templateMp4: string | null = null;
+
+  private constructor(rootDir: string) {
+    this.rootDir = rootDir;
+    this.libraryDir = path.join(rootDir, 'library');
+    this.exportsDir = path.join(rootDir, 'exports');
+    const localAppData = path.join(rootDir, 'localappdata');
+    const xdgDataHome = path.join(rootDir, 'xdg-data');
+    const xdgConfigHome = path.join(rootDir, 'xdg-config');
+    const xdgCacheHome = path.join(rootDir, 'xdg-cache');
+    this.chromiumUserDataDir = path.join(rootDir, 'chromium-user-data');
+    this.userDataDir = path.join(localAppData, 'drone-path');
+    const archiveDbDir = path.join(process.platform === 'win32' ? localAppData : xdgDataHome, 'drone-path');
+    this.archiveDbPath = path.join(archiveDbDir, 'archive.sqlite');
+    this.tileCacheDir = path.join(rootDir, 'tiles');
+
+    for (const dir of [
+      this.libraryDir,
+      this.exportsDir,
+      this.userDataDir,
+      archiveDbDir,
+      xdgConfigHome,
+      xdgCacheHome,
+      this.chromiumUserDataDir,
+      this.tileCacheDir,
+    ]) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined && ALLOWED_ENV_KEYS.has(key.toUpperCase())) env[key] = value;
+    }
+    env['HOME'] = rootDir;
+    env['USERPROFILE'] = rootDir;
+    env['LOCALAPPDATA'] = localAppData;
+    env['APPDATA'] = localAppData;
+    env['XDG_DATA_HOME'] = xdgDataHome;
+    env['XDG_CONFIG_HOME'] = xdgConfigHome;
+    env['XDG_CACHE_HOME'] = xdgCacheHome;
+    env['DRONEPATH_TILE_CACHE'] = this.tileCacheDir;
+    env['PLAYWRIGHT_BROWSERS_PATH'] ??= userPlaywrightBrowsersPath();
+    this.env = env;
+    this.writeAppState();
+  }
+
+  static create(): DesktopFixtureWorkspace {
+    const rootDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-desktop-')));
+    return new DesktopFixtureWorkspace(rootDir);
+  }
+
+  get watchedRoots(): readonly string[] {
+    return this.watched;
+  }
+
+  get indexedClips(): DesktopClipFixture[] {
+    return this.clips.filter((clip) => clip.indexed);
+  }
+
+  get overallBounds(): Bbox {
+    const clips = this.indexedClips;
+    if (clips.length === 0) throw new Error('no indexed recordings to frame');
+    return mergeBboxes(clips.map((clip) => clip.bbox));
+  }
+
+  folderDir(name: string): string {
+    const existing = this.folders.get(name);
+    if (existing) return existing;
+    const dir = path.join(this.libraryDir, name);
+    fs.mkdirSync(dir, { recursive: true });
+    this.folders.set(name, dir);
+    return dir;
+  }
+
+  findClip(recording: string): DesktopClipFixture {
+    const match = this.clips.find((clip) => clip.recording === recording);
+    if (!match) throw new Error(`unknown fixture recording '${recording}'`);
+    return match;
+  }
+
+  exportPath(name: string): string {
+    return path.join(this.exportsDir, name);
+  }
+
+  async addRecording(folder: string | null, spec: RecordingSpec): Promise<DesktopClipFixture> {
+    const dir = folder === null ? path.join(this.rootDir, 'elsewhere') : this.folderDir(folder);
+    fs.mkdirSync(dir, { recursive: true });
+    const waypoints = spec.waypoints ?? resolveRoute(spec.route);
+    const startMs = spec.startMs ?? DEFAULT_START_MS;
+    const filePath = path.join(dir, spec.recording);
+    if (spec.cameraTime) {
+      execFileSync((await this.requireTools()).ffmpeg, [
+        '-y', '-i', await this.sampleMp4(), '-c', 'copy',
+        '-metadata', `creation_time=${new Date(startMs).toISOString()}`, filePath,
+      ], { stdio: 'pipe' });
+    } else {
+      fs.copyFileSync(await this.sampleMp4(), filePath);
+    }
+    const srtPath = filePath.replace(/\.mp4$/i, '.srt');
+    fs.writeFileSync(srtPath, buildSrtText(waypoints, startMs), 'utf8');
+    const stamp = new Date(spec.mtimeMs ?? startMs);
+    fs.utimesSync(filePath, stamp, stamp);
+    fs.utimesSync(srtPath, stamp, stamp);
+    const clip: DesktopClipFixture = {
+      recording: spec.recording,
+      route: spec.route,
+      filePath,
+      waypoints,
+      bbox: computeBbox(waypoints),
+      folder,
+      indexed: false,
+    };
+    this.clips.push(clip);
+    return clip;
+  }
+
+  /** Configures folders as watched and indexes them before the app starts. */
+  async watchAndIndex(folderNames: readonly string[]): Promise<void> {
+    for (const name of folderNames) this.watch(name);
+    await scanArchive([...this.watched], {
+      db: this.archiveDbPath,
+      recurse: true,
+      prune: true,
+      getTools: async () => this.requireTools(),
+    });
+    this.markIndexed();
+  }
+
+  watch(folderName: string): void {
+    const dir = this.folderDir(folderName);
+    if (!this.watched.includes(dir)) this.watched.push(dir);
+    this.writeAppState();
+  }
+
+  unwatch(folderName: string): void {
+    const dir = this.folderDir(folderName);
+    const index = this.watched.indexOf(dir);
+    if (index >= 0) this.watched.splice(index, 1);
+    for (const clip of this.clips) {
+      if (clip.folder === folderName) clip.indexed = false;
+    }
+  }
+
+  /** Records that the app indexed every recording under the watched folders. */
+  markIndexed(): void {
+    for (const clip of this.clips) {
+      if (clip.folder !== null && this.watched.includes(this.folderDir(clip.folder))) clip.indexed = true;
+    }
+  }
+
+  /**
+   * Pre-fills the tile cache around every recording so zooming and panning
+   * never wait on the app's rate-limited tile downloader.
+   */
+  seedMapTiles(paddingPx = 1600, maxZoom = 17): void {
+    if (this.clips.length === 0) return;
+    const bounds = mergeBboxes(this.clips.map((clip) => clip.bbox));
+    for (let z = 0; z <= maxZoom; z += 1) {
+      const nw = project(bounds.minLon, bounds.maxLat, z);
+      const se = project(bounds.maxLon, bounds.minLat, z);
+      const last = 2 ** z - 1;
+      const x0 = Math.max(0, Math.floor((nw.x - paddingPx) / 256));
+      const x1 = Math.min(last, Math.floor((se.x + paddingPx) / 256));
+      const y0 = Math.max(0, Math.floor((nw.y - paddingPx) / 256));
+      const y1 = Math.min(last, Math.floor((se.y + paddingPx) / 256));
+      for (const style of MAP_STYLE_VALUES) {
+        for (let x = x0; x <= x1; x += 1) {
+          for (let y = y0; y <= y1; y += 1) {
+            const { file } = tilePaths(this.tileCacheDir, style, { z, x, y });
+            if (fs.existsSync(file)) continue;
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, PLACEHOLDER_TILE);
+          }
+        }
+      }
+    }
+  }
+
+  async ffprobePath(): Promise<string> {
+    return (await this.requireTools()).ffprobe;
+  }
+
+  dispose(): void {
+    fs.rmSync(this.rootDir, { recursive: true, force: true });
+  }
+
+  private writeAppState(): void {
+    fs.writeFileSync(
+      path.join(this.userDataDir, 'state.json'),
+      JSON.stringify({ version: 1, language: 'en', archiveRoots: this.watched }, null, 2) + '\n',
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(this.userDataDir, '.dronepath.json'),
+      JSON.stringify({ tileCache: this.tileCacheDir }, null, 2) + '\n',
+      'utf8',
+    );
+  }
+
+  private async requireTools(): Promise<FfmpegToolPaths> {
+    if (!this.tools) {
+      const tools = resolveFfmpegTools({ ffmpeg: null, ffprobe: null });
+      await requireFfmpegTools(tools);
+      this.tools = tools;
+    }
+    return this.tools;
+  }
+
+  private async sampleMp4(): Promise<string> {
+    if (!this.templateMp4) {
+      const tools = await this.requireTools();
+      const templateMp4 = path.join(this.rootDir, '_template.mp4');
+      generateSampleMp4(tools.ffmpeg, templateMp4, CLIP_DURATION_SEC);
+      this.templateMp4 = templateMp4;
+    }
+    return this.templateMp4;
+  }
+}
+
+/** One watched folder whose recordings share a start time but stay separate flights. */
 export async function createDesktopFixtureWorkspace(
   entries: ReadonlyArray<{ recording: string; route: string }>,
 ): Promise<DesktopFixtureWorkspace> {
   if (entries.length === 0) {
     throw new Error('desktop fixture workspace requires at least one recording');
   }
-
-  const rootDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-desktop-')));
-  const recordingsDir = path.join(rootDir, 'recordings');
-  const localAppData = path.join(rootDir, 'localappdata');
-  const xdgDataHome = path.join(rootDir, 'xdg-data');
-  const xdgConfigHome = path.join(rootDir, 'xdg-config');
-  const xdgCacheHome = path.join(rootDir, 'xdg-cache');
-  const chromiumUserDataDir = path.join(rootDir, 'chromium-user-data');
-  const userDataDir = path.join(localAppData, 'drone-path');
-  const archiveDbDir = path.join(
-    process.platform === 'win32' ? localAppData : xdgDataHome,
-    'drone-path',
-  );
-  const archiveDbPath = path.join(archiveDbDir, 'archive.sqlite');
-  const tileCacheDir = path.join(rootDir, 'tiles');
-
-  for (const dir of [
-    recordingsDir,
-    userDataDir,
-    archiveDbDir,
-    xdgConfigHome,
-    xdgCacheHome,
-    chromiumUserDataDir,
-    tileCacheDir,
-  ]) {
-    fs.mkdirSync(dir, { recursive: true });
+  const workspace = DesktopFixtureWorkspace.create();
+  for (const [index, entry] of entries.entries()) {
+    await workspace.addRecording('recordings', {
+      ...entry,
+      startMs: DEFAULT_START_MS,
+      mtimeMs: DEFAULT_START_MS + index * 60_000,
+    });
   }
+  await workspace.watchAndIndex(['recordings']);
+  return workspace;
+}
 
-  const tools = resolveFfmpegTools({ ffmpeg: null, ffprobe: null });
-  await requireFfmpegTools(tools);
+/** Recordings dated per row, each in its named watched folder. */
+export async function createDatedFlightsWorkspace(
+  rows: ReadonlyArray<{ recording: string; route: string; recordedOn: string; folder: string }>,
+): Promise<DesktopFixtureWorkspace> {
+  const workspace = DesktopFixtureWorkspace.create();
+  for (const row of rows) {
+    await workspace.addRecording(row.folder, {
+      recording: row.recording,
+      route: row.route,
+      startMs: recordedOnMs(row.recordedOn),
+      cameraTime: true,
+    });
+  }
+  await workspace.watchAndIndex([...new Set(rows.map((row) => row.folder))]);
+  return workspace;
+}
 
-  const templateMp4 = path.join(rootDir, '_template.mp4');
-  generateSampleMp4(tools.ffmpeg, templateMp4, 2);
+export function recordedOnMs(date: string): number {
+  const ms = Date.parse(`${date}T10:00:00Z`);
+  if (!Number.isFinite(ms)) throw new Error(`invalid recording date '${date}'`);
+  return ms;
+}
 
-  const clips: DesktopClipFixture[] = entries.map((entry, index) => {
-    const waypoints = resolveRoute(entry.route);
-    const filePath = path.join(recordingsDir, entry.recording);
-    fs.copyFileSync(templateMp4, filePath);
-    const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    fs.writeFileSync(srtPath, buildSrtText(waypoints), 'utf8');
-    const stamp = new Date(Date.parse('2026-06-15T10:00:00Z') + index * 60_000);
-    fs.utimesSync(filePath, stamp, stamp);
-    fs.utimesSync(srtPath, stamp, stamp);
-    return {
-      recording: entry.recording,
-      route: entry.route,
-      filePath,
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Single-recording GPS flights "<prefix>NN.mp4" from first to last, recorded one day apart. */
+export async function createSurveyFlightsWorkspace(
+  first: string,
+  last: string,
+): Promise<DesktopFixtureWorkspace> {
+  const firstMatch = /^(.*?)(\d+)\.mp4$/.exec(first);
+  const lastMatch = /^(.*?)(\d+)\.mp4$/.exec(last);
+  if (!firstMatch || !lastMatch || firstMatch[1] !== lastMatch[1]) {
+    throw new Error(`cannot derive a numbered recording series from '${first}' and '${last}'`);
+  }
+  const prefix = firstMatch[1];
+  const width = firstMatch[2].length;
+  const from = Number(firstMatch[2]);
+  const to = Number(lastMatch[2]);
+  const workspace = DesktopFixtureWorkspace.create();
+  const baseMs = recordedOnMs('2026-02-01');
+  for (let n = from; n <= to; n += 1) {
+    const recording = `${prefix}${String(n).padStart(width, '0')}.mp4`;
+    const lat = 46.64 + (n - from) * 0.002;
+    const waypoints: RouteWaypoint[] = [0, 1, 2].map((tSec) => ({ lat, lon: 14.3 + tSec * 0.0002, tSec, altAbs: 470 }));
+    await workspace.addRecording('Survey', {
+      recording,
+      route: recording,
       waypoints,
-      bbox: computeBbox(waypoints),
-    };
-  });
-  fs.rmSync(templateMp4, { force: true });
-
-  await scanArchive([recordingsDir], {
-    db: archiveDbPath,
-    recurse: true,
-    prune: true,
-    getTools: async () => tools,
-  });
-
-  fs.writeFileSync(
-    path.join(userDataDir, 'state.json'),
-    JSON.stringify({ version: 1, language: 'en', archiveRoots: [recordingsDir] }, null, 2) + '\n',
-    'utf8',
-  );
-  fs.writeFileSync(
-    path.join(userDataDir, '.dronepath.json'),
-    JSON.stringify({ tileCache: tileCacheDir }, null, 2) + '\n',
-    'utf8',
-  );
-
-  const allowedEnvKeys = new Set([
-    'PATH',
-    'PATHEXT',
-    'SYSTEMROOT',
-    'COMSPEC',
-    'WINDIR',
-    'TMP',
-    'TEMP',
-    'TMPDIR',
-    'DISPLAY',
-    'WAYLAND_DISPLAY',
-    'XAUTHORITY',
-    'XDG_RUNTIME_DIR',
-    'DBUS_SESSION_BUS_ADDRESS',
-    'LANG',
-    'LC_ALL',
-    'TERM',
-    'TZ',
-    'CI',
-    'NO_COLOR',
-    'FORCE_COLOR',
-    'COLORTERM',
-    'DRONEPATH_FFMPEG',
-    'DRONEPATH_FFPROBE',
-  ]);
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && allowedEnvKeys.has(key.toUpperCase())) {
-      env[key] = value;
-    }
+      startMs: baseMs + (n - from) * DAY_MS,
+      cameraTime: true,
+    });
   }
-  env['HOME'] = rootDir;
-  env['USERPROFILE'] = rootDir;
-  env['LOCALAPPDATA'] = localAppData;
-  env['APPDATA'] = localAppData;
-  env['XDG_DATA_HOME'] = xdgDataHome;
-  env['XDG_CONFIG_HOME'] = xdgConfigHome;
-  env['XDG_CACHE_HOME'] = xdgCacheHome;
-  env['DRONEPATH_TILE_CACHE'] = tileCacheDir;
-
-  return {
-    rootDir,
-    recordingsDir,
-    userDataDir,
-    chromiumUserDataDir,
-    archiveDbPath,
-    tileCacheDir,
-    env,
-    clips,
-    overallBounds: mergeBboxes(clips.map((clip) => clip.bbox)),
-    dispose() {
-      fs.rmSync(rootDir, { recursive: true, force: true });
-    },
-  };
+  await workspace.watchAndIndex(['Survey']);
+  return workspace;
 }

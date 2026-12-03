@@ -1,0 +1,83 @@
+import { Then, When } from '@cucumber/cucumber';
+
+import type { DesktopWorld } from './world.js';
+
+When('I collapse the flight sidepane', async function (this: DesktopWorld) {
+  await this.driver.collapseSidepane();
+});
+
+When('I expand the flight sidepane', async function (this: DesktopWorld) {
+  await this.driver.expandSidepane();
+});
+
+Then('the Archive map is visible beside the flight sidepane', async function (this: DesktopWorld) {
+  await this.driver.assertMainPaneBesideSidepane('map');
+});
+
+Then('the player is visible beside the flight sidepane', async function (this: DesktopWorld) {
+  await this.driver.assertMainPaneBesideSidepane('player');
+});
+
+Then('the Archive map fills the workspace width', async function (this: DesktopWorld) {
+  await this.driver.assertMainPaneFillsWidth('map');
+});
+
+Then('the player fills the workspace width', async function (this: DesktopWorld) {
+  await this.driver.assertMainPaneFillsWidth('player');
+});
+
+Then('the sidepane shows {string}', async function (this: DesktopWorld, text: string) {
+  await this.driver.assertSidepaneShows(text);
+});
+
+Then('the sidepane offers {string} and {string}', async function (this: DesktopWorld, first: string, second: string) {
+  await this.driver.assertSidepaneOffers([first, second]);
+});
+
+Then('the flight sidepane lists both recordings', async function (this: DesktopWorld) {
+  const names = this.driver.requireWorkspace().indexedClips.map((clip) => clip.recording);
+  if (names.length !== 2) throw new Error(`expected two indexed recordings, the fixture has ${names.length}`);
+  await this.driver.assertListed(names, true);
+});
+
+When('I open {string} from the flight sidepane', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.openRecordingFromSidepane(recordingName);
+});
+
+Then('the main pane shows the player for {string}', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.assertPlayerOpen(recordingName);
+});
+
+Then('the player shows its per-clip mini-map and playback controls', async function (this: DesktopWorld) {
+  await this.driver.assertPlayerChrome();
+});
+
+When('I choose {string}', async function (this: DesktopWorld, label: string) {
+  await this.driver.choose(label);
+});
+
+When('I choose {string} from the {word} menu', async function (this: DesktopWorld, item: string, menu: string) {
+  await this.driver.chooseFromMenu(menu, item);
+});
+
+When('I open {string} using {string}', async function (this: DesktopWorld, recordingName: string, menuPath: string) {
+  await this.driver.openFileUsingMenu(recordingName, menuPath);
+});
+
+When(
+  'I scroll the flight sidepane until {string} and {string} are visible',
+  async function (this: DesktopWorld, first: string, second: string) {
+    await this.driver.scrollSidepaneUntilVisible([first, second]);
+  },
+);
+
+Then('the flight sidepane keeps its scroll position', async function (this: DesktopWorld) {
+  await this.driver.assertSidepaneScrollKept();
+});
+
+Then(
+  'the Review playhead is positioned near {int} second',
+  async function (this: DesktopWorld, expectedSec: number) {
+    await this.driver.assertReviewTimestampNear(expectedSec);
+  },
+);
