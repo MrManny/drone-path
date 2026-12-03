@@ -219,7 +219,7 @@ const SAMPLE_QUERY: ArchiveQueryResult = {
 };
 
 async function expandFirstFlight() {
-  const disclosure = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+  const disclosure = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
   if (disclosure.getAttribute('aria-expanded') === 'false') fireEvent.click(disclosure);
 }
 
@@ -506,19 +506,19 @@ describe('Unified archive-first explorer shell', () => {
     expect(within(offlineFolderRow).getByText('Offline')).toBeTruthy();
     expect(within(offlineFolderRow).getByRole<HTMLButtonElement>('button', { name: 'Remove DroneSD' }).disabled).toBe(false);
 
-    const pruneTrigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing clips…' });
+    const pruneTrigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing recordings…' });
     await waitFor(() => expect(pruneTrigger.disabled).toBe(false));
     fireEvent.click(pruneTrigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Remove missing clips' });
-    expect(within(dialog).getByText(/Remove 1 offline clip from the archive\?/)).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Remove missing recordings' });
+    expect(within(dialog).getByText(/Remove 1 offline recording from the archive\?/)).toBeTruthy();
 
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Remove missing clips' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Remove missing recordings' })).toBeNull();
     expect(bridge.pruneArchiveOffline).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove missing clips…' }));
-    const reopenedDialog = screen.getByRole('dialog', { name: 'Remove missing clips' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove missing recordings…' }));
+    const reopenedDialog = screen.getByRole('dialog', { name: 'Remove missing recordings' });
     bridge.queryArchive.mockResolvedValueOnce({
       totalCount: 1,
       offlineCount: 0,
@@ -533,15 +533,15 @@ describe('Unified archive-first explorer shell', () => {
     bridge.pruneArchiveOffline.mockImplementationOnce(() => new Promise((resolve) => {
       finishPrune = resolve;
     }));
-    fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Remove missing clips' }));
+    fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Remove missing recordings' }));
     fireEvent.keyDown(reopenedDialog, { key: 'Escape' });
     fireEvent.keyDown(reopenedDialog, { key: 'o', ctrlKey: true });
-    expect(screen.getByRole('dialog', { name: 'Remove missing clips' })).toBe(reopenedDialog);
+    expect(screen.getByRole('dialog', { name: 'Remove missing recordings' })).toBe(reopenedDialog);
     expect(bridge.pickRecording).not.toHaveBeenCalled();
     expect(bridge.pruneArchiveOffline).toHaveBeenCalledTimes(1);
     await act(async () => finishPrune({ ok: true, removed: 1 }));
-    await waitFor(() => expect(screen.getByText('Removed 1 missing clip from the archive.')).toBeTruthy());
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing clips…' }).disabled).toBe(true);
+    await waitFor(() => expect(screen.getByText('Removed 1 missing recording from the archive.')).toBeTruthy());
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing recordings…' }).disabled).toBe(true);
     expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Watched folders' }));
   });
 
@@ -583,7 +583,7 @@ describe('Unified archive-first explorer shell', () => {
       ),
     );
 
-    const popover = await screen.findByRole('region', { name: 'Clips at selected point' });
+    const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
     expect(within(popover).getByText('Camera view')).toBeTruthy();
     expect(within(popover).getByText('Track')).toBeTruthy();
     expect(within(popover).getByText('Offline')).toBeTruthy();
@@ -605,7 +605,7 @@ describe('Unified archive-first explorer shell', () => {
 
     // Return to map and verify point-query state is preserved in memory.
     fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
-    expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -627,10 +627,10 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     await waitFor(() => expect(bridge.findArchiveAtPoint).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('No clips passed near or filmed this spot.')).toBeTruthy();
+    expect(await screen.findByText('No recordings passed near or filmed this spot.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByRole('region', { name: 'Clips at selected point' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
   });
 
   it('surfaces an error notice if findArchiveAtPoint fails', async () => {
@@ -645,14 +645,14 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-    expect(screen.queryByRole('region', { name: 'Clips at selected point' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
   });
 
   it('renders lazy clip posters with error fallback and wires Reveal in folder', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
-    const disclosure = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    const disclosure = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     const img = disclosure.querySelector<HTMLImageElement>('img');
     expect(img).not.toBeNull();
     expect(img!.getAttribute('loading')).toBe('lazy');
@@ -698,7 +698,7 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     const card = await screen.findByRole('button', {
-      name: 'Show clips for ' + longName, description: /January 1, 2026.*0:08.*350 m.*GPS track/,
+      name: 'Show recordings for ' + longName, description: /January 1, 2026.*0:08.*350 m.*GPS track/,
     });
     const details = card.querySelector('.archive-flight-details')!;
     expect([...details.children].map((child) => child.classList[0])).toEqual([
@@ -734,7 +734,7 @@ describe('Unified archive-first explorer shell', () => {
     });
     render(<Page />);
 
-    const card = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    const card = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     const title = card.querySelector('.archive-flight-title')!;
     const tooltip = card.parentElement!.querySelector<HTMLElement>('.archive-flight-filename-tooltip')!;
     expect(tooltip.hidden).toBe(true);
@@ -928,7 +928,7 @@ describe('Unified archive-first explorer shell', () => {
       workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.602, lng: 14.202 } });
     });
 
-    const popover = await screen.findByRole('region', { name: 'Clips at selected point' });
+    const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
     expect(within(popover).getByText('Track')).toBeTruthy();
     fireEvent.click(
       within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:12 in Review' }),
@@ -954,7 +954,7 @@ describe('Unified archive-first explorer shell', () => {
     ).toBe('true');
     expect(screen.getByRole('button', { name: 'Filters' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('region', { name: 'Archive filters' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -1144,7 +1144,7 @@ describe('Unified archive-first explorer shell', () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
-    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
 
     // Map view while collapsed: archive error surfaces in .explorer-notices.
@@ -1256,7 +1256,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByText('1 filename match out of 4')).toBeTruthy();
     expect(headings()).toEqual(['January 1, 2026']);
     expect(bridge.queryArchive.mock.calls).toHaveLength(queryCount);
-    const card = screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    const card = screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     expect(card.querySelector('.archive-flight-title')?.textContent).toBe('DJI_0001.MP4');
     fireEvent.click(card);
     const rows = [...container.querySelectorAll('.archive-clip-row')];
@@ -1284,7 +1284,7 @@ describe('Unified archive-first explorer shell', () => {
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
     try {
       render(<Page />);
-      const card = await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+      const card = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
       expect(card.getAttribute('aria-expanded')).toBe('false');
       await waitFor(() => expect(workspaceLeafletMock.polylines.length).toBeGreaterThan(0));
       act(() => workspaceLeafletMock.polylines[0].trigger('click'));
@@ -1303,18 +1303,18 @@ describe('Unified archive-first explorer shell', () => {
     bridge.findArchiveAtPoint.mockImplementation(() => new Promise((resolve) => { resolveHits = resolve; }));
     render(<Page />);
     const toggle = await screen.findByRole('button', { name: 'What filmed here?' });
-    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalled());
     fireEvent.click(toggle);
     expect(screen.getByText('Select a point on the map')).toBeTruthy();
     expect(screen.getByTestId('archive-map-canvas').classList.contains('is-point-query')).toBe(true);
     act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.6, lng: 14.2 } }));
-    await screen.findByRole('region', { name: 'Clips at selected point' });
+    await screen.findByRole('region', { name: 'Recordings at selected point' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(document.activeElement).toBe(toggle);
     await act(async () => resolveHits([]));
-    expect(screen.queryByRole('region', { name: 'Clips at selected point' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
     fireEvent.click(toggle);
     fireEvent.click(toggle);
     expect(screen.queryByText('Select a point on the map')).toBeNull();
@@ -1349,7 +1349,7 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     render(<Page />);
-    await screen.findByRole('button', { name: 'Show clips for DJI_0001.MP4' });
+    await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
 
     const detailCallsBefore = bridge.queryArchive.mock.calls.filter(
@@ -1513,7 +1513,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(searchInput.value).toBe('DJI_000');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort flights' }).value).toBe('newest');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
-    expect(screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
   });
 
@@ -1558,7 +1558,7 @@ describe('Unified archive-first explorer shell', () => {
     act(() => {
       workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.601, lng: 14.201 } });
     });
-    await screen.findByRole('region', { name: 'Clips at selected point' });
+    await screen.findByRole('region', { name: 'Recordings at selected point' });
 
     // Open a standalone recording via File -> Open…
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
@@ -1581,9 +1581,9 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Folders · 1' })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' }).value).toBe('DJI_0001');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
-    expect(screen.getByRole('button', { name: 'Show clips for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Clips at selected point' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
   });
 

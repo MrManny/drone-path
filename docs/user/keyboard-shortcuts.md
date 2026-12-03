@@ -50,4 +50,4 @@ The [Archive workspace](archive.md) supports keyboard navigation in the header t
 | `Home` / `End` | Move the focused duration handle to its lowest or highest allowed value |
 | `Up` / `Down` | Move focus and selection through recordings in the Archive clip list |
 | `Enter` / `Space` | Open the focused recording in Review (when online) or activate the focused control |
-| `Esc` | Close the **Clips at this spot** point-query popover or an open dialog |
+| `Esc` | Close the **Recordings at this spot** point-query popover or an open dialog |
