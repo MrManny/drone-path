@@ -31,7 +31,7 @@ Feature: Export footage and tracks from the archive explorer
     When I export a GPX track to "flights.gpx"
     Then Drone Path reports "Archive exported."
     And "flights.gpx" contains only the tracks for "<recordings>"
-    When I choose "Done"
+    When I choose "Close"
     Then the Archive map has the same center and zoom as before
     And "harbor-pass.mp4" is selected in the Archive workspace
     And the filename search is still "harbor"
