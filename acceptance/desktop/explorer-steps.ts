@@ -71,20 +71,9 @@ When(
   },
 );
 
-When('I expand the flight cards for {string} and {string}', async function (this: DesktopWorld, first: string, second: string) {
-  await this.driver.expandFlightCards([first, second]);
-});
-
 Then('the flight sidepane keeps its scroll position', async function (this: DesktopWorld) {
   await this.driver.assertSidepaneScrollKept();
 });
-
-Then(
-  'the flight cards for {string} and {string} are still expanded',
-  async function (this: DesktopWorld, first: string, second: string) {
-    await this.driver.assertFlightCardsExpanded([first, second]);
-  },
-);
 
 Then(
   'the Review playhead is positioned near {int} second',

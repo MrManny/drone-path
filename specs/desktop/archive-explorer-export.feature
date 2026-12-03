@@ -38,9 +38,9 @@ Feature: Export footage and tracks from the archive explorer
     And the GPS filter is still "Yes"
 
     Examples:
-      | action        | source                | dialog         | scope note                                          | recordings                          |
-      | Export track… | the selected map path | Export flight  | Exports the selected flight                         | harbor-pass.mp4                     |
-      | Export…       | the flight sidepane   | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4 |
+      | action        | source                | dialog         | scope note                                          | recordings                                            |
+      | Export track… | the selected map path | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
+      | Export…       | the flight sidepane   | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
 
   Scenario Outline: Export from the open player
     Given I open "harbor-pass.mp4" from the flight sidepane

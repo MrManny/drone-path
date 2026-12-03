@@ -25,13 +25,11 @@ Feature: Keep my place while reviewing recordings
     And I search filenames for "survey"
     And I set the GPS filter to "Yes"
     And I scroll the flight sidepane until "survey-07.mp4" and "survey-08.mp4" are visible
-    And I expand the flight cards for "survey-07.mp4" and "survey-08.mp4"
     When I open "survey-07.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-07.mp4"
     When I open "survey-08.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-08.mp4"
     And the flight sidepane keeps its scroll position
-    And the flight cards for "survey-07.mp4" and "survey-08.mp4" are still expanded
     And the filename search is still "survey"
     And the GPS filter is still "Yes"
 

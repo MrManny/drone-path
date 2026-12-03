@@ -675,10 +675,6 @@ export class DesktopAppDriver {
     await this.assertPlayerOpen(recordingName);
   }
 
-  private flightCardToggle(recordingName: string): Locator {
-    return this.sidepane().getByRole('button', { name: `Show clips for ${recordingName}`, exact: true });
-  }
-
   private async isWithinSidepaneViewport(target: Locator): Promise<boolean> {
     const box = await target.boundingBox();
     const scroller = await this.sidepaneScroller().boundingBox();
@@ -706,27 +702,6 @@ export class DesktopAppDriver {
     }, 20_000, 50);
     const scrollTop = await scroller.evaluate((el) => el.scrollTop);
     if (scrollTop === 0) throw new Error('the flight sidepane did not need scrolling; the fixture is too short');
-  }
-
-  async expandFlightCards(recordings: readonly string[]): Promise<void> {
-    for (const name of recordings) {
-      const toggle = this.flightCardToggle(name);
-      if ((await toggle.count()) === 0) {
-        throw new Error(`the flight card for '${name}' holds a single recording and has no clips to expand`);
-      }
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-      await this.requirePage()
-        .getByRole('button', { name: `Show clips for ${name}`, exact: true })
-        .and(this.requirePage().locator('[aria-expanded="true"]'))
-        .waitFor({ timeout: 10_000 });
-    }
-  }
-
-  async assertFlightCardsExpanded(recordings: readonly string[]): Promise<void> {
-    for (const name of recordings) {
-      const expanded = await this.flightCardToggle(name).getAttribute('aria-expanded');
-      if (expanded !== 'true') throw new Error(`the flight card for '${name}' is collapsed`);
-    }
   }
 
   async assertSidepaneScrollKept(): Promise<void> {

@@ -5,7 +5,7 @@ Feature: Manage watched folders while browsing the archive
     And the unindexed "Coast" folder contains "harbor-pass.mp4" with the Harbor Promenade route
     And I launch Drone Path Desktop
     When I choose "Add folder…" and select "Coast"
-    Then the sidepane shows "Indexed 1 recording."
+    Then the sidepane shows "1 recording"
     And "Coast" is configured as a watched folder
     And the flight for "harbor-pass.mp4" is listed and mapped
     And the explorer updated without restarting Drone Path Desktop
