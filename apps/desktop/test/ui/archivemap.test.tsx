@@ -752,10 +752,9 @@ describe('ArchiveMap', () => {
     );
     expect(screen.getByText('No clips passed near or filmed this spot.')).toBeTruthy();
     expect(leafletMock.polylines).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(onClearPointQuery).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClearPointQuery).toHaveBeenCalledTimes(3);
+    expect(onClearPointQuery).toHaveBeenCalledTimes(2);
   });
 
   it('shows Preparing map… while map initializes or tile layer emits loading and hides it on load', async () => {

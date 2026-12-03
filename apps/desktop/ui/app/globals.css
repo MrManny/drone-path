@@ -2832,19 +2832,6 @@ input[type='radio']:disabled {
 .archive-point-popover-status {
   margin: 0;
 }
-.archive-point-popover-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-.archive-point-popover-empty p {
-  margin: 0;
-}
-.archive-point-popover-dismiss {
-  min-height: 30px;
-  padding: 0 12px;
-}
 .archive-point-hit-list {
   list-style: none;
   margin: 0;

@@ -33,6 +33,17 @@ export function ArchivePointPopover({
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const panel = panelRef.current;
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      const active = document.activeElement;
+      // Hand focus back only if closing dropped it; never pull it away from a control the user moved to.
+      const focusLost = !active || active === document.body || (panel?.contains(active) ?? false);
+      if (focusLost && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
   }, [coord.lat, coord.lon]);
 
@@ -79,12 +90,9 @@ export function ArchivePointPopover({
           {t('archivePointPopover.searching')}
         </p>
       ) : hits !== null && hits.length === 0 ? (
-        <div className="archive-point-popover-empty" role="status">
-          <p className="hint">{t('archivePointPopover.empty')}</p>
-          <button type="button" className="archive-point-popover-dismiss" onClick={onClose}>
-            {t('notice.dismiss')}
-          </button>
-        </div>
+        <p className="hint archive-point-popover-status" role="status">
+          {t('archivePointPopover.empty')}
+        </p>
       ) : hits !== null ? (
         <ul className="archive-point-hit-list">
           {hits.map((hit, index) => {

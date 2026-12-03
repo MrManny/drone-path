@@ -629,7 +629,7 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(bridge.findArchiveAtPoint).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('No clips passed near or filmed this spot.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('region', { name: 'Clips at selected point' })).toBeNull();
   });
 
