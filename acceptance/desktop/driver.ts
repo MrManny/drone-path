@@ -606,7 +606,10 @@ export class DesktopAppDriver {
 
   async choose(label: string): Promise<void> {
     const page = this.requirePage();
-    await page.getByRole('button', { name: label, exact: true }).locator('visible=true').first().click({ timeout: 10_000 });
+    // An open modal owns the pointer, so its buttons win over same-named ones behind the scrim.
+    const modals = page.locator('[role="dialog"][aria-modal="true"]').locator('visible=true');
+    const scope = (await modals.count()) > 0 ? modals.last() : page;
+    await scope.getByRole('button', { name: label, exact: true }).locator('visible=true').first().click({ timeout: 10_000 });
     if (label === 'Back to map') {
       await this.mapCanvas().waitFor({ state: 'visible', timeout: 20_000 });
       await this.waitForMapSettled();
