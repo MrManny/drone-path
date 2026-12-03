@@ -38,6 +38,7 @@ Color tokens live in the `:root` block of `apps/desktop/ui/app/globals.css`. The
 
 - **Accent** marks the primary action, the selected segment, a checked toggle, the playhead and the progress fills. In the menu bar accent additionally carries menu state: the open top-level label and the hovered or keyboard-focused row (see [Menu bar](#menu-bar)). **Warning** appears only in notices; **danger** appears in notices and on invalid fields; **danger text** colors field messages.
 - **The flight trail is the accent:** `TRAIL_COLOR` in `packages/engine/src/renderer/theme.ts` mirrors `--accent` and derives the trail glow.
+- **Archive map tracks are neutral:** unselected flights draw in `--text-2` (offline in `--text-3`, dashed); only the selected track takes `--accent` and the hovered one `--accent-hover`. The canvas map reads these tokens from `globals.css` at mount instead of copying hex values.
 - **Warm ramp discipline:** page and surfaces stay dark neutral grays; the warm ramp is reserved for accent and semantic states — never surfaces, body text or decoration.
 - **Never color alone:** every state also has text — a label, `aria-invalid` with a message, or notice wording.
 - **Contrast:** text needs 4.5:1 on its surface; focus, state fills and meaningful icons need 3:1. Disabled controls are exempt. `--accent-text` and `--danger-text` exist so accent- and danger-colored text can meet 4.5:1 on `--surface-1` and `--surface-2`.

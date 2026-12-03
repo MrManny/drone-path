@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
 import { ArchiveMap } from '../../ui/components/ArchiveMap.js';
 import { installResizeObserverStub } from './harness.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 const leafletMock = vi.hoisted(() => {
   type Handler = (ev?: unknown) => void;
@@ -314,15 +315,18 @@ const FLIGHTS: ArchiveFlightDto[] = [
 ];
 
 let resizeObservers: ReturnType<typeof installResizeObserverStub> = [];
+let stylesheet: HTMLStyleElement;
 
 beforeEach(() => {
   leafletMock.reset();
   resizeObservers = installResizeObserverStub();
+  stylesheet = mountDesktopStyles();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  stylesheet.remove();
 });
 
 describe('ArchiveMap', () => {
@@ -490,6 +494,24 @@ describe('ArchiveMap', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open in Review' }));
     expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4');
+  });
+
+  it('draws every unselected flight in the neutral track tone and keeps the accent for selection', async () => {
+    const second = {
+      flightId: 'f2',
+      clips: FLIGHTS[0].clips.map((clip) => ({ ...clip, path: clip.path.replace('DJI_', 'DJI_1') })),
+    };
+    render(
+      <ArchiveMap flights={[...FLIGHTS, second]} style="satellite"
+        selectedClipPath={'E:\\Flights\\DJI_10001.MP4'} onSelectClip={vi.fn()} />,
+    );
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(4));
+    expect(leafletMock.polylines.map(({ options }) => [options.color, options.dashArray])).toEqual([
+      ['rgba(232, 232, 232, 0.75)', undefined],
+      ['rgba(232, 232, 232, 0.68)', '6 4'],
+      ['#e87f54', undefined],
+      ['rgba(232, 232, 232, 0.68)', '6 4'],
+    ]);
   });
 
   it('renders clusters at low zoom and zooms into cluster bounds when clicked', async () => {
