@@ -40,7 +40,6 @@
   "archiveExportModal.selectedFlightNote": "Exportiert den ausgewählten Flug.",
   "archiveExportModal.startExport": "Exportieren…",
   "archiveExportModal.title": "Archiv exportieren",
-  "archiveFilters.clear": "Filter zurücksetzen",
   "archiveFilters.clearAll": "Alle löschen",
   "archiveFilters.dateOrderRule": "am oder nach dem Startdatum",
   "archiveFilters.dateRange": "Zeitraum",
