@@ -1,3 +1,4 @@
+import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 type TrailSwatchId = 'style-default' | 'coral' | 'white' | 'black' | 'custom';
@@ -13,7 +14,7 @@ interface TrailSwatch {
 export function trailSwatches(t: Translate = tEnglish): readonly TrailSwatch[] {
   return [
     { id: 'style-default', label: t('trailcolor.styleDefault'), value: null },
-    { id: 'coral', label: t('trailcolor.coral'), value: '#e87f54' },
+    { id: 'coral', label: t('trailcolor.coral'), value: TRAIL_COLOR },
     { id: 'white', label: t('trailcolor.white'), value: '#ffffff' },
     { id: 'black', label: t('trailcolor.black'), value: '#000000' },
   ];
