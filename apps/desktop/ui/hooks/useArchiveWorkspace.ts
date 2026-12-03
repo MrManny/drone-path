@@ -25,8 +25,6 @@ import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { tryAppBridge } from '../lib/backend.js';
 import { useMountedRef } from './useMountedRef.js';
 
-export type { ArchiveFilterState } from '../lib/archivefilters.js';
-
 const DEFAULT_POINT_QUERY_RADIUS_M = 100;
 
 export interface ArchiveMapView {

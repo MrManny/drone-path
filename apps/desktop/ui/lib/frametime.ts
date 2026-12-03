@@ -1,7 +1,5 @@
 import { timeAt } from 'drone-path-core/frametime';
 
-export { framesForSeconds } from 'drone-path-core/frametime';
-
 // requestVideoFrameCallback quantizes mediaTime to the microsecond, so the
 // product can land just under frame i's integer; the slack covers that error
 // in frame units but stays below half a frame.

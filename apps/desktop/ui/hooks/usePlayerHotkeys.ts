@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
-import { framesForSeconds } from '../lib/frametime.js';
+import { framesForSeconds } from 'drone-path-core/frametime';
 import type { HotkeyAction, HotkeySession } from '../lib/hotkeys.js';
 import { INITIAL_SESSION, mapKey } from '../lib/hotkeys.js';
 
