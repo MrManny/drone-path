@@ -25,5 +25,5 @@ export function MapIsland({ data, onScene, hudHostRef }: MapIslandProps) {
   }, [data, hudHostRef, t]);
   const hostRef = useSceneIsland({ data: localizedData, onScene, hudHostRef });
 
-  return <div id="scene-host" className="scene-host" style={{ isolation: 'isolate' }} ref={hostRef} />;
+  return <div id="scene-host" className="scene-host" ref={hostRef} />;
 }

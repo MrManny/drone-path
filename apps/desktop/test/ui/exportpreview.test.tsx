@@ -10,6 +10,7 @@ import { ExportPreview } from '../../ui/components/ExportPreview.js';
 import { archiveClipScene } from '../../ui/lib/restylemeta.js';
 import type { FakeObserver } from './harness.js';
 import { installResizeObserverStub } from './harness.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 const boot = vi.hoisted(() => ({
   scenes: [] as Scene[],
@@ -152,7 +153,9 @@ describe('ExportPreview scene', () => {
     const { container } = renderPreview();
     await waitFor(() => expect(boot.calls).toHaveLength(1));
     const host = container.querySelector('.scene-host') as HTMLElement;
-    expect(host.style.isolation).toBe('isolate');
+    const stylesheet = mountDesktopStyles();
+    expect(getComputedStyle(host).isolation).toBe('isolate');
+    stylesheet.remove();
     expect(host.id).toBe('');
   });
 });
