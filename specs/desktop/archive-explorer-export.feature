@@ -1,11 +1,11 @@
 Feature: Export footage and tracks from the archive explorer
 
   Background:
-    Given a watched folder with these indexed recordings in separate flights:
-      | recording          | route             |
-      | harbor-pass.mp4    | Harbor Promenade  |
-      | harbor-evening.mp4 | South Jetty       |
-      | ridge-survey.mp4   | Mountain Overlook |
+    Given these indexed recordings belong to separate flights:
+      | recording          | route             | recorded on | watched folder |
+      | harbor-pass.mp4    | Harbor Promenade  | 2026-01-01  | Coast          |
+      | harbor-evening.mp4 | South Jetty       | 2026-01-02  | Coast          |
+      | ridge-survey.mp4   | Mountain Overlook | 2026-01-03  | Coast          |
     And I launch Drone Path Desktop
     And I search filenames for "harbor"
     And I set the GPS filter to "Yes"
@@ -18,32 +18,36 @@ Feature: Export footage and tracks from the archive explorer
     And the Archive map remains in the main pane
     When I start the export and save it as "harbor-overlay.mp4"
     Then Drone Path reports "Export finished."
-    And "harbor-overlay.mp4" is a playable overlay video for the Harbor Promenade flight
+    And "harbor-overlay.mp4" contains the playable overlay video for "harbor-pass.mp4"
     When I close the video export dialog
-    Then the Archive map has the same center, zoom, and selection as before export
-    And the filename search is still "harbor" and the GPS filter is still "Yes"
+    Then the Archive map has the same center and zoom as before
+    And "harbor-pass.mp4" is selected in the Archive workspace
+    And the filename search is still "harbor"
+    And the GPS filter is still "Yes"
 
   Scenario Outline: Export tracks at the requested scope
     When I open "<action>" from "<source>"
-    Then the "<dialog>" dialog describes the export scope
+    Then the "<dialog>" dialog shows "<scope note>"
     When I export a GPX track to "flights.gpx"
     Then Drone Path reports "Archive exported."
     And "flights.gpx" contains only the tracks for "<recordings>"
     When I choose "Done"
-    Then the Archive map has the same center, zoom, and selection as before export
-    And the filename search is still "harbor" and the GPS filter is still "Yes"
+    Then the Archive map has the same center and zoom as before
+    And "harbor-pass.mp4" is selected in the Archive workspace
+    And the filename search is still "harbor"
+    And the GPS filter is still "Yes"
 
     Examples:
-      | action        | source                | dialog         | recordings                          |
-      | Export track… | the selected map path | Export flight  | harbor-pass.mp4                     |
-      | Export…       | the flight sidepane   | Export archive | harbor-pass.mp4, harbor-evening.mp4 |
+      | action        | source                | dialog         | scope note                                          | recordings                          |
+      | Export track… | the selected map path | Export flight  | Exports the selected flight                         | harbor-pass.mp4                     |
+      | Export…       | the flight sidepane   | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4 |
 
   Scenario Outline: Export from the open player
     Given I open "harbor-pass.mp4" from the flight sidepane
     When I choose "<action>" from the File menu
-    And I complete the export to "<output>"
+    And I start the export and save it as "<output>"
     Then "<output>" contains the <content> for "harbor-pass.mp4"
-    And the main pane still shows the player for "harbor-pass.mp4"
+    And the main pane shows the player for "harbor-pass.mp4"
 
     Examples:
       | action            | output             | content                |

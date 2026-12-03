@@ -13,27 +13,28 @@ Feature: Find flights using the flight sidepane and Archive map
     Then only the flights for "harbor-late.mp4" and "ridge-late.mp4" are listed and mapped
     When I search filenames for "harbor"
     Then only the flight for "harbor-late.mp4" is listed and mapped
-    When I change the filename search to "missing"
-    Then the sidepane reports that no filenames match
+    When I search filenames for "missing"
+    Then the sidepane shows "No filenames match your search."
     And the Archive map has no flight paths
     When I choose "Clear all"
     Then the filename search and both date fields are empty
-    And all three flights are listed and mapped again
+    And all three flights are listed and mapped
 
   Scenario: Filter by watched-folder name
     When I enter "Mountains" in "Location or folder"
     Then only the flight for "ridge-late.mp4" is listed and mapped
 
-  Scenario: Find tracks near the coordinates of Lakeside Pier
+  Scenario: Find flights within 5 km of the Lakeside Pier coordinates
     When I enter "46.6195, 14.2635" in "Location or folder"
     Then only the flights for "harbor-early.mp4" and "harbor-late.mp4" are listed and mapped
 
   Scenario: Filter by the current map view
-    Given the Archive map shows Harbor Promenade and South Jetty with Alpine Ridge outside the viewport
+    Given I pan and zoom the Archive map to a view of Harbor Promenade and South Jetty
+    And Alpine Ridge is outside the Archive map view
     When I enable "Only in current map view"
     Then only the flights for "harbor-early.mp4" and "harbor-late.mp4" are listed and mapped
-    When I pan the map so that only Alpine Ridge is in view
+    When I pan and zoom the Archive map to a view of Alpine Ridge
     Then only the flight for "ridge-late.mp4" is listed and mapped
     When I choose "Clear all"
     Then "Only in current map view" is off
-    And all three flights are listed and available on the Archive map
+    And all three flights are listed and mapped
