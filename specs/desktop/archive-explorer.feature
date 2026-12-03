@@ -4,7 +4,7 @@ Feature: Browse flights in the archive-first explorer
     Given Drone Path Desktop has no watched folders configured
     When I launch Drone Path Desktop
     Then the Archive map is visible beside the flight sidepane
-    And the sidepane shows "Add a folder of drone recordings to browse flights and open any clip for review."
+    And the sidepane shows "Add a folder of drone recordings to browse flights and open them for review."
     And the sidepane offers "Add folder…" and "Open file…"
 
   Scenario: Launching with indexed flights opens the archive explorer
