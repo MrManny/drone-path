@@ -1188,16 +1188,54 @@ describe('Unified archive-first explorer shell', () => {
     expect(dialog.getByText(otherRoot)).toBeTruthy();
   });
 
-  it('shows empty watched folder message when no recordings are indexed', async () => {
-    installArchiveBridge({
+  it('offers Add folder… and Rescan when a finished scan indexed no recordings', async () => {
+    const { bridge } = installArchiveBridge({
       initialRoots: ['E:\\Drone\\Flights'],
       queryResult: { flights: [], totalCount: 0, offlineCount: 0 },
     });
     render(<Page />);
 
+    const message = await screen.findByText(
+      'No drone recordings found in your watched folders. Add another folder or rescan.',
+    );
+    const emptyState = within(message.closest('.archive-empty') as HTMLElement);
+    fireEvent.click(emptyState.getByRole('button', { name: 'Add folder…' }));
+    await waitFor(() => expect(bridge.pickArchiveFolder).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(bridge.scanArchive).toHaveBeenLastCalledWith(['E:\\Drone\\Added']));
+
+    const scansBefore = bridge.scanArchive.mock.calls.length;
+    const settled = await screen.findByText(
+      'No drone recordings found in your watched folders. Add another folder or rescan.',
+    );
+    fireEvent.click(
+      within(settled.closest('.archive-empty') as HTMLElement).getByRole('button', { name: 'Rescan' }),
+    );
+    await waitFor(() => expect(bridge.scanArchive).toHaveBeenCalledTimes(scansBefore + 1));
+  });
+
+  it('shows a busy empty state instead of "no recordings" while the first scan runs', async () => {
+    let finishScan: (result: ArchiveScanResult) => void = () => {};
+    const { bridge } = installArchiveBridge({
+      initialRoots: ['E:\\Drone\\Flights'],
+      queryResult: { flights: [], totalCount: 0, offlineCount: 0 },
+    });
+    bridge.scanArchive.mockImplementationOnce(
+      () => new Promise<ArchiveScanResult>((resolve) => { finishScan = resolve; }),
+    );
+    render(<Page />);
+
+    expect(await screen.findByText('Indexing your recordings…')).toBeTruthy();
+    expect(screen.queryByText(/No drone recordings found/)).toBeNull();
+    const emptyState = document.querySelector('.archive-empty') as HTMLElement;
+    expect(within(emptyState).queryByRole('button')).toBeNull();
+
+    await act(async () => {
+      finishScan({ ok: true, scanned: 0 });
+    });
     expect(
-      await screen.findByText('No drone recordings found in your watched folders.'),
+      await screen.findByText('No drone recordings found in your watched folders. Add another folder or rescan.'),
     ).toBeTruthy();
+    expect(screen.queryByText('Indexing your recordings…')).toBeNull();
   });
 
   it('shows a known zero duration as 0:00', async () => {
