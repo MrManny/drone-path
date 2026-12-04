@@ -183,12 +183,9 @@ function clipLookupKey(filePath: string): string {
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
-function requireNonEmptyPath(raw: unknown, code: 'ARCHIVE_ROOT_INVALID' | 'INVALID_REQUEST'): string {
+function requireArchiveRootPath(raw: unknown): string {
   if (typeof raw !== 'string' || raw.trim().length === 0) {
-    if (code === 'ARCHIVE_ROOT_INVALID') {
-      throw codedDesktopError('ARCHIVE_ROOT_INVALID', 'archive folder path must not be empty');
-    }
-    throw codedDesktopError('INVALID_REQUEST', 'path must be a non-empty string');
+    throw codedDesktopError('ARCHIVE_ROOT_INVALID', 'archive folder path must not be empty');
   }
   return path.resolve(raw);
 }
@@ -225,7 +222,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     },
 
     addRoot(dir: string): string[] {
-      const resolved = requireNonEmptyPath(dir, 'ARCHIVE_ROOT_INVALID');
+      const resolved = requireArchiveRootPath(dir);
       if (!isDir(resolved)) {
         throw codedDesktopError(
           'ARCHIVE_ROOT_INVALID',
@@ -237,7 +234,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     },
 
     removeRoot(dir: string): string[] {
-      const resolved = requireNonEmptyPath(dir, 'ARCHIVE_ROOT_INVALID');
+      const resolved = requireArchiveRootPath(dir);
       const next = [...options.removeRootState(resolved)];
       withArchiveStoreFn(dbPath, (store) => store.removeClipsUnder(resolved));
       return next;
@@ -251,7 +248,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         roots === undefined
           ? [...options.getRoots()]
           : parseValue(z.array(z.string().min(1)), roots).map((dir) =>
-              requireNonEmptyPath(dir, 'ARCHIVE_ROOT_INVALID'),
+              requireArchiveRootPath(dir),
             );
 
       if (targets.length === 0) {
