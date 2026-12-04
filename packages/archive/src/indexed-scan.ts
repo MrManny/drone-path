@@ -58,12 +58,13 @@ function settled<R>(result: PromiseSettledResult<R>): R {
   return result.value;
 }
 
-interface ClipInput {
+export interface ClipInput {
   fingerprint: ClipFingerprint;
   sidecar: string | null;
 }
 
-async function inspectInput(
+/** Stat a recording and its SRT sidecar into the fingerprint that decides whether its index entry is current. */
+export async function inspectClipInput(
   file: string, sidecarFor: ReturnType<typeof createSrtSidecarLookup>,
 ): Promise<ClipInput | null> {
   const video = await fileStats(file);
@@ -86,7 +87,7 @@ async function inspectInput(
   };
 }
 
-function matches(a: ClipFingerprint, b: ClipFingerprint | null | undefined): boolean {
+export function fingerprintsMatch(a: ClipFingerprint, b: ClipFingerprint | null | undefined): boolean {
   return !!b && a.size === b.size && a.mtimeMs === b.mtimeMs && a.srtSize === b.srtSize
     && a.srtMtimeMs === b.srtMtimeMs && a.schemaVersion === b.schemaVersion;
 }
@@ -130,7 +131,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
   const backfills = new Set<string>();
   const online: string[] = [];
 
-  const inspected = await settleBounded(files, (file) => inspectInput(file, sidecarFor), signal);
+  const inspected = await settleBounded(files, (file) => inspectClipInput(file, sidecarFor), signal);
   for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     const key = archiveClipKey(file);
@@ -139,7 +140,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
     if (!current) continue;
     seen.add(key);
     const prior = previous.get(key);
-    const unchanged = prior && matches(current.fingerprint, prior.fingerprint);
+    const unchanged = prior && fingerprintsMatch(current.fingerprint, prior.fingerprint);
     const needsBackfill = prior !== undefined && (prior.gazePending || prior.segmentsPending);
     if (unchanged && !needsBackfill && prior.record.status !== 'error') {
       records.set(file, prior.record);
@@ -194,12 +195,12 @@ async function probeChanges(
   });
   const updates: ClipUpdate[] = [];
   const sidecarFor = createSrtSidecarLookup();
-  const rechecked = await settleBounded(scanned, ({ path: file }) => inspectInput(file, sidecarFor), signal);
+  const rechecked = await settleBounded(scanned, ({ path: file }) => inspectClipInput(file, sidecarFor), signal);
   for (const [index, record] of scanned.entries()) {
     signal?.throwIfAborted();
     const original = pending.get(record.path)!;
     const current = settled(rechecked[index]);
-    if (!current || original.sidecar !== current.sidecar || !matches(original.fingerprint, current.fingerprint)) {
+    if (!current || original.sidecar !== current.sidecar || !fingerprintsMatch(original.fingerprint, current.fingerprint)) {
       throw new Error(`recording changed during scan, rerun the scan: ${record.path}`);
     }
     updates.push({
