@@ -239,6 +239,8 @@ async function indexSingleClip(
 ): Promise<IndexedClip> {
   const revision = withArchiveStore(db, (store) => store.currentRevision());
   const { sidecar, fingerprint } = input;
+  // Re-check right before the scan reads the sidecar: awaiting the tools widens the swap window.
+  if (sidecar !== null) assertAllowedPath?.(sidecar);
   let overview: ClipUpdate['overview'] = [];
   let samples: ClipUpdate['samples'] = [];
   let gaze: ClipUpdate['gaze'];
