@@ -65,7 +65,8 @@ disables `RunAsNode`, `EnableNodeOptionsEnvironmentVariable`, and
 `EnableNodeCliInspectArguments`) on the packaged executable before code signing.
 The CI packaging smoke also checks that the ASAR contains the installed desktop
 production dependencies, that each packaged module resolves the version it uses
-in the workspace, and that the packaged binary carries those fuses
+in the workspace, that the compiled backend modules load without falling back
+to workspace dependencies, and that the packaged binary carries those fuses
 (`node apps/desktop/build/verify-fuses.cjs <binary>`). The FFmpeg download
 package stays outside that graph because the app uses the executables bundled
 in `resources/ff/`.

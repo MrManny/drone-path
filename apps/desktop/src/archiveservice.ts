@@ -24,8 +24,8 @@ import type { LatLon } from 'drone-path-core/geo';
 import { pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
-import { codedDesktopError } from 'drone-path-desktop/shared/errors';
-import { ARCHIVE_EXPORT_FORMATS } from 'drone-path-desktop/shared/ipc';
+import { codedDesktopError } from '#shared/errors.js';
+import { ARCHIVE_EXPORT_FORMATS } from '#shared/ipc.js';
 import type {
   ArchiveAvailability,
   ArchiveExportRequest,
@@ -35,7 +35,7 @@ import type {
   ArchiveQueryResult,
   ArchiveScanProgress,
   UiSession,
-} from 'drone-path-desktop/shared/ipc';
+} from '#shared/ipc.js';
 import { isRegularFile } from './file-status.js';
 import { posterIdFor } from './archiveposters.js';
 import type { PosterRegistration } from './archiveposters.js';
