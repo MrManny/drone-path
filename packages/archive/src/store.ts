@@ -6,6 +6,7 @@ import type { SQLInputValue } from 'node:sqlite';
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import { isWithinRoot } from 'drone-path-core/paths';
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import { bboxIntersects, longitudeRanges, resolveTrackBbox } from 'drone-path-core/spatial';
@@ -199,15 +200,6 @@ function decodeSharpnessSample(row: SharpnessSampleRow): ClipSharpnessSample {
     sharpnessScore: row.sharpness_score,
     edgeCoverage: row.edge_coverage,
   };
-}
-
-function normalizeForCompare(target: string): string {
-  return archiveClipKey(path.resolve(target));
-}
-
-function isWithinRoot(root: string, filePath: string): boolean {
-  const rel = path.relative(normalizeForCompare(root), normalizeForCompare(filePath));
-  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 const SCHEMA = `

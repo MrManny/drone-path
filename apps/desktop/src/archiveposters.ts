@@ -5,6 +5,7 @@ import path from 'node:path';
 import { errorMessage } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
+import { pathKey } from 'drone-path-core/paths';
 import type { ArchiveAvailability } from 'drone-path-desktop/shared/ipc';
 
 import { isRegularFile } from './file-status.js';
@@ -40,18 +41,13 @@ export interface ArchivePosters {
   resolvePoster(posterId: string): Promise<string | null>;
 }
 
-function normalizeClipPath(clipPath: string): string {
-  const resolved = path.resolve(clipPath);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
 /** Computes a deterministic hex cache key for a clip path and file stats. */
 export function posterIdFor(
   clipPath: string,
   mtimeMs: number | null,
   size: number | null,
 ): string {
-  const identity = `${normalizeClipPath(clipPath)}|${mtimeMs ?? ''}|${size ?? ''}`;
+  const identity = `${pathKey(clipPath)}|${mtimeMs ?? ''}|${size ?? ''}`;
   return crypto.createHash('sha256').update(identity, 'utf8').digest('hex').slice(0, 32);
 }
 
