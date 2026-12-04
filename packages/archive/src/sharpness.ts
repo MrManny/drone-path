@@ -247,7 +247,7 @@ async function indexSingleClip(
   signal?: AbortSignal,
   assertAllowedPath?: (filePath: string) => void,
 ): Promise<IndexedClip> {
-  const { revision } = withArchiveStore(db, (store) => store.snapshot());
+  const revision = withArchiveStore(db, (store) => store.currentRevision());
   const sidecarFor = createSrtSidecarLookup();
   const sidecar = await sidecarFor(resolvedPath);
   if (sidecar !== null) assertAllowedPath?.(sidecar);

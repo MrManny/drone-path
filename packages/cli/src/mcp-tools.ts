@@ -10,6 +10,7 @@ import {
   listArchive,
   listArchiveFlights,
   listArchiveSegments,
+  listArchiveVideos,
   nearArchive,
   parseDateBound,
 } from 'drone-path-archive/query';
@@ -635,7 +636,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         const archiveMeta = new Map<string, { durationSec: number; fps: Fps }>();
         if (args.ranges.some((r) => r.durationSec === undefined || r.fps === undefined)) {
           if (fs.existsSync(ctx.archiveDb)) {
-            for (const clip of listArchive(ctx.archiveDb)) {
+            for (const clip of listArchiveVideos(ctx.archiveDb)) {
               if (
                 clip.video &&
                 clip.video.durationSec !== null &&

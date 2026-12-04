@@ -278,7 +278,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           offlineRoots.length === 0
             ? []
             : withArchiveStoreFn(dbPath, (store) => {
-                const indexedPaths = store.snapshot().clips.map((clip) => clip.record.path);
+                const indexedPaths = store.indexedPaths();
                 return offlineRoots.filter((root) =>
                   indexedPaths.some((filePath) => isWithinScanRoot(root, filePath)),
                 );
@@ -439,10 +439,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
 
     clipAvailability(clipPath: string): ArchiveAvailability | null {
       const key = clipLookupKey(clipPath);
-      return withArchiveStoreFn(dbPath, (store) => {
-        const match = store.snapshot().clips.find((clip) => clip.key === key);
-        return match?.availability ?? null;
-      });
+      return withArchiveStoreFn(dbPath, (store) => store.availabilityOf(key));
     },
 
     fileExists(filePath: string): boolean {
