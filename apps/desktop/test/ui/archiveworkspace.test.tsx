@@ -920,10 +920,15 @@ describe('Unified archive-first explorer shell', () => {
       initialRoots: ['E:\\Drone\\Flights'],
       pointHits,
     });
+    const initialQuery = Promise.withResolvers<ArchiveQueryResult>();
+    bridge.queryArchive.mockReturnValueOnce(initialQuery.promise);
     render(<Page />);
 
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
-    expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+
+    await act(async () => initialQuery.resolve(SAMPLE_QUERY));
+    await waitFor(() => expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
 
     const filterToggle = screen.getByRole('button', { name: 'Filters' });
     fireEvent.click(filterToggle);
