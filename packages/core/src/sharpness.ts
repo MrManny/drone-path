@@ -1,6 +1,6 @@
 import { StringDecoder } from 'node:string_decoder';
 
-import { runTool, spawnTool } from './exec-tool.js';
+import { spawnTool } from './exec-tool.js';
 import { probeVideo } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
@@ -32,12 +32,6 @@ export interface RawSharpnessFrame {
 export interface SharpnessFilterGraphOptions {
   analysisWidth?: number;
   stride?: number;
-}
-
-export interface AnalyzeFrameSharpnessOptions {
-  analysisWidth?: number;
-  minEdgeCoverage?: number;
-  signal?: AbortSignal;
 }
 
 export type SharpnessAnalysisMode = 'sampled' | 'every-frame';
@@ -187,45 +181,6 @@ export function scoreSharpnessSample(
     edgeCoverage: roundedCoverage,
     analyzer,
   };
-}
-
-/** Analyze sharpness of a single decoded video frame at the given timestamp. */
-export async function analyzeFrameSharpness(
-  tools: FfmpegToolPaths,
-  videoPath: string,
-  tSec: number,
-  options?: AnalyzeFrameSharpnessOptions,
-): Promise<FrameSharpness> {
-  if (!Number.isFinite(tSec) || tSec < 0) {
-    throw new Error(`invalid sharpness timestamp: ${tSec}`);
-  }
-  const filterGraph = buildSharpnessFilterGraph({ analysisWidth: options?.analysisWidth });
-  options?.signal?.throwIfAborted();
-
-  let stdout: string;
-  let stderr: string;
-  try {
-    ({ stdout, stderr } = await runTool(
-      tools.ffmpeg,
-      [
-        '-v', 'error',
-        '-ss', tSec.toFixed(6),
-        '-i', videoPath,
-        '-frames:v', '1',
-        '-vf', filterGraph,
-        '-f', 'null',
-        '-',
-      ],
-      { signal: options?.signal },
-    ));
-  } catch (e) {
-    if (options?.signal?.aborted) throw e;
-    throw new Error(`ffmpeg failed while analyzing frame sharpness at ${tSec.toFixed(3)}s`, {
-      cause: e,
-    });
-  }
-
-  return scoreFrameSharpnessOutput(stdout, stderr, tSec, options?.minEdgeCoverage);
 }
 
 /** Score the first frame of single-frame blurdetect metadata printed by an FFmpeg run. */

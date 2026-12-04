@@ -15,7 +15,6 @@ import {
   SHARPNESS_ANALYZER_METHOD,
   SHARPNESS_ANALYZER_VERSION,
   analyzeClipSharpness,
-  analyzeFrameSharpness,
   buildSharpnessFilterGraph,
   parseBlurdetectMetadata,
   scoreSharpnessSample,
@@ -146,92 +145,6 @@ describe('scoreSharpnessSample', () => {
       method: SHARPNESS_ANALYZER_METHOD,
       version: SHARPNESS_ANALYZER_VERSION,
     });
-  });
-});
-
-describe('analyzeFrameSharpness', () => {
-  it('invokes ffmpeg before JPEG encoding and parses stdout metadata', async () => {
-    const dir = tmpDir();
-    const videoPath = path.join(dir, 'clip.mp4');
-    const runSpy = vi.mocked(execTool.runTool).mockResolvedValue({
-      stdout: [
-        'frame:0    pts:90000   pts_time:1.5',
-        'lavfi.blur=4',
-        'lavfi.signalstats.YAVG=25.5',
-      ].join('\n'),
-      stderr: '',
-    });
-
-    const result = await analyzeFrameSharpness(tools, videoPath, 1.5);
-
-    expect(result).toEqual({
-      sharpnessScore: 50,
-      edgeCoverage: 0.1,
-      analyzer: {
-        method: SHARPNESS_ANALYZER_METHOD,
-        version: SHARPNESS_ANALYZER_VERSION,
-      },
-    });
-    expect(runSpy).toHaveBeenCalledWith(
-      tools.ffmpeg,
-      [
-        '-v', 'error',
-        '-ss', '1.500000',
-        '-i', videoPath,
-        '-frames:v', '1',
-        '-vf', buildSharpnessFilterGraph(),
-        '-f', 'null',
-        '-',
-      ],
-      { signal: undefined },
-    );
-  });
-
-  it('falls back to stderr when stdout contains no frame metadata', async () => {
-    const dir = tmpDir();
-    const videoPath = path.join(dir, 'clip.mp4');
-    vi.mocked(execTool.runTool).mockResolvedValue({
-      stdout: '',
-      stderr: [
-        'frame:0    pts:0       pts_time:0',
-        'lavfi.blur=nan',
-        'lavfi.signalstats.YAVG=0',
-      ].join('\n'),
-    });
-
-    const result = await analyzeFrameSharpness(tools, videoPath, 0);
-    expect(result.sharpnessScore).toBeNull();
-    expect(result.edgeCoverage).toBe(0);
-  });
-
-  it('wraps ffmpeg failures with cause and rejects empty metadata', async () => {
-    const dir = tmpDir();
-    const videoPath = path.join(dir, 'clip.mp4');
-    const rootCause = new Error('spawn failed');
-    vi.mocked(execTool.runTool).mockRejectedValueOnce(rootCause);
-
-    const err = await analyzeFrameSharpness(tools, videoPath, 2).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toMatch(/^ffmpeg failed/u);
-    expect((err as Error).cause).toBe(rootCause);
-
-    vi.mocked(execTool.runTool).mockResolvedValueOnce({ stdout: '', stderr: '' });
-    await expect(analyzeFrameSharpness(tools, videoPath, 2)).rejects.toThrow(
-      /no frame metadata/u,
-    );
-  });
-
-  it('propagates abort errors without wrapping', async () => {
-    const dir = tmpDir();
-    const videoPath = path.join(dir, 'clip.mp4');
-    const controller = new AbortController();
-    const abortErr = new Error('canceled');
-    controller.abort(abortErr);
-    vi.mocked(execTool.runTool).mockRejectedValueOnce(abortErr);
-
-    await expect(
-      analyzeFrameSharpness(tools, videoPath, 1, { signal: controller.signal }),
-    ).rejects.toBe(abortErr);
   });
 });
 
