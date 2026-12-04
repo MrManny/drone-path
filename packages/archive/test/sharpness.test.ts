@@ -288,6 +288,22 @@ describe('archive sharpness timelines', () => {
     );
   });
 
+  it('validates a discovered SRT sidecar via assertAllowedPath even when the indexed clip looks current', async () => {
+    const { dir, db, root, file } = setupClip();
+    await scanArchive([root], { db, getTools });
+    fs.symlinkSync(path.join(dir, 'outside', 'missing.SRT'), path.join(root, 'DJI_0001.SRT'));
+
+    await expect(
+      analyzeArchiveSharpness(db, file, {
+        getTools,
+        assertAllowedPath: (target) => {
+          if (target.endsWith('.SRT')) throw new Error('sidecar outside allowed roots');
+        },
+      }),
+    ).rejects.toThrow('sidecar outside allowed roots');
+    expect(analyzeClip).not.toHaveBeenCalled();
+  });
+
   describe.for([
     {
       name: 'its SRT sidecar changed',

@@ -215,6 +215,15 @@ function resolveRunForClip(
   });
 }
 
+function allowedSidecarLookup(assertAllowedPath?: (filePath: string) => void) {
+  const sidecarFor = createSrtSidecarLookup();
+  return async (videoPath: string): Promise<string | null> => {
+    const sidecar = await sidecarFor(videoPath);
+    if (sidecar !== null) assertAllowedPath?.(sidecar);
+    return sidecar;
+  };
+}
+
 function recordingChanged(resolvedPath: string): Error {
   return new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
 }
@@ -230,7 +239,6 @@ async function indexSingleClip(
 ): Promise<IndexedClip> {
   const revision = withArchiveStore(db, (store) => store.currentRevision());
   const { sidecar, fingerprint } = input;
-  if (sidecar !== null) assertAllowedPath?.(sidecar);
   let overview: ClipUpdate['overview'] = [];
   let samples: ClipUpdate['samples'] = [];
   let gaze: ClipUpdate['gaze'];
@@ -255,7 +263,7 @@ async function indexSingleClip(
     throw new Error(record.error ?? `failed to inspect video: ${resolvedPath}`);
   }
 
-  const current = await inspectClipInput(resolvedPath, createSrtSidecarLookup());
+  const current = await inspectClipInput(resolvedPath, allowedSidecarLookup(assertAllowedPath));
   if (!current || current.sidecar !== sidecar || !fingerprintsMatch(current.fingerprint, fingerprint)) {
     throw recordingChanged(resolvedPath);
   }
@@ -306,7 +314,7 @@ export async function analyzeArchiveSharpness(
     throw new Error(`video path is not a regular file: ${videoPath}`);
   }
 
-  const current = await inspectClipInput(resolvedPath, createSrtSidecarLookup());
+  const current = await inspectClipInput(resolvedPath, allowedSidecarLookup(options.assertAllowedPath));
   if (!current) {
     throw new Error(`video file is not accessible: ${videoPath}`);
   }
