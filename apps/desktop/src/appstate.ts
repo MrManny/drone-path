@@ -20,10 +20,18 @@ export interface AppState {
   lastOpenDir: string | null;
   language: string | null;
   archiveRoots: string[];
+  /** Whether the Review map strip shows live telemetry readouts (default true, independent of export HUD). */
+  reviewTelemetry: boolean;
 }
 
 export function emptyAppState(): AppState {
-  return { settings: null, lastOpenDir: null, language: null, archiveRoots: [] };
+  return {
+    settings: null,
+    lastOpenDir: null,
+    language: null,
+    archiveRoots: [],
+    reviewTelemetry: true,
+  };
 }
 
 export function normalizeArchiveRoots(dirs: readonly string[]): string[] {
@@ -55,6 +63,7 @@ const APP_STATE_SHAPE = {
   lastOpenDir: z.unknown().optional(),
   language: z.unknown().optional(),
   archiveRoots: z.unknown().optional(),
+  reviewTelemetry: z.unknown().optional(),
 } as z.ZodRawShape;
 
 const ARCHIVE_ROOTS = z
@@ -87,6 +96,15 @@ const LAST_OPEN_DIR = z
   )
   .transform((value) => value ?? null);
 
+const REVIEW_TELEMETRY = z
+  .optional(
+    z.boolean({
+      error: (issue) =>
+        `invalid app state: reviewTelemetry: ${String(issue.input)}`,
+    }),
+  )
+  .transform((value) => value ?? true);
+
 export function parseAppState(raw: unknown): AppState {
   const state = parseValue(
     strictShape(APP_STATE_SHAPE, {
@@ -110,6 +128,7 @@ export function parseAppState(raw: unknown): AppState {
     lastOpenDir: parseValue(LAST_OPEN_DIR, state.lastOpenDir),
     language: typeof state.language === 'string' ? state.language : null,
     archiveRoots: parseValue(ARCHIVE_ROOTS, state.archiveRoots),
+    reviewTelemetry: parseValue(REVIEW_TELEMETRY, state.reviewTelemetry),
   };
 }
 
@@ -126,6 +145,7 @@ export function serializeAppState(state: AppState): string {
   if (state.lastOpenDir !== null) out.lastOpenDir = state.lastOpenDir;
   if (state.language !== null) out.language = state.language;
   if (state.archiveRoots.length > 0) out.archiveRoots = state.archiveRoots;
+  if (!state.reviewTelemetry) out.reviewTelemetry = false;
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 

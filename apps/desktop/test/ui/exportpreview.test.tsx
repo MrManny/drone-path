@@ -53,6 +53,8 @@ const DATA: SceneData = {
 };
 
 const SESSION: UiSession = {
+  fileName: 'recording.mp4',
+  filePath: '/clips/recording.mp4',
   scene: DATA,
   video: { src: 'app://bundle/media/video', fps: 30, frames: 300, width: 1280, height: 720 },
   tileBase: 'app://bundle/tiles',

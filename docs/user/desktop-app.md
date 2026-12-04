@@ -26,6 +26,8 @@ Picking a drone recording opens the player as soon as the recording is read, its
 
 ## Reviewing a flight
 
+The Review header shows the open file name and duration, along with the recording date if the MP4 includes one. Hover over the file name to see the full path.
+
 The review workspace shows the recording and the synchronized flight map at once: the recording fills the preview beside the map pane, which keeps the flight trail, drone position and optional readout strip and shares the playhead with the recording. Drag the vertical divider between the two panes—or focus it and use `Left`, `Right`, `Home`, or `End`—to resize the map pane while keeping the video preview comfortably visible.
 
 **View → Picture in picture** (or `P`) turns the map into a corner overlay on the recording when you want the full frame. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).

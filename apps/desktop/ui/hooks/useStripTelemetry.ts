@@ -26,7 +26,9 @@ function stripSnapshot(
 export function useStripTelemetry(
   source: Partial<TelemetrySource> | null | undefined,
   frame: FrameSource = STILL_FRAME,
+  enabled = true,
 ): StripTelemetry {
-  const getSnapshot = useMemo(() => stripSnapshot(source, frame), [source, frame]);
+  const effectiveSource = enabled ? source : null;
+  const getSnapshot = useMemo(() => stripSnapshot(effectiveSource, frame), [effectiveSource, frame]);
   return useSyncExternalStore(frame.subscribe, getSnapshot, getSnapshot);
 }

@@ -143,6 +143,9 @@ export const prepareUiSession: PrepareUiSessionFn = async (
   });
   return {
     session: {
+      fileName: path.basename(videoPath),
+      filePath: path.resolve(videoPath),
+      recordingDate: prep.probe.creationTime,
       scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
       replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
       shots: segmentFlightShots(prep.trackValues),

@@ -17,6 +17,8 @@ export const IPC_INVOKE_CHANNELS = {
   saveLanguage: 'dronepath:language:save',
   getSettings: 'dronepath:settings',
   saveSettings: 'dronepath:settings:save',
+  getReviewTelemetry: 'dronepath:review-telemetry',
+  saveReviewTelemetry: 'dronepath:review-telemetry:save',
   pickExportOutput: 'dronepath:export:pick-output',
   pickTrackOutput: 'dronepath:track:pick-output',
   saveTrack: 'dronepath:track:save',
@@ -72,6 +74,9 @@ export interface PageVideo {
 }
 
 export interface UiSession {
+  fileName: string;
+  filePath: string;
+  recordingDate?: string;
   scene: SceneData;
   replayAltitude?: number[];
   shots?: KinematicShot[];
@@ -270,6 +275,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   };
   [IPC_INVOKE_CHANNELS.saveSettings]: {
     args: [patch: SettingsPatch];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getReviewTelemetry]: {
+    args: [];
+    result: boolean;
+  };
+  [IPC_INVOKE_CHANNELS.saveReviewTelemetry]: {
+    args: [show: boolean];
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.pickExportOutput]: {

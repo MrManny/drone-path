@@ -20,7 +20,7 @@ let api: Playback;
 function Harness({
   telemetry,
   onRender,
-}: { telemetry?: TelemetrySource; onRender?: () => void } = {}): ReactElement {
+}: { telemetry?: Partial<TelemetrySource>; onRender?: () => void } = {}): ReactElement {
   onRender?.();
   api = usePlayback(VIDEO, 3, undefined);
   return (
@@ -226,8 +226,7 @@ describe('usePlayback', () => {
   });
 
   it('keeps the strip readout live while per-frame updates skip the player root (#475)', () => {
-    const telemetry: TelemetrySource = {
-      hud: { heading: false, alt: true, speed: true },
+    const telemetry: Partial<TelemetrySource> = {
       speed: [0, 0.04, 2.5, null],
       alt: [0, 0.2, -4.4, 9],
     };
