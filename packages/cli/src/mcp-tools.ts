@@ -10,9 +10,9 @@ import {
   listArchive,
   listArchiveFlights,
   listArchiveSegments,
-  listArchiveVideos,
   nearArchive,
   parseDateBound,
+  readArchiveVideos,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import {
@@ -67,6 +67,48 @@ export interface McpToolContext {
   getTools: () => Promise<FfmpegToolPaths>;
   runBatch: typeof runBatch;
   log: LogFn;
+}
+
+interface MarkerClipMeta {
+  durationSec: number;
+  fps: Fps;
+}
+
+function markerClipMetaOf(video: { durationSec: number | null; fps: Fps } | undefined): MarkerClipMeta | undefined {
+  if (!video || video.durationSec === null || !Number.isFinite(video.durationSec) || video.durationSec <= 0) {
+    return undefined;
+  }
+  return { durationSec: video.durationSec, fps: video.fps };
+}
+
+function allowedCandidates(
+  clipPath: string,
+  allowedRoots: readonly string[],
+): { canonical: string; candidates: string[] } | null {
+  try {
+    const canonical = assertPathInAllowedRoots(clipPath, allowedRoots);
+    return { canonical, candidates: [canonical, path.resolve(clipPath)] };
+  } catch {
+    return null;
+  }
+}
+
+// Scans index realpaths, so a clip is found by its canonical path or the path as given.
+// Out-of-root paths are skipped here and rejected by the caller's per-range check.
+function readMarkerArchiveMeta(
+  archiveDb: string,
+  allowedRoots: readonly string[],
+  ranges: readonly { clipPath: string }[],
+): Map<string, MarkerClipMeta> {
+  const meta = new Map<string, MarkerClipMeta>();
+  const lookups = ranges.flatMap(({ clipPath }) => allowedCandidates(clipPath, allowedRoots) ?? []);
+  if (lookups.length === 0 || !fs.existsSync(archiveDb)) return meta;
+  const videos = readArchiveVideos(archiveDb, lookups.flatMap(({ candidates }) => candidates));
+  for (const { canonical, candidates } of lookups) {
+    const found = candidates.map((candidate) => markerClipMetaOf(videos.get(candidate))).find(Boolean);
+    if (found) meta.set(canonical, found);
+  }
+  return meta;
 }
 
 function toAllowedRootRelativePath(
@@ -633,24 +675,11 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       const format = markerFormatOf(outputPath);
 
       if (args.ranges !== undefined) {
-        const archiveMeta = new Map<string, { durationSec: number; fps: Fps }>();
-        if (args.ranges.some((r) => r.durationSec === undefined || r.fps === undefined)) {
-          if (fs.existsSync(ctx.archiveDb)) {
-            for (const clip of listArchiveVideos(ctx.archiveDb)) {
-              if (
-                clip.video &&
-                clip.video.durationSec !== null &&
-                Number.isFinite(clip.video.durationSec) &&
-                clip.video.durationSec > 0
-              ) {
-                archiveMeta.set(canonicalizePath(clip.path), {
-                  durationSec: clip.video.durationSec,
-                  fps: clip.video.fps,
-                });
-              }
-            }
-          }
-        }
+        const archiveMeta = readMarkerArchiveMeta(
+          ctx.archiveDb,
+          ctx.allowedRoots,
+          args.ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
+        );
 
         const markers: MarkerRange[] = [];
         for (const range of args.ranges) {

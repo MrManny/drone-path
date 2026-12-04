@@ -17,6 +17,8 @@ import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
 
+type ArchiveVideo = NonNullable<ScanRecord['video']>;
+
 export const ARCHIVE_SCHEMA_VERSION = 5;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
@@ -532,6 +534,16 @@ export class ArchiveStore {
   getClipByKey(key: string): IndexedClip | null {
     const row = this.db.prepare('SELECT * FROM clips WHERE clip_key = ?').get(key) as unknown as ClipRow | undefined;
     return row ? decodeClip(row) : null;
+  }
+
+  readClipVideos(keys: readonly string[]): Map<string, ArchiveVideo> {
+    if (keys.length === 0) return new Map();
+    const rows = this.db.prepare(`
+      SELECT clip_key, json_extract(record_json, '$.video') AS video_json
+      FROM clips JOIN clip_flights USING (clip_key)
+      WHERE clip_key IN (SELECT value FROM json_each(?)) AND video_json IS NOT NULL
+    `).all(JSON.stringify(keys)) as unknown as { clip_key: string; video_json: string }[];
+    return new Map(rows.map((row) => [row.clip_key, JSON.parse(row.video_json) as ArchiveVideo]));
   }
 
   getSharpnessRun(runId: number): SharpnessRunRecord | null {
