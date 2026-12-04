@@ -14,15 +14,15 @@ Open **View → Settings…** and choose a **Language**. **System default** uses
 
 ## Loading a recording
 
-Launching the app with no watched folders lands in the review workspace with no recording loaded: the transport, timeline and export menu items sit disabled, and the map pane reads *No flight path yet*. When watched folders are configured, the app launches into the [Archive workspace](archive.md) instead, and an **Archive | Review** tab strip in the header lets you move between browsing folders and reviewing the loaded clip.
+Launching the app with no watched folders lands in the [Archive workspace](archive.md) with an empty library: the sidebar invites you to **Add folder…** or **Open file…** for a single recording, and the map pane shows a world map. When watched folders are configured, the app launches into the Archive workspace and runs a background rescan. Once a recording is loaded — or a watched folder exists — a **Back to map** button in the header takes you from Review back to the archive map.
 
-To load a single recording, use the **Open…** button in the recording pane — **File → Open…** and `Ctrl+O` do the same. The dialog starts in the folder the last recording was opened from. To index a whole folder of recordings, choose **File → Open folder…**.
+To load a single recording, use **Open file…** in the sidebar — **File → Open…** and `Ctrl+O` do the same. The dialog starts in the folder the last recording was opened from. To index a whole folder of recordings, choose **File → Open folder…**.
 
 Picking a drone recording opens the player as soon as the recording is read, its telemetry is loaded and the map is set up — no tile warm-up in between. The map draws the flight trail immediately and loads its tiles on demand, and playback is ready right away. Changing the map style, zoom or view in [Map appearance](#map-appearance) starts loading the tiles for the new view instead.
 
-![Empty workspace with the Open call to action](../images/app-empty-workspace.jpg)
+![Empty archive workspace with the Add folder and Open file call to action](../images/app-empty-workspace.jpg)
 
-*The workspace before a recording loads: disabled rows, an **Open…** call to action in the recording pane, and an empty map pane.*
+*The workspace on first launch: the archive sidebar invites you to add a folder or open a single recording.*
 
 ## Reviewing a flight
 
@@ -55,6 +55,10 @@ Review estimates ground-relative 3D altitude automatically from the recording's 
 **Buildings** is off by default. On a cache miss, turning it on shares the approximate flight area, with up to 500 m of padding, to look up OpenStreetMap footprints. Providers are tried in order until one returns a usable result. The order is [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). The request contains the search bounds and contains no recording audio or video. Review reuses up to eight successful lookups from its local cache for 24 hours. Wide flight areas and provider failures show a message and leave the replay usable. Choose **Buildings** again to retry an unavailable lookup.
 
 Building heights use the OpenStreetMap height when available, an estimate of 3 m per floor when only the floor count is known, or a 6 m default. Review uses the mapped façade color when available and a neutral color otherwise. Buildings can show gabled, hipped, pyramidal, and skillion roofs where OpenStreetMap supplies the shape and the footprint can support it. Other buildings have flat roofs.
+
+![3D flight replay over a town with OpenStreetMap building footprints](../images/app-review-3d.jpg)
+
+*The 3D replay with **Buildings** enabled: terrain imagery and the flight trail draped over real elevation, with OpenStreetMap building footprints.*
 
 ## Export
 
