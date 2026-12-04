@@ -22,6 +22,7 @@ type MapCardProps =
       onScene: (scene: Scene) => void;
       layout: StageLayout;
       frame?: FrameSource;
+      showTelemetry?: boolean;
       onOpenMapAppearance?: () => void;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
@@ -153,6 +154,7 @@ export function MapCard(props: MapCardProps) {
           <MapStrip
             layout={layout}
             telemetrySource={withScene.data}
+            showTelemetry={withScene.showTelemetry}
             frame={withScene.frame}
             onOpenMapAppearance={withScene.onOpenMapAppearance}
             zoomControls={replayReady ? undefined : withScene.zoomControls}

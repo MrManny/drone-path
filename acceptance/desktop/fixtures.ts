@@ -4,11 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { scanArchive } from 'drone-path-archive/indexed-scan';
+import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
+import { archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { project } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
+import { SHARPNESS_ANALYZER_METHOD, SHARPNESS_ANALYZER_VERSION } from 'drone-path-core/sharpness';
 import { MAP_STYLE_VALUES } from 'drone-path-engine/config';
 import { solidPng } from 'drone-path-engine/png';
 import { tilePaths } from 'drone-path-engine/tilecache';
@@ -38,6 +41,8 @@ export interface RecordingSpec {
   waypoints?: readonly RouteWaypoint[];
   startMs?: number;
   mtimeMs?: number;
+  durationSec?: number;
+  includeAltitude?: boolean;
   /** Stamp the MP4 creation time, which dates the flight in the Archive. */
   cameraTime?: boolean;
 }
@@ -92,7 +97,7 @@ function formatSrtTimestamp(sec: number): string {
   return `${pad2(h)}:${pad2(m)}:${pad2(s)},${pad3(ms)}`;
 }
 
-function buildSrtText(waypoints: readonly RouteWaypoint[], startMs: number): string {
+function buildSrtText(waypoints: readonly RouteWaypoint[], startMs: number, includeAltitude: boolean): string {
   return waypoints
     .map((point, index) => {
       const nextSec = waypoints[index + 1]?.tSec ?? point.tSec + 1;
@@ -108,8 +113,8 @@ function buildSrtText(waypoints: readonly RouteWaypoint[], startMs: number): str
         `<font size="28">FrameCnt: ${index * 30 + 1}, DiffTime: 33ms`,
         stamp,
         `[iso: 200] [shutter: 1/400.0] [fnum: 2.2] [ev: 0] [ct: 5200] ` +
-          `[latitude: ${point.lat.toFixed(6)}] [longitude: ${point.lon.toFixed(6)}] ` +
-          `[rel_alt: ${relAlt.toFixed(3)} abs_alt: ${absAlt.toFixed(3)}]</font>`,
+          `[latitude: ${point.lat.toFixed(6)}] [longitude: ${point.lon.toFixed(6)}]` +
+          (includeAltitude ? ` [rel_alt: ${relAlt.toFixed(3)} abs_alt: ${absAlt.toFixed(3)}]` : '') + '</font>',
         '',
       ].join('\n');
     })
@@ -171,7 +176,7 @@ export class DesktopFixtureWorkspace {
   private readonly folders = new Map<string, string>();
   private readonly watched: string[] = [];
   private tools: FfmpegToolPaths | null = null;
-  private templateMp4: string | null = null;
+  private readonly templateMp4 = new Map<number, string>();
 
   private constructor(rootDir: string) {
     this.rootDir = rootDir;
@@ -261,16 +266,17 @@ export class DesktopFixtureWorkspace {
     const waypoints = spec.waypoints ?? resolveRoute(spec.route);
     const startMs = spec.startMs ?? DEFAULT_START_MS;
     const filePath = path.join(dir, spec.recording);
+    const templateMp4 = await this.sampleMp4(spec.durationSec);
     if (spec.cameraTime) {
       execFileSync((await this.requireTools()).ffmpeg, [
-        '-y', '-i', await this.sampleMp4(), '-c', 'copy',
+        '-y', '-i', templateMp4, '-c', 'copy',
         '-metadata', `creation_time=${new Date(startMs).toISOString()}`, filePath,
       ], { stdio: 'pipe' });
     } else {
-      fs.copyFileSync(await this.sampleMp4(), filePath);
+      fs.copyFileSync(templateMp4, filePath);
     }
     const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    fs.writeFileSync(srtPath, buildSrtText(waypoints, startMs), 'utf8');
+    fs.writeFileSync(srtPath, buildSrtText(waypoints, startMs, spec.includeAltitude ?? true), 'utf8');
     const stamp = new Date(spec.mtimeMs ?? startMs);
     fs.utimesSync(filePath, stamp, stamp);
     fs.utimesSync(srtPath, stamp, stamp);
@@ -379,15 +385,47 @@ export class DesktopFixtureWorkspace {
     return this.tools;
   }
 
-  private async sampleMp4(): Promise<string> {
-    if (!this.templateMp4) {
-      const tools = await this.requireTools();
-      const templateMp4 = path.join(this.rootDir, '_template.mp4');
-      generateSampleMp4(tools.ffmpeg, templateMp4, CLIP_DURATION_SEC);
-      this.templateMp4 = templateMp4;
-    }
-    return this.templateMp4;
+  private async sampleMp4(durationSec = CLIP_DURATION_SEC): Promise<string> {
+    const existing = this.templateMp4.get(durationSec);
+    if (existing) return existing;
+    const tools = await this.requireTools();
+    const templateMp4 = path.join(this.rootDir, `_template-${durationSec}.mp4`);
+    generateSampleMp4(tools.ffmpeg, templateMp4, durationSec);
+    this.templateMp4.set(durationSec, templateMp4);
+    return templateMp4;
   }
+}
+
+export async function addReviewTimelineRecording(
+  workspace: DesktopFixtureWorkspace, recording: string, withSharpness: boolean,
+): Promise<void> {
+  const clip = await workspace.addRecording('recordings', withSharpness ? {
+    recording,
+    route: 'Ridge pass',
+    durationSec: 12,
+    waypoints: Array.from({ length: 24 }, (_, i) => ({
+      tSec: i / 2,
+      lat: 47.07 + Math.max(0, i - 10) * 0.000035,
+      lon: 15.44 + Math.max(0, i - 10) * 0.000025,
+      altAbs: 420 + Math.min(5, i) * 2.3 + Math.max(0, i - 19) * 1.6,
+    })),
+  } : { recording, route: 'Harbor Promenade', includeAltitude: false });
+  await workspace.watchAndIndex(['recordings']);
+  if (!withSharpness) return;
+  withArchiveStore(workspace.archiveDbPath, (store) => {
+    const clipKey = archiveClipKey(clip.filePath);
+    const { size, mtimeMs } = fs.statSync(clip.filePath);
+    store.saveSharpnessRun({
+      clipKey,
+      fingerprintKey: sharpnessFingerprintKey(size, mtimeMs),
+      method: SHARPNESS_ANALYZER_METHOD,
+      version: SHARPNESS_ANALYZER_VERSION,
+      settingsJson: serializeSharpnessSettings({ mode: 'sampled', stride: 30, analysisWidth: 640, minEdgeCoverage: 0.01 }),
+      samples: [68, 74, 73, 61, 38, 43, 53, 75, 75, 72, 67, 73].map((sharpnessScore, tSec) => ({
+        frameIndex: tSec * 30, tSec, sharpnessScore, edgeCoverage: 0.12,
+      })),
+    });
+  });
 }
 
 /** One watched folder whose recordings share a start time but stay separate flights. */

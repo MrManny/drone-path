@@ -5,29 +5,24 @@ export interface StripTelemetry {
   alt: string | null;
 }
 
-export type TelemetrySource = Pick<SceneData, 'speed' | 'alt' | 'hud'>;
+export type TelemetrySource = Pick<SceneData, 'speed' | 'alt'>;
 
 export const EMPTY_TELEMETRY: StripTelemetry = { speed: null, alt: null };
-
-function validSample(value: number | null | undefined): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
 
 function sampleAt(channel: readonly (number | null)[] | undefined, frame: number): number | null {
   if (!channel || channel.length === 0) return null;
   const i = Math.max(0, Math.min(channel.length - 1, Math.round(frame)));
   const value = channel[i];
-  return validSample(value) ? value : null;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** Formats enabled and finite telemetry samples for the Review map strip at a playhead frame. */
 export function stripTelemetryAt(
   source: Partial<TelemetrySource> | null | undefined,
   frame: number,
 ): StripTelemetry {
-  if (!source?.hud) return EMPTY_TELEMETRY;
-  const speed = source.hud.speed ? sampleAt(source.speed, frame) : null;
-  const alt = source.hud.alt ? sampleAt(source.alt, frame) : null;
+  if (!source) return EMPTY_TELEMETRY;
+  const speed = sampleAt(source.speed, frame);
+  const alt = sampleAt(source.alt, frame);
   return {
     speed: speed !== null ? speed.toFixed(1) : null,
     alt: alt !== null ? String(Math.round(alt)) : null,

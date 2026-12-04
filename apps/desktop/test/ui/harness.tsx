@@ -70,6 +70,8 @@ export function createDeferredScene(): { scene: Scene; resolveReady: () => void 
 }
 
 export const SESSION: UiSession = {
+  fileName: 'recording.mp4',
+  filePath: '/clips/recording.mp4',
   scene: {
     style: 'satellite',
     trailColor: null,

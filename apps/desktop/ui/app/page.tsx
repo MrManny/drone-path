@@ -21,6 +21,7 @@ export default function Page() {
   const [pickState, dispatch] = useReducer(pickReducer, { kind: 'idle' });
   const [loaded, setLoaded] = useState<LoadedPlayerSession | null>(null);
   const [settings, setSettings] = useState<RenderConfig>(DEFAULT_CONFIG);
+  const [reviewTelemetry, setReviewTelemetry] = useState(true);
   const modals = useAppModals();
   const language = useLanguageSettings();
   const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
@@ -29,6 +30,7 @@ export default function Page() {
   const picking = useRef(false);
   const openAttemptRef = useRef(0);
   const settingsVersion = useRef(0);
+  const reviewTelemetryVersion = useRef(0);
   const archive = useArchiveWorkspace();
 
   useEffect(() => {
@@ -52,12 +54,43 @@ export default function Page() {
     };
   }, []);
 
+  useEffect(() => {
+    const bridge = tryAppBridge();
+    if (!bridge?.getReviewTelemetry) return;
+    let cancelled = false;
+    const version = reviewTelemetryVersion.current;
+    void (async () => {
+      try {
+        const resolved = await bridge.getReviewTelemetry();
+        if (!cancelled && reviewTelemetryVersion.current === version && typeof resolved === 'boolean') {
+          setReviewTelemetry(resolved);
+        }
+      } catch {
+        // Keep default (true) if loading preference fails.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleSettingsChange = useCallback((next: RenderConfig) => {
     settingsVersion.current += 1;
     setSettings(next);
     void tryAppBridge()
       ?.saveSettings(settingsPatchOf(next))
       .catch(() => {});
+  }, []);
+
+  const handleToggleReviewTelemetry = useCallback(() => {
+    reviewTelemetryVersion.current += 1;
+    setReviewTelemetry((prev) => {
+      const next = !prev;
+      void tryAppBridge()
+        ?.saveReviewTelemetry?.(next)
+        .catch(() => {});
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -171,6 +204,8 @@ export default function Page() {
         loaded={loaded}
         settings={settings}
         onSettingsChange={handleSettingsChange}
+        reviewTelemetry={reviewTelemetry}
+        onToggleReviewTelemetry={handleToggleReviewTelemetry}
         openState={pickState}
         onOpen={handlePick}
         onOpenFolder={handleOpenFolder}

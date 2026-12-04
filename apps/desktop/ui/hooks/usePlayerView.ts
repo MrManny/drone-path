@@ -11,6 +11,7 @@ import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import type { TrackSeek } from '../lib/trackseek.js';
+import { timelineData, timelineScrubReadout } from '../lib/timelinedata.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
 import { usePlayback } from './usePlayback.js';
@@ -29,6 +30,7 @@ export interface UsePlayerViewOptions {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  showTelemetry?: boolean;
   onOpenMapAppearance: () => void;
 }
 
@@ -48,6 +50,7 @@ export interface PlayerViewModel {
     replayAltitude: UiSession['replayAltitude'];
     onPlayState: (playing: boolean) => void;
     frame: ReturnType<typeof usePlayback>['frame'];
+    showTelemetry: boolean;
     onOpenMapAppearance: () => void;
     zoomControls: {
       zoom: number;
@@ -71,6 +74,7 @@ export function usePlayerView({
   settings,
   onSettingsChange,
   initialSeekSec,
+  showTelemetry = true,
   onOpenMapAppearance,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
@@ -80,6 +84,8 @@ export function usePlayerView({
     () => ({ ...restyleSession(session, settings), hudPills: false as const }),
     [session, settings],
   );
+  const data = useMemo(() => timelineData(session), [session]);
+  const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t);
   const {
     ready,
     playing,
@@ -94,7 +100,7 @@ export function usePlayerView({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, initialSeekSec);
+  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout);
 
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -170,6 +176,7 @@ export function usePlayerView({
       replayAltitude: session.replayAltitude,
       onPlayState: setPlaying,
       frame,
+      showTelemetry,
       onOpenMapAppearance,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
@@ -186,6 +193,8 @@ export function usePlayerView({
       scrubRef,
       playheadRef,
       src: video.src,
+      data,
+      scrubReadout,
     },
     controls,
     hotkeyHandlers: controls,

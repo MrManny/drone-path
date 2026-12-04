@@ -15,5 +15,12 @@ export const APP_STATE_SETTINGS: SettingsPatch = {
 };
 
 export function stateFixture(overrides: Partial<AppState> = {}): AppState {
-  return { settings: APP_STATE_SETTINGS, lastOpenDir: null, language: null, archiveRoots: [], ...overrides };
+  return {
+    settings: APP_STATE_SETTINGS,
+    lastOpenDir: null,
+    language: null,
+    archiveRoots: [],
+    reviewTelemetry: true,
+    ...overrides,
+  };
 }

@@ -52,6 +52,8 @@ const INVALID_CASES: Array<[string, unknown]> = [
   ['an archiveRoots entry that is not a string', { version: APP_STATE_VERSION, archiveRoots: [42] }],
   ['an empty archiveRoots entry', { version: APP_STATE_VERSION, archiveRoots: [''] }],
   ['a whitespace-only archiveRoots entry', { version: APP_STATE_VERSION, archiveRoots: ['   '] }],
+  ['a mistyped reviewTelemetry field', { version: APP_STATE_VERSION, reviewTelemetry: 'yes' }],
+  ['a null reviewTelemetry field', { version: APP_STATE_VERSION, reviewTelemetry: null }],
 ];
 
 describe('parseAppState / serializeAppState', () => {
@@ -120,6 +122,27 @@ describe('tolerant settings reading', () => {
       quality: 'high',
       preset: 'medium',
     });
+    expect(state.reviewTelemetry).toBe(true);
+  });
+
+  it('migrates existing v1 state without reviewTelemetry to true while preserving export HUD', () => {
+    const state = parseAppState({
+      version: 1,
+      settings: { ...V1_SETTINGS, hud: 'none' },
+    });
+    expect(state.reviewTelemetry).toBe(true);
+    expect(state.settings?.hud).toEqual({ heading: false, alt: false, speed: false });
+  });
+
+  it('omits reviewTelemetry when true and round-trips false byte-identically', () => {
+    expect(JSON.parse(serializeAppState(stateFixture({ reviewTelemetry: true })))).not.toHaveProperty(
+      'reviewTelemetry',
+    );
+    const disabled = stateFixture({ reviewTelemetry: false });
+    const text = serializeAppState(disabled);
+    expect(JSON.parse(text).reviewTelemetry).toBe(false);
+    expect(parseAppState(JSON.parse(text))).toEqual(disabled);
+    expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
   });
 
   it('reads an explicit null trail color as the theme default', () => {

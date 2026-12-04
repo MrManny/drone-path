@@ -1,5 +1,6 @@
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import type { ShotType } from 'drone-path-core/shot-segmentation';
+import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
+import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } from 'drone-path-engine/config';
 import type { PrepareProgress, RecordingSummary } from 'drone-path-engine/pipeline';
 import type { CaptureProgress } from 'drone-path-engine/render';
@@ -16,6 +17,8 @@ export const IPC_INVOKE_CHANNELS = {
   saveLanguage: 'dronepath:language:save',
   getSettings: 'dronepath:settings',
   saveSettings: 'dronepath:settings:save',
+  getReviewTelemetry: 'dronepath:review-telemetry',
+  saveReviewTelemetry: 'dronepath:review-telemetry:save',
   pickExportOutput: 'dronepath:export:pick-output',
   pickTrackOutput: 'dronepath:track:pick-output',
   saveTrack: 'dronepath:track:save',
@@ -71,8 +74,13 @@ export interface PageVideo {
 }
 
 export interface UiSession {
+  fileName: string;
+  filePath: string;
+  recordingDate?: string;
   scene: SceneData;
   replayAltitude?: number[];
+  shots?: KinematicShot[];
+  sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
   video: PageVideo;
   tileBase: string;
   bbox: Bbox;
@@ -267,6 +275,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   };
   [IPC_INVOKE_CHANNELS.saveSettings]: {
     args: [patch: SettingsPatch];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getReviewTelemetry]: {
+    args: [];
+    result: boolean;
+  };
+  [IPC_INVOKE_CHANNELS.saveReviewTelemetry]: {
+    args: [show: boolean];
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.pickExportOutput]: {
