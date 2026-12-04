@@ -13,6 +13,7 @@ interface Point {
 export interface TimelineLane {
   metric: Metric;
   points: readonly Point[];
+  frameValues?: ReadonlyMap<number, number | null>;
 }
 
 export interface TimelineData {
@@ -44,6 +45,7 @@ export function timelineData({ scene, video, sharpness, shots }: UiSession): Tim
       points: sharpness.filter(({ tSec }) => Number.isFinite(tSec) && tSec >= 0)
         .map(({ tSec, sharpnessScore }) => ({ time: tSec, value: finiteValue(sharpnessScore) }))
         .sort((a, b) => a.time - b.time),
+      frameValues: new Map(sharpness.map(({ frameIndex, sharpnessScore }) => [frameIndex, finiteValue(sharpnessScore)])),
     });
   }
   return { lanes, shots: shots ?? [] };
@@ -94,11 +96,13 @@ export function shotLabel(type: ShotType, t: Translate): string {
   }
 }
 
-export function timelineReadouts(data: TimelineData, time: number, t: Translate) {
+export function timelineReadouts(data: TimelineData, time: number, t: Translate, frame?: number) {
   const shot = shotAt(data.shots, time);
   return [
-    ...data.lanes.map(({ metric, points }) => {
-      const value = valueAt(points, time);
+    ...data.lanes.map(({ metric, points, frameValues }) => {
+      // FFmpeg's printed timestamps may round away from the source frame time.
+      const frameValue = frame === undefined ? undefined : frameValues?.get(frame);
+      const value = frameValue === undefined ? valueAt(points, time) : frameValue;
       const text = value === null ? t('timelinePanel.unavailable') : timelineNumber.format(value);
       const reading = value === null || metric === 'sharpness' ? text
         : metric === 'altitude' ? t('timelinePanel.meters', { value: text })
@@ -114,7 +118,7 @@ export function timelineScrubReadout(
 ): string {
   const time = formatTimeReadout(frame, fps, durationSec);
   if (data.lanes.length === 0 && data.shots.length === 0) return time;
-  const values = timelineReadouts(data, frame / fps, t);
+  const values = timelineReadouts(data, frame / fps, t, frame);
   return [time, ...values.map(({ label, reading }) => t('timelinePanel.labeledValue', { label, reading }))].join('; ');
 }
 

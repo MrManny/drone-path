@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
-import { lanePlot, timelineData, timelineReadouts, valueAt } from '../../ui/lib/timelinedata.js';
+import { lanePlot, timelineData, timelineReadouts, timelineScrubReadout, valueAt } from '../../ui/lib/timelinedata.js';
 import { SESSION } from './harness.js';
 
 describe('timelineData', () => {
   it('reuses source frames and keeps a stored run even when its score is unavailable', () => {
-    const data = timelineData({ ...SESSION, sharpness: [{ tSec: 0, sharpnessScore: null }] });
+    const data = timelineData({ ...SESSION, sharpness: [{ frameIndex: 0, tSec: 0, sharpnessScore: null }] });
     expect(data.lanes.map(({ metric }) => metric)).toEqual(['altitude', 'speed', 'sharpness']);
     expect(timelineReadouts(data, 0, tEnglish)).toEqual([
       { label: 'Altitude', reading: '10 m' },
@@ -20,6 +20,17 @@ describe('timelineData', () => {
     const data = timelineData({ ...SESSION, scene });
     expect(data.lanes.map(({ metric }) => metric)).toEqual(['speed']);
     expect(timelineReadouts(data, 0, tEnglish)).toEqual([{ label: 'Speed', reading: '0 m/s' }]);
+  });
+
+  it('announces the last frame’s sharpness when FFmpeg rounds its timestamp down', () => {
+    const data = timelineData({
+      ...SESSION,
+      sharpness: [
+        { frameIndex: 88, tSec: 2.93333, sharpnessScore: 76 },
+        { frameIndex: 89, tSec: 2.96666, sharpnessScore: 82 },
+      ],
+    });
+    expect(timelineScrubReadout(89, 30, 3, data, tEnglish)).toContain('Sharpness: 82');
   });
 });
 

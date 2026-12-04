@@ -75,7 +75,7 @@ export interface UiSession {
   scene: SceneData;
   replayAltitude?: number[];
   shots?: KinematicShot[];
-  sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
+  sharpness?: Pick<ClipSharpnessSample, 'frameIndex' | 'tSec' | 'sharpnessScore'>[];
   video: PageVideo;
   tileBase: string;
   bbox: Bbox;

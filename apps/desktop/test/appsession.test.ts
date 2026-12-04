@@ -106,7 +106,7 @@ describe('createAppSession', () => {
   it('attaches stored sharpness only to the recording it belongs to', async () => {
     const archived = mp4('archived.mp4');
     const standalone = mp4('standalone.mp4');
-    const sharpness = [{ tSec: 0, sharpnessScore: 82 }];
+    const sharpness = [{ frameIndex: 0, tSec: 0, sharpnessScore: 82 }];
     const session = makeSession({
       config: CONFIG,
       pickFile: async () => archived,

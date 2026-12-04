@@ -196,7 +196,7 @@ export function readArchiveSharpness(clipPath: string, dbPath = archiveDbPath())
       fingerprintKey: sharpnessFingerprintKey(stat.size, stat.mtimeMs),
     });
     return run
-      ? store.readSharpnessSamples(run.runId).map(({ tSec, sharpnessScore }) => ({ tSec, sharpnessScore }))
+      ? store.readSharpnessSamples(run.runId).map(({ frameIndex, tSec, sharpnessScore }) => ({ frameIndex, tSec, sharpnessScore }))
       : undefined;
   });
 }
