@@ -703,6 +703,9 @@ export class DesktopAppDriver {
   }
 
   async scrollSidepaneUntilVisible(recordings: readonly string[]): Promise<void> {
+    // An expanded filter rail leaves too little list viewport for two cards to
+    // be visible at once; collapsing it keeps the active filters applied.
+    await this.closeFilterRail();
     const cards = recordings.map((name) => this.sidepane().locator('.archive-flight').filter({
       has: this.requirePage().locator('.archive-flight-title', { hasText: new RegExp(`^${escapeRegExp(name)}$`) }),
     }));
@@ -754,6 +757,14 @@ export class DesktopAppDriver {
       await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
     return rail;
+  }
+
+  private async closeFilterRail(): Promise<void> {
+    const rail = this.sidepane().getByRole('region', { name: 'Archive filters' });
+    if (await rail.isVisible().catch(() => false)) {
+      await this.sidepane().locator('.archive-filter-toggle').click();
+      await rail.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+    }
   }
 
   /** Filter rail fields wrap their control in the label, so the control's value would leak into its accessible name. */
