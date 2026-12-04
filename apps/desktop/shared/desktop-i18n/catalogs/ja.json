@@ -57,6 +57,7 @@
   "archiveFilters.toDate": "終了日",
   "archiveFilters.toggle": "フィルター",
   "archiveMap.clusterZoomHint": "クリックして拡大",
+  "archiveMap.chooseRecordingHint": "クリックして録画を選択",
   "archiveMap.controls": "地図の操作",
   "archiveMap.exportTrack": "軌跡を書き出す…",
   "archiveMap.exportVideo": "動画を書き出す…",

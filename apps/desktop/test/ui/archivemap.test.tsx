@@ -543,6 +543,8 @@ describe('ArchiveMap', () => {
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
     const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
     expect(button.textContent).toBe('2');
+    fireEvent.focus(button);
+    expect(screen.getByRole('status').textContent).toContain('Click to choose a recording');
     fireEvent.click(button);
     expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'second.mp4' }));

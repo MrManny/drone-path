@@ -57,6 +57,7 @@
   "archiveFilters.toDate": "To",
   "archiveFilters.toggle": "Filters",
   "archiveMap.clusterZoomHint": "Click to zoom in",
+  "archiveMap.chooseRecordingHint": "Click to choose a recording",
   "archiveMap.controls": "Map controls",
   "archiveMap.exportTrack": "Export track…",
   "archiveMap.exportVideo": "Export video…",

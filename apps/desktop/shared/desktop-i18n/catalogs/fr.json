@@ -57,6 +57,7 @@
   "archiveFilters.toDate": "Au",
   "archiveFilters.toggle": "Filtres",
   "archiveMap.clusterZoomHint": "Cliquer pour zoomer",
+  "archiveMap.chooseRecordingHint": "Cliquer pour choisir un enregistrement",
   "archiveMap.controls": "Commandes de la carte",
   "archiveMap.exportTrack": "Exporter la trace…",
   "archiveMap.exportVideo": "Exporter la vidéo…",

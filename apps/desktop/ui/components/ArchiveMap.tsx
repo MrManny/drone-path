@@ -44,6 +44,10 @@ function recordedStart(item: ArchiveMapClipItem) {
   return null;
 }
 
+function startClusterCanExpand(cluster: ArchiveMapCluster, zoom: number): boolean {
+  return zoom < 19 && (cluster.bounds.minLat !== cluster.bounds.maxLat || cluster.bounds.minLon !== cluster.bounds.maxLon);
+}
+
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
   libraryBounds?: Bbox | null;
@@ -364,8 +368,7 @@ export function ArchiveMap({
         if (event.detail !== 0 && startDragRef.current) return;
         if (!cluster) {
           selectStart(item);
-        } else if (map.getZoom() < 19 && (cluster.bounds.minLat !== cluster.bounds.maxLat
-          || cluster.bounds.minLon !== cluster.bounds.maxLon)) {
+        } else if (startClusterCanExpand(cluster, map.getZoom())) {
           map.fitBounds(toLeafletBounds(L, cluster.bounds), { padding: [48, 48], maxZoom: 19 });
         } else {
           setSharedStartId(cluster.id);
@@ -869,6 +872,7 @@ export function ArchiveMap({
 
   const canFitAll = libraryBounds !== undefined ? Boolean(libraryBounds) : Boolean(fullBounds ?? spatialBounds);
   const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
+  const hoveredStart = startResult.clusters.find((cluster) => cluster.id === hoveredCluster?.id);
 
   return (
     <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region" aria-label={t('archiveMap.regionLabel')}>
@@ -979,7 +983,8 @@ export function ArchiveMap({
             <span className="archive-map-readout-title">
               {t('archiveWorkspace.recordingCount', { count: hoveredCluster.count })}
             </span>
-            <span className="hint">{t('archiveMap.clusterZoomHint')}</span>
+            <span className="hint">{hoveredStart && !startClusterCanExpand(hoveredStart, zoom)
+              ? t('archiveMap.chooseRecordingHint') : t('archiveMap.clusterZoomHint')}</span>
           </div>
         ) : !pointQueryCoord && activeClipItem ? (
           <div className="archive-map-readout" role="status" aria-live="polite">

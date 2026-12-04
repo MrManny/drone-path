@@ -57,6 +57,7 @@
   "archiveFilters.toDate": "Hasta",
   "archiveFilters.toggle": "Filtros",
   "archiveMap.clusterZoomHint": "Haz clic para acercar",
+  "archiveMap.chooseRecordingHint": "Haz clic para elegir una grabación",
   "archiveMap.controls": "Controles del mapa",
   "archiveMap.exportTrack": "Exportar trayectoria…",
   "archiveMap.exportVideo": "Exportar video…",
