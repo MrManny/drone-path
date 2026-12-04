@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { exportArchiveMarkers, segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/export';
+import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/export';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import {
   DEFAULT_RADIUS_M,
@@ -151,6 +151,21 @@ export const MAX_MCP_RENDER_VIDEOS = 10;
 function isMcpOverwriteAllowed(): boolean {
   const envOverwrite = process.env.DRONE_PATH_MCP_ALLOW_OVERWRITE?.trim().toLowerCase();
   return envOverwrite === '1' || envOverwrite === 'true';
+}
+
+function assertMcpCanOverwrite(file: string, kind: string): void {
+  if (fs.existsSync(file) && !isMcpOverwriteAllowed()) {
+    throw new Error(
+      `refusing to overwrite existing ${kind} output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)`,
+    );
+  }
+}
+
+function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
+  assertNotArchiveDb(file, archiveDb);
+  assertMcpCanOverwrite(file, kind);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content, 'utf8');
 }
 
 const BboxSchema = z
@@ -665,16 +680,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       }
       const outputPath = assertPathInAllowedRoots(args.outputPath, ctx.allowedRoots);
       assertNotArchiveDb(outputPath, ctx.archiveDb);
-      const allowOverwrite = isMcpOverwriteAllowed();
-      const assertCanWriteOutput = () => {
-        if (fs.existsSync(outputPath) && !allowOverwrite) {
-          throw new Error(
-            'refusing to overwrite existing marker output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)',
-          );
-        }
-      };
       const format = markerFormatOf(outputPath);
 
+      let markers: MarkerRange[] = [];
       if (args.ranges !== undefined) {
         const archiveMeta = readMarkerArchiveMeta(
           ctx.archiveDb,
@@ -682,7 +690,6 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           args.ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
         );
 
-        const markers: MarkerRange[] = [];
         for (const range of args.ranges) {
           const clipPath = assertPathInAllowedRoots(range.clipPath, ctx.allowedRoots);
           let durationSec = range.durationSec;
@@ -712,28 +719,17 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
             ...(range.color !== undefined ? { color: range.color } : {}),
           });
         }
-        const content = serializeMarkers(format, markers);
-        assertCanWriteOutput();
-        fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-        fs.writeFileSync(outputPath, content, 'utf8');
-        return { outputPath, format, count: markers.length };
-      }
-
-      const filters = args.filters ? toListFilters(args.filters) : {};
-      const allSegments = listArchiveSegments(ctx.archiveDb, filters);
-      const allowedSegments = allSegments.filter((seg) =>
-        isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
-      );
-      assertCanWriteOutput();
-      if (allowedSegments.length === allSegments.length) {
-        exportArchiveMarkers(ctx.archiveDb, outputPath, { filters });
       } else {
-        const markers = allowedSegments.map(segmentToMarkerRange);
-        const content = serializeMarkers(format, markers);
-        fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-        fs.writeFileSync(outputPath, content, 'utf8');
+        const filters = args.filters ? toListFilters(args.filters) : {};
+        const allowedSegments = listArchiveSegments(ctx.archiveDb, filters).filter((seg) =>
+          isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
+        );
+        // Refuse before converting so an existing file wins over missing clip timing metadata.
+        assertMcpCanOverwrite(outputPath, 'marker');
+        markers = allowedSegments.map(segmentToMarkerRange);
       }
-      return { outputPath, format, count: allowedSegments.length };
+      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
+      return { outputPath, format, count: markers.length };
     }),
   );
 
@@ -850,20 +846,11 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       for (const video of videos) {
         assertPathInAllowedRoots(video, ctx.allowedRoots);
       }
-      const allowOverwrite = isMcpOverwriteAllowed();
-      if (config.trackOut && fs.existsSync(config.trackOut) && !allowOverwrite) {
-        throw new Error(
-          'refusing to overwrite existing track output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)',
-        );
-      }
+      if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
       for (const plan of planOutputs(videos, config)) {
         assertPathInAllowedRoots(plan.out, ctx.allowedRoots);
         assertNotArchiveDb(plan.out, ctx.archiveDb);
-        if (fs.existsSync(plan.out) && !allowOverwrite) {
-          throw new Error(
-            'refusing to overwrite existing render output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)',
-          );
-        }
+        assertMcpCanOverwrite(plan.out, 'render');
       }
 
       const tools = await ctx.getTools();
