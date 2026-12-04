@@ -19,6 +19,7 @@ import type {
   ArchiveTrackPoint,
   ExportOutcome,
   ExportOutputPayload,
+  InvokeMethodName,
   IpcAck,
   OpenArchiveClipRequest,
   PickOutputResult,
@@ -77,4 +78,17 @@ export function appBridge(): AppBridge {
   const bridge = tryAppBridge();
   if (!bridge) throw codedDesktopError('APP_BRIDGE_UNAVAILABLE', 'app bridge unavailable');
   return bridge;
+}
+
+export type BridgeArgs<K extends InvokeMethodName> = Parameters<AppBridge[K]>;
+export type BridgeResult<K extends InvokeMethodName> = Awaited<ReturnType<AppBridge[K]>>;
+
+/** Returns the bridge method bound to the bridge, or null when the bridge lacks that capability. */
+export function tryBridgeMethod<K extends InvokeMethodName>(
+  name: K,
+): ((...args: BridgeArgs<K>) => Promise<BridgeResult<K>>) | null {
+  const bridge = tryAppBridge();
+  const method: unknown = bridge?.[name];
+  if (typeof method !== 'function') return null;
+  return (...args) => Reflect.apply(method, bridge, args) as Promise<BridgeResult<K>>;
 }
