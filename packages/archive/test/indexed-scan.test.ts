@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -13,6 +14,7 @@ import { listArchiveFlights, listArchiveSegments, nearArchive } from '../src/que
 import { ArchiveStore } from '../src/store.js';
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
+vi.mock('node:fs/promises', { spy: true });
 
 const probe = vi.mocked(probeVideo);
 const meta = probeFixture({ camMeta: null });
@@ -128,6 +130,44 @@ it('keeps disconnected clips offline, reconnects without probing, and prunes in 
   await scanArchive([root], { ...options, prune: true });
   await expect(scanArchive([root], { ...options, prune: true })).resolves.toEqual([]);
   expect(inspect(db)).toMatchObject([{ record: { path: path.join(other, 'other.mp4') }, availability: 'online' }]);
+});
+
+it('fingerprints and existence-checks clips concurrently while keeping file order', async () => {
+  const { db, root, file, options } = setup();
+  const files = Array.from({ length: 40 }, (_, index) => path.join(root, `clip-${String(index).padStart(2, '0')}.mp4`));
+  for (const clip of files) fs.writeFileSync(clip, 'video');
+  const all = [file, ...files].sort();
+  await scanArchive([root], options);
+
+  const { stat: realStat } = await vi.importActual<{ stat: typeof stat }>('node:fs/promises');
+  let active = 0;
+  let peak = 0;
+  vi.mocked(stat).mockImplementation(async (...args) => {
+    peak = Math.max(peak, ++active);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return await realStat(...args);
+    } finally {
+      active--;
+    }
+  });
+  try {
+    const onRecord = vi.fn();
+    const rescan = await scanArchive([root], { ...options, onRecord });
+    expect(rescan.map(({ path: clip }) => clip)).toEqual(all);
+    expect(onRecord.mock.calls.map(([record]) => record.path)).toEqual(all);
+    expect(peak).toBeGreaterThan(1);
+
+    peak = 0;
+    const displaced = path.join(path.dirname(root), 'displaced');
+    fs.renameSync(root, displaced);
+    await expect(scanArchive([root], options)).resolves.toEqual([]);
+    expect(peak).toBeGreaterThan(1);
+    expect(inspect(db).map(({ availability }) => availability)).toEqual(all.map(() => 'offline'));
+  } finally {
+    vi.mocked(stat).mockRestore();
+  }
+  expect(probe).toHaveBeenCalledTimes(all.length);
 });
 
 it('does not prune nested clips when scanning only the top level', async () => {
