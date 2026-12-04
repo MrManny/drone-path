@@ -1,6 +1,6 @@
 {
   "name": "drone-path-engine",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Plan and render flight-path map overlays from drone telemetry.",
   "type": "module",
   "exports": {
@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@types/leaflet": "^1.9.23",
-    "drone-path-core": "^2.0.0",
+    "drone-path-core": "^2.0.1",
     "leaflet": "^1.9.4",
     "p-queue": "^10.0.0",
     "playwright-core": "^1.65.0",

@@ -1,5 +1,12 @@
 # drone-path-desktop
 
+## 2.0.1
+
+- **Fixed:** Download the Windows installer, Windows portable app, and Linux
+  AppImage, and receive auto-updates; these failed to attach to the 2.0.0
+  release.
+- **Internal:** Remove unused code. No functional changes from 2.0.0.
+
 ## 2.0.0
 
 - **Breaking:** Remove timeline in/out controls, loop playback, export ranges,

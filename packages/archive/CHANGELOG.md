@@ -1,5 +1,9 @@
 # drone-path-archive
 
+## 2.0.1
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
 ## 2.0.0
 
 - **New:** Filter archive flights by total duration, GPS availability, date

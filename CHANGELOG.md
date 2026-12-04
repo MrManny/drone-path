@@ -1,5 +1,22 @@
 # drone-path
 
+## 2.0.1
+
+### Core libraries
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
+### CLI
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
+### Desktop
+
+- **Fixed:** Download the Windows installer, Windows portable app, and Linux
+  AppImage, and receive auto-updates; these failed to attach to the 2.0.0
+  release.
+- **Internal:** Remove unused code. No functional changes from 2.0.0.
+
 ## 2.0.0
 
 ### Core libraries

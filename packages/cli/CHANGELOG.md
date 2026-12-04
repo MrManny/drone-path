@@ -1,5 +1,9 @@
 # drone-path
 
+## 2.0.1
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
 ## 2.0.0
 
 - **Breaking:** Render video, telemetry JSON, and flight-track exports always
