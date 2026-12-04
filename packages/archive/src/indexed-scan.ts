@@ -1,6 +1,7 @@
 import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import PQueue from 'p-queue';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
@@ -9,6 +10,9 @@ import { discoverRecordings, scanRecordings } from './scanner.js';
 import type { ScanOptions, ScanRecord } from './scanner.js';
 import { CLIP_FINGERPRINT_VERSION, withArchiveStoreAsync } from './store.js';
 import type { ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
+
+// Metadata reads are cheap but latency-bound on network and removable media.
+const STAT_CONCURRENCY = 16;
 
 export interface IndexedScanOptions extends Omit<ScanOptions, 'tools' | 'sidecarFor' | 'onTrack' | 'onGaze' | 'onSegments'> {
   db: string;
@@ -39,6 +43,23 @@ async function fileStats(file: string) {
     if (!isMissing(error)) throw error;
     return null;
   }
+}
+
+async function settleBounded<T, R>(
+  items: readonly T[], task: (item: T) => Promise<R>, signal: AbortSignal | undefined,
+): Promise<PromiseSettledResult<R>[]> {
+  const queue = new PQueue({ concurrency: STAT_CONCURRENCY });
+  const results = await Promise.allSettled(items.map((item) => queue.add(() => {
+    signal?.throwIfAborted();
+    return task(item);
+  })));
+  signal?.throwIfAborted();
+  return results;
+}
+
+function settled<R>(result: PromiseSettledResult<R>): R {
+  if (result.status === 'rejected') throw result.reason;
+  return result.value;
 }
 
 interface ClipInput {
@@ -113,11 +134,12 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
   const backfills = new Set<string>();
   const online: string[] = [];
 
-  for (const file of files) {
+  const inspected = await settleBounded(files, (file) => inspectInput(file, sidecarFor), signal);
+  for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     const key = clipKey(file);
     if (seen.has(key)) continue;
-    const current = await inspectInput(file, sidecarFor);
+    const current = settled(inspected[index]);
     if (!current) continue;
     seen.add(key);
     const prior = previous.get(key);
@@ -141,10 +163,11 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
 
   const offline: string[] = [];
   const removed: string[] = [];
-  for (const { key, record, availability } of clips) {
+  const unseen = clips.filter(({ key, record }) => !seen.has(key) && roots.some((root) => within(root, record.path, recurse)));
+  const existing = await settleBounded(unseen, ({ record }) => fileStats(record.path), signal);
+  for (const [index, { key, availability }] of unseen.entries()) {
     signal?.throwIfAborted();
-    if (seen.has(key) || !roots.some((root) => within(root, record.path, recurse))) continue;
-    if (await fileStats(record.path)) continue;
+    if (settled(existing[index])) continue;
     if (prune) removed.push(key);
     else if (availability === 'online') offline.push(key);
   }
@@ -175,10 +198,11 @@ async function probeChanges(
   });
   const updates: ClipUpdate[] = [];
   const sidecarFor = createSrtSidecarLookup();
-  for (const record of scanned) {
+  const rechecked = await settleBounded(scanned, ({ path: file }) => inspectInput(file, sidecarFor), signal);
+  for (const [index, record] of scanned.entries()) {
     signal?.throwIfAborted();
     const original = pending.get(record.path)!;
-    const current = await inspectInput(record.path, sidecarFor);
+    const current = settled(rechecked[index]);
     if (!current || original.sidecar !== current.sidecar || !matches(original.fingerprint, current.fingerprint)) {
       throw new Error(`recording changed during scan, rerun the scan: ${record.path}`);
     }
