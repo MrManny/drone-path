@@ -28,10 +28,17 @@ function fakeL(): { L: LeafletApi; mapInvalidations: () => number } {
       getNorthWest: () => ({ lat: 46.62, lng: 14.25 }),
       getSouthEast: () => ({ lat: 46.6, lng: 14.27 }),
     }),
-    polyline: () => ({ ...layer, setLatLngs: () => {} }),
+    polyline: () => ({
+      ...layer,
+      setLatLngs: () => {},
+      getLatLngs: () => [],
+      getBounds: () => ({ extend: () => {} }),
+      redraw: () => {},
+    }),
     circleMarker: () => layer,
     marker: () => ({ ...layer, setLatLng: () => {} }),
     divIcon: (options: { html: string }) => options,
+    latLng: (lat: number, lng: number) => [lat, lng],
   } as unknown as LeafletApi;
   return { L, mapInvalidations: () => invalidations };
 }

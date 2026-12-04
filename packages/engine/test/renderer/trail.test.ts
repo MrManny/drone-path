@@ -3,16 +3,42 @@ import { describe, expect, it } from 'vitest';
 import { createTrailController, lastIndexAtOrBefore } from '../../src/renderer/trail.js';
 import type { FrameTrack, TrailLayer, TrailTrack } from '../../src/renderer/trail.js';
 
-function spyLayer(): { calls: Array<Array<[number, number]>>; layer: TrailLayer } {
+interface SpyLayer {
+  /** The rendered polyline after each update. */
+  calls: Array<Array<[number, number]>>;
+  kinds: Array<'full' | 'tail'>;
+  layer: TrailLayer;
+}
+
+function spyLayer(): SpyLayer {
   const calls: Array<Array<[number, number]>> = [];
+  const kinds: Array<'full' | 'tail'> = [];
+  let line: Array<[number, number]> = [];
+  const record = (kind: 'full' | 'tail'): void => {
+    kinds.push(kind);
+    calls.push(line.map((p) => [p[0], p[1]] as [number, number]));
+  };
   return {
     calls,
+    kinds,
     layer: {
       setLatLngs(points: Array<[number, number]>): void {
-        calls.push(points.map((p) => [p[0], p[1]] as [number, number]));
+        line = [...points];
+        record('full');
+      },
+      spliceTail(drop: number, points: Array<[number, number]>): void {
+        line.splice(line.length - drop, drop, ...points);
+        record('tail');
       },
     },
   };
+}
+
+/** The polyline a freshly created controller draws for frame i. */
+function fullDraw(t: { trail: TrailTrack; frames: FrameTrack }, i: number): Array<[number, number]> {
+  const a = spyLayer();
+  createTrailController(t.trail, t.frames, [a.layer]).setFrame(i);
+  return a.calls.at(-1) ?? [];
 }
 
 function track(points: number): { trail: TrailTrack; frames: FrameTrack } {
@@ -110,7 +136,7 @@ describe('createTrailController', () => {
     expect(a.calls).toEqual([[pos(0)]]);
   });
 
-  it('draws a large forward jump in one setLatLngs with a bounded prefix', () => {
+  it('draws a large forward jump in one update with a bounded prefix', () => {
     const t = track(101);
     const a = spyLayer();
     const ctl = createTrailController(t.trail, t.frames, [a.layer]);
@@ -121,6 +147,50 @@ describe('createTrailController', () => {
     expect(a.calls[0]).toHaveLength(51);
     expect(a.calls[0][0]).toEqual(pos(0));
     expect(a.calls[0][50]).toEqual(pos(100));
+  });
+
+  it('appends only the tail after the first full draw while moving forward', () => {
+    const t = track(5);
+    const a = spyLayer();
+    const ctl = createTrailController(t.trail, t.frames, [a.layer]);
+    for (let i = 0; i <= 8; i++) ctl.setFrame(i);
+    expect(a.kinds).toEqual(['full', ...Array<'tail'>(8).fill('tail')]);
+  });
+
+  it.for([1, 3, 7])('matches a full rebuild for forward strides of %i', (stride) => {
+    const t = track(40);
+    const a = spyLayer();
+    const ctl = createTrailController(t.trail, t.frames, [a.layer]);
+    const want: Array<Array<[number, number]>> = [];
+    for (let i = 2; i < 79; i += stride) {
+      ctl.setFrame(i);
+      want.push(fullDraw(t, i));
+    }
+    expect(a.calls).toEqual(want);
+    expect(a.kinds.slice(1).every((k) => k === 'tail')).toBe(true);
+  });
+
+  it('falls back to a full redraw when the kept prefix shrinks', () => {
+    const t = track(5);
+    const a = spyLayer();
+    const ctl = createTrailController(t.trail, t.frames, [a.layer]);
+    ctl.setFrame(8);
+    ctl.setFrame(3);
+    ctl.setFrame(6);
+    expect(a.kinds).toEqual(['full', 'full', 'tail']);
+    expect(a.calls).toEqual([fullDraw(t, 8), fullDraw(t, 3), fullDraw(t, 6)]);
+  });
+
+  it('matches a full rebuild across mixed forward and backward seeks', () => {
+    const t = track(20);
+    const a = spyLayer();
+    const ctl = createTrailController(t.trail, t.frames, [a.layer]);
+    const frames = [0, 5, 6, 30, 29, 28, 12, 13, 38, 50, 37, -1, 4, 4, 9];
+    for (const i of frames) ctl.setFrame(i);
+    const want = frames
+      .filter((i, k) => i !== frames[k - 1])
+      .map((i) => fullDraw(t, i));
+    expect(a.calls).toEqual(want);
   });
 
   it('is idempotent for repeated frame indices', () => {
