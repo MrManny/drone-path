@@ -405,6 +405,45 @@ describe('export_markers MCP tool', () => {
     expect(fs.existsSync(path.join(root, 'markers.csv'))).toBe(false);
   });
 
+  it('applies the overwrite policy to filtered exports that drop segments outside the allowed roots', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const insideClip = path.join(root, 'inside.mp4');
+    const outsideClip = path.join(fs.realpathSync(tmpDir()), 'outside.mp4');
+    const segment = {
+      type: 'orbit' as const, startSec: 1, endSec: 2, durationSec: 1, smoothness: 0.5,
+      exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 12,
+    };
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [
+        { ...indexedClip(insideClip, 10), segments: [segment] },
+        { ...indexedClip(outsideClip, 10), segments: [segment] },
+      ], [], [], []);
+    } finally {
+      store.close();
+    }
+    const exportTool = createToolRegistry(root).get('export_markers')!;
+    const outputPath = path.join(root, 'markers.csv');
+    fs.writeFileSync(outputPath, 'keep-me');
+
+    const refused = await exportTool.handler({ outputPath, filters: {} });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain('refusing to overwrite existing marker output file');
+    expect(fs.readFileSync(outputPath, 'utf8')).toBe('keep-me');
+
+    vi.stubEnv('DRONE_PATH_MCP_ALLOW_OVERWRITE', '1');
+    try {
+      const allowed = await exportTool.handler({ outputPath, filters: {} });
+      expect(allowed.isError).toBeUndefined();
+      expect(allowed.structuredContent).toMatchObject({ count: 1 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const csv = fs.readFileSync(outputPath, 'utf8');
+    expect(csv).toContain('inside.mp4');
+    expect(csv).not.toContain('outside.mp4');
+  });
+
   it('falls back to probing when the indexed clip has no usable duration', async () => {
     const root = fs.realpathSync(tmpDir());
     const clipPath = path.join(root, 'a.mp4');
