@@ -2881,6 +2881,111 @@ input[type='radio']:disabled {
   background: var(--accent-hover);
   border-color: transparent;
 }
+.archive-start-icon {
+  background: transparent;
+  border: 0;
+}
+.archive-start-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: none;
+  --start-color: var(--text);
+}
+button.archive-start-button:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-start-button:active:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  border-color: transparent;
+  transform: none;
+}
+.archive-start-button::before,
+.archive-start-button::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.archive-start-button::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--start-color);
+  background: var(--page);
+  box-shadow: 0 0 0 2px var(--page);
+}
+.archive-start-button::after {
+  width: 4px;
+  height: 4px;
+  background: var(--start-color);
+}
+.archive-start-button[data-offline="true"]::before {
+  border-style: dashed;
+}
+.archive-start-button:hover,
+.archive-start-button:focus-visible,
+.archive-start-button[data-hovered="true"] {
+  --start-color: var(--accent-hover);
+}
+.archive-start-button[data-selected="true"] {
+  --start-color: var(--accent);
+}
+.archive-start-button:hover::before,
+.archive-start-button:focus-visible::before,
+.archive-start-button[data-hovered="true"]::before,
+.archive-start-button[data-selected="true"]::before {
+  width: 16px;
+  height: 16px;
+}
+.archive-start-button[data-selected="true"]::after {
+  width: 8px;
+  height: 8px;
+}
+.archive-start-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.archive-start-button.is-cluster {
+  background: var(--page);
+  border: 2px solid var(--start-color);
+  box-shadow: 0 0 0 2px var(--page);
+  font: 600 12px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+button.archive-start-button.is-cluster:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--page);
+  border-color: var(--start-color);
+}
+.archive-start-button.is-cluster::before,
+.archive-start-button.is-cluster::after {
+  display: none;
+}
+.archive-start-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.archive-start-chooser header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.archive-start-chooser > button {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .leaflet-tooltip.archive-cluster-label {
   background: transparent;
   border: 0;

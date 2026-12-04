@@ -15,6 +15,18 @@ Feature: Browse flights in the archive-first explorer
     When I launch Drone Path Desktop
     Then the flight sidepane lists both recordings
     And the Archive map initially frames both flight paths
+    And the Archive map shows a start bubble at the first GPS position of each recording
+
+  Scenario: Select a recording using its start bubble
+    Given a watched folder with these indexed recordings:
+      | recording        | route             |
+      | harbor-pass.mp4  | Harbor Promenade  |
+      | ridge-survey.mp4 | Mountain Overlook |
+    And I launch Drone Path Desktop
+    When I pan and zoom the Archive map to a view of Harbor Promenade
+    Then the Archive map shows a start bubble at the first GPS position of "harbor-pass.mp4"
+    When I select the start bubble for "harbor-pass.mp4" on the Archive map using the keyboard
+    Then "harbor-pass.mp4" is selected in the Archive workspace
 
   Scenario: Collapse and expand the flight sidepane beside the Archive map
     Given a watched folder with these indexed recordings:

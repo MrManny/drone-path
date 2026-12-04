@@ -17,6 +17,20 @@ Then('{string} is selected in the Archive workspace', async function (this: Desk
   await this.driver.assertRecordingSelected(recordingName);
 });
 
+Then('the Archive map shows a start bubble at the first GPS position of each recording', async function (this: DesktopWorld) {
+  for (const clip of this.driver.requireWorkspace().indexedClips) {
+    await this.driver.assertRecordingStart(clip.recording);
+  }
+});
+
+Then('the Archive map shows a start bubble at the first GPS position of {string}', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.assertRecordingStart(recordingName);
+});
+
+When('I select the start bubble for {string} on the Archive map using the keyboard', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.selectRecordingStart(recordingName);
+});
+
 When('I open the selected recording from the Archive map', async function (this: DesktopWorld) {
   await this.driver.openSelectedRecordingFromMap();
 });
