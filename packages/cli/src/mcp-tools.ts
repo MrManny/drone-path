@@ -32,7 +32,11 @@ import { markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { SHOT_TYPES, segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
-import { computeTelemetry } from 'drone-path-core/telemetry-math';
+import {
+  absoluteAltitudeM,
+  computeTelemetryIfFixed,
+  countTelemetryFixes,
+} from 'drone-path-core/telemetry-math';
 import { telemetrySummary } from 'drone-path-core/telemetry-summary';
 import type { TrackRecord } from 'drone-path-core/track';
 import {
@@ -224,14 +228,12 @@ function sampleTrackRecords(records: readonly TrackRecord[], maxSamples: number)
   }
   return indices.map((idx) => {
     const r = records[idx];
-    const altAbsM =
-      r.altAbs ?? (typeof r.gpsAltMm === 'number' ? r.gpsAltMm / 1000 : null);
     return {
       tSec: r.tSec,
       lat: r.lat ?? null,
       lon: r.lng ?? null,
       altRelM: r.altRel ?? null,
-      altAbsM,
+      altAbsM: absoluteAltitudeM(r),
       yawDeg: r.yawDeg ?? null,
       gimbalPitchDeg: r.gimbalPitchDeg ?? null,
       iso: r.iso ?? null,
@@ -551,14 +553,13 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         };
       }
       const segments = segmentFlightShots(loaded.trackValues);
-      const fixCount = loaded.samples.filter((sample) => sample.fix !== null).length;
+      const computed = computeTelemetryIfFixed(loaded, {
+        frames: probe.frames,
+        fpsValue: probe.fps.value,
+      });
       let status: 'ok' | 'no-gps';
       let telemetry: Record<string, unknown>;
-      if (fixCount >= 2) {
-        const computed = computeTelemetry(loaded, {
-          frames: probe.frames,
-          fpsValue: probe.fps.value,
-        });
+      if (computed) {
         status = 'ok';
         telemetry = {
           ...telemetrySummary(computed),
@@ -571,7 +572,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           source: loaded.source,
           method: loaded.method,
           headingMode: null,
-          fixCount,
+          fixCount: countTelemetryFixes(loaded.samples),
           noLock: loaded.noLock,
           trackDistanceM: 0,
           sampleCount: loaded.samples.length,

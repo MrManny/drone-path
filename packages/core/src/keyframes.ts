@@ -10,7 +10,7 @@ import { buildSharpnessFilterGraph, scoreFrameSharpnessOutput } from './sharpnes
 import type { FrameSharpness } from './sharpness.js';
 import { loadTelemetrySamples } from './telemetry.js';
 import type { SourceSamples } from './telemetry.js';
-import { computeTelemetry } from './telemetry-math.js';
+import { absoluteAltitudeM, computeTelemetryIfFixed } from './telemetry-math.js';
 import type { Telemetry } from './telemetry-math.js';
 import type { TrackRecord } from './track.js';
 
@@ -142,15 +142,6 @@ function nearestTrackRecord(
     : records[hi];
 }
 
-function absAltitudeOf(record: TrackRecord | null): number | null {
-  if (!record) return null;
-  if (record.altAbs !== null && record.altAbs !== undefined) return record.altAbs;
-  if (record.gpsAltMm !== null && record.gpsAltMm !== undefined) {
-    return record.gpsAltMm / 1000;
-  }
-  return null;
-}
-
 function hasAnySnapshotValue(snapshot: TelemetrySnapshot): boolean {
   return (
     snapshot.lat !== null ||
@@ -173,11 +164,10 @@ function buildSnapshotLookup(
   if (!loaded || loaded.trackValues.length === 0) {
     return () => null;
   }
-  const fixCount = loaded.samples.filter((sample) => sample.fix !== null).length;
-  const telemetry: Telemetry | null =
-    fixCount >= 2
-      ? computeTelemetry(loaded, { frames: probe.frames, fpsValue: probe.fps.value })
-      : null;
+  const telemetry: Telemetry | null = computeTelemetryIfFixed(loaded, {
+    frames: probe.frames,
+    fpsValue: probe.fps.value,
+  });
 
   return (tSec: number, frame: number): TelemetrySnapshot | null => {
     const record = nearestTrackRecord(loaded.trackValues, tSec);
@@ -186,7 +176,7 @@ function buildSnapshotLookup(
       lat: frameData?.fix?.lat ?? record?.lat ?? null,
       lon: frameData?.fix?.lon ?? record?.lng ?? null,
       altRelM: record?.altRel ?? null,
-      altAbsM: absAltitudeOf(record),
+      altAbsM: record ? absoluteAltitudeM(record) : null,
       speedMps: frameData?.speed ?? null,
       headingDeg: frameData?.headingDeg ?? record?.yawDeg ?? null,
       gimbalPitchDeg: record?.gimbalPitchDeg ?? null,

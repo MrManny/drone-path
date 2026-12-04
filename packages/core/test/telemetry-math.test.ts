@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { bearingDeg, gpsFixOrNull, haversineM } from '../src/geo.js';
-import { computeTelemetry } from '../src/telemetry-math.js';
+import {
+  absoluteAltitudeM,
+  computeTelemetry,
+  computeTelemetryIfFixed,
+  countTelemetryFixes,
+  MIN_TELEMETRY_FIXES,
+} from '../src/telemetry-math.js';
 import type { TelemetrySample } from '../src/telemetry-math.js';
 
 function sample(
@@ -351,5 +357,47 @@ describe('computeTelemetry', () => {
         'telemetry has fewer than 2 GPS fixes',
       );
     });
+  });
+});
+
+describe('computeTelemetryIfFixed', () => {
+  const timing = { frames: 30, fpsValue: 30 };
+  const loadedOf = (samples: TelemetrySample[]) =>
+    ({ samples, source: 'srt', method: 'srt-cues', noLock: 0 }) as const;
+
+  it('requires two GPS fixes', () => {
+    expect(MIN_TELEMETRY_FIXES).toBe(2);
+  });
+
+  it('counts only samples with a GPS fix', () => {
+    const samples = [sample(0, 48, 16), sample(0.5, null, null), sample(1, 48.001, 16)];
+    expect(countTelemetryFixes(samples)).toBe(2);
+  });
+
+  it.for([
+    { name: 'no fixes', samples: [sample(0, null, null), sample(1, null, null)] },
+    { name: 'one fix', samples: [sample(0, 48, 16), sample(1, null, null)] },
+  ])('returns null for $name', ({ samples }) => {
+    expect(computeTelemetryIfFixed(loadedOf(samples), timing)).toBeNull();
+  });
+
+  it('matches computeTelemetry once enough fixes exist', () => {
+    const loaded = loadedOf([sample(0, 48, 16), sample(1, 48.001, 16.001)]);
+    expect(computeTelemetryIfFixed(loaded, timing)).toEqual(computeTelemetry(loaded, timing));
+  });
+});
+
+describe('absoluteAltitudeM', () => {
+  it.for([
+    { name: 'absolute altitude', record: { altAbs: 312.5, gpsAltMm: 300000 }, expected: 312.5 },
+    { name: 'zero absolute altitude', record: { altAbs: 0, gpsAltMm: 300000 }, expected: 0 },
+    { name: 'GPS altitude over null', record: { altAbs: null, gpsAltMm: 301250 }, expected: 301.25 },
+    { name: 'GPS altitude when absent', record: { gpsAltMm: 0 }, expected: 0 },
+  ])('prefers $name', ({ record, expected }) => {
+    expect(absoluteAltitudeM(record)).toBe(expected);
+  });
+
+  it('returns null when neither altitude is known', () => {
+    expect(absoluteAltitudeM({})).toBeNull();
   });
 });
