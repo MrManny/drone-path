@@ -97,7 +97,7 @@ function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
   return count > 0 ? { minLat, maxLat, minLon, maxLon } : null;
 }
 
-function flightTimestampMs(flight: ArchiveFlightDto): number {
+export function flightStartMs(flight: ArchiveFlightDto): number | null {
   if (typeof flight.startMs === 'number' && Number.isFinite(flight.startMs)) {
     return flight.startMs;
   }
@@ -106,7 +106,7 @@ function flightTimestampMs(flight: ArchiveFlightDto): number {
     const parsed = zonedTimeMs(clip.cameraCreationTime);
     if (Number.isFinite(parsed)) return parsed;
   }
-  return NaN;
+  return null;
 }
 
 function flightMatchesDateRange(flight: ArchiveFlightDto, fromDate: string, toDate: string): boolean {
@@ -119,8 +119,8 @@ function flightMatchesDateRange(flight: ArchiveFlightDto, fromDate: string, toDa
   } catch {
     return false;
   }
-  const timeMs = flightTimestampMs(flight);
-  if (!Number.isFinite(timeMs)) return false;
+  const timeMs = flightStartMs(flight);
+  if (timeMs === null) return false;
   if (bounds.afterMs !== undefined && timeMs < bounds.afterMs) return false;
   if (bounds.beforeMs !== undefined && timeMs >= bounds.beforeMs) return false;
   return true;
