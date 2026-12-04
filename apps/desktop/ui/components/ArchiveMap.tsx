@@ -289,9 +289,15 @@ export function ArchiveMap({
       minLat: first.lat, maxLat: first.lat, minLon: first.lon, maxLon: first.lon,
     } }] : [];
   }), [clusterResult]);
-  const startResult = useMemo(() => clusterArchiveClips(startItems, zoom, {
-    maxZoom: 19, radiusPx: 28,
-  }), [startItems, zoom]);
+  const startResult = useMemo(() => {
+    const result = clusterArchiveClips(startItems, zoom, { maxZoom: 19, radiusPx: 28 });
+    const byPath = new Map(startItems.map((item) => [item.clip.path, item]));
+    return { ...result, clusters: result.clusters.map((cluster) => {
+      // Fixed clustering anchors are >28px apart; averaged centers can overlap.
+      const anchor = byPath.get(cluster.clipPaths[0])!;
+      return { ...cluster, lat: anchor.lat, lon: anchor.lon };
+    }) };
+  }, [startItems, zoom]);
 
   useEffect(() => {
     if (libraryBounds !== undefined) {

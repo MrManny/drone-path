@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { project, unproject } from 'drone-path-core/geo';
 
 import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
 import { ArchiveMap } from '../../ui/components/ArchiveMap.js';
@@ -555,6 +556,21 @@ describe('ArchiveMap', () => {
     expect(onSelectClip).toHaveBeenCalledWith('second.mp4');
     expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+  });
+
+  it('does not overlap start-count bubbles when greedy cluster centers coincide', async () => {
+    const origin = project(14.2, 46.6, 19);
+    const clips = [0, 27.5, 27.5, 27.5, 27.5, 29, 18.5, 18.5].map((dx, index) => {
+      const point = unproject(origin.x + dx, origin.y, 19);
+      return { ...FLIGHTS[0].clips[0], path: `${index}.mp4`, track: [[{ ...point, tSec: 0 }]] };
+    });
+    render(<ArchiveMap flights={[{ flightId: 'overlapping', clips }]} style="satellite"
+      selectedClipPath={null} onSelectClip={vi.fn()}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    const pixels = leafletMock.startMarkers.map(({ point }) => project(point[1], point[0], 19));
+    expect(Math.hypot(pixels[1].x - pixels[0].x, pixels[1].y - pixels[0].y)).toBeGreaterThan(28);
+    expect(leafletMock.startMarkers.map(({ options }) => (options.icon as { html: HTMLButtonElement }).html.textContent)).toEqual(['5', '3']);
   });
 
   it('highlights hovered and selected tracks with readout and emits selection', async () => {
