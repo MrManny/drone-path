@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArchiveFlightDto } from '../shared/ipc.js';
 import {
   ARCHIVE_CLUSTER_MAX_ZOOM,
+  clipBounds,
   clusterArchiveClips,
   computeItemsBounds,
   extractClipSpatialItems,
@@ -47,6 +48,28 @@ function makeFlight(
     })),
   };
 }
+
+describe('clipBounds', () => {
+  const [clip] = makeFlight('f1', [{ path: 'a.mp4', lat: 46.6, lon: 14.2, withBbox: false }]).clips;
+
+  it('prefers the indexed bbox over the track', () => {
+    const bbox = { minLat: 1, maxLat: 2, minLon: 3, maxLon: 4 };
+    expect(clipBounds({ ...clip, bbox })).toBe(bbox);
+  });
+
+  it('falls back to the extent of finite track points', () => {
+    const track = [
+      [{ lat: 46.6, lon: 14.2, tSec: 0 }, { lat: Number.NaN, lon: 99, tSec: 1 }],
+      [{ lat: 46.5, lon: Number.POSITIVE_INFINITY, tSec: 2 }, { lat: 46.7, lon: 14.1, tSec: 3 }],
+    ];
+    expect(clipBounds({ ...clip, track })).toEqual({ minLat: 46.6, maxLat: 46.7, minLon: 14.1, maxLon: 14.2 });
+  });
+
+  it('returns null without a bbox or finite track points', () => {
+    expect(clipBounds({ ...clip, track: [] })).toBeNull();
+    expect(clipBounds({ ...clip, track: [[{ lat: Number.NaN, lon: 0, tSec: 0 }]] })).toBeNull();
+  });
+});
 
 describe('extractClipSpatialItems & computeItemsBounds', () => {
   it('extracts centroids from bbox or track fallback and skips non-GPS clips', () => {
