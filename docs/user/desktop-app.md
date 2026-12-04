@@ -32,7 +32,7 @@ The Review header shows the open file name and duration, along with the recordin
 
 The review workspace shows the recording and the synchronized flight map at once: the recording fills the preview beside the map pane, which keeps the flight trail, drone position and optional readout strip and shares the playhead with the recording. Drag the vertical divider between the two panes—or focus it and use `Left`, `Right`, `Home`, or `End`—to resize the map pane while keeping the video preview comfortably visible.
 
-**View → Picture in picture** (or `P`) turns the map into a corner overlay on the recording when you want the full frame. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).
+Use **Picture in picture** beside the map’s **2D/3D** switch to toggle between the split view and a corner map overlay. You can also use **View → Picture in picture** or press `P`. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).
 
 The timeline shows altitude and speed when available, alongside labeled shot segments such as takeoff, hover, or orbit. Hover over the timeline to read the time and values at that point, or focus the playback position slider and use the arrow keys to scrub and hear its values with a screen reader. Select a shot segment (click it or press `Enter` while it is focused) to jump to its start. Archive recordings also show a Sharpness lane when they have a saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines).
 

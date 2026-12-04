@@ -921,10 +921,15 @@ describe('Unified archive-first explorer shell', () => {
       initialRoots: ['E:\\Drone\\Flights'],
       pointHits,
     });
+    const initialQuery = Promise.withResolvers<ArchiveQueryResult>();
+    bridge.queryArchive.mockReturnValueOnce(initialQuery.promise);
     render(<Page />);
 
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
-    expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+
+    await act(async () => initialQuery.resolve(SAMPLE_QUERY));
+    await waitFor(() => expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
 
     const filterToggle = screen.getByRole('button', { name: 'Filters' });
     fireEvent.click(filterToggle);
@@ -1112,6 +1117,32 @@ describe('Unified archive-first explorer shell', () => {
     expect(stage.classList.contains('stage-overlay')).toBe(true);
     fireEvent.keyDown(window, { key: 'p' });
     expect(stage.classList.contains('stage-overlay')).toBe(false);
+  });
+
+  it('keeps the Review layout toggle in sync with the keyboard shortcut and View menu', async () => {
+    installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+    render(<Page />);
+
+    await expandFirstFlight();
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    const toggle = await screen.findByRole('button', { name: 'Picture in picture', pressed: false });
+    expect(toggle.getAttribute('title')).toBe('Picture in picture (P)');
+    expect(toggle.getAttribute('aria-keyshortcuts')).toBe('P');
+
+    fireEvent.click(toggle);
+    expect(toggle.closest('.map-card-overlay')).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.closest('.map-card-split')).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.keyDown(window, { key: 'p' });
+    expect(toggle.closest('.map-card-overlay')).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Picture in picture' }));
+    expect(toggle.closest('.map-card-split')).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('suppresses player hotkeys while ArchiveExportModal or Folders is open without bypassing busy Escape protection', async () => {

@@ -559,6 +559,58 @@ export class DesktopAppDriver {
 
   // ---- Player and layout ---------------------------------------------------
 
+  async resizeWindow(width: number, height: number): Promise<void> {
+    await this.requireApp().evaluate(({ BrowserWindow }, size) => {
+      BrowserWindow.getAllWindows()[0].setSize(...size);
+    }, [width, height] as [number, number]);
+    await this.requirePage().waitForFunction(
+      ([expectedWidth, expectedHeight]) => window.outerWidth === expectedWidth && window.outerHeight === expectedHeight,
+      [width, height],
+      { timeout: UI_WAIT_MS },
+    );
+  }
+
+  async pressKey(key: string): Promise<void> {
+    await this.requirePage().keyboard.press(key);
+  }
+
+  private reviewLayoutButton(name: string): Locator {
+    return this.requirePage().locator('.stage').getByRole('button', { name, exact: true });
+  }
+
+  async assertReviewLayoutButtonPressed(name: string, pressed: boolean): Promise<void> {
+    await this.reviewLayoutButton(name)
+      .and(this.requirePage().locator(`[aria-pressed="${pressed}"]`))
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewLayoutButtonTooltip(name: string, tooltip: string): Promise<void> {
+    await this.reviewLayoutButton(name)
+      .and(this.requirePage().getByTitle(tooltip, { exact: true }))
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewLayout(layout: 'split' | 'overlay'): Promise<void> {
+    const stage = this.requirePage().locator('.stage');
+    const recording = stage.locator('.pane-video');
+    const map = stage.locator('.map-card');
+    await poll(`the Review map to be ${layout === 'split' ? 'beside' : 'over'} the recording`, async () => {
+      const [videoBox, mapBox] = await Promise.all([
+        recording.boundingBox({ timeout: UI_WAIT_MS }),
+        map.boundingBox({ timeout: UI_WAIT_MS }),
+      ]);
+      if (!videoBox || !mapBox) return false;
+      const videoRight = videoBox.x + videoBox.width;
+      if (layout === 'split') {
+        return mapBox.x >= videoRight && Math.abs(mapBox.y - videoBox.y) <= 1
+          && Math.abs(mapBox.height - videoBox.height) <= 1;
+      }
+      return mapBox.x > videoBox.x && mapBox.y > videoBox.y
+        && mapBox.x + mapBox.width <= videoRight
+        && mapBox.y + mapBox.height <= videoBox.y + videoBox.height;
+    });
+  }
+
   async assertReviewHeader(title: string, date?: string): Promise<void> {
     const header = this.requirePage().locator('.workspace-header .header-project');
     await header.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({

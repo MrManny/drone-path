@@ -3121,6 +3121,7 @@ input[type='radio']:disabled {
   opacity: 1;
 }
 
+button.replay-layout-toggle,
 .replay-toolbar span,
 .replay-dimensions,
 button.replay-buildings {
@@ -3176,6 +3177,7 @@ button.replay-buildings {
   font-weight: 600;
 }
 
+button.replay-layout-toggle,
 button.replay-buildings {
   min-width: 32px;
   min-height: 30px;
@@ -3184,16 +3186,20 @@ button.replay-buildings {
   pointer-events: auto;
 }
 
+button.replay-layout-toggle svg,
 button.replay-buildings svg {
   width: 15px;
   height: 15px;
 }
 
+button.replay-layout-toggle:hover,
 button.replay-buildings:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-3);
   border-color: var(--hairline-hover);
 }
 
+button.replay-layout-toggle[aria-pressed='true'],
+button.replay-layout-toggle[aria-pressed='true']:hover,
 button.replay-buildings[aria-pressed='true'],
 button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent);
@@ -3202,6 +3208,7 @@ button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disa
 }
 
 .replay-dimensions button:focus-visible,
+button.replay-layout-toggle:focus-visible,
 button.replay-buildings:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
