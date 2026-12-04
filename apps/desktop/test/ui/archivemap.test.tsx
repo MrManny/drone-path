@@ -537,25 +537,29 @@ describe('ArchiveMap', () => {
     expect(leafletMock.startMarkers[0].point).toEqual([46.6, 14.2]);
   });
 
-  it('keeps coincident starts reachable through a count bubble and recording chooser', async () => {
+  it.each([false, true])('keeps coincident starts reachable with point results open: %s', async (pointResultsOpen) => {
     const clip = FLIGHTS[0].clips[0];
     const onSelectClip = vi.fn();
     render(<ArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
       style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
-      pointQueryCoord={{ lat: 46.6, lon: 14.2 }}
+      pointQueryCoord={pointResultsOpen ? { lat: 46.6, lon: 14.2 } : null}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
     const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
     expect(button.textContent).toBe('2');
     fireEvent.focus(button);
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    if (pointResultsOpen) {
+      expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    } else {
+      expect(screen.getByRole('status').textContent).toContain('Click to choose a recording');
+    }
     fireEvent.click(button);
     expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'second.mp4' }));
     expect(onSelectClip).toHaveBeenCalledWith('second.mp4');
     expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    if (pointResultsOpen) expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
   });
 
   it('does not overlap start-count bubbles when greedy cluster centers coincide', async () => {
