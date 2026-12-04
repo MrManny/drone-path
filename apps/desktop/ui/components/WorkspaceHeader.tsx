@@ -2,12 +2,14 @@
 
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
+import { zonedTimeMs } from 'drone-path-archive/camera-time';
+import type { UiSession } from '../../shared/ipc.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 
 interface WorkspaceHeaderProps {
-  /** Recording length in seconds; null while no recording is loaded. */
-  durationSec: number | null;
+  recording: Pick<UiSession, 'fileName' | 'filePath' | 'recordingDate' | 'durationSec'> | null;
+  dateFormat: Intl.DateTimeFormat;
   sidebarCollapsed?: boolean;
   sidebarId?: string;
   onToggleSidebar?: () => void;
@@ -15,13 +17,15 @@ interface WorkspaceHeaderProps {
 }
 
 export function WorkspaceHeader({
-  durationSec,
+  recording,
+  dateFormat,
   sidebarCollapsed = false,
   sidebarId,
   onToggleSidebar,
   onBackToMap,
 }: WorkspaceHeaderProps) {
   const t = useTranslation();
+  const recordingTime = recording?.recordingDate ? zonedTimeMs(recording.recordingDate) : NaN;
   const sidebarToggleLabel = sidebarCollapsed
     ? t('workspaceHeader.expandSidebar')
     : t('workspaceHeader.collapseSidebar');
@@ -47,9 +51,18 @@ export function WorkspaceHeader({
       </div>
       <div className="header-divider" />
       <div className="header-project">
-        <h1 className="preview-title">{t('workspaceHeader.flightWorkspace')}</h1>
-        {durationSec === null ? null : (
-          <small>{t('workspaceHeader.recordingDuration', { duration: formatTime(durationSec) })}</small>
+        <h1 className="preview-title" title={recording?.filePath}>
+          {recording?.fileName ?? t('workspaceHeader.flightWorkspace')}
+        </h1>
+        {recording && (
+          <small>
+            {Number.isFinite(recordingTime)
+              ? t('workspaceHeader.recordingDateDuration', {
+                  date: dateFormat.format(recordingTime),
+                  duration: formatTime(recording.durationSec),
+                })
+              : t('workspaceHeader.recordingDuration', { duration: formatTime(recording.durationSec) })}
+          </small>
         )}
       </div>
       {onBackToMap ? (

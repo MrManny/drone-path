@@ -19,6 +19,7 @@ import type {
 export type { OpenArchiveClipRequest, PageVideo, PickRequest, PickResult, TrackSaveRequest, UiSession };
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import { timeAt } from 'drone-path-core/frametime';
+import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
 import { buildSceneData } from 'drone-path-engine/render-page';
@@ -142,8 +143,12 @@ export const prepareUiSession: PrepareUiSessionFn = async (
   });
   return {
     session: {
+      fileName: path.basename(videoPath),
+      filePath: path.resolve(videoPath),
+      recordingDate: prep.probe.creationTime,
       scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
       replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
+      shots: segmentFlightShots(prep.trackValues),
       video: {
         src: mediaUrlFor(videoPath),
         fps: prep.probe.fps.value,
@@ -173,6 +178,7 @@ export interface AppSessionOptions {
   log?: (msg: string) => void;
   onPreparing?: (videoPath: string) => void;
   onPrepareProgress?: PrepareProgressFn;
+  readSharpness?: (videoPath: string) => UiSession['sharpness'];
 }
 
 export interface AppSession {
@@ -210,7 +216,16 @@ export function createAppSession(options: AppSessionOptions): AppSession {
       };
     }
     onPreparing(resolved);
-    prepared = await prepare(resolved, { ...config, ...request.settings }, log, onPrepareProgress);
+    const next = await prepare(resolved, { ...config, ...request.settings }, log, onPrepareProgress);
+    let sharpness: UiSession['sharpness'];
+    try {
+      sharpness = options.readSharpness?.(resolved);
+    } catch (error) {
+      log(`could not load stored sharpness: ${String(error)}`);
+    }
+    prepared = sharpness === undefined
+      ? next
+      : { ...next, session: { ...next.session, sharpness } };
     videoPath = resolved;
     log(`loaded: ${resolved}`);
     return { ok: true };

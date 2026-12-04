@@ -270,7 +270,8 @@ export function ArchiveWorkspace({
     <WorkspaceShell
       hasRecording={hasRecording}
       opening={opening}
-      durationSec={loaded?.value.durationSec ?? null}
+      recording={loaded?.value ?? null}
+      dateFormat={dateFormat}
       dialogs={dialogs}
       onCloseLocalOverlay={
         foldersOpen ? closeFoldersDialog : exportModalOpen ? closeExportDialog : undefined

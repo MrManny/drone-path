@@ -103,6 +103,22 @@ function makeSession(options: Omit<AppSessionOptions, 'io'> & { io?: SessionIo }
 }
 
 describe('createAppSession', () => {
+  it('attaches stored sharpness only to the recording it belongs to', async () => {
+    const archived = mp4('archived.mp4');
+    const standalone = mp4('standalone.mp4');
+    const sharpness = [{ tSec: 0, sharpnessScore: 82 }];
+    const session = makeSession({
+      config: CONFIG,
+      pickFile: async () => archived,
+      prepare: async () => PREPARED,
+      readSharpness: (file) => file === archived ? sharpness : undefined,
+    });
+    expect(await session.pick(REQUEST)).toEqual({ ok: true });
+    expect(session.getSession()?.sharpness).toEqual(sharpness);
+    expect(await session.openFile(standalone, REQUEST)).toEqual({ ok: true });
+    expect(session.getSession()?.sharpness).toBeUndefined();
+  });
+
   it('prepares a picked recording and holds its session', async () => {
     const file = mp4();
     const prepare = vi.fn(async (): Promise<PreparedUiSession> => PREPARED);
@@ -451,8 +467,27 @@ describe('prepareUiSession', () => {
     expect(ui.session.bbox).toEqual(telemetryFixture().bbox);
     expect(ui.session.video.frames).toBe(probeFixture().frames);
     expect(ui.session.video.src).toContain('video');
+    expect(ui.session.recordingDate).toBeUndefined();
     expect(ui.telemetry.frameCount).toBe(probeFixture().frames);
     expect(ui.telemetry.headingDeg).toEqual([90, 91, 92]);
+  });
+
+  it('includes the recording file name, absolute path, and MP4 creation time', async () => {
+    const creationTime = '2026-06-15T10:00:00Z';
+    const videoPath = 'clips/flight.mp4';
+    const ui = await prepareUiSession(
+      videoPath,
+      testConfig(),
+      () => {},
+      undefined,
+      stubDeps({ probe: probeFixture({ creationTime }) }),
+    );
+
+    expect(ui.session).toMatchObject({
+      fileName: 'flight.mp4',
+      filePath: path.resolve(videoPath),
+      recordingDate: creationTime,
+    });
   });
 
   it('fails the preparation when a stage fails', async () => {

@@ -10,6 +10,7 @@ import type { StageLayout } from '../lib/layout.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
+import { timelineData, timelineScrubReadout } from '../lib/timelinedata.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
 import { usePlayback } from './usePlayback.js';
@@ -81,6 +82,8 @@ export function usePlayerView({
     () => ({ ...restyleSession(session, settings), hudPills: false as const }),
     [session, settings],
   );
+  const data = useMemo(() => timelineData(session), [session]);
+  const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t);
   const {
     ready,
     playing,
@@ -95,7 +98,7 @@ export function usePlayerView({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, initialSeekSec);
+  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout);
 
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -185,6 +188,8 @@ export function usePlayerView({
       scrubRef,
       playheadRef,
       src: video.src,
+      data,
+      scrubReadout,
     },
     controls,
     hotkeyHandlers: controls,
