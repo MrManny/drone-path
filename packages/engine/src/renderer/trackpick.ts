@@ -4,7 +4,7 @@ export interface ScreenPoint {
 }
 
 /** Distance differences below this are treated as noise: a pass must move this much
-    farther away to end, and passes this close to the nearest one count as the same
+    away and back to end, and passes this close to the nearest one count as the same
     hit, so a crossing resolves by time rather than by a sub-pixel difference. */
 const PASS_SLACK_PX = 3;
 
@@ -38,26 +38,27 @@ function* samples(points: readonly ScreenPoint[], target: ScreenPoint): Generato
 }
 
 /** Splits the track into passes near `target`: a pass ends when the track leaves the
-    radius, or moves clearly away and turns back without leaving it (a tight loop). */
+    radius, or clearly moves away and clearly comes back without leaving it (a tight
+    loop). Sub-pixel wobble along a straight trail never splits a pass. */
 function passesWithin(points: readonly ScreenPoint[], target: ScreenPoint, radius: number): Pass[] {
   const passes: Pass[] = [];
   let current: Pass | null = null;
-  let movedAway = false;
-  let prev = Infinity;
+  // The farthest the track has strayed since the current pass's nearest sample.
+  let peak = 0;
   for (const { frame, dist } of samples(points, target)) {
     if (dist > radius) {
       current = null;
-    } else if (current === null || (movedAway && dist < prev)) {
+    } else if (current === null || (peak > current.dist + PASS_SLACK_PX && dist < peak - PASS_SLACK_PX)) {
       current = { frame, dist };
       passes.push(current);
-      movedAway = false;
+      peak = dist;
     } else if (dist < current.dist) {
       current.frame = frame;
       current.dist = dist;
-    } else if (dist > current.dist + PASS_SLACK_PX) {
-      movedAway = true;
+      peak = dist;
+    } else {
+      peak = Math.max(peak, dist);
     }
-    prev = dist;
   }
   return passes;
 }

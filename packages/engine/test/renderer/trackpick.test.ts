@@ -68,6 +68,11 @@ describe('pickTrackFrame', () => {
     expect(pickTrackFrame(loop, { x: 0, y: 0 }, 12, playhead)).toBe(frame);
   });
 
+  it('keeps one pass along a straight trail that wobbles by a pixel', () => {
+    const wobble = Array.from({ length: 80 }, (_, i) => ({ x: i * 0.1, y: i % 2 ? 1 : 0 }));
+    expect(pickTrackFrame(wobble, { x: 0, y: 0 }, 12, 79)).toBe(0);
+  });
+
   it('prefers the clearly nearer pass over one closer in time', () => {
     const passes = [{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 0, y: 8 }];
     expect(pickTrackFrame(passes, { x: 0, y: 0 }, 10, 2)).toBe(0);
