@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import type { DialogEvent, DialogId } from '../lib/dialogstate.js';
 import { dialogReducer } from '../lib/dialogstate.js';
+import { useLatestRef } from './useLatestRef.js';
 
 export interface Dialogs {
   active: DialogId;
@@ -14,14 +15,11 @@ export interface Dialogs {
 
 export function useDialogs(isBusy: (active: DialogId) => boolean = () => false): Dialogs {
   const [active, setActive] = useState<DialogId>('closed');
-  const isBusyRef = useRef(isBusy);
-  useLayoutEffect(() => {
-    isBusyRef.current = isBusy;
-  });
+  const isBusyRef = useLatestRef(isBusy);
 
   const dispatchDialog = useCallback((event: DialogEvent) => {
     setActive((prev) => dialogReducer(prev, event, isBusyRef.current(prev)));
-  }, []);
+  }, [isBusyRef]);
 
   return {
     active,

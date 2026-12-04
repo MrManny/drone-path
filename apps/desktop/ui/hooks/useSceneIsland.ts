@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 
 import { bootScene } from 'drone-path-engine/renderer/boot';
 import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { useLatestRef } from './useLatestRef.js';
 
 export interface SceneIslandOptions {
   data: SceneData;
@@ -17,17 +18,10 @@ export interface SceneIslandOptions {
 export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIslandOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
-  const dataRef = useRef(data);
-  const frameRef = useRef(frame);
-  const onSceneRef = useRef(onScene);
-  const hudHostRefRef = useRef(hudHostRef);
-
-  useEffect(() => {
-    dataRef.current = data;
-    frameRef.current = frame;
-    onSceneRef.current = onScene;
-    hudHostRefRef.current = hudHostRef;
-  });
+  const dataRef = useLatestRef(data);
+  const frameRef = useLatestRef(frame);
+  const onSceneRef = useLatestRef(onScene);
+  const hudHostRefRef = useLatestRef(hudHostRef);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -55,7 +49,7 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIsland
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [dataRef, frameRef, hudHostRefRef, onSceneRef]);
 
   useEffect(() => {
     sceneRef.current?.update(data);
