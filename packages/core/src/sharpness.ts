@@ -225,17 +225,22 @@ export async function analyzeFrameSharpness(
     });
   }
 
+  return scoreFrameSharpnessOutput(stdout, stderr, tSec, options?.minEdgeCoverage);
+}
+
+/** Score the first frame of single-frame blurdetect metadata printed by an FFmpeg run. */
+export function scoreFrameSharpnessOutput(
+  stdout: string,
+  stderr: string,
+  tSec: number,
+  minEdgeCoverage?: number,
+): FrameSharpness {
   const parsedStdout = parseBlurdetectMetadata(stdout);
   const frames = parsedStdout.length > 0 ? parsedStdout : parseBlurdetectMetadata(stderr);
   if (frames.length === 0) {
     throw new Error(`ffmpeg blurdetect produced no frame metadata at ${tSec.toFixed(3)}s`);
   }
-
-  return scoreSharpnessSample(
-    frames[0].blurWidth,
-    frames[0].edgeCoverage,
-    options?.minEdgeCoverage,
-  );
+  return scoreSharpnessSample(frames[0].blurWidth, frames[0].edgeCoverage, minEdgeCoverage);
 }
 
 /** Stream clip-wide sharpness samples from FFmpeg using sampled (1/sec) or every-frame mode. */
