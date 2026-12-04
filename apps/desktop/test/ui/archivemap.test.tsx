@@ -85,6 +85,10 @@ const leafletMock = vi.hoisted(() => {
   const canvasInstances: Record<string, unknown>[] = [];
   const mapCalls: Record<string, unknown>[] = [];
   const panes = new Map<string, HTMLElement>();
+  // Like Leaflet, every view change ends with a moveend, preceded by zoomend when the zoom changed.
+  function fireMap(ev: string, evData?: unknown) {
+    for (const fn of [...(mapHandlers.get(ev) ?? [])]) fn(evData);
+  }
 
   const fakeMap = {
     fitBounds: vi.fn((bounds: { _southWest: { lat: number; lng: number }; _northEast: { lat: number; lng: number } }) => {
@@ -96,10 +100,14 @@ const leafletMock = vi.hoisted(() => {
         lat: (bounds._southWest.lat + bounds._northEast.lat) / 2,
         lng: (bounds._southWest.lng + bounds._northEast.lng) / 2,
       };
+      fireMap('moveend');
     }),
     setView: vi.fn((center: [number, number], z: number) => {
+      const zoomChanged = z !== zoomLevel;
       currentCenter = { lat: center[0], lng: center[1] };
       zoomLevel = z;
+      if (zoomChanged) fireMap('zoomend');
+      fireMap('moveend');
     }),
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
@@ -135,6 +143,13 @@ const leafletMock = vi.hoisted(() => {
       for (const type of ev.split(' ')) {
         mapHandlers.set(type, (mapHandlers.get(type) ?? []).filter((handler) => handler !== fn));
       }
+    }),
+    once: vi.fn((ev: string, fn: Handler) => {
+      const wrapper: Handler = (evData) => {
+        fakeMap.off(ev, wrapper);
+        fn(evData);
+      };
+      fakeMap.on(ev, wrapper);
     }),
     remove: vi.fn(),
   };
@@ -232,9 +247,7 @@ const leafletMock = vi.hoisted(() => {
     setCenter(lat: number, lng: number) {
       currentCenter = { lat, lng };
     },
-    triggerMap(ev: string, evData?: unknown) {
-      for (const fn of mapHandlers.get(ev) ?? []) fn(evData);
-    },
+    triggerMap: fireMap,
     reset() {
       zoomLevel = 13;
       currentCenter = { lat: 46.6, lng: 14.2 };
@@ -935,6 +948,90 @@ describe('ArchiveMap', () => {
       />,
     );
     expect(leafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
+  });
+
+  describe.for([
+    { timing: 'synchronously', async: false },
+    { timing: 'after an animation', async: true },
+  ])('when a programmatic fit fires zoomend and moveend $timing', ({ async }) => {
+    it('keeps the viewport filter cleared after Fit all and reports the next user move', async () => {
+      const onViewportChange = vi.fn();
+      render(
+        <ArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onViewportChange={onViewportChange}
+        />,
+      );
+
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+
+      vi.useFakeTimers();
+      const fireFitEvents = () => {
+        leafletMock.triggerMap('zoomend');
+        leafletMock.triggerMap('moveend');
+      };
+      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+        if (async) setTimeout(fireFitEvents, 250);
+        else fireFitEvents();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+      expect(onViewportChange).toHaveBeenLastCalledWith(null);
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(onViewportChange).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        leafletMock.triggerMap('moveend');
+        vi.advanceTimersByTime(200);
+      });
+      expect(onViewportChange).toHaveBeenCalledTimes(2);
+      expect(onViewportChange).toHaveBeenLastCalledWith(expect.objectContaining({ minLat: 46.6 }));
+    });
+
+    it('reports detail tracks for the fitted view once the fit settles', async () => {
+      const onDetailViewportChange = vi.fn();
+      render(
+        <ArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onViewportChange={vi.fn()}
+          onDetailViewportChange={onDetailViewportChange}
+        />,
+      );
+
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+
+      vi.useFakeTimers();
+      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+        const settle = () => {
+          leafletMock.setZoom(15);
+          leafletMock.triggerMap('zoomend');
+          leafletMock.triggerMap('moveend');
+        };
+        if (async) setTimeout(settle, 250);
+        else settle();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(onDetailViewportChange).toHaveBeenCalledTimes(1);
+      expect(onDetailViewportChange).toHaveBeenLastCalledWith({
+        minLat: 46.6,
+        maxLat: 46.61,
+        minLon: 14.2,
+        maxLon: 14.21,
+      });
+    });
   });
 
   it('reports onMapViewChange on moveend, zoomend, and Fit all', async () => {

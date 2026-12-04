@@ -47,11 +47,16 @@ const workspaceLeafletMock = vi.hoisted(() => {
     ne: { lat: 46.7, lng: 14.3 },
   };
   const mapHandlers = new Map<string, Handler[]>();
+  // Like Leaflet, every view change ends with a moveend.
+  function fireMap(ev: string, evData?: unknown) {
+    for (const fn of [...(mapHandlers.get(ev) ?? [])]) fn(evData);
+  }
   const fakeMap = {
-    fitBounds: vi.fn(),
+    fitBounds: vi.fn(() => fireMap('moveend')),
     setView: vi.fn((center: [number, number], z: number) => {
       currentCenter = { lat: center[0], lng: center[1] };
       zoomLevel = z;
+      fireMap('moveend');
     }),
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
@@ -66,6 +71,16 @@ const workspaceLeafletMock = vi.hoisted(() => {
       const list = mapHandlers.get(ev) ?? [];
       list.push(fn);
       mapHandlers.set(ev, list);
+    }),
+    off: vi.fn((ev: string, fn: Handler) => {
+      mapHandlers.set(ev, (mapHandlers.get(ev) ?? []).filter((handler) => handler !== fn));
+    }),
+    once: vi.fn((ev: string, fn: Handler) => {
+      const wrapper: Handler = (evData) => {
+        fakeMap.off(ev, wrapper);
+        fn(evData);
+      };
+      fakeMap.on(ev, wrapper);
     }),
     remove: vi.fn(),
   };
@@ -130,9 +145,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
     setBounds(sw: { lat: number; lng: number }, ne: { lat: number; lng: number }) {
       currentBounds = { sw, ne };
     },
-    triggerMap(ev: string, evData?: unknown) {
-      for (const fn of mapHandlers.get(ev) ?? []) fn(evData);
-    },
+    triggerMap: fireMap,
     reset() {
       zoomLevel = 13;
       currentCenter = { lat: 46.6, lng: 14.2 };
@@ -1462,6 +1475,7 @@ describe('Unified archive-first explorer shell', () => {
     };
     workspaceLeafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
       workspaceLeafletMock.setViewState({ lat: 46.605, lng: 14.205 }, 14);
+      workspaceLeafletMock.triggerMap('moveend');
     });
     const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
     render(<Page />);
