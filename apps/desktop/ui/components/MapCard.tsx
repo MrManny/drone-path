@@ -9,6 +9,7 @@ import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import type { FrameSource } from '../lib/framestore.js';
+import type { TrackSeek } from '../lib/trackseek.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
@@ -26,6 +27,7 @@ type MapCardProps =
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
       onReplayCamera?: (camera: ReplayCameraControls | null) => void;
       replayAltitude?: readonly number[];
+      trackSeek?: TrackSeek;
     }
   | { data: null; layout: StageLayout };
 
@@ -122,7 +124,7 @@ export function MapCard(props: MapCardProps) {
         <>
           <div className="map-card-map">
             <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
-              <MapIsland data={withScene.data} onScene={handleScene} />
+              <MapIsland data={withScene.data} onScene={handleScene} trackSeek={withScene.trackSeek} />
             </div>
             {activeSource ? (
               <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>

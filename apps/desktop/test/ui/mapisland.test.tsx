@@ -10,8 +10,14 @@ import type { FakeObserver } from './harness.js';
 import { flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
+const tooltips = vi.hoisted((): string[] => []);
+
 const fakeL = vi.hoisted((): LeafletApi => {
   const layer = { addTo: () => {}, remove: () => {} };
+  const toPoint = (ll: LatLngExpression) => ({
+    x: Math.round(((Array.isArray(ll) ? ll[1] : ll.lng) - 14.26) * 10000),
+    y: Math.round(((Array.isArray(ll) ? ll[0] : ll.lat) - 46.61) * 10000),
+  });
   return {
     map: () => ({
       setView: () => {},
@@ -20,6 +26,8 @@ const fakeL = vi.hoisted((): LeafletApi => {
         x: (Array.isArray(latlng) ? latlng[0] : latlng.lat) * 1000,
         y: (Array.isArray(latlng) ? latlng[1] : latlng.lng) * 1000,
       }),
+      latLngToContainerPoint: toPoint,
+      mouseEventToContainerPoint: (e: MouseEvent) => ({ x: e.clientX, y: e.clientY }),
       invalidateSize: () => {},
       remove: () => {},
     }),
@@ -30,7 +38,14 @@ const fakeL = vi.hoisted((): LeafletApi => {
       getSouthEast: () => ({ lat: 46.6, lng: 14.27 }),
     }),
     polyline: () => ({ ...layer, setLatLngs: () => {} }),
-    circleMarker: () => layer,
+    circleMarker: () => {
+      const marker = {
+        ...layer,
+        addTo: () => marker,
+        bindTooltip: (text: string) => (tooltips.push(text), marker),
+      };
+      return marker;
+    },
     marker: () => ({ ...layer, setLatLng: () => {} }),
     divIcon: (options: { html: string }) => options,
   } as unknown as LeafletApi;
@@ -62,6 +77,8 @@ const DATA: SceneData = {
 let observers: FakeObserver[] = [];
 
 beforeEach(() => {
+  tooltips.length = 0;
+  vi.stubGlobal('PointerEvent', MouseEvent);
   observers = installResizeObserverStub();
   installRafStub();
 });
@@ -76,6 +93,33 @@ describe('MapIsland', () => {
     render(<MapIsland data={DATA} onScene={onScene} />);
     await waitFor(() => expect(onScene).toHaveBeenCalledTimes(1));
     expect(observers[0]?.observed).toBe(true);
+  });
+
+  it('shows the hovered point time and seeks playback when the flight path is clicked', async () => {
+    const onScene = vi.fn();
+    const seekTo = vi.fn();
+    const fps = 0.5;
+    const { container } = render(<MapIsland data={DATA} onScene={onScene} trackSeek={{ fps, seekTo }} />);
+    await waitFor(() => expect(onScene).toHaveBeenCalledOnce());
+    const frame = container.querySelector<HTMLElement>('#map-frame')!;
+    const at = { clientX: 10, clientY: 10, button: 0, bubbles: true };
+
+    frame.dispatchEvent(new MouseEvent('pointermove', at));
+    frame.dispatchEvent(new MouseEvent('pointerdown', at));
+    frame.dispatchEvent(new MouseEvent('click', at));
+
+    expect(tooltips).toEqual(['0:02']);
+    expect(seekTo).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('leaves the flight path inert without a seek target', async () => {
+    const onScene = vi.fn();
+    const { container } = render(<MapIsland data={DATA} onScene={onScene} />);
+    await waitFor(() => expect(onScene).toHaveBeenCalledOnce());
+    const frame = container.querySelector<HTMLElement>('#map-frame')!;
+    frame.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 10, bubbles: true }));
+    expect(tooltips).toEqual([]);
+    expect(frame.style.cursor).toBe('');
   });
 
   it('re-lays out after creation once the layout settles', async () => {

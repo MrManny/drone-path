@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 
 import { bootScene } from 'drone-path-engine/renderer/boot';
 import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import type { TrackPickHandlers } from 'drone-path-engine/renderer/trackpicker';
 import { useLatestRef } from './useLatestRef.js';
 
 export interface SceneIslandOptions {
@@ -13,15 +14,18 @@ export interface SceneIslandOptions {
   onScene?: (scene: Scene) => void;
   /** External chip container (a map-card strip) outside the map image. */
   hudHostRef?: RefObject<HTMLElement | null>;
+  /** Makes the flight path hoverable and clickable; read when the scene boots. */
+  trackPick?: TrackPickHandlers;
 }
 
-export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIslandOptions) {
+export function useSceneIsland({ data, frame, onScene, hudHostRef, trackPick }: SceneIslandOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const dataRef = useLatestRef(data);
   const frameRef = useLatestRef(frame);
   const onSceneRef = useLatestRef(onScene);
   const hudHostRefRef = useLatestRef(hudHostRef);
+  const trackPickRef = useLatestRef(trackPick);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -38,6 +42,10 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIsland
       if (cancelled) return;
       const created = bootScene(host, dataRef.current, L, {
         hudHost: hudHostRefRef.current?.current ?? undefined,
+        trackPick: trackPickRef.current && {
+          label: (i) => trackPickRef.current?.label(i) ?? '',
+          seek: (i) => trackPickRef.current?.seek(i),
+        },
       });
       sceneRef.current = created;
       onSceneRef.current?.(created);
@@ -49,7 +57,7 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef }: SceneIsland
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [dataRef, frameRef, hudHostRefRef, onSceneRef]);
+  }, [dataRef, frameRef, hudHostRefRef, onSceneRef, trackPickRef]);
 
   useEffect(() => {
     sceneRef.current?.update(data);
