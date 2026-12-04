@@ -31,6 +31,7 @@ const DOWNLOAD_WORKERS = 2;
 const REQUEST_INTERVAL_MS = 500;
 const RETRY_DELAY_MS = 500;
 const FETCH_TIMEOUT_MS = 20000;
+const MAX_TILE_BYTES = 2 * 1024 * 1024;
 
 type TilePriority = 'now' | 'background';
 
@@ -53,14 +54,38 @@ function canceledError(signal: AbortSignal): Error {
   return new Error('tile download canceled', { cause: signal.reason });
 }
 
+async function readCappedBody(res: Response): Promise<Buffer> {
+  const reader = res.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) return Buffer.concat(chunks, size);
+      size += next.value.byteLength;
+      if (size > MAX_TILE_BYTES) throw new Error('tile response too large');
+      chunks.push(next.value);
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 async function fetchBody(url: string, userAgent: string, signal?: AbortSignal): Promise<Buffer | null> {
   const res = await fetch(url, {
     headers: { 'User-Agent': userAgent },
+    redirect: 'error',
     signal: signal
       ? AbortSignal.any([AbortSignal.timeout(FETCH_TIMEOUT_MS), signal])
       : AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  if (!res.ok || Number(res.headers.get('content-length')) > MAX_TILE_BYTES) {
+    void res.body?.cancel().catch(() => {});
+    return null;
+  }
+  return readCappedBody(res);
 }
 
 async function downloadTile(
