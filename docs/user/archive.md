@@ -32,15 +32,13 @@ A single-clip card opens the recording in Review. Expand a multi-clip card to op
 
 ## Switching between Archive and Review
 
-Once at least one watched folder exists (or while in Archive mode), a flush **Archive | Review** tab strip sits at the right end of the workspace header. When focused, use `Left` / `Right`, `Home`, or `End` to move between the two tabs:
-
 - Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in **Review** mode at auto-fit zoom.
-- Switching back to **Archive** preserves your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results in memory.
-- Switching back to **Review** returns to the currently loaded recording and playback state without reloading it.
+- The **Back to map** button in the header returns you to **Archive** with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
+- Opening another recording returns to **Review** without losing the archive context.
 
 ## Browsing the multi-flight map
 
-The right-hand pane displays all matching GPS tracks on a Canvas-rendered map colored by inferred flight. While basemap tiles load, a quiet `Preparing map…` indicator appears near the top of the map:
+The right-hand pane displays all matching GPS tracks on a Canvas-rendered map in a neutral tone, highlighting on hover and selection. While basemap tiles load, a quiet `Preparing map…` indicator appears near the top of the map:
 
 - **Clustering:** At wider zoom levels (`zoom` 11 and below), nearby clips group into numbered coral clusters. Hover a cluster to see how many recordings it holds, and click it to zoom in until the individual flight tracks appear.
 - **Find a flight on the map:** Hover a flight card to highlight its visible GPS track. A short track shows a dot at its first visible GPS fix, including over a cluster. Moving off the card clears the highlight. The map stays at its current position and zoom.
@@ -113,4 +111,4 @@ To clean up records for files you permanently deleted or moved, open **Folders**
 
 ## Keyboard navigation
 
-See [Keyboard shortcuts](keyboard-shortcuts.md#archive-workspace) for switching the **Archive | Review** header tabs with `Left` / `Right` and `Home` / `End`, moving through the recording list with `Up` / `Down`, and dismissing the point-query popover with `Esc`.
+See [Keyboard shortcuts](keyboard-shortcuts.md#archive-workspace) for moving through the recording list with `Up` / `Down`, adjusting the duration filter handles, and dismissing the point-query popover with `Esc`.
