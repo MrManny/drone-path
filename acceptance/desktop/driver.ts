@@ -12,6 +12,8 @@ import { solidPng } from 'drone-path-engine/png';
 
 import { resolveLocation } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
+import type { RouteWaypoint } from '../shared/locations.js';
+import { CLIP_FPS } from './fixtures.js';
 import type { DesktopClipFixture, DesktopFixtureWorkspace } from './fixtures.js';
 import {
   bboxCenter,
@@ -45,6 +47,11 @@ const UI_WAIT_MS = 10_000;
 const VIEW_RESTORE_WAIT_MS = 5_000;
 const SLOW_UI_WAIT_MS = 15_000;
 const NAVIGATION_WAIT_MS = 20_000;
+const REVIEW_DRAG_PX = 40;
+/** A seek lands mid-frame, so the timestamp sits within about a frame of the target. */
+const REVIEW_FRAME_TOLERANCE_SEC = 0.1;
+/** While playing, the drawn marker lags the media clock, so a click can land a few frames early. */
+const REVIEW_PLAYBACK_AIM_SEC = 0.25;
 const STARTUP_WAIT_MS = 30_000;
 const LAUNCH_WAIT_MS = 45_000;
 const TRACK_EXPORT_WAIT_MS = 60_000;
@@ -119,6 +126,25 @@ function trackFollowsClip(track: readonly LatLon[], clip: DesktopClipFixture): b
   const ends = [clip.waypoints[0], clip.waypoints[clip.waypoints.length - 1]];
   return track.every((point) => routeDistanceM(point, clip.waypoints) <= 25) &&
     ends.every((end) => track.some((point) => haversineM(point, end) <= 25));
+}
+
+interface ReviewMapView {
+  markerX: number;
+  markerY: number;
+  metersPerPx: number;
+  mediaTime: number;
+  /** One snapshot is self-consistent; while playing the map never settles. */
+  playing: boolean;
+}
+
+/** The fixture position at `tSec`, interpolated the way telemetry fills frames between SRT fixes. */
+function routePositionAt(route: readonly RouteWaypoint[], tSec: number): LatLon {
+  const next = route.findIndex((point) => point.tSec >= tSec);
+  if (next <= 0) return next === 0 ? route[0] : route[route.length - 1];
+  const a = route[next - 1];
+  const b = route[next];
+  const f = (tSec - a.tSec) / (b.tSec - a.tSec);
+  return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
 }
 
 function routeDistanceM(point: LatLon, route: readonly LatLon[]): number {
@@ -742,6 +768,112 @@ export class DesktopAppDriver {
       { target: expectedSec, tolerance: toleranceSec },
       { timeout: SLOW_UI_WAIT_MS },
     );
+  }
+
+  async setReviewPlayhead(sec: number): Promise<void> {
+    const slider = this.requirePage().getByRole('slider', { name: 'Playback position', exact: true });
+    await slider.focus();
+    await slider.press('Home');
+    for (let frame = 0; frame < Math.round(sec * CLIP_FPS); frame++) await slider.press('ArrowRight');
+    await this.assertReviewTimestampNear(sec, REVIEW_FRAME_TOLERANCE_SEC);
+  }
+
+  async startPlayback(): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('button', { name: 'Play', exact: true }).click({ timeout: UI_WAIT_MS });
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video');
+      return video !== null && !video.paused && video.currentTime > 0.1;
+    }, undefined, { timeout: UI_WAIT_MS });
+  }
+
+  async assertPlayingFrom(sec: number): Promise<void> {
+    await this.requirePage().waitForFunction(
+      ({ from, to }: { from: number; to: number }) => {
+        const video = document.querySelector('video');
+        return video !== null && !video.paused && video.currentTime >= from && video.currentTime <= to;
+      },
+      { from: sec - REVIEW_PLAYBACK_AIM_SEC, to: sec + 0.5 },
+      { timeout: UI_WAIT_MS },
+    );
+  }
+
+  // ---- Review map ----------------------------------------------------------
+
+  private reviewMap(): Locator {
+    return this.requirePage().locator('.explorer-player .map-card-map');
+  }
+
+  private async readReviewMapView(): Promise<ReviewMapView | null> {
+    return this.reviewMap().evaluate((map) => {
+      const marker = map.querySelector('.drone-icon')?.getBoundingClientRect();
+      const scaleLine = map.querySelector('#scaleline')?.getBoundingClientRect();
+      const [value, unit] = (map.querySelector('#scaletext')?.textContent ?? '').split(' ');
+      const video = document.querySelector('video');
+      if (!marker || !scaleLine || !video) return null;
+      return {
+        markerX: marker.x + marker.width / 2,
+        markerY: marker.y + marker.height / 2,
+        metersPerPx: (Number(value) * (unit === 'km' ? 1000 : 1)) / scaleLine.width,
+        mediaTime: video.currentTime,
+        playing: !video.paused,
+      };
+    });
+  }
+
+  /**
+   * Where the Review map draws the open recording's route at each of `times`, in page
+   * pixels: the drone marker's offset from the playhead position, at the zoom the scale
+   * bar shows. Waits for a paused map to settle so the marker matches the playhead.
+   */
+  private async reviewRoutePoints(times: readonly number[]): Promise<ScreenPoint[]> {
+    const clip = this.findClip(this.selectedRecording ?? '');
+    let previous: ReviewMapView | null = null;
+    const settled = await poll('the Review map to settle', async () => {
+      const view = await this.readReviewMapView();
+      const stable = view !== null && (view.playing || JSON.stringify(view) === JSON.stringify(previous));
+      previous = view;
+      return stable ? view : null;
+    });
+    const latC = bboxCenter(clip.bbox).lat;
+    const zoom = Math.log2((156543.033928 * Math.cos((latC * Math.PI) / 180)) / settled.metersPerPx);
+    const playhead = routePositionAt(clip.waypoints, Math.floor(settled.mediaTime * CLIP_FPS) / CLIP_FPS);
+    const from = project(playhead.lon, playhead.lat, zoom);
+    return times.map((tSec) => {
+      const target = routePositionAt(clip.waypoints, tSec);
+      const to = project(target.lon, target.lat, zoom);
+      return { x: settled.markerX + to.x - from.x, y: settled.markerY + to.y - from.y };
+    });
+  }
+
+  async hoverReviewRoute(tSec: number): Promise<void> {
+    const [point] = await this.reviewRoutePoints([tSec]);
+    await this.requirePage().mouse.move(point.x, point.y);
+  }
+
+  async clickReviewRoute(tSec: number, alsoAtSec?: number): Promise<void> {
+    const [point, other] = await this.reviewRoutePoints(alsoAtSec === undefined ? [tSec] : [tSec, alsoAtSec]);
+    if (other !== undefined) {
+      const apart = Math.hypot(other.x - point.x, other.y - point.y);
+      if (apart > 2) throw new Error(`the route does not cross itself: the points are ${apart.toFixed(1)}px apart`);
+    }
+    await this.requirePage().mouse.click(point.x, point.y);
+  }
+
+  async dragAcrossReviewRoute(tSec: number): Promise<void> {
+    const page = this.requirePage();
+    const [point] = await this.reviewRoutePoints([tSec]);
+    await page.mouse.move(point.x - REVIEW_DRAG_PX, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x, point.y, { steps: 8 });
+    await page.mouse.up();
+  }
+
+  async assertReviewMapLabel(text: string): Promise<void> {
+    await this.reviewMap().locator('.track-pick-time').filter({ hasText: new RegExp(`^${escapeRegExp(text)}$`) }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
   }
 
   private reviewTimeline(): Locator {

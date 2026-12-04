@@ -10,6 +10,8 @@ import type { Theme } from './theme.js';
 import { themeFor } from './theme.js';
 import { createTrailController } from './trail.js';
 import type { TrailController, TrailLayer } from './trail.js';
+import { TrackPicker } from './trackpicker.js';
+import type { TrackPickHandlers, TrackPickLook } from './trackpicker.js';
 
 // The injected seam is the real Leaflet module type; the call sites must still
 // consume only the narrow API the renderer uses today.
@@ -135,8 +137,15 @@ class SceneState implements Scene {
   private readonly externalHud: boolean;
   private curIdx = 0;
   private disposed = false;
+  private readonly picker: TrackPicker | null = null;
 
-  constructor(host: HTMLElement, firstData: SceneData, L: LeafletApi, hudHost?: HTMLElement) {
+  constructor(
+    host: HTMLElement,
+    firstData: SceneData,
+    L: LeafletApi,
+    hudHost?: HTMLElement,
+    trackPick?: TrackPickHandlers,
+  ) {
     this.host = host;
     this.data = firstData;
     this.L = L;
@@ -184,6 +193,17 @@ class SceneState implements Scene {
     this.layoutMap();
     this.decor = this.buildDecor();
     this.rebuildHud();
+    if (trackPick) {
+      this.picker = new TrackPicker({
+        L,
+        map: this.map,
+        surface: this.frameEl,
+        handlers: trackPick,
+        latlngs: () => this.latlngs,
+        playhead: () => this.curIdx,
+        look: () => this.trackPickLook(),
+      });
+    }
 
     this.ready = new Promise<void>((resolve) => {
       const markReady = (): void => {
@@ -199,6 +219,16 @@ class SceneState implements Scene {
 
   private scale(): number {
     return computeScale(this.data.width, this.data.height);
+  }
+
+  private trackPickLook(): TrackPickLook {
+    const s = this.scale();
+    return {
+      hitRadius: Math.max(10, Math.round(12 * s)),
+      markerRadius: Math.round(6 * s),
+      markerWeight: Math.max(2, Math.round(3 * s)),
+      color: themeFor(this.data.style, this.data.trailColor).core,
+    };
   }
 
   private makeTileLayer(tileUrl: string, style: MapStyle): Leaflet.TileLayer {
@@ -255,6 +285,7 @@ class SceneState implements Scene {
     this.scalelineEl.style.width = Math.round(bestM / mPerPx) + 'px';
     this.scaletextEl.textContent = bestM >= 1000 ? bestM / 1000 + ' km' : bestM + ' m';
     this.layout = { vw, vh, bigW, bigH, c0, bestM, mPerPx };
+    this.picker?.invalidate();
   }
 
   private buildGhostLayers(theme: Theme, ghostLatlngs: Leaflet.LatLngTuple[], ghostDash: string): Leaflet.Layer[] {
@@ -376,6 +407,7 @@ class SceneState implements Scene {
   private rebuildDecor(): void {
     for (const layer of this.decor.layers) layer.remove();
     this.decor = this.buildDecor();
+    this.picker?.invalidate();
   }
 
   private rebuildHud(): void {
@@ -462,6 +494,7 @@ class SceneState implements Scene {
     this.decor.drone.setLatLng(this.latlngs[i]);
     this.updateTransform(i);
     this.updateHud(i);
+    this.picker?.refresh();
     // Canvas painting is deferred to requestAnimationFrame
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
@@ -517,6 +550,7 @@ class SceneState implements Scene {
     clearTimeout(this.readyTimer);
     this.readyTimer = undefined;
     this.settleReady();
+    this.picker?.dispose();
     this.map.remove();
     this.styleEl.remove();
     this.host.classList.remove(this.scopeClass);
@@ -526,7 +560,7 @@ class SceneState implements Scene {
 export function createScene(
   host: HTMLElement,
   firstData: SceneData,
-  deps: { L: LeafletApi; hudHost?: HTMLElement },
+  deps: { L: LeafletApi; hudHost?: HTMLElement; trackPick?: TrackPickHandlers },
 ): Scene {
-  return new SceneState(host, firstData, deps.L, deps.hudHost);
+  return new SceneState(host, firstData, deps.L, deps.hudHost, deps.trackPick);
 }

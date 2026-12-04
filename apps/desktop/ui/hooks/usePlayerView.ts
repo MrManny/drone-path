@@ -10,6 +10,7 @@ import type { StageLayout } from '../lib/layout.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
+import type { TrackSeek } from '../lib/trackseek.js';
 import { timelineData, timelineScrubReadout } from '../lib/timelinedata.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
@@ -60,6 +61,7 @@ export interface PlayerViewModel {
     };
     railWidth: number | null;
     onRailWidthChange: (width: number | null) => void;
+    trackSeek: TrackSeek;
   };
   transport: Omit<TransportBarProps, 'dispatch'>;
   timeline: Omit<TimelinePanelProps, 'dispatch'>;
@@ -148,6 +150,8 @@ export function usePlayerView({
     [stepZoom],
   );
 
+  const trackSeek = useMemo(() => ({ fps: video.fps, seekTo: scrubTo }), [video.fps, scrubTo]);
+
   const maxFrame = Math.max(0, video.frames - 1);
   const controls: PlayerViewControls = {
     togglePlay,
@@ -179,6 +183,7 @@ export function usePlayerView({
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,
+      trackSeek,
     },
     transport: { ready, playing, fps: video.fps, durationSec, timeRef },
     timeline: {

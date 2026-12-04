@@ -21,6 +21,7 @@ import type { RouteWaypoint } from '../shared/locations.js';
 
 const DEFAULT_START_MS = Date.parse('2026-06-15T10:00:00Z');
 const CLIP_DURATION_SEC = 2;
+export const CLIP_FPS = 30;
 const PLACEHOLDER_TILE = solidPng('#1b2430', 256);
 
 export interface DesktopClipFixture {
@@ -148,7 +149,7 @@ function generateSampleMp4(ffmpegPath: string, outPath: string, durationSec: num
       '-f',
       'lavfi',
       '-i',
-      `color=c=0x1e293b:s=320x180:r=30:d=${durationSec}`,
+      `color=c=0x1e293b:s=320x180:r=${CLIP_FPS}:d=${durationSec}`,
       '-c:v',
       'libx264',
       '-pix_fmt',

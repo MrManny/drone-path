@@ -2895,6 +2895,21 @@ input[type='radio']:disabled {
 .leaflet-tooltip.archive-cluster-label::before {
   display: none;
 }
+.leaflet-tooltip.track-pick-time {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  color: var(--accent-ink);
+  font-family: var(--font-ui);
+  font-size: var(--type-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.leaflet-tooltip.track-pick-time::before {
+  border-top-color: var(--accent);
+}
 .archive-point-popover {
   position: absolute;
   top: 56px;

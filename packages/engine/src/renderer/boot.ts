@@ -1,13 +1,14 @@
 import type { LeafletApi, Scene, SceneData } from './scene.js';
 import { createScene } from './scene.js';
+import type { TrackPickHandlers } from './trackpicker.js';
 
 export function bootScene(
   host: HTMLElement,
   data: SceneData,
   L: LeafletApi,
-  opts?: { hudHost?: HTMLElement },
+  opts?: { hudHost?: HTMLElement; trackPick?: TrackPickHandlers },
 ): Scene {
-  const scene = createScene(host, data, { L, hudHost: opts?.hudHost });
+  const scene = createScene(host, data, { L, hudHost: opts?.hudHost, trackPick: opts?.trackPick });
   let disposed = false;
   let rafId: number | undefined;
   const baseDispose = scene.dispose.bind(scene);

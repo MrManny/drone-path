@@ -19,6 +19,7 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
+import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
@@ -41,6 +42,7 @@ interface PlayerStageProps {
   zoomControls?: ZoomControls;
   railWidth?: number | null;
   onRailWidthChange?: (width: number | null) => void;
+  trackSeek?: TrackSeek;
 }
 
 export function PlayerStage({
@@ -61,6 +63,7 @@ export function PlayerStage({
   zoomControls,
   railWidth,
   onRailWidthChange,
+  trackSeek,
 }: PlayerStageProps) {
   const t = useTranslation();
   const [videoLoading, setVideoLoading] = useState(true);
@@ -202,6 +205,7 @@ export function PlayerStage({
         showTelemetry={showTelemetry}
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={zoomControls}
+        trackSeek={trackSeek}
       />
       {notice ? <div className="player-notices">{notice}</div> : null}
     </div>
