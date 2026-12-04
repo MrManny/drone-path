@@ -97,6 +97,15 @@ function toLeafletBounds(L: typeof Leaflet, bbox: Bbox): Leaflet.LatLngBounds {
   return L.latLngBounds([bbox.minLat, bbox.minLon], [bbox.maxLat, east]);
 }
 
+function sameClipGeometry(a: ArchiveMapClipItem, b: ArchiveMapClipItem): boolean {
+  return (
+    a.track === b.track &&
+    a.lat === b.lat &&
+    a.lon === b.lon &&
+    a.clip.availability === b.clip.availability
+  );
+}
+
 function pathStyleFor(
   item: ArchiveMapClipItem,
   selectedClipPath: string | null,
@@ -218,6 +227,7 @@ export function ArchiveMap({
   const clipLayersRef = useRef<Map<string, { item: ArchiveMapClipItem; layers: Leaflet.Path[] }>>(
     new Map(),
   );
+  const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
 
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
@@ -255,6 +265,16 @@ export function ArchiveMap({
 
   const spatialItems = useMemo(() => extractClipSpatialItems(flights), [flights]);
   const spatialBounds = useMemo(() => computeItemsBounds(spatialItems), [spatialItems]);
+  // Above the cluster threshold every zoom level yields the same flat item list.
+  const clusterZoom = zoom > ARCHIVE_CLUSTER_MAX_ZOOM ? 'flat' : zoom;
+  const clusterResult = useMemo(
+    () =>
+      clusterArchiveClips(
+        spatialItems,
+        clusterZoom === 'flat' ? ARCHIVE_CLUSTER_MAX_ZOOM + 1 : clusterZoom,
+      ),
+    [clusterZoom, spatialItems],
+  );
 
   useEffect(() => {
     if (libraryBounds !== undefined) {
@@ -427,6 +447,7 @@ export function ArchiveMap({
       queryMarkerRef.current?.remove();
       queryMarkerRef.current = null;
       clipLayers.clear();
+      clusterLayersRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
       leafletRef.current = null;
@@ -514,10 +535,10 @@ export function ArchiveMap({
     const colors = colorsRef.current;
     if (!mapReady || !L || !map || !renderer || !group || !colors) return;
 
-    group.clearLayers();
-    clipLayersRef.current.clear();
+    for (const marker of clusterLayersRef.current) group.removeLayer(marker);
+    clusterLayersRef.current = [];
 
-    const { clusters, items } = clusterArchiveClips(spatialItems, zoom);
+    const { clusters, items } = clusterResult;
 
     for (const cluster of clusters) {
       const radius = Math.min(24, 12 + Math.log2(cluster.count) * 4);
@@ -549,10 +570,23 @@ export function ArchiveMap({
         });
       });
       marker.addTo(group);
+      clusterLayersRef.current.push(marker);
     }
 
-    const activeLayers: Leaflet.Path[] = [];
+    const clipLayers = clipLayersRef.current;
+    const presentPaths = new Set<string>();
     for (const item of items) {
+      const clipPath = item.clip.path;
+      presentPaths.add(clipPath);
+      const existing = clipLayers.get(clipPath);
+      if (existing && sameClipGeometry(existing.item, item)) {
+        existing.item = item;
+        continue;
+      }
+      if (existing) {
+        for (const layer of existing.layers) group.removeLayer(layer);
+      }
+
       const styleOptions = pathStyleFor(item, selectedRef.current, hoveredRef.current, colors);
       const created: Leaflet.Path[] = [];
 
@@ -592,14 +626,14 @@ export function ArchiveMap({
       for (const layer of created) {
         layer.on('mouseover', () => {
           setHoveredCluster(null);
-          setHoveredClipPath(item.clip.path);
+          setHoveredClipPath(clipPath);
         });
         layer.on('mouseout', () => {
-          setHoveredClipPath((prev) => (prev === item.clip.path ? null : prev));
+          setHoveredClipPath((prev) => (prev === clipPath ? null : prev));
         });
         layer.on('click', (event) => {
           L.DomEvent?.stopPropagation?.(event);
-          onSelectClipRef.current(item.clip.path);
+          onSelectClipRef.current(clipPath);
           if (onPointQueryRef.current) {
             const latlng = event?.latlng;
             const point: LatLon = latlng
@@ -609,18 +643,25 @@ export function ArchiveMap({
           }
         });
         layer.addTo(group);
-        if (item.clip.path === selectedRef.current || item.clip.path === hoveredRef.current) {
-          activeLayers.push(layer);
-        }
       }
 
-      clipLayersRef.current.set(item.clip.path, { item, layers: created });
+      clipLayers.set(clipPath, { item, layers: created });
     }
 
-    for (const layer of activeLayers) {
-      layer.bringToFront?.();
+    for (const [clipPath, entry] of clipLayers) {
+      if (presentPaths.has(clipPath)) continue;
+      for (const layer of entry.layers) group.removeLayer(layer);
+      clipLayers.delete(clipPath);
     }
-  }, [mapReady, spatialItems, zoom]);
+
+    // Cluster markers sit beneath clip tracks, and the active clip above the rest.
+    // Reverse so each marker lands beneath the earlier ones, preserving their stacking order.
+    for (const marker of clusterLayersRef.current.toReversed()) marker.bringToBack?.();
+    for (const clipPath of [hoveredRef.current, selectedRef.current]) {
+      if (clipPath === null) continue;
+      for (const layer of clipLayers.get(clipPath)?.layers ?? []) layer.bringToFront?.();
+    }
+  }, [clusterResult, mapReady]);
 
   useEffect(() => {
     const colors = colorsRef.current;

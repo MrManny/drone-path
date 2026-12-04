@@ -102,6 +102,10 @@ const workspaceLeafletMock = vi.hoisted(() => {
           clearLayers: vi.fn(() => {
             polylines.length = 0;
           }),
+          removeLayer: vi.fn((layer: ReturnType<typeof makeLayer>) => {
+            const index = polylines.indexOf(layer);
+            if (index >= 0) polylines.splice(index, 1);
+          }),
         };
         return group;
       }),
@@ -1833,6 +1837,16 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(2));
+
+    // Panning without the map-view filter leaves the drawn tracks untouched.
+    const trackLayersBeforePan = [...workspaceLeafletMock.polylines];
+    const polylineCallsBeforePan = workspaceLeafletMock.L.polyline.mock.calls.length;
+    workspaceLeafletMock.setBounds({ lat: 47.1, lng: 11.3 }, { lat: 47.3, lng: 11.5 });
+    act(() => workspaceLeafletMock.triggerMap('moveend'));
+    expect(workspaceLeafletMock.L.polyline).toHaveBeenCalledTimes(polylineCallsBeforePan);
+    expect(workspaceLeafletMock.polylines).toEqual(trackLayersBeforePan);
+    workspaceLeafletMock.setBounds({ lat: 46.5, lng: 14.1 }, { lat: 46.7, lng: 14.3 });
+    act(() => workspaceLeafletMock.triggerMap('moveend'));
 
     // Inverted date range surfaces validation feedback.
     fireEvent.change(toInput, { target: { value: '2026-01-02' } });

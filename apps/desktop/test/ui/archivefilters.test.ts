@@ -127,7 +127,8 @@ describe('archivefilters', () => {
     };
     const other = makeFlight('other', 'E:\\Drone\\DJI_0003.MP4');
 
-    expect(filterFlightsBySearch([multi, other], '')).toHaveLength(2);
+    const all = [multi, other];
+    expect(filterFlightsBySearch(all, '  ')).toBe(all);
     const narrowed = filterFlightsBySearch([multi, other], '0002');
     expect(narrowed).toHaveLength(1);
     expect(narrowed[0].clips.map((c) => c.path)).toEqual(['E:\\Drone\\DJI_0002.MP4']);
