@@ -60,7 +60,6 @@ export type {
   UpdateState,
 };
 export type ExportAck = IpcAck;
-export type IpcResult = IpcAck;
 
 export type AppBridge = SharedAppBridge<Locale>;
 
