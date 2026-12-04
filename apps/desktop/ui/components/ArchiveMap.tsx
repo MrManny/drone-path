@@ -7,7 +7,6 @@ import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
-import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
 import { TILE_BASE } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
@@ -18,26 +17,14 @@ import {
   extractClipSpatialItems,
 } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
+import { readArchiveMapColors } from '../lib/archivemapcolors.js';
+import type { ArchiveMapColors } from '../lib/archivemapcolors.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ArchiveMapView } from '../hooks/useArchiveWorkspace.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
-
-const SELECTED_COLOR = TRAIL_COLOR;
-const HOVER_COLOR = '#f0a967';
-const CLUSTER_BORDER = '#232323';
-const FLIGHT_PALETTE = [
-  '#3b82f6',
-  '#14b8a6',
-  '#a855f7',
-  '#eab308',
-  '#ec4899',
-  '#22c55e',
-  '#06b6d4',
-  '#8b5cf6',
-] as const;
 
 const VIEWPORT_DEBOUNCE_MS = 180;
 const FLIGHT_HOVER_PANE = 'archive-flight-hover';
@@ -110,14 +97,11 @@ function toLeafletBounds(L: typeof Leaflet, bbox: Bbox): Leaflet.LatLngBounds {
   return L.latLngBounds([bbox.minLat, bbox.minLon], [bbox.maxLat, east]);
 }
 
-function flightColor(flightIndex: number): string {
-  return FLIGHT_PALETTE[flightIndex % FLIGHT_PALETTE.length];
-}
-
 function pathStyleFor(
   item: ArchiveMapClipItem,
   selectedClipPath: string | null,
   hoveredClipPath: string | null,
+  colors: ArchiveMapColors,
 ): Leaflet.PathOptions {
   const isSelected = item.clip.path === selectedClipPath;
   const isHovered = item.clip.path === hoveredClipPath;
@@ -125,7 +109,7 @@ function pathStyleFor(
 
   if (isSelected) {
     return {
-      color: SELECTED_COLOR,
+      color: colors.selected,
       weight: 4,
       opacity: offline ? 0.75 : 1,
       dashArray: offline ? '6 4' : undefined,
@@ -133,14 +117,14 @@ function pathStyleFor(
   }
   if (isHovered) {
     return {
-      color: HOVER_COLOR,
+      color: colors.hover,
       weight: 3.5,
       opacity: offline ? 0.75 : 0.95,
       dashArray: offline ? '6 4' : undefined,
     };
   }
   return {
-    color: flightColor(item.flightIndex),
+    color: offline ? colors.offlineTrack : colors.track,
     weight: 2.5,
     opacity: offline ? 0.5 : 0.88,
     dashArray: offline ? '6 4' : undefined,
@@ -153,6 +137,7 @@ function drawFlightHover(
   group: Leaflet.LayerGroup,
   renderer: Leaflet.Canvas,
   items: readonly ArchiveMapClipItem[],
+  colors: ArchiveMapColors,
 ) {
   group.clearLayers();
   const segments = items.flatMap(({ track }) => track)
@@ -184,15 +169,15 @@ function drawFlightHover(
   const options = { renderer, interactive: false };
   if (!distinguishable && firstVisibleFix) {
     L.circleMarker(firstVisibleFix, {
-      ...options, radius: 6, color: CLUSTER_BORDER, weight: 2,
-      fillColor: HOVER_COLOR, fillOpacity: 1,
+      ...options, radius: 6, color: colors.outline, weight: 2,
+      fillColor: colors.hover, fillOpacity: 1,
     }).addTo(group);
   } else if (visibleSegments.length > 0) {
     L.polyline(visibleSegments, {
-      ...options, color: CLUSTER_BORDER, weight: 7, smoothFactor: 0,
+      ...options, color: colors.outline, weight: 7, smoothFactor: 0,
     }).addTo(group);
     L.polyline(visibleSegments, {
-      ...options, color: HOVER_COLOR, weight: 4, smoothFactor: 0,
+      ...options, color: colors.hover, weight: 4, smoothFactor: 0,
     }).addTo(group);
   }
 }
@@ -225,6 +210,7 @@ export function ArchiveMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
+  const colorsRef = useRef<ArchiveMapColors | null>(null);
   const rendererRef = useRef<Leaflet.Canvas | null>(null);
   const tileLayerRef = useRef<Leaflet.TileLayer | null>(null);
   const vectorGroupRef = useRef<Leaflet.LayerGroup | null>(null);
@@ -366,6 +352,7 @@ export function ArchiveMap({
       if (cancelled || typeof L?.map !== 'function') return;
 
       leafletRef.current = L;
+      colorsRef.current = readArchiveMapColors(getComputedStyle(document.documentElement));
       const renderer = L.canvas({ padding: 0.5 });
       rendererRef.current = renderer;
 
@@ -452,7 +439,8 @@ export function ArchiveMap({
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    if (!mapReady || !L || !map || !hoveredFlightId) return;
+    const colors = colorsRef.current;
+    if (!mapReady || !L || !map || !colors || !hoveredFlightId) return;
     const items = spatialItems.filter(({ flightId }) => flightId === hoveredFlightId);
     if (items.length === 0) return;
 
@@ -465,7 +453,7 @@ export function ArchiveMap({
     }
     const renderer = L.canvas({ pane: FLIGHT_HOVER_PANE });
     const group = L.layerGroup().addTo(map);
-    const redraw = () => drawFlightHover(L, map, group, renderer, items);
+    const redraw = () => drawFlightHover(L, map, group, renderer, items, colors);
     redraw();
     map.on('moveend resize', redraw);
     return () => {
@@ -523,7 +511,8 @@ export function ArchiveMap({
     const map = mapRef.current;
     const renderer = rendererRef.current;
     const group = vectorGroupRef.current;
-    if (!mapReady || !L || !map || !renderer || !group) return;
+    const colors = colorsRef.current;
+    if (!mapReady || !L || !map || !renderer || !group || !colors) return;
 
     group.clearLayers();
     clipLayersRef.current.clear();
@@ -535,9 +524,9 @@ export function ArchiveMap({
       const marker = L.circleMarker([cluster.lat, cluster.lon], {
         renderer,
         radius,
-        color: CLUSTER_BORDER,
+        color: colors.outline,
         weight: 2,
-        fillColor: SELECTED_COLOR,
+        fillColor: colors.selected,
         fillOpacity: 0.92,
       });
       if (typeof marker.bindTooltip === 'function') {
@@ -564,7 +553,7 @@ export function ArchiveMap({
 
     const activeLayers: Leaflet.Path[] = [];
     for (const item of items) {
-      const styleOptions = pathStyleFor(item, selectedRef.current, hoveredRef.current);
+      const styleOptions = pathStyleFor(item, selectedRef.current, hoveredRef.current, colors);
       const created: Leaflet.Path[] = [];
 
       const segments = item.track.filter((seg) => seg.length > 0);
@@ -634,9 +623,11 @@ export function ArchiveMap({
   }, [mapReady, spatialItems, zoom]);
 
   useEffect(() => {
+    const colors = colorsRef.current;
+    if (!colors) return;
     const activeLayers: Leaflet.Path[] = [];
     for (const [clipPath, entry] of clipLayersRef.current.entries()) {
-      const nextStyle = pathStyleFor(entry.item, selectedClipPath, hoveredClipPath);
+      const nextStyle = pathStyleFor(entry.item, selectedClipPath, hoveredClipPath, colors);
       const isActive = clipPath === selectedClipPath || clipPath === hoveredClipPath;
       for (const layer of entry.layers) {
         layer.setStyle?.({
@@ -657,14 +648,15 @@ export function ArchiveMap({
     const map = mapRef.current;
     queryMarkerRef.current?.remove();
     queryMarkerRef.current = null;
-    if (!mapReady || !L || !map || !pointQueryCoord) return;
+    const colors = colorsRef.current;
+    if (!mapReady || !L || !map || !colors || !pointQueryCoord) return;
 
     const marker = L.circleMarker([pointQueryCoord.lat, pointQueryCoord.lon], {
       renderer: rendererRef.current ?? undefined,
       radius: 8,
-      color: '#e8e8e8',
+      color: colors.marker,
       weight: 2,
-      fillColor: SELECTED_COLOR,
+      fillColor: colors.selected,
       fillOpacity: 0.9,
       interactive: false,
     });
