@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { APP_ORIGIN } from '#shared/appurls.js';
+import { APP_ORIGIN, isAllowedAppUrl } from '#shared/appurls.js';
 
 export const X_CONTENT_TYPE_OPTIONS = 'nosniff';
 
@@ -56,28 +56,6 @@ export interface RendererCspOptions {
 const REPLAY_DEM_ORIGIN = 'https://tiles.mapterhorn.com';
 const REPLAY_IMAGERY_ORIGIN = 'https://tiles.maps.eox.at';
 
-const APP_URL = new URL(APP_ORIGIN);
-
-function isAppOrigin(parsed: URL): boolean {
-  // Custom schemes have an opaque "null" .origin in WHATWG URL, so match scheme + host directly.
-  return (
-    parsed.protocol === APP_URL.protocol &&
-    parsed.host === APP_URL.host &&
-    parsed.username === '' &&
-    parsed.password === ''
-  );
-}
-
-function originOf(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const origin = new URL(url).origin;
-    return origin === 'null' ? null : origin;
-  } catch {
-    return null;
-  }
-}
-
 /** Builds the renderer Content-Security-Policy header value for packaged or dev mode. */
 export function buildRendererCsp(options: RendererCspOptions = {}): string {
   const devUrl = options.devUrl ?? null;
@@ -120,15 +98,7 @@ export function buildRendererCsp(options: RendererCspOptions = {}): string {
 
 /** Returns true when a response URL belongs to the app bundle or active dev server origin. */
 export function shouldApplySecurityHeaders(url: string, devUrl: string | null = null): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (isAppOrigin(parsed)) return true;
-  const devOrigin = originOf(devUrl);
-  return devOrigin !== null && parsed.origin === devOrigin;
+  return isAllowedAppUrl(url, devUrl);
 }
 
 /** Sets Content-Security-Policy and X-Content-Type-Options on a webRequest responseHeaders map. */
