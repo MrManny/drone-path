@@ -298,6 +298,56 @@ describe('ArchiveStore.removeClipsUnder', () => {
   }
 });
 
+describe('ArchiveStore narrow lookups', () => {
+  function sampleClip(filePath: string, availability: 'online' | 'offline' = 'online', video = true) {
+    return {
+      key: filePath,
+      availability,
+      fingerprint: { size: 100, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+      record: {
+        path: filePath,
+        size: 100,
+        mtimeMs: 1000,
+        status: 'ok' as const,
+        video: video
+          ? { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 90, width: 1920, height: 1080, durationSec: 3 }
+          : null,
+        cameraCreationTime: null,
+        telemetry: null,
+        bbox: null,
+        track: [[{ lat: 46.6, lon: 14.2, tSec: 0 }]],
+        error: null,
+      },
+      overview: [],
+      samples: [],
+    };
+  }
+
+  it('matches the snapshot revision, availability, paths, and videos without decoding records', () => {
+    const base = tmpDir();
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      expect(store.currentRevision()).toBe(0);
+      expect(store.availabilityOf(path.join(base, 'a.mp4'))).toBeNull();
+      expect(store.indexedPaths()).toEqual([]);
+      expect(store.indexedVideos()).toEqual([]);
+
+      const online = sampleClip(path.join(base, 'b.mp4'));
+      const offline = sampleClip(path.join(base, 'a.mp4'), 'offline', false);
+      store.commit(0, [online, offline], [], [], []);
+
+      const snap = store.snapshot();
+      expect(store.currentRevision()).toBe(snap.revision);
+      for (const clip of snap.clips) expect(store.availabilityOf(clip.key)).toBe(clip.availability);
+      expect(store.availabilityOf(path.join(base, 'missing.mp4'))).toBeNull();
+      expect(store.indexedPaths()).toEqual(snap.clips.map((clip) => clip.record.path));
+      expect(store.indexedVideos()).toEqual(snap.clips.map(({ record }) => ({ path: record.path, video: record.video })));
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('ArchiveStore.listClipOverviews', () => {
   it('returns decimated overview tracks instead of full record.track and honors filters', () => {
     const base = tmpDir();

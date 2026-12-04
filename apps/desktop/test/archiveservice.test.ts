@@ -62,7 +62,10 @@ function makeHarness(overrides: {
   const progressEvents: ArchiveScanProgress[] = [];
   const removeClipsUnder = vi.fn(overrides.removeClipsUnder ?? (() => 0));
   const pruneOffline = vi.fn(overrides.pruneOffline ?? (() => 0));
-  const snapshot = vi.fn(() => ({ revision: 0, clips: overrides.snapshotClips ?? [] }));
+  const indexedPaths = vi.fn(() => (overrides.snapshotClips ?? []).map((clip) => clip.record.path));
+  const availabilityOf = vi.fn(
+    (key: string) => overrides.snapshotClips?.find((clip) => clip.key === key)?.availability ?? null,
+  );
   const scanArchive = vi.fn(
     overrides.scanArchive ??
       (async (_dirs: readonly string[], opts: IndexedScanOptions) => {
@@ -104,7 +107,7 @@ function makeHarness(overrides: {
       exportArchiveMap,
       ...(registerPoster ? { registerPoster } : {}),
       withArchiveStore: (_db, run) =>
-        run({ removeClipsUnder, pruneOffline, snapshot } as unknown as ArchiveStore),
+        run({ removeClipsUnder, pruneOffline, indexedPaths, availabilityOf } as unknown as ArchiveStore),
     },
   });
 

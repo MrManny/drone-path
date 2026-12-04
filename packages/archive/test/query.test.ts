@@ -9,6 +9,7 @@ import {
   listArchiveFlightOverviews,
   listArchiveFlights,
   listArchiveSegments,
+  listArchiveVideos,
   nearArchive,
   parseDateBound,
   pruneArchiveOffline,
@@ -353,4 +354,10 @@ it('reads video metadata only for the requested indexed clips, keyed by the requ
 
   expect([...videos]).toEqual([['/clips/a.mp4', video]]);
   expect(readArchiveVideos(db, [])).toEqual(new Map());
+});
+
+it('lists indexed clip paths with their video metadata', () => {
+  const points = [{ lat: 30, lon: 10, tSec: 1, segment: 0 }];
+  const db = index(clip('b', points), clip('a', [], 'offline'));
+  expect(listArchiveVideos(db)).toEqual(listArchive(db).map(({ path: clipPath, video }) => ({ path: clipPath, video })));
 });
