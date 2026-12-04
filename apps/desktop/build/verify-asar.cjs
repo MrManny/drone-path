@@ -2,9 +2,10 @@
 'use strict';
 
 const fs = require('node:fs');
-const { createRequire } = require('node:module');
+const { createRequire, registerHooks } = require('node:module');
 const path = require('node:path');
 const process = require('node:process');
+const { pathToFileURL } = require('node:url');
 
 const ffmpegDownloadPackage = 'ffmpeg-ffprobe-static';
 
@@ -151,16 +152,44 @@ function verifyPackageDependencies(appDirectory, archive) {
   return [...packed].sort();
 }
 
-if (require.main === module) {
+async function verifyBackendModules(archive) {
+  const archiveUrl = pathToFileURL(archive + path.sep).href;
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const resolved = nextResolve(specifier, context);
+      // A workspace dependency must not hide a missing module in an installed app.
+      if (context.parentURL?.startsWith(archiveUrl) && !resolved.url.startsWith('node:') &&
+        !resolved.url.startsWith(archiveUrl)) {
+        throw new Error(`the desktop ASAR resolves '${specifier}' outside the archive from ${context.parentURL}`);
+      }
+      return resolved;
+    },
+  });
   try {
-    const [archive] = process.argv.slice(2);
-    if (!archive) throw new Error('usage: electron build/verify-asar.cjs <path-to-app.asar>');
-    const verified = verifyPackageDependencies(path.join(__dirname, '..'), path.resolve(archive));
-    process.stdout.write(`verified desktop ASAR dependencies: ${verified.join(', ')}\n`);
-  } catch (error) {
-    process.stderr.write(`[drone-path] ERROR: ${error.message}\n`);
-    process.exitCode = 1;
+    const dist = path.join(archive, 'dist');
+    for (const entry of fs.readdirSync(dist, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.js')) {
+        await import(pathToFileURL(path.join(dist, entry.name)).href);
+      }
+    }
+  } finally {
+    hooks.deregister();
   }
 }
 
-module.exports = { ffmpegDownloadExclusions, verifyPackageDependencies };
+async function main(archiveArgument) {
+  if (!archiveArgument) throw new Error('usage: electron build/verify-asar.cjs <path-to-app.asar>');
+  const archive = path.resolve(archiveArgument);
+  const verified = verifyPackageDependencies(path.join(__dirname, '..'), archive);
+  await verifyBackendModules(archive);
+  process.stdout.write(`verified desktop ASAR backend modules and dependencies: ${verified.join(', ')}\n`);
+}
+
+if (require.main === module) {
+  main(process.argv[2]).catch((error) => {
+    process.stderr.write(`[drone-path] ERROR: ${error.message}\n`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { ffmpegDownloadExclusions, verifyBackendModules, verifyPackageDependencies };

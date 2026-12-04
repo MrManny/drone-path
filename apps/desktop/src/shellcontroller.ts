@@ -10,16 +10,16 @@ import type { ExportRequest, RenderConfig } from 'drone-path-engine/config';
 import { outputPathFor } from 'drone-path-engine/pipeline';
 import { isRecordingName, videoBaseName } from 'drone-path-engine/recordings';
 
-import { codedDesktopError } from 'drone-path-desktop/shared/errors';
-import type { StructuredError } from 'drone-path-desktop/shared/errors';
-import { ARCHIVE_EXPORT_FORMATS, IPC_EVENT_CHANNELS } from 'drone-path-desktop/shared/ipc';
+import { codedDesktopError } from '#shared/errors.js';
+import type { StructuredError } from '#shared/errors.js';
+import { ARCHIVE_EXPORT_FORMATS, IPC_EVENT_CHANNELS } from '#shared/ipc.js';
 import type {
   ArchiveExportFormat,
   ArchiveNearHit,
   ArchiveQueryFilters,
   ArchiveQueryResult,
   IpcAck,
-} from 'drone-path-desktop/shared/ipc';
+} from '#shared/ipc.js';
 import type { ArchivePosters } from './archiveposters.js';
 import { parseArchiveExportRequest } from './archiveservice.js';
 import type { ArchiveService } from './archiveservice.js';

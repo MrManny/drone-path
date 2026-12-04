@@ -6,7 +6,7 @@ import { errorMessage } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { pathKey } from 'drone-path-core/paths';
-import type { ArchiveAvailability } from 'drone-path-desktop/shared/ipc';
+import type { ArchiveAvailability } from '#shared/ipc.js';
 
 import { isRegularFile } from './file-status.js';
 

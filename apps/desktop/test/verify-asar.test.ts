@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
-const { ffmpegDownloadExclusions, verifyPackageDependencies } = createRequire(import.meta.url)('../build/verify-asar.cjs') as {
+const { ffmpegDownloadExclusions, verifyBackendModules, verifyPackageDependencies } = createRequire(import.meta.url)('../build/verify-asar.cjs') as {
   ffmpegDownloadExclusions: (appDirectory: string) => string[];
+  verifyBackendModules: (archive: string) => Promise<void>;
   verifyPackageDependencies: (appDirectory: string, archive: string) => string[];
 };
 
@@ -70,6 +71,35 @@ function fixture() {
 }
 
 afterEach(cleanupTmpDirs);
+
+describe('desktop ASAR backend module resolution', () => {
+  it.each([
+    ['#shared/errors.js', null],
+    ['drone-path-desktop/shared/errors', /resolves 'drone-path-desktop\/shared\/errors' outside the archive/],
+  ] as const)('checks %s with the installed app name', async (specifier, error) => {
+    const root = tmpDir();
+    const archive = path.join(root, 'app.asar');
+    const workspace = path.join(root, 'node_modules', 'drone-path-desktop');
+    writePackage(archive, { name: 'drone-path', type: 'module', imports: { '#shared/*': './dist/shared/*' } });
+    writePackage(workspace, {
+      name: 'drone-path-desktop',
+      type: 'module',
+      exports: { './shared/*': './dist/shared/*.js' },
+    });
+    for (const directory of [archive, workspace]) {
+      const shared = path.join(directory, 'dist', 'shared');
+      fs.mkdirSync(shared, { recursive: true });
+      fs.writeFileSync(path.join(shared, 'errors.js'), 'export const codedDesktopError = () => {};');
+    }
+    fs.writeFileSync(
+      path.join(archive, 'dist', 'archiveservice.js'),
+      `import { codedDesktopError } from '${specifier}'; export { codedDesktopError };`,
+    );
+    const verification = verifyBackendModules(archive);
+    if (error) await expect(verification).rejects.toThrow(error);
+    else await expect(verification).resolves.toBeUndefined();
+  });
+});
 
 describe('the desktop ASAR dependency inventory', () => {
   it('excludes FFmpeg download-only packages and preserves shared dependencies', () => {

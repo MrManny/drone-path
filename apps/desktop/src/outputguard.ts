@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { codedDesktopError } from 'drone-path-desktop/shared/errors';
+import { codedDesktopError } from '#shared/errors.js';
 
 import { isRecord } from 'drone-path-core/validation';
 

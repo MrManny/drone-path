@@ -2,8 +2,8 @@ import path from 'node:path';
 
 import type { ExportRequest } from 'drone-path-engine/config';
 import { errorMessage } from 'drone-path-core/errors';
-import { classifyError, codedDesktopError } from 'drone-path-desktop/shared/errors';
-import type { ExportOutcome } from 'drone-path-desktop/shared/ipc';
+import { classifyError, codedDesktopError } from '#shared/errors.js';
+import type { ExportOutcome } from '#shared/ipc.js';
 import { samePath, uniquePath } from 'drone-path-engine/paths';
 import type { CaptureProgress } from 'drone-path-engine/render';
 import { processRecording } from 'drone-path-engine/pipeline';

@@ -6,7 +6,7 @@ import { TILE_BASE, mediaUrlFor } from '#shared/appurls.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
-import { classifyError, codedDesktopError } from 'drone-path-desktop/shared/errors';
+import { classifyError, codedDesktopError } from '#shared/errors.js';
 import type {
   OpenArchiveClipRequest,
   PageVideo,
@@ -14,7 +14,7 @@ import type {
   PickResult,
   TrackSaveRequest,
   UiSession,
-} from 'drone-path-desktop/shared/ipc';
+} from '#shared/ipc.js';
 
 export type { OpenArchiveClipRequest, PageVideo, PickRequest, PickResult, TrackSaveRequest, UiSession };
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
