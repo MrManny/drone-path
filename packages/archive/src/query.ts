@@ -110,6 +110,10 @@ export function listArchive(db: string, filters: ListFilters = {}): ArchiveClip[
   return withArchiveStore(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
 }
 
+export function listArchiveVideos(db: string): { path: string; video: ScanRecord['video'] }[] {
+  return withArchiveStore(db, (store) => store.indexedVideos());
+}
+
 export function listArchiveFlights(
   db: string,
   filters: ListFilters = {},

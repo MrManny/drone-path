@@ -387,6 +387,34 @@ export class ArchiveStore {
     }));
   }
 
+  currentRevision(): number {
+    return this.revision();
+  }
+
+  availabilityOf(key: string): IndexedClip['availability'] | null {
+    const row = this.db.prepare('SELECT availability FROM clips WHERE clip_key = ?').get(key) as
+      { availability: IndexedClip['availability'] } | undefined;
+    return row?.availability ?? null;
+  }
+
+  indexedPaths(): string[] {
+    const rows = this.db.prepare(`
+      SELECT json_extract(record_json, '$.path') AS clip_path FROM clips ORDER BY clip_key
+    `).all() as { clip_path: string | null }[];
+    return rows.flatMap(({ clip_path }) => (typeof clip_path === 'string' ? [clip_path] : []));
+  }
+
+  indexedVideos(): { path: string; video: ScanRecord['video'] }[] {
+    const rows = this.db.prepare(`
+      SELECT json_extract(record_json, '$.path') AS clip_path,
+        json_extract(record_json, '$.video') AS video_json
+      FROM clips ORDER BY clip_key
+    `).all() as { clip_path: string | null; video_json: string | null }[];
+    return rows.flatMap(({ clip_path, video_json }) => (typeof clip_path === 'string'
+      ? [{ path: clip_path, video: video_json === null ? null : JSON.parse(video_json) as ScanRecord['video'] }]
+      : []));
+  }
+
   listClips(
     bbox?: Bbox,
     availability?: IndexedClip['availability'],
