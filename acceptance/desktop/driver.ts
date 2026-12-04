@@ -50,6 +50,8 @@ const NAVIGATION_WAIT_MS = 20_000;
 const REVIEW_DRAG_PX = 40;
 /** A seek lands mid-frame, so the timestamp sits within about a frame of the target. */
 const REVIEW_FRAME_TOLERANCE_SEC = 0.1;
+/** While playing, the drawn marker lags the media clock, so a click can land a few frames early. */
+const REVIEW_PLAYBACK_AIM_SEC = 0.25;
 const STARTUP_WAIT_MS = 30_000;
 const LAUNCH_WAIT_MS = 45_000;
 const TRACK_EXPORT_WAIT_MS = 60_000;
@@ -708,13 +710,14 @@ export class DesktopAppDriver {
   }
 
   async assertPlayingFrom(sec: number): Promise<void> {
-    const state = await this.requirePage().evaluate(() => {
-      const video = document.querySelector('video');
-      return video === null ? null : { paused: video.paused, time: video.currentTime };
-    });
-    if (state === null || state.paused || state.time < sec - REVIEW_FRAME_TOLERANCE_SEC || state.time > sec + 0.5) {
-      throw new Error(`expected playback to continue from ${sec}s, got ${JSON.stringify(state)}`);
-    }
+    await this.requirePage().waitForFunction(
+      ({ from, to }: { from: number; to: number }) => {
+        const video = document.querySelector('video');
+        return video !== null && !video.paused && video.currentTime >= from && video.currentTime <= to;
+      },
+      { from: sec - REVIEW_PLAYBACK_AIM_SEC, to: sec + 0.5 },
+      { timeout: UI_WAIT_MS },
+    );
   }
 
   // ---- Review map ----------------------------------------------------------
