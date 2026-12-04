@@ -120,10 +120,6 @@ export function readArchiveVideos(db: string, paths: readonly string[]): Map<str
   }));
 }
 
-export function listArchiveVideos(db: string): { path: string; video: ScanRecord['video'] }[] {
-  return withArchiveStore(db, (store) => store.indexedVideos());
-}
-
 export function listArchiveFlights(
   db: string,
   filters: ListFilters = {},

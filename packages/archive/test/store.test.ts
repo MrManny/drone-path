@@ -380,14 +380,13 @@ describe('ArchiveStore narrow lookups', () => {
     };
   }
 
-  it('matches the snapshot revision, availability, paths, and videos without decoding records', () => {
+  it('matches the snapshot revision, availability, and paths without decoding records', () => {
     const base = tmpDir();
     const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
     try {
       expect(store.currentRevision()).toBe(0);
       expect(store.availabilityOf(path.join(base, 'a.mp4'))).toBeNull();
       expect(store.indexedPaths()).toEqual([]);
-      expect(store.indexedVideos()).toEqual([]);
 
       const online = sampleClip(path.join(base, 'b.mp4'));
       const offline = sampleClip(path.join(base, 'a.mp4'), 'offline', false);
@@ -398,7 +397,6 @@ describe('ArchiveStore narrow lookups', () => {
       for (const clip of snap.clips) expect(store.availabilityOf(clip.key)).toBe(clip.availability);
       expect(store.availabilityOf(path.join(base, 'missing.mp4'))).toBeNull();
       expect(store.indexedPaths()).toEqual(snap.clips.map((clip) => clip.record.path));
-      expect(store.indexedVideos()).toEqual(snap.clips.map(({ record }) => ({ path: record.path, video: record.video })));
     } finally {
       store.close();
     }

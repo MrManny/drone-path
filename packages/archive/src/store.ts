@@ -437,17 +437,6 @@ export class ArchiveStore {
     return rows.flatMap(({ clip_path }) => (typeof clip_path === 'string' ? [clip_path] : []));
   }
 
-  indexedVideos(): { path: string; video: ScanRecord['video'] }[] {
-    const rows = this.db.prepare(`
-      SELECT json_extract(record_json, '$.path') AS clip_path,
-        json_extract(record_json, '$.video') AS video_json
-      FROM clips ORDER BY clip_key
-    `).all() as { clip_path: string | null; video_json: string | null }[];
-    return rows.flatMap(({ clip_path, video_json }) => (typeof clip_path === 'string'
-      ? [{ path: clip_path, video: video_json === null ? null : JSON.parse(video_json) as ScanRecord['video'] }]
-      : []));
-  }
-
   listClips(
     bbox?: Bbox,
     availability?: IndexedClip['availability'],
