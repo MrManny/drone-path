@@ -2,6 +2,7 @@ import { bearingDeg, circularMeanDeg, haversineM, wrapLongitude } from './geo.js
 import type { Bbox, LatLon } from './geo.js';
 import type { CamMetaMethod } from './cammeta-decode.js';
 import { timeAt } from './frametime.js';
+import type { TelemetryFrameInput } from './telemetry-json.js';
 
 export type TelemetrySource = 'srt' | 'cammeta';
 type TelemetryMethod = 'srt-cues' | CamMetaMethod;
@@ -53,6 +54,8 @@ export interface TelemetrySamples {
 type FramePosition = Pick<FrameData, 'fix' | 'alt'>;
 
 type FixSample = TelemetrySample & { fix: LatLon };
+
+export const MIN_TELEMETRY_FIXES = 2;
 
 const MAX_INTERPOLATION_GAP_S = 3;
 const SPEED_SMOOTHING_SPAN = 5;
@@ -346,7 +349,9 @@ export function computeTelemetry(
 ): Telemetry {
   const { samples, source, method, noLock } = loaded;
   const fixes = samples.filter(isFixSample);
-  if (fixes.length < 2) throw new Error('telemetry has fewer than 2 GPS fixes');
+  if (fixes.length < MIN_TELEMETRY_FIXES) {
+    throw new Error(`telemetry has fewer than ${MIN_TELEMETRY_FIXES} GPS fixes`);
+  }
 
   const { bbox, trackDistanceM } = computeTrackStats(fixes);
   const speedByFix = computeSpeedByFix(fixes);
@@ -373,4 +378,27 @@ export function computeTelemetry(
     bbox,
     trackDistanceM,
   };
+}
+
+export function countTelemetryFixes(samples: readonly TelemetrySample[]): number {
+  return samples.filter(isFixSample).length;
+}
+
+// Null when the samples carry too few GPS fixes to derive a track.
+export function computeTelemetryIfFixed(
+  loaded: TelemetrySamples,
+  timing: { frames: number; fpsValue: number },
+): Telemetry | null {
+  return countTelemetryFixes(loaded.samples) >= MIN_TELEMETRY_FIXES
+    ? computeTelemetry(loaded, timing)
+    : null;
+}
+
+// Prefers the recorded absolute altitude, falling back to the GPS altitude.
+export function absoluteAltitudeM(
+  record: Pick<TelemetryFrameInput, 'altAbs' | 'gpsAltMm'>,
+): number | null {
+  if (record.altAbs !== null && record.altAbs !== undefined) return record.altAbs;
+  if (record.gpsAltMm !== null && record.gpsAltMm !== undefined) return record.gpsAltMm / 1000;
+  return null;
 }

@@ -5,6 +5,7 @@
 // desktop app export byte-identical tracks for the same records.
 
 import type { TelemetryFrameInput } from './telemetry-json.js';
+import { absoluteAltitudeM } from './telemetry-math.js';
 
 export interface TrackVertex {
   lat: number;
@@ -35,17 +36,11 @@ function timeOf(row: TelemetryFrameInput): number | null {
   return null;
 }
 
-function altitudeOf(row: TelemetryFrameInput): number | null {
-  if (row.altAbs !== null && row.altAbs !== undefined) return row.altAbs;
-  if (row.gpsAltMm !== null && row.gpsAltMm !== undefined) return row.gpsAltMm / 1000;
-  return null;
-}
-
 function vertexOf(row: TelemetryFrameInput): TrackVertex {
   return {
     lat: row.lat as number,
     lon: row.lng as number,
-    altM: altitudeOf(row),
+    altM: absoluteAltitudeM(row),
     timeMs: timeOf(row),
   };
 }
