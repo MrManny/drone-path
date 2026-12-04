@@ -1,1 +1,10 @@
 * @MrManny
+
+# CI gates and human-owned specifications; effective once branch protection
+# requires code owner review.
+/.github/workflows/ @MrManny
+/.github/CODEOWNERS @MrManny
+/scripts/check-spec-ownership.mjs @MrManny
+/packages/tooling/src/spec-ownership-gate.ts @MrManny
+/specs/ @MrManny
+*.feature @MrManny
