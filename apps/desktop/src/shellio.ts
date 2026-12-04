@@ -15,16 +15,25 @@ import type { AppState } from './appstate.js';
 import type { ExportIo } from './exportjob.js';
 import type { AppStateStore } from './shellcontroller.js';
 
-export function readAppState(file: string): AppState {
+// A missing file is a fresh install; anything else means saved state is about
+// to be replaced by the empty fallback, so the reason is logged first.
+export function readAppState(
+  file: string,
+  log: (msg: string) => void = () => {},
+): AppState {
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      log(`app state unreadable: ${errorMessage(e)}`);
+    }
     return emptyAppState();
   }
   try {
     return parseAppState(JSON.parse(text));
-  } catch {
+  } catch (e) {
+    log(`app state reset: ${errorMessage(e)}`);
     return emptyAppState();
   }
 }
@@ -58,7 +67,7 @@ export function createAppStateStore(
 ): AppStateStore {
   const pathOf = typeof file === 'function' ? file : () => file;
   return {
-    read: () => readAppState(pathOf()),
+    read: () => readAppState(pathOf(), log),
     write: (state) => writeAppState(pathOf(), state),
     saveSafely: (state) => saveAppStateSafely(pathOf(), state, log),
   };
