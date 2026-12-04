@@ -26,7 +26,7 @@ const leafletMock = vi.hoisted(() => {
     bindTooltip: (text: string, opts?: unknown) => FakeLayer;
   }
 
-  function makeLayer(kind: 'polyline' | 'circleMarker', options: Record<string, unknown>): FakeLayer {
+  function makeLayer(kind: 'polyline' | 'circleMarker' | 'marker', options: Record<string, unknown>): FakeLayer {
     const handlers = new Map<string, Handler[]>();
     const layer: FakeLayer = {
       options,
@@ -58,7 +58,7 @@ const leafletMock = vi.hoisted(() => {
       },
     };
     if (kind === 'polyline') polylines.push(layer);
-    else circleMarkers.push(layer);
+    else if (kind === 'circleMarker') circleMarkers.push(layer);
     return layer;
   }
 
@@ -82,6 +82,7 @@ const leafletMock = vi.hoisted(() => {
   const tileLayers: FakeTileLayer[] = [];
   const polylines: FakeLayer[] = [];
   const circleMarkers: FakeLayer[] = [];
+  const startMarkers: { point: [number, number]; options: Record<string, unknown> }[] = [];
   const canvasInstances: Record<string, unknown>[] = [];
   const mapCalls: Record<string, unknown>[] = [];
   const panes = new Map<string, HTMLElement>();
@@ -230,6 +231,11 @@ const leafletMock = vi.hoisted(() => {
     DomEvent: {
       stopPropagation: vi.fn(),
     },
+    divIcon: vi.fn((options: Record<string, unknown>) => options),
+    marker: vi.fn((point: [number, number], options: Record<string, unknown>) => {
+      startMarkers.push({ point, options });
+      return makeLayer('marker', options);
+    }),
   };
 
   return {
@@ -238,6 +244,7 @@ const leafletMock = vi.hoisted(() => {
     tileLayers,
     polylines,
     circleMarkers,
+    startMarkers,
     canvasInstances,
     mapCalls,
     mapHandlers,
@@ -255,6 +262,7 @@ const leafletMock = vi.hoisted(() => {
       tileLayers.length = 0;
       polylines.length = 0;
       circleMarkers.length = 0;
+      startMarkers.length = 0;
       canvasInstances.length = 0;
       mapCalls.length = 0;
       panes.clear();
@@ -474,6 +482,72 @@ describe('ArchiveMap', () => {
       />,
     );
     expect(leafletMock.tileLayers.at(-1)?.url).toBe('app://bundle/tiles/topo/{z}/{x}/{y}.png');
+  });
+
+  it('keeps accessible halo bubbles at recorded starts after clusters expand', async () => {
+    const onSelectClip = vi.fn();
+    const onPointQuery = vi.fn();
+    const { rerender } = render(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+        onSelectClip={onSelectClip} onPointQuery={onPointQuery}
+        initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 11 }} />,
+    );
+    await waitFor(() => expect(leafletMock.circleMarkers[0]?.tooltip).toBe('2'));
+    expect(leafletMock.startMarkers).toHaveLength(0);
+    act(() => {
+      leafletMock.setZoom(15);
+      leafletMock.triggerMap('zoomend');
+    });
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    expect(leafletMock.startMarkers.map(({ point }) => point)).toEqual([[46.6, 14.2], [46.606, 14.206]]);
+    const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
+    expect(button.getAttribute('aria-label')).toBe('Recording start: DJI_0001.MP4');
+    fireEvent.focus(button);
+    expect(screen.getByRole('status').textContent).toContain('DJI_0001.MP4');
+    fireEvent.mouseDown(button);
+    act(() => leafletMock.triggerMap('dragstart'));
+    fireEvent.click(button, { detail: 1 });
+    expect(onSelectClip).not.toHaveBeenCalled();
+    expect(onPointQuery).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
+    expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6, lon: 14.2 }, 50);
+    rerender(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={FLIGHTS[0].clips[0].path}
+        onSelectClip={onSelectClip} onPointQuery={onPointQuery} />,
+    );
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.dataset.selected).toBe('true');
+    const offlineButton = (leafletMock.startMarkers[1].options.icon as { html: HTMLButtonElement }).html;
+    expect(offlineButton.dataset.offline).toBe('true');
+  });
+
+  it('uses the first valid recorded fix and never invents a start from a bounding box', async () => {
+    const clip = FLIGHTS[0].clips[0];
+    render(<ArchiveMap flights={[{ flightId: 'sparse', clips: [
+      { ...clip, track: [[], [{ lat: NaN, lon: 14, tSec: 0 }, { lat: 46.6, lon: 14.2, tSec: 1 }]] },
+      { ...clip, path: 'bbox-only.mp4', track: [] },
+      { ...clip, path: 'no-gps.mp4', track: [], bbox: null },
+    ] }]} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
+    expect(leafletMock.startMarkers[0].point).toEqual([46.6, 14.2]);
+  });
+
+  it('keeps coincident starts reachable through a count bubble and recording chooser', async () => {
+    const clip = FLIGHTS[0].clips[0];
+    const onSelectClip = vi.fn();
+    render(<ArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
+      style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
+    const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
+    expect(button.textContent).toBe('2');
+    fireEvent.click(button);
+    expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'second.mp4' }));
+    expect(onSelectClip).toHaveBeenCalledWith('second.mp4');
+    expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
   });
 
   it('highlights hovered and selected tracks with readout and emits selection', async () => {

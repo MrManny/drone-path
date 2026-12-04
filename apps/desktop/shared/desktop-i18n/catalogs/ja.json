@@ -64,6 +64,8 @@
   "archiveMap.noGpsInView": "現在の表示範囲に GPS 軌跡がありません。",
   "archiveMap.openSelected": "レビューで開く",
   "archiveMap.regionLabel": "アーカイブのフライト地図",
+  "archiveMap.recordingStart": "録画開始位置: {name}",
+  "archiveMap.sharedStart": "この開始位置の録画",
   "archiveMap.selectPoint": "地図上の地点を選択",
   "archiveMap.whatFilmedHere": "この場所を写した撮影動画",
   "archiveMap.whatFilmedHereHint": "地図上の任意の場所をクリックして、近くを飛行した、またはその場所を写した撮影動画を検索します",

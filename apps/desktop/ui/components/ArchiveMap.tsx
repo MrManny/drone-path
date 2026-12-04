@@ -35,6 +35,15 @@ const DEFAULT_CENTER: [number, number] = [20, 0];
 const DEFAULT_ZOOM = 2;
 const FIT_OPTIONS: Leaflet.FitBoundsOptions = { padding: [32, 32], maxZoom: 16 };
 
+function recordedStart(item: ArchiveMapClipItem) {
+  for (const segment of item.track) {
+    const point = segment.find(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon)
+      && Math.abs(lat) <= 90 && Math.abs(lon) <= 180);
+    if (point) return point;
+  }
+  return null;
+}
+
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
   libraryBounds?: Bbox | null;
@@ -230,6 +239,8 @@ export function ArchiveMap({
     new Map(),
   );
   const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
+  const startButtonsRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] }[]>([]);
+  const startDragRef = useRef(false);
 
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
@@ -254,6 +265,7 @@ export function ArchiveMap({
   const [fullBounds, setFullBounds] = useState<Bbox | null>(null);
   const [hoveredClipPath, setHoveredClipPath] = useState<string | null>(null);
   const [hoveredCluster, setHoveredCluster] = useState<ArchiveMapCluster | null>(null);
+  const [sharedStartId, setSharedStartId] = useState<string | null>(null);
 
   const spatialItems = useMemo(() => extractClipSpatialItems(flights), [flights]);
   const spatialBounds = useMemo(() => computeItemsBounds(spatialItems), [spatialItems]);
@@ -267,6 +279,15 @@ export function ArchiveMap({
       ),
     [clusterZoom, spatialItems],
   );
+  const startItems = useMemo(() => clusterResult.items.flatMap((item) => {
+    const first = recordedStart(item);
+    return first ? [{ ...item, lat: first.lat, lon: first.lon, bounds: {
+      minLat: first.lat, maxLat: first.lat, minLon: first.lon, maxLon: first.lon,
+    } }] : [];
+  }), [clusterResult]);
+  const startResult = useMemo(() => clusterArchiveClips(startItems, zoom, {
+    maxZoom: 19, radiusPx: 28,
+  }), [startItems, zoom]);
 
   useEffect(() => {
     if (libraryBounds !== undefined) {
@@ -287,6 +308,93 @@ export function ArchiveMap({
     for (const item of spatialItems) byPath.set(item.clip.path, item);
     return byPath;
   }, [spatialItems]);
+
+  const selectStart = useCallback((item: ArchiveMapClipItem) => {
+    const first = recordedStart(item);
+    if (!first) return;
+    setSharedStartId(null);
+    onSelectClipRef.current(item.clip.path);
+    onPointQueryRef.current?.({ lat: first.lat, lon: first.lon }, queryRadiusForZoom(mapRef.current?.getZoom() ?? 14));
+  }, [onSelectClipRef, onPointQueryRef]);
+
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!mapReady || !L || !map) return;
+    const pane = map.getPane('archive-start-markers') ?? map.createPane('archive-start-markers');
+    pane.style.zIndex = '665';
+    pane.style.pointerEvents = 'none';
+    const group = L.layerGroup().addTo(map);
+    const markDrag = () => { startDragRef.current = true; };
+    map.on('dragstart', markDrag);
+    const buttons: typeof startButtonsRef.current = [];
+    const add = (lat: number, lon: number, clipPaths: string[], cluster?: ArchiveMapCluster) => {
+      const item = itemByPath.get(clipPaths[0]);
+      if (!item) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `archive-start-button${cluster ? ' is-cluster' : ''}`;
+      button.title = cluster ? t('archiveWorkspace.recordingCount', { count: clipPaths.length })
+        : t('archiveMap.recordingStart', { name: leafName(item.clip.path) });
+      button.setAttribute('aria-label', button.title);
+      if (cluster) button.textContent = String(clipPaths.length);
+      button.dataset.offline = String(clipPaths.every((path) => itemByPath.get(path)?.clip.availability === 'offline'));
+      const highlight = () => {
+        setHoveredCluster(cluster ?? null);
+        setHoveredClipPath(cluster ? null : item.clip.path);
+      };
+      const clearHighlight = () => {
+        if (button.matches(':hover, :focus')) return;
+        setHoveredCluster(null);
+        setHoveredClipPath((previous) => previous === item.clip.path ? null : previous);
+      };
+      button.onmouseenter = highlight;
+      button.onfocus = highlight;
+      button.onmouseleave = clearHighlight;
+      button.onblur = clearHighlight;
+      button.onmousedown = () => { startDragRef.current = false; };
+      button.ondblclick = (event) => event.stopPropagation();
+      button.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+      };
+      button.onclick = (event) => {
+        event.stopPropagation();
+        // Native button clicks precede Leaflet's usual post-drag click suppression.
+        // Keyboard-generated clicks have detail 0 and must remain available after panning.
+        if (event.detail !== 0 && startDragRef.current) return;
+        if (!cluster) {
+          selectStart(item);
+        } else if (map.getZoom() < 19 && (cluster.bounds.minLat !== cluster.bounds.maxLat
+          || cluster.bounds.minLon !== cluster.bounds.maxLon)) {
+          map.fitBounds(toLeafletBounds(L, cluster.bounds), { padding: [48, 48], maxZoom: 19 });
+        } else {
+          setSharedStartId(cluster.id);
+        }
+      };
+      L.marker([lat, lon], {
+        pane: 'archive-start-markers', keyboard: false, bubblingMouseEvents: true,
+        icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: [28, 28], iconAnchor: [14, 14] }),
+      }).addTo(group);
+      buttons.push({ button, clipPaths });
+    };
+    for (const item of startResult.items) add(item.lat, item.lon, [item.clip.path]);
+    for (const cluster of startResult.clusters) add(cluster.lat, cluster.lon, cluster.clipPaths, cluster);
+    startButtonsRef.current = buttons;
+    return () => {
+      startButtonsRef.current = [];
+      map.off('dragstart', markDrag);
+      group.remove();
+    };
+  }, [mapReady, startResult, itemByPath, selectStart, t]);
+
+  useEffect(() => {
+    for (const { button, clipPaths } of startButtonsRef.current) {
+      const selected = selectedClipPath !== null && clipPaths.includes(selectedClipPath);
+      button.setAttribute('data-selected', String(selected));
+      button.setAttribute('data-hovered', String(hoveredClipPath !== null && clipPaths.includes(hoveredClipPath)));
+      button.setAttribute('aria-pressed', String(selected));
+    }
+  }, [selectedClipPath, hoveredClipPath, startResult, itemByPath, mapReady, t]);
 
   const spatialItemsRef = useRef(spatialItems);
   useEffect(() => {
@@ -760,6 +868,7 @@ export function ArchiveMap({
     null;
 
   const canFitAll = libraryBounds !== undefined ? Boolean(libraryBounds) : Boolean(fullBounds ?? spatialBounds);
+  const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
 
   return (
     <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region" aria-label={t('archiveMap.regionLabel')}>
@@ -768,6 +877,21 @@ export function ArchiveMap({
         className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
         data-testid="archive-map-canvas"
       />
+
+      {sharedStart ? (
+        <section className="archive-point-popover archive-start-chooser" aria-label={t('archiveMap.sharedStart')}
+          onKeyDown={(event) => { if (event.key === 'Escape') setSharedStartId(null); }}>
+          <header>
+            <strong>{t('archiveMap.sharedStart')}</strong>
+            <button type="button" onClick={() => setSharedStartId(null)}>{t('archivePointPopover.close')}</button>
+          </header>
+          {sharedStart.clipPaths.map((path) => {
+            const item = itemByPath.get(path);
+            return item ? <button key={path} type="button" aria-pressed={selectedClipPath === path}
+              onClick={() => selectStart(item)}>{leafName(path)}</button> : null;
+          })}
+        </section>
+      ) : null}
 
       <div className="archive-map-toolbar">
         {onStyleChange ? (

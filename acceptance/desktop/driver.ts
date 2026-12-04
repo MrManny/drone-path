@@ -504,6 +504,28 @@ export class DesktopAppDriver {
     this.selectedRecording = recordingName;
   }
 
+  async assertRecordingStart(recordingName: string): Promise<void> {
+    const clip = this.findClip(recordingName);
+    const marker = this.requirePage().getByRole('button', { name: `Recording start: ${recordingName}`, exact: true });
+    await marker.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const { page: expected } = await this.pageXY(clip.waypoints[0]);
+    const box = await marker.boundingBox();
+    // Tile-derived viewport and Leaflet marker positions each round to CSS pixels.
+    if (!box || Math.hypot(box.x + box.width / 2 - expected.x, box.y + box.height / 2 - expected.y) > 3) {
+      throw new Error(`start bubble for ${recordingName} is not at its first GPS position: expected ${JSON.stringify(expected)}, found ${JSON.stringify(box)}`);
+    }
+    const visibleDiameter = await marker.evaluate((button) => Number.parseFloat(getComputedStyle(button, '::before').width));
+    if (visibleDiameter < 12) throw new Error(`start bubble for ${recordingName} is too small to see`);
+  }
+
+  async selectRecordingStart(recordingName: string): Promise<void> {
+    const marker = this.requirePage().getByRole('button', { name: `Recording start: ${recordingName}`, exact: true });
+    await marker.focus();
+    await marker.press('Enter');
+    await poll('the start bubble to be selected', async () => (await marker.getAttribute('aria-pressed')) === 'true');
+    this.selectedRecording = recordingName;
+  }
+
   async assertRecordingSelected(recordingName: string): Promise<void> {
     const page = this.requirePage();
     const clip = this.findClip(recordingName);

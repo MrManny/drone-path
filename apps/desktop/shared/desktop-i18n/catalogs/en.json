@@ -64,6 +64,8 @@
   "archiveMap.noGpsInView": "No GPS tracks in the current view.",
   "archiveMap.openSelected": "Open in Review",
   "archiveMap.regionLabel": "Archive flight map",
+  "archiveMap.recordingStart": "Recording start: {name}",
+  "archiveMap.sharedStart": "Recordings at this start",
   "archiveMap.selectPoint": "Select a point on the map",
   "archiveMap.whatFilmedHere": "What filmed here?",
   "archiveMap.whatFilmedHereHint": "Click any spot on the map to find recordings that flew near or filmed it",

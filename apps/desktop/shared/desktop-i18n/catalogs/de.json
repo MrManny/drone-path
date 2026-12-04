@@ -64,6 +64,8 @@
   "archiveMap.noGpsInView": "Keine GPS-Spuren im aktuellen Ausschnitt.",
   "archiveMap.openSelected": "In Prüfung öffnen",
   "archiveMap.regionLabel": "Archiv-Flugkarte",
+  "archiveMap.recordingStart": "Aufzeichnungsstart: {name}",
+  "archiveMap.sharedStart": "Aufnahmen an diesem Startpunkt",
   "archiveMap.selectPoint": "Punkt auf der Karte auswählen",
   "archiveMap.whatFilmedHere": "Was wurde hier gefilmt?",
   "archiveMap.whatFilmedHereHint": "Klicke auf einen Punkt auf der Karte, um Aufnahmen zu finden, die dort vorbeiflogen oder filmten",

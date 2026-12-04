@@ -47,6 +47,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
     ne: { lat: 46.7, lng: 14.3 },
   };
   const mapHandlers = new Map<string, Handler[]>();
+  const panes = new Map<string, HTMLElement>();
   // Like Leaflet, every view change ends with a moveend.
   function fireMap(ev: string, evData?: unknown) {
     for (const fn of [...(mapHandlers.get(ev) ?? [])]) fn(evData);
@@ -60,6 +61,12 @@ const workspaceLeafletMock = vi.hoisted(() => {
     }),
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
+    getPane: vi.fn((name: string) => panes.get(name)),
+    createPane: vi.fn((name: string) => {
+      const pane = document.createElement('div');
+      panes.set(name, pane);
+      return pane;
+    }),
     getBounds: vi.fn(() => ({
       getSouthWest: () => currentBounds.sw,
       getNorthEast: () => currentBounds.ne,
@@ -114,6 +121,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
       layerGroup: vi.fn(() => {
         const group = {
           addTo: vi.fn(() => group),
+          remove: vi.fn(),
           clearLayers: vi.fn(() => {
             polylines.length = 0;
           }),
@@ -134,6 +142,8 @@ const workspaceLeafletMock = vi.hoisted(() => {
         return layer;
       }),
       circleMarker: vi.fn(() => makeLayer()),
+      marker: vi.fn(() => makeLayer()),
+      divIcon: vi.fn((options: unknown) => options),
       DomEvent: { stopPropagation: vi.fn() },
     },
     fakeMap,
@@ -154,6 +164,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
         ne: { lat: 46.7, lng: 14.3 },
       };
       mapHandlers.clear();
+      panes.clear();
       polylines.length = 0;
       mapFn.mockClear();
       fakeMap.fitBounds.mockClear();
