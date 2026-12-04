@@ -5,6 +5,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PageVideo } from '../../shared/ipc.js';
+import { MapStrip } from '../../ui/components/MapStrip.js';
 import type { Playback } from '../../ui/hooks/usePlayback.js';
 import { usePlayback } from '../../ui/hooks/usePlayback.js';
 import type { TelemetrySource } from '../../ui/lib/stripreadout.js';
@@ -21,12 +22,15 @@ function Harness({
   onRender,
 }: { telemetry?: TelemetrySource; onRender?: () => void } = {}): ReactElement {
   onRender?.();
-  api = usePlayback(VIDEO, 3, undefined, telemetry);
+  api = usePlayback(VIDEO, 3, undefined);
   return (
     <>
       <video ref={api.videoRef} />
       <input type="range" ref={api.scrubRef} />
       <span ref={api.timeRef} />
+      {telemetry ? (
+        <MapStrip layout="split" telemetrySource={telemetry} frame={api.frame} visibleZoom={14} />
+      ) : null}
     </>
   );
 }
@@ -202,31 +206,45 @@ describe('usePlayback', () => {
     expect(media.state.playbackRate).toBe(1);
   });
 
-  it('tracks formatted telemetry across scrubs and skips unchanged updates (#475)', () => {
+  it('publishes each frame through the frame store without re-rendering the player root', () => {
+    const renders = vi.fn();
+    render(<Harness onRender={renders} />);
+    stubPlayback();
+    expect(api.frame.get()).toBe(0);
+    const listener = vi.fn();
+    const unsubscribe = api.frame.subscribe(listener);
+    const countAfterMount = renders.mock.calls.length;
+
+    for (const frame of [1, 2, 30, 89]) {
+      act(() => api.scrubTo(frame));
+      act(() => flushRaf());
+      expect(api.frame.get()).toBe(frame);
+    }
+    expect(listener).toHaveBeenCalledTimes(4);
+    expect(renders.mock.calls.length).toBe(countAfterMount);
+    unsubscribe();
+  });
+
+  it('keeps the strip readout live while per-frame updates skip the player root (#475)', () => {
     const telemetry: TelemetrySource = {
       hud: { heading: false, alt: true, speed: true },
       speed: [0, 0.04, 2.5, null],
       alt: [0, 0.2, -4.4, 9],
     };
     const renders = vi.fn();
-    render(<Harness telemetry={telemetry} onRender={renders} />);
+    const { container } = render(<Harness telemetry={telemetry} onRender={renders} />);
     stubPlayback();
-    expect(api.telemetry).toEqual({ speed: '0.0', alt: '0' });
+    const readout = () => container.querySelector('.map-strip-telemetry')?.textContent;
+    expect(readout()).toBe('Speed: 0.0 m/s · Altitude: 0 m');
     const countAfterMount = renders.mock.calls.length;
-    const firstSnapshot = api.telemetry;
-
-    act(() => api.scrubTo(1));
-    act(() => flushRaf());
-    expect(renders.mock.calls.length).toBe(countAfterMount);
-    expect(api.telemetry).toBe(firstSnapshot);
 
     act(() => api.scrubTo(2));
     act(() => flushRaf());
-    expect(api.telemetry).toEqual({ speed: '2.5', alt: '-4' });
-    expect(renders.mock.calls.length).toBe(countAfterMount + 1);
+    expect(readout()).toBe('Speed: 2.5 m/s · Altitude: -4 m');
 
     act(() => api.scrubTo(3));
     act(() => flushRaf());
-    expect(api.telemetry).toEqual({ speed: null, alt: '9' });
+    expect(readout()).toBe('Altitude: 9 m');
+    expect(renders.mock.calls.length).toBe(countAfterMount);
   });
 });

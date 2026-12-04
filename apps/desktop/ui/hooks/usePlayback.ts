@@ -8,14 +8,15 @@ import type { Scene } from 'drone-path-engine/renderer/scene';
 import { createFrameDriver } from '../lib/framedriver.js';
 import { framesForSeconds } from 'drone-path-core/frametime';
 import { clampFrame, formatTimeReadout } from '../lib/frametime.js';
-import type { StripTelemetry, TelemetrySource } from '../lib/stripreadout.js';
-import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
+import type { FrameSource } from '../lib/framestore.js';
+import { createFrameStore } from '../lib/framestore.js';
 
 export interface Playback {
   ready: boolean;
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  telemetry: StripTelemetry;
+  /** The playhead frame, published outside React state so only subscribers re-render. */
+  frame: FrameSource;
   scrubTo: (i: number) => void;
   stepBy: (deltaFrames: number) => void;
   togglePlay: () => void;
@@ -31,7 +32,6 @@ export function usePlayback(
   video: PageVideo,
   durationSec: number,
   initialSeekSec?: number,
-  telemetrySource?: TelemetrySource,
 ): Playback {
   const initialFrame =
     initialSeekSec !== undefined && Number.isFinite(initialSeekSec) && initialSeekSec > 0
@@ -43,14 +43,11 @@ export function usePlayback(
   const playheadRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
-  const telemetrySourceRef = useRef<TelemetrySource | undefined>(telemetrySource);
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [telemetry, setTelemetry] = useState<StripTelemetry>(() =>
-    stripTelemetryAt(telemetrySource, initialFrame),
-  );
+  const [frameStore] = useState(() => createFrameStore(initialFrame));
 
   const handleScene = useCallback((scene: Scene) => {
     sceneRef.current = scene;
@@ -75,8 +72,7 @@ export function usePlayback(
       },
       onIndex: (i) => {
         latestIndexRef.current = i;
-        const nextTelemetry = stripTelemetryAt(telemetrySourceRef.current, i);
-        setTelemetry((prev) => (sameStripTelemetry(prev, nextTelemetry) ? prev : nextTelemetry));
+        frameStore.set(i);
         const readout = formatTimeReadout(i, video.fps, durationSec);
         if (scrubRef.current) {
           scrubRef.current.value = String(i);
@@ -97,13 +93,7 @@ export function usePlayback(
       driver.stop();
       driverRef.current = null;
     };
-  }, [video, durationSec, initialFrame]);
-
-  useEffect(() => {
-    telemetrySourceRef.current = telemetrySource;
-    const next = stripTelemetryAt(telemetrySource, latestIndexRef.current);
-    setTelemetry((prev) => (sameStripTelemetry(prev, next) ? prev : next));
-  }, [telemetrySource]);
+  }, [video, durationSec, initialFrame, frameStore]);
 
   const scrubTo = useCallback(
     (i: number) => {
@@ -137,7 +127,7 @@ export function usePlayback(
     ready,
     playing,
     setPlaying,
-    telemetry,
+    frame: frameStore,
     scrubTo,
     stepBy,
     togglePlay,
