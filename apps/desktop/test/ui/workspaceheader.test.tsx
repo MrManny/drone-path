@@ -40,8 +40,12 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByText('15. Juni 2026 · 0:12')).toBeTruthy();
   });
 
-  it('shows the duration without an unreadable recording date', () => {
-    render(<WorkspaceHeader recording={{ ...recording, recordingDate: 'invalid' }} dateFormat={dateFormat} />);
+  it.for([
+    'invalid',
+    '2026-06-15T10:00:00',
+    '2026-02-30T10:00:00Z',
+  ])('shows the duration without an unreadable recording date (%s)', (recordingDate) => {
+    render(<WorkspaceHeader recording={{ ...recording, recordingDate }} dateFormat={dateFormat} />);
     expect(screen.getByText('Recording · 0:03')).toBeTruthy();
   });
 

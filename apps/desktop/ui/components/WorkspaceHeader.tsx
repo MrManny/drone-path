@@ -2,6 +2,7 @@
 
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
+import { zonedTimeMs } from 'drone-path-archive/camera-time';
 import type { UiSession } from '../../shared/ipc.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -24,7 +25,7 @@ export function WorkspaceHeader({
   onBackToMap,
 }: WorkspaceHeaderProps) {
   const t = useTranslation();
-  const recordingTime = recording?.recordingDate ? Date.parse(recording.recordingDate) : NaN;
+  const recordingTime = recording?.recordingDate ? zonedTimeMs(recording.recordingDate) : NaN;
   const sidebarToggleLabel = sidebarCollapsed
     ? t('workspaceHeader.expandSidebar')
     : t('workspaceHeader.collapseSidebar');
