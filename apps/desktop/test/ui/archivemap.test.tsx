@@ -506,6 +506,38 @@ describe('ArchiveMap', () => {
     expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4');
   });
 
+  it('restyles only the clips whose hover or selection state changed', async () => {
+    const { rerender } = render(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+    );
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    const [first, second] = leafletMock.polylines;
+    const secondStyles = second.styleHistory.length;
+
+    act(() => {
+      first.trigger('mouseover');
+    });
+    expect(first.options.color).toBe('#f0a967');
+    act(() => {
+      first.trigger('mouseout');
+    });
+    expect(first.options.color).toBe('rgba(232, 232, 232, 0.75)');
+    expect(second.styleHistory).toHaveLength(secondStyles);
+
+    rerender(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
+        onSelectClip={vi.fn()} />,
+    );
+    expect(first.options.color).toBe('#e87f54');
+    expect(second.styleHistory).toHaveLength(secondStyles);
+
+    act(() => {
+      second.trigger('mouseover');
+    });
+    expect(second.options.color).toBe('#f0a967');
+    expect(first.options.color).toBe('#e87f54');
+  });
+
   it('draws every unselected flight in the neutral track tone and keeps the accent for selection', async () => {
     const second = {
       flightId: 'f2',

@@ -310,6 +310,10 @@ export function ArchiveMap({
     selectedRef.current = selectedClipPath;
     hoveredRef.current = hoveredClipPath;
   }, [selectedClipPath, hoveredClipPath]);
+  const styledActiveRef = useRef<{ selected: string | null; hovered: string | null }>({
+    selected: null,
+    hovered: null,
+  });
 
   const emitBounds = useCallback((map: Leaflet.Map) => {
     if (typeof map.getBounds !== 'function') return;
@@ -664,23 +668,32 @@ export function ArchiveMap({
   }, [clusterResult, mapReady]);
 
   useEffect(() => {
+    const previous = styledActiveRef.current;
+    styledActiveRef.current = { selected: selectedClipPath, hovered: hoveredClipPath };
     const colors = colorsRef.current;
     if (!colors) return;
-    const activeLayers: Leaflet.Path[] = [];
-    for (const [clipPath, entry] of clipLayersRef.current.entries()) {
+    // A clip's style depends only on whether it is the selected or hovered one, so only
+    // the previously and newly active clips can change appearance.
+    const changedPaths = new Set(
+      [previous.selected, previous.hovered, selectedClipPath, hoveredClipPath].filter(
+        (clipPath): clipPath is string => clipPath !== null,
+      ),
+    );
+    for (const clipPath of changedPaths) {
+      const entry = clipLayersRef.current.get(clipPath);
+      if (!entry) continue;
       const nextStyle = pathStyleFor(entry.item, selectedClipPath, hoveredClipPath, colors);
-      const isActive = clipPath === selectedClipPath || clipPath === hoveredClipPath;
       for (const layer of entry.layers) {
         layer.setStyle?.({
           ...nextStyle,
           fillColor: nextStyle.color,
           fillOpacity: nextStyle.opacity,
         });
-        if (isActive) activeLayers.push(layer);
       }
     }
-    for (const layer of activeLayers) {
-      layer.bringToFront?.();
+    for (const clipPath of [hoveredClipPath, selectedClipPath]) {
+      if (clipPath === null) continue;
+      for (const layer of clipLayersRef.current.get(clipPath)?.layers ?? []) layer.bringToFront?.();
     }
   }, [selectedClipPath, hoveredClipPath]);
 
