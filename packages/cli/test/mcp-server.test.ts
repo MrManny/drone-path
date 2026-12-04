@@ -44,7 +44,14 @@ vi.mock('node:child_process', async (importOriginal) => {
     }
     if (command.toLowerCase().includes('ffmpeg')) {
       const outPath = args[args.length - 1];
+      const writeOutput = (target: string): void => {
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      };
       if (args.includes('-f') && args[args.indexOf('-f') + 1] === 'null' && outPath === '-') {
+        for (const jpegPath of args.filter((arg, i) => arg.endsWith('.jpg') && args[i - 1] !== '-i')) {
+          writeOutput(jpegPath);
+        }
         return {
           stdout: [
             'frame:0    pts:0       pts_time:1',
@@ -54,10 +61,7 @@ vi.mock('node:child_process', async (importOriginal) => {
           stderr: '',
         };
       }
-      if (outPath) {
-        fs.mkdirSync(path.dirname(outPath), { recursive: true });
-        fs.writeFileSync(outPath, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      }
+      if (outPath) writeOutput(outPath);
       return { stdout: '', stderr: '' };
     }
     throw new Error(`unexpected command in test: ${command}`);

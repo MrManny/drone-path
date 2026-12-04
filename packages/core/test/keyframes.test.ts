@@ -8,6 +8,7 @@ import * as execTool from '../src/exec-tool.js';
 import * as ffmpeg from '../src/ffmpeg.js';
 import type { FfmpegToolPaths } from '../src/ffmpeg-tools.js';
 import { extractKeyframes, parseKeyframeSpecs } from '../src/keyframes.js';
+import { buildSharpnessFilterGraph } from '../src/sharpness.js';
 import * as telemetry from '../src/telemetry.js';
 import type { SourceSamples } from '../src/telemetry.js';
 
@@ -280,7 +281,7 @@ describe('extractKeyframes', () => {
     expect('sharpness' in kf).toBe(false);
   });
 
-  it('attaches sharpness analysis when sharpness is enabled without altering JPEG extraction args', async () => {
+  it('scores sharpness from the same ffmpeg run that writes each JPEG', async () => {
     const dir = tmpDir();
     const outDir = path.join(dir, 'frames');
     const videoPath = path.join(dir, 'clip.mp4');
@@ -288,24 +289,24 @@ describe('extractKeyframes', () => {
       probeFixture({ frames: 90, durationSec: 3, width: 1920, height: 1080 }),
     );
     vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    const blurBySeek: Record<string, string> = { '1.000': '4', '2.000': '12' };
     const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      const outPath = args[args.length - 1];
-      if (outPath && outPath !== '-') {
-        fs.writeFileSync(outPath, 'jpeg');
-        return { stdout: '', stderr: '' };
-      }
+      const seek = args[args.indexOf('-ss') + 1];
       return {
         stdout: [
-          'frame:0    pts:0       pts_time:1',
-          'lavfi.blur=4',
+          `frame:0    pts:0       pts_time:${seek}`,
+          `lavfi.blur=${blurBySeek[seek]}`,
           'lavfi.signalstats.YAVG=12.75',
         ].join('\n'),
         stderr: '',
       };
     });
 
-    const [kf] = await extractKeyframes(videoPath, {
-      at: [{ kind: 'time', tSec: 1 }],
+    const results = await extractKeyframes(videoPath, {
+      at: [
+        { kind: 'time', tSec: 1 },
+        { kind: 'time', tSec: 2 },
+      ],
       maxWidth: 640,
       outDir,
       sharpness: true,
@@ -320,14 +321,37 @@ describe('extractKeyframes', () => {
       '-i', videoPath,
       '-frames:v', '1',
       '-vf', 'scale=640:360',
-      kf.path,
+      results[0].path,
+      '-frames:v', '1',
+      '-vf', buildSharpnessFilterGraph(),
+      '-f', 'null',
+      '-',
     ]);
-    expect(runSpy.mock.calls[1]?.[1]).toContain('-f');
-    expect(runSpy.mock.calls[1]?.[1]).toContain('null');
-    expect(kf.sharpness).toEqual({
-      sharpnessScore: 50,
-      edgeCoverage: 0.05,
-      analyzer: { method: 'ffmpeg-blurdetect', version: '1' },
-    });
+    expect(results.map((kf) => kf.sharpness)).toEqual([
+      {
+        sharpnessScore: 50,
+        edgeCoverage: 0.05,
+        analyzer: { method: 'ffmpeg-blurdetect', version: '1' },
+      },
+      {
+        sharpnessScore: 25,
+        edgeCoverage: 0.05,
+        analyzer: { method: 'ffmpeg-blurdetect', version: '1' },
+      },
+    ]);
+  });
+
+  it('rejects when sharpness is enabled but ffmpeg prints no blurdetect metadata', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1920, height: 1080 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+
+    await expect(
+      extractKeyframes(videoPath, { at: [{ kind: 'time', tSec: 1 }], sharpness: true, tools }),
+    ).rejects.toThrow(/no frame metadata at 1\.000s/u);
   });
 });

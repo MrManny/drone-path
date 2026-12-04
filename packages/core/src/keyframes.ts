@@ -6,7 +6,7 @@ import { probeVideo } from './ffmpeg.js';
 import type { VideoProbe } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
-import { analyzeFrameSharpness } from './sharpness.js';
+import { buildSharpnessFilterGraph, scoreFrameSharpnessOutput } from './sharpness.js';
 import type { FrameSharpness } from './sharpness.js';
 import { loadTelemetrySamples } from './telemetry.js';
 import type { SourceSamples } from './telemetry.js';
@@ -276,13 +276,20 @@ export async function extractKeyframes(
   const stem = path.basename(videoPath, path.extname(videoPath));
   const usedPaths = new Set<string>();
 
+  // Extra ffmpeg output on the same seek: the decoded frame is shared, so the
+  // JPEG and the sharpness score come from one process and one decode.
+  const sharpnessArgs = options.sharpness
+    ? ['-frames:v', '1', '-vf', buildSharpnessFilterGraph(), '-f', 'null', '-']
+    : [];
+
   const results: ExtractedKeyframe[] = [];
   for (const { tSec, frame } of targets) {
     options.signal?.throwIfAborted();
     const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
+    let output: { stdout: string; stderr: string };
     try {
       // Fast input seeking: -ss before -i avoids decoding preceding GOPs.
-      await runTool(
+      output = await runTool(
         options.tools.ffmpeg,
         [
           '-v', 'error',
@@ -292,6 +299,7 @@ export async function extractKeyframes(
           '-frames:v', '1',
           ...scaleArgs,
           outPath,
+          ...sharpnessArgs,
         ],
         { signal: options.signal },
       );
@@ -310,9 +318,7 @@ export async function extractKeyframes(
       telemetry: snapshotAt(tSec, frame),
     };
     if (options.sharpness) {
-      entry.sharpness = await analyzeFrameSharpness(options.tools, videoPath, tSec, {
-        signal: options.signal,
-      });
+      entry.sharpness = scoreFrameSharpnessOutput(output.stdout, output.stderr, tSec);
     }
     results.push(entry);
   }
