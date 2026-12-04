@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MenuFlags, MenuItemId } from '../lib/menumodel.js';
 import { INITIAL_MENU_STATE, reduceMenu } from '../lib/menustate.js';
 import type { MenuEvent, MenuState } from '../lib/menustate.js';
+import { useLatestRef } from './useLatestRef.js';
 
 export interface MenuKeysOptions {
   /** Menu keys are inert while a modal dialog holds the workspace. */
@@ -52,14 +53,9 @@ export function useMenuKeys(flags: MenuFlags, options: MenuKeysOptions): MenuKey
   // Events arrive faster than renders; the ref keeps every transition applied
   // to the latest state instead of a stale closure.
   const stateRef = useRef(state);
-  const flagsRef = useRef(flags);
-  const optionsRef = useRef(options);
+  const flagsRef = useLatestRef(flags);
+  const optionsRef = useLatestRef(options);
   const suppressSpaceKeyUpRef = useRef(false);
-  // Event handlers read the latest props through these refs.
-  useEffect(() => {
-    flagsRef.current = flags;
-    optionsRef.current = options;
-  });
 
   const dispatch = useCallback((event: MenuEvent) => {
     const result = reduceMenu(stateRef.current, event, flagsRef.current);
@@ -71,7 +67,7 @@ export function useMenuKeys(flags: MenuFlags, options: MenuKeysOptions): MenuKey
     if (result.command) onActivate(result.command.item);
     const isOpen = result.state.open !== null;
     if (isOpen !== wasOpen) onOpenChange(isOpen);
-  }, []);
+  }, [flagsRef, optionsRef]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -123,7 +119,7 @@ export function useMenuKeys(flags: MenuFlags, options: MenuKeysOptions): MenuKey
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
     };
-  }, [dispatch]);
+  }, [dispatch, optionsRef]);
 
   return { state, dispatch };
 }

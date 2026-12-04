@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { settingsPatchOf } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import { tryAppBridge } from '../lib/backend.js';
+import { useLatestRef } from './useLatestRef.js';
 import { useMountedRef } from './useMountedRef.js';
 
 interface ClipPreviewEntry {
@@ -21,10 +22,7 @@ export function useArchiveClipPreview(
 ): UiSession | null {
   const mountedRef = useMountedRef();
   const [loaded, setLoaded] = useState<ClipPreviewEntry | null>(null);
-  const configRef = useRef(config);
-  useLayoutEffect(() => {
-    configRef.current = config;
-  });
+  const configRef = useLatestRef(config);
 
   const clipPath = enabled && clip ? clip.path : null;
 
@@ -47,7 +45,7 @@ export function useArchiveClipPreview(
     return () => {
       cancelled = true;
     };
-  }, [clipPath, mountedRef]);
+  }, [clipPath, configRef, mountedRef]);
 
   return clipPath && loaded?.path === clipPath ? loaded.session : null;
 }

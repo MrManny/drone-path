@@ -15,6 +15,7 @@ import type { Dialogs } from './useDialogs.js';
 import { useDialogs } from './useDialogs.js';
 import type { ExportController } from './useExport.js';
 import { useExport } from './useExport.js';
+import { useLatestRef } from './useLatestRef.js';
 import type { TrackSaveController } from './useTrackSave.js';
 import { useTrackSave } from './useTrackSave.js';
 
@@ -57,12 +58,11 @@ export function useAppModals(): AppModals {
   const rawDispatchDialog = rawDialogs.dispatchDialog;
 
   const updatePhaseRef = useRef<UpdatePhase>(update.phase);
-  const isBusyRef = useRef(isBusy);
+  const isBusyRef = useLatestRef(isBusy);
   useLayoutEffect(() => {
     rawDispatchRef.current = rawDispatchDialog;
     activeRef.current = rawDialogs.active;
     updatePhaseRef.current = update.phase;
-    isBusyRef.current = isBusy;
   });
 
   const promptReadyUpdate = useCallback((): void => {
@@ -131,7 +131,7 @@ export function useAppModals(): AppModals {
       if (active === 'track-save' && event.type !== 'openTrackSave') trackSaveReset();
       rawDispatchDialog(event);
     },
-    [rawDispatchDialog, exportClose, trackSaveReset, promptReadyUpdate],
+    [rawDispatchDialog, exportClose, trackSaveReset, promptReadyUpdate, isBusyRef],
   );
 
   const openExport = useCallback(
@@ -142,14 +142,14 @@ export function useAppModals(): AppModals {
       exportOpen(settings, clip);
       rawDispatchDialog({ type: 'openExport' });
     },
-    [exportOpen, trackSaveReset, rawDispatchDialog],
+    [exportOpen, trackSaveReset, rawDispatchDialog, isBusyRef],
   );
 
   const openTrackSave = useCallback((): void => {
     const active = activeRef.current;
     if (isBusyRef.current(active) || active === 'update') return;
     trackSaveSave();
-  }, [trackSaveSave]);
+  }, [trackSaveSave, isBusyRef]);
 
   const restartUpdate = useCallback((): void => {
     restartingRef.current = true;

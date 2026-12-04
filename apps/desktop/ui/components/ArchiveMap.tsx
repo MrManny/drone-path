@@ -17,6 +17,7 @@ import {
   extractClipSpatialItems,
 } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
+import { useLatestRef } from '../hooks/useLatestRef.js';
 import { readArchiveMapColors } from '../lib/archivemapcolors.js';
 import type { ArchiveMapColors } from '../lib/archivemapcolors.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
@@ -236,26 +237,16 @@ export function ArchiveMap({
   const fullBoundsRef = useRef<Bbox | null>(null);
   const viewportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const onSelectClipRef = useRef(onSelectClip);
-  const onViewportChangeRef = useRef(onViewportChange);
-  const onBoundsChangeRef = useRef(onBoundsChange);
-  const onDetailViewportChangeRef = useRef(onDetailViewportChange);
+  const onSelectClipRef = useLatestRef(onSelectClip);
+  const onViewportChangeRef = useLatestRef(onViewportChange);
+  const onBoundsChangeRef = useLatestRef(onBoundsChange);
+  const onDetailViewportChangeRef = useLatestRef(onDetailViewportChange);
   const lastDetailActiveRef = useRef(false);
-  const initialMapViewRef = useRef(initialMapView);
-  const onMapViewChangeRef = useRef(onMapViewChange);
-  const onPointQueryRef = useRef(onPointQuery);
-  const pointQueryActiveRef = useRef(pointQueryActive);
+  const initialMapViewRef = useLatestRef(initialMapView);
+  const onMapViewChangeRef = useLatestRef(onMapViewChange);
+  const onPointQueryRef = useLatestRef(onPointQuery);
+  const pointQueryActiveRef = useLatestRef(pointQueryActive);
   const pointToggleRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    onSelectClipRef.current = onSelectClip;
-    onViewportChangeRef.current = onViewportChange;
-    onBoundsChangeRef.current = onBoundsChange;
-    onDetailViewportChangeRef.current = onDetailViewportChange;
-    initialMapViewRef.current = initialMapView;
-    onMapViewChangeRef.current = onMapViewChange;
-    onPointQueryRef.current = onPointQuery;
-    pointQueryActiveRef.current = pointQueryActive;
-  });
 
   const [mapReady, setMapReady] = useState(false);
   const [tilesLoading, setTilesLoading] = useState(false);
@@ -316,7 +307,7 @@ export function ArchiveMap({
   const emitBounds = useCallback((map: Leaflet.Map) => {
     if (typeof map.getBounds !== 'function') return;
     onBoundsChangeRef.current?.(boundsToBbox(map.getBounds()));
-  }, []);
+  }, [onBoundsChangeRef]);
 
   const emitMapView = useCallback((map: Leaflet.Map) => {
     if (typeof map.getCenter !== 'function') return;
@@ -325,7 +316,7 @@ export function ArchiveMap({
       center: { lat: clampLat(center.lat), lon: wrapLon(center.lng) },
       zoom: map.getZoom(),
     });
-  }, []);
+  }, [onMapViewChangeRef]);
 
   const emitDetailViewport = useCallback((map: Leaflet.Map, bbox?: Bbox) => {
     const cb = onDetailViewportChangeRef.current;
@@ -337,7 +328,7 @@ export function ArchiveMap({
       lastDetailActiveRef.current = false;
       cb(null);
     }
-  }, []);
+  }, [onDetailViewportChangeRef]);
 
   const scheduleViewportUpdate = useCallback(
     (map: Leaflet.Map) => {
@@ -350,7 +341,7 @@ export function ArchiveMap({
         emitDetailViewport(map, bbox);
       }, VIEWPORT_DEBOUNCE_MS);
     },
-    [emitDetailViewport],
+    [emitDetailViewport, onViewportChangeRef],
   );
 
   // Leaflet reports a programmatic view change with zoomend and/or moveend, synchronously or
@@ -471,7 +462,17 @@ export function ArchiveMap({
       tileLayerRef.current = null;
       vectorGroupRef.current = null;
     };
-  }, [emitBounds, emitDetailViewport, emitMapView, fitMapTo, runProgrammaticMove, scheduleViewportUpdate]);
+  }, [
+    emitBounds,
+    emitDetailViewport,
+    emitMapView,
+    fitMapTo,
+    initialMapViewRef,
+    onPointQueryRef,
+    pointQueryActiveRef,
+    runProgrammaticMove,
+    scheduleViewportUpdate,
+  ]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -671,7 +672,7 @@ export function ArchiveMap({
       if (clipPath === null) continue;
       for (const layer of clipLayers.get(clipPath)?.layers ?? []) layer.bringToFront?.();
     }
-  }, [clusterResult, mapReady]);
+  }, [clusterResult, mapReady, onPointQueryRef, onSelectClipRef]);
 
   useEffect(() => {
     const previous = styledActiveRef.current;
@@ -751,7 +752,7 @@ export function ArchiveMap({
       lastDetailActiveRef.current = false;
       onDetailViewportChangeRef.current?.(null);
     }
-  }, [fitMapTo, libraryBounds, spatialBounds]);
+  }, [fitMapTo, libraryBounds, onDetailViewportChangeRef, onViewportChangeRef, spatialBounds]);
 
   const activeClipItem =
     (hoveredClipPath ? itemByPath.get(hoveredClipPath) : undefined) ??

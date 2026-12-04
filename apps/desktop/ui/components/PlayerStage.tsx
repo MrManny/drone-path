@@ -19,6 +19,7 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
+import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 
@@ -70,14 +71,9 @@ export function PlayerStage({
   const setWidth = onRailWidthChange ?? setInternalRailWidth;
   const currentWidth = resolveSplitWidth(activeRailWidth, bounds);
 
-  const boundsRef = useRef(bounds);
-  const activeWidthRef = useRef(activeRailWidth);
-  const setWidthRef = useRef(setWidth);
-  useEffect(() => {
-    boundsRef.current = bounds;
-    activeWidthRef.current = activeRailWidth;
-    setWidthRef.current = setWidth;
-  });
+  const boundsRef = useLatestRef(bounds);
+  const activeWidthRef = useLatestRef(activeRailWidth);
+  const setWidthRef = useLatestRef(setWidth);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -101,7 +97,7 @@ export function PlayerStage({
     });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [activeWidthRef, setWidthRef]);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 

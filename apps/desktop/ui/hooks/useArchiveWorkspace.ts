@@ -20,6 +20,7 @@ import { bboxEqual } from '../lib/bboxequal.js';
 import { createRequestSequence } from '../lib/requestsequence.js';
 import { useBridgeCall } from './useBridgeCall.js';
 import { useDetailTracks } from './useDetailTracks.js';
+import { useLatestRef } from './useLatestRef.js';
 import { useLocationFilter } from './useLocationFilter.js';
 import { useMountedRef } from './useMountedRef.js';
 import { usePointQuery } from './usePointQuery.js';
@@ -141,10 +142,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   useLayoutEffect(() => {
     rootsRef.current = roots;
   }, [roots]);
-  const onInitialRootsRef = useRef(onInitialRoots);
-  useLayoutEffect(() => {
-    onInitialRootsRef.current = onInitialRoots;
-  }, [onInitialRoots]);
+  const onInitialRootsRef = useLatestRef(onInitialRoots);
 
   const setMapBounds = useCallback((bbox: Bbox | null) => {
     setMapBoundsState((prev) => (bboxEqual(prev, bbox) ? prev : bbox));
@@ -226,7 +224,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       cancelled = true;
       offProgress?.();
     };
-  }, [bridgeCalls, mounted, refreshQuery, runScan]);
+  }, [bridgeCalls, mounted, onInitialRootsRef, refreshQuery, runScan]);
 
   const addFolder = useCallback(async (): Promise<boolean> => {
     const added = await bridgeCalls.runAck('pickArchiveFolder', [], {
