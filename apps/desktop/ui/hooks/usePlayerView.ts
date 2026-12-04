@@ -46,7 +46,7 @@ export interface PlayerViewModel {
     onReplayCamera: (camera: ReplayCameraControls | null) => void;
     replayAltitude: UiSession['replayAltitude'];
     onPlayState: (playing: boolean) => void;
-    telemetry: ReturnType<typeof usePlayback>['telemetry'];
+    frame: ReturnType<typeof usePlayback>['frame'];
     onOpenMapAppearance: () => void;
     zoomControls: {
       zoom: number;
@@ -82,7 +82,7 @@ export function usePlayerView({
     ready,
     playing,
     setPlaying,
-    telemetry,
+    frame,
     scrubTo,
     stepBy,
     togglePlay,
@@ -92,7 +92,7 @@ export function usePlayerView({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, initialSeekSec, sceneData);
+  } = usePlayback(video, durationSec, initialSeekSec);
 
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -165,7 +165,7 @@ export function usePlayerView({
       onReplayCamera: handleReplayCamera,
       replayAltitude: session.replayAltitude,
       onPlayState: setPlaying,
-      telemetry,
+      frame,
       onOpenMapAppearance,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,

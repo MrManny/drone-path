@@ -8,8 +8,7 @@ import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
-import type { StripTelemetry } from '../lib/stripreadout.js';
-import { stripTelemetryAt } from '../lib/stripreadout.js';
+import type { FrameSource } from '../lib/framestore.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
@@ -21,7 +20,7 @@ type MapCardProps =
       data: SceneData;
       onScene: (scene: Scene) => void;
       layout: StageLayout;
-      telemetry?: StripTelemetry;
+      frame?: FrameSource;
       onOpenMapAppearance?: () => void;
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
@@ -151,7 +150,8 @@ export function MapCard(props: MapCardProps) {
           </div>
           <MapStrip
             layout={layout}
-            telemetry={withScene.telemetry ?? stripTelemetryAt(withScene.data, 0)}
+            telemetrySource={withScene.data}
+            frame={withScene.frame}
             onOpenMapAppearance={withScene.onOpenMapAppearance}
             zoomControls={replayReady ? undefined : withScene.zoomControls}
             visibleZoom={withScene.data.zoom}

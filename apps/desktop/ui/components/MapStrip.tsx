@@ -5,14 +5,17 @@ import { Settings } from 'lucide-react';
 import { useTranslation } from '../lib/i18n.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
-import { EMPTY_TELEMETRY } from '../lib/stripreadout.js';
-import type { StripTelemetry } from '../lib/stripreadout.js';
+import type { FrameSource } from '../lib/framestore.js';
+import type { TelemetrySource } from '../lib/stripreadout.js';
+import { useStripTelemetry } from '../hooks/useStripTelemetry.js';
 import { ZoomReadout } from './ZoomReadout.js';
 import { ZoomStepper } from './ZoomStepper.js';
 
 export interface MapStripProps {
   layout: StageLayout;
-  telemetry?: StripTelemetry;
+  telemetrySource?: Partial<TelemetrySource> | null;
+  /** The playhead frame the readout follows; frame 0 when omitted. */
+  frame?: FrameSource;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   /** The level the map currently shows, as planned for the preview. */
@@ -23,12 +26,14 @@ export interface MapStripProps {
     enabled and available) with a Map appearance cog, plus 2D zoom controls. */
 export function MapStrip({
   layout,
-  telemetry = EMPTY_TELEMETRY,
+  telemetrySource,
+  frame,
   onOpenMapAppearance,
   zoomControls,
   visibleZoom,
 }: MapStripProps) {
   const t = useTranslation();
+  const telemetry = useStripTelemetry(telemetrySource, frame);
   const hasSpeed = telemetry.speed !== null;
   const hasAlt = telemetry.alt !== null;
   const hasTelemetry = hasSpeed || hasAlt;

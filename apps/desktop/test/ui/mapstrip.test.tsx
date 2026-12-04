@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MapStrip } from '../../ui/components/MapStrip.js';
 import type { ZoomControls } from '../../ui/lib/mapzoom.js';
-import type { StripTelemetry } from '../../ui/lib/stripreadout.js';
+import type { TelemetrySource } from '../../ui/lib/stripreadout.js';
 
 afterEach(() => {
   cleanup();
@@ -13,10 +13,18 @@ afterEach(() => {
 
 const CONTROLS: ZoomControls = { zoom: 0, style: 'satellite', onStep: () => {} };
 
+function source(speed: number | null, alt: number | null): TelemetrySource {
+  return {
+    hud: { heading: false, speed: speed !== null, alt: alt !== null },
+    speed: speed !== null ? [speed] : [],
+    alt: alt !== null ? [alt] : [],
+  };
+}
+
 function renderStrip(
   layout: 'split' | 'overlay',
   opts: {
-    telemetry?: StripTelemetry;
+    telemetrySource?: TelemetrySource;
     zoomControls?: ZoomControls;
     onOpenMapAppearance?: () => void;
     visibleZoom?: number;
@@ -25,7 +33,7 @@ function renderStrip(
   return render(
     <MapStrip
       layout={layout}
-      telemetry={opts.telemetry}
+      telemetrySource={opts.telemetrySource}
       zoomControls={opts.zoomControls}
       onOpenMapAppearance={opts.onOpenMapAppearance}
       visibleZoom={opts.visibleZoom ?? 14}
@@ -37,7 +45,7 @@ describe('MapStrip (#475)', () => {
   it('renders inline speed and altitude with separator followed by the Map appearance cog', () => {
     const onOpenMapAppearance = vi.fn();
     const { container } = renderStrip('split', {
-      telemetry: { speed: '0.4', alt: '9' },
+      telemetrySource: source(0.4, 9),
       zoomControls: CONTROLS,
       onOpenMapAppearance,
     });
@@ -53,7 +61,7 @@ describe('MapStrip (#475)', () => {
 
   it('omits a missing or disabled channel without leaving a stray separator', () => {
     const { container, rerender } = renderStrip('split', {
-      telemetry: { speed: '0.0', alt: null },
+      telemetrySource: source(0, null),
       zoomControls: CONTROLS,
     });
     expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.0 m/s');
@@ -61,7 +69,7 @@ describe('MapStrip (#475)', () => {
     rerender(
       <MapStrip
         layout="split"
-        telemetry={{ speed: null, alt: '-5' }}
+        telemetrySource={source(null, -5)}
         zoomControls={CONTROLS}
         visibleZoom={14}
       />,
@@ -71,7 +79,7 @@ describe('MapStrip (#475)', () => {
 
   it('hides both telemetry row and cog while keeping 2D zoom controls reachable', () => {
     const { container } = renderStrip('split', {
-      telemetry: { speed: null, alt: null },
+      telemetrySource: source(null, null),
       zoomControls: CONTROLS,
     });
     expect(container.querySelector('.map-card-strip')).toBeTruthy();
@@ -82,7 +90,7 @@ describe('MapStrip (#475)', () => {
 
   it('renders nothing when both telemetry and zoomControls are absent', () => {
     const { container } = renderStrip('split', {
-      telemetry: { speed: null, alt: null },
+      telemetrySource: source(null, null),
     });
     expect(container.querySelector('.map-card-strip')).toBeNull();
     expect(container.firstChild).toBeNull();
