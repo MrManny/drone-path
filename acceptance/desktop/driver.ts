@@ -585,6 +585,58 @@ export class DesktopAppDriver {
 
   // ---- Player and layout ---------------------------------------------------
 
+  async resizeWindow(width: number, height: number): Promise<void> {
+    await this.requireApp().evaluate(({ BrowserWindow }, size) => {
+      BrowserWindow.getAllWindows()[0].setSize(...size);
+    }, [width, height] as [number, number]);
+    await this.requirePage().waitForFunction(
+      ([expectedWidth, expectedHeight]) => window.outerWidth === expectedWidth && window.outerHeight === expectedHeight,
+      [width, height],
+      { timeout: UI_WAIT_MS },
+    );
+  }
+
+  async pressKey(key: string): Promise<void> {
+    await this.requirePage().keyboard.press(key);
+  }
+
+  private reviewLayoutButton(name: string): Locator {
+    return this.requirePage().locator('.stage').getByRole('button', { name, exact: true });
+  }
+
+  async assertReviewLayoutButtonPressed(name: string, pressed: boolean): Promise<void> {
+    await this.reviewLayoutButton(name)
+      .and(this.requirePage().locator(`[aria-pressed="${pressed}"]`))
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewLayoutButtonTooltip(name: string, tooltip: string): Promise<void> {
+    await this.reviewLayoutButton(name)
+      .and(this.requirePage().getByTitle(tooltip, { exact: true }))
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewLayout(layout: 'split' | 'overlay'): Promise<void> {
+    const stage = this.requirePage().locator('.stage');
+    const recording = stage.locator('.pane-video');
+    const map = stage.locator('.map-card');
+    await poll(`the Review map to be ${layout === 'split' ? 'beside' : 'over'} the recording`, async () => {
+      const [videoBox, mapBox] = await Promise.all([
+        recording.boundingBox({ timeout: UI_WAIT_MS }),
+        map.boundingBox({ timeout: UI_WAIT_MS }),
+      ]);
+      if (!videoBox || !mapBox) return false;
+      const videoRight = videoBox.x + videoBox.width;
+      if (layout === 'split') {
+        return mapBox.x >= videoRight && Math.abs(mapBox.y - videoBox.y) <= 1
+          && Math.abs(mapBox.height - videoBox.height) <= 1;
+      }
+      return mapBox.x > videoBox.x && mapBox.y > videoBox.y
+        && mapBox.x + mapBox.width <= videoRight
+        && mapBox.y + mapBox.height <= videoBox.y + videoBox.height;
+    });
+  }
+
   async assertReviewHeader(title: string, date?: string): Promise<void> {
     const header = this.requirePage().locator('.workspace-header .header-project');
     await header.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({
@@ -656,6 +708,32 @@ export class DesktopAppDriver {
       const full = await stage.boundingBox();
       return pane !== null && full !== null && Math.abs(pane.x - full.x) <= 1 && Math.abs(pane.width - full.width) <= 2;
     });
+  }
+
+  async resizeToMinimum(): Promise<void> {
+    const [width, height] = await this.requireApp().evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      const [width, height] = window.getMinimumSize();
+      window.setContentSize(width, height);
+      return [width, height];
+    });
+    await this.requirePage().waitForFunction(
+      ([width, height]) => innerWidth === width && innerHeight === height,
+      [width, height],
+      { timeout: UI_WAIT_MS },
+    );
+  }
+
+  async dismissReviewNotice(text: string): Promise<void> {
+    const notice = this.requirePage().locator('.player-notices .notice').filter({ hasText: text });
+    const dismiss = notice.getByRole('button', { name: 'Dismiss', exact: true });
+    await dismiss.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const { width, height } = await dismiss.evaluate(({ clientWidth, clientHeight }) => ({
+      width: clientWidth,
+      height: clientHeight,
+    }));
+    await dismiss.click({ position: { x: width - 5, y: height / 2 }, timeout: UI_WAIT_MS });
+    await notice.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async collapseSidepane(): Promise<void> {
@@ -1018,10 +1096,26 @@ export class DesktopAppDriver {
   async openFileUsingMenu(fileName: string, menuPath: string): Promise<void> {
     const [menu, item] = menuPath.split('→').map((part) => part.trim());
     if (!menu || !item) throw new Error(`expected a menu path like "File → Open…", got '${menuPath}'`);
+    await this.openRecordingFile(fileName, () => this.chooseFromMenu(menu, item));
+  }
+
+  async openFileUsingShortcut(fileName: string): Promise<void> {
+    await this.openRecordingFile(fileName, () => this.requirePage().keyboard.press('Control+o'));
+  }
+
+  async tryOpeningUnreadableFile(fileName: string): Promise<void> {
+    const filePath = path.join(this.requireWorkspace().rootDir, path.basename(fileName));
+    fs.writeFileSync(filePath, 'not an MP4 recording', { flag: 'wx' });
+    await answerNativeDialog(this.requireApp(), 'open', filePath);
+    await this.chooseFromMenu('File', 'Open…');
+    await this.waitForDialogAnswersUsed('open');
+  }
+
+  private async openRecordingFile(fileName: string, openDialog: () => Promise<void>): Promise<void> {
     const clip = this.findClip(fileName);
     await this.rememberExplorerContext();
     await answerNativeDialog(this.requireApp(), 'open', clip.filePath);
-    await this.chooseFromMenu(menu, item);
+    await openDialog();
     this.selectedRecording = fileName;
     await this.assertPlayerOpen(fileName);
   }

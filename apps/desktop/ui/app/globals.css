@@ -463,6 +463,7 @@ button.primary {
 }
 .map-card {
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -732,6 +733,11 @@ button.primary {
 }
 .player-notices .prepare-status {
   margin-top: 0;
+}
+.player-notices .archive-scan-banner,
+.explorer-notices .archive-scan-banner {
+  margin: 0;
+  box-shadow: var(--shadow-float);
 }
 
 /* Transport row: the time readout at the left edge and rewind / play / forward
@@ -2166,6 +2172,9 @@ input[type='radio']:disabled {
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
 }
+.archive-list-scroll:has(> .prepare-status) {
+  overflow-anchor: none;
+}
 .archive-list-scroll > .notice,
 .archive-list-scroll > .prepare-status {
   margin: 10px 16px 0;
@@ -3127,6 +3136,7 @@ input[type='radio']:disabled {
   opacity: 1;
 }
 
+button.replay-layout-toggle,
 .replay-toolbar span,
 .replay-dimensions,
 button.replay-buildings {
@@ -3182,6 +3192,7 @@ button.replay-buildings {
   font-weight: 600;
 }
 
+button.replay-layout-toggle,
 button.replay-buildings {
   min-width: 32px;
   min-height: 30px;
@@ -3190,16 +3201,20 @@ button.replay-buildings {
   pointer-events: auto;
 }
 
+button.replay-layout-toggle svg,
 button.replay-buildings svg {
   width: 15px;
   height: 15px;
 }
 
+button.replay-layout-toggle:hover,
 button.replay-buildings:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-3);
   border-color: var(--hairline-hover);
 }
 
+button.replay-layout-toggle[aria-pressed='true'],
+button.replay-layout-toggle[aria-pressed='true']:hover,
 button.replay-buildings[aria-pressed='true'],
 button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent);
@@ -3208,6 +3223,7 @@ button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disa
 }
 
 .replay-dimensions button:focus-visible,
+button.replay-layout-toggle:focus-visible,
 button.replay-buildings:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

@@ -43,6 +43,7 @@ export interface PlayerViewModel {
     video: UiSession['video'];
     sceneData: ReturnType<typeof restyleSession> & { hudPills: false };
     layout: StageLayout;
+    onSwapLayout: () => void;
     videoRef: RefObject<HTMLVideoElement | null>;
     onScene: ReturnType<typeof usePlayback>['handleScene'];
     onReplayFrame: ReturnType<typeof usePlayback>['handleReplayFrame'];
@@ -169,6 +170,7 @@ export function usePlayerView({
       video,
       sceneData,
       layout,
+      onSwapLayout: swap,
       videoRef,
       onScene: handleScene,
       onReplayFrame: handleReplayFrame,

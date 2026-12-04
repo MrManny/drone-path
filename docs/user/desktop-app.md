@@ -14,7 +14,7 @@ Open **View → Settings…** and choose a **Language**. **System default** uses
 
 ## Loading a recording
 
-Launching the app with no watched folders lands in the [Archive workspace](archive.md) with an empty library: the sidebar invites you to **Add folder…** or **Open file…** for a single recording, and the map pane shows a world map. When watched folders are configured, the app launches into the Archive workspace and runs a background rescan. Once a recording is loaded — or a watched folder exists — a **Back to map** button in the header takes you from Review back to the archive map.
+Launching the app with no watched folders lands in the [Archive workspace](archive.md) with an empty library: the sidebar invites you to **Add folder…** or **Open file…** for a single recording, and the map pane shows a world map. When watched folders are configured, the app launches into the Archive workspace and runs a background rescan.
 
 To load a single recording, use **Open file…** in the sidebar — **File → Open…** and `Ctrl+O` do the same. The dialog starts in the folder the last recording was opened from. To index a whole folder of recordings, choose **File → Open folder…**.
 
@@ -26,13 +26,15 @@ Picking a drone recording opens the player as soon as the recording is read, its
 
 ## Reviewing a flight
 
+Opening a recording collapses the Archive sidebar to make more room for the video. Use the header’s **Expand flights pane** or **Collapse flights pane** button to change it during Review. **Back to map** restores the sidebar to its previous state on the Archive map.
+
 The Review header shows the open file name and duration, along with the recording date if the MP4 includes one. Hover over the file name to see the full path.
 
 The review workspace shows the recording and the synchronized flight map at once: the recording fills the preview beside the map pane, which keeps the flight trail, drone position and optional readout strip and shares the playhead with the recording. Drag the vertical divider between the two panes—or focus it and use `Left`, `Right`, `Home`, or `End`—to resize the map pane while keeping the video preview comfortably visible.
 
 Hover the flight trail on the 2D map to highlight the nearest point with its playback time, and click it to jump the recording there — while paused or playing, in either layout. Where the path crosses itself, the click picks the pass closest in time to the current playhead.
 
-**View → Picture in picture** (or `P`) turns the map into a corner overlay on the recording when you want the full frame. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).
+Use **Picture in picture** beside the map’s **2D/3D** switch to toggle between the split view and a corner map overlay. You can also use **View → Picture in picture** or press `P`. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).
 
 The timeline shows altitude and speed when available, alongside labeled shot segments such as takeoff, hover, or orbit. Hover over the timeline to read the time and values at that point, or focus the playback position slider and use the arrow keys to scrub and hear its values with a screen reader. Select a shot segment (click it or press `Enter` while it is focused) to jump to its start. Archive recordings also show a Sharpness lane when they have a saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines).
 
