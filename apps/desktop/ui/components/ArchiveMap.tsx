@@ -245,6 +245,7 @@ export function ArchiveMap({
   const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
   const startButtonsRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] }[]>([]);
   const startDragRef = useRef(false);
+  const focusedStartRef = useRef<string[] | null>(null);
 
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
@@ -392,7 +393,17 @@ export function ArchiveMap({
     for (const item of startResult.items) add(item.lat, item.lon, [item.clip.path]);
     for (const cluster of startResult.clusters) add(cluster.lat, cluster.lon, cluster.clipPaths, cluster);
     startButtonsRef.current = buttons;
+    // Rebuilding the markers (e.g. after focus-driven panning loads new tracks) detaches the
+    // focused button; move focus to its replacement so keyboard activation keeps working.
+    const focused = focusedStartRef.current;
+    focusedStartRef.current = null;
+    if (focused) {
+      const replacement = buttons.find(({ clipPaths }) => clipPaths.join('\n') === focused.join('\n'))
+        ?? buttons.find(({ clipPaths }) => clipPaths.includes(focused[0]));
+      replacement?.button.focus({ preventScroll: true });
+    }
     return () => {
+      focusedStartRef.current = buttons.find(({ button }) => button === document.activeElement)?.clipPaths ?? null;
       startButtonsRef.current = [];
       map.off('dragstart', markDrag);
       group.remove();
