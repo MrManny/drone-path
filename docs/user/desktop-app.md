@@ -28,6 +28,8 @@ Picking a drone recording opens the player as soon as the recording is read, its
 
 The review workspace shows the recording and the synchronized flight map at once: the recording fills the preview beside the map pane, which keeps the flight trail, drone position and optional readout strip and shares the playhead with the recording. Drag the vertical divider between the two panes—or focus it and use `Left`, `Right`, `Home`, or `End`—to resize the map pane while keeping the video preview comfortably visible.
 
+Hover the flight trail on the 2D map to highlight the nearest point with its playback time, and click it to jump the recording there — while paused or playing, in either layout. Where the path crosses itself, the click picks the pass closest in time to the current playhead.
+
 **View → Picture in picture** (or `P`) turns the map into a corner overlay on the recording when you want the full frame. Play, pause and scrubbing drive both panes from one timeline, so the map and the recording never drift apart. Every playback control has a [keyboard shortcut](keyboard-shortcuts.md).
 
 ![Recording and synchronized flight map side by side in the review workspace](../images/app-review-split.jpg)
