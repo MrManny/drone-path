@@ -547,6 +547,30 @@ describe('ArchiveMap', () => {
     expect(leafletMock.fakeMap.fitBounds.mock.calls.length).toBe(beforeFits + 1);
   });
 
+  it('keeps cluster markers beneath tracks in their drawing order', async () => {
+    leafletMock.setZoom(8);
+    const shift = (lat: number) => lat + 1;
+    const distant: ArchiveFlightDto = {
+      flightId: 'f2',
+      clips: FLIGHTS[0].clips.map((clip) => ({
+        ...clip,
+        path: clip.path.replace('DJI_', 'DJI_9'),
+        bbox: clip.bbox && { ...clip.bbox, minLat: shift(clip.bbox.minLat), maxLat: shift(clip.bbox.maxLat) },
+        track: clip.track.map((segment) => segment.map((pt) => ({ ...pt, lat: shift(pt.lat) }))),
+      })),
+    };
+    render(
+      <ArchiveMap flights={[...FLIGHTS, distant]} style="satellite" selectedClipPath={null}
+        onSelectClip={vi.fn()} onViewportChange={vi.fn()} />,
+    );
+
+    await waitFor(() => expect(leafletMock.circleMarkers).toHaveLength(2));
+    const [first, second] = leafletMock.circleMarkers.map(
+      ({ bringToBack }) => vi.mocked(bringToBack).mock.invocationCallOrder[0],
+    );
+    expect(second).toBeLessThan(first);
+  });
+
   it('exposes the point search toggle, prompt, and cancel control in keyboard order', async () => {
     const onToggle = vi.fn();
     render(

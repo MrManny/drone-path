@@ -655,7 +655,8 @@ export function ArchiveMap({
     }
 
     // Cluster markers sit beneath clip tracks, and the active clip above the rest.
-    for (const marker of clusterLayersRef.current) marker.bringToBack?.();
+    // Reverse so each marker lands beneath the earlier ones, preserving their stacking order.
+    for (const marker of clusterLayersRef.current.toReversed()) marker.bringToBack?.();
     for (const clipPath of [hoveredRef.current, selectedRef.current]) {
       if (clipPath === null) continue;
       for (const layer of clipLayers.get(clipPath)?.layers ?? []) layer.bringToFront?.();
