@@ -11,6 +11,7 @@ import { splitTrackAtAntimeridian } from 'drone-path-core/track-antimeridian';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
+import { clipBounds } from './archivecluster.js';
 
 export const DEFAULT_LOCATION_RADIUS_M = 5_000;
 
@@ -75,26 +76,6 @@ export function countActiveFilters(filters: ArchiveFilterState): number {
     Number(mapViewActive) +
     Number(locationActive)
   );
-}
-
-function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
-  if (clip.bbox) return clip.bbox;
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  let minLon = Infinity;
-  let maxLon = -Infinity;
-  let count = 0;
-  for (const segment of clip.track) {
-    for (const pt of segment) {
-      if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) continue;
-      minLat = Math.min(minLat, pt.lat);
-      maxLat = Math.max(maxLat, pt.lat);
-      minLon = Math.min(minLon, pt.lon);
-      maxLon = Math.max(maxLon, pt.lon);
-      count += 1;
-    }
-  }
-  return count > 0 ? { minLat, maxLat, minLon, maxLon } : null;
 }
 
 export function flightStartMs(flight: ArchiveFlightDto): number | null {

@@ -46,14 +46,15 @@ function wrapLon(lon: number): number {
   return wrapped === -180 && lon > 0 ? 180 : wrapped;
 }
 
-function boundsFromTrack(track: readonly (readonly ArchiveTrackPoint[])[]): Bbox | null {
+export function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
+  if (clip.bbox) return clip.bbox;
   let minLat = Infinity;
   let maxLat = -Infinity;
   let minLon = Infinity;
   let maxLon = -Infinity;
   let count = 0;
 
-  for (const segment of track) {
+  for (const segment of clip.track) {
     for (const pt of segment) {
       if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) continue;
       minLat = Math.min(minLat, pt.lat);
@@ -83,7 +84,7 @@ export function extractClipSpatialItems(flights: readonly ArchiveFlightDto[]): A
   const items: ArchiveMapClipItem[] = [];
   for (const [flightIndex, flight] of flights.entries()) {
     for (const clip of flight.clips) {
-      const bounds = clip.bbox ?? boundsFromTrack(clip.track);
+      const bounds = clipBounds(clip);
       if (!bounds) continue;
       const { lat, lon } = centroidOfClip(bounds, clip.track);
       items.push({
