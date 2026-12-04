@@ -244,6 +244,8 @@ export function ArchiveMap({
   );
   const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
   const startButtonsRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] }[]>([]);
+  const startGroupRef = useRef<Leaflet.LayerGroup | null>(null);
+  const startLayersRef = useRef(new Map<string, { button: HTMLButtonElement; marker: Leaflet.Marker }>());
   const startDragRef = useRef(false);
 
   const hasAutoFittedRef = useRef(false);
@@ -335,13 +337,35 @@ export function ArchiveMap({
     pane.style.zIndex = '665';
     pane.style.pointerEvents = 'none';
     const group = L.layerGroup().addTo(map);
+    startGroupRef.current = group;
+    const layers = startLayersRef.current;
     const markDrag = () => { startDragRef.current = true; };
     map.on('dragstart', markDrag);
+    return () => {
+      startButtonsRef.current = [];
+      startGroupRef.current = null;
+      layers.clear();
+      map.off('dragstart', markDrag);
+      group.remove();
+    };
+  }, [mapReady]);
+
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    const group = startGroupRef.current;
+    if (!mapReady || !L || !map || !group) return;
+    const layers = startLayersRef.current;
+    const activeKeys = new Set<string>();
     const buttons: typeof startButtonsRef.current = [];
     const add = (lat: number, lon: number, clipPaths: string[], cluster?: ArchiveMapCluster) => {
       const item = itemByPath.get(clipPaths[0]);
       if (!item) return;
-      const button = document.createElement('button');
+      const key = cluster ? cluster.id : `clip:${item.clip.path}`;
+      activeKeys.add(key);
+      const existing = layers.get(key);
+      // Keep native focus while viewport queries replace overview tracks with detail.
+      const button = existing?.button ?? document.createElement('button');
       button.type = 'button';
       button.className = `archive-start-button${cluster ? ' is-cluster' : ''}`;
       button.title = cluster ? t('archiveWorkspace.recordingCount', { count: clipPaths.length })
@@ -383,20 +407,25 @@ export function ArchiveMap({
           setSharedStartId(cluster.id);
         }
       };
-      L.marker([lat, lon], {
-        pane: 'archive-start-markers', keyboard: false, bubblingMouseEvents: true,
-        icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: [28, 28], iconAnchor: [14, 14] }),
-      }).addTo(group);
+      if (existing) {
+        existing.marker.setLatLng([lat, lon]);
+      } else {
+        const marker = L.marker([lat, lon], {
+          pane: 'archive-start-markers', keyboard: false, bubblingMouseEvents: true,
+          icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: [28, 28], iconAnchor: [14, 14] }),
+        }).addTo(group);
+        layers.set(key, { button, marker });
+      }
       buttons.push({ button, clipPaths });
     };
     for (const item of startResult.items) add(item.lat, item.lon, [item.clip.path]);
     for (const cluster of startResult.clusters) add(cluster.lat, cluster.lon, cluster.clipPaths, cluster);
+    for (const [key, { marker }] of layers) {
+      if (activeKeys.has(key)) continue;
+      group.removeLayer(marker);
+      layers.delete(key);
+    }
     startButtonsRef.current = buttons;
-    return () => {
-      startButtonsRef.current = [];
-      map.off('dragstart', markDrag);
-      group.remove();
-    };
   }, [mapReady, startResult, itemByPath, selectStart, t]);
 
   useEffect(() => {

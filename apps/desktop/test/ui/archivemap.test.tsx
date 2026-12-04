@@ -25,6 +25,7 @@ const leafletMock = vi.hoisted(() => {
     bringToFront: () => void;
     bringToBack: () => void;
     bindTooltip: (text: string, opts?: unknown) => FakeLayer;
+    setLatLng: (point: [number, number]) => void;
   }
 
   function makeLayer(kind: 'polyline' | 'circleMarker' | 'marker', options: Record<string, unknown>): FakeLayer {
@@ -47,6 +48,7 @@ const leafletMock = vi.hoisted(() => {
         return layer;
       },
       remove: vi.fn(),
+      setLatLng: vi.fn(),
       setStyle(opts) {
         layer.options = { ...layer.options, ...opts };
         layer.styleHistory.push(opts);
@@ -523,6 +525,24 @@ describe('ArchiveMap', () => {
     expect(button.dataset.selected).toBe('true');
     const offlineButton = (leafletMock.startMarkers[1].options.icon as { html: HTMLButtonElement }).html;
     expect(offlineButton.dataset.offline).toBe('true');
+  });
+
+  it('retains a focused start button when panning loads more detailed tracks', async () => {
+    const onSelectClip = vi.fn();
+    const { rerender } = render(<ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+      onSelectClip={onSelectClip} initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
+    fireEvent.focus(button);
+    const detailed = FLIGHTS.map((flight) => ({ ...flight, clips: flight.clips.map((clip) => ({
+      ...clip, track: clip.track?.map((segment) => [...segment, { lat: 46.61, lon: 14.215, tSec: 12 }]),
+    })) }));
+    rerender(<ArchiveMap flights={detailed} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip} />);
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    expect(leafletMock.startMarkers).toHaveLength(2);
+    expect((leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html).toBe(button);
+    fireEvent.click(button, { detail: 0 });
+    expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
   });
 
   it('uses the first valid recorded fix and never invents a start from a bounding box', async () => {

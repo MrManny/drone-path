@@ -109,6 +109,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
       setStyle: vi.fn(),
       bringToFront: vi.fn(),
       bindTooltip: () => layer,
+      setLatLng: vi.fn(),
     };
     return layer;
   };
