@@ -1063,7 +1063,7 @@ export function ArchiveMap({
 
       {!mapReady || tilesLoading ? <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus> : null}
 
-      {pointQueryCoord ? (
+      {pointQueryCoord && !sharedStart ? (
         <ArchivePointPopover
           coord={pointQueryCoord}
           hits={pointHits}

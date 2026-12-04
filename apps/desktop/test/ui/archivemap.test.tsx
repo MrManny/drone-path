@@ -539,17 +539,20 @@ describe('ArchiveMap', () => {
     const onSelectClip = vi.fn();
     render(<ArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
       style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
+      pointQueryCoord={{ lat: 46.6, lon: 14.2 }}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
     const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
     expect(button.textContent).toBe('2');
     fireEvent.focus(button);
-    expect(screen.getByRole('status').textContent).toContain('Click to choose a recording');
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
     fireEvent.click(button);
     expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'second.mp4' }));
     expect(onSelectClip).toHaveBeenCalledWith('second.mp4');
     expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
   });
 
   it('highlights hovered and selected tracks with readout and emits selection', async () => {
