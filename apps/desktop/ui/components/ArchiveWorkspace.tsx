@@ -91,7 +91,9 @@ export function ArchiveWorkspace({
 }: ArchiveWorkspaceProps) {
   const t = useTranslation();
   const sidebarId = useId();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mapSidebarCollapsed, setMapSidebarCollapsed] = useState(false);
+  const [expandedRecordingId, setExpandedRecordingId] = useState<number | null>(null);
+  const sidebarCollapsed = loaded ? expandedRecordingId !== loaded.id : mapSidebarCollapsed;
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [sort, setSort] = useState<ArchiveSort>('oldest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
@@ -233,19 +235,33 @@ export function ArchiveWorkspace({
     ) : null;
   const archiveErrorNotice =
     error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null;
-  const collapsedArchiveErrorNotice = sidebarCollapsed ? archiveErrorNotice : null;
-  const collapsedMapNotices =
-    sidebarCollapsed && (openNotice || collapsedArchiveErrorNotice) ? (
+  const scanNotice = scanning && !foldersOpen && scanStatusText ? (
+    <div className="archive-scan-banner" role="status">
+      <span className="hint">{scanStatusText}</span>
+      <button type="button" className="archive-scan-cancel" onClick={() => void cancelScan()}>
+        {t('archiveWorkspace.cancelScan')}
+      </button>
+    </div>
+  ) : null;
+  const pruneNotice = lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
+    <Notice tone="info" onDismiss={dismissPruneStatus}>
+      {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
+    </Notice>
+  ) : null;
+  const archiveNotices = archiveErrorNotice || scanNotice || pruneNotice ? (
+    <>
+      {archiveErrorNotice}
+      {scanNotice}
+      {pruneNotice}
+    </>
+  ) : null;
+  const mainOpenNotice = loaded || sidebarCollapsed ? openNotice : null;
+  const mainArchiveNotices = sidebarCollapsed ? archiveNotices : null;
+  const mainNotices =
+    mainOpenNotice || mainArchiveNotices ? (
       <>
-        {openNotice}
-        {collapsedArchiveErrorNotice}
-      </>
-    ) : null;
-  const playerNotice =
-    openNotice || collapsedArchiveErrorNotice ? (
-      <>
-        {openNotice}
-        {collapsedArchiveErrorNotice}
+        {mainOpenNotice}
+        {mainArchiveNotices}
       </>
     ) : null;
   const playerHotkeysActive = loaded !== null && !exportModalOpen && !foldersOpen;
@@ -266,7 +282,10 @@ export function ArchiveWorkspace({
       onExit={onExit}
       sidebarCollapsed={sidebarCollapsed}
       sidebarId={sidebarId}
-      onToggleSidebar={() => setSidebarCollapsed((collapsed) => !collapsed)}
+      onToggleSidebar={() => {
+        if (loaded) setExpandedRecordingId((id) => id === loaded.id ? null : loaded.id);
+        else setMapSidebarCollapsed((collapsed) => !collapsed);
+      }}
       onBackToMap={loaded ? onBackToMap : undefined}
       checkedItems={{ reviewTelemetry }}
       extraActions={{
@@ -396,20 +415,7 @@ export function ArchiveWorkspace({
               ) : null}
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {!loaded && !sidebarCollapsed ? openNotice : null}
-                {!sidebarCollapsed ? archiveErrorNotice : null}
-                {scanning && !foldersOpen && scanStatusText ? (
-                  <div className="archive-scan-banner" role="status">
-                    <span className="hint">{scanStatusText}</span>
-                    <button type="button" className="archive-scan-cancel" onClick={() => void cancelScan()}>
-                      {t('archiveWorkspace.cancelScan')}
-                    </button>
-                  </div>
-                ) : null}
-                {lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
-                  <Notice tone="info" onDismiss={dismissPruneStatus}>
-                    {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
-                  </Notice>
-                ) : null}
+                {!sidebarCollapsed ? archiveNotices : null}
                 {dates.length === 0 ? (
                   <div className="archive-empty">
                     {roots.length === 0 ? (
@@ -503,7 +509,7 @@ export function ArchiveWorkspace({
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
                 showTelemetry={reviewTelemetry}
-                notice={playerNotice}
+                notice={mainNotices}
                 onOpenMapAppearance={openMapAppearance}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}
@@ -533,8 +539,8 @@ export function ArchiveWorkspace({
                   onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
                   onClearPointQuery={clearPointQuery}
                 />
-                {collapsedMapNotices ? (
-                  <div className="explorer-notices">{collapsedMapNotices}</div>
+                {mainNotices ? (
+                  <div className="explorer-notices">{mainNotices}</div>
                 ) : null}
               </section>
             )}

@@ -684,6 +684,32 @@ export class DesktopAppDriver {
     });
   }
 
+  async resizeToMinimum(): Promise<void> {
+    const [width, height] = await this.requireApp().evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      const [width, height] = window.getMinimumSize();
+      window.setContentSize(width, height);
+      return [width, height];
+    });
+    await this.requirePage().waitForFunction(
+      ([width, height]) => innerWidth === width && innerHeight === height,
+      [width, height],
+      { timeout: UI_WAIT_MS },
+    );
+  }
+
+  async dismissReviewNotice(text: string): Promise<void> {
+    const notice = this.requirePage().locator('.player-notices .notice').filter({ hasText: text });
+    const dismiss = notice.getByRole('button', { name: 'Dismiss', exact: true });
+    await dismiss.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const { width, height } = await dismiss.evaluate(({ clientWidth, clientHeight }) => ({
+      width: clientWidth,
+      height: clientHeight,
+    }));
+    await dismiss.click({ position: { x: width - 5, y: height / 2 }, timeout: UI_WAIT_MS });
+    await notice.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
   async collapseSidepane(): Promise<void> {
     await this.requirePage().getByRole('button', { name: 'Collapse flights pane', exact: true }).click();
     await this.sidepane().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
@@ -938,10 +964,26 @@ export class DesktopAppDriver {
   async openFileUsingMenu(fileName: string, menuPath: string): Promise<void> {
     const [menu, item] = menuPath.split('→').map((part) => part.trim());
     if (!menu || !item) throw new Error(`expected a menu path like "File → Open…", got '${menuPath}'`);
+    await this.openRecordingFile(fileName, () => this.chooseFromMenu(menu, item));
+  }
+
+  async openFileUsingShortcut(fileName: string): Promise<void> {
+    await this.openRecordingFile(fileName, () => this.requirePage().keyboard.press('Control+o'));
+  }
+
+  async tryOpeningUnreadableFile(fileName: string): Promise<void> {
+    const filePath = path.join(this.requireWorkspace().rootDir, path.basename(fileName));
+    fs.writeFileSync(filePath, 'not an MP4 recording', { flag: 'wx' });
+    await answerNativeDialog(this.requireApp(), 'open', filePath);
+    await this.chooseFromMenu('File', 'Open…');
+    await this.waitForDialogAnswersUsed('open');
+  }
+
+  private async openRecordingFile(fileName: string, openDialog: () => Promise<void>): Promise<void> {
     const clip = this.findClip(fileName);
     await this.rememberExplorerContext();
     await answerNativeDialog(this.requireApp(), 'open', clip.filePath);
-    await this.chooseFromMenu(menu, item);
+    await openDialog();
     this.selectedRecording = fileName;
     await this.assertPlayerOpen(fileName);
   }
