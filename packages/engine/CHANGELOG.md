@@ -1,5 +1,16 @@
 # drone-path-engine
 
+## 2.0.0
+
+- **Breaking:** Retire render ranges alongside in/out points. Removed
+  `ExportRequest.range`, range support from `parseExportRequest`,
+  `PipelineOptions.range`, `RecordingSummary.frameRange`, and
+  `RenderJobOptions.frameStart`; exports always cover the full recording.
+- **Breaking:** Remove automatic opening and closing zoom from map renders and
+  previews.
+- **Fixed:** Refuse redirected or oversized map tile responses over 2 MB and
+  render them as placeholder tiles instead of filling memory or the tile cache.
+
 ## 1.2.1
 
 - **Internal:** Reuse the render cancellation error across the render pipeline.

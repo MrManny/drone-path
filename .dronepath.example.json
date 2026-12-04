@@ -16,7 +16,7 @@
   "browser": null,
   "skipExisting": false,
   "recurse": false,
-  "telemetryJson": null,
+  "trackOut": null,
   "json": false,
   "quiet": false
 }

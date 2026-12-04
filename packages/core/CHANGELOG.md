@@ -1,5 +1,20 @@
 # drone-path-core
 
+## 2.0.0
+
+- **Breaking:** Retire in/out points, range slicing, and segment loop playback.
+  Video, telemetry JSON, and flight-track exports always cover the full
+  recording. Removed the `drone-path-core/frame-range` subpath,
+  `segmentTelemetryInput`, `TelemetryDocumentInput.frameStart`,
+  `selectTrackRecords`, and the track-writing `range` parameter.
+- **Breaking:** Make `drone-path-core/telemetry-json` pure by removing
+  `writeTelemetryDocument`. Use `writeTrackFile` from
+  `drone-path-core/track-write` with a `.json` file, or write
+  `serializeTelemetryDocument(buildTelemetryDocument(input))` yourself; the
+  written bytes are unchanged.
+- **Fixed:** Interpolate telemetry across the antimeridian along the shorter
+  path.
+
 ## 1.2.1
 
 - **Internal:** Share decimal rounding and Mercator latitude clamping across callers.

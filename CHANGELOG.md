@@ -1,5 +1,60 @@
 # drone-path
 
+## 2.0.0
+
+### Core libraries
+
+- **Breaking:** Video, telemetry JSON, and flight-track exports always cover
+  the full recording. In/out points, range slicing, segment loop playback, and
+  their public options and APIs are retired, including
+  `drone-path-core/frame-range`, engine render ranges, and MCP
+  `render_map_video` frame selectors.
+- **Breaking:** `drone-path-core/telemetry-json` is now pure. Use
+  `writeTrackFile` from `drone-path-core/track-write` or serialize the document
+  yourself instead of the removed `writeTelemetryDocument`.
+- **New:** Filter archive flights by total duration, GPS availability, date
+  range, recording location or folder, and the current map view.
+- **Fixed:** Interpolate telemetry across the antimeridian along the shorter
+  path, re-index sharpness when sidecars or fingerprint formats change, and
+  refuse redirected or oversized map tile downloads over 2 MB.
+
+### CLI
+
+- **Breaking:** CLI and MCP renders no longer apply automatic opening or
+  closing zoom. The retired `introSec` and `outroSec` settings are still
+  accepted during the transition, but every supplied value is ignored and named
+  in a deprecation warning. They will be removed entirely in a future release,
+  when supplying them will be an error.
+- **Fixed:** Map, track, and marker exports refuse output paths that resolve
+  onto the archive database's SQLite sidecar files, including through symlinks.
+
+### Desktop
+
+- **Breaking:** Remove timeline in/out controls, loop playback, export ranges,
+  the playback speed selector, and the `1`–`4` and `I`/`O` shortcuts. Playback
+  is always at 1×, previews and exports have no automatic opening or closing
+  zoom, and exports always cover the full recording.
+- **New:** Browse and open recordings in a unified archive-first explorer with
+  a persistent collapsible flights sidepane, cold-start onboarding, in-place
+  playback, and a Back to map control.
+- **New:** Inspect flights in 3D Review over satellite imagery and terrain with
+  adjustable Overview and Follow cameras, ground-relative altitude, and an
+  opt-in OpenStreetMap Buildings overlay with supported roof shapes.
+- **New:** Filter archive flights by duration, GPS availability, date range,
+  recording location or folder, and current map view; synchronized search and
+  filters can be cleared together. Flight cards show filenames, recording
+  dates, whole-flight duration and distance, and GPS status, and hovering a
+  card highlights its track or start on the map.
+- **New:** Export overlay videos and flight tracks directly from the archive
+  explorer, preserve map and search context while opening recordings, resize
+  the split-view map pane, and use the compact inline telemetry row and
+  streamlined 3D replay overlay.
+- **Fixed:** Keep archive scanning, filtering, map fitting, point search,
+  export progress and completion, keyboard focus, terminology, button casing,
+  and French copy consistent and responsive. Large libraries pan and zoom more
+  smoothly, unselected tracks use a neutral tone, building lookups try fallback
+  providers, and flights use the same start time for dating and filtering.
+
 ## 1.2.1
 
 ### Core libraries

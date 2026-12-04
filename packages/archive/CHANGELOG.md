@@ -1,5 +1,16 @@
 # drone-path-archive
 
+## 2.0.0
+
+- **New:** Filter archive flights by total duration, GPS availability, date
+  range, recording location or folder, and the current map view.
+- **Fixed:** Refuse map, track, marker, sharpness, and MCP export output paths
+  that resolve onto the archive database's SQLite sidecar files, including
+  through symlinks.
+- **Fixed:** Re-index sharpness when a clip's SRT sidecar changes or its index
+  entry predates the current fingerprint version instead of reusing the stale
+  entry.
+
 ## 1.2.1
 
 - **Internal:** Read flight start timestamps only for the flights in the current query.

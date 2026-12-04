@@ -5,7 +5,7 @@
   recording has that stream; fall back to the `.SRT` sidecar only when no CAM
   meta stream exists. Empty telemetry from an existing stream is an extraction
   error.
-- Keep telemetry contracts, frame ranges, spatial/gaze math, flight grouping,
+- Keep telemetry contracts, spatial/gaze math, flight grouping,
   kinematic shot segmentation, launch redaction, track serialization (`.gpx`,
   `.geojson`, `.kml`, `.kmz`, telemetry `.json`), and NLE markers pure and
   independent of rendering, CLI options, and Electron.

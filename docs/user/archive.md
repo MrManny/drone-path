@@ -4,18 +4,15 @@ The Archive workspace lets you index folders of DJI drone recordings, browse inf
 
 ## Adding, rescanning, and removing watched folders
 
-When no watched folders are configured yet, launching the app opens the empty [Review workspace](desktop-app.md#loading-a-recording). To start an archive:
+Launching the app always opens the archive-first workspace. When no watched folders are configured yet, the empty sidebar offers **Add folder…** and **Open file…**. To start an archive, choose **Add folder…** or **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar), then pick a folder containing your drone recordings.
 
-1. Choose **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar).
-2. Pick a folder containing your drone recordings.
-
-The app switches to **Archive** mode, remembers the folder, and scans it recursively in the background. When watched folders already exist at launch, the app opens directly into **Archive** mode and runs a background rescan.
+The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens the archive workspace and runs a background rescan.
 
 Click **Folders** above the Archive list (or open **View → Settings…**) to manage the watched folders, or use the quick **Rescan** button beside **Folders** to refresh in place:
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
-- **Cancel scan** replaces **Rescan** during a scan (or appears in the inline scan status banner) and keeps clips that are already indexed.
+- While a scan runs, **Cancel scan** in the inline scan status banner or the **Folders** dialog stops it and keeps clips that are already indexed.
 - **Remove** stops watching a folder and deletes its records from the archive index. Your video files stay on disk.
 
 The Archive sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
@@ -30,11 +27,11 @@ A single-clip card opens the recording in Review. Expand a multi-clip card to op
 
 ![Archive sidebar with dated thumbnail cards beside the satellite map](../images/app-archive-workspace.jpg)
 
-## Switching between Archive and Review
+## Opening recordings from Archive
 
-- Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in **Review** mode at auto-fit zoom.
-- The **Back to map** button in the header returns you to **Archive** with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
-- Opening another recording returns to **Review** without losing the archive context.
+- Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in the review player at auto-fit zoom.
+- The **Back to map** button in the header returns you to the archive map with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
+- Opening another recording replaces the player without losing the archive context.
 
 ## Browsing the multi-flight map
 
@@ -63,7 +60,7 @@ The **Recordings at this spot** popover lists the clicked coordinates and ranked
 - **Camera view** — clips with embedded DVTM telemetry whose estimated ground camera footprint covers the spot (`0 m`).
 - **Track** — clips whose GPS track passed within the zoom-scaled search radius (between `50 m` and `500 m`), sorted by closest distance.
 
-Each match shows the filename, the clip-relative timestamp (`tSec`), its match type badge, and its distance from the clicked point. Click any online match to open that recording in **Review** and jump straight to that second. Press `Esc`, click the close button, or click **Dismiss** (when no clips matched) to close the popover.
+Each match shows the filename, the clip-relative timestamp (`tSec`), its match type badge, and its distance from the clicked point. Click any online match to open that recording in Review and jump straight to that second. Press `Esc` or click **Close** to close the popover.
 
 ![Point-in-view search with the Recordings at this spot popover over the satellite map](../images/app-archive-point-search.jpg)
 
@@ -90,6 +87,8 @@ Click **Clear all** inside the filter panel or beside **Filters** (shown when an
 Each flight card shows a thumbnail, the first clip’s filename, the recording date, total duration and track distance, and a GPS status icon. Flights without GPS omit track distance. Hover over the filename or focus the card to see the full name. Press **Esc** to close it. The thumbnail falls back to a film icon when a poster is unavailable.
 
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
+
+For one flight, select it on the map and use **Export track…**, or use the download button on its flight card, to open **Export flight** for that flight alone. For one online recording with GPS telemetry, use **Export video…** on the selected map readout or clip row to render an overlay video without opening the recording in Review first.
 
 Click **Export…** above the recording list to open **Export archive**. If filters are active, the export includes only the recordings matching those filters.
 
