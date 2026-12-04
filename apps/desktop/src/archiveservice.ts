@@ -16,7 +16,8 @@ import {
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
-import { withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/store';
+import { sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
+import { archiveClipKey, withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/store';
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { LatLon } from 'drone-path-core/geo';
@@ -33,6 +34,7 @@ import type {
   ArchiveQueryFilters,
   ArchiveQueryResult,
   ArchiveScanProgress,
+  UiSession,
 } from 'drone-path-desktop/shared/ipc';
 import { isRegularFile } from './file-status.js';
 import { posterIdFor } from './archiveposters.js';
@@ -184,6 +186,19 @@ function requireArchiveRootPath(raw: unknown): string {
     throw codedDesktopError('ARCHIVE_ROOT_INVALID', 'archive folder path must not be empty');
   }
   return path.resolve(raw);
+}
+
+export function readArchiveSharpness(clipPath: string, dbPath = archiveDbPath()): UiSession['sharpness'] {
+  const resolved = fs.realpathSync(clipPath);
+  const stat = fs.statSync(resolved);
+  return defaultWithArchiveStore(dbPath, (store) => {
+    const run = store.latestSharpnessRun(archiveClipKey(resolved), {
+      fingerprintKey: sharpnessFingerprintKey(stat.size, stat.mtimeMs),
+    });
+    return run
+      ? store.readSharpnessSamples(run.runId).map(({ tSec, sharpnessScore }) => ({ tSec, sharpnessScore }))
+      : undefined;
+  });
 }
 
 export function createArchiveService(options: ArchiveServiceOptions): ArchiveService {

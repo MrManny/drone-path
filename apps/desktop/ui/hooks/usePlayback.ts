@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene } from 'drone-path-engine/renderer/scene';
@@ -32,6 +32,7 @@ export function usePlayback(
   video: PageVideo,
   durationSec: number,
   initialSeekSec?: number,
+  scrubReadout?: (index: number) => string,
 ): Playback {
   const initialFrame =
     initialSeekSec !== undefined && Number.isFinite(initialSeekSec) && initialSeekSec > 0
@@ -48,6 +49,7 @@ export function usePlayback(
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [frameStore] = useState(() => createFrameStore(initialFrame));
+  const readScrubPosition = useEffectEvent((index: number, fallback: string) => scrubReadout?.(index) ?? fallback);
 
   const handleScene = useCallback((scene: Scene) => {
     sceneRef.current = scene;
@@ -76,8 +78,7 @@ export function usePlayback(
         const readout = formatTimeReadout(i, video.fps, durationSec);
         if (scrubRef.current) {
           scrubRef.current.value = String(i);
-          // The slider announces its position as a time, not a frame index.
-          scrubRef.current.setAttribute('aria-valuetext', readout);
+          scrubRef.current.setAttribute('aria-valuetext', readScrubPosition(i, readout));
         }
         if (timeRef.current) timeRef.current.textContent = readout;
         if (playheadRef.current) {

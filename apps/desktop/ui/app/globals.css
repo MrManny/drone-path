@@ -849,12 +849,6 @@ button.primary {
   justify-content: space-between;
   gap: 8px;
 }
-.timeline-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
 .ruler {
   position: relative;
   flex: none;
@@ -939,6 +933,123 @@ button.primary {
   height: 100%;
   background: transparent;
 }
+
+.timeline-with-data {
+  --timeline-gutter: 112px;
+  height: 220px;
+  padding-block: 7px 10px;
+  overflow: visible;
+}
+.timeline-with-data .timeline-header {
+  flex: none;
+  height: 23px;
+}
+.timeline-plot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline-start: var(--timeline-gutter);
+}
+.timeline-plot .ruler {
+  height: 18px;
+}
+.timeline-lane {
+  position: relative;
+  flex: 0 0 23px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--hairline);
+  background: var(--page);
+}
+.timeline-lane-label {
+  position: absolute;
+  inset: 0 100% 0 auto;
+  display: flex;
+  align-items: center;
+  width: var(--timeline-gutter);
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.timeline-lane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.timeline-lane[data-metric='altitude'] svg { stroke: #8dbbe0; }
+.timeline-lane[data-metric='speed'] svg { stroke: #82cbb2; }
+.timeline-lane[data-metric='sharpness'] svg { stroke: #c6adf0; }
+.timeline-shot {
+  position: absolute;
+  display: block;
+  top: 2px;
+  bottom: 2px;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 0 6px;
+  border: 0;
+  border-inline-start: 2px solid var(--shot-tone);
+  border-inline-end: 1px solid var(--page);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shot-tone) 24%, var(--page));
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.timeline-shot[data-shot='takeoff'] { --shot-tone: #82cbb2; }
+.timeline-shot[data-shot='landing'] { --shot-tone: #df9dad; }
+.timeline-shot[data-shot='hover'] { --shot-tone: #a5b4bf; }
+.timeline-shot[data-shot='smooth-glide'] { --shot-tone: #8dbbe0; }
+.timeline-shot[data-shot='orbit'] { --shot-tone: #c6adf0; }
+.timeline-shot[data-shot='gimbal-reveal'] { --shot-tone: #b7c77e; }
+.timeline-shot[data-shot='reposition'] { --shot-tone: #a3a7ec; }
+button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
+.timeline-shot:focus-visible {
+  background: color-mix(in srgb, var(--shot-tone) 36%, var(--page));
+}
+.timeline-shot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.timeline-hover-line {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  border-inline-start: 1px dashed var(--text-2);
+  pointer-events: none;
+}
+.timeline-tooltip {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  z-index: 5;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.timeline-tooltip dl { margin: 4px 0 0; }
+.timeline-tooltip dl div { display: flex; justify-content: space-between; gap: 8px; }
+.timeline-tooltip dt { color: var(--text-2); }
+.timeline-tooltip dd { margin: 0; text-align: end; }
 
 /* Menu bar: slim window chrome carrying every workspace command, with
    floating dropdowns (docs/design-guidelines.md). Accent marks menu state
@@ -2926,6 +3037,12 @@ input[type='radio']:disabled {
 @media (max-height: 720px) {
   :root {
     --timeline-h: 140px;
+  }
+  .timeline-with-data {
+    height: 172px;
+  }
+  .timeline-lane {
+    flex-basis: 20px;
   }
 }
 

@@ -666,6 +666,53 @@ export class DesktopAppDriver {
     );
   }
 
+  private reviewTimeline(): Locator {
+    return this.requirePage().getByRole('region', { name: 'Timeline', exact: true });
+  }
+
+  async assertReviewLane(label: string, shown: boolean): Promise<void> {
+    const lane = this.reviewTimeline().locator('.timeline-lane-label').filter({ hasText: new RegExp(`^${escapeRegExp(label)}$`) });
+    await lane.waitFor({ state: shown ? 'visible' : 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async hoverReviewTimeline(timeSec: number): Promise<void> {
+    const page = this.requirePage();
+    const endSec = await page.evaluate(async () => {
+      const { dronepath } = window as unknown as {
+        dronepath: { getSession(): Promise<{ video: { frames: number; fps: number } } | null> };
+      };
+      const session = await dronepath.getSession();
+      return session ? (session.video.frames - 1) / session.video.fps : 0;
+    });
+    const track = this.reviewTimeline().locator('.track');
+    const box = await track.boundingBox();
+    if (!box || !(endSec > 0) || timeSec < 0 || timeSec > endSec) {
+      throw new Error(`cannot hover the Review timeline at ${timeSec} seconds`);
+    }
+    await track.hover({ position: { x: box.width * timeSec / endSec, y: box.height / 2 }, timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewTooltip(values: readonly { item: string; value: string }[]): Promise<void> {
+    const tooltip = this.reviewTimeline().getByRole('tooltip');
+    await tooltip.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const actual = await tooltip.evaluate((element) => ({
+      time: element.querySelector('strong')?.textContent,
+      ...Object.fromEntries([...element.querySelectorAll('dt')].map((term) => [
+        term.textContent, term.nextElementSibling?.textContent,
+      ])),
+    })) as Record<string, string | undefined>;
+    for (const { item, value } of values) {
+      if (actual[item] !== value) {
+        throw new Error(`expected Review tooltip ${item} to be ${JSON.stringify(value)}, got ${JSON.stringify(actual[item])}`);
+      }
+    }
+  }
+
+  async clickReviewShot(label: string): Promise<void> {
+    const band = this.reviewTimeline().getByRole('button', { name: new RegExp(`^Seek to ${escapeRegExp(label)} at `) });
+    await band.click({ timeout: UI_WAIT_MS });
+  }
+
   // ---- Flight sidepane -----------------------------------------------------
 
   private async listedFlightNames(): Promise<string[]> {

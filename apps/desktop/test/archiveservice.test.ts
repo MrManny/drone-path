@@ -8,9 +8,12 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { IndexedScanOptions } from 'drone-path-archive/indexed-scan';
 import type { ArchiveFlight, NearHit } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
+import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
+import { archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
 import type { ArchiveStore } from 'drone-path-archive/store';
+import { SHARPNESS_ANALYZER_METHOD, SHARPNESS_ANALYZER_VERSION } from 'drone-path-core/sharpness';
 import type { ArchiveScanProgress } from '../shared/ipc.js';
-import { createArchiveService } from '../src/archiveservice.js';
+import { createArchiveService, readArchiveSharpness } from '../src/archiveservice.js';
 import type { ArchiveService } from '../src/archiveservice.js';
 import { posterIdFor } from '../src/archiveposters.js';
 import type { PosterRegistration } from '../src/archiveposters.js';
@@ -28,6 +31,40 @@ beforeEach(() => {
 afterEach(cleanupTmpDirs);
 
 const TOOLS: FfmpegToolPaths = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+
+describe('readArchiveSharpness', () => {
+  it('only loads samples for a saved run matching the current recording fingerprint', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const dbPath = path.join(tmpDir(), 'archive.sqlite');
+    const clip = path.join(root, 'flight.mp4');
+    fs.writeFileSync(clip, 'video');
+    fs.writeFileSync(path.join(root, 'flight.srt'), SRT_SAMPLE);
+    const service = createArchiveService({
+      getRoots: () => [root],
+      addRootState: () => [root],
+      removeRootState: () => [],
+      deps: { dbPath, getTools: async () => TOOLS },
+    });
+    expect(readArchiveSharpness(clip, dbPath)).toBeUndefined();
+    await service.scan();
+    expect(readArchiveSharpness(clip, dbPath)).toBeUndefined();
+    withArchiveStore(dbPath, (store) => {
+      const clipKey = archiveClipKey(clip);
+      const { size, mtimeMs } = fs.statSync(clip);
+      store.saveSharpnessRun({
+        clipKey,
+        fingerprintKey: sharpnessFingerprintKey(size, mtimeMs),
+        method: SHARPNESS_ANALYZER_METHOD,
+        version: SHARPNESS_ANALYZER_VERSION,
+        settingsJson: serializeSharpnessSettings({ mode: 'sampled', stride: 30, analysisWidth: 640, minEdgeCoverage: 0.01 }),
+        samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 72, edgeCoverage: 0.15 }],
+      });
+    });
+    expect(readArchiveSharpness(clip, dbPath)).toEqual([{ tSec: 0, sharpnessScore: 72 }]);
+    fs.appendFileSync(clip, 'changed');
+    expect(readArchiveSharpness(clip, dbPath)).toBeUndefined();
+  });
+});
 
 function makeScanRecord(filePath: string): ScanRecord {
   return {
