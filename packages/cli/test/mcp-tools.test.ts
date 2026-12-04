@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ArchiveStore, CLIP_FINGERPRINT_VERSION } from 'drone-path-archive/store';
+import type { ClipUpdate } from 'drone-path-archive/store';
 import { analyzeArchiveSharpness, exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
 import type * as archiveSharpnessModule from 'drone-path-archive/sharpness';
 import { extractKeyframes } from 'drone-path-core/keyframes';
@@ -321,6 +323,98 @@ describe('archive sharpness MCP tools', () => {
       count: 2,
     });
     expect(JSON.stringify(exportOk.structuredContent)).not.toContain(realRoot);
+  });
+});
+
+describe('export_markers MCP tool', () => {
+  const fps = { num: 30000, den: 1001, value: 30000 / 1001, str: '30000/1001' };
+
+  function indexedClip(clipPath: string, durationSec: number | null): ClipUpdate {
+    return {
+      key: clipPath, availability: 'online', samples: [], overview: [],
+      fingerprint: { size: 3, mtimeMs: 1, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+      record: {
+        path: clipPath, size: 3, mtimeMs: 1, status: 'no-telemetry',
+        video: { fps, frames: 300, width: 3840, height: 2160, durationSec },
+        cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+      },
+    };
+  }
+
+  it('fills missing duration and fps from the indexed clips matching the requested paths', async () => {
+    const root = fs.realpathSync(tmpDir());
+    fs.mkdirSync(path.join(root, 'media'));
+    fs.symlinkSync(path.join(root, 'media'), path.join(root, 'link'), 'junction');
+    const canonicalClip = path.join(root, 'a.mp4');
+    const aliasedClip = path.join(root, 'link', 'b.mp4');
+    for (const file of [canonicalClip, aliasedClip]) fs.writeFileSync(file, 'mp4');
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [
+        indexedClip(canonicalClip, 10),
+        indexedClip(aliasedClip, 20),
+        indexedClip(path.join(root, 'other.mp4'), 30),
+      ], [], [], []);
+    } finally {
+      store.close();
+    }
+    const exportTool = createToolRegistry(root).get('export_markers')!;
+    const range = { startSec: 1, endSec: 2, label: 'hero' };
+
+    const lookedUp = await exportTool.handler({
+      outputPath: path.join(root, 'looked-up.csv'),
+      ranges: [
+        { ...range, clipPath: canonicalClip },
+        { ...range, clipPath: path.join(root, 'link', '..', 'a.mp4'), fps: 25 },
+        { ...range, clipPath: aliasedClip },
+      ],
+    });
+    const explicit = await exportTool.handler({
+      outputPath: path.join(root, 'explicit.csv'),
+      ranges: [
+        { ...range, clipPath: canonicalClip, durationSec: 10, fps },
+        { ...range, clipPath: canonicalClip, durationSec: 10, fps: 25 },
+        { ...range, clipPath: aliasedClip, durationSec: 20, fps },
+      ],
+    });
+
+    expect(lookedUp.isError).toBeUndefined();
+    expect(explicit.isError).toBeUndefined();
+    expect(fs.readFileSync(path.join(root, 'looked-up.csv'), 'utf8'))
+      .toBe(fs.readFileSync(path.join(root, 'explicit.csv'), 'utf8'));
+  });
+
+  it('falls back to probing when the indexed clip has no usable duration', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const clipPath = path.join(root, 'a.mp4');
+    fs.writeFileSync(clipPath, 'mp4');
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [indexedClip(clipPath, null)], [], [], []);
+    } finally {
+      store.close();
+    }
+    const tools = new Map<string, RegisteredTool>();
+    const getTools = vi.fn(async () => { throw new Error('no ffprobe in unit tests'); });
+    registerMcpTools({
+      registerTool: (name: string, config: RegisteredTool['config'], handler: RegisteredTool['handler']) => {
+        tools.set(name, { config, handler });
+      },
+    } as unknown as SdkMcpServer, {
+      archiveDb: path.join(root, 'archive.sqlite'),
+      allowedRoots: [root],
+      getTools,
+      runBatch,
+      log: () => {},
+    });
+
+    const result = await tools.get('export_markers')!.handler({
+      outputPath: path.join(root, 'markers.csv'),
+      ranges: [{ clipPath, startSec: 1, endSec: 2, label: 'hero' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(getTools).toHaveBeenCalledOnce();
   });
 });
 

@@ -7,6 +7,7 @@ import { zonedTimeMs } from './camera-time.js';
 import { groupFlightMembers } from './flight-members.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
+import { archiveClipKey } from './sharpness.js';
 import { withArchiveStore } from './store.js';
 import type { ArchiveStore, IndexedClip, SegmentFilter } from './store.js';
 
@@ -108,6 +109,16 @@ function matchingClips(store: ArchiveStore, filters: ListFilters, overview = fal
 
 export function listArchive(db: string, filters: ListFilters = {}): ArchiveClip[] {
   return withArchiveStore(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
+}
+
+/** Reads only the video metadata of the indexed clips at `paths`, keyed by the requested path. */
+export function readArchiveVideos(db: string, paths: readonly string[]): Map<string, NonNullable<ScanRecord['video']>> {
+  const keys = [...new Set(paths.map(archiveClipKey))];
+  const videos = withArchiveStore(db, (store) => store.readClipVideos(keys));
+  return new Map(paths.flatMap((file) => {
+    const video = videos.get(archiveClipKey(file));
+    return video ? [[file, video] as const] : [];
+  }));
 }
 
 export function listArchiveFlights(

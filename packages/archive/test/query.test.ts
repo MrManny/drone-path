@@ -12,6 +12,7 @@ import {
   nearArchive,
   parseDateBound,
   pruneArchiveOffline,
+  readArchiveVideos,
 } from '../src/query.js';
 import { decimateSegments } from '../src/scan-track.js';
 import type { SparseSample } from '../src/scan-track.js';
@@ -338,4 +339,18 @@ it('filters by date range bounds, path query, GPS presence, and clip duration', 
   expect(() => listArchiveSegments(db, { maxDurationSec: Number.NaN })).toThrow(
     'expected a nonnegative maximum duration in seconds',
   );
+});
+
+it('reads video metadata only for the requested indexed clips, keyed by the requested path', () => {
+  const video = { fps: { num: 30000, den: 1001, value: 30000 / 1001, str: '30000/1001' }, frames: 300, width: 3840, height: 2160, durationSec: 10.01 };
+  const withVideo = (key: string): ClipUpdate => {
+    const update = clip(key, []);
+    return { ...update, record: { ...update.record, video } };
+  };
+  const db = index(withVideo('/clips/a.mp4'), withVideo('/clips/b.mp4'), clip('/clips/no-video.mp4', []));
+
+  const videos = readArchiveVideos(db, ['/clips/a.mp4', '/clips/a.mp4', '/clips/no-video.mp4', '/clips/missing.mp4']);
+
+  expect([...videos]).toEqual([['/clips/a.mp4', video]]);
+  expect(readArchiveVideos(db, [])).toEqual(new Map());
 });
