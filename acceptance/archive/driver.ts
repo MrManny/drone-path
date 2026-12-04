@@ -20,17 +20,17 @@ export interface SeededRecordingSpec {
   availability?: 'online' | 'offline';
 }
 
-export interface ArchiveSearchOutcome {
+interface CliOutcome {
   exitCode: number;
   stdout: string;
   stderr: string;
+}
+
+export interface ArchiveSearchOutcome extends CliOutcome {
   hits: NearHit[];
 }
 
-export interface ArchiveExportOutcome {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
+export interface ArchiveExportOutcome extends CliOutcome {
   outputPath: string;
 }
 
@@ -109,80 +109,57 @@ export class ArchiveCliDriver {
   }
 
   searchNear(locationName: string, radiusM: number): ArchiveSearchOutcome {
-    const { tmpRoot, dbPath } = this.ensureInitialized();
+    const { dbPath } = this.ensureInitialized();
     const { lat, lon } = resolveLocation(locationName);
-    const dataDir = path.join(tmpRoot, 'xdg-data');
-    const cacheDir = path.join(tmpRoot, 'xdg-cache');
-    fs.mkdirSync(dataDir, { recursive: true });
-    fs.mkdirSync(cacheDir, { recursive: true });
-
-    const result = spawnSync(
-      process.execPath,
-      [
-        CLI_ENTRY,
-        'archive',
-        'near',
-        `${lat},${lon}`,
-        '--radius',
-        String(radiusM),
-        '--archive-db',
-        dbPath,
-        '--json',
-      ],
-      {
-        cwd: tmpRoot,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HOME: tmpRoot,
-          USERPROFILE: tmpRoot,
-          XDG_DATA_HOME: dataDir,
-          XDG_CACHE_HOME: cacheDir,
-          LOCALAPPDATA: cacheDir,
-        },
-      },
-    );
-
-    if (result.error) {
-      throw new Error(`failed to run CLI archive near: ${result.error.message}`, {
-        cause: result.error,
-      });
-    }
-
-    const exitCode = result.status ?? 1;
-    const stdout = result.stdout ?? '';
-    const stderr = result.stderr ?? '';
-    const hits = exitCode === 0 ? (JSON.parse(stdout) as NearHit[]) : [];
-    return { exitCode, stdout, stderr, hits };
+    const outcome = this.runCli('archive near', [
+      'archive',
+      'near',
+      `${lat},${lon}`,
+      '--radius',
+      String(radiusM),
+      '--archive-db',
+      dbPath,
+      '--json',
+    ]);
+    const hits = outcome.exitCode === 0 ? (JSON.parse(outcome.stdout) as NearHit[]) : [];
+    return { ...outcome, hits };
   }
 
   exportTracks(outputFileName: string): ArchiveExportOutcome {
     const { tmpRoot, dbPath } = this.ensureInitialized();
+    const outputPath = path.join(tmpRoot, 'exports', outputFileName);
+    const outcome = this.runCli('archive export-tracks', [
+      'archive',
+      'export-tracks',
+      outputPath,
+      '--archive-db',
+      dbPath,
+    ]);
+    return { ...outcome, outputPath };
+  }
+
+  private runCli(label: string, args: readonly string[]): CliOutcome {
+    const { tmpRoot } = this.ensureInitialized();
     const dataDir = path.join(tmpRoot, 'xdg-data');
     const cacheDir = path.join(tmpRoot, 'xdg-cache');
     fs.mkdirSync(dataDir, { recursive: true });
     fs.mkdirSync(cacheDir, { recursive: true });
-    const outputPath = path.join(tmpRoot, 'exports', outputFileName);
 
-    const result = spawnSync(
-      process.execPath,
-      [CLI_ENTRY, 'archive', 'export-tracks', outputPath, '--archive-db', dbPath],
-      {
-        cwd: tmpRoot,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HOME: tmpRoot,
-          USERPROFILE: tmpRoot,
-          XDG_DATA_HOME: dataDir,
-          XDG_CACHE_HOME: cacheDir,
-          LOCALAPPDATA: cacheDir,
-        },
+    const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
+      cwd: tmpRoot,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HOME: tmpRoot,
+        USERPROFILE: tmpRoot,
+        XDG_DATA_HOME: dataDir,
+        XDG_CACHE_HOME: cacheDir,
+        LOCALAPPDATA: cacheDir,
       },
-    );
+    });
 
     if (result.error) {
-      throw new Error(`failed to run CLI archive export-tracks: ${result.error.message}`, {
+      throw new Error(`failed to run CLI ${label}: ${result.error.message}`, {
         cause: result.error,
       });
     }
@@ -191,7 +168,6 @@ export class ArchiveCliDriver {
       exitCode: result.status ?? 1,
       stdout: result.stdout ?? '',
       stderr: result.stderr ?? '',
-      outputPath,
     };
   }
 
