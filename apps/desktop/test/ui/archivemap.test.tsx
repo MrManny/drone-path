@@ -22,6 +22,7 @@ const leafletMock = vi.hoisted(() => {
     remove: () => void;
     setStyle: (opts: Record<string, unknown>) => void;
     bringToFront: () => void;
+    bringToBack: () => void;
     bindTooltip: (text: string, opts?: unknown) => FakeLayer;
   }
 
@@ -50,6 +51,7 @@ const leafletMock = vi.hoisted(() => {
         layer.styleHistory.push(opts);
       },
       bringToFront: vi.fn(),
+      bringToBack: vi.fn(),
       bindTooltip(text) {
         layer.tooltip = text;
         return layer;
@@ -186,10 +188,18 @@ const leafletMock = vi.hoisted(() => {
         }
         layers.clear();
       });
+      const removeLayer = vi.fn((layer: FakeLayer) => {
+        layers.delete(layer);
+        for (const collection of [polylines, circleMarkers]) {
+          const index = collection.indexOf(layer);
+          if (index >= 0) collection.splice(index, 1);
+        }
+      });
       const group = {
         layers,
         addTo: vi.fn(() => group),
         clearLayers,
+        removeLayer,
         remove: clearLayers,
       };
       return group;
@@ -1040,5 +1050,53 @@ describe('ArchiveMap', () => {
     expect(onExportClipVideo).toHaveBeenCalledWith(FLIGHTS[0].clips[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Export track…' }));
     expect(onExportFlightTrack).toHaveBeenCalledWith('f1');
+  });
+
+  it('keeps unchanged clip layers across zoom, pan, and rerenders and rebuilds only changed tracks', async () => {
+    const { rerender } = render(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+    );
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    const [first, second] = leafletMock.polylines;
+
+    act(() => {
+      leafletMock.setZoom(15);
+      leafletMock.triggerMap('zoomend');
+      leafletMock.triggerMap('moveend');
+    });
+    rerender(
+      <ArchiveMap flights={[{ ...FLIGHTS[0] }]} style="satellite" selectedClipPath={null}
+        onSelectClip={vi.fn()} />,
+    );
+    expect(leafletMock.L.polyline).toHaveBeenCalledTimes(2);
+    expect(leafletMock.polylines).toEqual([first, second]);
+
+    const detailTrack = [[
+      { lat: 46.606, lon: 14.206, tSec: 0 },
+      { lat: 46.608, lon: 14.208, tSec: 5 },
+      { lat: 46.61, lon: 14.21, tSec: 10 },
+    ]];
+    const withDetail: ArchiveFlightDto[] = [{
+      ...FLIGHTS[0],
+      clips: [FLIGHTS[0].clips[0], { ...FLIGHTS[0].clips[1], track: detailTrack }],
+    }];
+    rerender(
+      <ArchiveMap flights={withDetail} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+    );
+    expect(leafletMock.L.polyline).toHaveBeenCalledTimes(3);
+    expect(leafletMock.L.polyline).toHaveBeenLastCalledWith(
+      [[46.606, 14.206], [46.608, 14.208], [46.61, 14.21]],
+      expect.anything(),
+    );
+    expect(leafletMock.polylines).toHaveLength(2);
+    expect(leafletMock.polylines[0]).toBe(first);
+    expect(leafletMock.polylines).not.toContain(second);
+
+    rerender(
+      <ArchiveMap flights={[{ ...FLIGHTS[0], clips: [FLIGHTS[0].clips[0]] }]} style="satellite"
+        selectedClipPath={null} onSelectClip={vi.fn()} />,
+    );
+    expect(leafletMock.L.polyline).toHaveBeenCalledTimes(3);
+    expect(leafletMock.polylines).toEqual([first]);
   });
 });

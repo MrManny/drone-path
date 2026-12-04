@@ -22,6 +22,7 @@ import {
   parseLocationPoint,
 } from '../lib/archivefilters.js';
 import type { ArchiveFilterState } from '../lib/archivefilters.js';
+import { createArrayStabilizer, reuseUnchangedTracks } from '../lib/archivestable.js';
 import { tryAppBridge } from '../lib/backend.js';
 import { useMountedRef } from './useMountedRef.js';
 
@@ -36,7 +37,7 @@ export interface ArchiveWorkspaceState {
   roots: string[];
   offlineRoots: ReadonlySet<string>;
   flights: ArchiveFlightDto[];
-  mapFlights: ArchiveFlightDto[];
+  mapFlights: readonly ArchiveFlightDto[];
   libraryBounds: Bbox | null;
   durationLimitSec: number;
   totalCount: number;
@@ -194,7 +195,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
             next.set(clip.path, clip.track);
           }
         }
-        setDetailTracksByPath(next);
+        setDetailTracksByPath((prev) => reuseUnchangedTracks(prev, next));
       } catch (e) {
         if (!mounted.current || detailQuerySeqRef.current !== seq) return;
         setError(classifyError(e));
@@ -513,14 +514,20 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   );
   const activeFilterCount = countActiveFilters(filters);
   const hasAnyFilter = activeFilterCount > 0 || search.trim() !== '';
+  const [stabilizeVisibleFlights] = useState(() =>
+    createArrayStabilizer<ArchiveFlightDto, ArchiveFlightDto[]>(),
+  );
+  const viewportBounds = filters.inMapView ? mapBounds : null;
   const visibleFlights = useMemo(
     () =>
-      activeFilterCount > 0
-        ? flights.filter((flight) =>
-            flightMatchesFilters(flight, filters, mapBounds, locationClipPaths),
-          )
-        : flights,
-    [activeFilterCount, filters, flights, locationClipPaths, mapBounds],
+      stabilizeVisibleFlights(
+        activeFilterCount > 0
+          ? flights.filter((flight) =>
+              flightMatchesFilters(flight, filters, viewportBounds, locationClipPaths),
+            )
+          : flights,
+      ),
+    [activeFilterCount, filters, flights, locationClipPaths, stabilizeVisibleFlights, viewportBounds],
   );
   const exportFlightIds = useMemo(
     () => (activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined),

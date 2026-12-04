@@ -274,9 +274,9 @@ export function flightMatchesFilters(
 export function filterFlightsBySearch(
   flights: readonly ArchiveFlightDto[],
   search: string,
-): ArchiveFlightDto[] {
+): readonly ArchiveFlightDto[] {
   const needle = search.trim().toLowerCase();
-  if (!needle) return [...flights];
+  if (!needle) return flights;
   const matched: ArchiveFlightDto[] = [];
   for (const flight of flights) {
     const clips = flight.clips.filter(({ path }) => leafName(path).toLowerCase().includes(needle));
