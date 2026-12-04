@@ -3,9 +3,15 @@ name: Specification ownership
 # Requires explicit designated human maintainer sanction on the current PR
 # revision whenever protected specification paths (`specs/**` or `**/*.feature`)
 # are added, edited, renamed, or deleted.
+#
+# `pull_request_target` runs this file and the gate from the base branch, so a
+# PR cannot rewrite its own gate. Head commits are only fetched as git objects
+# for `git diff`; never check out, install, or execute files from the PR head.
+# `pull_request_review` re-evaluates after a sanction review but runs the PR's
+# copy of this file, so workflow changes rely on CODEOWNERS review.
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, edited, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
@@ -23,33 +29,34 @@ jobs:
     name: Specification ownership
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
 
-      - name: Ensure PR head commit is present without shallowing history
+      - name: Require the gate script on the base branch
         run: |
-          git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr/${{ github.event.pull_request.number }}"
           if [ ! -f scripts/check-spec-ownership.mjs ]; then
-            git checkout "${{ github.event.pull_request.head.sha }}" -- \
-              scripts/check-spec-ownership.mjs \
-              scripts/lib/exec.mjs \
-              packages/core/src/errors.ts \
-              packages/tooling/src/spec-ownership-gate.ts
+            echo "::error::scripts/check-spec-ownership.mjs is missing on the base branch; the gate only runs base-branch code"
+            exit 1
           fi
+
+      - name: Fetch PR head commit objects without checking them out
+        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr/${PR_NUMBER}"
 
       - name: Check specification ownership review gate
         run: node scripts/check-spec-ownership.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
