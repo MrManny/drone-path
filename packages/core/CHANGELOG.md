@@ -1,5 +1,9 @@
 # drone-path-core
 
+## 2.0.1
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
 ## 2.0.0
 
 - **Breaking:** Retire in/out points, range slicing, and segment loop playback.

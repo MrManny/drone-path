@@ -1,5 +1,9 @@
 # drone-path-engine
 
+## 2.0.1
+
+- **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
+
 ## 2.0.0
 
 - **Breaking:** Retire render ranges alongside in/out points. Removed
