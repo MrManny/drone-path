@@ -1,5 +1,34 @@
 # drone-path
 
+## 2.1.0
+
+### Core libraries
+
+- **New:** Hovering the interactive 2D map's flight path highlights the
+  nearest point with its playback time, and clicking it reports that frame to
+  the host so it can seek there. Rendered videos are unchanged.
+
+### CLI
+
+- **Internal:** Republish 2.0.1 unchanged alongside the 2.1.0 release.
+
+### Desktop
+
+- **New:** Follow altitude, speed, and labeled shot segments on the Review
+  timeline, plus sharpness when the recording has an archive analysis. Inspect
+  values at any point or select a shot to jump to its start.
+- **New:** Hover the 2D map's flight path in Review to see the playback time at
+  the nearest point, and click it to seek the video there.
+- **New:** See live speed and altitude in the Review map strip by default,
+  independent of export HUD settings; turn them off with View → Live telemetry.
+- **New:** Switch between split and picture-in-picture layouts from the Review
+  map toolbar.
+- **New:** See the open recording's file name, duration, and recording date in
+  the Review header, with the full path on hover. Opening a recording collapses
+  the Archive sidebar for more room, and Back to map restores it.
+- **Fixed:** Start the installed Windows desktop app again; 2.0.1 crashed on
+  launch with a missing-module error.
+
 ## 2.0.1
 
 ### Core libraries

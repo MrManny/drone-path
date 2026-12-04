@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.1.0
+
+- **New:** Hovering the interactive 2D map's flight path highlights the
+  nearest point with its playback time, and clicking it reports that frame to
+  the host so it can seek there. Rendered videos are unchanged.
+
 ## 2.0.1
 
 - **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
