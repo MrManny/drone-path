@@ -203,6 +203,7 @@ const leafletMock = vi.hoisted(() => {
     layerGroup: vi.fn(() => {
       const layers = new Set<FakeLayer>();
       const clearLayers = vi.fn(() => {
+        for (const layer of layers) (layer.options.icon as { html?: HTMLElement } | undefined)?.html?.remove();
         for (const collection of [polylines, circleMarkers]) {
           collection.splice(0, collection.length, ...collection.filter((layer) => !layers.has(layer)));
         }
@@ -238,7 +239,14 @@ const leafletMock = vi.hoisted(() => {
     divIcon: vi.fn((options: Record<string, unknown>) => options),
     marker: vi.fn((point: [number, number], options: Record<string, unknown>) => {
       startMarkers.push({ point, options });
-      return makeLayer('marker', options);
+      const layer = makeLayer('marker', options);
+      const addTo = layer.addTo;
+      layer.addTo = (group) => {
+        const html = (options.icon as { html?: HTMLElement } | undefined)?.html;
+        if (html) panes.get(options.pane as string)?.append(html);
+        return addTo(group);
+      };
+      return layer;
     }),
   };
 
@@ -269,6 +277,7 @@ const leafletMock = vi.hoisted(() => {
       startMarkers.length = 0;
       canvasInstances.length = 0;
       mapCalls.length = 0;
+      for (const pane of panes.values()) pane.remove();
       panes.clear();
       vi.clearAllMocks();
     },
@@ -543,6 +552,42 @@ describe('ArchiveMap', () => {
     expect((leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html).toBe(button);
     fireEvent.click(button, { detail: 0 });
     expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
+  });
+
+  it('keeps keyboard focus on a recording start when the track set reloads', async () => {
+    const onSelectClip = vi.fn();
+    const { rerender } = render(
+      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
+        initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />,
+    );
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    document.body.append(leafletMock.fakeMap.getPane('archive-start-markers')!);
+    const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
+    act(() => button.focus());
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledTimes(1);
+    rerender(
+      <ArchiveMap flights={FLIGHTS.map((flight) => ({ ...flight }))} style="satellite" selectedClipPath={null}
+        onSelectClip={onSelectClip} />,
+    );
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    expect(button.isConnected).toBe(true);
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
+  });
+
+  it('does not pan back to a focused start after a wheel-zoom view update', async () => {
+    render(<ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
+    document.body.append(leafletMock.fakeMap.getPane('archive-start-markers')!);
+    const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
+    act(() => button.focus());
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledTimes(1);
+    act(() => leafletMock.fakeMap.setView([46.7, 14.3], 16));
+    expect(leafletMock.fakeMap.latLngToContainerPoint([46.6, 14.2])[0]).toBeLessThan(0);
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(button);
   });
 
   it('uses the first valid recorded fix and never invents a start from a bounding box', async () => {
