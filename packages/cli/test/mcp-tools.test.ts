@@ -4,10 +4,11 @@ import path from 'node:path';
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ArchiveStore, CLIP_FINGERPRINT_VERSION } from 'drone-path-archive/store';
+import { ArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey } from 'drone-path-archive/store';
 import type { ClipUpdate } from 'drone-path-archive/store';
 import { analyzeArchiveSharpness, exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
 import type * as archiveSharpnessModule from 'drone-path-archive/sharpness';
+import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { extractKeyframes } from 'drone-path-core/keyframes';
 import type { ExtractedKeyframe } from 'drone-path-core/keyframes';
 import type * as keyframesModule from 'drone-path-core/keyframes';
@@ -49,7 +50,11 @@ type RegisteredTool = {
   }>;
 };
 
-function createToolRegistry(allowedRoot: string, render = runBatch): Map<string, RegisteredTool> {
+function createToolRegistry(
+  allowedRoot: string,
+  render = runBatch,
+  getTools: () => Promise<FfmpegToolPaths> = async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }),
+): Map<string, RegisteredTool> {
   const tools = new Map<string, RegisteredTool>();
   const fakeServer = {
     registerTool(
@@ -64,7 +69,7 @@ function createToolRegistry(allowedRoot: string, render = runBatch): Map<string,
   registerMcpTools(fakeServer, {
     archiveDb: path.join(allowedRoot, 'archive.sqlite'),
     allowedRoots: [allowedRoot],
-    getTools: async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }),
+    getTools,
     runBatch: render,
     log: () => {},
   });
@@ -331,7 +336,7 @@ describe('export_markers MCP tool', () => {
 
   function indexedClip(clipPath: string, durationSec: number | null): ClipUpdate {
     return {
-      key: clipPath, availability: 'online', samples: [], overview: [],
+      key: archiveClipKey(clipPath), availability: 'online', samples: [], overview: [],
       fingerprint: { size: 3, mtimeMs: 1, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
       record: {
         path: clipPath, size: 3, mtimeMs: 1, status: 'no-telemetry',
@@ -358,7 +363,8 @@ describe('export_markers MCP tool', () => {
     } finally {
       store.close();
     }
-    const exportTool = createToolRegistry(root).get('export_markers')!;
+    const getTools = vi.fn();
+    const exportTool = createToolRegistry(root, runBatch, getTools).get('export_markers')!;
     const range = { startSec: 1, endSec: 2, label: 'hero' };
 
     const lookedUp = await exportTool.handler({
@@ -380,6 +386,7 @@ describe('export_markers MCP tool', () => {
 
     expect(lookedUp.isError).toBeUndefined();
     expect(explicit.isError).toBeUndefined();
+    expect(getTools).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(root, 'looked-up.csv'), 'utf8'))
       .toBe(fs.readFileSync(path.join(root, 'explicit.csv'), 'utf8'));
   });
