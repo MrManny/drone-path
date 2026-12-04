@@ -40,6 +40,24 @@ const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
 const VIEW_FIT_PADDING_PX = 48;
 const VIEW_FIT_MAX_ZOOM = 16;
 
+// Wait tiers: retune these for slow CI runners instead of the call sites.
+const UI_WAIT_MS = 10_000;
+const VIEW_RESTORE_WAIT_MS = 5_000;
+const SLOW_UI_WAIT_MS = 15_000;
+const NAVIGATION_WAIT_MS = 20_000;
+const STARTUP_WAIT_MS = 30_000;
+const LAUNCH_WAIT_MS = 45_000;
+const TRACK_EXPORT_WAIT_MS = 60_000;
+const EXPORT_WAIT_MS = 180_000;
+const DIAGNOSTICS_WAIT_MS = 5_000;
+
+// Fixed pauses tuned against UI timings; ArchiveMap's VIEWPORT_DEBOUNCE_MS is 180 ms.
+const MAP_SETTLE_PAUSE_MS = 300;
+const VIEWPORT_DEBOUNCE_SETTLE_MS = 600;
+const DRAG_HOLD_MS = 350;
+const DRAG_GAP_MS = 150;
+const SCROLL_SETTLE_MS = 150;
+
 export type MainPaneContent = 'map' | 'player';
 
 interface LibrarySnapshot {
@@ -63,7 +81,7 @@ function colorNear(actual: readonly number[], expected: readonly number[], toler
 async function poll<T>(
   description: string,
   attempt: () => Promise<T | null | undefined | false>,
-  timeoutMs = 10_000,
+  timeoutMs = UI_WAIT_MS,
   intervalMs = 150,
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
@@ -173,7 +191,7 @@ export class DesktopAppDriver {
       args: [MAIN_SCRIPT, `--user-data-dir=${workspace.chromiumUserDataDir}`],
       cwd: REPO_ROOT,
       env: workspace.env,
-      timeout: 45_000,
+      timeout: LAUNCH_WAIT_MS,
     });
     this.app = app;
     this.launchPid = app.process().pid ?? null;
@@ -200,7 +218,7 @@ export class DesktopAppDriver {
     }, placeholderTileBase64);
     await installNativeDialogs(app);
 
-    const page = await app.firstWindow({ timeout: 45_000 });
+    const page = await app.firstWindow({ timeout: LAUNCH_WAIT_MS });
     this.page = page;
     page.on('console', (msg) => {
       this.rendererLogLines.push(`[console:${msg.type()}] ${msg.text()}`);
@@ -210,11 +228,11 @@ export class DesktopAppDriver {
     });
 
     await page.waitForLoadState('domcontentloaded');
-    await this.sidepane().waitFor({ state: 'visible', timeout: 30_000 });
-    await this.mapCanvas().waitFor({ state: 'visible', timeout: 30_000 });
+    await this.sidepane().waitFor({ state: 'visible', timeout: STARTUP_WAIT_MS });
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: STARTUP_WAIT_MS });
 
     if (workspace.watchedRoots.length === 0) {
-      await page.locator('.archive-onboarding').waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator('.archive-onboarding').waitFor({ state: 'visible', timeout: STARTUP_WAIT_MS });
     } else {
       await this.waitForRecordingCount(workspace.indexedClips.length);
     }
@@ -225,7 +243,7 @@ export class DesktopAppDriver {
     }, this.launchMarker);
   }
 
-  private async waitForRecordingCount(count: number, timeout = 30_000): Promise<void> {
+  private async waitForRecordingCount(count: number, timeout = STARTUP_WAIT_MS): Promise<void> {
     const label = new RegExp(`^${count} recordings?$`);
     await this.requirePage().locator('.archive-clips-counts .readout').filter({ hasText: label }).waitFor({ timeout });
   }
@@ -234,17 +252,17 @@ export class DesktopAppDriver {
     await this.requirePage()
       .locator('[role="status"]')
       .filter({ hasText: /^Scanning…/ })
-      .waitFor({ state: 'hidden', timeout: 30_000 })
+      .waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS })
       .catch(() => undefined);
   }
 
   /** Waits for initial map setup and the startup scan so fitBounds and vector paths are stable. */
   private async waitForMapSettled(): Promise<void> {
     const page = this.requirePage();
-    await page.getByText('Preparing map…').waitFor({ state: 'hidden', timeout: 30_000 }).catch(() => undefined);
+    await page.getByText('Preparing map…').waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS }).catch(() => undefined);
     await this.waitForScanIdle();
     await this.readViewport();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(MAP_SETTLE_PAUSE_MS);
   }
 
   async assertNotRestarted(): Promise<void> {
@@ -270,7 +288,7 @@ export class DesktopAppDriver {
       const settled = current !== null && previous !== null && sameViewport(previous, current, 0.5) ? current : null;
       previous = current;
       return settled;
-    }, 15_000, 200);
+    }, SLOW_UI_WAIT_MS, 200);
   }
 
   private async rememberExplorerContext(): Promise<void> {
@@ -300,14 +318,14 @@ export class DesktopAppDriver {
 
   async assertSameMapViewAsBefore(): Promise<void> {
     const before = this.requireContextBefore().view;
-    await this.mapCanvas().waitFor({ state: 'visible', timeout: 20_000 });
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     let after: MapViewport | null = null;
     try {
       await poll('the Archive map to restore its view', async () => {
         after = await this.readViewport();
         // Leaflet re-centers by a pixel or two when the restored map pane settles its size.
         return sameViewport(before, after, 4);
-      }, 5_000);
+      }, VIEW_RESTORE_WAIT_MS);
     } catch (cause) {
       const actual = after ? describeViewport(after) : 'unknown';
       throw new Error(`expected the Archive map at ${describeViewport(before)}, got ${actual}`, { cause });
@@ -346,7 +364,7 @@ export class DesktopAppDriver {
     }
     await this.panTo(center);
     // Let debounced viewport consumers (map-view filter, detail queries) catch up.
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(VIEWPORT_DEBOUNCE_SETTLE_MS);
   }
 
   private async panTo(center: LatLon): Promise<void> {
@@ -368,11 +386,11 @@ export class DesktopAppDriver {
         await page.mouse.down();
         await page.mouse.move(startX + stepX, startY + stepY, { steps: 12 });
         // Holding still before release keeps Leaflet from adding inertia.
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(DRAG_HOLD_MS);
         await page.mouse.up();
         dx -= stepX;
         dy -= stepY;
-        await page.waitForTimeout(150);
+        await page.waitForTimeout(DRAG_GAP_MS);
       }
     }
     const view = await this.readViewport();
@@ -464,7 +482,7 @@ export class DesktopAppDriver {
     const page = this.requirePage();
     const clip = this.findClip(recordingName);
     const clipButton = page.locator(`[data-archive-clip="${clip.filePath.replace(/\\/g, '\\\\')}"][data-selected="true"]`);
-    await clipButton.waitFor({ state: 'visible', timeout: 10_000 });
+    await clipButton.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async openSelectedRecordingFromMap(): Promise<void> {
@@ -477,10 +495,10 @@ export class DesktopAppDriver {
 
     const popover = page.getByRole('region', { name: 'Recordings at selected point' });
     if (await popover.isVisible().catch(() => false)) {
-      await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
-      await this.pointHitButton(recordingName).click({ timeout: 10_000 });
+      await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+      await this.pointHitButton(recordingName).click({ timeout: UI_WAIT_MS });
     } else {
-      await page.locator('.archive-map-open-btn').click({ timeout: 10_000 });
+      await page.locator('.archive-map-open-btn').click({ timeout: UI_WAIT_MS });
     }
     await this.assertPlayerOpen(recordingName);
   }
@@ -493,8 +511,8 @@ export class DesktopAppDriver {
 
   async startPointSearch(): Promise<void> {
     const page = this.requirePage();
-    await page.getByRole('button', { name: 'What filmed here?' }).click({ timeout: 10_000 });
-    await page.getByText('Select a point on the map').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'What filmed here?' }).click({ timeout: UI_WAIT_MS });
+    await page.getByText('Select a point on the map').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async clickLocationOnMap(locationName: string): Promise<void> {
@@ -506,15 +524,15 @@ export class DesktopAppDriver {
     const page = this.requirePage();
     this.findClip(recordingName);
     const popover = page.getByRole('region', { name: 'Recordings at selected point' });
-    await popover.waitFor({ state: 'visible', timeout: 10_000 });
-    await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
-    await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: 10_000 });
+    await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async openRecordingFromPointPopover(recordingName: string): Promise<void> {
     await this.assertPointPopoverContains(recordingName);
     await this.rememberExplorerContext();
-    await this.pointHitButton(recordingName).click({ timeout: 10_000 });
+    await this.pointHitButton(recordingName).click({ timeout: UI_WAIT_MS });
     this.selectedRecording = recordingName;
   }
 
@@ -536,7 +554,7 @@ export class DesktopAppDriver {
     await this.requirePage()
       .getByRole('button', { name, exact: true })
       .and(this.requirePage().locator('[aria-pressed="true"]'))
-      .waitFor({ state: 'visible', timeout: 10_000 });
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   // ---- Player and layout ---------------------------------------------------
@@ -545,10 +563,10 @@ export class DesktopAppDriver {
     const page = this.requirePage();
     this.findClip(recordingName);
 
-    await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
-      timeout: 20_000,
+      timeout: NAVIGATION_WAIT_MS,
     });
     await poll(`the player to load '${recordingName}'`, async () => {
       const source = await page.evaluate(async () => {
@@ -557,13 +575,13 @@ export class DesktopAppDriver {
         return session?.video?.src ?? null;
       });
       return source !== null && source.includes(encodeURIComponent(recordingName));
-    }, 20_000);
+    }, NAVIGATION_WAIT_MS);
   }
 
   async assertPlayerChrome(): Promise<void> {
     const page = this.requirePage();
-    await page.locator('.explorer-player .map-card .map-card-map').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('.explorer-player .transport').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.locator('.explorer-player .map-card .map-card-map').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await page.locator('.explorer-player .transport').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
   }
 
   private mainPaneContent(content: MainPaneContent): Locator {
@@ -573,8 +591,8 @@ export class DesktopAppDriver {
 
   async assertMainPaneBesideSidepane(content: MainPaneContent): Promise<void> {
     const main = this.mainPaneContent(content);
-    await main.waitFor({ state: 'visible', timeout: 20_000 });
-    await this.sidepane().waitFor({ state: 'visible', timeout: 10_000 });
+    await main.waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await this.sidepane().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     await poll(`the ${content} to sit beside the flight sidepane`, async () => {
       const side = await this.sidepane().boundingBox();
       const pane = await main.boundingBox();
@@ -584,8 +602,8 @@ export class DesktopAppDriver {
 
   async assertMainPaneFillsWidth(content: MainPaneContent): Promise<void> {
     const main = this.mainPaneContent(content);
-    await main.waitFor({ state: 'visible', timeout: 20_000 });
-    await this.sidepane().waitFor({ state: 'hidden', timeout: 10_000 });
+    await main.waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await this.sidepane().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     const stage = this.requirePage().locator('.archive-stage');
     await poll(`the ${content} to fill the workspace width`, async () => {
       const pane = await main.boundingBox();
@@ -596,12 +614,12 @@ export class DesktopAppDriver {
 
   async collapseSidepane(): Promise<void> {
     await this.requirePage().getByRole('button', { name: 'Collapse flights pane', exact: true }).click();
-    await this.sidepane().waitFor({ state: 'hidden', timeout: 10_000 });
+    await this.sidepane().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async expandSidepane(): Promise<void> {
     await this.requirePage().getByRole('button', { name: 'Expand flights pane', exact: true }).click();
-    await this.sidepane().waitFor({ state: 'visible', timeout: 10_000 });
+    await this.sidepane().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async choose(label: string): Promise<void> {
@@ -609,9 +627,9 @@ export class DesktopAppDriver {
     // An open modal owns the pointer, so its buttons win over same-named ones behind the scrim.
     const modals = page.locator('[role="dialog"][aria-modal="true"]').locator('visible=true');
     const scope = (await modals.count()) > 0 ? modals.last() : page;
-    await scope.getByRole('button', { name: label, exact: true }).locator('visible=true').first().click({ timeout: 10_000 });
+    await scope.getByRole('button', { name: label, exact: true }).locator('visible=true').first().click({ timeout: UI_WAIT_MS });
     if (label === 'Back to map') {
-      await this.mapCanvas().waitFor({ state: 'visible', timeout: 20_000 });
+      await this.mapCanvas().waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
       await this.waitForMapSettled();
     }
   }
@@ -624,7 +642,7 @@ export class DesktopAppDriver {
         return video !== null && video.readyState >= 1 && Math.abs(video.currentTime - target) <= tolerance;
       },
       { target: expectedSec, tolerance: toleranceSec },
-      { timeout: 15_000 },
+      { timeout: SLOW_UI_WAIT_MS },
     );
   }
 
@@ -651,12 +669,12 @@ export class DesktopAppDriver {
   }
 
   async assertSidepaneShows(text: string): Promise<void> {
-    await this.sidepane().getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+    await this.sidepane().getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
   }
 
   async assertSidepaneOffers(labels: readonly string[]): Promise<void> {
     for (const label of labels) {
-      await this.sidepane().getByRole('button', { name: label, exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+      await this.sidepane().getByRole('button', { name: label, exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
   }
 
@@ -673,7 +691,7 @@ export class DesktopAppDriver {
       await this.rememberExplorerContext();
       this.sidepaneScrollBefore = await this.sidepaneScroller().evaluate((el) => el.scrollTop);
     }
-    await this.openClipButton(recordingName).click({ timeout: 10_000 });
+    await this.openClipButton(recordingName).click({ timeout: UI_WAIT_MS });
     this.selectedRecording = recordingName;
     await this.assertPlayerOpen(recordingName);
   }
@@ -697,12 +715,12 @@ export class DesktopAppDriver {
           if (!box || !view) return false;
           await this.requirePage().mouse.move(view.x + view.width / 2, view.y + view.height / 2);
           await this.requirePage().mouse.wheel(0, box.y < view.y ? -120 : 120);
-          await this.requirePage().waitForTimeout(150);
+          await this.requirePage().waitForTimeout(SCROLL_SETTLE_MS);
           return false;
         }
       }
       return true;
-    }, 20_000, 50);
+    }, NAVIGATION_WAIT_MS, 50);
     const scrollTop = await scroller.evaluate((el) => el.scrollTop);
     if (scrollTop === 0) throw new Error('the flight sidepane did not need scrolling; the fixture is too short');
   }
@@ -733,7 +751,7 @@ export class DesktopAppDriver {
     const rail = this.sidepane().getByRole('region', { name: 'Archive filters' });
     if (!(await rail.isVisible().catch(() => false))) {
       await this.sidepane().locator('.archive-filter-toggle').click();
-      await rail.waitFor({ state: 'visible', timeout: 10_000 });
+      await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
     return rail;
   }
@@ -832,9 +850,9 @@ export class DesktopAppDriver {
     await this.sidepane().getByRole('button', { name: /^Folders · \d+$/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Watched folders', exact: true });
     await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
-    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: 10_000 });
+    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: UI_WAIT_MS });
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     const workspace = this.requireWorkspace();
     workspace.unwatch(folderName);
     await this.waitForRecordingCount(workspace.indexedClips.length);
@@ -858,18 +876,18 @@ export class DesktopAppDriver {
     const popover = this.requirePage().getByRole('region', { name: 'Recordings at selected point' });
     if (await popover.isVisible().catch(() => false)) {
       await popover.getByRole('button', { name: 'Close', exact: true }).click();
-      await popover.waitFor({ state: 'hidden', timeout: 10_000 });
+      await popover.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
     await this.requirePage()
       .locator('.archive-map-container')
       .getByRole('button', { name: label, exact: true })
-      .click({ timeout: 10_000 });
+      .click({ timeout: UI_WAIT_MS });
   }
 
   async chooseSidepaneAction(label: string): Promise<void> {
     await this.rememberExplorerContext();
     await this.sidepane().locator('.archive-clips-summary').getByRole('button', { name: label, exact: true }).click({
-      timeout: 10_000,
+      timeout: UI_WAIT_MS,
     });
   }
 
@@ -878,19 +896,19 @@ export class DesktopAppDriver {
   }
 
   async assertDialogShows(title: string, text: string): Promise<void> {
-    await this.dialog(title).getByText(text).first().waitFor({ state: 'visible', timeout: 10_000 });
+    await this.dialog(title).getByText(text).first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async assertOverlayPreview(recordingName: string): Promise<void> {
     const dialog = this.dialog('Export video');
-    await dialog.locator('.export-preview .scene-host').waitFor({ state: 'visible', timeout: 15_000 });
+    await dialog.locator('.export-preview .scene-host').waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
     await dialog.locator('.export-preview-target').filter({ hasText: new RegExp(`^${escapeRegExp(recordingName)}$`) }).waitFor({
-      timeout: 15_000,
+      timeout: SLOW_UI_WAIT_MS,
     });
   }
 
   async assertMapInMainPane(): Promise<void> {
-    await this.mainPaneContent('map').waitFor({ state: 'visible', timeout: 10_000 });
+    await this.mainPaneContent('map').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     if ((await this.mainPaneContent('player').count()) > 0) throw new Error('the player replaced the Archive map');
   }
 
@@ -901,7 +919,7 @@ export class DesktopAppDriver {
     const dialogWasOpen = await answerNativeDialog(app, 'save', outPath);
     if (!dialogWasOpen) {
       await this.requirePage().getByRole('dialog').getByRole('button', { name: 'Start export', exact: true }).click({
-        timeout: 10_000,
+        timeout: UI_WAIT_MS,
       });
     }
     await this.waitForDialogAnswersUsed('save');
@@ -926,7 +944,7 @@ export class DesktopAppDriver {
     })).trim();
   }
 
-  async assertReported(message: string, timeout = 180_000): Promise<void> {
+  async assertReported(message: string, timeout = EXPORT_WAIT_MS): Promise<void> {
     const status = this.requirePage()
       .locator('[role="status"]')
       .filter({ hasText: new RegExp(`^${escapeRegExp(message)}$`) })
@@ -941,7 +959,7 @@ export class DesktopAppDriver {
   async closeDialog(title: string): Promise<void> {
     const dialog = this.dialog(title);
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async assertOverlayVideo(fileName: string, recordingName: string): Promise<void> {
@@ -965,7 +983,7 @@ export class DesktopAppDriver {
       if (!fs.existsSync(outPath)) return null;
       const probe = probeDuration(outPath);
       return probe.videoStreams > 0 && Number.isFinite(probe.duration) ? probe : null;
-    }, 180_000, 1_000);
+    }, EXPORT_WAIT_MS, 1_000);
     if (Math.abs(actual.duration - expected) > 0.6) {
       throw new Error(`expected a ${expected.toFixed(2)} s overlay for '${recordingName}', got ${actual.duration.toFixed(2)} s`);
     }
@@ -977,7 +995,7 @@ export class DesktopAppDriver {
       if (!fs.existsSync(outPath)) return null;
       const text = fs.readFileSync(outPath, 'utf8');
       return text.includes('</gpx>') ? text : null;
-    }, 60_000, 250);
+    }, TRACK_EXPORT_WAIT_MS, 250);
     const tracks = parseGpxTracks(xml);
     const clips = recordings.map((name) => this.findClip(name));
     const unmatched = tracks.filter((track) => !clips.some((clip) => trackFollowsClip(track, clip)));
@@ -1012,7 +1030,7 @@ export class DesktopAppDriver {
 
     if (this.page && !this.page.isClosed()) {
       try {
-        screenshotBuffer = await this.page.screenshot({ timeout: 5_000 });
+        screenshotBuffer = await this.page.screenshot({ timeout: DIAGNOSTICS_WAIT_MS });
         screenshotPath = path.join(diagnosticsDir, 'failure.png');
         fs.writeFileSync(screenshotPath, screenshotBuffer);
       } catch {
@@ -1043,7 +1061,7 @@ export class DesktopAppDriver {
       try {
         await Promise.race([
           app.close(),
-          new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
+          new Promise<void>((resolve) => setTimeout(resolve, DIAGNOSTICS_WAIT_MS)),
         ]);
       } catch {
         // Fall through to hard kill if graceful shutdown stalled.
