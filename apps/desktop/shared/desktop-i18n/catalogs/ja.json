@@ -255,6 +255,7 @@
   "mapAppearancePreview.recording": "撮影動画 — 飛行経路をプレビューしています",
   "mapCard.map": "地図",
   "mapCard.noFlightPathYet": "飛行経路がまだありません。",
+  "mapCard.pictureInPictureTooltip": "ピクチャーインピクチャー（P）",
   "mapCard.preparingMap": "地図を準備中…",
   "mapStrip.altitudeValue": "高度: {value} m",
   "mapStrip.mapAppearance": "地図の外観",

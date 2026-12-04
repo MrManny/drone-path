@@ -264,6 +264,7 @@
   "mapAppearancePreview.recording": "L’aperçu montre le vol de ton enregistrement",
   "mapCard.map": "Carte",
   "mapCard.noFlightPathYet": "Aucune trajectoire pour le moment.",
+  "mapCard.pictureInPictureTooltip": "Image dans l’image (P)",
   "mapCard.preparingMap": "Préparation de la carte…",
   "mapStrip.altitudeValue": "Altitude : {value} m",
   "mapStrip.mapAppearance": "Apparence de la carte",

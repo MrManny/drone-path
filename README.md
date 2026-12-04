@@ -117,7 +117,7 @@ browsing inferred flights on a multi-flight map, searching **"What filmed here?"
 by location or camera gaze, filtering by duration, GPS, date, location, or map view, managing
 offline drives, and exporting combined tracks or interactive HTML maps; and
 **Review** for inspecting a recording and its synchronized flight map on one
-shared timeline. Use the map beside the recording or as a corner overlay.
+shared timeline. Use the map toolbar to switch between a side-by-side view and a corner overlay.
 The 3D replay follows the drone with an adjustable camera and optional buildings
 with roof shapes. See the
 [Desktop app guide](docs/user/desktop-app.md) and

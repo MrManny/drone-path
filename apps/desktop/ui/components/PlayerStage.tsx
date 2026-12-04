@@ -27,6 +27,7 @@ interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData;
   layout: StageLayout;
+  onSwapLayout: () => void;
   videoRef: RefObject<HTMLVideoElement | null>;
   onScene: (scene: Scene) => void;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
@@ -45,6 +46,7 @@ export function PlayerStage({
   video,
   sceneData,
   layout,
+  onSwapLayout,
   videoRef,
   onScene,
   onReplayFrame,
@@ -193,6 +195,7 @@ export function PlayerStage({
         onReplayCamera={onReplayCamera}
         replayAltitude={replayAltitude}
         layout={layout}
+        onSwapLayout={onSwapLayout}
         frame={frame}
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={zoomControls}

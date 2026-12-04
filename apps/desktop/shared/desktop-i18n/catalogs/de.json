@@ -264,6 +264,7 @@
   "mapAppearancePreview.recording": "Aufnahme · Die Vorschau zeigt deinen Flug",
   "mapCard.map": "Karte",
   "mapCard.noFlightPathYet": "Noch keine Flugroute.",
+  "mapCard.pictureInPictureTooltip": "Bild im Bild (P)",
   "mapCard.preparingMap": "Karte wird vorbereitet…",
   "mapStrip.altitudeValue": "Höhe: {value} m",
   "mapStrip.mapAppearance": "Kartendarstellung",

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
+import { PanelRight, PictureInPicture2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
@@ -20,6 +21,7 @@ type MapCardProps =
       data: SceneData;
       onScene: (scene: Scene) => void;
       layout: StageLayout;
+      onSwapLayout?: () => void;
       frame?: FrameSource;
       onOpenMapAppearance?: () => void;
       zoomControls?: ZoomControls;
@@ -39,6 +41,8 @@ const LEVEL_FLIGHT: readonly number[] = [];
 export function MapCard(props: MapCardProps) {
   const t = useTranslation();
   const { layout } = props;
+  const isOverlay = layout === 'overlay';
+  const LayoutIcon = isOverlay ? PictureInPicture2 : PanelRight;
   const withScene = props.data === null ? null : props;
   const [delivery, setDelivery] = useState<SceneDelivery | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -134,14 +138,29 @@ export function MapCard(props: MapCardProps) {
                 />
               </div>
             ) : null}
-            {withScene.onReplayFrame ? (
+            {withScene.onReplayFrame || withScene.onSwapLayout ? (
               <div className="replay-toolbar">
-                <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
-                  <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
-                  <button type="button" aria-pressed={activeSource !== null} onClick={() => {
-                    if (!activeSource) setReplay('requested');
-                  }}>3D</button>
-                </div>
+                {withScene.onReplayFrame ? (
+                  <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+                    <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+                    <button type="button" aria-pressed={activeSource !== null} onClick={() => {
+                      if (!activeSource) setReplay('requested');
+                    }}>3D</button>
+                  </div>
+                ) : null}
+                {withScene.onSwapLayout ? (
+                  <button
+                    type="button"
+                    className="replay-layout-toggle"
+                    aria-label={t('menumodel.pictureInPicture')}
+                    aria-pressed={isOverlay}
+                    aria-keyshortcuts="P"
+                    title={t('mapCard.pictureInPictureTooltip')}
+                    onClick={withScene.onSwapLayout}
+                  >
+                    <LayoutIcon aria-hidden="true" />
+                  </button>
+                ) : null}
                 {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
                 {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
                 {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
@@ -157,7 +176,7 @@ export function MapCard(props: MapCardProps) {
             visibleZoom={withScene.data.zoom}
           />
           {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
-          {withScene.onReplayFrame ? null : <div className="map-overlay-tag">{t('mapCard.map')}</div>}
+          {withScene.onReplayFrame || withScene.onSwapLayout ? null : <div className="map-overlay-tag">{t('mapCard.map')}</div>}
         </>
       )}
     </div>
