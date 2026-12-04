@@ -1,5 +1,9 @@
 # drone-path-core
 
+## 2.1.0
+
+- **Internal:** Republish 2.0.1 unchanged alongside the 2.1.0 release.
+
 ## 2.0.1
 
 - **Internal:** Republish 2.0.0 unchanged alongside the desktop re-release.
