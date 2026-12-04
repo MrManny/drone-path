@@ -1,21 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 
-export function pathKey(
-  p: string,
-  platform: NodeJS.Platform = process.platform,
-): string {
-  const resolved = platform === 'win32' ? path.win32.resolve(p) : path.posix.resolve(p);
-  return platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
-export function samePath(
-  a: string,
-  b: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  return pathKey(a, platform) === pathKey(b, platform);
-}
+export { pathKey, samePath } from 'drone-path-core/paths';
 
 export function uniquePath(
   dir: string,

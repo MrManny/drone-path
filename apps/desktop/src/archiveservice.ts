@@ -20,6 +20,7 @@ import { withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { LatLon } from 'drone-path-core/geo';
+import { pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
 import { codedDesktopError } from 'drone-path-desktop/shared/errors';
@@ -176,11 +177,6 @@ function isAbortError(error: unknown): boolean {
 function isWithinScanRoot(root: string, filePath: string): boolean {
   const rel = path.relative(path.resolve(root), filePath);
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-}
-
-function clipLookupKey(filePath: string): string {
-  const resolved = path.resolve(filePath);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 function requireArchiveRootPath(raw: unknown): string {
@@ -435,7 +431,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     },
 
     clipAvailability(clipPath: string): ArchiveAvailability | null {
-      const key = clipLookupKey(clipPath);
+      const key = pathKey(clipPath);
       return withArchiveStoreFn(dbPath, (store) => store.availabilityOf(key));
     },
 

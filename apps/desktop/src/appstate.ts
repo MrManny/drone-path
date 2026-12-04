@@ -10,6 +10,7 @@ import {
   parseSettingsPatch,
 } from 'drone-path-engine/config';
 import type { RenderConfig, SettingsPatch } from 'drone-path-engine/config';
+import { pathKey } from 'drone-path-core/paths';
 import { isRecord, parseValue, strictShape } from 'drone-path-core/validation';
 
 export const APP_STATE_VERSION = 1;
@@ -25,17 +26,12 @@ export function emptyAppState(): AppState {
   return { settings: null, lastOpenDir: null, language: null, archiveRoots: [] };
 }
 
-function archiveRootKey(dir: string): string {
-  const resolved = path.resolve(dir);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
 export function normalizeArchiveRoots(dirs: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const dir of dirs) {
     const resolved = path.resolve(dir);
-    const key = archiveRootKey(resolved);
+    const key = pathKey(resolved);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(resolved);
@@ -160,11 +156,11 @@ export function removeArchiveRoot(state: AppState, dir: string): AppState {
   if (typeof dir !== 'string' || dir.trim().length === 0) {
     throw new Error('archive root must be a non-empty path');
   }
-  const target = archiveRootKey(dir);
+  const target = pathKey(dir);
   return {
     ...state,
     archiveRoots: normalizeArchiveRoots(state.archiveRoots).filter(
-      (existing) => archiveRootKey(existing) !== target,
+      (existing) => pathKey(existing) !== target,
     ),
   };
 }
