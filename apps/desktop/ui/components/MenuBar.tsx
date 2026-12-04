@@ -15,6 +15,8 @@ export interface MenuBarProps {
   modalOpen: boolean;
   /** Extra tooltips per item, e.g. the telemetry save scope. */
   itemTitles?: Partial<Record<MenuItemId, string>>;
+  /** Checked state for toggleable menu items. */
+  checkedItems?: Partial<Record<MenuItemId, boolean>>;
   onActivate: (item: MenuItemId) => void;
   onMenuOpenChange: (open: boolean) => void;
 }
@@ -24,6 +26,7 @@ export function MenuBar({
   opening,
   modalOpen,
   itemTitles,
+  checkedItems,
   onActivate,
   onMenuOpenChange,
 }: MenuBarProps) {
@@ -136,6 +139,7 @@ export function MenuBar({
                 active={state.active}
                 flags={flags}
                 titles={itemTitles}
+                checkedItems={checkedItems}
                 onHoverRow={(index) => dispatch({ type: 'hoverRow', index })}
                 onActivateRow={(index) => dispatch({ type: 'activateRow', index })}
               />

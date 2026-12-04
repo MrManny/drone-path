@@ -1,5 +1,6 @@
 'use client';
 
+import { Check } from 'lucide-react';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReactNode, Ref } from 'react';
 
@@ -11,6 +12,8 @@ export interface MenuRowProps {
   icon: ReactNode;
   active: boolean;
   disabled: boolean;
+  /** When defined, renders as a menuitemcheckbox with an aria-checked indicator. */
+  checked?: boolean;
   onHover: () => void;
   onActivate: () => void;
   /** Roving focus target for the live row (aria-activedescendant is not used). */
@@ -24,6 +27,7 @@ export function MenuRow({
   icon,
   active,
   disabled,
+  checked,
   onHover,
   onActivate,
   buttonRef,
@@ -36,7 +40,8 @@ export function MenuRow({
     <button
       type="button"
       ref={buttonRef}
-      role="menuitem"
+      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      aria-checked={checked}
       aria-disabled={disabled || undefined}
       className={`menu-row${active ? ' active' : ''}`}
       tabIndex={-1}
@@ -48,6 +53,7 @@ export function MenuRow({
       <span className="menu-selbar" aria-hidden="true" />
       <span className="menu-item-icon">{icon}</span>
       <span className="menu-item-label">{label}</span>
+      {checked ? <Check size={14} className="menu-item-check" aria-hidden="true" /> : null}
       {hint ? (
         <span className="menu-item-hint" aria-hidden="true">
           {hint === 'Ctrl+O' ? t('menuBar.openShortcut') : hint}

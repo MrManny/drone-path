@@ -250,7 +250,7 @@ describe('MapAppearanceModal chips', () => {
     }
     expect(
       screen.getByText(
-        'This recording has no altitude telemetry, so the Altitude chip stays off and the map strip shows no Altitude value.',
+        'This recording has no altitude telemetry, so the Altitude chip stays off.',
       ),
     ).toBeTruthy();
   });
