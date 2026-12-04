@@ -993,6 +993,45 @@ describe('ArchiveMap', () => {
       expect(onViewportChange).toHaveBeenCalledTimes(2);
       expect(onViewportChange).toHaveBeenLastCalledWith(expect.objectContaining({ minLat: 46.6 }));
     });
+
+    it('reports detail tracks for the fitted view once the fit settles', async () => {
+      const onDetailViewportChange = vi.fn();
+      render(
+        <ArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onViewportChange={vi.fn()}
+          onDetailViewportChange={onDetailViewportChange}
+        />,
+      );
+
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+
+      vi.useFakeTimers();
+      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+        const settle = () => {
+          leafletMock.setZoom(15);
+          leafletMock.triggerMap('zoomend');
+          leafletMock.triggerMap('moveend');
+        };
+        if (async) setTimeout(settle, 250);
+        else settle();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(onDetailViewportChange).toHaveBeenCalledTimes(1);
+      expect(onDetailViewportChange).toHaveBeenLastCalledWith({
+        minLat: 46.6,
+        maxLat: 46.61,
+        minLon: 14.2,
+        maxLon: 14.21,
+      });
+    });
   });
 
   it('reports onMapViewChange on moveend, zoomend, and Fit all', async () => {

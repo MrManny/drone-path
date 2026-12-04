@@ -357,24 +357,28 @@ export function ArchiveMap({
   );
 
   // Leaflet reports a programmatic view change with zoomend and/or moveend, synchronously or
-  // after an animation, but always ends it with one moveend; suppress until that one.
-  const runProgrammaticMove = useCallback((map: Leaflet.Map, move: () => void) => {
-    suppressViewportRef.current = true;
-    map.once('moveend', () => {
-      suppressViewportRef.current = false;
-    });
-    move();
-  }, []);
+  // after an animation, but always ends it with one moveend; suppress until that one, which
+  // is also the first moment the final view is known for detail tracks.
+  const runProgrammaticMove = useCallback(
+    (map: Leaflet.Map, move: () => void) => {
+      suppressViewportRef.current = true;
+      map.once('moveend', () => {
+        suppressViewportRef.current = false;
+        emitDetailViewport(map);
+      });
+      move();
+    },
+    [emitDetailViewport],
+  );
 
   const fitMapTo = useCallback(
     (map: Leaflet.Map, L: typeof Leaflet, bbox: Bbox) => {
       runProgrammaticMove(map, () => map.fitBounds(toLeafletBounds(L, bbox), FIT_OPTIONS));
       setZoom(map.getZoom());
-      emitDetailViewport(map);
       emitBounds(map);
       emitMapView(map);
     },
-    [emitBounds, emitDetailViewport, emitMapView, runProgrammaticMove],
+    [emitBounds, emitMapView, runProgrammaticMove],
   );
 
   useEffect(() => {
@@ -427,7 +431,6 @@ export function ArchiveMap({
           else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
         });
         setZoom(map.getZoom());
-        emitDetailViewport(map);
         emitBounds(map);
       }
 
