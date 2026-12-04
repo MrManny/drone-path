@@ -32,6 +32,7 @@ const MIN_VISIBLE_TRACK_PX = 12;
 export const ARCHIVE_DETAIL_MIN_ZOOM = 14;
 const DEFAULT_CENTER: [number, number] = [20, 0];
 const DEFAULT_ZOOM = 2;
+const FIT_OPTIONS: Leaflet.FitBoundsOptions = { padding: [32, 32], maxZoom: 16 };
 
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
@@ -343,10 +344,7 @@ export function ArchiveMap({
 
   const scheduleViewportUpdate = useCallback(
     (map: Leaflet.Map) => {
-      if (suppressViewportRef.current) {
-        suppressViewportRef.current = false;
-        return;
-      }
+      if (suppressViewportRef.current) return;
       if (viewportTimerRef.current) clearTimeout(viewportTimerRef.current);
       viewportTimerRef.current = setTimeout(() => {
         viewportTimerRef.current = null;
@@ -356,6 +354,27 @@ export function ArchiveMap({
       }, VIEWPORT_DEBOUNCE_MS);
     },
     [emitDetailViewport],
+  );
+
+  // Leaflet reports a programmatic view change with zoomend and/or moveend, synchronously or
+  // after an animation, but always ends it with one moveend; suppress until that one.
+  const runProgrammaticMove = useCallback((map: Leaflet.Map, move: () => void) => {
+    suppressViewportRef.current = true;
+    map.once('moveend', () => {
+      suppressViewportRef.current = false;
+    });
+    move();
+  }, []);
+
+  const fitMapTo = useCallback(
+    (map: Leaflet.Map, L: typeof Leaflet, bbox: Bbox) => {
+      runProgrammaticMove(map, () => map.fitBounds(toLeafletBounds(L, bbox), FIT_OPTIONS));
+      setZoom(map.getZoom());
+      emitDetailViewport(map);
+      emitBounds(map);
+      emitMapView(map);
+    },
+    [emitBounds, emitDetailViewport, emitMapView, runProgrammaticMove],
   );
 
   useEffect(() => {
@@ -397,27 +416,20 @@ export function ArchiveMap({
       }
 
       const savedView = initialMapViewRef.current;
-      if (savedView) {
-        // Restoring a saved view marks auto-fit done so spatialBounds updates do not override it.
+      if (!savedView && initialBounds) {
         hasAutoFittedRef.current = true;
-        suppressViewportRef.current = true;
-        map.setView([savedView.center.lat, savedView.center.lon], savedView.zoom);
-        suppressViewportRef.current = false;
-      } else if (initialBounds) {
-        hasAutoFittedRef.current = true;
-        suppressViewportRef.current = true;
-        map.fitBounds(toLeafletBounds(L, initialBounds), { padding: [32, 32], maxZoom: 16 });
-        suppressViewportRef.current = false;
-        emitMapView(map);
+        fitMapTo(map, L, initialBounds);
       } else {
-        suppressViewportRef.current = true;
-        map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-        suppressViewportRef.current = false;
+        // Restoring a saved view marks auto-fit done so spatialBounds updates do not override it.
+        if (savedView) hasAutoFittedRef.current = true;
+        runProgrammaticMove(map, () => {
+          if (savedView) map.setView([savedView.center.lat, savedView.center.lon], savedView.zoom);
+          else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+        });
+        setZoom(map.getZoom());
+        emitDetailViewport(map);
+        emitBounds(map);
       }
-
-      setZoom(map.getZoom());
-      emitDetailViewport(map);
-      emitBounds(map);
 
       const handleMoveOrZoom = () => {
         setZoom(map.getZoom());
@@ -459,7 +471,7 @@ export function ArchiveMap({
       tileLayerRef.current = null;
       vectorGroupRef.current = null;
     };
-  }, [emitBounds, emitDetailViewport, emitMapView, scheduleViewportUpdate]);
+  }, [emitBounds, emitDetailViewport, emitMapView, fitMapTo, runProgrammaticMove, scheduleViewportUpdate]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -521,15 +533,9 @@ export function ArchiveMap({
     if (!hasAutoFittedRef.current || pendingFitAllRef.current) {
       hasAutoFittedRef.current = true;
       pendingFitAllRef.current = false;
-      suppressViewportRef.current = true;
-      map.fitBounds(toLeafletBounds(L, fitTarget), { padding: [32, 32], maxZoom: 16 });
-      suppressViewportRef.current = false;
-      setZoom(map.getZoom());
-      emitDetailViewport(map);
-      emitBounds(map);
-      emitMapView(map);
+      fitMapTo(map, L, fitTarget);
     }
-  }, [emitBounds, emitDetailViewport, emitMapView, libraryBounds, mapReady, spatialBounds]);
+  }, [fitMapTo, libraryBounds, mapReady, spatialBounds]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -740,18 +746,12 @@ export function ArchiveMap({
     const target = libraryBounds !== undefined ? libraryBounds : (fullBoundsRef.current ?? spatialBounds);
     if (L && map && target) {
       pendingFitAllRef.current = false;
-      suppressViewportRef.current = true;
-      map.fitBounds(toLeafletBounds(L, target), { padding: [32, 32], maxZoom: 16 });
-      suppressViewportRef.current = false;
-      setZoom(map.getZoom());
-      emitDetailViewport(map);
-      emitBounds(map);
-      emitMapView(map);
+      fitMapTo(map, L, target);
     } else if (lastDetailActiveRef.current) {
       lastDetailActiveRef.current = false;
       onDetailViewportChangeRef.current?.(null);
     }
-  }, [emitBounds, emitDetailViewport, emitMapView, libraryBounds, spatialBounds]);
+  }, [fitMapTo, libraryBounds, spatialBounds]);
 
   const activeClipItem =
     (hoveredClipPath ? itemByPath.get(hoveredClipPath) : undefined) ??
