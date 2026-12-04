@@ -17,6 +17,7 @@ export interface PlayerPaneProps {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  showTelemetry?: boolean;
   notice: ReactNode;
   onOpenMapAppearance: () => void;
   dispatch: (action: HotkeyAction) => void;
@@ -28,6 +29,7 @@ export function PlayerPane({
   settings,
   onSettingsChange,
   initialSeekSec,
+  showTelemetry,
   notice,
   onOpenMapAppearance,
   dispatch,
@@ -38,6 +40,7 @@ export function PlayerPane({
     settings,
     onSettingsChange,
     initialSeekSec,
+    showTelemetry,
     onOpenMapAppearance,
   });
 

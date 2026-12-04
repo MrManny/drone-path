@@ -9,6 +9,7 @@ export type MenuItemId =
   | 'exportVideo'
   | 'exportTelemetry'
   | 'settings'
+  | 'reviewTelemetry'
   | 'appSettings'
   | 'exit'
   | 'swap'
@@ -67,6 +68,7 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       items: [
         { id: 'settings', label: t('menumodel.mapAppearance'), icon: 'settings' },
         { id: 'swap', label: t('menumodel.pictureInPicture'), icon: 'swap', hint: 'P' },
+        { id: 'reviewTelemetry', label: t('menumodel.liveTelemetry'), icon: 'telemetry' },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
       ],
     },
@@ -101,8 +103,9 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
     case 'swap':
       return flags.hasRecording;
     case 'appSettings':
+    case 'reviewTelemetry':
     case 'settings':
-      // Map appearance applies to future exports, so it is live from startup.
+      // Map appearance and Review telemetry preferences are live from startup.
       return true;
     case 'exit':
     case 'documentation':

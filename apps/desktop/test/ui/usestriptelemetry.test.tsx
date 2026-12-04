@@ -9,8 +9,7 @@ import type { FrameSource } from '../../ui/lib/framestore.js';
 import { createFrameStore } from '../../ui/lib/framestore.js';
 import type { StripTelemetry, TelemetrySource } from '../../ui/lib/stripreadout.js';
 
-const SOURCE: TelemetrySource = {
-  hud: { heading: false, alt: true, speed: true },
+const SOURCE: Partial<TelemetrySource> = {
   speed: [0, 0.04, 2.5, null],
   alt: [0, 0.2, -4.4, 9],
 };
@@ -20,14 +19,16 @@ let latest: StripTelemetry;
 function Probe({
   source,
   frame,
+  enabled,
   onRender,
 }: {
-  source?: TelemetrySource;
+  source?: Partial<TelemetrySource>;
   frame?: FrameSource;
+  enabled?: boolean;
   onRender?: () => void;
 }): ReactElement {
   onRender?.();
-  latest = useStripTelemetry(source, frame);
+  latest = useStripTelemetry(source, frame, enabled);
   return <span />;
 }
 
@@ -37,7 +38,7 @@ afterEach(() => {
 
 describe('useStripTelemetry', () => {
   it('reads frame 0 when no frame source is given', () => {
-    render(<Probe source={{ ...SOURCE, speed: [1.25], alt: [12.6] }} />);
+    render(<Probe source={{ speed: [1.25], alt: [12.6] }} />);
     expect(latest).toEqual({ speed: '1.3', alt: '13' });
   });
 
@@ -61,11 +62,13 @@ describe('useStripTelemetry', () => {
     expect(latest).toEqual({ speed: null, alt: '9' });
   });
 
-  it('recomputes at the current frame when the telemetry source changes', () => {
+  it('returns empty telemetry when disabled and recomputes when re-enabled', () => {
     const store = createFrameStore(2);
-    const { rerender } = render(<Probe source={SOURCE} frame={store} />);
+    const { rerender } = render(<Probe source={SOURCE} frame={store} enabled />);
     expect(latest).toEqual({ speed: '2.5', alt: '-4' });
-    rerender(<Probe source={{ ...SOURCE, hud: { ...SOURCE.hud, speed: false } }} frame={store} />);
-    expect(latest).toEqual({ speed: null, alt: '-4' });
+    rerender(<Probe source={SOURCE} frame={store} enabled={false} />);
+    expect(latest).toEqual({ speed: null, alt: null });
+    rerender(<Probe source={SOURCE} frame={store} enabled />);
+    expect(latest).toEqual({ speed: '2.5', alt: '-4' });
   });
 });

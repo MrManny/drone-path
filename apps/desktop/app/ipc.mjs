@@ -138,6 +138,11 @@ function registerSettingsHandlers(controller, devUrl) {
     controller.saveSettings(raw);
     return { ok: true };
   });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.getReviewTelemetry, () => controller.getReviewTelemetry());
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveReviewTelemetry, (raw) => {
+    controller.saveReviewTelemetry(raw);
+    return { ok: true };
+  });
 }
 
 /**

@@ -46,6 +46,8 @@ interface ArchiveWorkspaceProps {
   loaded: LoadedPlayerSession | null;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
+  reviewTelemetry?: boolean;
+  onToggleReviewTelemetry?: () => void;
   openState: PickState;
   onOpen: () => void;
   onOpenFolder: () => void;
@@ -72,6 +74,8 @@ export function ArchiveWorkspace({
   loaded,
   settings,
   onSettingsChange,
+  reviewTelemetry = true,
+  onToggleReviewTelemetry,
   openState,
   onOpen,
   onOpenFolder,
@@ -282,10 +286,12 @@ export function ArchiveWorkspace({
         else setMapSidebarCollapsed((collapsed) => !collapsed);
       }}
       onBackToMap={loaded ? onBackToMap : undefined}
+      checkedItems={{ reviewTelemetry }}
       extraActions={{
         exportVideo: onExportVideo,
         exportTelemetry: onExportTelemetry,
         swap: () => playerControlsRef.current?.swap(),
+        ...(onToggleReviewTelemetry ? { reviewTelemetry: onToggleReviewTelemetry } : {}),
       }}
       hotkeyHandlers={
         playerHotkeysActive
@@ -501,6 +507,7 @@ export function ArchiveWorkspace({
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
+                showTelemetry={reviewTelemetry}
                 notice={mainNotices}
                 onOpenMapAppearance={openMapAppearance}
                 dispatch={dispatch}

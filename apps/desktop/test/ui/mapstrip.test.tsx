@@ -13,18 +13,23 @@ afterEach(() => {
 
 const CONTROLS: ZoomControls = { zoom: 0, style: 'satellite', onStep: () => {} };
 
-function source(speed: number | null, alt: number | null): TelemetrySource {
+function source(
+  speed: number | null,
+  alt: number | null,
+  extra: Partial<TelemetrySource> = {},
+): Partial<TelemetrySource> {
   return {
-    hud: { heading: false, speed: speed !== null, alt: alt !== null },
     speed: speed !== null ? [speed] : [],
     alt: alt !== null ? [alt] : [],
+    ...extra,
   };
 }
 
 function renderStrip(
   layout: 'split' | 'overlay',
   opts: {
-    telemetrySource?: TelemetrySource;
+    telemetrySource?: Partial<TelemetrySource>;
+    showTelemetry?: boolean;
     zoomControls?: ZoomControls;
     onOpenMapAppearance?: () => void;
     visibleZoom?: number;
@@ -34,6 +39,7 @@ function renderStrip(
     <MapStrip
       layout={layout}
       telemetrySource={opts.telemetrySource}
+      showTelemetry={opts.showTelemetry}
       zoomControls={opts.zoomControls}
       onOpenMapAppearance={opts.onOpenMapAppearance}
       visibleZoom={opts.visibleZoom ?? 14}
@@ -41,8 +47,8 @@ function renderStrip(
   );
 }
 
-describe('MapStrip (#475)', () => {
-  it('renders inline speed and altitude with separator followed by the Map appearance cog', () => {
+describe('MapStrip (#475, #570)', () => {
+  it('renders available speed and altitude by default followed by the Map appearance cog', () => {
     const onOpenMapAppearance = vi.fn();
     const { container } = renderStrip('split', {
       telemetrySource: source(0.4, 9),
@@ -59,7 +65,19 @@ describe('MapStrip (#475)', () => {
     expect(onOpenMapAppearance).toHaveBeenCalledTimes(1);
   });
 
-  it('omits a missing or disabled channel without leaving a stray separator', () => {
+  it('hides the telemetry row when showTelemetry is false while keeping zoom controls reachable', () => {
+    const { container } = renderStrip('split', {
+      telemetrySource: source(5.2, 42),
+      showTelemetry: false,
+      zoomControls: CONTROLS,
+    });
+    expect(container.querySelector('.map-card-strip')).toBeTruthy();
+    expect(container.querySelector('.map-strip-telemetry')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Zoom level' })).toBeTruthy();
+  });
+
+  it('omits a missing channel without leaving a stray separator', () => {
     const { container, rerender } = renderStrip('split', {
       telemetrySource: source(0, null),
       zoomControls: CONTROLS,
@@ -77,7 +95,7 @@ describe('MapStrip (#475)', () => {
     expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: -5 m');
   });
 
-  it('hides both telemetry row and cog while keeping 2D zoom controls reachable', () => {
+  it('hides both telemetry row and cog when no telemetry is available while keeping 2D zoom controls', () => {
     const { container } = renderStrip('split', {
       telemetrySource: source(null, null),
       zoomControls: CONTROLS,
