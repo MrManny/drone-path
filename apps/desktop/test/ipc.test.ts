@@ -1173,6 +1173,28 @@ describe('archive IPC handlers (#326)', () => {
     });
   });
 
+  it.for([
+    ['gpx', ['gpx', 'geojson', 'kml', 'kmz', 'html']],
+    ['kmz', ['kmz', 'gpx', 'geojson', 'kml', 'html']],
+    ['html', ['html', 'gpx', 'geojson', 'kml', 'kmz']],
+  ] as const)('offers the %s save filter first in the archive export dialog', async ([format, order]) => {
+    setup(makeController().controller);
+    harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true });
+
+    await invoke(IPC_INVOKE_CHANNELS.pickArchiveExportOutput, format);
+
+    const labels: Record<string, string> = {
+      gpx: 'GPX track',
+      geojson: 'GeoJSON track',
+      kml: 'KML track',
+      kmz: 'KMZ track',
+      html: 'Interactive HTML map',
+    };
+    expect(harness.dialog.showSaveDialog.mock.calls[0][0].filters).toEqual(
+      order.map((id) => ({ name: labels[id], extensions: [id] })),
+    );
+  });
+
   it('previews archive clip telemetry without altering the active session (#500)', async () => {
     const dir = tmpDir();
     const archiveClip = path.join(dir, 'harbor-pass.mp4');

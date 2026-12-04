@@ -188,6 +188,36 @@ function registerExportHandlers(controller, devUrl) {
   });
 }
 
+// Labels stay literal t() calls so the catalog test can see every key.
+/** @type {Record<string, (t: Translate) => string>} */
+const FORMAT_FILTER_LABELS = {
+  json: (t) => t('native.telemetryJson'),
+  gpx: (t) => t('native.gpx'),
+  geojson: (t) => t('native.geojson'),
+  kml: (t) => t('native.kml'),
+  kmz: (t) => t('native.kmz'),
+  html: (t) => t('native.htmlMap'),
+};
+
+// Save-dialog filters for each format, the target format first.
+/**
+ * @param {readonly string[]} formats
+ * @param {string} targetFormat
+ * @param {Translate} t
+ * @returns {Electron.FileFilter[]}
+ */
+function formatFilters(formats, targetFormat, t) {
+  const ordered = [
+    ...formats.filter((format) => format === targetFormat),
+    ...formats.filter((format) => format !== targetFormat),
+  ];
+  return ordered.map((format) => {
+    const label = FORMAT_FILTER_LABELS[format];
+    if (!label) throw new Error(`no save-dialog label for format ${format}`);
+    return { name: label(t), extensions: [format] };
+  });
+}
+
 /**
  * @param {IpcController} controller
  * @param {string | null} devUrl
@@ -199,13 +229,7 @@ function registerTrackHandlers(controller, devUrl, log) {
     const result = await pickSavePath(controller, {
       title: t('native.exportTelemetry'),
       defaultPath,
-      filters: [
-        { name: t('native.telemetryJson'), extensions: ['json'] },
-        { name: t('native.gpx'), extensions: ['gpx'] },
-        { name: t('native.geojson'), extensions: ['geojson'] },
-        { name: t('native.kml'), extensions: ['kml'] },
-        { name: t('native.kmz'), extensions: ['kmz'] },
-      ],
+      filters: formatFilters(TRACK_FORMAT_VALUES, 'json', t),
       extensions: [...TRACK_FORMAT_VALUES],
       defaultExtension: 'json',
       t,
@@ -291,21 +315,10 @@ function registerArchiveHandlers(controller, devUrl, log) {
   });
   handle(devUrl, IPC_INVOKE_CHANNELS.pickArchiveExportOutput, async (format) => {
     const { defaultPath, format: targetFormat, t } = controller.beginArchiveExportPick(format);
-    const allFilters = [
-      { id: 'gpx', name: t('native.gpx'), extensions: ['gpx'] },
-      { id: 'geojson', name: t('native.geojson'), extensions: ['geojson'] },
-      { id: 'kml', name: t('native.kml'), extensions: ['kml'] },
-      { id: 'kmz', name: t('native.kmz'), extensions: ['kmz'] },
-      { id: 'html', name: t('native.htmlMap'), extensions: ['html'] },
-    ];
-    const orderedFilters = [
-      ...allFilters.filter((entry) => entry.id === targetFormat),
-      ...allFilters.filter((entry) => entry.id !== targetFormat),
-    ].map(({ name, extensions }) => ({ name, extensions }));
     const result = await pickSavePath(controller, {
       title: t('native.exportArchive'),
       defaultPath,
-      filters: orderedFilters,
+      filters: formatFilters(ARCHIVE_EXPORT_FORMATS, targetFormat, t),
       extensions: [...ARCHIVE_EXPORT_FORMATS],
       defaultExtension: targetFormat,
       t,
