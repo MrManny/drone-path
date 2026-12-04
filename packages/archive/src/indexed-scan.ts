@@ -8,7 +8,7 @@ import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { discoverRecordings, scanRecordings } from './scanner.js';
 import type { ScanOptions, ScanRecord } from './scanner.js';
-import { CLIP_FINGERPRINT_VERSION, withArchiveStoreAsync } from './store.js';
+import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStoreAsync } from './store.js';
 import type { ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
 
 // Metadata reads are cheap but latency-bound on network and removable media.
@@ -23,10 +23,6 @@ export interface IndexedScanOptions extends Omit<ScanOptions, 'tools' | 'sidecar
 function isMissing(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException)?.code;
   return code === 'ENOENT' || code === 'ENOTDIR';
-}
-
-function clipKey(file: string): string {
-  return process.platform === 'win32' ? file.toLowerCase() : file;
 }
 
 function within(root: string, file: string, recurse?: boolean): boolean {
@@ -137,7 +133,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
   const inspected = await settleBounded(files, (file) => inspectInput(file, sidecarFor), signal);
   for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
-    const key = clipKey(file);
+    const key = archiveClipKey(file);
     if (seen.has(key)) continue;
     const current = settled(inspected[index]);
     if (!current) continue;
@@ -207,7 +203,7 @@ async function probeChanges(
       throw new Error(`recording changed during scan, rerun the scan: ${record.path}`);
     }
     updates.push({
-      key: clipKey(record.path), availability: 'online', fingerprint: original.fingerprint, record,
+      key: archiveClipKey(record.path), availability: 'online', fingerprint: original.fingerprint, record,
       ...tracks.get(record.path) ?? { overview: [], samples: [] },
       gaze: gaze.get(record.path),
       segments: segmentsByFile.get(record.path),

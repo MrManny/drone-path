@@ -4,9 +4,21 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
-import { ARCHIVE_SCHEMA_VERSION, ArchiveStore } from '../src/store.js';
+import { archiveClipKey as sharpnessArchiveClipKey } from '../src/sharpness.js';
+import { ARCHIVE_SCHEMA_VERSION, ArchiveStore, archiveClipKey } from '../src/store.js';
 
 afterEach(cleanupTmpDirs);
+
+describe('archiveClipKey', () => {
+  it('lower-cases keys only on win32', () => {
+    const file = path.join('Media', 'DJI_0001.MP4');
+    expect(archiveClipKey(file)).toBe(process.platform === 'win32' ? file.toLowerCase() : file);
+  });
+
+  it('stays re-exported from the sharpness module', () => {
+    expect(sharpnessArchiveClipKey).toBe(archiveClipKey);
+  });
+});
 
 it('opens and reads a current archive while another connection holds a write reservation', () => {
   const file = path.join(tmpDir(), 'archive.sqlite');

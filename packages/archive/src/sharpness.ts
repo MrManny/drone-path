@@ -18,8 +18,10 @@ import { assertNotArchiveFiles, assertNotProtectedPath } from './output-guard.js
 import type { ArchiveAvailability, ArchiveClip } from './query.js';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { scanRecording } from './scanner.js';
-import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from './store.js';
+import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStore } from './store.js';
 import type { ArchiveStore, ClipUpdate, IndexedClip, SharpnessRunRecord } from './store.js';
+
+export { archiveClipKey } from './store.js';
 
 export const DEFAULT_SHARPNESS_QUERY_LIMIT = 200;
 export const MAX_SHARPNESS_QUERY_LIMIT = 2000;
@@ -98,10 +100,6 @@ export interface ExportArchiveSharpnessNdjsonResult {
   run: ArchiveSharpnessRun;
   count: number;
   ndjson: string;
-}
-
-export function archiveClipKey(filePath: string): string {
-  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
 }
 
 export function sharpnessFingerprintKey(size: number, mtimeMs: number): string {

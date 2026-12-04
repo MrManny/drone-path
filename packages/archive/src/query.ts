@@ -7,8 +7,7 @@ import { zonedTimeMs } from './camera-time.js';
 import { groupFlightMembers } from './flight-members.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
-import { archiveClipKey } from './sharpness.js';
-import { withArchiveStore } from './store.js';
+import { archiveClipKey, withArchiveStore } from './store.js';
 import type { ArchiveStore, IndexedClip, SegmentFilter } from './store.js';
 
 export { dateRangeToBounds, parseDateBound } from './camera-time.js';
