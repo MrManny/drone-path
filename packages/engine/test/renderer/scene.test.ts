@@ -108,6 +108,7 @@ function fakeL(host: HTMLElement): {
     },
     polyline: (points: Array<[number, number]>, options: { color: string }) => {
       const rec: PolylineRecord = { points, sets: [], color: options.color };
+      let line: Array<[number, number]> = [];
       polylines.push(rec);
       return {
         addTo: () => {},
@@ -115,7 +116,13 @@ function fakeL(host: HTMLElement): {
           removals.count++;
         },
         setLatLngs: (pts: Array<[number, number]>) => {
-          rec.sets.push(pts);
+          line = [...pts];
+          rec.sets.push([...line]);
+        },
+        getLatLngs: () => line,
+        getBounds: () => ({ extend: () => {} }),
+        redraw: () => {
+          rec.sets.push([...line]);
         },
       };
     },
@@ -145,6 +152,7 @@ function fakeL(host: HTMLElement): {
       };
     },
     divIcon: (options: { html: string }) => options,
+    latLng: (lat: number, lng: number) => [lat, lng],
   } as unknown as LeafletApi;
   return { L, polylines, markers, tile, map, removals };
 }

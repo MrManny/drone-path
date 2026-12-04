@@ -9,7 +9,7 @@ import type { FrameChannels } from 'drone-path-core/telemetry-math';
 import type { Theme } from './theme.js';
 import { themeFor } from './theme.js';
 import { createTrailController } from './trail.js';
-import type { TrailController } from './trail.js';
+import type { TrailController, TrailLayer } from './trail.js';
 
 // The injected seam is the real Leaflet module type; the call sites must still
 // consume only the narrow API the renderer uses today.
@@ -65,6 +65,28 @@ interface Decor {
   drone: Leaflet.Marker;
   trailCtl: TrailController;
   arrowEl: HTMLElement | null;
+}
+
+function trailLayerFor(L: LeafletApi, line: Leaflet.Polyline): TrailLayer {
+  return {
+    setLatLngs(points): void {
+      line.setLatLngs(points);
+    },
+    // Mutating the live array and calling redraw() is Leaflet's documented
+    // way to skip reconverting the whole prefix; bounds are extended as
+    // addLatLng does so a line that started empty still projects.
+    spliceTail(drop, points): void {
+      const latlngs = line.getLatLngs() as Leaflet.LatLng[];
+      latlngs.length -= drop;
+      const bounds = line.getBounds();
+      for (const [lat, lon] of points) {
+        const ll = L.latLng(lat, lon);
+        latlngs.push(ll);
+        bounds.extend(ll);
+      }
+      line.redraw();
+    },
+  };
 }
 
 /** A missing value renders exactly like a disabled chip: the dimmed "--". */
@@ -343,7 +365,7 @@ class SceneState implements Scene {
           frame: this.data.trailFrame,
         },
         { lat: this.data.lat, lon: this.data.lon },
-        trailLayers,
+        trailLayers.map((line) => trailLayerFor(this.L, line)),
       ),
       arrowEl: this.host.querySelector<HTMLElement>('#drone-arrow'),
     };
