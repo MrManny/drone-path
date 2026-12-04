@@ -96,6 +96,21 @@ describe('TimelinePanel data lanes', () => {
     fireEvent.click(orbit);
     expect(scrubTo).toHaveBeenCalledWith(45);
   });
+
+  it('seeks inside the selected shot when its start falls between frames', () => {
+    const metrics = { durationSec: 1, smoothness: 0.8, exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 5 };
+    const { scrubTo } = renderPanel({
+      data: {
+        lanes: [],
+        shots: [
+          { ...metrics, type: 'hover', startSec: 0, endSec: 1.501 },
+          { ...metrics, type: 'orbit', startSec: 1.501, endSec: 2.5 },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Seek to Orbit at 0:01.5' }));
+    expect(scrubTo).toHaveBeenCalledWith(46);
+  });
 });
 
 describe('TimelinePanel ruler', () => {

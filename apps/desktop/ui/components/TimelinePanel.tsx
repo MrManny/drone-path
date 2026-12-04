@@ -114,6 +114,8 @@ export function TimelinePanel({
                 const label = shotLabel(type, t);
                 const left = percentAt(startSec);
                 if (left >= 100 || shotEndSec <= startSec) return null;
+                const precedingFrame = Math.floor(startSec * fps);
+                const startFrame = precedingFrame / fps < startSec ? precedingFrame + 1 : precedingFrame;
                 return (
                   <button
                     key={index}
@@ -122,7 +124,7 @@ export function TimelinePanel({
                     data-shot={type}
                     aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec) })}
                     style={{ left: `${left}%`, width: `${percentAt(shotEndSec) - left}%` }}
-                    onClick={() => scrubTo?.(Math.round(startSec * fps))}
+                    onClick={() => scrubTo?.(startFrame)}
                   >
                     {label}
                   </button>
