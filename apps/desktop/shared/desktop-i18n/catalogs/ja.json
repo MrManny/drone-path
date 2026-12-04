@@ -353,6 +353,7 @@
   "workspaceHeader.expandSidebar": "フライト一覧を展開",
   "workspaceHeader.flightWorkspace": "飛行レビュー",
   "workspaceHeader.recordingDuration": "撮影動画 · {duration}",
+  "workspaceHeader.recordingDateDuration": "{date} · {duration}",
   "zoomReadout.autoFit": "自動調整",
   "zoomReadout.zoomLabel": "ズームレベル ",
   "zoomStepper.alreadyAtMaximum": "これ以上拡大できません",

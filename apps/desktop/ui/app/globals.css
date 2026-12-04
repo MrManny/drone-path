@@ -311,6 +311,9 @@ button.primary {
 }
 .header-project .preview-title {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Header controls for sidebar collapse/expand and returning to the map. */

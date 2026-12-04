@@ -559,13 +559,33 @@ export class DesktopAppDriver {
 
   // ---- Player and layout ---------------------------------------------------
 
+  async assertReviewHeader(title: string, date?: string): Promise<void> {
+    const header = this.requirePage().locator('.workspace-header .header-project');
+    await header.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({
+      state: 'visible',
+      timeout: NAVIGATION_WAIT_MS,
+    });
+    const details = header.locator('small');
+    if (date === undefined) {
+      await details.waitFor({ state: 'detached', timeout: NAVIGATION_WAIT_MS });
+    } else {
+      await details.filter({ hasText: new RegExp(`^${escapeRegExp(date)} · \\d+:\\d{2}$`) }).waitFor({
+        state: 'visible',
+        timeout: NAVIGATION_WAIT_MS,
+      });
+    }
+  }
+
   async assertPlayerOpen(recordingName: string): Promise<void> {
     const page = this.requirePage();
     this.findClip(recordingName);
 
     await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
-    await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
+    await page.getByRole('heading', { level: 1, name: recordingName, exact: true }).waitFor({
+      timeout: NAVIGATION_WAIT_MS,
+    });
+    await page.locator('.workspace-header .header-project small').filter({ hasText: / · \d+:\d{2}$/ }).waitFor({
       timeout: NAVIGATION_WAIT_MS,
     });
     await poll(`the player to load '${recordingName}'`, async () => {

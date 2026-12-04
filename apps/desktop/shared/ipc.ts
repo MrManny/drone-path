@@ -73,6 +73,9 @@ export interface PageVideo {
 }
 
 export interface UiSession {
+  fileName: string;
+  filePath: string;
+  recordingDate?: string;
   scene: SceneData;
   replayAltitude?: number[];
   video: PageVideo;
