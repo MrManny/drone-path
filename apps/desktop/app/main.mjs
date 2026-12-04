@@ -15,7 +15,7 @@ import { resolveAppAsset } from '../dist/appassets.js';
 import { appStateFile, archivePosterCacheDir, uiExportRoot } from '../dist/apppaths.js';
 import { createArchivePosters } from '../dist/archiveposters.js';
 import { APP_ORIGIN, isAllowedAppUrl, resolveDevUrl } from '../dist/shared/appurls.js';
-import { createArchiveService } from '../dist/archiveservice.js';
+import { createArchiveService, readArchiveSharpness } from '../dist/archiveservice.js';
 import { createAppSession } from '../dist/appsession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
@@ -252,6 +252,7 @@ async function initServices(controller) {
       onPreparing: () => controller.sendToWindow(IPC_EVENT_CHANNELS.onPreparing),
       onPrepareProgress: (progress) =>
         controller.sendToWindow(IPC_EVENT_CHANNELS.onPrepareProgress, progress),
+      readSharpness: readArchiveSharpness,
     }),
   );
   const posters = createArchivePosters({
