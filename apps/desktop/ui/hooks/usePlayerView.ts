@@ -28,6 +28,7 @@ export interface UsePlayerViewOptions {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  showTelemetry?: boolean;
   onOpenMapAppearance: () => void;
 }
 
@@ -47,6 +48,7 @@ export interface PlayerViewModel {
     replayAltitude: UiSession['replayAltitude'];
     onPlayState: (playing: boolean) => void;
     frame: ReturnType<typeof usePlayback>['frame'];
+    showTelemetry: boolean;
     onOpenMapAppearance: () => void;
     zoomControls: {
       zoom: number;
@@ -69,6 +71,7 @@ export function usePlayerView({
   settings,
   onSettingsChange,
   initialSeekSec,
+  showTelemetry = true,
   onOpenMapAppearance,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
@@ -166,6 +169,7 @@ export function usePlayerView({
       replayAltitude: session.replayAltitude,
       onPlayState: setPlaying,
       frame,
+      showTelemetry,
       onOpenMapAppearance,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,

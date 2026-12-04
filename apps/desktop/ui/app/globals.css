@@ -1041,6 +1041,11 @@ button.primary {
 .menu-panel .menu-item-label {
   margin-left: 12px;
 }
+.menu-panel .menu-item-check {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent-text);
+}
 .menu-panel .menu-item-hint {
   margin-left: auto;
   font-size: 13px;

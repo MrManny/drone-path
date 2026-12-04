@@ -97,4 +97,17 @@ describe('MenuRow', () => {
       'Export telemetry for the full recording (0:03)',
     );
   });
+
+  it('renders as a menuitemcheckbox when checked is provided', () => {
+    renderRow({ label: 'Live telemetry', hint: undefined, checked: true });
+    const checkedRow = screen.getByRole('menuitemcheckbox', { name: 'Live telemetry' });
+    expect(checkedRow.getAttribute('aria-checked')).toBe('true');
+    expect(checkedRow.querySelector('.menu-item-check')).toBeTruthy();
+
+    cleanup();
+    renderRow({ label: 'Live telemetry', hint: undefined, checked: false });
+    const uncheckedRow = screen.getByRole('menuitemcheckbox', { name: 'Live telemetry' });
+    expect(uncheckedRow.getAttribute('aria-checked')).toBe('false');
+    expect(uncheckedRow.querySelector('.menu-item-check')).toBeNull();
+  });
 });

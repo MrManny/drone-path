@@ -22,10 +22,11 @@ describe('MENU_BAR', () => {
     ]);
   });
 
-  it('offers Map appearance, Picture in picture, and Settings under View', () => {
+  it('offers Map appearance, Picture in picture, Live telemetry, and Settings under View', () => {
     expect(menuOf('view').items).toEqual([
       { id: 'settings', label: 'Map appearance…', icon: 'settings' },
       { id: 'swap', label: 'Picture in picture', icon: 'swap', hint: 'P' },
+      { id: 'reviewTelemetry', label: 'Live telemetry', icon: 'telemetry' },
       { id: 'appSettings', label: 'Settings…', icon: 'settings', separatorBefore: true },
     ]);
   });
@@ -88,6 +89,12 @@ describe('itemEnabled', () => {
     {
       name: 'Map appearance is live with no recording (#236)',
       id: 'settings',
+      flags: { hasRecording: false, opening: false },
+      want: true,
+    },
+    {
+      name: 'Live telemetry is live with no recording (#570)',
+      id: 'reviewTelemetry',
       flags: { hasRecording: false, opening: false },
       want: true,
     },

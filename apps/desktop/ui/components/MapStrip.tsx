@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import { Settings } from 'lucide-react';
 
 import { useTranslation } from '../lib/i18n.js';
@@ -14,6 +15,8 @@ import { ZoomStepper } from './ZoomStepper.js';
 export interface MapStripProps {
   layout: StageLayout;
   telemetrySource?: Partial<TelemetrySource> | null;
+  /** Whether the Review live telemetry readout row is enabled (default true). */
+  showTelemetry?: boolean;
   /** The playhead frame the readout follows; frame 0 when omitted. */
   frame?: FrameSource;
   onOpenMapAppearance?: () => void;
@@ -27,16 +30,18 @@ export interface MapStripProps {
 export function MapStrip({
   layout,
   telemetrySource,
+  showTelemetry = true,
   frame,
   onOpenMapAppearance,
   zoomControls,
   visibleZoom,
 }: MapStripProps) {
   const t = useTranslation();
-  const telemetry = useStripTelemetry(telemetrySource, frame);
-  const hasSpeed = telemetry.speed !== null;
-  const hasAlt = telemetry.alt !== null;
-  const hasTelemetry = hasSpeed || hasAlt;
+  const telemetry = useStripTelemetry(telemetrySource, frame, showTelemetry);
+  const items: string[] = [];
+  if (telemetry.speed !== null) items.push(t('mapStrip.speedValue', { value: telemetry.speed }));
+  if (telemetry.alt !== null) items.push(t('mapStrip.altitudeValue', { value: telemetry.alt }));
+  const hasTelemetry = items.length > 0;
 
   if (!hasTelemetry && !zoomControls) return null;
 
@@ -44,19 +49,12 @@ export function MapStrip({
     <div className="map-card-strip">
       {hasTelemetry ? (
         <div className="map-strip-telemetry">
-          {hasSpeed ? (
-            <span>
-              {t('mapStrip.speedValue', { value: telemetry.speed! })}
-            </span>
-          ) : null}
-          {hasSpeed && hasAlt ? (
-            <span className="map-strip-sep" aria-hidden="true">{' · '}</span>
-          ) : null}
-          {hasAlt ? (
-            <span>
-              {t('mapStrip.altitudeValue', { value: telemetry.alt! })}
-            </span>
-          ) : null}
+          {items.map((text, index) => (
+            <Fragment key={index}>
+              {index > 0 ? <span className="map-strip-sep" aria-hidden="true">{' · '}</span> : null}
+              <span>{text}</span>
+            </Fragment>
+          ))}
           <button
             type="button"
             className="map-strip-settings"

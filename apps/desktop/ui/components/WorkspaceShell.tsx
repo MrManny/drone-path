@@ -31,6 +31,7 @@ interface WorkspaceShellProps {
   onBackToMap?: () => void;
   showFooterControls?: boolean;
   itemTitles?: Partial<Record<MenuItemId, string>>;
+  checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
   hotkeyHandlers?: Omit<PlayerActionHandlers, 'openRecording' | 'closeOverlay'>;
   hotkeyTiming?: { fps: number; frames: number };
@@ -57,6 +58,7 @@ export function WorkspaceShell({
   onBackToMap,
   showFooterControls = true,
   itemTitles,
+  checkedItems,
   extraActions,
   hotkeyHandlers,
   hotkeyTiming,
@@ -112,6 +114,7 @@ export function WorkspaceShell({
         opening={opening}
         modalOpen={modalOpen}
         itemTitles={itemTitles}
+        checkedItems={checkedItems}
         onActivate={(item) => menuActions[item]?.()}
         onMenuOpenChange={setMenuOpen}
       />
