@@ -44,6 +44,30 @@ describe('pickTrackFrame', () => {
     expect(pickTrackFrame(loop, { x: 0, y: 0 }, 10, 1)).toBe(0);
   });
 
+  it.each([
+    { target: { x: 30, y: 2 }, frame: 0 },
+    { target: { x: 70, y: -2 }, frame: 1 },
+  ])('picks the nearer end of a long segment across a GPS gap at $target', ({ target, frame }) => {
+    const gap = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+    expect(pickTrackFrame(gap, target, 10, 0)).toBe(frame);
+  });
+
+  it.each([
+    { playhead: 0, frame: 1 },
+    { playhead: 5, frame: 5 },
+  ])('splits a tight loop that never leaves the hit radius, playhead $playhead', ({ playhead, frame }) => {
+    const loop = [
+      { x: -10, y: 0 },
+      { x: 0, y: 0 },
+      { x: 6, y: 6 },
+      { x: 0, y: 9 },
+      { x: -6, y: 6 },
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ];
+    expect(pickTrackFrame(loop, { x: 0, y: 0 }, 12, playhead)).toBe(frame);
+  });
+
   it('prefers the clearly nearer pass over one closer in time', () => {
     const passes = [{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 0, y: 8 }];
     expect(pickTrackFrame(passes, { x: 0, y: 0 }, 10, 2)).toBe(0);
