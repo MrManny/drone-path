@@ -117,11 +117,13 @@ browsing inferred flights on a multi-flight map, searching **"What filmed here?"
 by location or camera gaze, filtering by duration, GPS, date, location, or map view, managing
 offline drives, and exporting combined tracks or interactive HTML maps; and
 **Review** for inspecting a recording and its synchronized flight map on one
-shared timeline. The Review header identifies the open file and shows its
-duration and recording date when available. Use the map toolbar to switch
-between a side-by-side view and a corner overlay. Inspect altitude, speed, and
-saved sharpness on the timeline, or select a labeled shot segment to jump to its
-start.
+shared timeline. Opening a recording collapses the Archive sidebar to give the
+video more room, and the Review header identifies the open file with its
+duration and recording date when available. Live speed and altitude readouts
+appear below the map by default, the map toolbar switches between a side-by-side
+view and a corner overlay, and clicking the 2D flight path jumps playback straight
+to that point. Inspect altitude, speed, and saved sharpness on the timeline, or
+select a labeled shot segment to jump to its start.
 The 3D replay follows the drone with an adjustable camera and optional buildings
 with roof shapes. See the
 [Desktop app guide](docs/user/desktop-app.md) and
