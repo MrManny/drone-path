@@ -118,6 +118,31 @@ describe('createShellController settings and language persistence', () => {
     exists = false;
     expect(controller.rememberedOpenDir()).toBeUndefined();
   });
+
+  it('defaults reviewTelemetry to true and persists toggles independently of export HUD', () => {
+    const { store, saveSafelySpy } = makeStore();
+    const { controller } = makeController({ stateStore: store });
+
+    expect(controller.ipc.getReviewTelemetry()).toBe(true);
+    const initialHud = { ...controller.getConfig().hud };
+
+    controller.ipc.saveReviewTelemetry(false);
+    expect(controller.ipc.getReviewTelemetry()).toBe(false);
+    expect(controller.getConfig().hud).toEqual(initialHud);
+    expect(saveSafelySpy).toHaveBeenCalledWith(expect.objectContaining({ reviewTelemetry: false }));
+
+    controller.ipc.saveReviewTelemetry(true);
+    expect(controller.ipc.getReviewTelemetry()).toBe(true);
+  });
+
+  it('rejects non-boolean reviewTelemetry values without persisting', () => {
+    const { store, saveSafelySpy } = makeStore();
+    const { controller } = makeController({ stateStore: store });
+
+    expect(() => controller.ipc.saveReviewTelemetry('off')).toThrow('invalid review telemetry');
+    expect(controller.ipc.getReviewTelemetry()).toBe(true);
+    expect(saveSafelySpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('createShellController IPC coordination and update state', () => {

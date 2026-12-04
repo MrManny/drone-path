@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { PlayerActionHandlers } from '../hooks/usePlayerHotkeys.js';
@@ -18,7 +18,8 @@ import { WorkspaceHeader } from './WorkspaceHeader.js';
 interface WorkspaceShellProps {
   hasRecording: boolean;
   opening: boolean;
-  durationSec: number | null;
+  recording: ComponentProps<typeof WorkspaceHeader>['recording'];
+  dateFormat: Intl.DateTimeFormat;
   dialogs: Dialogs;
   onCloseLocalOverlay?: () => void;
   onOpen: () => void;
@@ -31,6 +32,7 @@ interface WorkspaceShellProps {
   onBackToMap?: () => void;
   showFooterControls?: boolean;
   itemTitles?: Partial<Record<MenuItemId, string>>;
+  checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
   hotkeyHandlers?: Omit<PlayerActionHandlers, 'openRecording' | 'closeOverlay'>;
   hotkeyTiming?: { fps: number; frames: number };
@@ -44,7 +46,8 @@ interface WorkspaceShellProps {
 export function WorkspaceShell({
   hasRecording,
   opening,
-  durationSec,
+  recording,
+  dateFormat,
   dialogs,
   onCloseLocalOverlay,
   onOpen,
@@ -57,6 +60,7 @@ export function WorkspaceShell({
   onBackToMap,
   showFooterControls = true,
   itemTitles,
+  checkedItems,
   extraActions,
   hotkeyHandlers,
   hotkeyTiming,
@@ -112,11 +116,13 @@ export function WorkspaceShell({
         opening={opening}
         modalOpen={modalOpen}
         itemTitles={itemTitles}
+        checkedItems={checkedItems}
         onActivate={(item) => menuActions[item]?.()}
         onMenuOpenChange={setMenuOpen}
       />
       <WorkspaceHeader
-        durationSec={durationSec}
+        recording={recording}
+        dateFormat={dateFormat}
         sidebarCollapsed={sidebarCollapsed}
         sidebarId={sidebarId}
         onToggleSidebar={onToggleSidebar}

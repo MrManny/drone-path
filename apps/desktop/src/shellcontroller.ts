@@ -108,6 +108,8 @@ export interface IpcController {
   getSession(): UiSession | null;
   getSettings(): RenderConfig;
   saveSettings(raw: unknown): void;
+  getReviewTelemetry(): boolean;
+  saveReviewTelemetry(raw: unknown): void;
   getLanguage(): LanguageSettings;
   saveLanguage(preference: unknown): LanguageSettings;
   beginExportPick(clipPath?: unknown): { defaultPath: string; t: Translate };
@@ -286,6 +288,14 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       appState = { ...appState, settings };
       config = applyAppState(config, appState);
       // The look still applies when the state file cannot be written.
+      options.stateStore.saveSafely(appState);
+    },
+    getReviewTelemetry: () => appState.reviewTelemetry,
+    saveReviewTelemetry(raw: unknown): void {
+      if (typeof raw !== 'boolean') {
+        throw new Error(`invalid review telemetry setting: ${String(raw)}`);
+      }
+      appState = { ...appState, reviewTelemetry: raw };
       options.stateStore.saveSafely(appState);
     },
     getLanguage: () => languageSettings(),

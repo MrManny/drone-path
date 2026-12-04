@@ -36,6 +36,7 @@ interface PlayerStageProps {
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
   frame?: FrameSource;
+  showTelemetry?: boolean;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   railWidth?: number | null;
@@ -55,6 +56,7 @@ export function PlayerStage({
   onPlayState,
   notice,
   frame,
+  showTelemetry,
   onOpenMapAppearance,
   zoomControls,
   railWidth,
@@ -197,6 +199,7 @@ export function PlayerStage({
         layout={layout}
         onSwapLayout={onSwapLayout}
         frame={frame}
+        showTelemetry={showTelemetry}
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={zoomControls}
       />

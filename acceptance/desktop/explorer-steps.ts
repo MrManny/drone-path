@@ -44,6 +44,18 @@ When('I open {string} from the flight sidepane', async function (this: DesktopWo
   await this.driver.openRecordingFromSidepane(recordingName);
 });
 
+Then('the Review header shows {string} recorded on {string}', async function (
+  this: DesktopWorld,
+  title: string,
+  date: string,
+) {
+  await this.driver.assertReviewHeader(title, date);
+});
+
+Then('the Review header shows {string}', async function (this: DesktopWorld, title: string) {
+  await this.driver.assertReviewHeader(title);
+});
+
 Then('the main pane shows the player for {string}', async function (this: DesktopWorld, recordingName: string) {
   await this.driver.assertPlayerOpen(recordingName);
 });

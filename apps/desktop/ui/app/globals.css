@@ -311,6 +311,9 @@ button.primary {
 }
 .header-project .preview-title {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Header controls for sidebar collapse/expand and returning to the map. */
@@ -1040,6 +1043,11 @@ button.primary {
 }
 .menu-panel .menu-item-label {
   margin-left: 12px;
+}
+.menu-panel .menu-item-check {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent-text);
 }
 .menu-panel .menu-item-hint {
   margin-left: auto;
