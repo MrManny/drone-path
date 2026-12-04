@@ -8,7 +8,8 @@ Feature: Know which recording is open in Review
     And I launch Drone Path Desktop
     When I open "harbor-early.mp4" from the flight sidepane
     Then the Review header shows "harbor-early.mp4" recorded on "January 1, 2026"
-    When I open "ridge-late.mp4" from the flight sidepane
+    When I expand the flight sidepane
+    And I open "ridge-late.mp4" from the flight sidepane
     Then the Review header shows "ridge-late.mp4" recorded on "January 10, 2026"
     When I choose "Back to map"
     Then the Review header shows "Flight workspace"
