@@ -73,6 +73,7 @@ const workspaceLeafletMock = vi.hoisted(() => {
     })),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
+    panInside: vi.fn(),
     invalidateSize: vi.fn(),
     on: vi.fn((ev: string, fn: Handler) => {
       const list = mapHandlers.get(ev) ?? [];

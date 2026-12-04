@@ -112,6 +112,7 @@ const leafletMock = vi.hoisted(() => {
     }),
     getCenter: vi.fn(() => currentCenter),
     getZoom: vi.fn(() => zoomLevel),
+    panInside: vi.fn(),
     getBounds: vi.fn(() => currentBounds),
     getPane: vi.fn((name: string) => panes.get(name)),
     createPane: vi.fn((name: string) => {
@@ -504,6 +505,7 @@ describe('ArchiveMap', () => {
     expect(button.getAttribute('aria-label')).toBe('Recording start: DJI_0001.MP4');
     fireEvent.focus(button);
     expect(screen.getByRole('status').textContent).toContain('DJI_0001.MP4');
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledWith([46.6, 14.2], { padding: [28, 28] });
     fireEvent.mouseDown(button);
     act(() => leafletMock.triggerMap('dragstart'));
     fireEvent.click(button, { detail: 1 });

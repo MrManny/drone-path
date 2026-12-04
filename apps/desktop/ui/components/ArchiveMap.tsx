@@ -353,7 +353,10 @@ export function ArchiveMap({
         setHoveredClipPath((previous) => previous === item.clip.path ? null : previous);
       };
       button.onmouseenter = highlight;
-      button.onfocus = highlight;
+      button.onfocus = () => {
+        map.panInside([lat, lon], { padding: [28, 28] });
+        highlight();
+      };
       button.onmouseleave = clearHighlight;
       button.onblur = clearHighlight;
       button.onmousedown = () => { startDragRef.current = false; };
