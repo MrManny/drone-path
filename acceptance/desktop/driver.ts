@@ -703,8 +703,6 @@ export class DesktopAppDriver {
   }
 
   async scrollSidepaneUntilVisible(recordings: readonly string[]): Promise<void> {
-    // An expanded filter rail leaves too little list viewport for two cards to
-    // be visible at once; collapsing it keeps the active filters applied.
     await this.closeFilterRail();
     const cards = recordings.map((name) => this.sidepane().locator('.archive-flight').filter({
       has: this.requirePage().locator('.archive-flight-title', { hasText: new RegExp(`^${escapeRegExp(name)}$`) }),
