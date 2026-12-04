@@ -14,6 +14,7 @@ import {
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
+import { assertNotArchiveFiles, assertNotProtectedPath } from './output-guard.js';
 import type { ArchiveAvailability, ArchiveClip } from './query.js';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { scanRecording } from './scanner.js';
@@ -210,31 +211,6 @@ function resolveRunForClip(
     fingerprintKey,
     ...(options?.mode ? { mode: options.mode } : {}),
   });
-}
-
-function assertNotProtectedTarget(
-  output: string,
-  protectedFiles: readonly string[],
-  errorMessageText: string,
-): void {
-  const resolveCandidate = (file: string) => (fs.existsSync(file) ? fs.realpathSync(file) : path.resolve(file));
-  const outResolved = resolveCandidate(output);
-  for (const protectedFile of protectedFiles) {
-    const protectedResolved = resolveCandidate(protectedFile);
-    const same = process.platform === 'win32'
-      ? outResolved.toLowerCase() === protectedResolved.toLowerCase()
-      : outResolved === protectedResolved;
-    if (same) {
-      throw new Error(errorMessageText);
-    }
-    if (fs.existsSync(output) && fs.existsSync(protectedFile)) {
-      const targetStat = fs.statSync(output, { bigint: true });
-      const protectedStat = fs.statSync(protectedFile, { bigint: true });
-      if (targetStat.dev === protectedStat.dev && targetStat.ino === protectedStat.ino) {
-        throw new Error(errorMessageText);
-      }
-    }
-  }
 }
 
 async function indexSingleClip(
@@ -537,12 +513,8 @@ export function exportArchiveSharpnessNdjson(
   });
 
   if (options.outPath !== undefined) {
-    assertNotProtectedTarget(
-      options.outPath,
-      [db, `${db}-wal`, `${db}-shm`, `${db}-journal`],
-      'export file cannot overwrite the archive database',
-    );
-    assertNotProtectedTarget(
+    assertNotArchiveFiles(options.outPath, db);
+    assertNotProtectedPath(
       options.outPath,
       [result.clipPath, videoPath],
       'export file cannot overwrite the source recording',
