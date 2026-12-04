@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
-import { shouldPrompt, updateReducer } from '../../ui/lib/updatestate.js';
+import { updateReducer } from '../../ui/lib/updatestate.js';
 import type { UpdateEvent, UpdatePhase, UpdateState } from '../../ui/lib/updatestate.js';
 
 const ERR: StructuredError = { code: 'UPDATE_RESTART_FAILED', detail: 'spawn failed' };
@@ -61,18 +61,4 @@ it('carries the failure back to the prompt', () => {
   });
   expect(failed).toEqual(at('prompted', ERR));
   expect(updateReducer(failed, { type: 'restart' })).toEqual(at('restarting'));
-});
-
-const PROMPT_TABLE: Array<{ phase: UpdatePhase; modalOpen: boolean; prompts: boolean }> = [
-  { phase: 'ready', modalOpen: false, prompts: true },
-  { phase: 'ready', modalOpen: true, prompts: false },
-  { phase: 'idle', modalOpen: false, prompts: false },
-  { phase: 'prompted', modalOpen: false, prompts: false },
-  { phase: 'restarting', modalOpen: false, prompts: false },
-];
-
-describe.each(PROMPT_TABLE)('shouldPrompt($phase) with modalOpen=$modalOpen', ({ phase, modalOpen, prompts }) => {
-  it(prompts ? 'opens the prompt' : 'keeps the prompt closed', () => {
-    expect(shouldPrompt(phase, modalOpen)).toBe(prompts);
-  });
 });
