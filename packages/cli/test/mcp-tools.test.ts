@@ -384,6 +384,27 @@ describe('export_markers MCP tool', () => {
       .toBe(fs.readFileSync(path.join(root, 'explicit.csv'), 'utf8'));
   });
 
+  it('rejects ranges outside the allowed roots even when the archive indexes them', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const outside = path.join(fs.realpathSync(tmpDir()), 'outside.mp4');
+    fs.writeFileSync(outside, 'mp4');
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [indexedClip(outside, 10)], [], [], []);
+    } finally {
+      store.close();
+    }
+
+    const result = await createToolRegistry(root).get('export_markers')!.handler({
+      outputPath: path.join(root, 'markers.csv'),
+      ranges: [{ clipPath: outside, startSec: 1, endSec: 2, label: 'hero' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('path is outside allowed roots');
+    expect(fs.existsSync(path.join(root, 'markers.csv'))).toBe(false);
+  });
+
   it('falls back to probing when the indexed clip has no usable duration', async () => {
     const root = fs.realpathSync(tmpDir());
     const clipPath = path.join(root, 'a.mp4');

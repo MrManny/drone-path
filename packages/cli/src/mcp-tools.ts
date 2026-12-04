@@ -81,9 +81,12 @@ function markerClipMetaOf(video: { durationSec: number | null; fps: Fps } | unde
   return { durationSec: video.durationSec, fps: video.fps };
 }
 
-function canonicalCandidates(clipPath: string): { canonical: string; candidates: string[] } | null {
+function allowedCandidates(
+  clipPath: string,
+  allowedRoots: readonly string[],
+): { canonical: string; candidates: string[] } | null {
   try {
-    const canonical = canonicalizePath(clipPath);
+    const canonical = assertPathInAllowedRoots(clipPath, allowedRoots);
     return { canonical, candidates: [canonical, path.resolve(clipPath)] };
   } catch {
     return null;
@@ -91,12 +94,14 @@ function canonicalCandidates(clipPath: string): { canonical: string; candidates:
 }
 
 // Scans index realpaths, so a clip is found by its canonical path or the path as given.
+// Out-of-root paths are skipped here and rejected by the caller's per-range check.
 function readMarkerArchiveMeta(
   archiveDb: string,
+  allowedRoots: readonly string[],
   ranges: readonly { clipPath: string }[],
 ): Map<string, MarkerClipMeta> {
   const meta = new Map<string, MarkerClipMeta>();
-  const lookups = ranges.flatMap(({ clipPath }) => canonicalCandidates(clipPath) ?? []);
+  const lookups = ranges.flatMap(({ clipPath }) => allowedCandidates(clipPath, allowedRoots) ?? []);
   if (lookups.length === 0 || !fs.existsSync(archiveDb)) return meta;
   const videos = readArchiveVideos(archiveDb, lookups.flatMap(({ candidates }) => candidates));
   for (const { canonical, candidates } of lookups) {
@@ -672,6 +677,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       if (args.ranges !== undefined) {
         const archiveMeta = readMarkerArchiveMeta(
           ctx.archiveDb,
+          ctx.allowedRoots,
           args.ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
         );
 
