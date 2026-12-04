@@ -13,7 +13,6 @@ import { trackFileBytes, writeTrackFile } from '../src/track-write.js';
 import {
   buildTelemetryDocument,
   serializeTelemetryDocument,
-  writeTelemetryDocument,
 } from '../src/telemetry-json.js';
 import type { TelemetryFrameInput } from '../src/telemetry-json.js';
 import {
@@ -104,14 +103,13 @@ describe('writeTrackFile', () => {
   });
 
   it('writes byte-identical telemetry documents for .json covering the full recording', () => {
-    const dir = tmpDir();
-    const viaTrack = path.join(dir, 'a', 'flight.json');
-    const viaDocument = path.join(dir, 'b', 'flight.json');
+    const file = path.join(tmpDir(), 'nested', 'flight.json');
     const input = trackExportFixture();
-    writeTrackFile(viaTrack, input);
-    writeTelemetryDocument(viaDocument, input.document);
-    expect(fs.readFileSync(viaTrack)).toEqual(fs.readFileSync(viaDocument));
-    const doc = JSON.parse(fs.readFileSync(viaTrack, 'utf8')) as { frames: Array<{ frame: number }> };
+    writeTrackFile(file, input);
+    expect(fs.readFileSync(file, 'utf8')).toBe(
+      serializeTelemetryDocument(buildTelemetryDocument(input.document)),
+    );
+    const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as { frames: Array<{ frame: number }> };
     expect(doc.frames.map((f) => f.frame)).toEqual([0, 1, 2, 3, 4]);
   });
 
