@@ -8,7 +8,8 @@
 - **Breaking:** Remove automatic opening and closing zoom from renders. The
   CLI and MCP temporarily accept `introSec` and `outroSec`, ignore their
   values, and warn about each supplied option; remove them from scripts and
-  config files.
+  config files. These transitional spellings will be removed entirely in a
+  future release, when supplying them will be an error.
 - **Fixed:** Refuse map, track, and marker export output paths that resolve
   onto the archive database's SQLite sidecar files, including through symlinks.
 - **Internal:** Corrected the MCP `export_markers` fixture metadata; no product

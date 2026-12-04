@@ -23,7 +23,8 @@
 - **Breaking:** CLI and MCP renders no longer apply automatic opening or
   closing zoom. The retired `introSec` and `outroSec` settings are still
   accepted during the transition, but every supplied value is ignored and named
-  in a deprecation warning.
+  in a deprecation warning. They will be removed entirely in a future release,
+  when supplying them will be an error.
 - **Fixed:** Map, track, and marker exports refuse output paths that resolve
   onto the archive database's SQLite sidecar files, including through symlinks.
 

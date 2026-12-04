@@ -111,7 +111,7 @@ drone-path <inputs...> [options]
 | `--recurse`, `--skip-existing`, `--json`, `-q, --quiet` | Recursive input discovery, incremental skips, NDJSON summaries, quiet stderr. |
 | `--config <path>` | Load a specific `.dronepath.json` config file. |
 
-Renders use the selected camera mode throughout the recording. The CLI temporarily accepts the deprecated `--intro-sec` and `--outro-sec` flags and the matching `introSec` and `outroSec` JSON config keys. It ignores the supplied values, including zero, and names each supplied option in a deprecation warning on stderr. JSON stdout stays machine-readable. Remove these options from scripts and config files.
+Renders use the selected camera mode throughout the recording. The CLI temporarily accepts the deprecated `--intro-sec` and `--outro-sec` flags and the matching `introSec` and `outroSec` JSON config keys. It ignores the supplied values, including zero, and names each supplied option in a deprecation warning on stderr. JSON stdout stays machine-readable. Remove these options from scripts and config files; they will be removed entirely in a future release, when supplying them will be an error.
 
 Run `npx drone-path --help` for the built-in overview. The complete table of options and config keys lives in [CLI and config reference](cli-reference.md); persistent settings and precedence are covered in [Config file](config-file.md).
 
@@ -324,4 +324,4 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters | `outputPath`, `ranges?` or `filters?` |
 | `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 
-The `render_map_video` tool temporarily accepts and ignores `introSec` and `outroSec`. When supplied, the successful result includes a `warnings` array naming each ignored argument. Omit both arguments to avoid these deprecation warnings.
+The `render_map_video` tool temporarily accepts and ignores `introSec` and `outroSec`. When supplied, the successful result includes a `warnings` array naming each ignored argument. Omit both arguments to avoid these deprecation warnings. They will be removed entirely in a future release, when supplying them will be an error.
