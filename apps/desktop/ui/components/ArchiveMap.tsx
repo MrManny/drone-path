@@ -285,10 +285,7 @@ export function ArchiveMap({
       }
       return;
     }
-    if (spatialBounds && !fullBoundsRef.current) {
-      fullBoundsRef.current = spatialBounds;
-      setFullBounds(spatialBounds);
-    } else if (spatialBounds && pendingFitAllRef.current) {
+    if (spatialBounds && (!fullBoundsRef.current || pendingFitAllRef.current)) {
       fullBoundsRef.current = spatialBounds;
       setFullBounds(spatialBounds);
     }
