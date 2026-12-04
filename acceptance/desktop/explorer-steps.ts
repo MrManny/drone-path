@@ -64,6 +64,22 @@ When('I open {string} using {string}', async function (this: DesktopWorld, recor
   await this.driver.openFileUsingMenu(recordingName, menuPath);
 });
 
+When('I open {string} using Ctrl+O', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.openFileUsingShortcut(recordingName);
+});
+
+When('I resize the window to its minimum size', async function (this: DesktopWorld) {
+  await this.driver.resizeToMinimum();
+});
+
+When('I try to open the unreadable recording {string}', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.tryOpeningUnreadableFile(recordingName);
+});
+
+Then('I can see and dismiss the Review notice containing {string}', async function (this: DesktopWorld, text: string) {
+  await this.driver.dismissReviewNotice(text);
+});
+
 When(
   'I scroll the flight sidepane until {string} and {string} are visible',
   async function (this: DesktopWorld, first: string, second: string) {

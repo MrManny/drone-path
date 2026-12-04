@@ -460,6 +460,7 @@ button.primary {
 }
 .map-card {
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -2051,6 +2052,9 @@ input[type='radio']:disabled {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
+}
+.archive-list-scroll:has(> .prepare-status) {
+  overflow-anchor: none;
 }
 .archive-list-scroll > .notice,
 .archive-list-scroll > .prepare-status {
