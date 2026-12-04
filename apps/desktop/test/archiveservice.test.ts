@@ -60,7 +60,7 @@ describe('readArchiveSharpness', () => {
         samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 72, edgeCoverage: 0.15 }],
       });
     });
-    expect(readArchiveSharpness(clip, dbPath)).toEqual([{ frameIndex: 0, tSec: 0, sharpnessScore: 72 }]);
+    expect(readArchiveSharpness(clip, dbPath)).toEqual([{ tSec: 0, sharpnessScore: 72 }]);
     fs.appendFileSync(clip, 'changed');
     expect(readArchiveSharpness(clip, dbPath)).toBeUndefined();
   });

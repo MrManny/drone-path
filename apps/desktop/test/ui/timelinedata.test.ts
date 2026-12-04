@@ -6,7 +6,7 @@ import { SESSION } from './harness.js';
 
 describe('timelineData', () => {
   it('reuses source frames and keeps a stored run even when its score is unavailable', () => {
-    const data = timelineData({ ...SESSION, sharpness: [{ frameIndex: 0, tSec: 0, sharpnessScore: null }] });
+    const data = timelineData({ ...SESSION, sharpness: [{ tSec: 0, sharpnessScore: null }] });
     expect(data.lanes.map(({ metric }) => metric)).toEqual(['altitude', 'speed', 'sharpness']);
     expect(timelineReadouts(data, 0, tEnglish)).toEqual([
       { label: 'Altitude', reading: '10 m' },
@@ -26,11 +26,25 @@ describe('timelineData', () => {
     const data = timelineData({
       ...SESSION,
       sharpness: [
-        { frameIndex: 88, tSec: 2.93333, sharpnessScore: 76 },
-        { frameIndex: 89, tSec: 2.96666, sharpnessScore: 82 },
+        { tSec: 2.9, sharpnessScore: 76 },
+        { tSec: 2.93333, sharpnessScore: 82 },
       ],
     });
-    expect(timelineScrubReadout(89, 30, 3, data, tEnglish)).toContain('Sharpness: 82');
+    expect(timelineScrubReadout(88, 30, 89 / 30, data, tEnglish)).toContain('Sharpness: 82');
+    expect(timelineScrubReadout(89, 30, 3, data, tEnglish)).toContain('Sharpness: Unavailable');
+  });
+
+  it('reads variable-frame-rate sharpness by timestamp rather than decoded frame number', () => {
+    const data = timelineData({
+      ...SESSION,
+      sharpness: [
+        { tSec: 0, sharpnessScore: 10 },
+        { tSec: 0.08, sharpnessScore: 20 },
+        { tSec: 0.12, sharpnessScore: 30 },
+        { tSec: 0.16, sharpnessScore: 40 },
+      ],
+    });
+    expect(timelineScrubReadout(2, 25, 0.2, data, tEnglish)).toContain('Sharpness: 20');
   });
 });
 

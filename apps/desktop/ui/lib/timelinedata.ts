@@ -13,7 +13,6 @@ interface Point {
 export interface TimelineLane {
   metric: Metric;
   points: readonly Point[];
-  frameValues?: ReadonlyMap<number, number | null>;
 }
 
 export interface TimelineData {
@@ -45,13 +44,12 @@ export function timelineData({ scene, video, sharpness, shots }: UiSession): Tim
       points: sharpness.filter(({ tSec }) => Number.isFinite(tSec) && tSec >= 0)
         .map(({ tSec, sharpnessScore }) => ({ time: tSec, value: finiteValue(sharpnessScore) }))
         .sort((a, b) => a.time - b.time),
-      frameValues: new Map(sharpness.map(({ frameIndex, sharpnessScore }) => [frameIndex, finiteValue(sharpnessScore)])),
     });
   }
   return { lanes, shots: shots ?? [] };
 }
 
-export function valueAt(points: readonly Point[], time: number): number | null {
+export function valueAt(points: readonly Point[], time: number, timestampTolerance = 0): number | null {
   let lo = 0;
   let hi = points.length;
   while (lo < hi) {
@@ -62,6 +60,12 @@ export function valueAt(points: readonly Point[], time: number): number | null {
   const previous = points[lo - 1];
   if (previous?.time === time) return previous.value;
   const next = points[lo];
+  const previousDistance = previous === undefined ? Infinity : time - previous.time;
+  const nextDistance = next === undefined ? Infinity : next.time - time;
+  if (previous !== undefined && previousDistance <= timestampTolerance && previousDistance <= nextDistance) {
+    return previous.value;
+  }
+  if (next !== undefined && nextDistance <= timestampTolerance) return next.value;
   if (previous === undefined || next === undefined || previous.value === null || next.value === null) return null;
   const fraction = (time - previous.time) / (next.time - previous.time);
   return previous.value + fraction * (next.value - previous.value);
@@ -96,13 +100,13 @@ export function shotLabel(type: ShotType, t: Translate): string {
   }
 }
 
-export function timelineReadouts(data: TimelineData, time: number, t: Translate, frame?: number) {
+export function timelineReadouts(data: TimelineData, time: number, t: Translate) {
   const shot = shotAt(data.shots, time);
   return [
-    ...data.lanes.map(({ metric, points, frameValues }) => {
-      // FFmpeg's printed timestamps may round away from the source frame time.
-      const frameValue = frame === undefined ? undefined : frameValues?.get(frame);
-      const value = frameValue === undefined ? valueAt(points, time) : frameValue;
+    ...data.lanes.map(({ metric, points }) => {
+      // FFmpeg prints pts_time to six significant digits.
+      const tolerance = metric === 'sharpness' && time > 0 ? 0.5 * 10 ** (Math.floor(Math.log10(time)) - 5) : 0;
+      const value = valueAt(points, time, tolerance);
       const text = value === null ? t('timelinePanel.unavailable') : timelineNumber.format(value);
       const reading = value === null || metric === 'sharpness' ? text
         : metric === 'altitude' ? t('timelinePanel.meters', { value: text })
@@ -118,7 +122,7 @@ export function timelineScrubReadout(
 ): string {
   const time = formatTimeReadout(frame, fps, durationSec);
   if (data.lanes.length === 0 && data.shots.length === 0) return time;
-  const values = timelineReadouts(data, frame / fps, t, frame);
+  const values = timelineReadouts(data, frame / fps, t);
   return [time, ...values.map(({ label, reading }) => t('timelinePanel.labeledValue', { label, reading }))].join('; ');
 }
 
