@@ -34,13 +34,28 @@ describe('canonicalizePath', () => {
     expect(canonicalizePath(link)).toBe(path.join(fs.realpathSync(dir), 'missing.txt'));
   });
 
-  it('follows a directory symlink before applying a later `..`', () => {
+  it('applies `..` after a directory symlink the way the OS does', () => {
     const dir = tmpDir();
     fs.mkdirSync(path.join(dir, 'a', 'inner'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'b'));
-    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'dir');
+    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'junction');
+    const parentOfLink = process.platform === 'win32' ? 'b' : 'a';
     expect(canonicalizePath(path.join(dir, 'b', 'link') + `${path.sep}..${path.sep}out.csv`))
-      .toBe(path.join(fs.realpathSync(dir), 'a', 'out.csv'));
+      .toBe(path.join(fs.realpathSync(dir), parentOfLink, 'out.csv'));
+  });
+
+  it('follows symlinks reached through `..` after a missing directory', () => {
+    const dir = tmpDir();
+    fs.mkdirSync(path.join(dir, 'outside'));
+    fs.symlinkSync(path.join(dir, 'outside'), path.join(dir, 'link'), 'junction');
+    const target = [dir, 'missing', '..', 'link', 'out.csv'].join(path.sep);
+    expect(canonicalizePath(target)).toBe(path.join(fs.realpathSync(dir), 'outside', 'out.csv'));
+  });
+
+  it('keeps a backslash in a POSIX file name', () => {
+    const dir = tmpDir();
+    expect(canonicalizePath(path.join(dir, 'a\\b.sqlite')))
+      .toBe(path.join(fs.realpathSync(dir), 'a\\b.sqlite'));
   });
 
   it('rejects symlink loops', () => {
@@ -85,9 +100,9 @@ describe('assertNotArchiveFiles', () => {
     const dir = tmpDir();
     fs.mkdirSync(path.join(dir, 'a', 'inner'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'b'));
-    const db = path.join(dir, 'a', 'archive.sqlite');
+    const db = path.join(dir, process.platform === 'win32' ? 'b' : 'a', 'archive.sqlite');
     fs.writeFileSync(db, 'sqlite');
-    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'dir');
+    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'junction');
     const output = path.join(dir, 'b', 'link') + `${path.sep}..${path.sep}archive.sqlite${suffix}`;
     expect(() => assertNotArchiveFiles(output, db)).toThrow('cannot overwrite the archive database');
   });

@@ -17,19 +17,19 @@ function joinUnnormalized(base: string, relative: string): string {
   return base.endsWith(path.sep) ? `${base}${relative}` : `${base}${path.sep}${relative}`;
 }
 
-function unnormalizedAbsolute(targetPath: string): string {
-  if (path.isAbsolute(targetPath)) return targetPath;
-  if (process.platform === 'win32' && /^[a-z]:/iu.test(targetPath)) return path.resolve(targetPath);
-  return joinUnnormalized(process.cwd(), targetPath);
+// Windows normalizes `..` lexically before resolving links; POSIX kernels do not.
+function absoluteForResolution(targetPath: string): string {
+  if (process.platform === 'win32') return path.resolve(targetPath);
+  return path.isAbsolute(targetPath) ? targetPath : joinUnnormalized(process.cwd(), targetPath);
 }
 
 function resolveSegments(targetPath: string, followed: { count: number }): string {
-  const absolute = unnormalizedAbsolute(targetPath);
+  const absolute = absoluteForResolution(targetPath);
   const root = path.parse(absolute).root;
-  const segments = absolute.slice(root.length).split(/[\\/]+/u);
+  const segments = absolute.slice(root.length).split(process.platform === 'win32' ? /[\\/]+/u : /\/+/u);
   let current = root;
 
-  for (const [index, segment] of segments.entries()) {
+  for (const segment of segments) {
     if (segment === '' || segment === '.') continue;
     if (segment === '..') {
       current = path.dirname(current);
@@ -41,7 +41,9 @@ function resolveSegments(targetPath: string, followed: { count: number }): strin
       stat = fs.lstatSync(next);
     } catch (err) {
       if (!isErrno(err, 'ENOENT')) throw err;
-      return path.join(next, ...segments.slice(index + 1));
+      // A missing directory would be created by a recursive mkdir, so keep walking past it.
+      current = next;
+      continue;
     }
     if (!stat.isSymbolicLink()) {
       current = fs.realpathSync(next);
@@ -60,10 +62,9 @@ function resolveSegments(targetPath: string, followed: { count: number }): strin
 }
 
 /**
- * Resolves a path the way the kernel would: each existing segment is followed
- * through symlinks (including dangling ones) before any later `..` applies, and
- * the remaining non-existent segments are reattached, so boundary checks defeat
- * `..` and symlink escapes.
+ * Resolves a path the way the OS would when writing it (after a recursive mkdir):
+ * existing segments are followed through symlinks (including dangling ones) and
+ * missing ones are kept, so boundary checks defeat `..` and symlink escapes.
  */
 export function canonicalizePath(targetPath: string): string {
   if (typeof targetPath !== 'string' || targetPath.trim() === '') {
