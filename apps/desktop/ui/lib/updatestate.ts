@@ -32,7 +32,3 @@ export function updateReducer(state: UpdateState, event: UpdateEvent): UpdateSta
         : state;
   }
 }
-
-export function shouldPrompt(phase: UpdatePhase, modalOpen: boolean): boolean {
-  return phase === 'ready' && !modalOpen;
-}
