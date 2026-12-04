@@ -20,6 +20,7 @@ import type { TrackSegment } from 'drone-path-core/track';
 import { archiveMapHtml } from './export-map.js';
 import type { MapFlight } from './export-map.js';
 import { groupFlightMembers } from './flight-members.js';
+import { assertNotArchiveFiles } from './output-guard.js';
 import { listArchiveSegments, matchesMetadata, segmentFilterOf } from './query.js';
 import type { ArchiveSegment, ListFilters } from './query.js';
 import { withArchiveStore } from './store.js';
@@ -67,19 +68,7 @@ function exportFlights(
 }
 
 function writeExport(db: string, output: string, content: string | Buffer): void {
-  const resolved = (file: string) => fs.existsSync(file) ? fs.realpathSync(file) : path.resolve(file);
-  const outputPath = resolved(output);
-  const databasePath = resolved(db);
-  const samePath = process.platform === 'win32' ?
-    outputPath.toLowerCase() === databasePath.toLowerCase() : outputPath === databasePath;
-  if (samePath) throw new Error('export file cannot overwrite the archive database');
-  if (fs.existsSync(output) && fs.existsSync(db)) {
-    const target = fs.statSync(output, { bigint: true });
-    const database = fs.statSync(db, { bigint: true });
-    if (target.dev === database.dev && target.ino === database.ino) {
-      throw new Error('export file cannot overwrite the archive database');
-    }
-  }
+  assertNotArchiveFiles(output, db);
   fs.mkdirSync(path.dirname(output), { recursive: true });
   fs.writeFileSync(output, content);
 }

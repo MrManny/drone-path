@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/core.js';
 import { exportArchiveMap, exportArchiveMarkers, exportArchiveTracks } from '../src/export.js';
@@ -112,6 +112,19 @@ it('rejects unsupported formats and prevents overwriting the archive at a custom
   expect(() => exportArchiveTracks(db, path.join(dir, 'output.json'))).toThrow('expected a .gpx');
   expect(() => exportArchiveTracks(db, db)).toThrow('cannot overwrite the archive database');
   expect(listArchiveFlights(db)).toEqual([]);
+});
+
+describe.for([
+  { name: 'map', file: 'export.html', run: (db: string, out: string) => exportArchiveMap(db, out) },
+  { name: 'tracks', file: 'export.gpx', run: (db: string, out: string) => exportArchiveTracks(db, out) },
+  { name: 'markers', file: 'export.csv', run: (db: string, out: string) => exportArchiveMarkers(db, out) },
+])('$name export', ({ file, run }) => {
+  it.for(['-wal', '-shm', '-journal'])('refuses to write through a link onto the archive %s sidecar', (suffix) => {
+    const { dir, db } = fixture();
+    const link = path.join(dir, file);
+    fs.symlinkSync(`${db}${suffix}`, link, 'file');
+    expect(() => run(db, link)).toThrow('cannot overwrite the archive database');
+  });
 });
 
 it('cuts dateline crossings into adjacent pieces in the exported tracks', () => {
