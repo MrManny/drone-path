@@ -12,60 +12,67 @@ function isErrno(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === code;
 }
 
+// Joins without path.join so `..` is not collapsed before the symlinks before it are followed.
+function joinUnnormalized(base: string, relative: string): string {
+  return base.endsWith(path.sep) ? `${base}${relative}` : `${base}${path.sep}${relative}`;
+}
+
+function unnormalizedAbsolute(targetPath: string): string {
+  if (path.isAbsolute(targetPath)) return targetPath;
+  if (process.platform === 'win32' && /^[a-z]:/iu.test(targetPath)) return path.resolve(targetPath);
+  return joinUnnormalized(process.cwd(), targetPath);
+}
+
+function resolveSegments(targetPath: string, followed: { count: number }): string {
+  const absolute = unnormalizedAbsolute(targetPath);
+  const root = path.parse(absolute).root;
+  const segments = absolute.slice(root.length).split(/[\\/]+/u);
+  let current = root;
+
+  for (const [index, segment] of segments.entries()) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
+      current = path.dirname(current);
+      continue;
+    }
+    const next = path.join(current, segment);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(next);
+    } catch (err) {
+      if (!isErrno(err, 'ENOENT')) throw err;
+      return path.join(next, ...segments.slice(index + 1));
+    }
+    if (!stat.isSymbolicLink()) {
+      current = fs.realpathSync(next);
+      continue;
+    }
+    if (++followed.count > MAX_SYMLINK_DEPTH) {
+      throw new Error(`symlink loop detected while resolving path: ${targetPath}`);
+    }
+    const linkTarget = fs.readlinkSync(next);
+    current = resolveSegments(
+      path.isAbsolute(linkTarget) ? linkTarget : joinUnnormalized(current, linkTarget),
+      followed,
+    );
+  }
+  return current;
+}
+
 /**
- * Resolves a path by canonicalizing its deepest existing ancestor via realpath
- * (following symlinks, including dangling symlinks) and reattaching remaining
- * non-existent segments so boundary checks defeat `..` and symlink escapes.
+ * Resolves a path the way the kernel would: each existing segment is followed
+ * through symlinks (including dangling ones) before any later `..` applies, and
+ * the remaining non-existent segments are reattached, so boundary checks defeat
+ * `..` and symlink escapes.
  */
-export function canonicalizePath(
-  targetPath: string,
-  depth = 0,
-  seen = new Set<string>(),
-): string {
+export function canonicalizePath(targetPath: string): string {
   if (typeof targetPath !== 'string' || targetPath.trim() === '') {
     throw new Error('path must not be empty');
   }
   if (targetPath.includes('\0')) {
     throw new Error('path contains null byte');
   }
-
-  const absolute = path.resolve(targetPath);
-  const pending: string[] = [];
-  let current = absolute;
-
-  for (;;) {
-    try {
-      const stat = fs.lstatSync(current);
-      try {
-        const real = fs.realpathSync(current);
-        return pending.length > 0 ? path.join(real, ...pending) : real;
-      } catch (err) {
-        if (!isErrno(err, 'ENOENT') || !stat.isSymbolicLink()) {
-          throw err;
-        }
-        if (depth >= MAX_SYMLINK_DEPTH || seen.has(current)) {
-          throw new Error(`symlink loop detected while resolving path: ${targetPath}`, {
-            cause: err,
-          });
-        }
-        seen.add(current);
-        const linkTarget = fs.readlinkSync(current);
-        const resolvedTarget = path.resolve(path.dirname(current), linkTarget);
-        const canonicalTarget = canonicalizePath(resolvedTarget, depth + 1, seen);
-        return pending.length > 0 ? path.join(canonicalTarget, ...pending) : canonicalTarget;
-      }
-    } catch (err) {
-      if (!isErrno(err, 'ENOENT')) {
-        throw err;
-      }
-      const parent = path.dirname(current);
-      if (parent === current) {
-        return pending.length > 0 ? path.join(current, ...pending) : current;
-      }
-      pending.unshift(path.basename(current));
-      current = parent;
-    }
-  }
+  return resolveSegments(targetPath, { count: 0 });
 }
 
 function sameInode(a: string, b: string): boolean {
@@ -99,9 +106,11 @@ export function assertNotArchiveFiles(
   archiveDb: string,
   message = 'export file cannot overwrite the archive database',
 ): void {
+  // SQLite names the sidecars after the symlink-resolved database path.
+  const databases = [archiveDb, canonicalizePath(archiveDb)];
   assertNotProtectedPath(
     outputPath,
-    SQLITE_SIDECAR_SUFFIXES.map((suffix) => `${archiveDb}${suffix}`),
+    databases.flatMap((db) => SQLITE_SIDECAR_SUFFIXES.map((suffix) => `${db}${suffix}`)),
     message,
   );
 }

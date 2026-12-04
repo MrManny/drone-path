@@ -34,6 +34,22 @@ describe('canonicalizePath', () => {
     expect(canonicalizePath(link)).toBe(path.join(fs.realpathSync(dir), 'missing.txt'));
   });
 
+  it('follows a directory symlink before applying a later `..`', () => {
+    const dir = tmpDir();
+    fs.mkdirSync(path.join(dir, 'a', 'inner'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'b'));
+    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'dir');
+    expect(canonicalizePath(path.join(dir, 'b', 'link') + `${path.sep}..${path.sep}out.csv`))
+      .toBe(path.join(fs.realpathSync(dir), 'a', 'out.csv'));
+  });
+
+  it('rejects symlink loops', () => {
+    const dir = tmpDir();
+    fs.symlinkSync(path.join(dir, 'loop-b'), path.join(dir, 'loop-a'), 'file');
+    fs.symlinkSync(path.join(dir, 'loop-a'), path.join(dir, 'loop-b'), 'file');
+    expect(() => canonicalizePath(path.join(dir, 'loop-a'))).toThrow('symlink loop detected');
+  });
+
   it('rejects empty and null-byte paths', () => {
     expect(() => canonicalizePath('')).toThrow('path must not be empty');
     expect(() => canonicalizePath('a\0b')).toThrow('path contains null byte');
@@ -63,6 +79,25 @@ describe('assertNotArchiveFiles', () => {
     const link = path.join(dir, 'export.html');
     fs.symlinkSync(`${db}-wal`, link, 'file');
     expect(() => assertNotArchiveFiles(link, db, 'custom message')).toThrow('custom message');
+  });
+
+  it.for(['', '-wal'])('rejects %j reached through `..` after a directory symlink', (suffix) => {
+    const dir = tmpDir();
+    fs.mkdirSync(path.join(dir, 'a', 'inner'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'b'));
+    const db = path.join(dir, 'a', 'archive.sqlite');
+    fs.writeFileSync(db, 'sqlite');
+    fs.symlinkSync(path.join(dir, 'a', 'inner'), path.join(dir, 'b', 'link'), 'dir');
+    const output = path.join(dir, 'b', 'link') + `${path.sep}..${path.sep}archive.sqlite${suffix}`;
+    expect(() => assertNotArchiveFiles(output, db)).toThrow('cannot overwrite the archive database');
+  });
+
+  it('protects the sidecars of the database a symlinked archive path points to', () => {
+    const { dir, db } = archive();
+    const link = path.join(dir, 'link.sqlite');
+    fs.symlinkSync(db, link, 'file');
+    expect(() => assertNotArchiveFiles(`${db}-wal`, link)).toThrow('cannot overwrite the archive database');
+    expect(() => assertNotArchiveFiles(`${link}-wal`, link)).toThrow('cannot overwrite the archive database');
   });
 
   it('allows unrelated outputs next to the archive', () => {
