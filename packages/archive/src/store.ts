@@ -312,20 +312,22 @@ export class ArchiveStore {
       this.db.exec('PRAGMA busy_timeout = 5000');
       this.db.exec('PRAGMA foreign_keys = ON');
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
-      this.ensureFlightStartIndex();
+      this.ensureFlightIndexes();
     } catch (error) {
       this.db.close();
       throw error;
     }
   }
 
-  private ensureFlightStartIndex(): void {
-    // Older archive readers can still use the same schema after the index is added.
-    const present = this.db.prepare(
-      "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = 'clip_flight_starts'",
-    ).get();
-    if (!present) {
-      this.db.exec('CREATE INDEX IF NOT EXISTS clip_flight_starts ON clip_flights (flight_id) WHERE flight_order = 0');
+  private ensureFlightIndexes(): void {
+    // Older archive readers can still use the same schema after the indexes are added.
+    const indexes = {
+      clip_flight_starts: 'clip_flights (flight_id) WHERE flight_order = 0',
+      clip_flights_flight: 'clip_flights (flight_id, flight_order)',
+    };
+    const present = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?");
+    for (const [name, definition] of Object.entries(indexes)) {
+      if (!present.get(name)) this.db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${definition}`);
     }
   }
 
@@ -476,9 +478,12 @@ export class ArchiveStore {
     const endpoints: LatLon[] = [];
     for (const direction of ['ASC', 'DESC']) {
       const statement = this.db.prepare(`
-        SELECT lat, lon FROM clip_flights JOIN clip_samples USING (clip_key)
-        WHERE flight_id = ?
-        ORDER BY flight_order ${direction}, segment ${direction}, sample_index ${direction} LIMIT 1
+        SELECT lat, lon FROM clip_samples WHERE clip_key = (
+          SELECT clip_key FROM clip_flights
+          WHERE flight_id = ? AND EXISTS (SELECT 1 FROM clip_samples WHERE clip_samples.clip_key = clip_flights.clip_key)
+          ORDER BY flight_order ${direction} LIMIT 1
+        )
+        ORDER BY segment ${direction}, sample_index ${direction} LIMIT 1
       `);
       for (const id of flightIds) {
         const point = statement.get(id) as unknown as LatLon | undefined;
