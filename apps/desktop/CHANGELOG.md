@@ -12,10 +12,11 @@
 - **New:** Switch between split and picture-in-picture layouts from the Review
   map toolbar.
 - **New:** See the open recording's file name, duration, and recording date in
-  the Review header, with the full path on hover. Opening a recording collapses
-  the Archive sidebar for more room, and Back to map restores it.
-- **Fixed:** Start the installed Windows desktop app again; 2.0.1 crashed on
-  launch with a missing-module error.
+  the Review header, with the full path on hover.
+- **New:** Opening a recording collapses the Archive sidebar for more room, and
+  Back to map restores it.
+- **Fixed:** The installed Windows app launches again; 2.0.1 crashed on launch
+  with a missing-module error.
 
 ## 2.0.1
 
