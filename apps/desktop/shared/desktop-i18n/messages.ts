@@ -8,12 +8,10 @@ import {
 import type { Catalog, LanguageSettings, Locale, Translate } from './core.js';
 import { catalogs } from './generated/catalogs.js';
 
-export { DEFAULT_LOCALE, languageName, tEnglish };
+export { DEFAULT_LOCALE, languageName };
 export type { LanguageSettings, Locale, Translate };
 
 const messages: Readonly<Record<Locale, Catalog>> = catalogs;
-
-export const locales = Object.keys(catalogs) as Locale[];
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && Object.hasOwn(catalogs, value);
