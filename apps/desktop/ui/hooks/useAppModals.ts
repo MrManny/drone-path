@@ -9,7 +9,7 @@ import type { ArchiveClipDto } from '../../shared/ipc.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import type { DialogEvent, DialogId } from '../lib/dialogstate.js';
 import { isPlayerDialog } from '../lib/dialogstate.js';
-import type { UpdatePhase, UpdateState } from '../lib/updatestate.js';
+import type { UpdateEvent, UpdateState } from '../lib/updatestate.js';
 import { INITIAL_UPDATE, updateReducer } from '../lib/updatestate.js';
 import type { Dialogs } from './useDialogs.js';
 import { useDialogs } from './useDialogs.js';
@@ -33,7 +33,9 @@ export interface AppModals {
 export function useAppModals(): AppModals {
   const exportFlow = useExport();
   const [update, dispatchUpdate] = useReducer(updateReducer, INITIAL_UPDATE);
-  const restartingRef = useRef(false);
+  // Mirrors the reducer synchronously so same-tick notifications see the
+  // transition before React commits it.
+  const updateRef = useRef<UpdateState>(INITIAL_UPDATE);
   const rawDispatchRef = useRef<(event: DialogEvent) => void>(() => {});
   const activeRef = useRef<DialogId>('closed');
   const exportClose = exportFlow.close;
@@ -57,39 +59,35 @@ export function useAppModals(): AppModals {
   const rawDialogs = useDialogs(isBusy);
   const rawDispatchDialog = rawDialogs.dispatchDialog;
 
-  const updatePhaseRef = useRef<UpdatePhase>(update.phase);
   const isBusyRef = useLatestRef(isBusy);
   useLayoutEffect(() => {
     rawDispatchRef.current = rawDispatchDialog;
     activeRef.current = rawDialogs.active;
-    updatePhaseRef.current = update.phase;
   });
 
+  const transitionUpdate = useCallback((event: UpdateEvent): boolean => {
+    const next = updateReducer(updateRef.current, event);
+    if (next === updateRef.current) return false;
+    updateRef.current = next;
+    dispatchUpdate(event);
+    return true;
+  }, []);
+
   const promptReadyUpdate = useCallback((): void => {
-    if (updatePhaseRef.current !== 'ready') return;
-    updatePhaseRef.current = 'prompted';
-    dispatchUpdate({ type: 'prompt' });
-    rawDispatchDialog({ type: 'updateReady' });
-  }, [rawDispatchDialog]);
+    if (transitionUpdate({ type: 'prompt' })) rawDispatchDialog({ type: 'updateReady' });
+  }, [transitionUpdate, rawDispatchDialog]);
 
   const notifyUpdateReady = useCallback((): void => {
-    if (updatePhaseRef.current !== 'idle') return;
-    if (activeRef.current === 'closed') {
-      updatePhaseRef.current = 'prompted';
-      dispatchUpdate({ type: 'ready' });
-      dispatchUpdate({ type: 'prompt' });
-      rawDispatchDialog({ type: 'updateReady' });
-    } else {
-      updatePhaseRef.current = 'ready';
-      dispatchUpdate({ type: 'ready' });
-    }
-  }, [rawDispatchDialog]);
+    if (!transitionUpdate({ type: 'ready' })) return;
+    if (activeRef.current === 'closed') promptReadyUpdate();
+  }, [transitionUpdate, promptReadyUpdate]);
 
-  const handleRestartFailed = useCallback((failure: StructuredError): void => {
-    if (!restartingRef.current) return;
-    restartingRef.current = false;
-    dispatchUpdate({ type: 'restartFailed', failure });
-  }, []);
+  const handleRestartFailed = useCallback(
+    (failure: StructuredError): void => {
+      transitionUpdate({ type: 'restartFailed', failure });
+    },
+    [transitionUpdate],
+  );
 
   useEffect(() => {
     const bridge = tryAppBridge();
@@ -152,8 +150,7 @@ export function useAppModals(): AppModals {
   }, [trackSaveSave, isBusyRef]);
 
   const restartUpdate = useCallback((): void => {
-    restartingRef.current = true;
-    dispatchUpdate({ type: 'restart' });
+    transitionUpdate({ type: 'restart' });
     try {
       void appBridge()
         .restartToUpdate()
@@ -164,7 +161,7 @@ export function useAppModals(): AppModals {
     } catch (e) {
       handleRestartFailed(classifyError(e, 'UNKNOWN'));
     }
-  }, [handleRestartFailed]);
+  }, [transitionUpdate, handleRestartFailed]);
 
   const resetForRecording = useCallback((): void => {
     exportReset();

@@ -109,6 +109,31 @@ describe('useAppModals', () => {
     expect(result.current.dialogs.dismissible).toBe(true);
   });
 
+  it('guards same-tick duplicate update notifications through the reducer', () => {
+    const { bridge, emitRestartFailed } = installBridge();
+    const { result } = renderHook(() => useAppModals());
+    const notify = bridge.onUpdateReady.mock.calls[0][0];
+
+    act(() => {
+      notify();
+      notify();
+    });
+    expect(result.current.dialogs.active).toBe('update');
+    expect(result.current.update.phase).toBe('prompted');
+
+    emitRestartFailed({ code: 'UPDATE_RESTART_FAILED', detail: 'stale' });
+    expect(result.current.update).toEqual({ phase: 'prompted', failure: null });
+
+    act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'close' });
+    });
+    act(() => {
+      notify();
+    });
+    expect(result.current.dialogs.active).toBe('closed');
+    expect(result.current.update.phase).toBe('prompted');
+  });
+
   it('resets player-owned export and track-save state on recording switch (#392)', async () => {
     let resolveSave: (ack: ExportAck) => void = () => {};
     const { bridge } = installBridge();
