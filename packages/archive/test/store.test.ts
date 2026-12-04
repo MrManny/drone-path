@@ -704,4 +704,42 @@ describe('ArchiveStore sharpness runs and samples', () => {
       raw.close();
     }
   });
+
+  it('replaces a run with the same natural key and returns the stored record', () => {
+    const base = tmpDir();
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      const clip = indexedClip(path.join(base, 'DJI_0001.MP4'));
+      store.commit(0, [clip], [], [], []);
+      const key = {
+        clipKey: clip.key,
+        fingerprintKey: '{"size":500,"mtimeMs":2000}',
+        method: 'ffmpeg-blurdetect',
+        version: '1',
+        settingsJson: JSON.stringify({ mode: 'sampled', stride: 30 }),
+      };
+
+      store.saveSharpnessRun({
+        ...key,
+        analyzedAtMs: 1000,
+        samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 40, edgeCoverage: 0.01 }],
+      });
+      const second = store.saveSharpnessRun({
+        ...key,
+        analyzedAtMs: 2000,
+        samples: [
+          { frameIndex: 0, tSec: 0, sharpnessScore: 41, edgeCoverage: 0.01 },
+          { frameIndex: 30, tSec: 1, sharpnessScore: 42, edgeCoverage: 0.02 },
+        ],
+      });
+
+      expect(second).toEqual({ ...key, runId: second.runId, sampleCount: 2, analyzedAtMs: 2000 });
+      expect(store.getSharpnessRun(second.runId)).toEqual(second);
+      expect(store.findSharpnessRun(key)).toEqual(second);
+      expect(store.latestSharpnessRun(clip.key)).toEqual(second);
+      expect(store.readSharpnessSamples(second.runId).map((sample) => sample.sharpnessScore)).toEqual([41, 42]);
+    } finally {
+      store.close();
+    }
+  });
 });

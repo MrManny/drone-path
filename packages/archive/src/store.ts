@@ -86,6 +86,11 @@ export interface SharpnessSampleFilter {
   offset?: number;
 }
 
+type SharpnessRunKey = Pick<
+  SharpnessRunRecord,
+  'clipKey' | 'fingerprintKey' | 'method' | 'version' | 'settingsJson'
+>;
+
 interface SharpnessRunRow {
   run_id: number;
   clip_key: string;
@@ -177,6 +182,17 @@ function decodeSegment(row: SegmentRow): KinematicShot {
     meanSpeedMps: row.mean_speed_mps,
     meanYawRateDegPerSec: row.mean_yaw_rate_deg_per_sec,
   };
+}
+
+const SHARPNESS_RUN_COLUMNS =
+  'run_id, clip_key, fingerprint_key, method, version, settings_json, sample_count, analyzed_at_ms';
+
+// Mirrors the sharpness_runs UNIQUE constraint; sharpnessRunKeyValues binds in the same order.
+const SHARPNESS_RUN_KEY_WHERE =
+  'clip_key = ? AND fingerprint_key = ? AND method = ? AND version = ? AND settings_json = ?';
+
+function sharpnessRunKeyValues(key: SharpnessRunKey): SQLInputValue[] {
+  return [key.clipKey, key.fingerprintKey, key.method, key.version, key.settingsJson];
 }
 
 function decodeSharpnessRun(row: SharpnessRunRow): SharpnessRunRecord {
@@ -556,27 +572,19 @@ export class ArchiveStore {
 
   getSharpnessRun(runId: number): SharpnessRunRecord | null {
     const row = this.db.prepare(`
-      SELECT run_id, clip_key, fingerprint_key, method, version, settings_json, sample_count, analyzed_at_ms
+      SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
       WHERE run_id = ?
     `).get(runId) as unknown as SharpnessRunRow | undefined;
     return row ? decodeSharpnessRun(row) : null;
   }
 
-  findSharpnessRun(query: {
-    clipKey: string;
-    fingerprintKey: string;
-    method: string;
-    version: string;
-    settingsJson: string;
-  }): SharpnessRunRecord | null {
+  findSharpnessRun(query: SharpnessRunKey): SharpnessRunRecord | null {
     const row = this.db.prepare(`
-      SELECT run_id, clip_key, fingerprint_key, method, version, settings_json, sample_count, analyzed_at_ms
+      SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
-      WHERE clip_key = ? AND fingerprint_key = ? AND method = ? AND version = ? AND settings_json = ?
-    `).get(
-      query.clipKey, query.fingerprintKey, query.method, query.version, query.settingsJson,
-    ) as unknown as SharpnessRunRow | undefined;
+      WHERE ${SHARPNESS_RUN_KEY_WHERE}
+    `).get(...sharpnessRunKeyValues(query)) as unknown as SharpnessRunRow | undefined;
     return row ? decodeSharpnessRun(row) : null;
   }
 
@@ -613,7 +621,7 @@ export class ArchiveStore {
       values.push(filter.settingsJson);
     }
     const row = this.db.prepare(`
-      SELECT run_id, clip_key, fingerprint_key, method, version, settings_json, sample_count, analyzed_at_ms
+      SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
       WHERE ${clauses.join(' AND ')}
       ORDER BY analyzed_at_ms DESC, run_id DESC
@@ -638,10 +646,8 @@ export class ArchiveStore {
       }
       this.db.prepare(`
         DELETE FROM sharpness_runs
-        WHERE clip_key = ? AND fingerprint_key = ? AND method = ? AND version = ? AND settings_json = ?
-      `).run(
-        input.clipKey, input.fingerprintKey, input.method, input.version, input.settingsJson,
-      );
+        WHERE ${SHARPNESS_RUN_KEY_WHERE}
+      `).run(...sharpnessRunKeyValues(input));
       const inserted = this.db.prepare(`
         INSERT INTO sharpness_runs (
           clip_key, fingerprint_key, method, version, settings_json, sample_count, analyzed_at_ms
@@ -669,16 +675,11 @@ export class ArchiveStore {
           sample.edgeCoverage,
         );
       }
-      return {
-        runId,
-        clipKey: input.clipKey,
-        fingerprintKey: input.fingerprintKey,
-        method: input.method,
-        version: input.version,
-        settingsJson: input.settingsJson,
-        sampleCount: input.samples.length,
-        analyzedAtMs,
-      };
+      const saved = this.getSharpnessRun(runId);
+      if (!saved) {
+        throw new Error(`sharpness run vanished after insert: ${runId}`);
+      }
+      return saved;
     });
   }
 
