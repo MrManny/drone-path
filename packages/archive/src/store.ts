@@ -22,6 +22,10 @@ type ArchiveVideo = NonNullable<ScanRecord['video']>;
 export const ARCHIVE_SCHEMA_VERSION = 5;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
+export function archiveClipKey(filePath: string): string {
+  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
+}
+
 export interface SegmentFilter {
   segmentType?: ShotType;
   minSmoothness?: number;
@@ -198,8 +202,7 @@ function decodeSharpnessSample(row: SharpnessSampleRow): ClipSharpnessSample {
 }
 
 function normalizeForCompare(target: string): string {
-  const resolved = path.resolve(target);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  return archiveClipKey(path.resolve(target));
 }
 
 function isWithinRoot(root: string, filePath: string): boolean {
