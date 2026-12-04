@@ -14,7 +14,7 @@ Open **View → Settings…** and choose a **Language**. **System default** uses
 
 ## Loading a recording
 
-Launching the app with no watched folders lands in the [Archive workspace](archive.md) with an empty library: the sidebar invites you to **Add folder…** or **Open file…** for a single recording, and the map pane shows a world map. When watched folders are configured, the app launches into the Archive workspace and runs a background rescan. Once a recording is loaded — or a watched folder exists — a **Back to map** button in the header takes you from Review back to the archive map.
+Launching the app with no watched folders lands in the [Archive workspace](archive.md) with an empty library: the sidebar invites you to **Add folder…** or **Open file…** for a single recording, and the map pane shows a world map. When watched folders are configured, the app launches into the Archive workspace and runs a background rescan.
 
 To load a single recording, use **Open file…** in the sidebar — **File → Open…** and `Ctrl+O` do the same. The dialog starts in the folder the last recording was opened from. To index a whole folder of recordings, choose **File → Open folder…**.
 
@@ -25,6 +25,8 @@ Picking a drone recording opens the player as soon as the recording is read, its
 *The workspace on first launch: the archive sidebar invites you to add a folder or open a single recording.*
 
 ## Reviewing a flight
+
+Opening a recording collapses the Archive sidebar to make more room for the video. Use the header’s **Expand flights pane** or **Collapse flights pane** button to change it during Review. **Back to map** restores the sidebar to its previous state on the Archive map.
 
 The review workspace shows the recording and the synchronized flight map at once: the recording fills the preview beside the map pane, which keeps the flight trail, drone position and optional readout strip and shares the playhead with the recording. Drag the vertical divider between the two panes—or focus it and use `Left`, `Right`, `Home`, or `End`—to resize the map pane while keeping the video preview comfortably visible.
 

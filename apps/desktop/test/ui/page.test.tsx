@@ -328,11 +328,21 @@ describe('workspace row fitting (#234)', () => {
 });
 
 describe('keyboard before a recording loads', () => {
-  it('opens the pick flow with Ctrl+O', () => {
+  it('opens the pick flow with Ctrl+O and restores a collapsed map sidebar', async () => {
     const harness = installBridge();
     openWorkspace();
+    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
+    await harness.settle({ ok: true });
+    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
+    expect(sidebar.hidden).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    expect(sidebar.hidden).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(sidebar.hidden).toBe(true);
   });
 
   it.for([

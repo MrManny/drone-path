@@ -730,6 +730,11 @@ button.primary {
 .player-notices .prepare-status {
   margin-top: 0;
 }
+.player-notices .archive-scan-banner,
+.explorer-notices .archive-scan-banner {
+  margin: 0;
+  box-shadow: var(--shadow-float);
+}
 
 /* Transport row: the time readout at the left edge and rewind / play / forward
    centered under the footage. The grid mirrors the stage's columns so the
