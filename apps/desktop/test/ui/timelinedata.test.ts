@@ -46,6 +46,29 @@ describe('timelineData', () => {
     });
     expect(timelineScrubReadout(2, 25, 0.2, data, tEnglish)).toContain('Sharpness: 20');
   });
+
+  it('announces the last sharpness sample when it is within half a frame of the last scrub time', () => {
+    const data = timelineData({ ...SESSION, sharpness: [{ tSec: 2.954, sharpnessScore: 82 }] });
+    expect(timelineScrubReadout(89, 30, 3, data, tEnglish)).toContain('Sharpness: 82');
+  });
+
+  it('announces the first sharpness sample when it begins after the first scrub time', () => {
+    const data = timelineData({ ...SESSION, sharpness: [{ tSec: 0.012, sharpnessScore: 20 }] });
+    expect(timelineScrubReadout(0, 30, 3, data, tEnglish)).toContain('Sharpness: 20');
+  });
+
+  it('uses the closest timestamp inside a VFR slot and does not interpolate across a gap', () => {
+    const data = timelineData({
+      ...SESSION,
+      sharpness: [
+        { tSec: 0.024, sharpnessScore: 10 },
+        { tSec: 0.048, sharpnessScore: 20 },
+        { tSec: 0.16, sharpnessScore: 40 },
+      ],
+    });
+    expect(timelineScrubReadout(1, 25, 0.2, data, tEnglish)).toContain('Sharpness: 20');
+    expect(timelineScrubReadout(2, 25, 0.2, data, tEnglish)).toContain('Sharpness: Unavailable');
+  });
 });
 
 describe('timeline points', () => {

@@ -49,7 +49,7 @@ export function timelineData({ scene, video, sharpness, shots }: UiSession): Tim
   return { lanes, shots: shots ?? [] };
 }
 
-export function valueAt(points: readonly Point[], time: number, timestampTolerance = 0): number | null {
+function firstPointAfter(points: readonly Point[], time: number): number {
   let lo = 0;
   let hi = points.length;
   while (lo < hi) {
@@ -57,18 +57,27 @@ export function valueAt(points: readonly Point[], time: number, timestampToleran
     if (points[mid].time <= time) lo = mid + 1;
     else hi = mid;
   }
-  const previous = points[lo - 1];
+  return lo;
+}
+
+export function valueAt(points: readonly Point[], time: number): number | null {
+  const index = firstPointAfter(points, time);
+  const previous = points[index - 1];
   if (previous?.time === time) return previous.value;
-  const next = points[lo];
-  const previousDistance = previous === undefined ? Infinity : time - previous.time;
-  const nextDistance = next === undefined ? Infinity : next.time - time;
-  if (previous !== undefined && previousDistance <= timestampTolerance && previousDistance <= nextDistance) {
-    return previous.value;
-  }
-  if (next !== undefined && nextDistance <= timestampTolerance) return next.value;
+  const next = points[index];
   if (previous === undefined || next === undefined || previous.value === null || next.value === null) return null;
   const fraction = (time - previous.time) / (next.time - previous.time);
   return previous.value + fraction * (next.value - previous.value);
+}
+
+function nearestValueAt(points: readonly Point[], time: number, maxDistance: number): number | null {
+  const index = firstPointAfter(points, time);
+  const previous = points[index - 1];
+  const next = points[index];
+  const previousDistance = previous === undefined ? Infinity : time - previous.time;
+  const nextDistance = next === undefined ? Infinity : next.time - time;
+  if (Math.min(previousDistance, nextDistance) > maxDistance) return null;
+  return (previousDistance <= nextDistance ? previous : next)?.value ?? null;
 }
 
 export function shotAt(shots: readonly KinematicShot[], time: number): KinematicShot | undefined {
@@ -100,13 +109,13 @@ export function shotLabel(type: ShotType, t: Translate): string {
   }
 }
 
-export function timelineReadouts(data: TimelineData, time: number, t: Translate) {
+export function timelineReadouts(data: TimelineData, time: number, t: Translate, halfFrameSec?: number) {
   const shot = shotAt(data.shots, time);
   return [
     ...data.lanes.map(({ metric, points }) => {
-      // FFmpeg prints pts_time to six significant digits.
-      const tolerance = metric === 'sharpness' && time > 0 ? 0.5 * 10 ** (Math.floor(Math.log10(time)) - 5) : 0;
-      const value = valueAt(points, time, tolerance);
+      const value = metric === 'sharpness' && halfFrameSec !== undefined
+        ? nearestValueAt(points, time, halfFrameSec)
+        : valueAt(points, time);
       const text = value === null ? t('timelinePanel.unavailable') : timelineNumber.format(value);
       const reading = value === null || metric === 'sharpness' ? text
         : metric === 'altitude' ? t('timelinePanel.meters', { value: text })
@@ -122,7 +131,7 @@ export function timelineScrubReadout(
 ): string {
   const time = formatTimeReadout(frame, fps, durationSec);
   if (data.lanes.length === 0 && data.shots.length === 0) return time;
-  const values = timelineReadouts(data, frame / fps, t);
+  const values = timelineReadouts(data, fps > 0 ? frame / fps : 0, t, fps > 0 ? 0.5 / fps : 0);
   return [time, ...values.map(({ label, reading }) => t('timelinePanel.labeledValue', { label, reading }))].join('; ');
 }
 
