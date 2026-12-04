@@ -1,5 +1,39 @@
 # drone-path-desktop
 
+## 2.0.0
+
+- **Breaking:** Remove timeline in/out controls, loop playback, export ranges,
+  the playback speed selector, and the `1`–`4` and `I`/`O` shortcuts. Playback
+  is always at 1×, and exports always cover the full recording.
+- **Breaking:** Remove automatic opening and closing zoom from previews and
+  exports.
+- **New:** Open recordings in a unified archive-first explorer with a
+  persistent collapsible flights sidepane, cold-start onboarding, in-place
+  playback, and a Back to map control.
+- **New:** Inspect flights in 3D Review over satellite imagery and terrain with
+  adjustable Overview and Follow cameras, ground-relative altitude, and an
+  opt-in OpenStreetMap Buildings overlay with supported roof shapes.
+- **New:** Filter archive flights by duration, GPS availability, date range,
+  recording location or folder, and current map view; synchronized search and
+  filters can be cleared together.
+- **New:** Show filenames, recording dates, whole-flight duration and distance,
+  and GPS status on flight cards. Hover a card to highlight its track or start
+  on the map.
+- **New:** Export overlay videos and flight tracks directly from the archive
+  explorer, with progress in the export dialog.
+- **New:** Preserve the archive map viewport, detail state, filters, selection,
+  and point-search context when opening or switching recordings.
+- **New:** Resize the split-view map pane by pointer or keyboard, and use the
+  compact inline telemetry row and streamlined 3D replay overlay.
+- **Fixed:** Keep archive scanning, filtering, map fitting, point search,
+  export completion, keyboard focus, terminology, button casing, and French
+  copy consistent and responsive.
+- **Fixed:** Keep large archive libraries smooth while panning and zooming, draw
+  unselected tracks neutrally, try fallback Overpass providers for buildings,
+  and date flights by the same start time used for filtering.
+- **Internal:** Corrected the desktop acceptance driver's filter-rail setup; no
+  product behavior changed.
+
 ## 1.2.1
 
 - **New:** Browse Archive flights in date groups with thumbnail cards, sort

@@ -1,5 +1,19 @@
 # drone-path
 
+## 2.0.0
+
+- **Breaking:** Render video, telemetry JSON, and flight-track exports always
+  cover the full recording. The `render_map_video` MCP tool no longer accepts
+  `frameStart` or `frameEnd`.
+- **Breaking:** Remove automatic opening and closing zoom from renders. The
+  CLI and MCP temporarily accept `introSec` and `outroSec`, ignore their
+  values, and warn about each supplied option; remove them from scripts and
+  config files.
+- **Fixed:** Refuse map, track, and marker export output paths that resolve
+  onto the archive database's SQLite sidecar files, including through symlinks.
+- **Internal:** Corrected the MCP `export_markers` fixture metadata; no product
+  behavior changed.
+
 ## 1.2.1
 
 - **Fixed:** Find `extract-frame` in top-level `drone-path --help` and in the

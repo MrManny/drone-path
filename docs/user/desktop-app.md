@@ -90,7 +90,7 @@ At the compact 1024×600 minimum window size the preview shrinks and the form st
 
 ## Exporting telemetry
 
-The **Export telemetry…** item in the File menu writes the same per-frame telemetry document as the CLI's `--telemetry-json`, straight from the loaded recording and without producing a video. One record per source frame covers the time, position, altitude, body and gimbal attitude, heading and camera exposure across the full recording.
+The **Export telemetry…** item in the File menu writes the same per-frame telemetry document as the CLI's `--track-out <file>.json`, straight from the loaded recording and without producing a video. One record per source frame covers the time, position, altitude, body and gimbal attitude, heading and camera exposure across the full recording.
 
 Choosing it opens the native save dialog, which suggests `<recording>.telemetry.json` in the export folder; cancelling it starts nothing and leaves the workspace untouched. On confirm a compact dialog reports the export and then names the kept file, with **Reveal in folder** opening its folder.
 

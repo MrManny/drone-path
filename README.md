@@ -114,7 +114,7 @@ or run `npm run build && npm run app` from a checkout.
 
 The app supports two connected modes: **Archive** for indexing watched folders,
 browsing inferred flights on a multi-flight map, searching **"What filmed here?"**
-by location or camera gaze, filtering by shot type or smoothness, managing
+by location or camera gaze, filtering by duration, GPS, date, location, or map view, managing
 offline drives, and exporting combined tracks or interactive HTML maps; and
 **Review** for inspecting a recording and its synchronized flight map on one
 shared timeline. Use the map beside the recording or as a corner overlay.
