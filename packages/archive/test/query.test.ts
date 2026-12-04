@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/core.js';
 import {
@@ -222,7 +222,7 @@ it('finds a gaze match outside the track radius without adding gaze to SRT clips
   expect(nearArchive(db, point, 500, true).map(({ matchType }) => matchType)).toEqual(['gaze', 'track', 'track']);
 });
 
-it('lists and filters ranked segments and matching clips/flights', () => {
+function segmentedClips(): ClipUpdate[] {
   const points = [{ lat: 46, lon: 14, tSec: 1, segment: 0 }];
   const alpha = clip('alpha.mp4', points, 'online');
   alpha.segments = [
@@ -253,7 +253,11 @@ it('lists and filters ranked segments and matching clips/flights', () => {
       smoothness: 0.98, exposureStable: true, meanSpeedMps: 0.1, meanYawRateDegPerSec: 0,
     },
   ];
-  const db = index(alpha, beta, gamma);
+  return [alpha, beta, gamma];
+}
+
+it('lists and filters ranked segments and matching clips/flights', () => {
+  const db = index(...segmentedClips());
 
   const ranked = listArchiveSegments(db, { segmentType: 'smooth-glide', minSmoothness: 0.7 });
   expect(ranked.map(({ clip: c, smoothness, startSec }) => [c.path, smoothness, startSec])).toEqual([
@@ -264,6 +268,20 @@ it('lists and filters ranked segments and matching clips/flights', () => {
   expect(listArchive(db, { segmentType: 'smooth-glide', minSmoothness: 0.8 }).map(({ path: p }) => p)).toEqual(['beta.mp4']);
   expect(listArchiveFlights(db, { segmentType: 'hover' }).map(({ clips }) => clips[0].path)).toEqual(['gamma.mp4']);
   expect(() => listArchiveSegments(db, { minSmoothness: 1.5 })).toThrow('expected a smoothness score between 0 and 1');
+});
+
+describe.for([
+  {},
+  { segmentType: 'smooth-glide' as const },
+  { minSmoothness: 0.9 },
+  { segmentType: 'smooth-glide' as const, minSmoothness: 0.7 },
+  { segmentType: 'reposition' as const, minSmoothness: 0.5 },
+])('segment filter %o', (filter) => {
+  it('selects the same clips for clip listings and segment listings', () => {
+    const db = index(...segmentedClips());
+    const segmentClips = new Set(listArchiveSegments(db, filter).map(({ clip: c }) => c.path));
+    expect(listArchive(db, filter).map(({ path: p }) => p).sort()).toEqual([...segmentClips].sort());
+  });
 });
 
 it('lists decimated flight overviews without transferring full 500-point tracks', () => {

@@ -172,6 +172,24 @@ function decodeClipOverview(row: FlightClipOverviewRow): IndexedFlightClip {
   };
 }
 
+const SEGMENT_COLUMNS = `segments.segment_type, segments.start_sec, segments.end_sec,
+  segments.duration_sec, segments.smoothness, segments.exposure_stable,
+  segments.mean_speed_mps, segments.mean_yaw_rate_deg_per_sec`;
+
+function segmentFilterClauses(filter: SegmentFilter): { clauses: string[]; values: SQLInputValue[] } {
+  const clauses: string[] = [];
+  const values: SQLInputValue[] = [];
+  if (filter.segmentType !== undefined) {
+    clauses.push('segments.segment_type = ?');
+    values.push(filter.segmentType);
+  }
+  if (filter.minSmoothness !== undefined) {
+    clauses.push('segments.smoothness >= ?');
+    values.push(filter.minSmoothness);
+  }
+  return { clauses, values };
+}
+
 function decodeSegment(row: SegmentRow): KinematicShot {
   return {
     type: row.segment_type,
@@ -540,8 +558,7 @@ export class ArchiveStore {
 
   readSegments(key: string): KinematicShot[] {
     const rows = this.db.prepare(`
-      SELECT segment_type, start_sec, end_sec, duration_sec, smoothness,
-        exposure_stable, mean_speed_mps, mean_yaw_rate_deg_per_sec
+      SELECT ${SEGMENT_COLUMNS}
       FROM segments WHERE clip_key = ? ORDER BY segment_index
     `).all(key) as unknown as SegmentRow[];
     return rows.map(decodeSegment);
@@ -735,19 +752,12 @@ export class ArchiveStore {
   } = {}): { clip: IndexedClip; segment: KinematicShot }[] {
     return this.transaction('BEGIN', () => {
       const { clauses, values } = this.clipFilterClauses(filters.bbox, filters.availability, false);
-      if (filters.segmentType !== undefined) {
-        clauses.push('segments.segment_type = ?');
-        values.push(filters.segmentType);
-      }
-      if (filters.minSmoothness !== undefined) {
-        clauses.push('segments.smoothness >= ?');
-        values.push(filters.minSmoothness);
-      }
+      const segment = segmentFilterClauses(filters);
+      clauses.push(...segment.clauses);
+      values.push(...segment.values);
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const rows = this.db.prepare(`
-        SELECT clips.*, segments.segment_type, segments.start_sec, segments.end_sec,
-          segments.duration_sec, segments.smoothness, segments.exposure_stable,
-          segments.mean_speed_mps, segments.mean_yaw_rate_deg_per_sec
+        SELECT clips.*, ${SEGMENT_COLUMNS}
         FROM segments JOIN clips USING (clip_key)
         ${where}
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
@@ -854,17 +864,11 @@ export class ArchiveStore {
       }
       values.push(bbox.maxLat, bbox.minLat, ...ranges.flatMap(([west, east]) => [east, west]));
     }
-    if (segmentFilter?.segmentType !== undefined || segmentFilter?.minSmoothness !== undefined) {
-      const segClauses: string[] = ['segments.clip_key = clips.clip_key'];
-      if (segmentFilter.segmentType !== undefined) {
-        segClauses.push('segments.segment_type = ?');
-        values.push(segmentFilter.segmentType);
-      }
-      if (segmentFilter.minSmoothness !== undefined) {
-        segClauses.push('segments.smoothness >= ?');
-        values.push(segmentFilter.minSmoothness);
-      }
-      clauses.push(`EXISTS (SELECT 1 FROM segments WHERE ${segClauses.join(' AND ')})`);
+    const segment = segmentFilterClauses(segmentFilter ?? {});
+    if (segment.clauses.length > 0) {
+      const segmentClauses = ['segments.clip_key = clips.clip_key', ...segment.clauses];
+      clauses.push(`EXISTS (SELECT 1 FROM segments WHERE ${segmentClauses.join(' AND ')})`);
+      values.push(...segment.values);
     }
     return { clauses, values };
   }
