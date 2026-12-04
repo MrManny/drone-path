@@ -25,19 +25,64 @@ it('opens and reads a current archive while another connection holds a write res
   }
 });
 
-it('adds the flight-start index to an existing archive without changing its schema version', () => {
-  const file = path.join(tmpDir(), 'archive.sqlite');
-  new ArchiveStore(file).close();
+it.for(['clip_flight_starts', 'clip_flights_flight'])(
+  'adds the %s index to an existing archive without changing its schema version',
+  (index) => {
+    const file = path.join(tmpDir(), 'archive.sqlite');
+    new ArchiveStore(file).close();
 
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(`DROP INDEX ${index}`);
+      new ArchiveStore(file).close();
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
+      expect(db.prepare('SELECT name FROM sqlite_schema WHERE name = ?').get(index)).toEqual({ name: index });
+    } finally {
+      db.close();
+    }
+  },
+);
+
+it('reads launch endpoints from the first and last flight clips that have samples', () => {
+  const base = tmpDir();
+  const file = path.join(base, 'archive.sqlite');
+  const clip = (name: string, samples: { segment: number; tSec: number; lat: number; lon: number }[]) => ({
+    key: path.join(base, name),
+    availability: 'online' as const,
+    fingerprint: { size: 100, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+    record: {
+      path: path.join(base, name), size: 100, mtimeMs: 1000, status: 'ok' as const, video: null,
+      cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+    },
+    overview: [],
+    samples,
+  });
+  const clips = [
+    clip('a.mp4', []),
+    clip('b.mp4', [
+      { segment: 0, tSec: 0, lat: 1, lon: 1 }, { segment: 0, tSec: 1, lat: 1, lon: 2 },
+      { segment: 1, tSec: 2, lat: 1, lon: 3 },
+    ]),
+    clip('c.mp4', [{ segment: 0, tSec: 0, lat: 2, lon: 1 }, { segment: 1, tSec: 1, lat: 2, lon: 2 }]),
+    clip('d.mp4', []),
+    clip('e.mp4', [{ segment: 0, tSec: 0, lat: 3, lon: 1 }]),
+  ];
+  const store = new ArchiveStore(file);
   const db = new DatabaseSync(file);
   try {
-    db.exec('DROP INDEX clip_flight_starts');
-    new ArchiveStore(file).close();
-    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
-    expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'clip_flight_starts'").get())
-      .toEqual({ name: 'clip_flight_starts' });
+    store.commit(0, clips, [], [], []);
+    const assign = db.prepare('UPDATE clip_flights SET flight_id = ?, flight_order = ? WHERE clip_key = ?');
+    for (const [order, { key }] of clips.slice(0, 4).entries()) assign.run('flight-1', order, key);
+    assign.run('flight-2', 0, clips[4].key);
+
+    const { endpoints } = store.readExportCandidates(undefined, undefined, () => true, { includeGaze: false, redact: true });
+    expect(endpoints).toEqual([
+      { lat: 1, lon: 1 }, { lat: 3, lon: 1 },
+      { lat: 2, lon: 2 }, { lat: 3, lon: 1 },
+    ]);
   } finally {
     db.close();
+    store.close();
   }
 });
 
