@@ -17,7 +17,7 @@ import {
   exportArchiveSharpnessNdjson,
   getArchiveSharpness,
 } from '../src/sharpness.js';
-import { ArchiveStore } from '../src/store.js';
+import { ArchiveStore, CLIP_FINGERPRINT_VERSION } from '../src/store.js';
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
 vi.mock('drone-path-core/sharpness', async (importOriginal) => {
@@ -286,6 +286,49 @@ describe('archive sharpness timelines', () => {
     await expect(analyzeArchiveSharpness(db, file, { getTools })).rejects.toThrow(
       'recording changed during sharpness analysis',
     );
+  });
+
+  describe.for([
+    {
+      name: 'its SRT sidecar changed',
+      makeStale: ({ root }: ReturnType<typeof setupClip>) => {
+        fs.writeFileSync(path.join(root, 'DJI_0001.SRT'), '1\n00:00:00,000 --> 00:00:01,000\n[latitude: 46.6] [longitude: 14.2]\n');
+      },
+    },
+    {
+      name: 'it was indexed under an older fingerprint version',
+      makeStale: ({ db }: ReturnType<typeof setupClip>) => {
+        const raw = new DatabaseSync(db);
+        try {
+          raw.prepare('UPDATE clips SET schema_version = ?').run(CLIP_FINGERPRINT_VERSION - 1);
+        } finally {
+          raw.close();
+        }
+      },
+    },
+  ])('re-indexes a clip whose index entry is stale because $name', ({ makeStale }) => {
+    it('like archive scan does', async () => {
+      const clip = setupClip();
+      const { db, root, file } = clip;
+      await scanArchive([root], { db, getTools });
+      makeStale(clip);
+      analyzeClip.mockResolvedValueOnce({
+        analyzer: { method: 'ffmpeg-blurdetect', version: '1' },
+        mode: 'sampled',
+        stride: 30,
+        analysisWidth: 640,
+        minEdgeCoverage: 0.002,
+        samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 45, edgeCoverage: 0.01 }],
+      });
+
+      probe.mockClear();
+      await analyzeArchiveSharpness(db, file, { getTools });
+      expect(probe).toHaveBeenCalled();
+
+      probe.mockClear();
+      await scanArchive([root], { db, getTools });
+      expect(probe).not.toHaveBeenCalled();
+    });
   });
 
   it('validates query bounds and missing clips', () => {

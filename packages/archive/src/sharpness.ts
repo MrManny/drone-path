@@ -14,11 +14,13 @@ import {
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
+import { fingerprintsMatch, inspectClipInput } from './indexed-scan.js';
+import type { ClipInput } from './indexed-scan.js';
 import { assertNotArchiveFiles, assertNotProtectedPath } from './output-guard.js';
 import type { ArchiveAvailability, ArchiveClip } from './query.js';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { scanRecording } from './scanner.js';
-import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from './store.js';
+import { withArchiveStore } from './store.js';
 import type { ArchiveStore, ClipUpdate, IndexedClip, SharpnessRunRecord } from './store.js';
 
 export const DEFAULT_SHARPNESS_QUERY_LIMIT = 200;
@@ -213,21 +215,22 @@ function resolveRunForClip(
   });
 }
 
+function recordingChanged(resolvedPath: string): Error {
+  return new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
+}
+
 async function indexSingleClip(
   db: string,
   resolvedPath: string,
   key: string,
-  expectedSize: number,
-  expectedMtimeMs: number,
+  input: ClipInput,
   tools: FfmpegToolPaths,
   signal?: AbortSignal,
   assertAllowedPath?: (filePath: string) => void,
 ): Promise<IndexedClip> {
   const revision = withArchiveStore(db, (store) => store.currentRevision());
-  const sidecarFor = createSrtSidecarLookup();
-  const sidecar = await sidecarFor(resolvedPath);
+  const { sidecar, fingerprint } = input;
   if (sidecar !== null) assertAllowedPath?.(sidecar);
-  const srtStat = sidecar === null ? null : await stat(sidecar).catch(() => null);
   let overview: ClipUpdate['overview'] = [];
   let samples: ClipUpdate['samples'] = [];
   let gaze: ClipUpdate['gaze'];
@@ -252,33 +255,15 @@ async function indexSingleClip(
     throw new Error(record.error ?? `failed to inspect video: ${resolvedPath}`);
   }
 
-  const currentStat = await stat(resolvedPath);
-  if (currentStat.size !== expectedSize || currentStat.mtimeMs !== expectedMtimeMs) {
-    throw new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
-  }
-  const currentSidecar = await sidecarFor(resolvedPath);
-  if (currentSidecar !== sidecar) {
-    throw new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
-  }
-  const currentSrtStat = currentSidecar === null ? null : await stat(currentSidecar).catch(() => null);
-  const priorSrtSize = srtStat?.isFile() ? srtStat.size : null;
-  const priorSrtMtimeMs = srtStat?.isFile() ? srtStat.mtimeMs : null;
-  const nextSrtSize = currentSrtStat?.isFile() ? currentSrtStat.size : null;
-  const nextSrtMtimeMs = currentSrtStat?.isFile() ? currentSrtStat.mtimeMs : null;
-  if (priorSrtSize !== nextSrtSize || priorSrtMtimeMs !== nextSrtMtimeMs) {
-    throw new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
+  const current = await inspectClipInput(resolvedPath, createSrtSidecarLookup());
+  if (!current || current.sidecar !== sidecar || !fingerprintsMatch(current.fingerprint, fingerprint)) {
+    throw recordingChanged(resolvedPath);
   }
 
   const update: ClipUpdate = {
     key,
     availability: 'online',
-    fingerprint: {
-      size: expectedSize,
-      mtimeMs: expectedMtimeMs,
-      srtSize: priorSrtSize,
-      srtMtimeMs: priorSrtMtimeMs,
-      schemaVersion: CLIP_FINGERPRINT_VERSION,
-    },
+    fingerprint,
     record,
     overview,
     samples,
@@ -321,25 +306,24 @@ export async function analyzeArchiveSharpness(
     throw new Error(`video path is not a regular file: ${videoPath}`);
   }
 
+  const current = await inspectClipInput(resolvedPath, createSrtSidecarLookup());
+  if (!current) {
+    throw new Error(`video file is not accessible: ${videoPath}`);
+  }
+  const { size, mtimeMs } = current.fingerprint;
   const key = archiveClipKey(resolvedPath);
-  const fingerprintKey = sharpnessFingerprintKey(fileStat.size, fileStat.mtimeMs);
+  const fingerprintKey = sharpnessFingerprintKey(size, mtimeMs);
 
   let indexed = withArchiveStore(db, (store) => store.getClipByKey(key));
   let tools: FfmpegToolPaths | undefined;
 
-  if (
-    !indexed ||
-    indexed.record.status === 'error' ||
-    indexed.fingerprint.size !== fileStat.size ||
-    indexed.fingerprint.mtimeMs !== fileStat.mtimeMs
-  ) {
+  if (!indexed || indexed.record.status === 'error' || !fingerprintsMatch(current.fingerprint, indexed.fingerprint)) {
     tools = await options.getTools();
     indexed = await indexSingleClip(
       db,
       resolvedPath,
       key,
-      fileStat.size,
-      fileStat.mtimeMs,
+      current,
       tools,
       options.signal,
       options.assertAllowedPath,
@@ -390,15 +374,15 @@ export async function analyzeArchiveSharpness(
   const postStat = await stat(resolvedPath).catch((error) => {
     throw new Error(`video file is not accessible: ${videoPath}`, { cause: error });
   });
-  if (!postStat.isFile() || postStat.size !== fileStat.size || postStat.mtimeMs !== fileStat.mtimeMs) {
-    throw new Error(`recording changed during sharpness analysis, rerun: ${resolvedPath}`);
+  if (!postStat.isFile() || postStat.size !== size || postStat.mtimeMs !== mtimeMs) {
+    throw recordingChanged(resolvedPath);
   }
 
   const saved = withArchiveStore(db, (store) =>
     store.saveSharpnessRun({
       clipKey: key,
       fingerprintKey,
-      expectedFingerprint: { size: fileStat.size, mtimeMs: fileStat.mtimeMs },
+      expectedFingerprint: { size, mtimeMs },
       method: analyzed.analyzer.method,
       version: analyzed.analyzer.version,
       settingsJson,
