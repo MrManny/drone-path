@@ -565,7 +565,10 @@ export class DesktopAppDriver {
 
     await page.getByRole('button', { name: 'Back to map' }).waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
-    await page.locator('.workspace-header .header-project small').filter({ hasText: /Recording · \d+:\d{2}/ }).waitFor({
+    await page.getByRole('heading', { level: 1, name: recordingName, exact: true }).waitFor({
+      timeout: NAVIGATION_WAIT_MS,
+    });
+    await page.locator('.workspace-header .header-project small').filter({ hasText: / · \d+:\d{2}$/ }).waitFor({
       timeout: NAVIGATION_WAIT_MS,
     });
     await poll(`the player to load '${recordingName}'`, async () => {

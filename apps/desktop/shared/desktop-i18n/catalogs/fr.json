@@ -361,6 +361,7 @@
   "workspaceHeader.expandSidebar": "Développer le panneau des vols",
   "workspaceHeader.flightWorkspace": "Espace de vol",
   "workspaceHeader.recordingDuration": "Enregistrement · {duration}",
+  "workspaceHeader.recordingDateDuration": "{date} · {duration}",
   "zoomReadout.autoFit": "auto",
   "zoomReadout.zoomLabel": "Niveau de zoom ",
   "zoomStepper.alreadyAtMaximum": "Le zoom maximal est déjà atteint",

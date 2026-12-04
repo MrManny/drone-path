@@ -361,6 +361,7 @@
   "workspaceHeader.expandSidebar": "Flugbereich ausklappen",
   "workspaceHeader.flightWorkspace": "Flugübersicht",
   "workspaceHeader.recordingDuration": "Aufnahme · {duration}",
+  "workspaceHeader.recordingDateDuration": "{date} · {duration}",
   "zoomReadout.autoFit": "Automatisch",
   "zoomReadout.zoomLabel": "Zoomstufe ",
   "zoomStepper.alreadyAtMaximum": "Größte Zoomstufe erreicht",

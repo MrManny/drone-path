@@ -451,8 +451,27 @@ describe('prepareUiSession', () => {
     expect(ui.session.bbox).toEqual(telemetryFixture().bbox);
     expect(ui.session.video.frames).toBe(probeFixture().frames);
     expect(ui.session.video.src).toContain('video');
+    expect(ui.session.recordingDate).toBeUndefined();
     expect(ui.telemetry.frameCount).toBe(probeFixture().frames);
     expect(ui.telemetry.headingDeg).toEqual([90, 91, 92]);
+  });
+
+  it('includes the recording file name, absolute path, and MP4 creation time', async () => {
+    const creationTime = '2026-06-15T10:00:00Z';
+    const videoPath = 'clips/flight.mp4';
+    const ui = await prepareUiSession(
+      videoPath,
+      testConfig(),
+      () => {},
+      undefined,
+      stubDeps({ probe: probeFixture({ creationTime }) }),
+    );
+
+    expect(ui.session).toMatchObject({
+      fileName: 'flight.mp4',
+      filePath: path.resolve(videoPath),
+      recordingDate: creationTime,
+    });
   });
 
   it('fails the preparation when a stage fails', async () => {

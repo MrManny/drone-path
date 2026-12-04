@@ -361,6 +361,7 @@
   "workspaceHeader.expandSidebar": "Expand flights pane",
   "workspaceHeader.flightWorkspace": "Flight workspace",
   "workspaceHeader.recordingDuration": "Recording · {duration}",
+  "workspaceHeader.recordingDateDuration": "{date} · {duration}",
   "zoomReadout.autoFit": "auto-fit",
   "zoomReadout.zoomLabel": "Zoom level ",
   "zoomStepper.alreadyAtMaximum": "Already zoomed all the way in",
