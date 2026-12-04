@@ -50,9 +50,48 @@ describe('readAppState', () => {
     writeAppState(file, stateFixture());
     expect(readAppState(file)).toEqual(stateFixture());
   });
+
+  it('stays quiet when no file exists', () => {
+    const log = vi.fn();
+    readAppState(path.join(tmpDir(), 'state.json'), log);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(UNREADABLE_CASES)('logs the reset reason for %s', (_label, text) => {
+    const file = path.join(tmpDir(), 'state.json');
+    fs.writeFileSync(file, text);
+    const log = vi.fn();
+    readAppState(file, log);
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0][0]).toMatch(/^app state reset: \S/);
+  });
+
+  it('logs the parser reason for an unsupported version', () => {
+    const file = path.join(tmpDir(), 'state.json');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(serializeAppState(stateFixture())), version: 999 }));
+    const log = vi.fn();
+    expect(readAppState(file, log)).toEqual(emptyAppState());
+    expect(log).toHaveBeenCalledWith('app state reset: unsupported app state version: 999');
+  });
+
+  it('logs a read failure other than a missing file', () => {
+    const dir = tmpDir();
+    const log = vi.fn();
+    expect(readAppState(dir, log)).toEqual(emptyAppState());
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0][0]).toMatch(/^app state unreadable: .*EISDIR/);
+  });
 });
 
 describe('writeAppState / saveAppStateSafely / createAppStateStore', () => {
+  it('forwards its log to read so a reset is reported', () => {
+    const file = path.join(tmpDir(), 'state.json');
+    fs.writeFileSync(file, '{oops');
+    const log = vi.fn();
+    expect(createAppStateStore(file, log).read()).toEqual(emptyAppState());
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('app state reset:'));
+  });
+
   it('creates the file and its directory with deterministic bytes', () => {
     const file = path.join(tmpDir(), 'nested', 'state.json');
     writeAppState(file, stateFixture());
