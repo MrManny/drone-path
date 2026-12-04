@@ -35,6 +35,8 @@ function tileIndex(starts: string[], tile: { z: number; x: number; y: number }):
   });
 }
 
+const MAX_TILE_BYTES = 2 * 1024 * 1024;
+
 const T0 = { z: 1, x: 0, y: 0 };
 const T1 = { z: 1, x: 0, y: 1 };
 const T2 = { z: 1, x: 0, y: 2 };
@@ -80,6 +82,88 @@ describe('createTileTraffic ensure', () => {
 
     expect(file).toBe(path.join(dir, 'opentopomap', '1', '2', '3.placeholder.png'));
     expect(fs.existsSync(file)).toBe(true);
+  });
+
+  it('refuses redirects and serves a placeholder instead', async () => {
+    const dir = tmpDir();
+    const fetchStub = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.redirect === 'error') throw new TypeError('fetch failed: unexpected redirect');
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchStub);
+
+    const file = await createTileTraffic(dir).ensure('satellite', T0);
+
+    expect(file).toBe(path.join(dir, 'esri-imagery', '1', '0', '0.placeholder.png'));
+    expect(fs.existsSync(path.join(dir, 'esri-imagery', '1', '0', '0.png'))).toBe(false);
+  });
+
+  it('serves a placeholder for a redirect response that is not followed', async () => {
+    const dir = tmpDir();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 302, headers: { Location: 'https://example.com/huge' } })),
+    );
+
+    const file = await createTileTraffic(dir).ensure('satellite', T0);
+
+    expect(file).toBe(path.join(dir, 'esri-imagery', '1', '0', '0.placeholder.png'));
+  });
+
+  it('rejects an oversized Content-Length without reading the body', async () => {
+    const dir = tmpDir();
+    const pulls = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(new ReadableStream({ pull: pulls }), {
+            status: 200,
+            headers: { 'Content-Length': String(MAX_TILE_BYTES + 1) },
+          }),
+      ),
+    );
+
+    const file = await createTileTraffic(dir).ensure('satellite', T0);
+
+    expect(file).toBe(path.join(dir, 'esri-imagery', '1', '0', '0.placeholder.png'));
+    expect(fs.existsSync(path.join(dir, 'esri-imagery', '1', '0', '0.png'))).toBe(false);
+  });
+
+  it('stops streaming a body past the tile size cap and serves a placeholder', async () => {
+    const dir = tmpDir();
+    const chunk = new Uint8Array(512 * 1024);
+    const sent: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        let count = 0;
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            count++;
+            sent.push(count);
+            controller.enqueue(chunk);
+          },
+        });
+        return new Response(body, { status: 200 });
+      }),
+    );
+
+    const file = await createTileTraffic(dir).ensure('satellite', T0);
+
+    expect(file).toBe(path.join(dir, 'esri-imagery', '1', '0', '0.placeholder.png'));
+    expect(fs.existsSync(path.join(dir, 'esri-imagery', '1', '0', '0.png'))).toBe(false);
+    expect(sent.length).toBeLessThan(20);
+  });
+
+  it('accepts a body exactly at the tile size cap', async () => {
+    const dir = tmpDir();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(MAX_TILE_BYTES), { status: 200 })));
+
+    const file = await createTileTraffic(dir).ensure('satellite', T0);
+
+    expect(file).toBe(path.join(dir, 'esri-imagery', '1', '0', '0.png'));
+    expect(fs.statSync(file).size).toBe(MAX_TILE_BYTES);
   });
 
   it('serves a cached tile without fetching', async () => {
