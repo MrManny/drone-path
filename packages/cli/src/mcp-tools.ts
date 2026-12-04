@@ -682,7 +682,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       assertNotArchiveDb(outputPath, ctx.archiveDb);
       const format = markerFormatOf(outputPath);
 
-      const markers: MarkerRange[] = [];
+      let markers: MarkerRange[] = [];
       if (args.ranges !== undefined) {
         const archiveMeta = readMarkerArchiveMeta(
           ctx.archiveDb,
@@ -726,7 +726,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         );
         // Refuse before converting so an existing file wins over missing clip timing metadata.
         assertMcpCanOverwrite(outputPath, 'marker');
-        markers.push(...allowedSegments.map(segmentToMarkerRange));
+        markers = allowedSegments.map(segmentToMarkerRange);
       }
       writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
       return { outputPath, format, count: markers.length };
