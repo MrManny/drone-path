@@ -463,6 +463,7 @@ button.primary {
 }
 .map-card {
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -732,6 +733,11 @@ button.primary {
 }
 .player-notices .prepare-status {
   margin-top: 0;
+}
+.player-notices .archive-scan-banner,
+.explorer-notices .archive-scan-banner {
+  margin: 0;
+  box-shadow: var(--shadow-float);
 }
 
 /* Transport row: the time readout at the left edge and rewind / play / forward
@@ -2165,6 +2171,9 @@ input[type='radio']:disabled {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
+}
+.archive-list-scroll:has(> .prepare-status) {
+  overflow-anchor: none;
 }
 .archive-list-scroll > .notice,
 .archive-list-scroll > .prepare-status {

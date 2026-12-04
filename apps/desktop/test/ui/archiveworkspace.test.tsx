@@ -619,6 +619,7 @@ describe('Unified archive-first explorer shell', () => {
       settings: expect.objectContaining({ zoom: 0 }),
       seekSec: 2,
     });
+    expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
 
     // Return to map and verify point-query state is preserved in memory.
     fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
@@ -1061,9 +1062,12 @@ describe('Unified archive-first explorer shell', () => {
     expect(sidebar.hidden).toBe(false);
     expect(searchInput.value).toBe('DJI_0001');
 
-    // Open a clip into player view, then collapse the sidepane and verify Back to map still works.
+    // Opening a clip collapses the sidebar, but the toggle still works in Review.
     fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+    expect(sidebar.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    expect(sidebar.hidden).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     expect(sidebar.hidden).toBe(true);
@@ -1071,6 +1075,9 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
+    expect(sidebar.hidden).toBe(false);
+    expect(searchInput.value).toBe('DJI_0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     expect(sidebar.hidden).toBe(true);
 
     // Triggering a failed single-file open while collapsed still surfaces the error notice over the map.
@@ -1126,6 +1133,7 @@ describe('Unified archive-first explorer shell', () => {
     const playButton = () => screen.getByRole('button', { name: 'Play' });
     expect(playButton()).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     // Folders dialog open over player suppresses P and K.
     fireEvent.click(screen.getByRole('button', { name: 'Folders · 1' }));
     expect(screen.getByRole('dialog', { name: 'Watched folders' })).toBeTruthy();
@@ -1158,7 +1166,7 @@ describe('Unified archive-first explorer shell', () => {
   });
 
   it('surfaces archive.error outside the collapsed sidepane in both map and player views', async () => {
-    const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
+    const { bridge, emitProgress } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
     await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
@@ -1176,12 +1184,11 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(within(mapAlert).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
 
-    // Expand, open a clip into player view, then collapse again.
+    // Expand, then let opening a clip automatically collapse the sidepane.
     fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     await expandFirstFlight();
     fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
 
     // Player view while collapsed: archive error surfaces via PlayerPane notice (.player-notices).
     bridge.pickArchiveFolder.mockRejectedValueOnce(new Error('folder pick failed'));
@@ -1192,6 +1199,20 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     fireEvent.click(within(playerAlert).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
+
+    emitProgress({ phase: 'scanning', scanned: 1, currentPath: SAMPLE_CLIP_PATH, status: 'running' });
+    expect(screen.getByText('Scanning… 1 · DJI_0001.MP4').closest('.player-notices')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
+    expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
+
+    bridge.pickRecording.mockResolvedValueOnce({
+      ok: false,
+      code: 'NOT_READABLE_MP4',
+      params: { name: 'bad.mp4' },
+      detail: 'bad file',
+    });
+    fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
+    expect((await screen.findByRole('alert')).closest('.player-notices')).not.toBeNull();
   });
 
   it('lists multiple watched folders in the Folders dialog', async () => {
@@ -1554,6 +1575,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(scrollContainer.scrollTop).toBe(180);
 
     // Switch directly to the second clip from the sidepane while the player stays open.
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }));
     await waitFor(() => {
       const video = document.querySelector<HTMLVideoElement>('.pane-video video');
@@ -1565,6 +1587,7 @@ describe('Unified archive-first explorer shell', () => {
       settings: expect.objectContaining({ zoom: 0 }),
     });
     expect(screen.getByText('Recording · 0:05')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(scrollContainer.scrollTop).toBe(180);
     expect(searchInput.value).toBe('DJI_000');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort flights' }).value).toBe('newest');
@@ -1624,6 +1647,7 @@ describe('Unified archive-first explorer shell', () => {
       expect(video?.getAttribute('src')).toBe('/standalone-video');
     });
     expect(screen.getByText('Recording · 0:07')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
 
     workspaceLeafletMock.fakeMap.fitBounds.mockClear();
     workspaceLeafletMock.fakeMap.setView.mockClear();
