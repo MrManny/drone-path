@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { z } from 'zod';
 
 import type { HeadingMode, TelemetrySource } from './telemetry-math.js';
@@ -150,12 +147,6 @@ export function buildTelemetryDocument(
 
 export function serializeTelemetryDocument(doc: TelemetryDocument): string {
   return `${JSON.stringify(doc, null, 2)}\n`;
-}
-
-export function writeTelemetryDocument(file: string, input: TelemetryDocumentInput): void {
-  const doc = buildTelemetryDocument(input);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, serializeTelemetryDocument(doc));
 }
 
 export function generateTelemetryJsonSchema(): string {

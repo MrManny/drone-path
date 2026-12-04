@@ -9,7 +9,6 @@ import path from 'node:path';
 import {
   buildTelemetryDocument,
   serializeTelemetryDocument,
-  writeTelemetryDocument,
 } from './telemetry-json.js';
 import type { TelemetryDocumentInput } from './telemetry-json.js';
 import { serializeGeoJson } from './track-geojson.js';
@@ -59,12 +58,7 @@ export function writeTrackFile(
   file: string,
   input: TrackExportInput,
 ): void {
-  const format = trackFormatOf(file);
+  const bytes = trackFileBytes(file, input);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (format === 'json') {
-    // Delegated so the telemetry document bytes can never drift.
-    writeTelemetryDocument(file, input.document);
-    return;
-  }
-  fs.writeFileSync(file, serializeTrack(format, input));
+  fs.writeFileSync(file, bytes);
 }
