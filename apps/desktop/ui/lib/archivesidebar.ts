@@ -1,7 +1,6 @@
-import { zonedTimeMs } from 'drone-path-archive/camera-time';
-
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
+import { flightStartMs } from './archivefilters.js';
 
 export type ArchiveSort = 'oldest' | 'newest';
 
@@ -17,9 +16,7 @@ export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: str
       : null;
     if (matches?.size === 0) return [];
     matchCount += matches?.size ?? flight.clips.length;
-    const firstTime = flight.clips[0]?.cameraCreationTime;
-    const start = flight.startMs !== undefined ? flight.startMs : firstTime ? zonedTimeMs(firstTime) : null;
-    return [{ flight, matches, start: Number.isFinite(start) ? start : null }];
+    return [{ flight, matches, start: flightStartMs(flight) }];
   });
 
   visible.sort((a, b) => {

@@ -105,6 +105,11 @@ describe('archivefilters', () => {
     expect(flightMatchesFilters(harbor, { ...DEFAULT_ARCHIVE_FILTERS, fromDate: '2026-01-01', toDate: '2026-01-01' })).toBe(true);
     expect(flightMatchesFilters(alps, { ...DEFAULT_ARCHIVE_FILTERS, fromDate: '2026-01-01', toDate: '2026-01-05' })).toBe(false);
     expect(flightMatchesFilters(undated, { ...DEFAULT_ARCHIVE_FILTERS, fromDate: '2026-01-01' })).toBe(false);
+    const unparsedStart = makeFlight('unparsed', 'E:\\Drone\\Harbor\\DJI_0004.MP4', {
+      cameraCreationTime: '2026-01-01T10:00:00Z',
+      startMs: null,
+    });
+    expect(flightMatchesFilters(unparsedStart, { ...DEFAULT_ARCHIVE_FILTERS, fromDate: '2026-01-01', toDate: '2026-01-01' })).toBe(true);
 
     const harborMapBounds = { minLat: 46.5, maxLat: 46.7, minLon: 14.1, maxLon: 14.3 };
     expect(flightMatchesFilters(harbor, { ...DEFAULT_ARCHIVE_FILTERS, inMapView: true }, harborMapBounds)).toBe(true);
