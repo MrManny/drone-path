@@ -1,5 +1,6 @@
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import type { ShotType } from 'drone-path-core/shot-segmentation';
+import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
+import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } from 'drone-path-engine/config';
 import type { PrepareProgress, RecordingSummary } from 'drone-path-engine/pipeline';
 import type { CaptureProgress } from 'drone-path-engine/render';
@@ -73,6 +74,8 @@ export interface PageVideo {
 export interface UiSession {
   scene: SceneData;
   replayAltitude?: number[];
+  shots?: KinematicShot[];
+  sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
   video: PageVideo;
   tileBase: string;
   bbox: Bbox;

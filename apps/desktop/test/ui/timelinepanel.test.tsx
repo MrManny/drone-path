@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { TimelinePanel } from '../../ui/components/TimelinePanel.js';
+import type { TimelineData } from '../../ui/lib/timelinedata.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../ui/components/Filmstrip.js', () => ({
@@ -26,6 +27,7 @@ interface RenderOptions {
   maxFrame?: number;
   frames?: number;
   durationSec?: number;
+  data?: TimelineData;
 }
 
 function renderPanel({
@@ -33,6 +35,7 @@ function renderPanel({
   maxFrame = 89,
   frames = 90,
   durationSec = 3,
+  data,
 }: RenderOptions = {}) {
   const scrubTo = vi.fn();
   const scrubRef = createRef<HTMLInputElement>();
@@ -48,6 +51,7 @@ function renderPanel({
       scrubRef={scrubRef}
       playheadRef={playheadRef}
       src="/video"
+      data={data}
     />,
   );
   return { scrubTo, scrubRef, playheadRef };
@@ -68,6 +72,29 @@ describe('TimelinePanel header', () => {
     expect(screen.queryByRole('button', { name: 'Set out point' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear in and out points' })).toBeNull();
     expect(document.querySelector('.loop-readout')).toBeNull();
+  });
+});
+
+describe('TimelinePanel data lanes', () => {
+  it('labels the lanes and seeks to the start of an accessible shot button', () => {
+    const { scrubTo } = renderPanel({
+      data: {
+        lanes: [{ metric: 'speed', points: [{ time: 0, value: 3 }] }],
+        shots: [{
+          type: 'orbit', startSec: 1.5, endSec: 2.5, durationSec: 1, smoothness: 0.8,
+          exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 5,
+        }],
+      },
+    });
+    expect(screen.getByText('Speed')).toBeTruthy();
+    expect(screen.queryByText('Altitude')).toBeNull();
+    expect(screen.queryByText('Sharpness')).toBeNull();
+    const orbit = screen.getByRole('button', { name: 'Seek to Orbit at 0:01.5' });
+    expect(orbit.textContent).toBe('Orbit');
+    orbit.focus();
+    expect(document.activeElement).toBe(orbit);
+    fireEvent.click(orbit);
+    expect(scrubTo).toHaveBeenCalledWith(45);
   });
 });
 
