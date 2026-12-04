@@ -11,6 +11,7 @@ import type { ScanRecord } from 'drone-path-archive/scanner';
 import type { ArchiveStore } from 'drone-path-archive/store';
 import type { ArchiveScanProgress } from '../shared/ipc.js';
 import { createArchiveService } from '../src/archiveservice.js';
+import type { ArchiveService } from '../src/archiveservice.js';
 import { posterIdFor } from '../src/archiveposters.js';
 import type { PosterRegistration } from '../src/archiveposters.js';
 import { addArchiveRoot, emptyAppState, removeArchiveRoot } from '../src/appstate.js';
@@ -146,6 +147,19 @@ describe('createArchiveService', () => {
 
     expect(service.removeRoot(dir)).toEqual([]);
     expect(removeClipsUnder).toHaveBeenCalledWith(path.resolve(dir));
+  });
+
+  it.for<[string, (service: ArchiveService) => unknown]>([
+    ['addRoot', (service) => service.addRoot('   ')],
+    ['removeRoot', (service) => service.removeRoot('   ')],
+    ['scan', (service) => service.scan(['   '])],
+  ])('rejects a blank archive folder path in %s with ARCHIVE_ROOT_INVALID', async ([, call]) => {
+    const { service, removeClipsUnder, scanArchive } = makeHarness();
+    await expect(Promise.resolve().then(() => call(service))).rejects.toThrow(
+      expect.objectContaining({ code: 'ARCHIVE_ROOT_INVALID', message: 'archive folder path must not be empty' }),
+    );
+    expect(removeClipsUnder).not.toHaveBeenCalled();
+    expect(scanArchive).not.toHaveBeenCalled();
   });
 
   it('emits scan progress events and completes cleanly', async () => {
