@@ -1025,6 +1025,72 @@ export class DesktopAppDriver {
     return first ? `a track starting at ${first.lat}, ${first.lon}` : 'an empty track';
   }
 
+  // ---- Review live telemetry -----------------------------------------------
+
+  async assertReviewTelemetryVisible(): Promise<void> {
+    const telemetry = this.requirePage().locator('.map-strip-telemetry');
+    await telemetry.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const text = (await telemetry.textContent()) ?? '';
+    if (!/Speed:\s*-?\d+\.\d+\s*m\/s/.test(text) || !/Altitude:\s*-?\d+\s*m/.test(text)) {
+      throw new Error(`expected speed and altitude in Review map strip, got '${text}'`);
+    }
+  }
+
+  async assertReviewTelemetryHidden(): Promise<void> {
+    await this.requirePage().locator('.map-strip-telemetry').waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewZoomControlsVisible(): Promise<void> {
+    const zoom = this.requirePage().locator('.map-card-strip').getByRole('group', { name: 'Zoom level' });
+    await zoom.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async toggleMenuCheckbox(menu: string, item: string): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true }).click();
+    await page.getByRole('menu', { name: menu, exact: true }).getByRole('menuitemcheckbox', { name: item, exact: true }).click();
+  }
+
+  async assertMenuCheckboxState(menu: string, item: string, expectedChecked: boolean): Promise<void> {
+    const page = this.requirePage();
+    const trigger = page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true });
+    await trigger.click();
+    const row = page.getByRole('menu', { name: menu, exact: true }).getByRole('menuitemcheckbox', { name: item, exact: true });
+    const actual = (await row.getAttribute('aria-checked')) === 'true';
+    await page.keyboard.press('Escape');
+    if (actual !== expectedChecked) {
+      throw new Error(`expected '${item}' in ${menu} menu to be ${expectedChecked ? 'checked' : 'unchecked'}, got ${String(actual)}`);
+    }
+  }
+
+  async openMapAppearance(): Promise<void> {
+    await this.chooseFromMenu('View', 'Map appearance…');
+    await this.dialog('Map appearance').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async closeMapAppearance(): Promise<void> {
+    const dialog = this.dialog('Map appearance');
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async assertExportHudChipsOff(labels: readonly string[]): Promise<void> {
+    const dialog = this.dialog('Map appearance');
+    for (const label of labels) {
+      const chip = dialog.locator('.map-appearance-cards').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
+      const pressed = await chip.getAttribute('aria-pressed');
+      if (pressed !== 'false') {
+        throw new Error(`expected export HUD chip '${label}' to be off, got aria-pressed='${String(pressed)}'`);
+      }
+    }
+  }
+
+  async toggleExportHudChip(label: string): Promise<void> {
+    const dialog = this.dialog('Map appearance');
+    const chip = dialog.locator('.map-appearance-cards').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
+    await chip.click();
+  }
+
   // ---- Diagnostics ---------------------------------------------------------
 
   async collectDiagnostics(diagnosticsDir: string): Promise<{
