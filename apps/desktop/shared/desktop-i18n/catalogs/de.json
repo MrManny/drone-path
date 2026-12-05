@@ -232,11 +232,21 @@
   "exportstate.exporting": "Export läuft: {percent} %",
   "exportstate.finished": "Export abgeschlossen.",
   "exportstate.preparing": "Wird vorbereitet…",
-  "exportsummary.seconds": "{duration} s",
-  "exportsummary.specs": {
-    "one": "{count} Bild{rate}{duration} · {width}×{height}",
-    "other": "{count} Bilder{rate}{duration} · {width}×{height}"
+  "exportsummary.frames": {
+    "one": "{count} Bild · {width}×{height}",
+    "other": "{count} Bilder · {width}×{height}"
   },
+  "exportsummary.framesRate": {
+    "one": "{count} Bild @ {rate} · {width}×{height}",
+    "other": "{count} Bilder @ {rate} · {width}×{height}"
+  },
+  "exportsummary.framesRateDuration": {
+    "one": "{count} Bild @ {rate} · {duration} · {width}×{height}",
+    "other": "{count} Bilder @ {rate} · {duration} · {width}×{height}"
+  },
+  "exportsummary.rateSize": "{rate} · {width}×{height}",
+  "exportsummary.seconds": "{duration} s",
+  "exportsummary.size": "{width}×{height}",
   "exportsummary.underSecond": "<1 s",
   "field.mustBe": "Vorgabe: {rule}.",
   "filmstrip.preparingFilmstrip": "Filmstreifen wird erstellt…",
