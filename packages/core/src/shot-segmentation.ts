@@ -89,35 +89,77 @@ function lowerBoundTime(records: readonly TrackRecord[], targetT: number): numbe
   return lo;
 }
 
+interface ChannelSamples<T> {
+  indexes: number[];
+  values: T[];
+}
+
+interface ChannelIndexes {
+  fix: ChannelSamples<LatLon>;
+  altitude: ChannelSamples<number>;
+  yaw: ChannelSamples<number>;
+  gimbalPitch: ChannelSamples<number>;
+  gimbalYaw: ChannelSamples<number>;
+}
+
+function indexChannel<T>(
+  records: readonly TrackRecord[],
+  read: (record: TrackRecord) => T | null,
+): ChannelSamples<T> {
+  const indexes: number[] = [];
+  const values: T[] = [];
+  for (let i = 0; i < records.length; i++) {
+    const value = read(records[i]);
+    if (value !== null) {
+      indexes.push(i);
+      values.push(value);
+    }
+  }
+  return { indexes, values };
+}
+
+function indexChannels(records: readonly TrackRecord[]): ChannelIndexes {
+  return {
+    fix: indexChannel(records, fixOf),
+    altitude: indexChannel(records, altitudeOf),
+    yaw: indexChannel(records, (r) => finiteOrNull(r.yawDeg)),
+    gimbalPitch: indexChannel(records, (r) => finiteOrNull(r.gimbalPitchDeg)),
+    gimbalYaw: indexChannel(records, (r) => finiteOrNull(r.gimbalYawDeg)),
+  };
+}
+
+function lowerBoundIndex(indexes: readonly number[], target: number): number {
+  let lo = 0;
+  let hi = indexes.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (indexes[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// `before` may only sit on the first record at targetT (the lower-bound record); later records sharing that tSec are deliberately not considered.
 function bracketValue<T>(
   records: readonly TrackRecord[],
+  channel: ChannelSamples<T>,
   targetT: number,
-  read: (record: TrackRecord) => T | null,
 ): { before: { tSec: number; value: T } | null; after: { tSec: number; value: T } | null } {
+  const { indexes, values } = channel;
   const idx = lowerBoundTime(records, targetT);
-  let before: { tSec: number; value: T } | null = null;
-  for (let i = Math.min(idx, records.length - 1); i >= 0; i--) {
-    if (records[i].tSec > targetT) continue;
-    const value = read(records[i]);
-    if (value !== null) {
-      before = { tSec: records[i].tSec, value };
-      break;
-    }
-  }
-  let after: { tSec: number; value: T } | null = null;
-  for (let i = idx; i < records.length; i++) {
-    if (records[i].tSec < targetT) continue;
-    const value = read(records[i]);
-    if (value !== null) {
-      after = { tSec: records[i].tSec, value };
-      break;
-    }
-  }
+  const pos = lowerBoundIndex(indexes, idx);
+  const after = pos < indexes.length ? { tSec: records[indexes[pos]].tSec, value: values[pos] } : null;
+  const beforePos = pos < indexes.length && indexes[pos] === idx && records[idx].tSec <= targetT ? pos : pos - 1;
+  const before = beforePos >= 0 ? { tSec: records[indexes[beforePos]].tSec, value: values[beforePos] } : null;
   return { before, after };
 }
 
-function sampleFixAt(records: readonly TrackRecord[], targetT: number): LatLon | null {
-  const { before, after } = bracketValue(records, targetT, fixOf);
+function sampleFixAt(
+  records: readonly TrackRecord[],
+  channel: ChannelSamples<LatLon>,
+  targetT: number,
+): LatLon | null {
+  const { before, after } = bracketValue(records, channel, targetT);
   if (before && after) {
     if (before.tSec === targetT) return before.value;
     if (after.tSec === targetT) return after.value;
@@ -137,10 +179,10 @@ function sampleFixAt(records: readonly TrackRecord[], targetT: number): LatLon |
 
 function sampleScalarAt(
   records: readonly TrackRecord[],
+  channel: ChannelSamples<number>,
   targetT: number,
-  read: (record: TrackRecord) => number | null,
 ): number | null {
-  const { before, after } = bracketValue(records, targetT, read);
+  const { before, after } = bracketValue(records, channel, targetT);
   if (before && after) {
     if (before.tSec === targetT) return before.value;
     if (after.tSec === targetT) return after.value;
@@ -157,10 +199,10 @@ function sampleScalarAt(
 
 function sampleAngleAt(
   records: readonly TrackRecord[],
+  channel: ChannelSamples<number>,
   targetT: number,
-  read: (record: TrackRecord) => number | null,
 ): number | null {
-  const { before, after } = bracketValue(records, targetT, read);
+  const { before, after } = bracketValue(records, channel, targetT);
   if (before && after) {
     if (before.tSec === targetT) return normalizeDeg(before.value);
     if (after.tSec === targetT) return normalizeDeg(after.value);
@@ -285,11 +327,12 @@ function classifyWindow(
 
 function buildWindows(records: readonly TrackRecord[], minT: number, maxT: number): AnalysisWindow[] {
   const bounds = buildWindowBounds(minT, maxT);
+  const channels = indexChannels(records);
   const raw = bounds.map(({ startSec, endSec }) => {
     const dt = endSec - startSec;
-    const fixStart = sampleFixAt(records, startSec);
-    const fixMid = sampleFixAt(records, (startSec + endSec) / 2);
-    const fixEnd = sampleFixAt(records, endSec);
+    const fixStart = sampleFixAt(records, channels.fix, startSec);
+    const fixMid = sampleFixAt(records, channels.fix, (startSec + endSec) / 2);
+    const fixEnd = sampleFixAt(records, channels.fix, endSec);
 
     let speedMps = 0;
     const hasFix = Boolean(fixStart && fixEnd);
@@ -300,25 +343,25 @@ function buildWindows(records: readonly TrackRecord[], minT: number, maxT: numbe
       speedMps = distM / dt;
     }
 
-    const altStart = sampleScalarAt(records, startSec, altitudeOf);
-    const altEnd = sampleScalarAt(records, endSec, altitudeOf);
+    const altStart = sampleScalarAt(records, channels.altitude, startSec);
+    const altEnd = sampleScalarAt(records, channels.altitude, endSec);
     const altRateMps = altStart !== null && altEnd !== null ? (altEnd - altStart) / dt : null;
 
-    const yawStart = sampleAngleAt(records, startSec, (r) => finiteOrNull(r.yawDeg));
-    const yawEnd = sampleAngleAt(records, endSec, (r) => finiteOrNull(r.yawDeg));
+    const yawStart = sampleAngleAt(records, channels.yaw, startSec);
+    const yawEnd = sampleAngleAt(records, channels.yaw, endSec);
     const directYawRate = yawStart !== null && yawEnd !== null
       ? shortestAngleDiffDeg(yawStart, yawEnd) / dt
       : null;
     const cogHeading = fixStart && fixEnd && speedMps >= 0.5 ? bearingDeg(fixStart, fixEnd) : null;
 
-    const gimbalPitchStart = sampleScalarAt(records, startSec, (r) => finiteOrNull(r.gimbalPitchDeg));
-    const gimbalPitchEnd = sampleScalarAt(records, endSec, (r) => finiteOrNull(r.gimbalPitchDeg));
+    const gimbalPitchStart = sampleScalarAt(records, channels.gimbalPitch, startSec);
+    const gimbalPitchEnd = sampleScalarAt(records, channels.gimbalPitch, endSec);
     const signedGimbalPitchRate = gimbalPitchStart !== null && gimbalPitchEnd !== null
       ? (gimbalPitchEnd - gimbalPitchStart) / dt
       : null;
 
-    const gimbalYawStart = sampleAngleAt(records, startSec, (r) => finiteOrNull(r.gimbalYawDeg));
-    const gimbalYawEnd = sampleAngleAt(records, endSec, (r) => finiteOrNull(r.gimbalYawDeg));
+    const gimbalYawStart = sampleAngleAt(records, channels.gimbalYaw, startSec);
+    const gimbalYawEnd = sampleAngleAt(records, channels.gimbalYaw, endSec);
     const signedGimbalYawRate = gimbalYawStart !== null && gimbalYawEnd !== null
       ? shortestAngleDiffDeg(gimbalYawStart, gimbalYawEnd) / dt
       : null;
