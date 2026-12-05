@@ -3274,10 +3274,8 @@ button.replay-buildings {
 
 .map-card-map:hover .replay-toolbar span,
 .map-card-map:hover .replay-dimensions,
-.map-card-map:hover button.replay-buildings,
 .replay-toolbar:focus-within span,
-.replay-toolbar:focus-within .replay-dimensions,
-.replay-toolbar:focus-within button.replay-buildings {
+.replay-toolbar:focus-within .replay-dimensions {
   background: var(--surface-1);
 }
 
