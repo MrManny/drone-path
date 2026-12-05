@@ -15,7 +15,7 @@ import { timelineData, timelineScrubReadout } from '../lib/timelinedata.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
 import { usePlayback } from './usePlayback.js';
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 
 export interface PlayerViewControls {
   togglePlay: () => void;
@@ -79,6 +79,7 @@ export function usePlayerView({
   onOpenMapAppearance,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
+  const locale = useLocale();
   const { video, durationSec } = session;
   const { style, zoom } = settings;
   const sceneData = useMemo(
@@ -86,7 +87,7 @@ export function usePlayerView({
     [session, settings],
   );
   const data = useMemo(() => timelineData(session), [session]);
-  const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t);
+  const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t, locale);
   const {
     ready,
     playing,

@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 
 import { formatTime, formatTimeReadout, timelineTicks } from '../lib/frametime.js';
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import { laneLabel, lanePlot, shotLabel, timelineReadouts, timelineTime } from '../lib/timelinedata.js';
 import type { TimelineData } from '../lib/timelinedata.js';
 import { Filmstrip } from './Filmstrip.js';
@@ -37,6 +37,7 @@ export function TimelinePanel({
   scrubReadout = (index) => formatTimeReadout(index, fps, durationSec),
 }: TimelinePanelProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const headingId = useId();
   const [hover, setHover] = useState<number | null>(null);
   const hasData = !disabled && data !== undefined && (data.lanes.length > 0 || data.shots.length > 0);
@@ -122,7 +123,7 @@ export function TimelinePanel({
                     type="button"
                     className="timeline-shot"
                     data-shot={type}
-                    aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec) })}
+                    aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec, locale) })}
                     style={{ left: `${left}%`, width: `${percentAt(shotEndSec) - left}%` }}
                     onClick={() => scrubTo?.(startFrame)}
                   >
@@ -149,9 +150,9 @@ export function TimelinePanel({
                 role="tooltip"
                 style={{ left: `clamp(0px, ${hover * 100}% - 100px, 100% - 200px)` }}
               >
-                <strong>{timelineTime(time)}</strong>
+                <strong>{timelineTime(time, locale)}</strong>
                 <dl>
-                  {timelineReadouts(data, time, t).map(({ label, reading }) => (
+                  {timelineReadouts(data, time, t, locale).map(({ label, reading }) => (
                     <div key={label}><dt>{label}</dt><dd>{reading}</dd></div>
                   ))}
                 </dl>

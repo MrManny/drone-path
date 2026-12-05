@@ -1,6 +1,7 @@
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import type { UiSession } from '../../shared/ipc.js';
-import type { Translate } from '../../shared/desktop-i18n/loader.js';
+import { decimalSeparator, formatNumber } from '../../shared/desktop-i18n/loader.js';
+import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 import { formatTime, formatTimeReadout } from './frametime.js';
 
 type Metric = 'altitude' | 'speed' | 'sharpness';
@@ -19,8 +20,6 @@ export interface TimelineData {
   lanes: TimelineLane[];
   shots: KinematicShot[];
 }
-
-export const timelineNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
 function finiteValue(value: number | null): number | null {
   return value !== null && Number.isFinite(value) ? value : null;
@@ -84,9 +83,9 @@ export function shotAt(shots: readonly KinematicShot[], time: number): Kinematic
   return shots.find(({ startSec, endSec }) => time >= startSec && time < endSec);
 }
 
-export function timelineTime(time: number): string {
+export function timelineTime(time: number, locale: Locale): string {
   const tenths = Math.round(time * 10);
-  return `${formatTime(Math.floor(tenths / 10))}.${tenths % 10}`;
+  return `${formatTime(Math.floor(tenths / 10))}${decimalSeparator(locale)}${tenths % 10}`;
 }
 
 export function laneLabel(metric: Metric, t: Translate): string {
@@ -109,14 +108,16 @@ export function shotLabel(type: ShotType, t: Translate): string {
   }
 }
 
-export function timelineReadouts(data: TimelineData, time: number, t: Translate, halfFrameSec?: number) {
+export function timelineReadouts(
+  data: TimelineData, time: number, t: Translate, locale: Locale, halfFrameSec?: number,
+) {
   const shot = shotAt(data.shots, time);
   return [
     ...data.lanes.map(({ metric, points }) => {
       const value = metric === 'sharpness' && halfFrameSec !== undefined
         ? nearestValueAt(points, time, halfFrameSec)
         : valueAt(points, time);
-      const text = value === null ? t('timelinePanel.unavailable') : timelineNumber.format(value);
+      const text = value === null ? t('timelinePanel.unavailable') : formatNumber(locale, value, { maxFractionDigits: 1 });
       const reading = value === null || metric === 'sharpness' ? text
         : metric === 'altitude' ? t('timelinePanel.meters', { value: text })
         : t('timelinePanel.metersPerSecond', { value: text });
@@ -127,11 +128,11 @@ export function timelineReadouts(data: TimelineData, time: number, t: Translate,
 }
 
 export function timelineScrubReadout(
-  frame: number, fps: number, durationSec: number, data: TimelineData, t: Translate,
+  frame: number, fps: number, durationSec: number, data: TimelineData, t: Translate, locale: Locale,
 ): string {
   const time = formatTimeReadout(frame, fps, durationSec);
   if (data.lanes.length === 0 && data.shots.length === 0) return time;
-  const values = timelineReadouts(data, fps > 0 ? frame / fps : 0, t, fps > 0 ? 0.5 / fps : 0);
+  const values = timelineReadouts(data, fps > 0 ? frame / fps : 0, t, locale, fps > 0 ? 0.5 / fps : 0);
   return [time, ...values.map(({ label, reading }) => t('timelinePanel.labeledValue', { label, reading }))].join('; ');
 }
 

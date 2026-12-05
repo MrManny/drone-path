@@ -55,25 +55,57 @@ export function fixed(number: number, fractionDigits: number): FixedNumber {
   return { number, fractionDigits };
 }
 
+export interface NumberFormatOptions {
+  /** Exactly this many decimals. */
+  fractionDigits?: number;
+  /** At most this many decimals, rounded half away from zero. */
+  maxFractionDigits?: number;
+  /** Thousands separators; off where a readout mirrors the ungrouped export HUD. */
+  grouping?: boolean;
+}
+
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
-function numberFormat(locale: Locale, fractionDigits: number | undefined): Intl.NumberFormat {
-  const cacheKey = `${locale}|${fractionDigits ?? ''}`;
+function numberFormat(
+  locale: Locale,
+  { fractionDigits, maxFractionDigits, grouping = true }: NumberFormatOptions,
+): Intl.NumberFormat {
+  const cacheKey = `${locale}|${fractionDigits ?? ''}|${maxFractionDigits ?? ''}|${grouping}`;
   let format = numberFormats.get(cacheKey);
   if (!format) {
     // 'negative' keeps a rounded -0 (e.g. an altitude of -0.1 m) from reading "-0".
-    format = new Intl.NumberFormat(locale, fractionDigits === undefined
-      ? { signDisplay: 'negative' }
-      : { signDisplay: 'negative', minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
+    format = new Intl.NumberFormat(locale, {
+      signDisplay: 'negative',
+      // 'auto' keeps locale rules such as Spanish leaving four-digit numbers ungrouped; `true` would force it.
+      useGrouping: grouping ? 'auto' : false,
+      ...(fractionDigits !== undefined && { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
+      ...(maxFractionDigits !== undefined && { maximumFractionDigits: maxFractionDigits }),
+    });
     numberFormats.set(cacheKey, format);
   }
   return format;
 }
 
+/** Formats a number shown outside a message (e.g. a bare readout) with the locale's separators. */
+export function formatNumber(locale: Locale, value: number, options: NumberFormatOptions = {}): string {
+  return numberFormat(locale, options).format(value);
+}
+
+const decimalSeparators = new Map<Locale, string>();
+
+export function decimalSeparator(locale: Locale): string {
+  let separator = decimalSeparators.get(locale);
+  if (separator === undefined) {
+    separator = numberFormat(locale, { fractionDigits: 1 }).formatToParts(1.5).find(({ type }) => type === 'decimal')?.value ?? '.';
+    decimalSeparators.set(locale, separator);
+  }
+  return separator;
+}
+
 function formatValue(value: MessageValue, locale: Locale): string {
   if (typeof value === 'string') return value;
-  if (typeof value === 'number') return numberFormat(locale, undefined).format(value);
-  return numberFormat(locale, value.fractionDigits).format(value.number);
+  if (typeof value === 'number') return formatNumber(locale, value);
+  return formatNumber(locale, value.number, { fractionDigits: value.fractionDigits });
 }
 
 function pluralOperand(value: MessageValue | undefined): number {

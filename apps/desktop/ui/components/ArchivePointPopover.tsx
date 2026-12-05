@@ -9,6 +9,8 @@ import type { ArchiveNearHit } from '../../shared/ipc.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
+import { fixed } from '../../shared/desktop-i18n/loader.js';
+import type { Translate } from '../../shared/desktop-i18n/loader.js';
 
 export interface ArchivePointPopoverProps {
   coord: LatLon;
@@ -18,8 +20,8 @@ export interface ArchivePointPopoverProps {
   onClose: () => void;
 }
 
-function formatCoord(coord: LatLon): string {
-  return `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}`;
+function formatCoord(coord: LatLon, t: Translate): string {
+  return t('archivePointPopover.coordinate', { lat: fixed(coord.lat, 5), lon: fixed(coord.lon, 5) });
 }
 
 export function ArchivePointPopover({
@@ -72,7 +74,7 @@ export function ArchivePointPopover({
             <MapPin size={15} aria-hidden="true" className="archive-point-popover-pin" />
             <h3 className="archive-point-popover-title">{t('archivePointPopover.title')}</h3>
           </div>
-          <span className="archive-point-popover-coord readout">{formatCoord(coord)}</span>
+          <span className="archive-point-popover-coord readout">{formatCoord(coord, t)}</span>
         </div>
         <button
           type="button"

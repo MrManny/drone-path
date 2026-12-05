@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createTranslator, fixed } from '../shared/desktop-i18n/core.js';
+import { createTranslator, decimalSeparator, fixed, formatNumber } from '../shared/desktop-i18n/core.js';
 import type { Catalog } from '../shared/desktop-i18n/core.js';
 
 const CATALOG: Catalog = {
@@ -48,5 +48,25 @@ describe('createTranslator number formatting', () => {
     const t = createTranslator('de', CATALOG);
     expect(t('archiveWorkspace.distanceMeters', { value: -0 })).toBe('0 m');
     expect(t('archiveWorkspace.distanceKilometers', { value: fixed(-0.04, 1) })).toBe('0,0 km');
+  });
+});
+
+describe('formatNumber and decimalSeparator', () => {
+  it.for([
+    { locale: 'en', separator: '.', speed: '2.6', alt: '1,234' },
+    { locale: 'de', separator: ',', speed: '2,6', alt: '1.234' },
+    { locale: 'ja', separator: '.', speed: '2.6', alt: '1,234' },
+  ] as const)('formats bare readouts in $locale', ({ locale, separator, speed, alt }) => {
+    expect(decimalSeparator(locale)).toBe(separator);
+    expect(formatNumber(locale, 2.56, { fractionDigits: 1 })).toBe(speed);
+    expect(formatNumber(locale, 1234)).toBe(alt);
+    expect(formatNumber(locale, -0)).toBe('0');
+    expect(formatNumber(locale, 1234, { grouping: false })).toBe('1234');
+    expect(formatNumber(locale, -12.25, { maxFractionDigits: 1 })).toBe(`-12${separator}3`);
+  });
+
+  it('follows the locale minimum grouping digits', () => {
+    expect(formatNumber('es', 1234)).toBe('1234');
+    expect(formatNumber('es', 12345)).toBe('12.345');
   });
 });

@@ -31,19 +31,24 @@ describe('chipReadoutsAt', () => {
 
 describe('formatChipValue', () => {
   it('formats like the renderer: whole meters, one speed decimal', () => {
-    expect(formatChipValue('alt', chipReadoutsAt(CHANNELS, 1))).toBe('11');
-    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 1))).toBe('2.6');
-    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 2))).toBe('3.1');
+    expect(formatChipValue('alt', chipReadoutsAt(CHANNELS, 1), 'en')).toBe('11');
+    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 1), 'en')).toBe('2.6');
+    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 2), 'en')).toBe('3.1');
   });
 
   it('shows the dimmed placeholder for a missing value', () => {
-    expect(formatChipValue('alt', chipReadoutsAt(CHANNELS, 2))).toBe('--');
-    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 0))).toBe('--');
-    expect(formatChipValue('heading', { headingDeg: null, alt: null, speed: null })).toBe('--');
+    expect(formatChipValue('alt', chipReadoutsAt(CHANNELS, 2), 'en')).toBe('--');
+    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 0), 'en')).toBe('--');
+    expect(formatChipValue('heading', { headingDeg: null, alt: null, speed: null }, 'en')).toBe('--');
+  });
+
+  it('uses the app language separators', () => {
+    expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 1), 'de')).toBe('2,6');
+    expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'de')).toBe('1234');
   });
 
   it('leaves the heading to the arrow glyph', () => {
-    expect(formatChipValue('heading', chipReadoutsAt(CHANNELS, 1))).toBe('');
+    expect(formatChipValue('heading', chipReadoutsAt(CHANNELS, 1), 'en')).toBe('');
   });
 });
 

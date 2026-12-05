@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MapStrip } from '../../ui/components/MapStrip.js';
+import { LanguageProvider } from '../../ui/lib/i18n.js';
 import type { ZoomControls } from '../../ui/lib/mapzoom.js';
 import type { TelemetrySource } from '../../ui/lib/stripreadout.js';
 
@@ -63,6 +64,16 @@ describe('MapStrip (#475, #570)', () => {
     expect(cog.querySelector('svg')).toBeTruthy();
     fireEvent.click(cog);
     expect(onOpenMapAppearance).toHaveBeenCalledTimes(1);
+  });
+
+  it('formats the readout numbers in the app language', async () => {
+    const { container } = render(
+      <LanguageProvider locale="de">
+        <MapStrip layout="split" telemetrySource={source(12.34, 1234.4)} zoomControls={CONTROLS} visibleZoom={14} />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText('Tempo: 12,3 m/s')).toBeTruthy();
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Tempo: 12,3 m/s · Höhe: 1.234 m');
   });
 
   it('hides the telemetry row when showTelemetry is false while keeping zoom controls reachable', () => {
