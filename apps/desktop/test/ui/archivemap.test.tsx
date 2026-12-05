@@ -576,6 +576,35 @@ describe('ArchiveMap', () => {
     }
   });
 
+  it('hands off keyboard focus when a start group splits into smaller groups', async () => {
+    const origin = project(14.2, 46.6, 15);
+    const clips = [0, 5, 22, 24, 26].map((dx, index) => ({
+      ...FLIGHTS[0].clips[0],
+      path: `${index}.mp4`,
+      track: [[{ ...unproject(origin.x + dx, origin.y, 15), tSec: 0 }]],
+    }));
+    render(<ArchiveMap flights={[{ flightId: 'nearby', clips }]} style="satellite"
+      selectedClipPath={null} onSelectClip={vi.fn()}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
+    document.body.append(leafletMock.fakeMap.getPane('archive-start-markers')!);
+    const bubble = screen.getByRole('button', { name: '5 recordings' });
+    act(() => bubble.focus());
+    leafletMock.fakeMap.panInside.mockClear();
+    leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+      leafletMock.fakeMap.setView([46.6, 14.2], 16);
+    });
+
+    fireEvent.click(bubble, { detail: 0 });
+
+    const groups = await screen.findAllByRole('button', { name: /^[23] recordings$/ });
+    expect(groups).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Recording start:/ })).toBeNull();
+    expect(bubble.isConnected).toBe(false);
+    expect(groups).toContain(document.activeElement);
+    expect(leafletMock.fakeMap.panInside).not.toHaveBeenCalled();
+  });
+
   it('retains a focused start button when panning loads more detailed tracks', async () => {
     const onSelectClip = vi.fn();
     const { rerender } = render(<ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}

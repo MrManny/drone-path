@@ -238,7 +238,7 @@ export function ArchiveMap({
     new Map(),
   );
   const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
-  const startButtonsRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] }[]>([]);
+  const startButtonsRef = useRef<{ button: HTMLButtonElement; clipPaths: string[]; position: Leaflet.LatLngTuple }[]>([]);
   const startGroupRef = useRef<Leaflet.LayerGroup | null>(null);
   const startLayersRef = useRef(new Map<string, { button: HTMLButtonElement; marker: Leaflet.Marker }>());
   const startDragRef = useRef(false);
@@ -360,6 +360,7 @@ export function ArchiveMap({
       const item = itemByPath.get(clipPaths[0]);
       if (!item) return;
       const key = cluster ? cluster.id : `clip:${item.clip.path}`;
+      const position: Leaflet.LatLngTuple = [lat, lon];
       activeKeys.add(key);
       const existing = layers.get(key);
       // Keep native focus while viewport queries replace overview tracks with detail.
@@ -382,7 +383,7 @@ export function ArchiveMap({
       };
       button.onmouseenter = highlight;
       button.onfocus = () => {
-        if (!transferringFocus) map.panInside([lat, lon], { padding: [28, 28] });
+        if (!transferringFocus) map.panInside(position, { padding: [28, 28] });
         highlight();
       };
       button.onmouseleave = clearHighlight;
@@ -414,15 +415,15 @@ export function ArchiveMap({
         }
       };
       if (existing) {
-        existing.marker.setLatLng([lat, lon]);
+        existing.marker.setLatLng(position);
       } else {
-        const marker = L.marker([lat, lon], {
+        const marker = L.marker(position, {
           pane: 'archive-start-markers', keyboard: false, bubblingMouseEvents: true,
           icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: [28, 28], iconAnchor: [14, 14] }),
         }).addTo(group);
         layers.set(key, { button, marker });
       }
-      buttons.push({ button, clipPaths });
+      buttons.push({ button, clipPaths, position });
     };
     for (const item of startResult.items) add(item.lat, item.lon, [item.clip.path]);
     for (const cluster of startResult.clusters) add(cluster.lat, cluster.lon, cluster.clipPaths, cluster);
@@ -440,11 +441,11 @@ export function ArchiveMap({
     startButtonsRef.current = buttons;
     if (expandedPaths) {
       const bounds = map.getBounds();
-      const child = startResult.items.find(({ clip, lat, lon }) =>
-        expandedPaths.includes(clip.path) && bounds.contains([lat, lon]));
+      const child = buttons.find(({ clipPaths, position }) =>
+        clipPaths.some((path) => expandedPaths.includes(path)) && bounds.contains(position));
       if (child) {
         transferringFocus = true;
-        layers.get(`clip:${child.clip.path}`)?.button.focus({ preventScroll: true });
+        child.button.focus({ preventScroll: true });
         transferringFocus = false;
       }
     }
