@@ -175,7 +175,7 @@ describe('TransportBar centering contract', () => {
   }
 
   it.for([{ layout: 'split' as const }, { layout: 'overlay' as const }])(
-    'keeps the readout left and the cluster on the pane center in the $layout layout',
+    'keeps the readout left and the cluster centered across the full bar in the $layout layout',
     ({ layout }) => {
       const transport = mountTransport(layout);
       const time = transport.querySelector('.transport-time') as HTMLElement;
@@ -188,25 +188,20 @@ describe('TransportBar centering contract', () => {
     },
   );
 
-  it.for([
-    {
-      layout: 'split' as const,
-      columns: 'minmax(0px, 1fr) clamp(280px, 28%, 372px)',
+  it.for([{ layout: 'split' as const }, { layout: 'overlay' as const }])(
+    'uses a single full-width grid column in the $layout layout',
+    ({ layout }) => {
+      const transport = mountTransport(layout);
+      expect(getComputedStyle(transport).gridTemplateColumns).toBe('minmax(0px, 1fr)');
     },
-    { layout: 'overlay' as const, columns: 'minmax(0px, 1fr)' },
-  ])('mirrors the stage columns in the $layout layout', ({ layout, columns }) => {
-    const transport = mountTransport(layout);
-    expect(getComputedStyle(transport).gridTemplateColumns).toBe(columns);
-  });
+  );
 
-  it('reads the rail width from one shared token', () => {
+  it('keeps the cluster centered across the full bar when the map rail is resized', () => {
     const transport = mountTransport('split');
-    expect(getComputedStyle(transport).gridTemplateColumns).toContain('clamp(280px, 28%, 372px)');
+    workspace?.style.setProperty('--rail-w', '420px');
+    expect(getComputedStyle(transport).gridTemplateColumns).toBe('minmax(0px, 1fr)');
     const rail = document.querySelector('.map-card-split') as HTMLElement;
-    expect(getComputedStyle(rail).width).toContain('clamp(280px, 28%, 372px)');
-    expect(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')).toMatch(
-      /clamp\(280px,\s*28%,\s*372px\)/,
-    );
+    expect(getComputedStyle(rail).width).toBe('420px');
   });
 });
 
