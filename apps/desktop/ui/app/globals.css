@@ -2875,6 +2875,8 @@ input[type='radio']:disabled {
 .archive-export-menu-panel {
   top: auto;
   bottom: calc(100% + 8px);
+  max-height: min(296px, calc(100vh - 240px));
+  overflow-y: auto;
 }
 .archive-export-menu-panel .menu-item-label {
   min-width: 0;
