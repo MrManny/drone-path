@@ -177,6 +177,8 @@ export class DesktopFixtureWorkspace {
   private readonly watched: string[] = [];
   private tools: FfmpegToolPaths | null = null;
   private readonly templateMp4 = new Map<number, string>();
+  private language: string | null = 'en';
+  private pinnedSystemLocale: string | null = null;
 
   private constructor(rootDir: string) {
     this.rootDir = rootDir;
@@ -225,6 +227,38 @@ export class DesktopFixtureWorkspace {
   static create(): DesktopFixtureWorkspace {
     const rootDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-desktop-')));
     return new DesktopFixtureWorkspace(rootDir);
+  }
+
+  get appStateFile(): string {
+    return path.join(this.userDataDir, 'state.json');
+  }
+
+  /** Locale the system language was pinned to, or null when the host's language applies. */
+  get systemLocale(): string | null {
+    return this.pinnedSystemLocale;
+  }
+
+  /** Saves the interface language preference; null follows the system language. */
+  setLanguage(locale: string | null): void {
+    this.language = locale;
+    this.writeAppState();
+  }
+
+  /** Pins the language Electron reports for the system (honored on Linux, verified after launch everywhere). */
+  pinSystemLanguage(locale: string): void {
+    const region = new Intl.Locale(locale).maximize().region;
+    const posix = region ? `${locale}_${region}` : locale;
+    this.env['LANGUAGE'] = posix;
+    this.env['LANG'] = `${posix}.UTF-8`;
+    this.env['LC_ALL'] = `${posix}.UTF-8`;
+    this.pinnedSystemLocale = locale;
+  }
+
+  /** Puts a non-empty directory where the app state file belongs, so every later save fails on any platform. */
+  blockAppStateWrites(): void {
+    fs.rmSync(this.appStateFile, { force: true });
+    fs.mkdirSync(this.appStateFile);
+    fs.writeFileSync(path.join(this.appStateFile, 'blocked'), '', 'utf8');
   }
 
   get watchedRoots(): readonly string[] {
@@ -365,8 +399,8 @@ export class DesktopFixtureWorkspace {
 
   private writeAppState(): void {
     fs.writeFileSync(
-      path.join(this.userDataDir, 'state.json'),
-      JSON.stringify({ version: 1, language: 'en', archiveRoots: this.watched }, null, 2) + '\n',
+      this.appStateFile,
+      JSON.stringify({ version: 1, language: this.language, archiveRoots: this.watched }, null, 2) + '\n',
       'utf8',
     );
     fs.writeFileSync(

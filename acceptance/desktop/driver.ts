@@ -33,6 +33,7 @@ import {
   viewBounds,
 } from './mapview.js';
 import type { MapViewport, ScreenPoint } from './mapview.js';
+import { anyTranslationOf } from './locales.js';
 import { answerNativeDialog, installNativeDialogs, unusedDialogAnswers } from './nativedialogs.js';
 
 const MAIN_SCRIPT = path.join(REPO_ROOT, 'apps', 'desktop', 'app', 'main.mjs');
@@ -243,6 +244,7 @@ export class DesktopAppDriver {
       };
     }, placeholderTileBase64);
     await installNativeDialogs(app);
+    await this.assertSystemLocale(app, workspace.systemLocale);
 
     const page = await app.firstWindow({ timeout: LAUNCH_WAIT_MS });
     this.page = page;
@@ -267,6 +269,20 @@ export class DesktopAppDriver {
     await page.evaluate((marker) => {
       (window as unknown as Record<string, unknown>).__acceptanceLaunchMarker = marker;
     }, this.launchMarker);
+  }
+
+  private async assertSystemLocale(app: ElectronApplication, expected: string | null): Promise<void> {
+    if (expected === null) return;
+    const languages = await app.evaluate(({ app: electronApp }) => electronApp.getPreferredSystemLanguages());
+    const primary = languages[0] ? new Intl.Locale(languages[0]).language : null;
+    if (primary !== expected) {
+      throw new Error(`expected the system language to be '${expected}', Electron reports ${JSON.stringify(languages)}`);
+    }
+  }
+
+  async relaunch(): Promise<void> {
+    await this.closeApp();
+    await this.launch();
   }
 
   private async waitForRecordingCount(count: number, timeout = STARTUP_WAIT_MS): Promise<void> {
@@ -1406,6 +1422,58 @@ export class DesktopAppDriver {
     await chip.click();
   }
 
+  // ---- Settings ------------------------------------------------------------
+
+  private settingsDialog(): Locator {
+    return this.requirePage().getByRole('dialog', { name: anyTranslationOf('settings.title') });
+  }
+
+  private languageSelect(): Locator {
+    return this.settingsDialog().getByRole('combobox', { name: anyTranslationOf('settings.language') });
+  }
+
+  /** Opens Settings from the View menu in whichever language the interface currently uses. */
+  async openSettings(): Promise<void> {
+    const page = this.requirePage();
+    const dialog = this.settingsDialog();
+    if (await dialog.isVisible()) return;
+    const view = anyTranslationOf('menumodel.view');
+    await page.getByRole('menubar').getByRole('menuitem', { name: view }).click();
+    await page.getByRole('menu', { name: view }).getByRole('menuitem', { name: anyTranslationOf('settings.menu') }).click();
+    await dialog.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async chooseLanguage(languageLabel: string): Promise<void> {
+    await this.openSettings();
+    const select = this.languageSelect();
+    await poll('the language setting to be editable', () => select.isEnabled());
+    await select.selectOption({ label: languageLabel });
+  }
+
+  async assertChosenLanguage(languageLabel: string): Promise<void> {
+    await this.openSettings();
+    const select = this.languageSelect();
+    let shown: string | null = null;
+    await poll(`Settings to show '${languageLabel}' as the language`, async () => {
+      shown = await select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? null);
+      return shown === languageLabel;
+    }).catch((cause: unknown) => {
+      throw new Error(`expected Settings to show '${languageLabel}' as the language, got '${String(shown)}'`, { cause });
+    });
+  }
+
+  async assertMenuBarShows(labels: readonly string[]): Promise<void> {
+    const menubar = this.requirePage().getByRole('menubar');
+    for (const label of labels) {
+      await menubar.getByRole('menuitem', { name: label, exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
+  }
+
+  blockSettingsSaves(): void {
+    this.requireApp();
+    this.requireWorkspace().blockAppStateWrites();
+  }
+
   // ---- Diagnostics ---------------------------------------------------------
 
   async collectDiagnostics(diagnosticsDir: string): Promise<{
@@ -1442,6 +1510,15 @@ export class DesktopAppDriver {
   }
 
   async dispose(): Promise<void> {
+    try {
+      await this.closeApp();
+    } finally {
+      this.workspace?.dispose();
+      this.workspace = null;
+    }
+  }
+
+  private async closeApp(): Promise<void> {
     const app = this.app;
     this.app = null;
     this.page = null;
@@ -1464,8 +1541,5 @@ export class DesktopAppDriver {
         }
       }
     }
-
-    this.workspace?.dispose();
-    this.workspace = null;
   }
 }
