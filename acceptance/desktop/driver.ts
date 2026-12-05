@@ -397,16 +397,22 @@ export class DesktopAppDriver {
     const targetZoom = computeFitBoundsZoom(bounds, first.width, first.height, VIEW_FIT_PADDING_PX, VIEW_FIT_MAX_ZOOM);
     const center = bboxCenter(bounds);
     await this.panTo(center);
+    await this.zoomArchiveMapTo(targetZoom);
+    await this.panTo(center);
+    // Let debounced viewport consumers (map-view filter, detail queries) catch up.
+    await page.waitForTimeout(VIEWPORT_DEBOUNCE_SETTLE_MS);
+  }
+
+  async zoomArchiveMapTo(targetZoom: number): Promise<void> {
+    const page = this.requirePage();
     for (let guard = 0; guard < 24; guard += 1) {
       const view = await this.readViewport();
-      if (view.zoom === targetZoom) break;
+      if (view.zoom === targetZoom) return;
       const button = view.zoom < targetZoom ? 'Zoom in' : 'Zoom out';
       await page.getByRole('button', { name: button, exact: true }).click();
       await poll(`the Archive map to leave zoom ${view.zoom}`, async () => (await this.readViewport()).zoom !== view.zoom);
     }
-    await this.panTo(center);
-    // Let debounced viewport consumers (map-view filter, detail queries) catch up.
-    await page.waitForTimeout(VIEWPORT_DEBOUNCE_SETTLE_MS);
+    throw new Error(`could not reach Archive map zoom ${targetZoom}`);
   }
 
   private async panTo(center: LatLon): Promise<void> {
@@ -540,6 +546,27 @@ export class DesktopAppDriver {
     await marker.press('Enter');
     await poll('the start bubble to be selected', async () => (await marker.getAttribute('aria-pressed')) === 'true');
     this.selectedRecording = recordingName;
+  }
+
+  async expandStartBubble(recordingCount: number): Promise<void> {
+    const page = this.requirePage();
+    const group = this.mapCanvas().getByRole('button', { name: `${recordingCount} recordings`, exact: true });
+    await group.focus();
+    await page.keyboard.press('Enter');
+    await group.waitFor({ state: 'detached', timeout: UI_WAIT_MS });
+  }
+
+  async assertRecordingStartFocused(recordingName: string): Promise<void> {
+    await this.assertRecordingStart(recordingName);
+    const page = this.requirePage();
+    const activeLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    if (activeLabel !== `Recording start: ${recordingName}`) {
+      throw new Error(`expected focus on the start of ${recordingName}, got ${activeLabel ?? 'no labeled control'}`);
+    }
+  }
+
+  async activateFocusedControl(): Promise<void> {
+    await this.requirePage().keyboard.press('Enter');
   }
 
   async assertRecordingSelected(recordingName: string): Promise<void> {

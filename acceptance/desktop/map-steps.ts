@@ -31,6 +31,22 @@ When('I select the start bubble for {string} on the Archive map using the keyboa
   await this.driver.selectRecordingStart(recordingName);
 });
 
+When('I set the Archive map to zoom {int}', async function (this: DesktopWorld, zoom: number) {
+  await this.driver.zoomArchiveMapTo(zoom);
+});
+
+When('I expand the start bubble for {int} recordings using the keyboard', async function (this: DesktopWorld, recordingCount: number) {
+  await this.driver.expandStartBubble(recordingCount);
+});
+
+Then('the visible start bubble for {string} has keyboard focus', async function (this: DesktopWorld, recordingName: string) {
+  await this.driver.assertRecordingStartFocused(recordingName);
+});
+
+When('I press Enter without changing focus', async function (this: DesktopWorld) {
+  await this.driver.activateFocusedControl();
+});
+
 When('I open the selected recording from the Archive map', async function (this: DesktopWorld) {
   await this.driver.openSelectedRecordingFromMap();
 });
