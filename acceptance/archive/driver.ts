@@ -6,13 +6,22 @@ import path from 'node:path';
 import type { NearHit } from 'drone-path-archive/query';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
+import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
 import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from 'drone-path-archive/store';
 import type { ClipUpdate } from 'drone-path-archive/store';
+import {
+  DEFAULT_MIN_EDGE_COVERAGE,
+  SHARPNESS_ANALYSIS_WIDTH,
+  SHARPNESS_ANALYZER_METHOD,
+  SHARPNESS_ANALYZER_VERSION,
+} from 'drone-path-core/sharpness';
+import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
+import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 
-const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
+export const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
 
 export interface SeededRecordingSpec {
   recording: string;
@@ -34,22 +43,30 @@ export interface ArchiveExportOutcome extends CliOutcome {
   outputPath: string;
 }
 
+/** Where a spawned CLI process finds the seeded archive, with an isolated per-user environment. */
+export interface ArchiveCliLaunch {
+  dbPath: string;
+  recordingsDir: string;
+  env: NodeJS.ProcessEnv;
+}
+
 export class ArchiveCliDriver {
   private tmpRoot: string | null = null;
   private dbPath: string | null = null;
+  private readonly seeded = new Map<string, ClipUpdate>();
 
-  private ensureInitialized(): { tmpRoot: string; dbPath: string } {
+  private ensureInitialized(): { tmpRoot: string; dbPath: string; recordingsDir: string } {
     if (this.tmpRoot === null || this.dbPath === null) {
       this.tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-archive-')));
       this.dbPath = path.join(this.tmpRoot, 'archive.sqlite');
     }
-    return { tmpRoot: this.tmpRoot, dbPath: this.dbPath };
+    const recordingsDir = path.join(this.tmpRoot, 'recordings');
+    fs.mkdirSync(recordingsDir, { recursive: true });
+    return { tmpRoot: this.tmpRoot, dbPath: this.dbPath, recordingsDir };
   }
 
   seedRecordings(entries: readonly SeededRecordingSpec[]): void {
-    const { tmpRoot, dbPath } = this.ensureInitialized();
-    const recordingsDir = path.join(tmpRoot, 'recordings');
-    fs.mkdirSync(recordingsDir, { recursive: true });
+    const { dbPath, recordingsDir } = this.ensureInitialized();
 
     const baseTimeMs = Date.parse('2026-06-15T10:00:00Z');
     const updates: ClipUpdate[] = entries.map((entry, index) => {
@@ -104,8 +121,53 @@ export class ArchiveCliDriver {
     });
 
     withArchiveStore(dbPath, (store) => {
-      store.commit(0, updates, [], [], []);
+      store.commit(store.snapshot().revision, updates, [], [], []);
     });
+    for (const [index, entry] of entries.entries()) {
+      this.seeded.set(entry.recording, updates[index]);
+    }
+  }
+
+  seedShotSegments(recording: string, segments: readonly KinematicShot[]): void {
+    const { dbPath } = this.ensureInitialized();
+    const update: ClipUpdate = { ...this.seededClip(recording), segments: [...segments] };
+    withArchiveStore(dbPath, (store) => {
+      store.commit(store.snapshot().revision, [update], [], [], []);
+    });
+    this.seeded.set(recording, update);
+  }
+
+  seedSharpnessTimeline(recording: string, samples: readonly ClipSharpnessSample[]): void {
+    const { dbPath } = this.ensureInitialized();
+    const { key, fingerprint } = this.seededClip(recording);
+    withArchiveStore(dbPath, (store) => {
+      store.saveSharpnessRun({
+        clipKey: key,
+        fingerprintKey: sharpnessFingerprintKey(fingerprint.size, fingerprint.mtimeMs),
+        method: SHARPNESS_ANALYZER_METHOD,
+        version: SHARPNESS_ANALYZER_VERSION,
+        settingsJson: serializeSharpnessSettings({
+          mode: 'sampled',
+          stride: 30,
+          analysisWidth: SHARPNESS_ANALYSIS_WIDTH,
+          minEdgeCoverage: DEFAULT_MIN_EDGE_COVERAGE,
+        }),
+        samples,
+      });
+    });
+  }
+
+  private seededClip(recording: string): ClipUpdate {
+    const update = this.seeded.get(recording);
+    if (!update) {
+      throw new Error(`recording '${recording}' has not been seeded into the archive`);
+    }
+    return update;
+  }
+
+  mcpLaunch(): ArchiveCliLaunch {
+    const { tmpRoot, dbPath, recordingsDir } = this.ensureInitialized();
+    return { dbPath, recordingsDir, env: this.isolatedEnv(tmpRoot) };
   }
 
   searchNear(locationName: string, radiusM: number): ArchiveSearchOutcome {
@@ -138,24 +200,27 @@ export class ArchiveCliDriver {
     return { ...outcome, outputPath };
   }
 
-  private runCli(label: string, args: readonly string[]): CliOutcome {
-    const { tmpRoot } = this.ensureInitialized();
+  private isolatedEnv(tmpRoot: string): NodeJS.ProcessEnv {
     const dataDir = path.join(tmpRoot, 'xdg-data');
     const cacheDir = path.join(tmpRoot, 'xdg-cache');
     fs.mkdirSync(dataDir, { recursive: true });
     fs.mkdirSync(cacheDir, { recursive: true });
+    return {
+      ...process.env,
+      HOME: tmpRoot,
+      USERPROFILE: tmpRoot,
+      XDG_DATA_HOME: dataDir,
+      XDG_CACHE_HOME: cacheDir,
+      LOCALAPPDATA: cacheDir,
+    };
+  }
 
+  private runCli(label: string, args: readonly string[]): CliOutcome {
+    const { tmpRoot } = this.ensureInitialized();
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
       cwd: tmpRoot,
       encoding: 'utf8',
-      env: {
-        ...process.env,
-        HOME: tmpRoot,
-        USERPROFILE: tmpRoot,
-        XDG_DATA_HOME: dataDir,
-        XDG_CACHE_HOME: cacheDir,
-        LOCALAPPDATA: cacheDir,
-      },
+      env: this.isolatedEnv(tmpRoot),
     });
 
     if (result.error) {
@@ -177,5 +242,6 @@ export class ArchiveCliDriver {
       this.tmpRoot = null;
       this.dbPath = null;
     }
+    this.seeded.clear();
   }
 }
