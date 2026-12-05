@@ -57,10 +57,13 @@ relative paths across workspace boundaries.
   `.scratch/` or PR comments) and may implement step definitions, drivers,
   fixtures, and CI wiring in `acceptance/`, `scripts/`, and `.github/workflows/`.
 - Pull requests touching `specs/**` or `**/*.feature` require explicit sanction
-  from a designated human maintainer on the current PR `HEAD` commit
-  (`Spec-Sanction: <head-sha>` in the PR review body), enforced by the
-  `Specification ownership` workflow. Human authorship remains a human review
-  responsibility because CI cannot infer who wrote the text.
+  from a designated human maintainer: put `Spec-Sanction: <sha>` on its own
+  line in a PR conversation comment or qualifying review. The sanction
+  applies to that commit and its descendants until a subsequent commit
+  touches a protected path. If posting a conversation comment, rerun the
+  `Specification ownership` check on the current head; comments do not
+  trigger it. Human authorship remains a human review responsibility because
+  CI cannot infer who wrote the text.
 
 ## Conventions
 

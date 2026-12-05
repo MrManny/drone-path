@@ -6,7 +6,7 @@ import {
   findProtectedSpecPaths,
   isProtectedSpecPath,
 } from '../src/spec-ownership-gate.js';
-import type { PullRequestReview } from '../src/spec-ownership-gate.js';
+import type { PullRequestComment, PullRequestReview } from '../src/spec-ownership-gate.js';
 
 const HEAD_SHA = 'abcdef1234567890abcdef1234567890abcdef12';
 const OLD_SHA = '1111111111111111111111111111111111111111';
@@ -18,6 +18,16 @@ function review(overrides: Partial<PullRequestReview> = {}): PullRequestReview {
     body: `Spec-Sanction: ${HEAD_SHA.slice(0, 7)}`,
     commitId: HEAD_SHA,
     submittedAt: '2026-12-01T10:00:00Z',
+    user: { login: 'MrManny', type: 'User' },
+    ...overrides,
+  };
+}
+
+function comment(overrides: Partial<PullRequestComment> = {}): PullRequestComment {
+  return {
+    id: 1,
+    body: `Spec-Sanction: ${HEAD_SHA}`,
+    createdAt: '2026-12-01T10:00:00Z',
     user: { login: 'MrManny', type: 'User' },
     ...overrides,
   };
@@ -98,6 +108,70 @@ describe('evaluateSpecOwnershipGate', () => {
       reviews: [review({ state: 'COMMENTED', body: `Spec-Sanction: ${HEAD_SHA}` })],
     });
     expect(outcome.ok).toBe(true);
+  });
+
+  it.for([
+    { author: 'MrManny', commenter: { login: 'MrManny', type: 'User' }, ok: true },
+    { author: 'contributor', commenter: { login: 'MrManny', type: 'User' }, ok: true },
+    { author: 'contributor', commenter: { login: 'contributor', type: 'User' }, ok: false },
+    { author: 'MrManny', commenter: { login: 'MrManny', type: 'Bot' }, ok: false },
+  ])('qualifies a comment by $commenter on a PR by $author: $ok', ({ author, commenter, ok }) => {
+    expect(evaluateSpecOwnershipGate({
+      changedPaths: ['specs/archive/near.feature'],
+      headSha: HEAD_SHA,
+      prAuthorLogin: author,
+      reviews: [],
+      comments: [comment({ user: commenter })],
+    }).ok).toBe(ok);
+  });
+
+  it.for([true, false])('requires Git to resolve an abbreviated comment sanction: %s', (resolved) => {
+    const prefix = HEAD_SHA.slice(0, 7);
+    expect(evaluateSpecOwnershipGate({
+      changedPaths: ['specs/archive/near.feature'],
+      headSha: HEAD_SHA,
+      prAuthorLogin: 'MrManny',
+      reviews: [],
+      comments: [comment({ body: `Spec-Sanction: ${prefix}` })],
+      changedPathsSinceSanction: resolved ? new Map([[prefix, []]]) : new Map(),
+    }).ok).toBe(resolved);
+  });
+
+  it.for([
+    { name: 'descendant with implementation changes', paths: ['acceptance/archive/steps.ts'], ok: true },
+    { name: 'descendant with a feature edit', paths: ['other/near.feature'], ok: false },
+    { name: 'descendant with a protected companion edit', paths: ['specs/README.md'], ok: false },
+    { name: 'non-ancestor or unavailable commit', paths: undefined, ok: false },
+  ])('checks review and comment sanctions on a $name', ({ paths, ok }) => {
+    const marker = `Spec-Sanction: ${OLD_SHA.slice(0, 7)}`;
+    const input = {
+      changedPaths: ['specs/archive/near.feature'],
+      headSha: HEAD_SHA,
+      prAuthorLogin: 'contributor',
+      changedPathsSinceSanction: paths === undefined ? new Map() : new Map([
+        [OLD_SHA, paths],
+        [OLD_SHA.slice(0, 7), paths],
+      ]),
+    };
+    expect(evaluateSpecOwnershipGate({
+      ...input,
+      reviews: [review({ commitId: OLD_SHA, body: marker })],
+    }).ok).toBe(ok);
+    expect(evaluateSpecOwnershipGate({
+      ...input,
+      reviews: [],
+      comments: [comment({ body: marker })],
+    }).ok).toBe(ok);
+  });
+
+  it('revokes a comment sanction on a later changes-requested review', () => {
+    expect(evaluateSpecOwnershipGate({
+      changedPaths: ['specs/archive/near.feature'],
+      headSha: HEAD_SHA,
+      prAuthorLogin: 'contributor',
+      reviews: [review({ state: 'CHANGES_REQUESTED', submittedAt: '2026-12-01T10:05:00Z' })],
+      comments: [comment()],
+    }).ok).toBe(false);
   });
 
   it.for([
