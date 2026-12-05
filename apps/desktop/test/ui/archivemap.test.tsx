@@ -211,6 +211,7 @@ const leafletMock = vi.hoisted(() => {
       });
       const removeLayer = vi.fn((layer: FakeLayer) => {
         layers.delete(layer);
+        (layer.options.icon as { html?: HTMLElement } | undefined)?.html?.remove();
         for (const collection of [polylines, circleMarkers]) {
           const index = collection.indexOf(layer);
           if (index >= 0) collection.splice(index, 1);
@@ -293,6 +294,10 @@ vi.mock('leaflet', async (importOriginal) => {
       LineUtil: actual.LineUtil,
       map: (...args: Parameters<typeof leafletMock.L.map>) => ({
         ...leafletMock.L.map(...args),
+        getBounds: () => {
+          const bounds = leafletMock.fakeMap.getBounds();
+          return actual.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        },
         latLngToContainerPoint: (point: [number, number]) =>
           actual.point(...leafletMock.fakeMap.latLngToContainerPoint(point)),
       }),
@@ -534,6 +539,41 @@ describe('ArchiveMap', () => {
     expect(button.dataset.selected).toBe('true');
     const offlineButton = (leafletMock.startMarkers[1].options.icon as { html: HTMLButtonElement }).html;
     expect(offlineButton.dataset.offline).toBe('true');
+  });
+
+  it.each(['keyboard', 'mouse', 'wheel'])('hands off start bubble focus only after keyboard expansion: %s', async (input) => {
+    const clip = FLIGHTS[0].clips[0];
+    const origin = project(14.2, 46.6, 15);
+    const nearby = unproject(origin.x + 15, origin.y, 15);
+    const onSelectClip = vi.fn();
+    render(<ArchiveMap flights={[{ flightId: 'nearby', clips: [
+      clip, { ...clip, path: 'nearby.mp4', track: [[{ ...nearby, tSec: 0 }]] },
+    ] }]} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
+      initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
+    await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
+    document.body.append(leafletMock.fakeMap.getPane('archive-start-markers')!);
+    const bubble = screen.getByRole('button', { name: '2 recordings' });
+    act(() => bubble.focus());
+    leafletMock.fakeMap.panInside.mockClear();
+    if (input === 'wheel') {
+      act(() => leafletMock.fakeMap.setView([46.6, 14.2], 16));
+    } else {
+      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+        leafletMock.fakeMap.setView([46.6, 14.2], 16);
+      });
+      fireEvent.click(bubble, { detail: input === 'keyboard' ? 0 : 1 });
+    }
+    const starts = await screen.findAllByRole('button', { name: /Recording start:/ });
+    expect(starts).toHaveLength(2);
+    expect(bubble.isConnected).toBe(false);
+    expect(leafletMock.fakeMap.panInside).not.toHaveBeenCalled();
+    if (input === 'keyboard') {
+      expect(starts).toContain(document.activeElement);
+      fireEvent.click(document.activeElement!, { detail: 0 });
+      expect(onSelectClip).toHaveBeenCalledOnce();
+    } else {
+      expect(document.activeElement).toBe(document.body);
+    }
   });
 
   it('retains a focused start button when panning loads more detailed tracks', async () => {

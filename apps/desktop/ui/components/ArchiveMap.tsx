@@ -242,6 +242,7 @@ export function ArchiveMap({
   const startGroupRef = useRef<Leaflet.LayerGroup | null>(null);
   const startLayersRef = useRef(new Map<string, { button: HTMLButtonElement; marker: Leaflet.Marker }>());
   const startDragRef = useRef(false);
+  const pendingStartFocusRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] } | null>(null);
 
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
@@ -339,6 +340,7 @@ export function ArchiveMap({
     return () => {
       startButtonsRef.current = [];
       startGroupRef.current = null;
+      pendingStartFocusRef.current = null;
       layers.clear();
       map.off('dragstart', markDrag);
       group.remove();
@@ -353,6 +355,7 @@ export function ArchiveMap({
     const layers = startLayersRef.current;
     const activeKeys = new Set<string>();
     const buttons: typeof startButtonsRef.current = [];
+    let transferringFocus = false;
     const add = (lat: number, lon: number, clipPaths: string[], cluster?: ArchiveMapCluster) => {
       const item = itemByPath.get(clipPaths[0]);
       if (!item) return;
@@ -379,7 +382,7 @@ export function ArchiveMap({
       };
       button.onmouseenter = highlight;
       button.onfocus = () => {
-        map.panInside([lat, lon], { padding: [28, 28] });
+        if (!transferringFocus) map.panInside([lat, lon], { padding: [28, 28] });
         highlight();
       };
       button.onmouseleave = clearHighlight;
@@ -397,7 +400,15 @@ export function ArchiveMap({
         if (!cluster) {
           selectStart(item);
         } else if (startClusterCanExpand(cluster, map.getZoom())) {
-          map.fitBounds(toLeafletBounds(L, cluster.bounds), { padding: [48, 48], maxZoom: 19 });
+          const keyboardExpansion = event.detail === 0 && document.activeElement === button;
+          const previousZoom = map.getZoom();
+          // Resolve keyboard expansion in one move so a later wheel zoom cannot inherit its focus handoff.
+          map.fitBounds(toLeafletBounds(L, cluster.bounds), {
+            padding: [48, 48], maxZoom: 19, ...(keyboardExpansion ? { animate: false } : {}),
+          });
+          if (keyboardExpansion && map.getZoom() !== previousZoom) {
+            pendingStartFocusRef.current = { button, clipPaths };
+          }
         } else {
           setSharedStartId(cluster.id);
         }
@@ -415,12 +426,28 @@ export function ArchiveMap({
     };
     for (const item of startResult.items) add(item.lat, item.lon, [item.clip.path]);
     for (const cluster of startResult.clusters) add(cluster.lat, cluster.lon, cluster.clipPaths, cluster);
-    for (const [key, { marker }] of layers) {
+    const pendingFocus = pendingStartFocusRef.current;
+    pendingStartFocusRef.current = null;
+    let expandedPaths: string[] | undefined;
+    for (const [key, { button, marker }] of layers) {
       if (activeKeys.has(key)) continue;
+      if (pendingFocus?.button === button && document.activeElement === button) {
+        expandedPaths = pendingFocus.clipPaths;
+      }
       group.removeLayer(marker);
       layers.delete(key);
     }
     startButtonsRef.current = buttons;
+    if (expandedPaths) {
+      const bounds = map.getBounds();
+      const child = startResult.items.find(({ clip, lat, lon }) =>
+        expandedPaths.includes(clip.path) && bounds.contains([lat, lon]));
+      if (child) {
+        transferringFocus = true;
+        layers.get(`clip:${child.clip.path}`)?.button.focus({ preventScroll: true });
+        transferringFocus = false;
+      }
+    }
   }, [mapReady, startResult, itemByPath, selectStart, t]);
 
   useEffect(() => {
