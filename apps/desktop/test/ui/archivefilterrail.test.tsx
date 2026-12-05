@@ -73,7 +73,10 @@ describe('ArchiveFilterRail', () => {
           <div className="archive-clips-actions">
             <input type="search" aria-label="Search filenames" />
             <button type="button" className="archive-filter-toggle">Filters</button>
+          </div>
+          <div className="archive-clips-view-actions">
             <select aria-label="Sort flights"><option value="oldest">Oldest first</option></select>
+            <select aria-label="Group flights"><option value="date">By date</option></select>
           </div>
           <ArchiveFilterRail
             filters={DEFAULT_ARCHIVE_FILTERS}
@@ -85,9 +88,18 @@ describe('ArchiveFilterRail', () => {
         </div>,
       );
 
+      const summary = container.querySelector('.archive-clips-summary') as HTMLElement;
+      expect(getComputedStyle(summary).gridTemplateColumns).toBe('minmax(0px, 1fr)');
+
       const actions = container.querySelector('.archive-clips-actions') as HTMLElement;
       expect(getComputedStyle(actions).display).toBe('flex');
       expect(getComputedStyle(actions).flexWrap).toBe('nowrap');
+      expect(getComputedStyle(actions).minWidth).toBe('0px');
+
+      const viewActions = container.querySelector('.archive-clips-view-actions') as HTMLElement;
+      expect(getComputedStyle(viewActions).display).toBe('grid');
+      expect(getComputedStyle(viewActions).gridTemplateColumns).toBe('minmax(0px, 1fr) minmax(0px, 1fr)');
+      expect(getComputedStyle(viewActions).minWidth).toBe('0px');
 
       const twoCol = container.querySelector('.archive-filter-row-2col') as HTMLElement;
       expect(getComputedStyle(twoCol).display).toBe('grid');

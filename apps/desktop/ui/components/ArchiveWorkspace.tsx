@@ -18,7 +18,7 @@ import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
-import type { ArchiveSort } from '../lib/archivesidebar.js';
+import type { ArchiveGrouping, ArchiveSort } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
 import { ArchiveExportModal } from './ArchiveExportModal.js';
@@ -96,6 +96,7 @@ export function ArchiveWorkspace({
   const sidebarCollapsed = loaded ? expandedRecordingId !== loaded.id : mapSidebarCollapsed;
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [sort, setSort] = useState<ArchiveSort>('oldest');
+  const [grouping, setGrouping] = useState<ArchiveGrouping>('date');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
   const [exportModalBusy, setExportModalBusy] = useState(false);
@@ -156,9 +157,8 @@ export function ArchiveWorkspace({
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
   const hasRecording = loaded !== null;
-  const { dates, matchCount } = useMemo(() => archiveSidebar(flights, search, sort), [flights, search, sort]);
-  if (hoveredFlightId !== null && !dates.some(([, items]) =>
-    items.some(({ flight }) => flight.flightId === hoveredFlightId))) {
+  const { dates, items, matchCount } = useMemo(() => archiveSidebar(flights, search, sort), [flights, search, sort]);
+  if (hoveredFlightId !== null && !items.some(({ flight }) => flight.flightId === hoveredFlightId)) {
     setHoveredFlightId(null);
   }
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
@@ -384,10 +384,17 @@ export function ArchiveWorkspace({
                       <span className="archive-filter-count">{activeFilterCount}</span>
                     ) : null}
                   </button>
+                </div>
+                <div className="archive-clips-view-actions">
                   <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
                     onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
                     <option value="oldest">{t('archiveWorkspace.oldestFirst')}</option>
                     <option value="newest">{t('archiveWorkspace.newestFirst')}</option>
+                  </select>
+                  <select aria-label={t('archiveWorkspace.groupFlights')} value={grouping}
+                    onChange={(event) => setGrouping(event.target.value === 'none' ? 'none' : 'date')}>
+                    <option value="date">{t('archiveWorkspace.groupByDate')}</option>
+                    <option value="none">{t('archiveWorkspace.noGrouping')}</option>
                   </select>
                 </div>
               </div>
@@ -458,29 +465,46 @@ export function ArchiveWorkspace({
                   </div>
                 ) : (
                   <div className="archive-flights">
-                    {dates.map(([day, items]) => {
-                      const recordingDate = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated');
-                      return (
-                        <section key={day ?? 'undated'}>
-                          <h3 className="archive-date-heading">{recordingDate}</h3>
-                          <ul className="archive-flight-list">
-                            {items.map(({ flight, matches }) => (
-                              <ArchiveFlightCard key={flight.flightId} flight={flight} recordingDate={recordingDate}
-                                onHover={setHoveredFlightId}
-                                matches={matches} expanded={expandedFlights.has(flight.flightId)}
-                                onToggle={() => setExpandedFlights((previous) => {
-                                  const next = new Set(previous);
-                                  if (!next.delete(flight.flightId)) next.add(flight.flightId);
-                                  return next;
-                                })}
-                                opening={opening} selectedClipPath={selectedClipPath} onSelectClip={setSelectedClipPath}
-                                onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)}
-                                />
-                            ))}
-                          </ul>
-                        </section>
+                    {(() => {
+                      const renderFlightCard = (
+                        { flight, matches, day }: (typeof items)[number],
+                        recordingDate: string = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated'),
+                      ) => (
+                        <ArchiveFlightCard
+                          key={flight.flightId}
+                          flight={flight}
+                          recordingDate={recordingDate}
+                          onHover={setHoveredFlightId}
+                          matches={matches}
+                          expanded={expandedFlights.has(flight.flightId)}
+                          onToggle={() => setExpandedFlights((previous) => {
+                            const next = new Set(previous);
+                            if (!next.delete(flight.flightId)) next.add(flight.flightId);
+                            return next;
+                          })}
+                          opening={opening}
+                          selectedClipPath={selectedClipPath}
+                          onSelectClip={setSelectedClipPath}
+                          onOpenClip={onOpenClip}
+                          onRevealClip={(path) => void revealClip(path)}
+                        />
                       );
-                    })}
+
+                      if (grouping === 'none') {
+                        return <ul className="archive-flight-list">{items.map((item) => renderFlightCard(item))}</ul>;
+                      }
+                      return dates.map(([day, groupItems]) => {
+                        const recordingDate = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated');
+                        return (
+                          <section key={day ?? 'undated'}>
+                            <h3 className="archive-date-heading">{recordingDate}</h3>
+                            <ul className="archive-flight-list">
+                              {groupItems.map((item) => renderFlightCard(item, recordingDate))}
+                            </ul>
+                          </section>
+                        );
+                      });
+                    })()}
                   </div>
                 )}
               </div>

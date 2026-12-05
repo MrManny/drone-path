@@ -3,6 +3,7 @@ import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import { flightStartMs } from './archivefilters.js';
 
 export type ArchiveSort = 'oldest' | 'newest';
+export type ArchiveGrouping = 'date' | 'none';
 
 export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort) {
   const needle = search.trim().toLowerCase();
@@ -16,7 +17,9 @@ export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: str
       : null;
     if (matches?.size === 0) return [];
     matchCount += matches?.size ?? flight.clips.length;
-    return [{ flight, matches, start: flightStartMs(flight) }];
+    const start = flightStartMs(flight);
+    const day = start === null ? null : new Date(start).toISOString().split('T')[0];
+    return [{ flight, matches, start, day }];
   });
 
   visible.sort((a, b) => {
@@ -27,10 +30,9 @@ export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: str
 
   const dates = new Map<string | null, typeof visible>();
   for (const item of visible) {
-    const day = item.start === null ? null : new Date(item.start).toISOString().split('T')[0];
-    const group = dates.get(day);
+    const group = dates.get(item.day);
     if (group) group.push(item);
-    else dates.set(day, [item]);
+    else dates.set(item.day, [item]);
   }
-  return { dates: [...dates], matchCount };
+  return { dates: [...dates], items: visible, matchCount };
 }

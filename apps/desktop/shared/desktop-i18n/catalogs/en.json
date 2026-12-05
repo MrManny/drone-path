@@ -87,9 +87,12 @@
   "archiveWorkspace.flightClips": "Show recordings for {flight}",
   "archiveWorkspace.folders": "Folders · {count}",
   "archiveWorkspace.gpsTrack": "GPS track",
+  "archiveWorkspace.groupByDate": "By date",
+  "archiveWorkspace.groupFlights": "Group flights",
   "archiveWorkspace.indexingRecordings": "Indexing your recordings…",
   "archiveWorkspace.newestFirst": "Newest first",
   "archiveWorkspace.noFilenameMatches": "No filenames match your search.",
+  "archiveWorkspace.noGrouping": "No grouping",
   "archiveWorkspace.oldestFirst": "Oldest first",
   "archiveWorkspace.searchCount": {
     "one": "{count} filename match out of {total}",

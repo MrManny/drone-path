@@ -40,6 +40,14 @@ Then('the flight sidepane lists both recordings', async function (this: DesktopW
   await this.driver.assertListed(names, true);
 });
 
+When('I switch Archive grouping to {string}', async function (this: DesktopWorld, grouping: string) {
+  await this.driver.setArchiveGrouping(grouping);
+});
+
+Then('the flight sidepane shows no date group headings', async function (this: DesktopWorld) {
+  await this.driver.assertNoDateGroupHeadings();
+});
+
 When('I open {string} from the flight sidepane', async function (this: DesktopWorld, recordingName: string) {
   await this.driver.openRecordingFromSidepane(recordingName);
 });

@@ -49,12 +49,19 @@ describe('archivesidebar', () => {
       ['2026-01-06', ['late']],
       [null, ['undated']],
     ]);
+    expect(oldest.items.map(({ flight, day }) => [flight.flightId, day])).toEqual([
+      ['early', '2026-01-05'],
+      ['late', '2026-01-06'],
+      ['undated', null],
+    ]);
     expect(oldest.matchCount).toBe(3);
-    expect(groupedIds(archiveSidebar(flights, '', 'newest')).map(([day]) => day)).toEqual([
+    const newest = archiveSidebar(flights, '', 'newest');
+    expect(groupedIds(newest).map(([day]) => day)).toEqual([
       '2026-01-06',
       '2026-01-05',
       null,
     ]);
+    expect(newest.items.map(({ flight }) => flight.flightId)).toEqual(['late', 'early', 'undated']);
   });
 
   it.for([
