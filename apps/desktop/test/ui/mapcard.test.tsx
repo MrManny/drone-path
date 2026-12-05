@@ -351,6 +351,93 @@ describe('MapCard zoom column (#270, #272)', () => {
   });
 });
 
+describe('MapCard wheel zoom (#616)', () => {
+  const ZOOM_DATA = { zoom: 14 } as SceneData;
+  const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
+
+  function dispatchWheel(target: Element, deltaY: number): WheelEvent {
+    const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it.for(['split', 'overlay'] as const)(
+    'zooms in on scroll up and out on scroll down over the %s map pane without scrolling the page',
+    (layout) => {
+      const onStep = vi.fn();
+      const { container } = render(
+        <MapCard
+          data={ZOOM_DATA}
+          onScene={() => {}}
+          layout={layout}
+          zoomControls={{ ...CONTROLS, onStep }}
+        />,
+      );
+      const mapPane = container.querySelector('.map-card-map') as HTMLElement;
+      const upEvent = dispatchWheel(mapPane, -120);
+      const downEvent = dispatchWheel(mapPane, 120);
+      expect(onStep).toHaveBeenNthCalledWith(1, 1);
+      expect(onStep).toHaveBeenNthCalledWith(2, -1);
+      expect(upEvent.defaultPrevented).toBe(true);
+      expect(downEvent.defaultPrevented).toBe(true);
+    },
+  );
+
+  it('ignores zero-delta wheel events over the map pane', () => {
+    const onStep = vi.fn();
+    const { container } = render(
+      <MapCard
+        data={ZOOM_DATA}
+        onScene={() => {}}
+        layout="split"
+        zoomControls={{ ...CONTROLS, onStep }}
+      />,
+    );
+    const mapPane = container.querySelector('.map-card-map') as HTMLElement;
+    const event = dispatchWheel(mapPane, 0);
+    expect(onStep).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('keeps existing scroll behavior outside the map pane', () => {
+    const onStep = vi.fn();
+    const { container } = render(
+      <MapCard
+        data={ZOOM_DATA}
+        onScene={() => {}}
+        layout="split"
+        zoomControls={{ ...CONTROLS, onStep }}
+      />,
+    );
+    const strip = container.querySelector('.map-card-strip') as HTMLElement;
+    const card = container.querySelector('.map-card') as HTMLElement;
+    const stripEvent = dispatchWheel(strip, -120);
+    const cardEvent = dispatchWheel(card, 120);
+    expect(onStep).not.toHaveBeenCalled();
+    expect(stripEvent.defaultPrevented).toBe(false);
+    expect(cardEvent.defaultPrevented).toBe(false);
+  });
+
+  it('does not intercept wheel events when 3D replay is active', () => {
+    const onStep = vi.fn();
+    const { container } = render(
+      <MapCard
+        data={ZOOM_DATA}
+        onScene={() => {}}
+        layout="split"
+        onReplayFrame={() => {}}
+        zoomControls={{ ...CONTROLS, onStep }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    const mapPane = container.querySelector('.map-card-map') as HTMLElement;
+    const event = dispatchWheel(mapPane, -120);
+    expect(onStep).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
+
 describe('MapCard style contract (#236, #475)', () => {
   it('keeps the strip in one compact flex footer outside the map image', () => {
     expect(cssText).toMatch(/\.map-card \{[^}]*flex-direction: column/);
