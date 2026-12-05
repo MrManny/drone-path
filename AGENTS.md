@@ -105,12 +105,12 @@ commits, PRs, and releases follow
 
 Deterministic dev helpers in `scripts/` wrap repetitive GitHub tasks (each opens
 with a ≤10-line tl;dr comment and spawns external commands through
-`scripts/lib/exec.mjs` with hidden windows on Windows; project status and
-assignment steps are best-effort):
+`scripts/lib/exec.mjs` with hidden windows on Windows; PR assignment is
+best-effort):
 
-- `node scripts/start-work.mjs <branch>` — assign the issue, create the branch,
-  and set it "In progress".
+- `node scripts/start-work.mjs <branch>` — assign the issue and create the
+  branch.
 - `node scripts/safe-push.mjs` — lint, test, and build, then push the current
   branch; on failure the full error is on stderr.
 - `node scripts/open-pr.mjs <title> <body_path> [base]` — safe-push, then open
-  the PR (base defaults to `main`) with label and status bookkeeping.
+  the PR (base defaults to `main`) with label and assignment bookkeeping.
