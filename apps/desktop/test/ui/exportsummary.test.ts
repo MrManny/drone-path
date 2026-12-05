@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RecordingSummary } from 'drone-path-engine/pipeline';
+import { loadTranslator } from '../../shared/desktop-i18n/loader.js';
 import { formatExportSummary } from '../../ui/lib/exportsummary.js';
 
 function summary(overrides: Partial<RecordingSummary> = {}): RecordingSummary {
@@ -69,11 +70,43 @@ describe('formatExportSummary', () => {
       overrides: { frames: 361, elapsedSec: 9, width: 768, height: 768 },
       want: '361 frames @ 29.97 fps · 12 s · 768×768',
     },
+    {
+      name: 'a single frame in the singular',
+      overrides: { frames: 1, fps: '30' },
+      want: '1 frame @ 30 fps · <1 s · 1280×720',
+    },
+    {
+      name: 'a single frame without a rate in the singular',
+      overrides: { frames: 1, fps: undefined },
+      want: '1 frame · 1280×720',
+    },
+    {
+      name: 'a missing frame count without a count',
+      overrides: { frames: undefined },
+      want: '29.97 fps · 1280×720',
+    },
+    {
+      name: 'a missing frame count and rate as the size alone',
+      overrides: { frames: undefined, fps: undefined },
+      want: '1280×720',
+    },
   ])('reads $name as $want', ({ overrides, want }) => {
     expect(formatExportSummary(summary(overrides))).toBe(want);
   });
 
   it('never shows the encode wall time where readers expect media duration (#284)', () => {
     expect(formatExportSummary(summary({ frames: 361, elapsedSec: 9 }))).not.toContain('9 s');
+  });
+
+  it('never shows the word undefined when the frame count is missing', () => {
+    expect(formatExportSummary(summary({ frames: undefined }))).not.toContain('undefined');
+  });
+
+  it.for<{ frames: number | undefined; want: string }>([
+    { frames: 1, want: '1 Bild @ 29.97 fps · <1 s · 1280×720' },
+    { frames: 120, want: '120 Bilder @ 29.97 fps · 4 s · 1280×720' },
+    { frames: undefined, want: '29.97 fps · 1280×720' },
+  ])('reads $frames frames in German as $want', async ({ frames, want }) => {
+    expect(formatExportSummary(summary({ frames }), await loadTranslator('de'))).toBe(want);
   });
 });
