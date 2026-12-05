@@ -1,0 +1,133 @@
+Feature: Query the archive through the MCP server
+  To let AI agents explore footage without the desktop app
+  Drone Path serves archive tools over a stdio MCP server.
+
+  Scenario: The MCP server offers the archive, clip, and rendering tools
+    When an MCP client lists the available tools
+    Then the MCP server offers these tools:
+      | tool                      |
+      | archive_scan              |
+      | archive_list_clips        |
+      | archive_list_flights      |
+      | archive_find_at_point     |
+      | archive_list_segments     |
+      | archive_analyze_sharpness |
+      | archive_get_sharpness     |
+      | clip_get_telemetry        |
+      | clip_extract_keyframes    |
+      | export_markers            |
+      | render_map_video          |
+
+  Scenario: An agent lists archived clips
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+      | alpine-ridge.mp4   | Alpine Ridge     |
+    When an MCP client calls "archive_list_clips"
+    Then the MCP tool result lists these recordings:
+      | recording          |
+      | alpine-ridge.mp4   |
+      | harbor-morning.mp4 |
+
+  Scenario: An agent lists only offline clips
+    Given an archive containing these indexed recordings:
+      | recording          | route            | availability |
+      | harbor-morning.mp4 | Harbor Promenade | online       |
+      | offline-pass.mp4   | South Jetty      | offline      |
+    When an MCP client calls "archive_list_clips" with:
+      """
+      { "availability": "offline" }
+      """
+    Then the MCP tool result lists these recordings:
+      | recording        |
+      | offline-pass.mp4 |
+
+  Scenario: An agent finds recordings at a point
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+      | jetty-run.mp4      | South Jetty      |
+      | alpine-ridge.mp4   | Alpine Ridge     |
+    When an MCP client calls "archive_find_at_point" within 150 meters of "Lakeside Pier"
+    Then the MCP tool result lists these recordings:
+      | recording          |
+      | harbor-morning.mp4 |
+      | jetty-run.mp4      |
+
+  Scenario: An agent finds nothing far from every flight path
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+    When an MCP client calls "archive_find_at_point" within 150 meters of "Open Water"
+    Then the MCP tool result lists no recordings
+
+  Scenario: An agent lists the smoothest shot segments first
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+      | jetty-run.mp4      | South Jetty      |
+    And the archived recording "harbor-morning.mp4" has these shot segments:
+      | shot  | start | end | smoothness |
+      | hover | 0     | 1   | 0.4        |
+    And the archived recording "jetty-run.mp4" has these shot segments:
+      | shot  | start | end | smoothness |
+      | hover | 0.5   | 2   | 0.9        |
+    When an MCP client calls "archive_list_segments" with:
+      """
+      { "segmentType": "hover" }
+      """
+    Then the MCP tool result lists these shot segments:
+      | recording          | shot  | start | end |
+      | jetty-run.mp4      | hover | 0.5   | 2   |
+      | harbor-morning.mp4 | hover | 0     | 1   |
+
+  Scenario: An agent reads a stored sharpness timeline
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+    And the archived recording "harbor-morning.mp4" has this stored sharpness timeline:
+      | time | sharpness | edge coverage |
+      | 0    | 4.5       | 0.2           |
+      | 1    | 6.25      | 0.3           |
+    When an MCP client calls "archive_get_sharpness" for the recording "harbor-morning.mp4"
+    Then the MCP tool result reports:
+      | field                    | value                |
+      | clipPath                 | "harbor-morning.mp4" |
+      | analyzed                 | true                 |
+      | totalSamples             | 2                    |
+      | samples.1.sharpnessScore | 6.25                 |
+
+  Scenario: An agent reads sharpness of a recording that was never analyzed
+    Given an archive containing these indexed recordings:
+      | recording          | route            |
+      | harbor-morning.mp4 | Harbor Promenade |
+    When an MCP client calls "archive_get_sharpness" for the recording "harbor-morning.mp4"
+    Then the MCP tool result reports:
+      | field        | value |
+      | analyzed     | false |
+      | totalSamples | 0     |
+
+  Scenario: An agent asks for sharpness of a recording that is not archived
+    When an MCP client calls "archive_get_sharpness" for the recording "unknown.mp4"
+    Then the MCP tool call fails with "clip is not indexed in archive"
+
+  Scenario: An unknown argument is rejected by the strict tool schema
+    When an MCP client calls "archive_list_clips" with:
+      """
+      { "since": "2026-06-01" }
+      """
+    Then the MCP tool call fails with 'Unrecognized key: "since"'
+
+  Scenario: A date bound given twice is rejected
+    When an MCP client calls "archive_list_clips" with:
+      """
+      { "after": "2026-06-01", "afterMs": 1780272000000 }
+      """
+    Then the MCP tool call fails with "specify either after or afterMs, not both"
+
+  Scenario: Marker ranges combined with archive filters are rejected
+    When an MCP client calls "export_markers" with:
+      """
+      { "outputPath": "markers.csv", "ranges": [], "filters": {} }
+      """
+    Then the MCP tool call fails with "specify either ranges or filters, not both"
