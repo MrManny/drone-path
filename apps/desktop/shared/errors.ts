@@ -1,5 +1,6 @@
 import { codedError, errorMessage } from 'drone-path-core/errors';
 import type { ErrorParams } from 'drone-path-core/errors';
+import { isRecord } from 'drone-path-core/validation';
 
 export type { ErrorParams };
 
@@ -61,10 +62,6 @@ const NODE_ERRNO_MAP: Readonly<Record<string, DesktopErrorCode>> = {
   EBUSY: 'FS_BUSY',
   EISDIR: 'FS_IS_DIRECTORY',
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
 
 function readParams(value: unknown): ErrorParams | undefined {
   if (!isRecord(value) || Array.isArray(value)) return undefined;
