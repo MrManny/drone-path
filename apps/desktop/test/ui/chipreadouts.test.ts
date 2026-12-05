@@ -44,7 +44,7 @@ describe('formatChipValue', () => {
 
   it('uses the app language separators', () => {
     expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 1), 'de')).toBe('2,6');
-    expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'de')).toBe('1.234');
+    expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'de')).toBe('1234');
   });
 
   it('leaves the heading to the arrow glyph', () => {

@@ -58,8 +58,10 @@ describe('formatNumber and decimalSeparator', () => {
     { locale: 'ja', separator: '.', speed: '2.6', alt: '1,234' },
   ] as const)('formats bare readouts in $locale', ({ locale, separator, speed, alt }) => {
     expect(decimalSeparator(locale)).toBe(separator);
-    expect(formatNumber(locale, 2.56, 1)).toBe(speed);
+    expect(formatNumber(locale, 2.56, { fractionDigits: 1 })).toBe(speed);
     expect(formatNumber(locale, 1234)).toBe(alt);
     expect(formatNumber(locale, -0)).toBe('0');
+    expect(formatNumber(locale, 1234, { grouping: false })).toBe('1234');
+    expect(formatNumber(locale, -12.25, { maxFractionDigits: 1 })).toBe(`-12${separator}3`);
   });
 });

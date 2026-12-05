@@ -23,12 +23,15 @@ export function chipReadoutsAt(channels: ChipChannels, frame: number): ChipReado
   };
 }
 
-/** A missing or disabled value renders as the dimmed "--", like the map strip. */
+/** A missing or disabled value renders as the dimmed "--", like the map strip.
+    Ungrouped like the export HUD, so the preview reads "1234" as the burned-in frame does. */
 export function formatChipValue(chip: HudChipId, readouts: ChipReadouts, locale: Locale): string {
   if (chip === 'heading') return readouts.headingDeg === null ? '--' : '';
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return '--';
-  return chip === 'alt' ? formatNumber(locale, Math.round(value)) : formatNumber(locale, value, 1);
+  return chip === 'alt'
+    ? formatNumber(locale, Math.round(value), { grouping: false })
+    : formatNumber(locale, value, { fractionDigits: 1, grouping: false });
 }
 
 export function chipNames(t: Translate): Record<HudChipId, string> {
