@@ -23,7 +23,7 @@ import { readArchiveMapColors } from '../lib/archivemapcolors.js';
 import type { ArchiveMapColors } from '../lib/archivemapcolors.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import type { ArchiveMapView } from '../hooks/useArchiveWorkspace.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
@@ -230,6 +230,7 @@ export function ArchiveMap({
   onClearPointQuery,
 }: ArchiveMapProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
@@ -1064,7 +1065,7 @@ export function ArchiveMap({
               <span className="archive-map-readout-meta readout">
                 {t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
                 {' · '}
-                {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
+                {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t, locale)}
                 {' · '}
                 {activeClipItem.clip.video?.durationSec !== null &&
                 activeClipItem.clip.video?.durationSec !== undefined

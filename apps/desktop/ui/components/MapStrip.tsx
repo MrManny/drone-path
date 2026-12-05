@@ -3,7 +3,8 @@
 import { Fragment } from 'react';
 import { Settings } from 'lucide-react';
 
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
+import { formatNumber } from '../lib/numberformat.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { FrameSource } from '../lib/framestore.js';
@@ -37,10 +38,11 @@ export function MapStrip({
   visibleZoom,
 }: MapStripProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const telemetry = useStripTelemetry(telemetrySource, frame, showTelemetry);
   const items: string[] = [];
-  if (telemetry.speed !== null) items.push(t('mapStrip.speedValue', { value: telemetry.speed }));
-  if (telemetry.alt !== null) items.push(t('mapStrip.altitudeValue', { value: telemetry.alt }));
+  if (telemetry.speed !== null) items.push(t('mapStrip.speedValue', { value: formatNumber(locale, telemetry.speed, { fractionDigits: 1 }) }));
+  if (telemetry.alt !== null) items.push(t('mapStrip.altitudeValue', { value: formatNumber(locale, telemetry.alt) }));
   const hasTelemetry = items.length > 0;
 
   if (!hasTelemetry && !zoomControls) return null;

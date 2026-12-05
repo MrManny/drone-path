@@ -1,6 +1,7 @@
-import { tEnglish } from '../../shared/desktop-i18n/loader.js';
-import type { Translate } from '../../shared/desktop-i18n/loader.js';
+import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
+import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { formatNumber } from './numberformat.js';
 
 /** The three on-frame readouts, in the order the chips appear. */
 export type HudChipId = 'heading' | 'alt' | 'speed';
@@ -23,12 +24,27 @@ export function chipReadoutsAt(channels: ChipChannels, frame: number): ChipReado
   };
 }
 
+// Ungrouped like the export HUD's on-frame digits.
+function chipNumber(chip: 'heading' | 'alt' | 'speed', value: number, locale: Locale): string {
+  return chip === 'speed'
+    ? formatNumber(locale, value, { fractionDigits: 1, grouping: false })
+    : formatNumber(locale, Math.round(value), { grouping: false });
+}
+
 /** A missing or disabled value renders as the dimmed "--", like the map strip. */
-export function formatChipValue(chip: HudChipId, readouts: ChipReadouts): string {
+export function formatChipValue(chip: HudChipId, readouts: ChipReadouts, locale: Locale): string {
   if (chip === 'heading') return readouts.headingDeg === null ? '--' : '';
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return '--';
-  return chip === 'alt' ? String(Math.round(value)) : value.toFixed(1);
+  return chipNumber(chip, value, locale);
+}
+
+export function chipUnits(t: Translate): Record<HudChipId, string> {
+  return {
+    heading: '',
+    alt: t('hudChips.unitMeters'),
+    speed: t('hudChips.unitMetersPerSecond'),
+  };
 }
 
 export function chipNames(t: Translate): Record<HudChipId, string> {
@@ -41,15 +57,24 @@ export function chipNames(t: Translate): Record<HudChipId, string> {
 
 /** The chip's accessible name: the full readout name with its value, so
     screen readers hear "Heading, 90°" where the pill reads "HDG" (#283). */
-export function chipAriaLabel(chip: HudChipId, readouts: ChipReadouts, on: boolean, t: Translate = tEnglish): string {
+export function chipAriaLabel(
+  chip: HudChipId,
+  readouts: ChipReadouts,
+  on: boolean,
+  t: Translate = tEnglish,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const name = chipNames(t)[chip];
   if (!on) return name;
   if (chip === 'heading') {
     return readouts.headingDeg === null
       ? name
-      : t('chipreadouts.headingValue', { name, value: Math.round(readouts.headingDeg) });
+      : t('chipreadouts.headingValue', { name, value: chipNumber('heading', readouts.headingDeg, locale) });
   }
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return name;
-  return chip === 'alt' ? t('chipreadouts.altitudeValue', { name, value: Math.round(value) }) : t('chipreadouts.speedValue', { name, value: value.toFixed(1) });
+  const text = chipNumber(chip, value, locale);
+  return chip === 'alt'
+    ? t('chipreadouts.altitudeValue', { name, value: text })
+    : t('chipreadouts.speedValue', { name, value: text });
 }

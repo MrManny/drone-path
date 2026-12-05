@@ -1,8 +1,10 @@
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
 export interface StripTelemetry {
-  speed: string | null;
-  alt: string | null;
+  /** m/s, rounded to the one decimal the strip shows. */
+  speed: number | null;
+  /** Meters, rounded to the whole number the strip shows. */
+  alt: number | null;
 }
 
 export type TelemetrySource = Pick<SceneData, 'speed' | 'alt'>;
@@ -16,6 +18,12 @@ function sampleAt(channel: readonly (number | null)[] | undefined, frame: number
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+// `|| 0` folds -0 into 0, so a tiny negative altitude reads "0" and compares equal to it.
+function roundTo(value: number, fractionDigits: number): number {
+  const scale = 10 ** fractionDigits;
+  return Math.round(value * scale) / scale || 0;
+}
+
 export function stripTelemetryAt(
   source: Partial<TelemetrySource> | null | undefined,
   frame: number,
@@ -24,8 +32,8 @@ export function stripTelemetryAt(
   const speed = sampleAt(source.speed, frame);
   const alt = sampleAt(source.alt, frame);
   return {
-    speed: speed !== null ? speed.toFixed(1) : null,
-    alt: alt !== null ? String(Math.round(alt)) : null,
+    speed: speed !== null ? roundTo(speed, 1) : null,
+    alt: alt !== null ? roundTo(alt, 0) : null,
   };
 }
 

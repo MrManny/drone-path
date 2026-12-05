@@ -8,7 +8,9 @@ import { leafName } from '../../shared/errors.js';
 import type { ArchiveNearHit } from '../../shared/ipc.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
+import { formatNumber } from '../lib/numberformat.js';
+import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 
 export interface ArchivePointPopoverProps {
   coord: LatLon;
@@ -18,8 +20,11 @@ export interface ArchivePointPopoverProps {
   onClose: () => void;
 }
 
-function formatCoord(coord: LatLon): string {
-  return `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}`;
+function formatCoord(coord: LatLon, t: Translate, locale: Locale): string {
+  return t('archivePointPopover.coordinate', {
+    lat: formatNumber(locale, coord.lat, { fractionDigits: 5 }),
+    lon: formatNumber(locale, coord.lon, { fractionDigits: 5 }),
+  });
 }
 
 export function ArchivePointPopover({
@@ -30,6 +35,7 @@ export function ArchivePointPopover({
   onClose,
 }: ArchivePointPopoverProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,7 +78,7 @@ export function ArchivePointPopover({
             <MapPin size={15} aria-hidden="true" className="archive-point-popover-pin" />
             <h3 className="archive-point-popover-title">{t('archivePointPopover.title')}</h3>
           </div>
-          <span className="archive-point-popover-coord readout">{formatCoord(coord)}</span>
+          <span className="archive-point-popover-coord readout">{formatCoord(coord, t, locale)}</span>
         </div>
         <button
           type="button"
@@ -98,7 +104,7 @@ export function ArchivePointPopover({
           {hits.map((hit, index) => {
             const name = leafName(hit.clip.path);
             const timeText = formatTime(hit.tSec);
-            const distanceText = formatArchiveDistance(hit.distanceM, t);
+            const distanceText = formatArchiveDistance(hit.distanceM, t, locale);
             const isOffline = hit.clip.availability === 'offline';
             const isGaze = hit.matchType === 'gaze';
             const matchLabel = isGaze

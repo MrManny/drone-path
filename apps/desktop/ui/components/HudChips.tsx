@@ -1,10 +1,11 @@
 'use client';
 
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import type { HudLayout } from 'drone-path-engine/config';
 import { EXPORT_HUD_LABELS } from 'drone-path-engine/renderer/dom';
+import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
-import { chipNames, chipAriaLabel, formatChipValue } from '../lib/chipreadouts.js';
+import { chipNames, chipAriaLabel, chipUnits, formatChipValue } from '../lib/chipreadouts.js';
 
 export interface HudChipsProps {
   hud: HudLayout;
@@ -17,12 +18,6 @@ export interface HudChipsProps {
   onToggle: (chip: HudChipId) => void;
 }
 
-const CHIP_UNITS: Record<HudChipId, string> = {
-  heading: '',
-  alt: 'm',
-  speed: 'm/s',
-};
-
 /** The on-frame readouts as the chips themselves; clicking one toggles it. */
 export function HudChips({
   hud,
@@ -32,17 +27,21 @@ export function HudChips({
   onToggle,
 }: HudChipsProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const names = chipNames(t);
+  // The abbreviated preview mirrors the English export HUD; the aria-label stays localized.
+  const valueLocale = abbreviated ? DEFAULT_LOCALE : locale;
+  const units = chipUnits(abbreviated ? tEnglish : t);
   return (
     <div className="hud-chips" role="group" aria-label={t('hudChips.onFrameReadouts')}>
       {(['heading', 'alt', 'speed'] as const).map((chip) => {
         const disabled = chip === 'alt' && altUnavailable;
         const on = hud[chip] && !disabled;
-        const text = on ? formatChipValue(chip, readouts) : '--';
+        const text = on ? formatChipValue(chip, readouts, valueLocale) : '--';
         // On-video pills abbreviate (HDG/ALT/SPD), so the aria-label carries
         // the full readout name and its value; the heading arrow encodes the
         // heading as rotation only (WCAG 1.1.1).
-        const ariaLabel = chipAriaLabel(chip, readouts, on, t);
+        const ariaLabel = chipAriaLabel(chip, readouts, on, t, locale);
         return (
           <button
             key={chip}
@@ -65,7 +64,7 @@ export function HudChips({
             ) : (
               <span className="num">{text}</span>
             )}
-            {CHIP_UNITS[chip] ? <span className="unit">{CHIP_UNITS[chip]}</span> : null}
+            {units[chip] ? <span className="unit">{units[chip]}</span> : null}
           </button>
         );
       })}
