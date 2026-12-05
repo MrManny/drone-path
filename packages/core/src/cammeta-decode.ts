@@ -113,7 +113,10 @@ export function decodeProductMeta(
   start = 0,
   end = buf.length,
 ): ProductMeta {
-  const top = parseProtoFields(buf, start, end);
+  return decodeProductMetaFields(buf, parseProtoFields(buf, start, end));
+}
+
+function decodeProductMetaFields(buf: Buffer, top: ProtoFieldMap): ProductMeta {
   const frameMeta = firstSubMessage(buf, top, FRAME_META);
   const camera = frameMeta ? firstSubMessage(buf, frameMeta, CAMERA) : null;
   const drone = frameMeta ? firstSubMessage(buf, frameMeta, DRONE) : null;
@@ -230,7 +233,13 @@ export function decodeProvenance(
   start = 0,
   end = buf.length,
 ): ClipProvenance {
-  const top = parseProtoFields(buf, start, end);
+  return decodeProvenanceFields(buf, parseProtoFields(buf, start, end));
+}
+
+function decodeProvenanceFields(
+  buf: Buffer,
+  top: ProtoFieldMap,
+): ClipProvenance {
   return {
     protoFile: decodeProtoFile(buf, top),
     gimbalDevice: decodeGimbalDevice(buf, top),
@@ -308,12 +317,13 @@ export function decodePacketSamples(
   let gimbalDevice: GimbalDeviceConstants | null = null;
   for (const packet of packets) {
     const end = offset + packet.size;
+    const top = parseProtoFields(buf, offset, end);
     if (protoFile === null || gimbalDevice === null) {
-      const declared = decodeProvenance(buf, offset, end);
+      const declared = decodeProvenanceFields(buf, top);
       protoFile ??= declared.protoFile;
       gimbalDevice ??= declared.gimbalDevice;
     }
-    let meta = decodeProductMeta(buf, offset, end);
+    let meta = decodeProductMetaFields(buf, top);
     if (meta.fix === null) {
       const hit = scanGpsPair(buf, offset, end);
       if (hit) meta = { ...meta, fix: hit.fix, noLock: false };
