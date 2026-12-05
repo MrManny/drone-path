@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { NearHit } from 'drone-path-archive/query';
+import type { ScanRecord } from 'drone-path-archive/scanner';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
 import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from 'drone-path-archive/store';
@@ -12,7 +13,12 @@ import type { ClipUpdate } from 'drone-path-archive/store';
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 
+import { RecordingMediaFolder } from './media.js';
+import type { CamMetaContent, SrtContent } from './media.js';
+
 const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
+// Bounds a render that unexpectedly gets past telemetry loading and goes on to fetch tiles offline.
+const RENDER_TIMEOUT_MS = 120_000;
 
 export interface SeededRecordingSpec {
   recording: string;
@@ -34,9 +40,18 @@ export interface ArchiveExportOutcome extends CliOutcome {
   outputPath: string;
 }
 
+export interface ArchiveScanOutcome extends CliOutcome {
+  records: ScanRecord[];
+}
+
+export interface RenderOutcome extends CliOutcome {
+  videoPath: string;
+}
+
 export class ArchiveCliDriver {
   private tmpRoot: string | null = null;
   private dbPath: string | null = null;
+  private media: RecordingMediaFolder | null = null;
 
   private ensureInitialized(): { tmpRoot: string; dbPath: string } {
     if (this.tmpRoot === null || this.dbPath === null) {
@@ -138,7 +153,46 @@ export class ArchiveCliDriver {
     return { ...outcome, outputPath };
   }
 
-  private runCli(label: string, args: readonly string[]): CliOutcome {
+  async addRecordingMedia(recording: string, camMeta: CamMetaContent): Promise<void> {
+    await this.mediaFolder().addRecording(recording, camMeta);
+  }
+
+  addSrtSidecar(recording: string, content: SrtContent): void {
+    this.mediaFolder().addSrtSidecar(recording, content);
+  }
+
+  scanRecordingMedia(): ArchiveScanOutcome {
+    const { dbPath } = this.ensureInitialized();
+    const outcome = this.runCli('archive scan', [
+      'archive',
+      'scan',
+      this.mediaFolder().dir,
+      '--archive-db',
+      dbPath,
+      '--json',
+    ]);
+    const records = outcome.exitCode === 0
+      ? outcome.stdout.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as ScanRecord)
+      : [];
+    return { ...outcome, records };
+  }
+
+  renderRecording(recording: string): RenderOutcome {
+    const { tmpRoot } = this.ensureInitialized();
+    const videoPath = path.join(this.mediaFolder().dir, recording);
+    const outcome = this.runCli('render', [videoPath, '--out-dir', path.join(tmpRoot, 'renders')], RENDER_TIMEOUT_MS);
+    return { ...outcome, videoPath };
+  }
+
+  private mediaFolder(): RecordingMediaFolder {
+    if (this.media === null) {
+      const { tmpRoot } = this.ensureInitialized();
+      this.media = new RecordingMediaFolder(path.join(tmpRoot, 'media'), path.join(tmpRoot, 'media-templates'));
+    }
+    return this.media;
+  }
+
+  private runCli(label: string, args: readonly string[], timeoutMs?: number): CliOutcome {
     const { tmpRoot } = this.ensureInitialized();
     const dataDir = path.join(tmpRoot, 'xdg-data');
     const cacheDir = path.join(tmpRoot, 'xdg-cache');
@@ -148,6 +202,7 @@ export class ArchiveCliDriver {
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
       cwd: tmpRoot,
       encoding: 'utf8',
+      timeout: timeoutMs,
       env: {
         ...process.env,
         HOME: tmpRoot,
@@ -176,6 +231,7 @@ export class ArchiveCliDriver {
       fs.rmSync(this.tmpRoot, { recursive: true, force: true });
       this.tmpRoot = null;
       this.dbPath = null;
+      this.media = null;
     }
   }
 }
