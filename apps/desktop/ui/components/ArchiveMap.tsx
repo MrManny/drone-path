@@ -25,6 +25,7 @@ import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ArchiveMapView } from '../hooks/useArchiveWorkspace.js';
+import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
@@ -51,13 +52,15 @@ function startClusterCanExpand(cluster: ArchiveMapCluster, zoom: number): boolea
 
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
+  /** Unsearched flights, so a filename search does not hide recordings from the Export menu. */
+  exportFlights?: readonly ArchiveFlightDto[];
   libraryBounds?: Bbox | null;
   hoveredFlightId?: string | null;
   style: MapStyle;
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
   onOpenClip?: (clipPath: string, seekSec?: number) => void;
-  onExportClipVideo?: (clip: ArchiveFlightClipDto) => void;
+  onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;
   onViewportChange?: (bbox: Bbox | null) => void;
   onBoundsChange?: (bbox: Bbox | null) => void;
@@ -203,13 +206,14 @@ function drawFlightHover(
 
 export function ArchiveMap({
   flights,
+  exportFlights,
   libraryBounds,
   hoveredFlightId = null,
   style,
   selectedClipPath,
   onSelectClip,
   onOpenClip,
-  onExportClipVideo,
+  onExportMapVideo,
   onExportFlightTrack,
   onViewportChange,
   onBoundsChange,
@@ -902,6 +906,10 @@ export function ArchiveMap({
     (hoveredClipPath ? itemByPath.get(hoveredClipPath) : undefined) ??
     (selectedClipPath ? itemByPath.get(selectedClipPath) : undefined) ??
     null;
+  const activeFlight =
+    activeClipItem && (onExportFlightTrack || onExportMapVideo)
+      ? (exportFlights ?? flights).find(({ flightId }) => flightId === activeClipItem.flightId)
+      : undefined;
 
   const canFitAll = libraryBounds !== undefined ? Boolean(libraryBounds) : Boolean(fullBounds ?? spatialBounds);
   const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
@@ -1042,38 +1050,15 @@ export function ArchiveMap({
               ) : null}
             </div>
             {selectedClipPath === activeClipItem.clip.path &&
-            (onExportFlightTrack ||
-              (onExportClipVideo && activeClipItem.clip.availability !== 'offline') ||
+            (activeFlight ||
               (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
               <div className="archive-map-readout-actions">
-                {onExportFlightTrack ? (
-                  <button
-                    type="button"
-                    className="archive-map-btn"
-                    onClick={() => onExportFlightTrack(activeClipItem.flightId)}
-                  >
-                    {t('archiveMap.exportTrack')}
-                  </button>
-                ) : null}
-                {onExportClipVideo && activeClipItem.clip.availability !== 'offline' ? (
-                  <button
-                    type="button"
-                    className="archive-map-btn"
-                    disabled={
-                      activeClipItem.clip.status === 'error' ||
-                      (activeClipItem.clip.telemetry?.fixCount ?? 0) === 0
-                    }
-                    title={
-                      activeClipItem.clip.status === 'error'
-                        ? t('archiveWorkspace.exportVideoErrorHint')
-                        : (activeClipItem.clip.telemetry?.fixCount ?? 0) === 0
-                          ? t('archiveWorkspace.exportVideoNoGpsHint')
-                          : undefined
-                    }
-                    onClick={() => onExportClipVideo(activeClipItem.clip)}
-                  >
-                    {t('archiveMap.exportVideo')}
-                  </button>
+                {activeFlight ? (
+                  <ArchiveExportMenu
+                    flight={activeFlight}
+                    onExportFlightTrack={onExportFlightTrack}
+                    onExportMapVideo={onExportMapVideo}
+                  />
                 ) : null}
                 {onOpenClip && activeClipItem.clip.availability !== 'offline' ? (
                   <button

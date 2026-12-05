@@ -16,7 +16,7 @@ describe('MENU_BAR', () => {
     expect(menuOf('file').items).toEqual([
       { id: 'open', label: 'Open…', icon: 'folderOpen', hint: 'Ctrl+O' },
       { id: 'openFolder', label: 'Open folder…', icon: 'folderOpen' },
-      { id: 'exportVideo', label: 'Export video…', icon: 'export' },
+      { id: 'exportVideo', label: 'Export map video…', icon: 'export' },
       { id: 'exportTelemetry', label: 'Export telemetry…', icon: 'telemetry' },
       { id: 'exit', label: 'Exit', icon: 'exit', separatorBefore: true },
     ]);

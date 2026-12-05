@@ -240,7 +240,7 @@ describe('dronepath:export:pick-output', () => {
 
     expect(harness.dialog.showSaveDialog).toHaveBeenCalledTimes(1);
     expect(harness.dialog.showSaveDialog.mock.calls[0][0]).toEqual({
-      title: 'Export video',
+      title: 'Export map video',
       defaultPath,
       filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
     });
@@ -263,7 +263,7 @@ describe('dronepath:export:pick-output', () => {
     await invoke('dronepath:export:pick-output');
 
     expect(harness.dialog.showSaveDialog.mock.calls[0][0]).toBe(win);
-    expect(harness.dialog.showSaveDialog.mock.calls[0][1]).toMatchObject({ title: 'Export video' });
+    expect(harness.dialog.showSaveDialog.mock.calls[0][1]).toMatchObject({ title: 'Export map video' });
   });
 
   it('appends the .mp4 extension when the dialog name omits it', async () => {

@@ -89,7 +89,12 @@ Each flight card shows a thumbnail, the first clip’s filename, the recording d
 
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
-For one flight, select it on the map and use **Export track…**, or use the download button on its flight card, to open **Export flight** for that flight alone. For one online recording with GPS telemetry, use **Export video…** on the selected map readout or clip row to render an overlay video without opening the recording in Review first.
+For one flight, select it on the map and open the **Export** menu next to **Open in Review**:
+
+- **Flight track…** opens **Export flight** for that flight alone. It stays available for offline recordings, because the track comes from the archive index.
+- **Map video…** opens **Export map video** to render the map and flight path without opening the recording in Review first. When the flight has several recordings, the menu first asks which one to render. Offline or unreadable recordings stay disabled and show why on hover and focus.
+
+Without GPS flight data, both items and the **Export** button itself are disabled with *No GPS flight data*.
 
 Click **Export…** above the recording list to open **Export archive**. If filters are active, the export includes only the recordings matching those filters.
 

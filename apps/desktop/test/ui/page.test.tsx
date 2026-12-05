@@ -150,7 +150,7 @@ function menuItem(name: string): HTMLButtonElement {
 const MENU_OF_ITEM: Record<string, 'File' | 'View' | 'Help'> = {
   'Open…': 'File',
   'Open folder…': 'File',
-  'Export video…': 'File',
+  'Export map video…': 'File',
   'Export telemetry…': 'File',
   'Map appearance…': 'View',
   Exit: 'File',
@@ -205,7 +205,7 @@ describe('the cold-start explorer at launch', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(menuItem('Open…').getAttribute('aria-disabled')).toBeNull();
     expect(menuItem('Open folder…').getAttribute('aria-disabled')).toBeNull();
-    expect(menuItem('Export video…').getAttribute('aria-disabled')).toBe('true');
+    expect(menuItem('Export map video…').getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     expect(menuItem('Map appearance…').getAttribute('aria-disabled')).toBeNull();
@@ -572,7 +572,7 @@ describe('settings persistence', () => {
   it('persists an encoder change from the export modal through the backend', async () => {
     const harness = await openPlayerWith(DEFAULT_CONFIG);
     expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
-    clickMenuItem('Export video…');
+    clickMenuItem('Export map video…');
     fireEvent.change(screen.getByLabelText('Codec'), { target: { value: 'h265' } });
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ codec: 'h265' }),
@@ -830,7 +830,7 @@ describe('initial getSettings race guard (#313)', () => {
 });
 
 describe('recording switch modal safety (#392, #393)', () => {
-  it('disables Export video and Export telemetry while another recording is preparing', async () => {
+  it('disables Export map video and Export telemetry while another recording is preparing', async () => {
     const harness = installBridge();
     openWorkspace();
     await commitLoaded(harness);
@@ -839,19 +839,19 @@ describe('recording switch modal safety (#392, #393)', () => {
     harness.prepare();
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     expect(menuItem('Open…').getAttribute('aria-disabled')).toBe('true');
-    expect(menuItem('Export video…').getAttribute('aria-disabled')).toBe('true');
+    expect(menuItem('Export map video…').getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
 
-    fireEvent.click(menuItem('Export video…'));
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    fireEvent.click(menuItem('Export map video…'));
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
     fireEvent.click(menuItem('Export telemetry…'));
     expect(screen.queryByRole('dialog', { name: 'Export telemetry' })).toBeNull();
     expect(harness.bridge.pickTrackOutput).not.toHaveBeenCalled();
 
     await harness.settle({ ok: true });
     fireEvent.keyDown(window, { key: 'Escape' });
-    clickMenuItem('Export video…');
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+    clickMenuItem('Export map video…');
+    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
   });
 
   it('closes TrackSaveModal and clears modalOpen when a recording switch commits', async () => {
@@ -902,14 +902,14 @@ describe('recording switch modal safety (#392, #393)', () => {
     await commitLoaded(harness);
 
     clickMenuItem('Open…');
-    clickMenuItem('Export video…');
-    const dialog = screen.getByRole('dialog', { name: 'Export video' });
+    clickMenuItem('Export map video…');
+    const dialog = screen.getByRole('dialog', { name: 'Export map video' });
     fireEvent.change(within(dialog).getByLabelText('Width'), { target: { value: '1024' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start export' }));
     expect(harness.bridge.pickExportOutput).toHaveBeenCalledTimes(1);
 
     await harness.settle({ ok: true });
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
 
     await act(async () => {
       resolveExportPick({ ok: true, path: '/exports/stale.mp4' });
@@ -917,7 +917,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(harness.bridge.startExport).not.toHaveBeenCalled();
 
     // New recording gets fresh default export dimensions, not the previous recording's sizes.
-    clickMenuItem('Export video…');
+    clickMenuItem('Export map video…');
     expect(
       screen.getByLabelText<HTMLInputElement>('Width').value,
     ).toBe(String(DEFAULT_CONFIG.width));
@@ -929,14 +929,14 @@ describe('recording switch modal safety (#392, #393)', () => {
     await commitLoaded(harness);
 
     clickMenuItem('Open…');
-    clickMenuItem('Export video…');
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+    clickMenuItem('Export map video…');
+    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
 
     harness.updateReady();
     expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
 
     await harness.settle({ ok: true });
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
   });
 
@@ -986,7 +986,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
   });
 
-  it('ignores archive clip video export launches while a recording pick/prepare is in flight', async () => {
+  it('ignores archive map video export launches while a recording pick/prepare is in flight', async () => {
     const clipPath = 'E:\\Drone\\Flights\\DJI_0001.MP4';
     const queryResult: ArchiveQueryResult = {
       totalCount: 1,
@@ -1033,17 +1033,21 @@ describe('recording switch modal safety (#392, #393)', () => {
     });
 
     openWorkspace();
-    const exportBtn = await screen.findByRole('button', { name: 'Export video for DJI_0001.MP4' });
+    fireEvent.focus(await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    const exportMapVideo = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    };
 
-    // Start preparing a recording via File -> Open…, then attempt archive clip export.
+    // Start preparing a recording via File -> Open…, then attempt the archive map video export.
     clickMenuItem('Open…');
     harness.prepare();
-    fireEvent.click(exportBtn);
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    await exportMapVideo();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
 
-    // Once the pick settles (canceled), clip video export works normally again.
+    // Once the pick settles (canceled), map video export works normally again.
     await harness.settle({ ok: false, canceled: true });
-    fireEvent.click(exportBtn);
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+    await exportMapVideo();
+    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
   });
 });

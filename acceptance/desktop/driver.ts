@@ -1210,7 +1210,7 @@ export class DesktopAppDriver {
 
   // ---- Exports -------------------------------------------------------------
 
-  async chooseMapAction(label: string): Promise<void> {
+  async chooseExportMenuItem(label: string): Promise<void> {
     await this.rememberExplorerContext();
     // Clicking a path also opens the point-search popover, which covers the selection readout.
     const popover = this.requirePage().getByRole('region', { name: 'Recordings at selected point' });
@@ -1218,9 +1218,11 @@ export class DesktopAppDriver {
       await popover.getByRole('button', { name: 'Close', exact: true }).click();
       await popover.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
-    await this.requirePage()
-      .locator('.archive-map-container')
-      .getByRole('button', { name: label, exact: true })
+    const map = this.requirePage().locator('.archive-map-container');
+    await map.getByRole('button', { name: 'Export', exact: true }).click({ timeout: UI_WAIT_MS });
+    await map
+      .getByRole('menu', { name: 'Export', exact: true })
+      .getByRole('menuitem', { name: label, exact: true })
       .click({ timeout: UI_WAIT_MS });
   }
 
@@ -1239,8 +1241,8 @@ export class DesktopAppDriver {
     await this.dialog(title).getByText(text).first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
-  async assertOverlayPreview(recordingName: string): Promise<void> {
-    const dialog = this.dialog('Export video');
+  async assertMapVideoPreview(recordingName: string): Promise<void> {
+    const dialog = this.dialog('Export map video');
     await dialog.locator('.export-preview .scene-host').waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
     await dialog.locator('.export-preview-target').filter({ hasText: new RegExp(`^${escapeRegExp(recordingName)}$`) }).waitFor({
       timeout: SLOW_UI_WAIT_MS,
@@ -1302,7 +1304,7 @@ export class DesktopAppDriver {
     await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
-  async assertOverlayVideo(fileName: string, recordingName: string): Promise<void> {
+  async assertMapVideo(fileName: string, recordingName: string): Promise<void> {
     const workspace = this.requireWorkspace();
     const clip = this.findClip(recordingName);
     const ffprobe = await workspace.ffprobePath();
@@ -1325,7 +1327,7 @@ export class DesktopAppDriver {
       return probe.videoStreams > 0 && Number.isFinite(probe.duration) ? probe : null;
     }, EXPORT_WAIT_MS, 1_000);
     if (Math.abs(actual.duration - expected) > 0.6) {
-      throw new Error(`expected a ${expected.toFixed(2)} s overlay for '${recordingName}', got ${actual.duration.toFixed(2)} s`);
+      throw new Error(`expected a ${expected.toFixed(2)} s map video for '${recordingName}', got ${actual.duration.toFixed(2)} s`);
     }
   }
 

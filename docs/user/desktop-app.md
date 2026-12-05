@@ -6,7 +6,7 @@ Grab the packaged desktop app (Windows NSIS installer or portable exe, Linux App
 
 ## The menu bar
 
-Every command lives in the slim menu bar at the top of the workspace, as in other Windows apps: **File** holds **Open…** (`Ctrl+O`), **Open folder…**, **Export video…**, **Export telemetry…** and **Exit**; **View** holds **Map appearance…**, **Picture in picture** (`P`), **Live telemetry** and **Settings…**; **Help**, at the right edge, contains **User manual** and **About**. Items that cannot act right now — export, telemetry and Picture in picture without a loaded recording — sit disabled. The whole menu works with the mouse or the [keyboard](keyboard-shortcuts.md#menu-bar), and `Exit` closes the app, stopping a running export only after a confirmation.
+Every command lives in the slim menu bar at the top of the workspace, as in other Windows apps: **File** holds **Open…** (`Ctrl+O`), **Open folder…**, **Export map video…**, **Export telemetry…** and **Exit**; **View** holds **Map appearance…**, **Picture in picture** (`P`), **Live telemetry** and **Settings…**; **Help**, at the right edge, contains **User manual** and **About**. Items that cannot act right now — export, telemetry and Picture in picture without a loaded recording — sit disabled. The whole menu works with the mouse or the [keyboard](keyboard-shortcuts.md#menu-bar), and `Exit` closes the app, stopping a running export only after a confirmation.
 
 ## Changing the app language
 
@@ -70,7 +70,7 @@ Building heights use the OpenStreetMap height when available, an estimate of 3 m
 
 ## Export
 
-The **Export video…** item in the File menu is the export entry point; it stays disabled until a recording is loaded. The dialog opens with an **Output preview** beside the form: the preview shows the exact map output — the very scene the export captures, planned at the output size — and states the rule under the frame: *Export captures the map, not the source recording.*
+The **Export map video…** item in the File menu is the export entry point; it stays disabled until a recording is loaded. The dialog opens with an **Output preview** beside the form: the preview shows the exact map output — the very scene the export captures, planned at the output size — and states the rule under the frame: *Export captures the map, not the source recording.*
 
 The form sets *Output and encoding*: the output size and the encoding — codec (H.264 or H.265), quality (*Near-lossless* down to *Low*) and encoding preset (*Balanced* or *Faster*).
 
@@ -80,7 +80,7 @@ Exporting renders the map in a system browser, so Google Chrome or Microsoft Edg
 
 ![The export dialog with the output preview beside the export form](../images/app-export-form.jpg)
 
-*The Export video dialog: the output preview shows the exact map output beside the export form.*
+*The Export map video dialog: the output preview shows the exact map output beside the export form.*
 
 ![Export running with progress beside the frozen output preview](../images/app-export-running.jpg)
 
@@ -94,7 +94,7 @@ At the compact 1024×600 minimum window size the preview shrinks and the form st
 
 ![Export dialog at the compact 1024x600 window size](../images/app-export-compact.jpg)
 
-*The Export video dialog at the compact 1024×600 window size.*
+*The Export map video dialog at the compact 1024×600 window size.*
 
 ## Exporting telemetry
 

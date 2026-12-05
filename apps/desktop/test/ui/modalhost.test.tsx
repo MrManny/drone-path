@@ -65,6 +65,6 @@ describe('ModalHost', () => {
 
     act(() => api.openExport());
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
   });
 });

@@ -13,7 +13,7 @@ import {
 
 import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
-import type { ArchiveFlightClipDto, ArchiveFlightDto, UiSession } from '../../shared/ipc.js';
+import type { ArchiveFlightClipDto, UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
@@ -53,7 +53,7 @@ interface ArchiveWorkspaceProps {
   onOpenFolder: () => void;
   onOpenClip: (path: string, seekSec?: number) => void;
   onBackToMap: () => void;
-  onExportClipVideo?: (clip: ArchiveFlightClipDto) => void;
+  onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
@@ -81,7 +81,7 @@ export function ArchiveWorkspace({
   onOpenFolder,
   onOpenClip,
   onBackToMap,
-  onExportClipVideo,
+  onExportMapVideo,
   onExportVideo,
   onExportTelemetry,
   onHelp,
@@ -201,20 +201,17 @@ export function ArchiveWorkspace({
     dialogs.dispatchDialog({ type: 'openMapAppearance' });
   }, [dialogs]);
 
-  const openFlightTrackExport = useCallback((flight: ArchiveFlightDto) => {
-    setExportTarget({
-      scope: 'flight',
-      flightIds: [flight.flightId],
-      label: leafName(flight.clips[0].path),
-    });
-  }, []);
-
-  const openFlightTrackExportById = useCallback(
+  const openFlightTrackExport = useCallback(
     (flightId: string) => {
       const flight = flights.find((item) => item.flightId === flightId);
-      if (flight) openFlightTrackExport(flight);
+      if (!flight) return;
+      setExportTarget({
+        scope: 'flight',
+        flightIds: [flight.flightId],
+        label: leafName(flight.clips[0].path),
+      });
     },
-    [flights, openFlightTrackExport],
+    [flights],
   );
 
   function closeFoldersDialog() {
@@ -487,8 +484,7 @@ export function ArchiveWorkspace({
                                 })}
                                 opening={opening} selectedClipPath={selectedClipPath} onSelectClip={setSelectedClipPath}
                                 onOpenClip={onOpenClip} onRevealClip={(path) => void revealClip(path)}
-                                onExportClipVideo={onExportClipVideo}
-                                onExportFlightTrack={openFlightTrackExport} />
+                                />
                             ))}
                           </ul>
                         </section>
@@ -518,14 +514,15 @@ export function ArchiveWorkspace({
               <section className="archive-map-pane">
                 <ArchiveMap
                   flights={mapFlights}
+                  exportFlights={flights}
                   libraryBounds={libraryBounds}
                   hoveredFlightId={sidebarCollapsed ? null : hoveredFlightId}
                   style={settings.style}
                   selectedClipPath={selectedClipPath}
                   onSelectClip={handleSelectClipFromMap}
                   onOpenClip={onOpenClip}
-                  onExportClipVideo={onExportClipVideo}
-                  onExportFlightTrack={openFlightTrackExportById}
+                  onExportMapVideo={onExportMapVideo}
+                  onExportFlightTrack={openFlightTrackExport}
                   onBoundsChange={setMapBounds}
                   onDetailViewportChange={setDetailViewportBbox}
                   initialMapView={mapView}

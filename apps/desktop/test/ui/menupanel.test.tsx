@@ -44,14 +44,14 @@ describe('MenuPanel', () => {
     renderPanel();
     const panel = screen.getByRole('menu', { name: 'File' });
     const rows = [...panel.querySelectorAll('.menu-row')].map((row) => row.textContent);
-    expect(rows).toEqual(['Open…Ctrl+O', 'Open folder…', 'Export video…', 'Export telemetry…', 'Exit']);
+    expect(rows).toEqual(['Open…Ctrl+O', 'Open folder…', 'Export map video…', 'Export telemetry…', 'Exit']);
     const order = [...panel.querySelectorAll('.menu-row, .menu-separator')].map((el) =>
       el.classList.contains('menu-separator') ? '—' : (el.textContent ?? ''),
     );
     expect(order).toEqual([
       'Open…Ctrl+O',
       'Open folder…',
-      'Export video…',
+      'Export map video…',
       'Export telemetry…',
       '—',
       'Exit',
@@ -70,7 +70,7 @@ describe('MenuPanel', () => {
     expect(state).toEqual({
       'Open…Ctrl+O': false,
       'Open folder…': false,
-      'Export video…': true,
+      'Export map video…': true,
       'Export telemetry…': true,
       Exit: false,
     });
@@ -80,7 +80,7 @@ describe('MenuPanel', () => {
     renderPanel({ active: 2 });
     const panel = screen.getByRole('menu', { name: 'File' });
     const active = [...panel.querySelectorAll('.menu-row.active')].map((row) => row.textContent);
-    expect(active).toEqual(['Export video…']);
+    expect(active).toEqual(['Export map video…']);
   });
 
   it('reports the hovered and clicked row index', () => {
@@ -98,7 +98,7 @@ describe('MenuPanel', () => {
     expect(screen.getByRole('menuitem', { name: 'Export telemetry…' }).title).toBe(
       'Export telemetry for the full recording (0:03)',
     );
-    expect(screen.getByRole('menuitem', { name: 'Export video…' }).title).toBe('');
+    expect(screen.getByRole('menuitem', { name: 'Export map video…' }).title).toBe('');
   });
 
   it('wires every menu icon id to its intended glyph', () => {
