@@ -93,6 +93,16 @@ describe('MapStrip (#475, #570)', () => {
       />,
     );
     expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: -5 m');
+
+    rerender(
+      <MapStrip
+        layout="split"
+        telemetrySource={source(null, -0.1)}
+        zoomControls={CONTROLS}
+        visibleZoom={14}
+      />,
+    );
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 0 m');
   });
 
   it('hides both telemetry row and cog when no telemetry is available while keeping 2D zoom controls', () => {
