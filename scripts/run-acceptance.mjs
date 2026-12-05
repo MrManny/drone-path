@@ -12,7 +12,7 @@ const SUITES = new Set(['archive', 'desktop']);
 
 export function parseAcceptanceArgs(argv) {
   let suite = null;
-  let features = null;
+  const features = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--features') {
@@ -20,12 +20,12 @@ export function parseAcceptanceArgs(argv) {
       if (!value || value.startsWith('--')) {
         throw new Error('expected a path after --features');
       }
-      features = value;
+      features.push(value);
       i += 1;
     } else if (arg.startsWith('--features=')) {
       const value = arg.slice('--features='.length);
       if (!value) throw new Error('expected a path after --features=');
-      features = value;
+      features.push(value);
     } else if (arg.startsWith('-')) {
       throw new Error(`unknown option: ${arg}`);
     } else if (suite === null) {
@@ -35,11 +35,11 @@ export function parseAcceptanceArgs(argv) {
     }
   }
   if (!suite || !SUITES.has(suite)) {
-    throw new Error('usage: node scripts/run-acceptance.mjs <archive|desktop> [--features <path>]');
+    throw new Error('usage: node scripts/run-acceptance.mjs <archive|desktop> [--features <path>]...');
   }
   return {
     suite,
-    featuresDir: features ?? path.join('specs', suite),
+    features: features.length > 0 ? features : [path.join('specs', suite)],
   };
 }
 
@@ -94,16 +94,18 @@ export async function runAcceptance(argv, deps = {}) {
     return 1;
   }
 
-  const resolvedFeatures = path.resolve(root, options.featuresDir);
-  if (!fs.existsSync(resolvedFeatures)) {
-    log(`${ERROR_PREFIX}acceptance feature path not found: ${options.featuresDir}`);
-    return 1;
+  const featurePaths = [];
+  for (const featureTarget of options.features) {
+    const resolvedFeatures = path.resolve(root, featureTarget);
+    if (!fs.existsSync(resolvedFeatures)) {
+      log(`${ERROR_PREFIX}acceptance feature path not found: ${featureTarget}`);
+      return 1;
+    }
+    const stat = fs.statSync(resolvedFeatures);
+    featurePaths.push(
+      stat.isDirectory() ? `${toPosixGlob(resolvedFeatures)}/**/*.feature` : toPosixGlob(resolvedFeatures),
+    );
   }
-
-  const stat = fs.statSync(resolvedFeatures);
-  const featurePaths = stat.isDirectory()
-    ? [`${toPosixGlob(resolvedFeatures)}/**/*.feature`]
-    : [toPosixGlob(resolvedFeatures)];
   const supportImport = `${toPosixGlob(path.join(root, 'out', 'acceptance-build', options.suite))}/**/*.js`;
 
   const formats =
@@ -136,7 +138,7 @@ export async function runAcceptance(argv, deps = {}) {
       return 1;
     }
     if (sources.plan.length === 0) {
-      log(`${ERROR_PREFIX}no acceptance scenarios found in ${options.featuresDir}`);
+      log(`${ERROR_PREFIX}no acceptance scenarios found in ${options.features.join(', ')}`);
       return 1;
     }
 

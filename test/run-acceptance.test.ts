@@ -10,9 +10,13 @@ afterEach(cleanupTmpDirs);
 
 describe('parseAcceptanceArgs', () => {
   it.for([
-    { argv: ['archive'], want: { suite: 'archive', featuresDir: path.join('specs', 'archive') } },
-    { argv: ['desktop', '--features', '.scratch/draft'], want: { suite: 'desktop', featuresDir: '.scratch/draft' } },
-    { argv: ['archive', '--features=custom/specs'], want: { suite: 'archive', featuresDir: 'custom/specs' } },
+    { argv: ['archive'], want: { suite: 'archive', features: [path.join('specs', 'archive')] } },
+    { argv: ['desktop', '--features', '.scratch/draft'], want: { suite: 'desktop', features: ['.scratch/draft'] } },
+    { argv: ['archive', '--features=custom/specs'], want: { suite: 'archive', features: ['custom/specs'] } },
+    {
+      argv: ['desktop', '--features', 'specs/desktop/a.feature', '--features=specs/desktop/b.feature'],
+      want: { suite: 'desktop', features: ['specs/desktop/a.feature', 'specs/desktop/b.feature'] },
+    },
   ])('parses valid arguments %j', ({ argv, want }) => {
     expect(parseAcceptanceArgs(argv)).toEqual(want);
   });
@@ -78,6 +82,61 @@ describe('runAcceptance', () => {
     expect(code).toBe(1);
     expect(runCucumber).not.toHaveBeenCalled();
     expect(lines).toEqual([`[drone-path] ERROR: no acceptance scenarios found in ${path.join('specs', 'archive')}`]);
+  });
+
+  it('fails when any of multiple feature paths does not exist', async () => {
+    const root = tmpDir();
+    fs.mkdirSync(path.join(root, 'specs', 'archive'), { recursive: true });
+    const lines: string[] = [];
+    const code = await runAcceptance(
+      ['archive', '--features', 'specs/archive', '--features', 'specs/missing.feature'],
+      {
+        root,
+        log: (line: string) => lines.push(line),
+        runTsc: vi.fn(),
+      },
+    );
+    expect(code).toBe(1);
+    expect(lines).toEqual(['[drone-path] ERROR: acceptance feature path not found: specs/missing.feature']);
+  });
+
+  it('passes multiple feature paths to Cucumber', async () => {
+    const root = tmpDir();
+    const dir = path.join(root, 'specs', 'archive');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'a.feature'), 'Feature: A\n');
+    fs.writeFileSync(path.join(dir, 'b.feature'), 'Feature: B\n');
+    const loadConfiguration = vi.fn(async () => ({
+      runConfiguration: { sources: {} },
+    }));
+    const code = await runAcceptance(
+      ['archive', '--features', 'specs/archive/a.feature', '--features', 'specs/archive/b.feature'],
+      {
+        root,
+        log: () => {},
+        runTsc: vi.fn(),
+        cucumber: {
+          loadConfiguration,
+          loadSources: async () => ({
+            plan: [{ name: 'Scenario 1', uri: 'specs/archive/a.feature', location: { line: 1 } }],
+            errors: [],
+          }),
+          runCucumber: async () => ({ success: true }),
+        },
+      },
+    );
+    expect(code).toBe(0);
+    expect(loadConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provided: expect.objectContaining({
+          paths: [
+            path.resolve(root, 'specs/archive/a.feature').replace(/\\/g, '/'),
+            path.resolve(root, 'specs/archive/b.feature').replace(/\\/g, '/'),
+          ],
+        }),
+      }),
+      { cwd: root },
+    );
   });
 
   it('returns 0 when scenarios exist and Cucumber passes, and 1 when strict run fails', async () => {
