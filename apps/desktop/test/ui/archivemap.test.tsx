@@ -1378,6 +1378,29 @@ describe('ArchiveMap', () => {
     expect(onExportMapVideo).toHaveBeenCalledWith(FLIGHTS[0].clips[0]);
   });
 
+  it('offers every recording of the selected flight for a map video while a filename search narrows the map', async () => {
+    const onExportMapVideo = vi.fn();
+    const [first, second] = FLIGHTS[0].clips;
+    const online = { ...second, availability: 'online' as const };
+    render(
+      <ArchiveMap
+        flights={[{ ...FLIGHTS[0], clips: [first] }]}
+        exportFlights={[{ ...FLIGHTS[0], clips: [first, online] }]}
+        style="satellite"
+        selectedClipPath={FLIGHTS[0].clips[0].path}
+        onSelectClip={vi.fn()}
+        onExportMapVideo={onExportMapVideo}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    expect(onExportMapVideo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'DJI_0002.MP4' }));
+    expect(onExportMapVideo).toHaveBeenCalledWith(online);
+  });
+
   it('keeps unchanged clip layers across zoom, pan, and rerenders and rebuilds only changed tracks', async () => {
     const { rerender } = render(
       <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,

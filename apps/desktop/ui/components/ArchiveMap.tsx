@@ -52,6 +52,8 @@ function startClusterCanExpand(cluster: ArchiveMapCluster, zoom: number): boolea
 
 export interface ArchiveMapProps {
   flights: readonly ArchiveFlightDto[];
+  /** Unsearched flights, so a filename search does not hide recordings from the Export menu. */
+  exportFlights?: readonly ArchiveFlightDto[];
   libraryBounds?: Bbox | null;
   hoveredFlightId?: string | null;
   style: MapStyle;
@@ -204,6 +206,7 @@ function drawFlightHover(
 
 export function ArchiveMap({
   flights,
+  exportFlights,
   libraryBounds,
   hoveredFlightId = null,
   style,
@@ -905,7 +908,7 @@ export function ArchiveMap({
     null;
   const activeFlight =
     activeClipItem && (onExportFlightTrack || onExportMapVideo)
-      ? flights.find(({ flightId }) => flightId === activeClipItem.flightId)
+      ? (exportFlights ?? flights).find(({ flightId }) => flightId === activeClipItem.flightId)
       : undefined;
 
   const canFitAll = libraryBounds !== undefined ? Boolean(libraryBounds) : Boolean(fullBounds ?? spatialBounds);

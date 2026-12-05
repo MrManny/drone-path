@@ -514,6 +514,7 @@ export function ArchiveWorkspace({
               <section className="archive-map-pane">
                 <ArchiveMap
                   flights={mapFlights}
+                  exportFlights={flights}
                   libraryBounds={libraryBounds}
                   hoveredFlightId={sidebarCollapsed ? null : hoveredFlightId}
                   style={settings.style}
