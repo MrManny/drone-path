@@ -33,7 +33,7 @@ function successfulResult(world: ArchiveWorld): Record<string, unknown> {
   assert.ok(outcome !== null, 'expected an MCP tool call to have run');
   assert.equal(outcome.isError, false, `expected the MCP tool call to succeed, got: ${outcome.text}`);
   assert.ok(outcome.structured !== null, 'expected structured MCP tool content');
-  assert.deepEqual(JSON.parse(outcome.text), outcome.structured, 'text content must mirror structuredContent');
+  assert.match(outcome.text, /\(full result in structuredContent\)$/u, 'text content must summarize structuredContent');
   return outcome.structured;
 }
 

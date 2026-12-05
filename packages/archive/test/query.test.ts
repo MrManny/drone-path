@@ -6,6 +6,7 @@ import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/cor
 import {
   dateRangeToBounds,
   listArchive,
+  listArchiveClipOverviews,
   listArchiveFlightOverviews,
   listArchiveFlights,
   listArchiveSegments,
@@ -130,6 +131,8 @@ it('finds a match in segment 31 via indexed spatial samples even when the 60-poi
 
   const overviews = listArchiveFlightOverviews(db);
   expect(overviews[0].clips[0].track).toHaveLength(30);
+  expect(listArchiveClipOverviews(db).map(({ path: name, track }) => [name, track.length]))
+    .toEqual([['many-segments.mp4', 30]]);
 
   const hits = nearArchive(db, { lat: 46.6005, lon: 14.2005 }, 5000, false);
   expect(hits).toHaveLength(1);

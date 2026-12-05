@@ -110,6 +110,11 @@ export function listArchive(db: string, filters: ListFilters = {}): ArchiveClip[
   return withArchiveStore(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
 }
 
+/** Like {@link listArchive}, but each clip's `track` is the small decimated overview, not the full track. */
+export function listArchiveClipOverviews(db: string, filters: ListFilters = {}): ArchiveClip[] {
+  return withArchiveStore(db, (store) => matchingClips(store, filters, true).map(({ clip }) => clip));
+}
+
 /** Reads only the video metadata of the indexed clips at `paths`, keyed by the requested path. */
 export function readArchiveVideos(db: string, paths: readonly string[]): Map<string, NonNullable<ScanRecord['video']>> {
   const keys = [...new Set(paths.map(archiveClipKey))];
