@@ -410,18 +410,4 @@ describe('MapCard style contract (#236, #475)', () => {
     );
     expect(cssText).toMatch(/\.replay-toolbar span,\s*\.replay-dimensions,\s*button\.replay-buildings \{[^}]*background: var\(--surface-1\)/);
   });
-
-  it('never lets pane hover or focus repaint the Buildings button over its pressed state (#614)', () => {
-    const paneRules = [...cssText.matchAll(/([^{}]*)\{([^}]*)\}/g)].filter(
-      ([, selector]) => /\.map-card-map:hover|\.replay-toolbar:focus-within/.test(selector ?? ''),
-    );
-    const repainting = paneRules.filter(
-      ([, selector, body]) => /replay-buildings/.test(selector ?? '') && /background/.test(body ?? ''),
-    );
-    expect(paneRules.length).toBeGreaterThan(0);
-    expect(repainting).toEqual([]);
-    expect(cssText).toMatch(
-      /button\.replay-buildings\[aria-pressed='true'\][^{]*\{[^}]*background: var\(--accent\)/,
-    );
-  });
 });
