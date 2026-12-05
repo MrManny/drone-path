@@ -18,6 +18,9 @@ for UI tokens and design principles.
 - Pass named values for `{placeholders}`. For plurals, use an object of
   locale-specific plural categories with a required `other` form and pass a
   numeric `count`. Translate complete phrases rather than concatenating fragments.
+- Pass numbers as numbers, not pre-formatted strings, so the translator applies
+  the message locale's grouping and decimal mark; use `fixed(value, digits)` for
+  a fixed number of decimals instead of `toFixed`.
 - To add a language, add `<locale>.json` named for its canonical BCP 47 tag
   (for example, `es.json`) with every English key and placeholder; the build
   discovers it automatically and `npm test` verifies coverage and parameters.
