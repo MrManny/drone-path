@@ -965,7 +965,8 @@ export class ArchiveStore {
   private clipKeysInDirectories(changedKeys: readonly string[]): string[] {
     const directories = new Set(changedKeys.map((key) => path.dirname(key)));
     const bounds = [...directories].map((directory) => [directory, prefixUpperBound(directory)] as const);
-    const scanAll = changedKeys.some((key) => !key.startsWith(path.dirname(key))) ||
+    // Bare and `./` keys share the `.` directory without sharing a key prefix.
+    const scanAll = directories.has('.') || changedKeys.some((key) => !key.startsWith(path.dirname(key))) ||
       bounds.some(([, upper]) => upper === null);
     const candidates = scanAll
       ? this.db.prepare('SELECT clip_key FROM clips').all() as { clip_key: string }[]

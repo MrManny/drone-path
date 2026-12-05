@@ -824,6 +824,20 @@ describe('ArchiveStore flight refresh', () => {
     }
   });
 
+  it('regroups a ./-prefixed clip with a bare-named clip from the same directory', () => {
+    const file = path.join(tmpDir(), 'archive.sqlite');
+    const [first, second] = splitPair('');
+    const relative = flightClip(`.${path.sep}${second.record.path}`, second.record.cameraCreationTime);
+    const store = new ArchiveStore(file);
+    try {
+      store.commit(0, [first], [], [], []);
+      store.commit(1, [relative], [], [], []);
+      expect(store.listClips().find((clip) => clip.key === relative.key)?.flight.splitFromKey).toBe(first.key);
+    } finally {
+      store.close();
+    }
+  });
+
   it('matches a full regroup after incremental commits, removals, and pruning', () => {
     const base = tmpDir();
     const [a1, a2] = splitPair(path.join(base, 'a'));
