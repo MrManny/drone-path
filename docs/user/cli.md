@@ -312,9 +312,9 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 
 | Tool | Purpose | Key arguments |
 | --- | --- | --- |
-| `archive_scan` | Index MP4 folders into the archive database | `dirs`, `recurse?`, `prune?` |
-| `archive_list_clips` | List matching indexed clips | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `segmentType?`, `minSmoothness?` |
-| `archive_list_flights` | List matching clips grouped into inferred flights | Same filter fields as `archive_list_clips` |
+| `archive_scan` | Index MP4 folders into the archive database and report per-status counts and a page of scanned records | `dirs`, `recurse?`, `prune?`, `limit?` (1–1000, default 100), `offset?` |
+| `archive_list_clips` | List a page of matching indexed clips | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `segmentType?`, `minSmoothness?`, `limit?` (1–1000, default 100), `offset?` |
+| `archive_list_flights` | List a page of matching clips grouped into inferred flights | Same filter fields as `archive_list_clips`, `limit?` (flights, 1–1000, default 100), `offset?` |
 | `archive_find_at_point` | Find clips passing near or viewing a coordinate | `lat`, `lon`, `radiusM?`, `includeGaze?` |
 | `archive_list_segments` | List matching kinematic shot segments ordered by smoothness | Same filter fields as `archive_list_clips` |
 | `archive_analyze_sharpness` | Opt in to clip-wide sharpness analysis and cache the timeline in SQLite | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
@@ -323,5 +323,7 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores | `videoPath`, `at` (string or array), `maxWidth?`, `outDir?`, `sharpness?` |
 | `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters | `outputPath`, `ranges?` or `filters?` |
 | `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
+
+- **Results:** Every successful tool call returns its full result as `structuredContent`; the text content is a short one-line summary that lists scalar fields and array lengths, not a JSON copy. `archive_scan`, `archive_list_clips`, and `archive_list_flights` omit clip `track` geometry (use `clip_get_telemetry` for a clip's track samples). They return `total` (all matches), `count` (items on this page), `limit`, `offset`, and `truncated` (more items follow the page). `archive_scan` also reports `statuses` with the number of scanned records per status (`ok`, `no-telemetry`, `no-gps`, `error`).
 
 The `render_map_video` tool temporarily accepts and ignores `introSec` and `outroSec`. When supplied, the successful result includes a `warnings` array naming each ignored argument. Omit both arguments to avoid these deprecation warnings. They will be removed entirely in a future release, when supplying them will be an error.

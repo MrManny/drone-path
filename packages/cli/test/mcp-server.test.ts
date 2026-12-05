@@ -225,10 +225,10 @@ function createHarness(options: Parameters<typeof createMcpServer>[0] = {}) {
     const res = await request('tools/call', { name, arguments: args });
     expect(res.error).toBeUndefined();
     const envelope = res.result as ToolCallEnvelope;
-    const text = envelope.content[0]?.text ?? '';
-    const parsed = envelope.isError ? null : (JSON.parse(text) as T);
+    const parsed = envelope.isError ? null : ((envelope.structuredContent ?? null) as T | null);
     if (!envelope.isError) {
-      expect(envelope.structuredContent).toEqual(parsed);
+      expect(parsed).not.toBeNull();
+      expect(envelope.content[0]?.text).toMatch(/\(full result in structuredContent\)$/u);
     }
     return {
       envelope,
@@ -537,12 +537,22 @@ describe('end-to-end offline MCP workflow', () => {
     const fcpxmlPath = path.join(workspace, 'markers.fcpxml');
     const trackPath = path.join(workspace, 'DJI_0100.gpx');
 
-    const scan = await h.callTool<{ count: number; records: Array<{ status: string }> }>(
-      'archive_scan',
-      { dirs: [footageDir], recurse: true },
-    );
+    const scan = await h.callTool<{
+      count: number;
+      total: number;
+      statuses: Record<string, number>;
+      records: Array<{ status: string }>;
+    }>('archive_scan', { dirs: [footageDir], recurse: true });
     expect(scan.parsed?.count).toBe(1);
+    expect(scan.parsed?.total).toBe(1);
+    expect(scan.parsed?.statuses).toEqual({ ok: 1, 'no-telemetry': 0, 'no-gps': 0, error: 0 });
     expect(scan.parsed?.records[0]?.status).toBe('ok');
+    expect(scan.parsed?.records[0]).not.toHaveProperty('track');
+    const emptyPage = await h.callTool<{ count: number; total: number; records: unknown[] }>(
+      'archive_scan',
+      { dirs: [footageDir], recurse: true, offset: 1 },
+    );
+    expect(emptyPage.parsed).toMatchObject({ count: 0, total: 1, records: [] });
 
     const near = await h.callTool<{ count: number; hits: Array<{ matchType: string }> }>(
       'archive_find_at_point',
