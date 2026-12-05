@@ -28,6 +28,18 @@ Feature: Browse flights in the archive-first explorer
     When I select the start bubble for "harbor-pass.mp4" on the Archive map using the keyboard
     Then "harbor-pass.mp4" is selected in the Archive workspace
 
+  Scenario: Expand a recording start group using the keyboard
+    Given a watched folder with these indexed recordings:
+      | recording       | route            |
+      | harbor-pass.mp4 | Harbor Promenade |
+      | harbor-turn.mp4 | Harbor Crossing  |
+    And I launch Drone Path Desktop
+    And I set the Archive map to zoom 15
+    When I expand the start bubble for 2 recordings using the keyboard
+    Then the visible start bubble for "harbor-pass.mp4" has keyboard focus
+    When I press Enter without changing focus
+    Then "harbor-pass.mp4" is selected in the Archive workspace
+
   Scenario: Collapse and expand the flight sidepane beside the Archive map
     Given a watched folder with these indexed recordings:
       | recording        | route             |
