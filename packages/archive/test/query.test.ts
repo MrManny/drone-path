@@ -156,6 +156,28 @@ it('lists an indexed antimeridian crossing in a narrow wrapped viewport and excl
   }).map(({ path: name }) => name)).toEqual(['greenwich']);
 });
 
+it('lists segments of an antimeridian crossing in a narrow wrapped viewport and excludes them near Greenwich', () => {
+  const shot = {
+    type: 'smooth-glide' as const, startSec: 0, endSec: 2, durationSec: 2,
+    smoothness: 0.9, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 0.5,
+  };
+  const crossing = clip('crossing', [
+    { lat: 10, lon: 179, tSec: 1, segment: 0 },
+    { lat: 10, lon: -179, tSec: 2, segment: 0 },
+  ]);
+  crossing.segments = [shot, { ...shot, startSec: 2, endSec: 4, smoothness: 0.8 }];
+  const greenwich = clip('greenwich', [{ lat: 10, lon: 0, tSec: 1, segment: 0 }]);
+  greenwich.segments = [shot];
+  const db = index(crossing, greenwich);
+  const viewport = { minLat: 9, maxLat: 11 };
+  expect(listArchiveSegments(db, {
+    bbox: { ...viewport, minLon: 179.5, maxLon: -179.5 },
+  }).map(({ clip: c, startSec }) => [c.path, startSec])).toEqual([['crossing', 0], ['crossing', 2]]);
+  expect(listArchiveSegments(db, {
+    bbox: { ...viewport, minLon: -0.5, maxLon: 0.5 },
+  }).map(({ clip: c }) => c.path)).toEqual(['greenwich']);
+});
+
 it('matches overview clips in a wide viewport by their full track, not the decimated overview', () => {
   const wide = clip('wide', [
     { lat: 10, lon: 179, tSec: 1, segment: 0 },
