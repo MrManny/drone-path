@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { languageName, resolveLocale, translator } from '../shared/desktop-i18n/messages.js';
 
 import type * as GeneratedCatalogs from '../shared/desktop-i18n/generated/catalogs.js';
+import type * as GeneratedEnglish from '../shared/desktop-i18n/generated/en.js';
+
+vi.mock('../shared/desktop-i18n/generated/en.js', async (importOriginal) => ({
+  ...await importOriginal<typeof GeneratedEnglish>(),
+  LOCALES: ['en', 'ja', 'zh-Hant'],
+}));
 
 vi.mock('../shared/desktop-i18n/generated/catalogs.js', async (importOriginal) => {
   const { catalogs } = await importOriginal<typeof GeneratedCatalogs>();
