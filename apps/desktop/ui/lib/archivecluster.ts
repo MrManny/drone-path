@@ -39,7 +39,7 @@ export interface ArchiveClusterResult {
   items: ArchiveMapClipItem[];
 }
 
-function wrapLon(lon: number): number {
+export function wrapLon(lon: number): number {
   if (!Number.isFinite(lon)) return 0;
   if (lon >= -180 && lon <= 180) return lon;
   const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
