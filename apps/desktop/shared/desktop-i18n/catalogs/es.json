@@ -69,6 +69,7 @@
   "archiveMap.whatFilmedHere": "¿Qué se grabó aquí?",
   "archiveMap.whatFilmedHereHint": "Haz clic en cualquier punto del mapa para buscar grabaciones que pasaron cerca o lo filmaron",
   "archivePointPopover.close": "Cerrar",
+  "archivePointPopover.coordinate": "{lat}; {lon}",
   "archivePointPopover.empty": "Ninguna grabación pasó cerca ni filmó este punto.",
   "archivePointPopover.matchGaze": "Vista de cámara",
   "archivePointPopover.matchTrack": "Trayectoria",
@@ -232,17 +233,29 @@
   "exportstate.exporting": "Exportando: {percent} %",
   "exportstate.finished": "Exportación completada.",
   "exportstate.preparing": "Preparando…",
-  "exportsummary.seconds": "{duration} s",
-  "exportsummary.specs": {
-    "one": "{count} fotograma{rate}{duration} · {width}×{height}",
-    "other": "{count} fotogramas{rate}{duration} · {width}×{height}"
+  "exportsummary.frames": {
+    "one": "{count} fotograma · {width}×{height}",
+    "other": "{count} fotogramas · {width}×{height}"
   },
+  "exportsummary.framesRate": {
+    "one": "{count} fotograma @ {rate} · {width}×{height}",
+    "other": "{count} fotogramas @ {rate} · {width}×{height}"
+  },
+  "exportsummary.framesRateDuration": {
+    "one": "{count} fotograma @ {rate} · {duration} · {width}×{height}",
+    "other": "{count} fotogramas @ {rate} · {duration} · {width}×{height}"
+  },
+  "exportsummary.rateSize": "{rate} · {width}×{height}",
+  "exportsummary.seconds": "{duration} s",
+  "exportsummary.size": "{width}×{height}",
   "exportsummary.underSecond": "<1 s",
   "field.mustBe": "Debe ser {rule}.",
   "filmstrip.preparingFilmstrip": "Preparando miniaturas…",
   "helpOverlay.help": "Ayuda",
   "helpOverlay.manualPages": "Páginas del manual",
   "hudChips.onFrameReadouts": "Datos en pantalla",
+  "hudChips.unitMeters": "m",
+  "hudChips.unitMetersPerSecond": "m/s",
   "mapAppearanceModal.altitudeUnavailable": "Esta grabación no contiene datos de altitud. El indicador de altitud sigue desactivado.",
   "mapAppearanceModal.camera": "Cámara",
   "mapAppearanceModal.chipHint": "Pulsa un indicador aquí o en la vista previa. Los cambios se reflejan en ambos lugares.",

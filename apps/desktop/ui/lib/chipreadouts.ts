@@ -1,5 +1,5 @@
-import { tEnglish } from '../../shared/desktop-i18n/loader.js';
-import type { Translate } from '../../shared/desktop-i18n/loader.js';
+import { fixed, formatNumber, tEnglish } from '../../shared/desktop-i18n/loader.js';
+import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
 /** The three on-frame readouts, in the order the chips appear. */
@@ -23,12 +23,15 @@ export function chipReadoutsAt(channels: ChipChannels, frame: number): ChipReado
   };
 }
 
-/** A missing or disabled value renders as the dimmed "--", like the map strip. */
-export function formatChipValue(chip: HudChipId, readouts: ChipReadouts): string {
+/** A missing or disabled value renders as the dimmed "--", like the map strip.
+    Ungrouped like the export HUD, so the preview reads "1234" as the burned-in frame does. */
+export function formatChipValue(chip: HudChipId, readouts: ChipReadouts, locale: Locale): string {
   if (chip === 'heading') return readouts.headingDeg === null ? '--' : '';
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return '--';
-  return chip === 'alt' ? String(Math.round(value)) : value.toFixed(1);
+  return chip === 'alt'
+    ? formatNumber(locale, Math.round(value), { grouping: false })
+    : formatNumber(locale, value, { fractionDigits: 1, grouping: false });
 }
 
 export function chipNames(t: Translate): Record<HudChipId, string> {
@@ -36,6 +39,14 @@ export function chipNames(t: Translate): Record<HudChipId, string> {
     heading: t('chipreadouts.heading'),
     alt: t('chipreadouts.altitude'),
     speed: t('chipreadouts.speed'),
+  };
+}
+
+export function chipUnits(t: Translate): Record<HudChipId, string> {
+  return {
+    heading: '',
+    alt: t('hudChips.unitMeters'),
+    speed: t('hudChips.unitMetersPerSecond'),
   };
 }
 
@@ -51,5 +62,5 @@ export function chipAriaLabel(chip: HudChipId, readouts: ChipReadouts, on: boole
   }
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return name;
-  return chip === 'alt' ? t('chipreadouts.altitudeValue', { name, value: Math.round(value) }) : t('chipreadouts.speedValue', { name, value: value.toFixed(1) });
+  return chip === 'alt' ? t('chipreadouts.altitudeValue', { name, value: Math.round(value) }) : t('chipreadouts.speedValue', { name, value: fixed(value, 1) });
 }

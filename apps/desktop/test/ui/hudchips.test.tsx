@@ -25,6 +25,7 @@ vi.mock('../../shared/desktop-i18n/generated/loaders.js', async () => {
           'chipreadouts.headingValue': '{name}、{value}°',
           'chipreadouts.altitudeValue': '{name}、{value} m',
           'chipreadouts.speedValue': '{name}、{value} m/s',
+          'hudChips.unitMetersPerSecond': 'メートル毎秒',
         },
       }),
     },
@@ -97,6 +98,7 @@ describe('HudChips', () => {
       expect(await screen.findByRole('button', { name })).toBeTruthy();
     }
     expect(labels()).toEqual(exportLabels);
+    expect([...container.querySelectorAll('.unit')].map((node) => node.textContent)).toEqual(['m', 'm/s']);
 
     rerender(
       <LanguageProvider locale={locale}>
@@ -104,6 +106,7 @@ describe('HudChips', () => {
       </LanguageProvider>,
     );
     expect(labels()).toEqual(['方位', '高度', '速度']);
+    expect([...container.querySelectorAll('.unit')].map((node) => node.textContent)).toEqual(['翻訳 m', 'メートル毎秒']);
   });
 
   it('drops the value from the aria-label when a chip is off (#283)', () => {

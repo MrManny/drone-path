@@ -1,6 +1,7 @@
 import {
   DEFAULT_LOCALE,
   createTranslator,
+  fixed,
   isLocale,
   languageName,
   resolveLocale,
@@ -9,7 +10,7 @@ import {
 import type { Catalog, LanguageSettings, Locale, Translate } from './core.js';
 import { catalogs } from './generated/catalogs.js';
 
-export { DEFAULT_LOCALE, isLocale, languageName, resolveLocale };
+export { DEFAULT_LOCALE, fixed, isLocale, languageName, resolveLocale };
 export type { LanguageSettings, Locale, Translate };
 
 const messages: Readonly<Record<Locale, Catalog>> = catalogs;

@@ -69,6 +69,7 @@
   "archiveMap.whatFilmedHere": "この場所を写した撮影動画",
   "archiveMap.whatFilmedHereHint": "地図上の任意の場所をクリックして、近くを飛行した、またはその場所を写した撮影動画を検索します",
   "archivePointPopover.close": "閉じる",
+  "archivePointPopover.coordinate": "{lat}, {lon}",
   "archivePointPopover.empty": "この地点の近くを飛行した、またはこの地点を写した撮影動画はありません。",
   "archivePointPopover.matchGaze": "カメラ視界",
   "archivePointPopover.matchTrack": "飛行経路",
@@ -224,16 +225,26 @@
   "exportstate.exporting": "書き出し中 {percent}%",
   "exportstate.finished": "書き出しが完了しました。",
   "exportstate.preparing": "準備中…",
-  "exportsummary.seconds": "{duration} 秒",
-  "exportsummary.specs": {
-    "other": "{count} フレーム{rate}{duration} · {width}×{height}"
+  "exportsummary.frames": {
+    "other": "{count} フレーム · {width}×{height}"
   },
+  "exportsummary.framesRate": {
+    "other": "{count} フレーム @ {rate} · {width}×{height}"
+  },
+  "exportsummary.framesRateDuration": {
+    "other": "{count} フレーム @ {rate} · {duration} · {width}×{height}"
+  },
+  "exportsummary.rateSize": "{rate} · {width}×{height}",
+  "exportsummary.seconds": "{duration} 秒",
+  "exportsummary.size": "{width}×{height}",
   "exportsummary.underSecond": "1 秒未満",
   "field.mustBe": "{rule}にしてください。",
   "filmstrip.preparingFilmstrip": "サムネイルを準備中…",
   "helpOverlay.help": "ヘルプ",
   "helpOverlay.manualPages": "マニュアルのページ",
   "hudChips.onFrameReadouts": "フレーム上のデータ表示",
+  "hudChips.unitMeters": "m",
+  "hudChips.unitMetersPerSecond": "m/s",
   "mapAppearanceModal.altitudeUnavailable": "この動画には高度データがないため、高度チップはオフのままです。",
   "mapAppearanceModal.camera": "カメラ",
   "mapAppearanceModal.chipHint": "ここでもプレビューでもチップを切り替えられます。変更は両方に反映されます。",

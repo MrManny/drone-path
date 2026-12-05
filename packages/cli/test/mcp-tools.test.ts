@@ -15,7 +15,7 @@ import type * as keyframesModule from 'drone-path-core/keyframes';
 import { runBatch } from 'drone-path-engine/pipeline';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
-import { registerMcpTools } from '../src/mcp-tools.js';
+import { MAX_MCP_PAGE_LIMIT, registerMcpTools, summarizeToolResult } from '../src/mcp-tools.js';
 
 vi.mock('drone-path-archive/sharpness', async (importOriginal) => {
   const actual = await importOriginal<typeof archiveSharpnessModule>();
@@ -328,6 +328,97 @@ describe('archive sharpness MCP tools', () => {
       count: 2,
     });
     expect(JSON.stringify(exportOk.structuredContent)).not.toContain(realRoot);
+  });
+});
+
+describe('archive list MCP tools', () => {
+  const track = Array.from({ length: 400 }, (_, i) => ({ lat: 46.6 + i * 1e-5, lon: 14.2, tSec: i }));
+
+  function trackedClip(clipPath: string, day: number): ClipUpdate {
+    return {
+      key: archiveClipKey(clipPath), availability: 'online',
+      samples: track.map((pt) => ({ ...pt, segment: 0 })), overview: [track.slice(0, 2)],
+      fingerprint: { size: 3, mtimeMs: 1, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+      record: {
+        path: clipPath, size: 3, mtimeMs: 1, status: 'ok',
+        video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 300, width: 3840, height: 2160, durationSec: 10 },
+        cameraCreationTime: `2026-05-0${day}T09:00:00`,
+        telemetry: { source: 'srt', method: 'srt-cues', fixCount: 400, noLock: 0, trackDistanceM: 50 },
+        bbox: { minLat: 46.6, minLon: 14.2, maxLat: 46.604, maxLon: 14.2 }, track: [track], error: null,
+      },
+    };
+  }
+
+  function seededRegistry(): { root: string; tools: Map<string, RegisteredTool> } {
+    const root = fs.realpathSync(tmpDir());
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [
+        trackedClip(path.join(root, 'a.mp4'), 1),
+        trackedClip(path.join(root, 'b.mp4'), 2),
+        trackedClip(path.join(root, 'c.mp4'), 3),
+        trackedClip(path.join(tmpDir(), 'outside.mp4'), 4),
+      ], [], [], []);
+    } finally {
+      store.close();
+    }
+    return { root, tools: createToolRegistry(root) };
+  }
+
+  it('pages archive_list_clips over allowed clips and omits tracks', async () => {
+    const { root, tools } = seededRegistry();
+    const listClips = tools.get('archive_list_clips')!;
+
+    const all = await listClips.handler({});
+    expect(all.structuredContent).toMatchObject({ total: 3, count: 3, limit: 100, offset: 0, truncated: false });
+
+    const page = await listClips.handler({ limit: 1, offset: 1 });
+    expect(page.structuredContent).toMatchObject({ total: 3, count: 1, limit: 1, offset: 1, truncated: true });
+    const clips = page.structuredContent?.['clips'] as Array<Record<string, unknown>>;
+    expect(clips.map((clip) => clip['path'])).toEqual([path.join(root, 'b.mp4')]);
+    expect(clips[0]).not.toHaveProperty('track');
+    expect(clips[0]).toMatchObject({ availability: 'online', bbox: { minLat: 46.6 } });
+    expect(page.content).toEqual([{ type: 'text', text: summarizeToolResult(page.structuredContent!) }]);
+    expect(page.content[0]?.text).toBe(
+      'total: 3, count: 1, limit: 1, offset: 1, truncated: true, clips: [1 items] (full result in structuredContent)',
+    );
+
+    const past = await listClips.handler({ offset: 5 });
+    expect(past.structuredContent).toMatchObject({ total: 3, count: 0, truncated: false, clips: [] });
+  });
+
+  it('pages archive_list_flights by flight and omits clip tracks', async () => {
+    const { root, tools } = seededRegistry();
+    const result = await tools.get('archive_list_flights')!.handler({ limit: 2 });
+
+    expect(result.structuredContent).toMatchObject({ total: 3, count: 2, limit: 2, offset: 0, truncated: true });
+    const flights = result.structuredContent?.['flights'] as Array<{ clips: Array<Record<string, unknown>> }>;
+    expect(flights.flatMap((flight) => flight.clips.map((clip) => clip['path'])))
+      .toEqual([path.join(root, 'a.mp4'), path.join(root, 'b.mp4')]);
+    for (const clip of flights.flatMap((flight) => flight.clips)) expect(clip).not.toHaveProperty('track');
+  });
+
+  it.for(['archive_scan', 'archive_list_clips', 'archive_list_flights'])(
+    'bounds limit and offset in the %s input schema',
+    (name) => {
+      const { inputSchema } = createToolRegistry(tmpDir()).get(name)!.config;
+      const base = name === 'archive_scan' ? { dirs: ['footage'] } : {};
+      expect(() => inputSchema.parse({ ...base, limit: MAX_MCP_PAGE_LIMIT, offset: 0 })).not.toThrow();
+      expect(() => inputSchema.parse({ ...base, limit: 0 })).toThrow();
+      expect(() => inputSchema.parse({ ...base, limit: MAX_MCP_PAGE_LIMIT + 1 })).toThrow();
+      expect(() => inputSchema.parse({ ...base, offset: -1 })).toThrow();
+      expect(() => inputSchema.parse({ ...base, page: 1 })).toThrow();
+    },
+  );
+});
+
+describe('summarizeToolResult', () => {
+  it('reports scalars and small objects inline and replaces arrays and large objects with placeholders', () => {
+    expect(summarizeToolResult({
+      count: 2, outDir: null, statuses: { ok: 2 }, records: [{}, {}], run: { note: 'x'.repeat(300) },
+    })).toBe(
+      'count: 2, outDir: null, statuses: {"ok":2}, records: [2 items], run: {…} (full result in structuredContent)',
+    );
   });
 });
 

@@ -69,6 +69,7 @@
   "archiveMap.whatFilmedHere": "Qu’est-ce qui a filmé ici ?",
   "archiveMap.whatFilmedHereHint": "Clique sur un point de la carte pour trouver les enregistrements qui sont passés près ou l’ont filmé",
   "archivePointPopover.close": "Fermer",
+  "archivePointPopover.coordinate": "{lat} ; {lon}",
   "archivePointPopover.empty": "Aucun enregistrement n’est passé près de cet endroit ni ne l’a filmé.",
   "archivePointPopover.matchGaze": "Vue caméra",
   "archivePointPopover.matchTrack": "Trajectoire",
@@ -232,17 +233,29 @@
   "exportstate.exporting": "Exportation à {percent} %",
   "exportstate.finished": "Exportation terminée.",
   "exportstate.preparing": "Préparation…",
-  "exportsummary.seconds": "{duration} s",
-  "exportsummary.specs": {
-    "one": "{count} image{rate}{duration} · {width}×{height}",
-    "other": "{count} images{rate}{duration} · {width}×{height}"
+  "exportsummary.frames": {
+    "one": "{count} image · {width}×{height}",
+    "other": "{count} images · {width}×{height}"
   },
+  "exportsummary.framesRate": {
+    "one": "{count} image @ {rate} · {width}×{height}",
+    "other": "{count} images @ {rate} · {width}×{height}"
+  },
+  "exportsummary.framesRateDuration": {
+    "one": "{count} image @ {rate} · {duration} · {width}×{height}",
+    "other": "{count} images @ {rate} · {duration} · {width}×{height}"
+  },
+  "exportsummary.rateSize": "{rate} · {width}×{height}",
+  "exportsummary.seconds": "{duration} s",
+  "exportsummary.size": "{width}×{height}",
   "exportsummary.underSecond": "< 1 s",
   "field.mustBe": "Valeur attendue : {rule}.",
   "filmstrip.preparingFilmstrip": "Préparation de la pellicule…",
   "helpOverlay.help": "Aide",
   "helpOverlay.manualPages": "Pages du manuel",
   "hudChips.onFrameReadouts": "Données incrustées",
+  "hudChips.unitMeters": "m",
+  "hudChips.unitMetersPerSecond": "m/s",
   "mapAppearanceModal.altitudeUnavailable": "Cet enregistrement ne contient aucune donnée d’altitude. L’indicateur d’altitude reste désactivé.",
   "mapAppearanceModal.camera": "Caméra",
   "mapAppearanceModal.chipHint": "Clique sur un indicateur ici ou dans l’aperçu. Les deux restent synchronisés.",

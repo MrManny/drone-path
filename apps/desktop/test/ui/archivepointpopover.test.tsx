@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ArchivePointPopover } from '../../ui/components/ArchivePointPopover.js';
+import { LanguageProvider } from '../../ui/lib/i18n.js';
+import type { ArchiveNearHit } from '../../shared/ipc.js';
 
 afterEach(cleanup);
 
@@ -62,5 +64,27 @@ describe('ArchivePointPopover focus', () => {
     expect(screen.getByText('No recordings passed near or filmed this spot.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+});
+
+describe('ArchivePointPopover readouts', () => {
+  const HIT = {
+    clip: { path: '/clips/DJI_0001.mp4', availability: 'online' },
+    matchType: 'track',
+    tSec: 12,
+    distanceM: 1540,
+  } as unknown as ArchiveNearHit;
+
+  it.for([
+    { locale: 'en', coord: '46.60500, 14.20500', distance: '1.5 km' },
+    { locale: 'de', coord: '46,60500; 14,20500', distance: '1,5 km' },
+  ] as const)('formats the coordinate and distance for $locale', async ({ locale, coord, distance }) => {
+    const { container } = render(
+      <LanguageProvider locale={locale}>
+        <ArchivePointPopover coord={COORD} hits={[HIT]} loading={false} onClose={() => {}} />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText(coord)).toBeTruthy();
+    expect(container.querySelector('.archive-point-hit-distance')?.textContent).toBe(distance);
   });
 });

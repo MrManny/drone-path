@@ -1,8 +1,9 @@
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
+/** Readouts rounded to the strip's precision: speed to 0.1 m/s, altitude to whole meters. */
 export interface StripTelemetry {
-  speed: string | null;
-  alt: string | null;
+  speed: number | null;
+  alt: number | null;
 }
 
 export type TelemetrySource = Pick<SceneData, 'speed' | 'alt'>;
@@ -24,8 +25,8 @@ export function stripTelemetryAt(
   const speed = sampleAt(source.speed, frame);
   const alt = sampleAt(source.alt, frame);
   return {
-    speed: speed !== null ? speed.toFixed(1) : null,
-    alt: alt !== null ? String(Math.round(alt)) : null,
+    speed: speed !== null ? Math.round(speed * 10) / 10 : null,
+    alt: alt !== null ? Math.round(alt) : null,
   };
 }
 
