@@ -38,7 +38,12 @@ import type {
 } from '#shared/ipc.js';
 import { isRegularFile } from './file-status.js';
 import { posterIdFor } from './archiveposters.js';
+import { createProgressThrottle } from './progressthrottle.js';
 import type { PosterRegistration } from './archiveposters.js';
+
+// Unchanged files are re-emitted in a tight synchronous loop; one IPC event (and one
+// renderer re-render) per file would swamp the UI, which only shows a counter.
+const SCAN_PROGRESS_INTERVAL_MS = 100;
 
 export interface ArchiveServiceDeps {
   dbPath?: string;
@@ -271,6 +276,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       activeScan = controller;
       let scanned = 0;
       onScanProgress({ phase: 'scanning', scanned: 0, status: 'running' });
+      const recordProgress = createProgressThrottle(onScanProgress, SCAN_PROGRESS_INTERVAL_MS);
 
       try {
         const onlineRoots: string[] = [];
@@ -295,7 +301,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         let totalScanned = 0;
         const onRecord = (record: ScanRecord) => {
           scanned += 1;
-          onScanProgress({
+          recordProgress.push({
             phase: 'scanning',
             scanned,
             currentPath: record.path,
@@ -328,6 +334,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           totalScanned += offlineRecords.length;
         }
 
+        recordProgress.flush();
         onScanProgress({
           phase: 'done',
           scanned: totalScanned,
@@ -337,6 +344,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         log(`archive scan complete: ${totalScanned} recording(s)`);
         return { scanned: totalScanned };
       } catch (error) {
+        recordProgress.flush();
         if (controller.signal.aborted || isAbortError(error)) {
           onScanProgress({ phase: 'canceled', scanned, status: 'canceled' });
           log('archive scan canceled');
@@ -345,6 +353,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         onScanProgress({ phase: 'error', scanned, status: 'error' });
         throw error;
       } finally {
+        recordProgress.cancel();
         if (activeScan === controller) activeScan = null;
       }
     },

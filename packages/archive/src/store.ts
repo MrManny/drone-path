@@ -331,11 +331,12 @@ const SHARPNESS_SCHEMA = `
     ON sharpness_samples (run_id, t_sec, frame_index);
 `;
 
-function clipMatchesViewport(bbox: Bbox, record: ScanRecord, samples: readonly SparseSample[]): boolean {
-  const raw = record.bbox;
+function clipMatchesViewport(
+  bbox: Bbox, raw: Bbox | null, track: readonly ScanPoint[][], samples: readonly SparseSample[],
+): boolean {
   if (raw === null) return false;
   if (!spansAntimeridian(raw)) return true;
-  return bboxIntersects(bbox, resolveTrackBbox(raw, [...record.track, ...groupSamples(samples)]));
+  return bboxIntersects(bbox, resolveTrackBbox(raw, [...track, ...groupSamples(samples)]));
 }
 
 function spansAntimeridian(raw: Bbox | null): boolean {
@@ -479,10 +480,27 @@ export class ArchiveStore {
     return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true));
   }
 
-  private viewportMatcher(bbox: Bbox, clips: readonly IndexedClip[]): (clip: IndexedClip) => boolean {
-    const wide = new Set(clips.filter(({ record }) => spansAntimeridian(record.bbox)).map(({ key }) => key));
-    const samples = this.readSamplesByClip([...wide]);
-    return ({ key, record }) => clipMatchesViewport(bbox, record, samples.get(key) ?? []);
+  private viewportMatcher(
+    bbox: Bbox, clips: readonly IndexedClip[], overviewOnly = false,
+  ): (clip: IndexedClip) => boolean {
+    const wide = [...new Set(clips.filter(({ record }) => spansAntimeridian(record.bbox)).map(({ key }) => key))];
+    const samples = this.readSamplesByClip(wide);
+    // An overview record carries the decimated track, which can drop the fixes that reach the viewport.
+    const tracks = overviewOnly ? this.readRecordTracksByClip(wide) : undefined;
+    return ({ key, record }) => clipMatchesViewport(
+      bbox, record.bbox, tracks ? tracks.get(key) ?? [] : record.track, samples.get(key) ?? [],
+    );
+  }
+
+  private readRecordTracksByClip(keys: readonly string[]): Map<string, ScanPoint[][]> {
+    if (keys.length === 0) return new Map();
+    const rows = this.db.prepare(`
+      SELECT clip_key, json_extract(record_json, '$.track') AS track_json FROM clips
+      WHERE clip_key IN (SELECT value FROM json_each(?))
+    `).all(JSON.stringify(keys)) as { clip_key: string; track_json: string | null }[];
+    return new Map(rows.map(({ clip_key, track_json }) => [
+      clip_key, track_json ? JSON.parse(track_json) as ScanPoint[][] : [],
+    ]));
   }
 
   private selectClipViewport(
@@ -493,7 +511,7 @@ export class ArchiveStore {
   ): IndexedFlightClip[] {
     const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly);
     if (bbox === undefined) return clips;
-    return clips.filter(this.viewportMatcher(bbox, clips));
+    return clips.filter(this.viewportMatcher(bbox, clips, overviewOnly));
   }
 
   readExportCandidates(

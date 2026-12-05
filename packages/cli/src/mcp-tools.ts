@@ -7,14 +7,15 @@ import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/expor
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import {
   DEFAULT_RADIUS_M,
-  listArchive,
-  listArchiveFlights,
+  listArchiveClipOverviews,
+  listArchiveFlightOverviews,
   listArchiveSegments,
   nearArchive,
   parseDateBound,
   readArchiveVideos,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
+import type { ScanStatus } from 'drone-path-archive/scanner';
 import {
   MAX_SHARPNESS_QUERY_LIMIT,
   analyzeArchiveSharpness,
@@ -198,6 +199,44 @@ const ArchiveFiltersSchema = z
 
 type RawArchiveFilters = z.infer<typeof ArchiveFiltersSchema>;
 
+const DEFAULT_MCP_PAGE_LIMIT = 100;
+export const MAX_MCP_PAGE_LIMIT = 1000;
+
+const PageSchema = {
+  limit: z.number().int().min(1).max(MAX_MCP_PAGE_LIMIT).optional(),
+  offset: z.number().int().min(0).optional(),
+};
+
+const PagedArchiveFiltersSchema = ArchiveFiltersSchema.extend(PageSchema);
+
+interface PageArgs {
+  limit?: number;
+  offset?: number;
+}
+
+function pageOf<T>(all: readonly T[], { limit = DEFAULT_MCP_PAGE_LIMIT, offset = 0 }: PageArgs) {
+  const items = all.slice(offset, offset + limit);
+  return {
+    total: all.length,
+    count: items.length,
+    limit,
+    offset,
+    truncated: offset + items.length < all.length,
+    items,
+  };
+}
+
+// Tracks dominate the payload; agents fetch geometry per clip via clip_get_telemetry.
+function withoutTrack<T extends { track: unknown }>({ track: _omittedTrack, ...rest }: T): Omit<T, 'track'> {
+  return rest;
+}
+
+function countStatuses(records: readonly { status: ScanStatus }[]): Record<ScanStatus, number> {
+  const counts: Record<ScanStatus, number> = { ok: 0, 'no-telemetry': 0, 'no-gps': 0, error: 0 };
+  for (const { status } of records) counts[status]++;
+  return counts;
+}
+
 function resolveDateBound(
   bound: string | number | undefined,
   ms: number | undefined,
@@ -303,6 +342,20 @@ export function sanitizeMcpErrorMessage(raw: string): string {
   return raw.replace(ABSOLUTE_PATH_RX, '$1<path>');
 }
 
+const MAX_SUMMARY_FIELD_CHARS = 200;
+
+function summaryField(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.length} items]`;
+  const json = JSON.stringify(value) ?? 'null';
+  return json.length <= MAX_SUMMARY_FIELD_CHARS ? json : '{…}';
+}
+
+// structuredContent carries the full result; repeating it as text would double every response.
+export function summarizeToolResult(result: Record<string, unknown>): string {
+  const fields = Object.entries(result).map(([key, value]) => `${key}: ${summaryField(value)}`);
+  return `${fields.join(', ')} (full result in structuredContent)`;
+}
+
 function toolHandler<TArgs>(
   log: LogFn,
   handler: (args: TArgs) => Promise<Record<string, unknown>>,
@@ -311,7 +364,7 @@ function toolHandler<TArgs>(
     try {
       const result = await handler(args);
       return {
-        content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+        content: [{ type: 'text' as const, text: summarizeToolResult(result) }],
         structuredContent: result,
       };
     } catch (err) {
@@ -332,12 +385,13 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_scan',
     {
       description:
-        'Scan one or more allowed folders for DJI MP4 recordings and index telemetry, tracks, footprints, and shot segments into the archive database.',
+        'Scan one or more allowed folders for DJI MP4 recordings and index telemetry, tracks, footprints, and shot segments into the archive database; returns per-status counts and a page of scanned records without tracks.',
       inputSchema: z
         .object({
           dirs: z.array(z.string().min(1)).min(1),
           recurse: z.boolean().optional(),
           prune: z.boolean().optional(),
+          ...PageSchema,
         })
         .strict(),
     },
@@ -351,7 +405,8 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         onRecord: (record) =>
           ctx.log(`archive_scan ${record.status}: ${path.basename(record.path)}`),
       });
-      return { db: ctx.archiveDb, count: records.length, records };
+      const { items, ...page } = pageOf(records, args);
+      return { db: ctx.archiveDb, statuses: countStatuses(records), ...page, records: items.map(withoutTrack) };
     }),
   );
 
@@ -359,14 +414,15 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_list_clips',
     {
       description:
-        'List indexed recordings matching optional spatial, date, distance, availability, or kinematic shot filters.',
-      inputSchema: ArchiveFiltersSchema,
+        'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, or kinematic shot filters, paginated with limit and offset.',
+      inputSchema: PagedArchiveFiltersSchema,
     },
     wrap(async (args) => {
-      const clips = listArchive(ctx.archiveDb, toListFilters(args)).filter((clip) =>
+      const clips = listArchiveClipOverviews(ctx.archiveDb, toListFilters(args)).filter((clip) =>
         isPathInAllowedRoots(clip.path, ctx.allowedRoots),
       );
-      return { count: clips.length, clips };
+      const { items, ...page } = pageOf(clips, args);
+      return { ...page, clips: items.map(withoutTrack) };
     }),
   );
 
@@ -374,17 +430,21 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_list_flights',
     {
       description:
-        'List indexed recordings grouped into inferred flights matching optional filters.',
-      inputSchema: ArchiveFiltersSchema,
+        'List indexed recordings (without tracks) grouped into inferred flights matching optional filters, paginated by flight with limit and offset.',
+      inputSchema: PagedArchiveFiltersSchema,
     },
     wrap(async (args) => {
-      const flights = listArchiveFlights(ctx.archiveDb, toListFilters(args))
+      const flights = listArchiveFlightOverviews(ctx.archiveDb, toListFilters(args))
         .map((flight) => ({
           ...flight,
           clips: flight.clips.filter((clip) => isPathInAllowedRoots(clip.path, ctx.allowedRoots)),
         }))
         .filter((flight) => flight.clips.length > 0);
-      return { count: flights.length, flights };
+      const { items, ...page } = pageOf(flights, args);
+      return {
+        ...page,
+        flights: items.map((flight) => ({ ...flight, clips: flight.clips.map(withoutTrack) })),
+      };
     }),
   );
 

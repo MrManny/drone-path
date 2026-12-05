@@ -1,4 +1,4 @@
-import { tEnglish } from '../../shared/desktop-i18n/loader.js';
+import { fixed, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
@@ -51,5 +51,5 @@ export function chipAriaLabel(chip: HudChipId, readouts: ChipReadouts, on: boole
   }
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return name;
-  return chip === 'alt' ? t('chipreadouts.altitudeValue', { name, value: Math.round(value) }) : t('chipreadouts.speedValue', { name, value: value.toFixed(1) });
+  return chip === 'alt' ? t('chipreadouts.altitudeValue', { name, value: Math.round(value) }) : t('chipreadouts.speedValue', { name, value: fixed(value, 1) });
 }

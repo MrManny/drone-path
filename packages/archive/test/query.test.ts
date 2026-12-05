@@ -6,6 +6,7 @@ import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/cor
 import {
   dateRangeToBounds,
   listArchive,
+  listArchiveClipOverviews,
   listArchiveFlightOverviews,
   listArchiveFlights,
   listArchiveSegments,
@@ -130,6 +131,8 @@ it('finds a match in segment 31 via indexed spatial samples even when the 60-poi
 
   const overviews = listArchiveFlightOverviews(db);
   expect(overviews[0].clips[0].track).toHaveLength(30);
+  expect(listArchiveClipOverviews(db).map(({ path: name, track }) => [name, track.length]))
+    .toEqual([['many-segments.mp4', 30]]);
 
   const hits = nearArchive(db, { lat: 46.6005, lon: 14.2005 }, 5000, false);
   expect(hits).toHaveLength(1);
@@ -173,6 +176,18 @@ it('lists segments of an antimeridian crossing in a narrow wrapped viewport and 
   expect(listArchiveSegments(db, {
     bbox: { ...viewport, minLon: -0.5, maxLon: 0.5 },
   }).map(({ clip: c }) => c.path)).toEqual(['greenwich']);
+});
+
+it('matches overview clips in a wide viewport by their full track, not the decimated overview', () => {
+  const wide = clip('wide', [
+    { lat: 10, lon: 179, tSec: 1, segment: 0 },
+    { lat: 10, lon: -179, tSec: 3, segment: 0 },
+  ]);
+  wide.record.track = [[{ lat: 10, lon: 179, tSec: 1 }, { lat: 10, lon: 0, tSec: 2 }, { lat: 10, lon: -179, tSec: 3 }]];
+  const db = index(wide);
+  const filters = { bbox: { minLat: 9, maxLat: 11, minLon: -0.5, maxLon: 0.5 } };
+  expect(listArchive(db, filters).map(({ path: name }) => name)).toEqual(['wide']);
+  expect(listArchiveClipOverviews(db, filters).map(({ path: name }) => name)).toEqual(['wide']);
 });
 
 it('keeps arcs that reach outside the raw latitude bounds in the SQL prefilter', () => {
