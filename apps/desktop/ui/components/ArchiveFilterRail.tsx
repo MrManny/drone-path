@@ -39,11 +39,14 @@ export function ArchiveFilterRail({
 
   return (
     <div className="archive-filter-rail" role="region" aria-label={t('archiveFilters.heading')}>
-      <fieldset className="archive-filter-duration">
-        <legend className="archive-filter-label">{t('archiveFilters.duration')}</legend>
-        <div className="archive-filter-readouts" aria-hidden="true">
-          <span>{formatTime(minDurationSec)}</span>
-          <span>{formatTime(maxDuration)}</span>
+      <fieldset className="archive-filter-duration" aria-label={t('archiveFilters.duration')}>
+        <div className="archive-filter-duration-head">
+          <span className="archive-filter-label">{t('archiveFilters.duration')}</span>
+          <div className="archive-filter-readouts" aria-hidden="true">
+            <span>{formatTime(minDurationSec)}</span>
+            <span className="archive-filter-readout-sep">–</span>
+            <span>{formatTime(maxDuration)}</span>
+          </div>
         </div>
         <div className="archive-filter-range" data-overlap={minDurationSec === maxDuration}>
           <div className="archive-filter-range-track" aria-hidden="true">
@@ -113,7 +116,7 @@ export function ArchiveFilterRail({
           </span>
         ) : null}
       </fieldset>
-      <div className="archive-filter-spatial">
+      <div className="archive-filter-row-2col">
         <label className="archive-filter-field" htmlFor={locationId}>
           <span className="archive-filter-label">{t('archiveFilters.location')}</span>
           <input
@@ -124,17 +127,6 @@ export function ArchiveFilterRail({
             onChange={(event) => onChange({ ...filters, location: event.currentTarget.value })}
           />
         </label>
-        <label className="archive-filter-toggle-row">
-          <input
-            type="checkbox"
-            className="toggle"
-            checked={filters.inMapView}
-            onChange={(event) => onChange({ ...filters, inMapView: event.currentTarget.checked })}
-          />
-          <span>{t('archiveFilters.inMapView')}</span>
-        </label>
-      </div>
-      <div className="archive-filter-footer">
         <label className="archive-filter-field" htmlFor={gpsId}>
           <span className="archive-filter-label">{t('archiveFilters.gps')}</span>
           <select id={gpsId} value={filters.gps} onChange={(event) => {
@@ -145,6 +137,17 @@ export function ArchiveFilterRail({
             <option value="yes">{t('archiveFilters.gpsYes')}</option>
             <option value="no">{t('archiveFilters.gpsNo')}</option>
           </select>
+        </label>
+      </div>
+      <div className="archive-filter-footer">
+        <label className="archive-filter-toggle-row">
+          <input
+            type="checkbox"
+            className="toggle"
+            checked={filters.inMapView}
+            onChange={(event) => onChange({ ...filters, inMapView: event.currentTarget.checked })}
+          />
+          <span>{t('archiveFilters.inMapView')}</span>
         </label>
         <button type="button" className="archive-filter-clear" disabled={!canClear} onClick={onClear}>
           {t('archiveFilters.clearAll')}

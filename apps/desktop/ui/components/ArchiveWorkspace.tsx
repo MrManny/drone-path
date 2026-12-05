@@ -127,7 +127,6 @@ export function ArchiveWorkspace({
     search,
     filters,
     activeFilterCount,
-    hasAnyFilter,
     exportFlightIds,
     setDetailViewportBbox,
     setMapView,
@@ -344,20 +343,35 @@ export function ArchiveWorkspace({
                         <RefreshCw aria-hidden="true" />
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      className="archive-export-trigger archive-header-icon"
+                      disabled={totalCount === 0 || scanning}
+                      aria-label={t('archiveWorkspace.exportArchive')}
+                      title={t('archiveWorkspace.exportArchive')}
+                      onClick={() =>
+                        setExportTarget({
+                          scope: exportFlightIds ? 'filtered' : 'all',
+                          flightIds: exportFlightIds,
+                        })
+                      }
+                    >
+                      <Download aria-hidden="true" />
+                    </button>
                     <button type="button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
                       <Folder aria-hidden="true" />
                       {t('archiveWorkspace.folders', { count: roots.length })}
                     </button>
                   </div>
                 </div>
-                <input
-                  type="search"
-                  aria-label={t('archiveWorkspace.searchFilenames')}
-                  placeholder={t('archiveWorkspace.searchFilenames')}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
                 <div className="archive-clips-actions">
+                  <input
+                    type="search"
+                    aria-label={t('archiveWorkspace.searchFilenames')}
+                    placeholder={t('archiveWorkspace.searchFilenames')}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
                   <button
                     type="button"
                     className="archive-filter-toggle"
@@ -369,29 +383,6 @@ export function ArchiveWorkspace({
                     {activeFilterCount > 0 ? (
                       <span className="archive-filter-count">{activeFilterCount}</span>
                     ) : null}
-                  </button>
-                  {hasAnyFilter ? (
-                    <button
-                      type="button"
-                      className="archive-filter-clear-all"
-                      onClick={clearFilters}
-                    >
-                      {t('archiveFilters.clearAll')}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="archive-export-trigger"
-                    disabled={totalCount === 0 || scanning}
-                    onClick={() =>
-                      setExportTarget({
-                        scope: exportFlightIds ? 'filtered' : 'all',
-                        flightIds: exportFlightIds,
-                      })
-                    }
-                  >
-                    <Download aria-hidden="true" />
-                    <span>{t('archiveWorkspace.exportArchive')}</span>
                   </button>
                   <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
                     onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
