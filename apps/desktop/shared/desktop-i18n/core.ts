@@ -21,20 +21,15 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && localeSet.has(value);
 }
 
-/** Resolves the first matching locale using the caller-supplied membership check. */
-export function resolveLocaleWith(
-  preference: string | null,
-  systemLanguages: readonly string[],
-  isSupported: (candidate: string) => candidate is Locale,
-): Locale {
-  if (preference !== null && isSupported(preference)) return preference;
+export function resolveLocale(preference: string | null, systemLanguages: readonly string[]): Locale {
+  if (preference !== null && isLocale(preference)) return preference;
   for (const language of systemLanguages) {
     try {
       const locale = new Intl.Locale(language);
       const parts = locale.baseName.split('-');
       while (parts.length > 0) {
         const candidate = parts.join('-');
-        if (isSupported(candidate)) return candidate;
+        if (isLocale(candidate)) return candidate;
         parts.pop();
       }
     } catch {
@@ -42,10 +37,6 @@ export function resolveLocaleWith(
     }
   }
   return DEFAULT_LOCALE;
-}
-
-export function resolveLocale(preference: string | null, systemLanguages: readonly string[]): Locale {
-  return resolveLocaleWith(preference, systemLanguages, isLocale);
 }
 
 export function languageName(locale: Locale): string {

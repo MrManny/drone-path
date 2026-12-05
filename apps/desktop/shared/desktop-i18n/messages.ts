@@ -1,25 +1,18 @@
 import {
   DEFAULT_LOCALE,
   createTranslator,
+  isLocale,
   languageName,
-  resolveLocaleWith,
+  resolveLocale,
   tEnglish,
 } from './core.js';
 import type { Catalog, LanguageSettings, Locale, Translate } from './core.js';
 import { catalogs } from './generated/catalogs.js';
 
-export { DEFAULT_LOCALE, languageName };
+export { DEFAULT_LOCALE, isLocale, languageName, resolveLocale };
 export type { LanguageSettings, Locale, Translate };
 
 const messages: Readonly<Record<Locale, Catalog>> = catalogs;
-
-export function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && Object.hasOwn(catalogs, value);
-}
-
-export function resolveLocale(preference: string | null, systemLanguages: readonly string[]): Locale {
-  return resolveLocaleWith(preference, systemLanguages, isLocale);
-}
 
 const translatorCache = new Map<Locale, Translate>([[DEFAULT_LOCALE, tEnglish]]);
 
