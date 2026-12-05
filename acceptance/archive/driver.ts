@@ -16,20 +16,24 @@ import {
   SHARPNESS_ANALYZER_VERSION,
 } from 'drone-path-core/sharpness';
 import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
+import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 
 export const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
+const SEEDED_FILE_SIZE = 1024;
 
 export interface SeededRecordingSpec {
   recording: string;
   route: string;
   availability?: 'online' | 'offline';
+  cameraTime?: string;
+  fileSize?: number;
 }
 
-interface CliOutcome {
+export interface CliOutcome {
   exitCode: number;
   stdout: string;
   stderr: string;
@@ -50,10 +54,18 @@ export interface ArchiveCliLaunch {
   env: NodeJS.ProcessEnv;
 }
 
+// Splits a command line on whitespace, keeping double-quoted arguments together.
+export function splitCommandLine(command: string): string[] {
+  const args: string[] = [];
+  for (const match of command.matchAll(/"([^"]*)"|(\S+)/gu)) args.push(match[1] ?? match[2]);
+  return args;
+}
+
 export class ArchiveCliDriver {
   private tmpRoot: string | null = null;
   private dbPath: string | null = null;
   private readonly seeded = new Map<string, ClipUpdate>();
+
 
   private ensureInitialized(): { tmpRoot: string; dbPath: string; recordingsDir: string } {
     if (this.tmpRoot === null || this.dbPath === null) {
@@ -78,16 +90,21 @@ export class ArchiveCliDriver {
         segments.push(...rawSegments);
       });
       const durationSec = route.at(-1)?.tSec ?? 0;
-      const mtimeMs = baseTimeMs + index * 60_000;
-      const cameraCreationTime = new Date(mtimeMs).toISOString();
+      const cameraTimeMs = entry.cameraTime === undefined ? baseTimeMs + index * 60_000 : Date.parse(entry.cameraTime);
+      if (!Number.isFinite(cameraTimeMs)) throw new Error(`invalid camera time '${entry.cameraTime}'`);
+      const mtimeMs = cameraTimeMs;
+      const cameraCreationTime = new Date(cameraTimeMs).toISOString();
+      const size = entry.fileSize ?? SEEDED_FILE_SIZE;
+      const key = process.platform === 'win32' ? filePath.toLowerCase() : filePath;
 
       return {
-        key: process.platform === 'win32' ? filePath.toLowerCase() : filePath,
+        key,
         availability: entry.availability ?? 'online',
         samples: sampleSegments(segments),
         overview: decimateSegments(segments, 60, 9),
+        segments: segmentFlightShots(trackRecords),
         fingerprint: {
-          size: 1024,
+          size,
           mtimeMs,
           srtSize: 256,
           srtMtimeMs: mtimeMs,
@@ -95,7 +112,7 @@ export class ArchiveCliDriver {
         },
         record: {
           path: filePath,
-          size: 1024,
+          size,
           mtimeMs,
           status: summary.fixCount > 0 ? 'ok' : 'no-gps',
           video: {
@@ -170,6 +187,27 @@ export class ArchiveCliDriver {
     return { dbPath, recordingsDir, env: this.isolatedEnv(tmpRoot) };
   }
 
+  seedSharpnessRun(recording: string, sampleCount: number): void {
+    const stride = 30;
+    this.seedSharpnessTimeline(
+      recording,
+      Array.from({ length: sampleCount }, (_, index) => ({
+        frameIndex: index * stride,
+        tSec: index,
+        sharpnessScore: 40 + index,
+        edgeCoverage: 0.01,
+      })),
+    );
+  }
+
+  createFile(fileName: string, content: string): void {
+    fs.writeFileSync(this.outputPath(fileName), content);
+  }
+
+  outputPath(fileName: string): string {
+    return path.resolve(this.ensureInitialized().recordingsDir, fileName);
+  }
+
   searchNear(locationName: string, radiusM: number): ArchiveSearchOutcome {
     const { dbPath } = this.ensureInitialized();
     const { lat, lon } = resolveLocation(locationName);
@@ -200,6 +238,24 @@ export class ArchiveCliDriver {
     return { ...outcome, outputPath };
   }
 
+  /**
+   * Runs `drone-path archive <command>` against the seeded archive from the recordings folder, so
+   * recording names and relative output files resolve there. Paths under that folder are reported
+   * relative to it in stdout and stderr.
+   */
+  runArchiveCommand(command: string): CliOutcome {
+    const { dbPath, recordingsDir } = this.ensureInitialized();
+    const args = splitCommandLine(command);
+    if (args.length === 0) throw new Error('expected an archive subcommand');
+    const outcome = this.runCli(`archive ${args[0]}`, ['archive', ...args, '--archive-db', dbPath]);
+    const prefix = recordingsDir + path.sep;
+    return {
+      exitCode: outcome.exitCode,
+      stdout: outcome.stdout.replaceAll(prefix, ''),
+      stderr: outcome.stderr.replaceAll(prefix, ''),
+    };
+  }
+
   private isolatedEnv(tmpRoot: string): NodeJS.ProcessEnv {
     const dataDir = path.join(tmpRoot, 'xdg-data');
     const cacheDir = path.join(tmpRoot, 'xdg-cache');
@@ -216,9 +272,9 @@ export class ArchiveCliDriver {
   }
 
   private runCli(label: string, args: readonly string[]): CliOutcome {
-    const { tmpRoot } = this.ensureInitialized();
+    const { tmpRoot, recordingsDir } = this.ensureInitialized();
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
-      cwd: tmpRoot,
+      cwd: recordingsDir,
       encoding: 'utf8',
       env: this.isolatedEnv(tmpRoot),
     });

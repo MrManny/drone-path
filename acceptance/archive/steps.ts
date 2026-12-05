@@ -9,6 +9,17 @@ import type { ArchiveAvailability } from 'drone-path-archive/query';
 
 import type { ArchiveWorld } from './world.js';
 
+function optionalCell(raw: string | undefined): string | undefined {
+  return raw === undefined || raw.trim() === '' ? undefined : raw.trim();
+}
+
+function parseFileSize(raw: string | undefined): number | undefined {
+  const value = optionalCell(raw);
+  if (value === undefined) return undefined;
+  if (!/^\d+$/u.test(value)) throw new Error(`unexpected file size '${raw}'`);
+  return Number(value);
+}
+
 function parseAvailability(raw: string | undefined): ArchiveAvailability | undefined {
   if (raw === undefined || raw.trim() === '') return undefined;
   if (raw === 'online' || raw === 'offline') return raw;
@@ -22,6 +33,8 @@ Given('an archive containing these indexed recordings:', function (this: Archive
       recording: row['recording'],
       route: row['route'],
       availability: parseAvailability(row['availability']),
+      cameraTime: optionalCell(row['camera time']),
+      fileSize: parseFileSize(row['file size']),
     })),
   );
 });

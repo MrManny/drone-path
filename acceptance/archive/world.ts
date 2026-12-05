@@ -2,7 +2,7 @@ import { After, setWorldConstructor, World } from '@cucumber/cucumber';
 import type { IWorldOptions } from '@cucumber/cucumber';
 
 import { ArchiveCliDriver } from './driver.js';
-import type { ArchiveExportOutcome, ArchiveSearchOutcome } from './driver.js';
+import type { ArchiveExportOutcome, ArchiveSearchOutcome, CliOutcome } from './driver.js';
 import { ArchiveMcpClient } from './mcp-driver.js';
 import type { McpToolOutcome } from './mcp-driver.js';
 
@@ -10,6 +10,7 @@ export class ArchiveWorld extends World {
   readonly driver = new ArchiveCliDriver();
   lastSearch: ArchiveSearchOutcome | null = null;
   lastExport: ArchiveExportOutcome | null = null;
+  lastCommand: CliOutcome | null = null;
   mcpClient: ArchiveMcpClient | null = null;
   lastToolNames: string[] | null = null;
   lastToolCall: McpToolOutcome | null = null;
