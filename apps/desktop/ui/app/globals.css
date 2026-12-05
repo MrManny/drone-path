@@ -2872,11 +2872,17 @@ input[type='radio']:disabled {
 .archive-export-trigger.is-open svg {
   transform: rotate(180deg);
 }
-.archive-export-panel {
+.archive-export-menu-panel {
   top: auto;
   bottom: calc(100% + 8px);
 }
-.archive-export-heading {
+.archive-export-menu-panel .menu-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archive-export-menu-heading {
   padding: 4px 8px 8px;
   font-size: 12px;
   line-height: 16px;

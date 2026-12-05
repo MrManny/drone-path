@@ -196,16 +196,16 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
         <ChevronDown aria-hidden="true" />
       </button>
       {open ? (
-        <div id={menuId} className="menu-panel archive-export-panel" role="menu" aria-label={menuLabel}
+        <div id={menuId} className="menu-panel archive-export-menu-panel" role="menu" aria-label={menuLabel}
           onKeyDown={onMenuKeyDown}>
           {choosing ? (
-            <div className="archive-export-heading" aria-hidden="true">{menuLabel}</div>
+            <div className="archive-export-menu-heading" aria-hidden="true">{menuLabel}</div>
           ) : null}
           {rows.map((row, index) => (
             <MenuRow
               key={row.key}
               label={row.label}
-              title={row.disabledReason}
+              title={row.disabledReason ?? (choosing ? row.label : undefined)}
               icon={row.icon}
               active={index === active}
               disabled={row.disabledReason !== undefined}
