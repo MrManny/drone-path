@@ -39,3 +39,13 @@ Feature: Browse flights in the archive-first explorer
     Then the visible start bubble for "harbor-pass.mp4" has keyboard focus
     When I press Enter without changing focus
     Then "harbor-pass.mp4" is selected in the Archive workspace
+
+  Scenario: Switch Archive grouping to show a single ungrouped list
+    Given a watched folder with these indexed recordings:
+      | recording        | route             |
+      | harbor-pass.mp4  | Harbor Promenade  |
+      | ridge-survey.mp4 | Mountain Overlook |
+    And I launch Drone Path Desktop
+    When I switch Archive grouping to "No grouping"
+    Then the flight sidepane lists both recordings
+    And the flight sidepane shows no date group headings

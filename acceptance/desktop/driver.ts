@@ -1075,6 +1075,17 @@ export class DesktopAppDriver {
     if (Math.abs(now - before) > 1) throw new Error(`expected sidepane scroll ${before}, got ${now}`);
   }
 
+  async setArchiveGrouping(label: string): Promise<void> {
+    const select = this.sidepane().getByRole('combobox', { name: 'Group flights', exact: true });
+    await select.selectOption({ label });
+  }
+
+  async assertNoDateGroupHeadings(): Promise<void> {
+    await poll('no date group headings in the flight sidepane', async () => {
+      return (await this.sidepane().locator('.archive-date-heading').count()) === 0;
+    });
+  }
+
   // ---- Search and filters --------------------------------------------------
 
   private searchBox(): Locator {

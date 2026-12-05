@@ -1370,6 +1370,28 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
     expect(headings()).toEqual(['January 3, 2026', 'January 1, 2026', 'Undated']);
 
+    const groupSelect = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group flights' });
+    expect(groupSelect.value).toBe('date');
+    fireEvent.change(groupSelect, { target: { value: 'none' } });
+    expect(headings()).toEqual([]);
+    const ungroupedCards = [...container.querySelectorAll('.archive-flight-list > .archive-flight')];
+    expect(ungroupedCards).toHaveLength(3);
+    expect(ungroupedCards.map((el) => el.querySelector('.archive-flight-date')?.textContent)).toEqual([
+      'January 3, 2026',
+      'January 1, 2026',
+      'Undated',
+    ]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'oldest' } });
+    expect(
+      [...container.querySelectorAll('.archive-flight-list > .archive-flight .archive-flight-date')].map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(['January 1, 2026', 'January 3, 2026', 'Undated']);
+    fireEvent.change(groupSelect, { target: { value: 'date' } });
+    expect(headings()).toEqual(['January 1, 2026', 'January 3, 2026', 'Undated']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
+    expect(headings()).toEqual(['January 3, 2026', 'January 1, 2026', 'Undated']);
+
     const search = screen.getByRole('searchbox', { name: 'Search filenames' });
     const queryCount = bridge.queryArchive.mock.calls.length;
     fireEvent.change(search, { target: { value: '  dji_0002.mp4  ' } });
@@ -1605,6 +1627,7 @@ describe('Unified archive-first explorer shell', () => {
     const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
     fireEvent.change(searchInput, { target: { value: 'DJI_000' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group flights' }), { target: { value: 'none' } });
 
     const scrollContainer = document.querySelector('.archive-list-scroll') as HTMLDivElement;
     scrollContainer.scrollTop = 180;
@@ -1635,6 +1658,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(scrollContainer.scrollTop).toBe(180);
     expect(searchInput.value).toBe('DJI_000');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort flights' }).value).toBe('newest');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Group flights' }).value).toBe('none');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
     expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }).getAttribute('data-selected')).toBe('true');

@@ -86,9 +86,12 @@
   "archiveWorkspace.flightClips": "{flight} の撮影動画を表示",
   "archiveWorkspace.folders": "フォルダー · {count}",
   "archiveWorkspace.gpsTrack": "GPS トラック",
+  "archiveWorkspace.groupByDate": "日付別",
+  "archiveWorkspace.groupFlights": "フライトのグループ化",
   "archiveWorkspace.indexingRecordings": "撮影動画をインデックス作成中…",
   "archiveWorkspace.newestFirst": "新しい順",
   "archiveWorkspace.noFilenameMatches": "検索に一致するファイル名はありません。",
+  "archiveWorkspace.noGrouping": "グループなし",
   "archiveWorkspace.oldestFirst": "古い順",
   "archiveWorkspace.searchCount": {
     "other": "全 {total} 件中 {count} 件が一致"
