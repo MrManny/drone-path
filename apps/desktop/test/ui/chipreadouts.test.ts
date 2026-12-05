@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { createTranslator } from '../../shared/desktop-i18n/core.js';
 import { chipAriaLabel, chipReadoutsAt, formatChipValue } from '../../ui/lib/chipreadouts.js';
 
 type Channels = Pick<SceneData, 'alt' | 'speed' | 'headingDeg'>;
@@ -58,6 +59,11 @@ describe('chipAriaLabel (#283)', () => {
     { name: 'speed off', chip: 'speed', on: false, want: 'Speed' },
   ] as const)('names $name with the full readout name', ({ chip, on, want }) => {
     expect(chipAriaLabel(chip, readouts, on)).toBe(want);
+  });
+
+  it('uses the locale decimal mark for speed', () => {
+    const t = createTranslator('fr', { 'chipreadouts.speedValue': '{name}, {value} m/s', 'chipreadouts.speed': 'Vitesse' });
+    expect(chipAriaLabel('speed', readouts, true, t)).toBe('Vitesse, 2,6 m/s');
   });
 
   it('falls back to the bare name when the value is missing', () => {

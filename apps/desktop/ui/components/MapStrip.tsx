@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import { Settings } from 'lucide-react';
 
+import { fixed } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
@@ -39,7 +40,7 @@ export function MapStrip({
   const t = useTranslation();
   const telemetry = useStripTelemetry(telemetrySource, frame, showTelemetry);
   const items: string[] = [];
-  if (telemetry.speed !== null) items.push(t('mapStrip.speedValue', { value: telemetry.speed }));
+  if (telemetry.speed !== null) items.push(t('mapStrip.speedValue', { value: fixed(telemetry.speed, 1) }));
   if (telemetry.alt !== null) items.push(t('mapStrip.altitudeValue', { value: telemetry.alt }));
   const hasTelemetry = items.length > 0;
 
