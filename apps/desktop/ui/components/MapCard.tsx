@@ -12,6 +12,7 @@ import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import type { FrameSource } from '../lib/framestore.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { BusyStatus } from './BusyStatus.js';
+import { useLatestRef } from '../hooks/useLatestRef.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
@@ -72,6 +73,24 @@ export function MapCard(props: MapCardProps) {
   const showBuildingCredit = readyBuildings !== null && creditedBuildings === readyBuildings;
   const replayReady = readyCamera !== null;
   const currentSource = useRef<typeof activeSource>(null);
+  const mapPaneRef = useRef<HTMLDivElement>(null);
+  const onZoomStep = withScene?.zoomControls?.onStep;
+  const onZoomStepRef = useLatestRef(onZoomStep);
+  const wheelZoomActive = Boolean(onZoomStep) && !replayReady;
+
+  useEffect(() => {
+    const pane = mapPaneRef.current;
+    if (!pane || !wheelZoomActive) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      onZoomStepRef.current?.(event.deltaY < 0 ? 1 : -1);
+    };
+    pane.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      pane.removeEventListener('wheel', handleWheel);
+    };
+  }, [wheelZoomActive, onZoomStepRef]);
 
   useLayoutEffect(() => {
     if (!readyCamera || !onReplayCamera) return;
@@ -127,7 +146,7 @@ export function MapCard(props: MapCardProps) {
         <div className="map-card-empty">{t('mapCard.noFlightPathYet')}</div>
       ) : (
         <>
-          <div className="map-card-map">
+          <div className="map-card-map" ref={mapPaneRef}>
             <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
               <MapIsland data={withScene.data} onScene={handleScene} trackSeek={withScene.trackSeek} />
             </div>
