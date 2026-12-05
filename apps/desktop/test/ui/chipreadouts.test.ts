@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SceneData } from 'drone-path-engine/renderer/scene';
-import { tEnglish } from '../../shared/desktop-i18n/loader.js';
+import { createTranslator } from '../../shared/desktop-i18n/core.js';
 import { chipAriaLabel, chipReadoutsAt, formatChipValue } from '../../ui/lib/chipreadouts.js';
 
 type Channels = Pick<SceneData, 'alt' | 'speed' | 'headingDeg'>;
@@ -42,9 +42,9 @@ describe('formatChipValue', () => {
     expect(formatChipValue('heading', { headingDeg: null, alt: null, speed: null }, 'en')).toBe('--');
   });
 
-  it('uses the app language decimal separator without digit grouping', () => {
+  it('uses the app language separators', () => {
     expect(formatChipValue('speed', chipReadoutsAt(CHANNELS, 1), 'de')).toBe('2,6');
-    expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'en')).toBe('1234');
+    expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'de')).toBe('1.234');
   });
 
   it('leaves the heading to the arrow glyph', () => {
@@ -66,9 +66,9 @@ describe('chipAriaLabel (#283)', () => {
     expect(chipAriaLabel(chip, readouts, on)).toBe(want);
   });
 
-  it('formats the spoken value in the app language', () => {
-    expect(chipAriaLabel('speed', readouts, true, tEnglish, 'de')).toBe('Speed, 2,6 m/s');
-    expect(chipAriaLabel('alt', readouts, true, tEnglish, 'de')).toBe('Altitude, 11 m');
+  it('uses the locale decimal mark for speed', () => {
+    const t = createTranslator('fr', { 'chipreadouts.speedValue': '{name}, {value} m/s', 'chipreadouts.speed': 'Vitesse' });
+    expect(chipAriaLabel('speed', readouts, true, t)).toBe('Vitesse, 2,6 m/s');
   });
 
   it('falls back to the bare name when the value is missing', () => {

@@ -8,7 +8,7 @@ import { sameStripTelemetry, stripTelemetryAt } from '../lib/stripreadout.js';
 
 const STILL_FRAME: FrameSource = { get: () => 0, subscribe: () => () => {} };
 
-// Returns the previous snapshot while the formatted values are unchanged, so
+// Returns the previous snapshot while the rounded values are unchanged, so
 // `useSyncExternalStore` skips re-rendering on frames that look the same.
 function stripSnapshot(
   source: Partial<TelemetrySource> | null | undefined,
@@ -22,7 +22,7 @@ function stripSnapshot(
   };
 }
 
-/** Formats the strip readout at the playhead; re-renders only when the formatted values change. */
+/** Formats the strip readout at the playhead; re-renders only when the rounded values change. */
 export function useStripTelemetry(
   source: Partial<TelemetrySource> | null | undefined,
   frame: FrameSource = STILL_FRAME,

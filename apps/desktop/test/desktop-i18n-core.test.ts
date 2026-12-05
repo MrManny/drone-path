@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+
+import { createTranslator, decimalSeparator, fixed, formatNumber } from '../shared/desktop-i18n/core.js';
+import type { Catalog } from '../shared/desktop-i18n/core.js';
+
+const CATALOG: Catalog = {
+  'archiveWorkspace.recordingCount': { one: '{count} recording', other: '{count} recordings' },
+  'archiveWorkspace.distanceKilometers': '{value} km',
+  'archiveWorkspace.distanceMeters': '{value} m',
+};
+
+describe('createTranslator number formatting', () => {
+  describe.for([
+    { locale: 'en', count: '1,234 recordings', km: '2.5 km', whole: '3.0 km', meters: '1,500.25 m' },
+    { locale: 'de', count: '1.234 recordings', km: '2,5 km', whole: '3,0 km', meters: '1.500,25 m' },
+    { locale: 'fr', count: '1\u202f234 recordings', km: '2,5 km', whole: '3,0 km', meters: '1\u202f500,25 m' },
+  ] as const)('in $locale', ({ locale, count, km, whole, meters }) => {
+    const t = createTranslator(locale, CATALOG);
+
+    it('groups digits and uses the locale decimal mark', () => {
+      expect(t('archiveWorkspace.recordingCount', { count: 1234 })).toBe(count);
+      expect(t('archiveWorkspace.distanceMeters', { value: 1500.25 })).toBe(meters);
+    });
+
+    it('keeps the requested fraction digits for fixed numbers', () => {
+      expect(t('archiveWorkspace.distanceKilometers', { value: fixed(2.54, 1) })).toBe(km);
+      expect(t('archiveWorkspace.distanceKilometers', { value: fixed(3, 1) })).toBe(whole);
+    });
+  });
+
+  it('formats with the locale of the catalog the message came from', () => {
+    const t = createTranslator('de', { 'archiveWorkspace.distanceMeters': '{value} m' });
+    expect(t('archiveWorkspace.distanceMeters', { value: 1234.5 })).toBe('1.234,5 m');
+    expect(t('archiveWorkspace.distanceKilometers', { value: fixed(1234.5, 1) })).toBe('1,234.5 km');
+  });
+
+  it('passes strings through unchanged', () => {
+    const t = createTranslator('de', CATALOG);
+    expect(t('archiveWorkspace.distanceMeters', { value: '1234.5' })).toBe('1234.5 m');
+  });
+
+  it('selects the plural form from a fixed count', () => {
+    const t = createTranslator('de', CATALOG);
+    expect(t('archiveWorkspace.recordingCount', { count: fixed(1, 0) })).toBe('1 recording');
+  });
+
+  it('never shows a rounded negative zero with a sign', () => {
+    const t = createTranslator('de', CATALOG);
+    expect(t('archiveWorkspace.distanceMeters', { value: -0 })).toBe('0 m');
+    expect(t('archiveWorkspace.distanceKilometers', { value: fixed(-0.04, 1) })).toBe('0,0 km');
+  });
+});
+
+describe('formatNumber and decimalSeparator', () => {
+  it.for([
+    { locale: 'en', separator: '.', speed: '2.6', alt: '1,234' },
+    { locale: 'de', separator: ',', speed: '2,6', alt: '1.234' },
+    { locale: 'ja', separator: '.', speed: '2.6', alt: '1,234' },
+  ] as const)('formats bare readouts in $locale', ({ locale, separator, speed, alt }) => {
+    expect(decimalSeparator(locale)).toBe(separator);
+    expect(formatNumber(locale, 2.56, 1)).toBe(speed);
+    expect(formatNumber(locale, 1234)).toBe(alt);
+    expect(formatNumber(locale, -0)).toBe('0');
+  });
+});

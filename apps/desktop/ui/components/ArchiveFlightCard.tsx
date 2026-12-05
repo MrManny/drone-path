@@ -8,7 +8,7 @@ import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
-import { useLocale, useTranslation } from '../lib/i18n.js';
+import { useTranslation } from '../lib/i18n.js';
 
 type Clip = ArchiveFlightClipDto;
 
@@ -90,7 +90,6 @@ interface ArchiveFlightCardProps extends ClipActions {
 
 export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
   const t = useTranslation();
-  const locale = useLocale();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
   const [filenameHovered, setFilenameHovered] = useState(false);
   const [filenameFocused, setFilenameFocused] = useState(false);
@@ -177,7 +176,7 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
               {gpsClips.length > 0 ? (
                 <>
                   <span aria-hidden="true">{' · '}</span>
-                  <span>{formatArchiveDistance(totalDistance, t, locale)}</span>
+                  <span>{formatArchiveDistance(totalDistance, t)}</span>
                 </>
               ) : null}
             </span>
@@ -213,7 +212,7 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
                       <span className="readout">
                         <span>{duration === null ? '--' : formatTime(duration)}</span>
                         <span aria-hidden="true">{' · '}</span>
-                        <span>{clip.telemetry ? formatArchiveDistance(clip.telemetry.trackDistanceM, t, locale) : '--'}</span>
+                        <span>{clip.telemetry ? formatArchiveDistance(clip.telemetry.trackDistanceM, t) : '--'}</span>
                       </span>
                       <ClipBadge clip={clip} />
                       {matching ? <span className="archive-flight-match">{t('archiveWorkspace.filenameMatch')}</span> : null}

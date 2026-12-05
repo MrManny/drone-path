@@ -1,8 +1,8 @@
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import type { UiSession } from '../../shared/ipc.js';
+import { decimalSeparator, formatNumber } from '../../shared/desktop-i18n/loader.js';
 import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 import { formatTime, formatTimeReadout } from './frametime.js';
-import { decimalSeparator, formatNumber } from './numberformat.js';
 
 type Metric = 'altitude' | 'speed' | 'sharpness';
 
@@ -117,7 +117,7 @@ export function timelineReadouts(
       const value = metric === 'sharpness' && halfFrameSec !== undefined
         ? nearestValueAt(points, time, halfFrameSec)
         : valueAt(points, time);
-      const text = value === null ? t('timelinePanel.unavailable') : formatNumber(locale, value, { maxFractionDigits: 1 });
+      const text = value === null ? t('timelinePanel.unavailable') : formatNumber(locale, Math.round(value * 10) / 10);
       const reading = value === null || metric === 'sharpness' ? text
         : metric === 'altitude' ? t('timelinePanel.meters', { value: text })
         : t('timelinePanel.metersPerSecond', { value: text });

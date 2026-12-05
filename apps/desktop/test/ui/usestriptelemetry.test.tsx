@@ -42,7 +42,7 @@ describe('useStripTelemetry', () => {
     expect(latest).toEqual({ speed: 1.3, alt: 13 });
   });
 
-  it('follows the frame store and re-renders only when the formatted values change', () => {
+  it('follows the frame store and re-renders only when the rounded values change', () => {
     const store = createFrameStore(0);
     const renders = vi.fn();
     render(<Probe source={SOURCE} frame={store} onRender={renders} />);

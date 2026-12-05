@@ -3,7 +3,13 @@ import { LOCALES, englishCatalog } from './generated/en.js';
 export const DEFAULT_LOCALE = 'en' as const;
 export type Locale = (typeof LOCALES)[number];
 type MessageKey = keyof typeof englishCatalog;
-type MessageValues = Readonly<Record<string, string | number>>;
+/** A number shown with exactly `fractionDigits` decimals in the message's locale. */
+export interface FixedNumber {
+  readonly number: number;
+  readonly fractionDigits: number;
+}
+type MessageValue = string | number | FixedNumber;
+type MessageValues = Readonly<Record<string, MessageValue>>;
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 export interface LanguageSettings {
   preference: string | null;
@@ -45,6 +51,51 @@ export function languageName(locale: Locale): string {
 
 const englishRules = new Intl.PluralRules(DEFAULT_LOCALE);
 
+export function fixed(number: number, fractionDigits: number): FixedNumber {
+  return { number, fractionDigits };
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(locale: Locale, fractionDigits: number | undefined): Intl.NumberFormat {
+  const cacheKey = `${locale}|${fractionDigits ?? ''}`;
+  let format = numberFormats.get(cacheKey);
+  if (!format) {
+    // 'negative' keeps a rounded -0 (e.g. an altitude of -0.1 m) from reading "-0".
+    format = new Intl.NumberFormat(locale, fractionDigits === undefined
+      ? { signDisplay: 'negative' }
+      : { signDisplay: 'negative', minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
+    numberFormats.set(cacheKey, format);
+  }
+  return format;
+}
+
+/** Formats a number shown outside a message (e.g. a bare readout) with the locale's separators. */
+export function formatNumber(locale: Locale, value: number, fractionDigits?: number): string {
+  return numberFormat(locale, fractionDigits).format(value);
+}
+
+const decimalSeparators = new Map<Locale, string>();
+
+export function decimalSeparator(locale: Locale): string {
+  let separator = decimalSeparators.get(locale);
+  if (separator === undefined) {
+    separator = numberFormat(locale, 1).formatToParts(1.5).find(({ type }) => type === 'decimal')?.value ?? '.';
+    decimalSeparators.set(locale, separator);
+  }
+  return separator;
+}
+
+function formatValue(value: MessageValue, locale: Locale): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return formatNumber(locale, value);
+  return formatNumber(locale, value.number, value.fractionDigits);
+}
+
+function pluralOperand(value: MessageValue | undefined): number {
+  return typeof value === 'object' ? value.number : Number(value);
+}
+
 /** Builds a message translator for one locale with English fallback. */
 export function createTranslator(
   locale: Locale,
@@ -56,12 +107,13 @@ export function createTranslator(
     const local = Object.hasOwn(entries, key) ? entries[key] : undefined;
     const message = local ?? (Object.hasOwn(fallback, key) ? fallback[key] : undefined);
     if (message === undefined) return '';
+    const messageLocale = local === undefined ? DEFAULT_LOCALE : locale;
     const rules = local === undefined ? englishRules : pluralRules;
     const template = typeof message === 'string'
       ? message
-      : message[rules.select(Number(values.count))] ?? message.other;
+      : message[rules.select(pluralOperand(values.count))] ?? message.other;
     return template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) =>
-      Object.hasOwn(values, name) ? String(values[name]) : '',
+      Object.hasOwn(values, name) ? formatValue(values[name], messageLocale) : '',
     );
   };
 }

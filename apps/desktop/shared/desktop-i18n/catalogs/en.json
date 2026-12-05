@@ -233,11 +233,21 @@
   "exportstate.exporting": "Exporting {percent}%",
   "exportstate.finished": "Export finished.",
   "exportstate.preparing": "Preparing…",
-  "exportsummary.seconds": "{duration} s",
-  "exportsummary.specs": {
-    "one": "{count} frames{rate}{duration} · {width}×{height}",
-    "other": "{count} frames{rate}{duration} · {width}×{height}"
+  "exportsummary.frames": {
+    "one": "{count} frame · {width}×{height}",
+    "other": "{count} frames · {width}×{height}"
   },
+  "exportsummary.framesRate": {
+    "one": "{count} frame @ {rate} · {width}×{height}",
+    "other": "{count} frames @ {rate} · {width}×{height}"
+  },
+  "exportsummary.framesRateDuration": {
+    "one": "{count} frame @ {rate} · {duration} · {width}×{height}",
+    "other": "{count} frames @ {rate} · {duration} · {width}×{height}"
+  },
+  "exportsummary.rateSize": "{rate} · {width}×{height}",
+  "exportsummary.seconds": "{duration} s",
+  "exportsummary.size": "{width}×{height}",
   "exportsummary.underSecond": "<1 s",
   "field.mustBe": "Must be {rule}.",
   "filmstrip.preparingFilmstrip": "Preparing filmstrip…",

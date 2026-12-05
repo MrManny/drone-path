@@ -1,17 +1,20 @@
 import {
   DEFAULT_LOCALE,
   createTranslator,
+  decimalSeparator,
+  fixed,
+  formatNumber,
   isLocale,
   languageName,
   locales,
   resolveLocale,
   tEnglish,
 } from './core.js';
-import type { LanguageSettings, Locale, Translate } from './core.js';
+import type { FixedNumber, LanguageSettings, Locale, Translate } from './core.js';
 import { localeLoaders } from './generated/loaders.js';
 
-export { DEFAULT_LOCALE, isLocale, languageName, locales, resolveLocale, tEnglish };
-export type { LanguageSettings, Locale, Translate };
+export { DEFAULT_LOCALE, decimalSeparator, fixed, formatNumber, isLocale, languageName, locales, resolveLocale, tEnglish };
+export type { FixedNumber, LanguageSettings, Locale, Translate };
 
 const translatorCache = new Map<Locale, Translate>([[DEFAULT_LOCALE, tEnglish]]);
 const pendingLoads = new Map<Locale, Promise<Translate>>();

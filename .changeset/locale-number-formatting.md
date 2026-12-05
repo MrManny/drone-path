@@ -2,4 +2,4 @@
 "drone-path-desktop": patch
 ---
 
-Desktop readouts (HUD chips, map strip, timeline, and Archive distances and coordinates) now format numbers with the selected app language's decimal separator instead of always using "." or the operating system's locale.
+Numbers in desktop messages now follow the selected language: recording counts get grouping separators and distances and speeds use the local decimal mark (for example "2,5 km" in German, French, and Spanish).

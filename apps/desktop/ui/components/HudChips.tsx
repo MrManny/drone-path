@@ -41,7 +41,7 @@ export function HudChips({
         // On-video pills abbreviate (HDG/ALT/SPD), so the aria-label carries
         // the full readout name and its value; the heading arrow encodes the
         // heading as rotation only (WCAG 1.1.1).
-        const ariaLabel = chipAriaLabel(chip, readouts, on, t, locale);
+        const ariaLabel = chipAriaLabel(chip, readouts, on, t);
         return (
           <button
             key={chip}
