@@ -25,6 +25,11 @@ describe('timelineData', () => {
     expect(timelineReadouts(data, 0, tEnglish, 'en')[0].reading).toBe('12.5 m');
   });
 
+  it('rounds a negative halfway altitude away from zero', () => {
+    const scene = { ...SESSION.scene, alt: [-12.25, -12.25], speed: [0, 0] };
+    expect(timelineReadouts(timelineData({ ...SESSION, scene }), 0, tEnglish, 'en')[0].reading).toBe('-12.3 m');
+  });
+
   it('omits missing telemetry independently and keeps zero as a measurement', () => {
     const scene = { ...SESSION.scene, alt: [null, NaN], speed: [0, null] };
     const data = timelineData({ ...SESSION, scene });
