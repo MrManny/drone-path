@@ -6,21 +6,27 @@ import path from 'node:path';
 import type { NearHit } from 'drone-path-archive/query';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
+import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
 import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from 'drone-path-archive/store';
 import type { ClipUpdate } from 'drone-path-archive/store';
+import { SHARPNESS_ANALYZER_METHOD, SHARPNESS_ANALYZER_VERSION } from 'drone-path-core/sharpness';
+import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 
 const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
+const SEEDED_FILE_SIZE = 1024;
 
 export interface SeededRecordingSpec {
   recording: string;
   route: string;
   availability?: 'online' | 'offline';
+  cameraTime?: string;
+  fileSize?: number;
 }
 
-interface CliOutcome {
+export interface CliOutcome {
   exitCode: number;
   stdout: string;
   stderr: string;
@@ -34,26 +40,45 @@ export interface ArchiveExportOutcome extends CliOutcome {
   outputPath: string;
 }
 
-export class ArchiveCliDriver {
-  private tmpRoot: string | null = null;
-  private dbPath: string | null = null;
+interface Workspace {
+  tmpRoot: string;
+  dbPath: string;
+  workDir: string;
+}
 
-  private ensureInitialized(): { tmpRoot: string; dbPath: string } {
-    if (this.tmpRoot === null || this.dbPath === null) {
-      this.tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-archive-')));
-      this.dbPath = path.join(this.tmpRoot, 'archive.sqlite');
+interface SeededClip {
+  key: string;
+  size: number;
+  mtimeMs: number;
+}
+
+// Splits a command line on whitespace, keeping double-quoted arguments together.
+export function splitCommandLine(command: string): string[] {
+  const args: string[] = [];
+  for (const match of command.matchAll(/"([^"]*)"|(\S+)/gu)) args.push(match[1] ?? match[2]);
+  return args;
+}
+
+export class ArchiveCliDriver {
+  private workspace: Workspace | null = null;
+  private readonly seededClips = new Map<string, SeededClip>();
+
+  private ensureInitialized(): Workspace {
+    if (this.workspace === null) {
+      const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dronepath-acc-archive-')));
+      const workDir = path.join(tmpRoot, 'recordings');
+      fs.mkdirSync(workDir, { recursive: true });
+      this.workspace = { tmpRoot, dbPath: path.join(tmpRoot, 'archive.sqlite'), workDir };
     }
-    return { tmpRoot: this.tmpRoot, dbPath: this.dbPath };
+    return this.workspace;
   }
 
   seedRecordings(entries: readonly SeededRecordingSpec[]): void {
-    const { tmpRoot, dbPath } = this.ensureInitialized();
-    const recordingsDir = path.join(tmpRoot, 'recordings');
-    fs.mkdirSync(recordingsDir, { recursive: true });
+    const { dbPath, workDir } = this.ensureInitialized();
 
     const baseTimeMs = Date.parse('2026-06-15T10:00:00Z');
     const updates: ClipUpdate[] = entries.map((entry, index) => {
-      const filePath = path.join(recordingsDir, entry.recording);
+      const filePath = path.join(workDir, entry.recording);
       const route = resolveRoute(entry.route);
       const trackRecords = routeToTrackRecords(route);
       const segments: ScanPoint[][] = [];
@@ -61,16 +86,22 @@ export class ArchiveCliDriver {
         segments.push(...rawSegments);
       });
       const durationSec = route.at(-1)?.tSec ?? 0;
-      const mtimeMs = baseTimeMs + index * 60_000;
-      const cameraCreationTime = new Date(mtimeMs).toISOString();
+      const cameraTimeMs = entry.cameraTime === undefined ? baseTimeMs + index * 60_000 : Date.parse(entry.cameraTime);
+      if (!Number.isFinite(cameraTimeMs)) throw new Error(`invalid camera time '${entry.cameraTime}'`);
+      const mtimeMs = cameraTimeMs;
+      const cameraCreationTime = new Date(cameraTimeMs).toISOString();
+      const size = entry.fileSize ?? SEEDED_FILE_SIZE;
+      const key = process.platform === 'win32' ? filePath.toLowerCase() : filePath;
+      this.seededClips.set(entry.recording, { key, size, mtimeMs });
 
       return {
-        key: process.platform === 'win32' ? filePath.toLowerCase() : filePath,
+        key,
         availability: entry.availability ?? 'online',
         samples: sampleSegments(segments),
         overview: decimateSegments(segments, 60, 9),
+        segments: segmentFlightShots(trackRecords),
         fingerprint: {
-          size: 1024,
+          size,
           mtimeMs,
           srtSize: 256,
           srtMtimeMs: mtimeMs,
@@ -78,7 +109,7 @@ export class ArchiveCliDriver {
         },
         record: {
           path: filePath,
-          size: 1024,
+          size,
           mtimeMs,
           status: summary.fixCount > 0 ? 'ok' : 'no-gps',
           video: {
@@ -106,6 +137,36 @@ export class ArchiveCliDriver {
     withArchiveStore(dbPath, (store) => {
       store.commit(0, updates, [], [], []);
     });
+  }
+
+  seedSharpnessRun(recording: string, sampleCount: number): void {
+    const { dbPath } = this.ensureInitialized();
+    const clip = this.seededClips.get(recording);
+    if (!clip) throw new Error(`recording '${recording}' is not seeded in the archive`);
+    const stride = 30;
+    withArchiveStore(dbPath, (store) => {
+      store.saveSharpnessRun({
+        clipKey: clip.key,
+        fingerprintKey: sharpnessFingerprintKey(clip.size, clip.mtimeMs),
+        method: SHARPNESS_ANALYZER_METHOD,
+        version: SHARPNESS_ANALYZER_VERSION,
+        settingsJson: serializeSharpnessSettings({ mode: 'sampled', stride, analysisWidth: 640, minEdgeCoverage: 0.002 }),
+        samples: Array.from({ length: sampleCount }, (_, index) => ({
+          frameIndex: index * stride,
+          tSec: index,
+          sharpnessScore: 40 + index,
+          edgeCoverage: 0.01,
+        })),
+      });
+    });
+  }
+
+  createFile(fileName: string, content: string): void {
+    fs.writeFileSync(this.outputPath(fileName), content);
+  }
+
+  outputPath(fileName: string): string {
+    return path.resolve(this.ensureInitialized().workDir, fileName);
   }
 
   searchNear(locationName: string, radiusM: number): ArchiveSearchOutcome {
@@ -138,15 +199,33 @@ export class ArchiveCliDriver {
     return { ...outcome, outputPath };
   }
 
+  /**
+   * Runs `drone-path archive <command>` against the seeded archive from the recordings folder, so
+   * recording names and relative output files resolve there. Paths under that folder are reported
+   * relative to it in stdout and stderr.
+   */
+  runArchiveCommand(command: string): CliOutcome {
+    const { dbPath, workDir } = this.ensureInitialized();
+    const args = splitCommandLine(command);
+    if (args.length === 0) throw new Error('expected an archive subcommand');
+    const outcome = this.runCli(`archive ${args[0]}`, ['archive', ...args, '--archive-db', dbPath]);
+    const prefix = workDir + path.sep;
+    return {
+      exitCode: outcome.exitCode,
+      stdout: outcome.stdout.replaceAll(prefix, ''),
+      stderr: outcome.stderr.replaceAll(prefix, ''),
+    };
+  }
+
   private runCli(label: string, args: readonly string[]): CliOutcome {
-    const { tmpRoot } = this.ensureInitialized();
+    const { tmpRoot, workDir } = this.ensureInitialized();
     const dataDir = path.join(tmpRoot, 'xdg-data');
     const cacheDir = path.join(tmpRoot, 'xdg-cache');
     fs.mkdirSync(dataDir, { recursive: true });
     fs.mkdirSync(cacheDir, { recursive: true });
 
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
-      cwd: tmpRoot,
+      cwd: workDir,
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -172,10 +251,10 @@ export class ArchiveCliDriver {
   }
 
   dispose(): void {
-    if (this.tmpRoot !== null) {
-      fs.rmSync(this.tmpRoot, { recursive: true, force: true });
-      this.tmpRoot = null;
-      this.dbPath = null;
+    if (this.workspace !== null) {
+      fs.rmSync(this.workspace.tmpRoot, { recursive: true, force: true });
+      this.workspace = null;
     }
+    this.seededClips.clear();
   }
 }
