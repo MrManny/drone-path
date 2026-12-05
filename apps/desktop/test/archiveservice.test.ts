@@ -222,6 +222,55 @@ describe('createArchiveService', () => {
     ]);
   });
 
+  it('throttles a burst of per-file progress and flushes the latest count before done', async () => {
+    const dir = tmpDir();
+    const clips = Array.from({ length: 500 }, (_, i) => path.join(dir, `DJI_${String(i).padStart(4, '0')}.MP4`));
+    const { service, progressEvents } = makeHarness({
+      initialRoots: [dir],
+      scanArchive: async (_dirs, opts) => {
+        const records = clips.map((clip) => makeScanRecord(clip));
+        for (const r of records) opts.onRecord?.(r);
+        return records;
+      },
+    });
+
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      await service.scan();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(progressEvents).toEqual([
+      { phase: 'scanning', scanned: 0, status: 'running' },
+      { phase: 'scanning', scanned: 1, currentPath: clips[0], status: 'running' },
+      { phase: 'scanning', scanned: 500, currentPath: clips[499], status: 'running' },
+      { phase: 'done', scanned: 500, total: 500, status: 'done' },
+    ]);
+  });
+
+  it('flushes the latest throttled count before a canceled event', async () => {
+    const dir = tmpDir();
+    const { service, progressEvents } = makeHarness({
+      initialRoots: [dir],
+      scanArchive: (_dirs, opts) =>
+        new Promise((_resolve, reject) => {
+          opts.onRecord?.(makeScanRecord(path.join(dir, 'a.mp4')));
+          opts.onRecord?.(makeScanRecord(path.join(dir, 'b.mp4')));
+          opts.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          });
+        }),
+    });
+
+    const pending = service.scan();
+    service.cancelScan();
+    await expect(pending).rejects.toMatchObject({ code: 'ARCHIVE_SCAN_CANCELED' });
+    expect(progressEvents.slice(-2)).toEqual([
+      { phase: 'scanning', scanned: 2, currentPath: path.join(dir, 'b.mp4'), status: 'running' },
+      { phase: 'canceled', scanned: 2, status: 'canceled' },
+    ]);
+  });
+
   it('rejects concurrent scans with ARCHIVE_SCAN_RUNNING', async () => {
     const dir = tmpDir();
     let release!: () => void;
