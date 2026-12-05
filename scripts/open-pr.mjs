@@ -3,16 +3,14 @@
 // against [base] (defaults to main). Fails fast via evaluateGate when a
 // feat:/fix:/release: title lacks its required artifact, then runs safe_push.
 // The PR gets the labels of the first issue the body references ("Refs #42",
-// "Closes #42", "Fixes #42"), is assigned to you ("Assigned PR to @me"), and
-// that issue moves to "In review" ("Issue 42 set to 'in review'"). Assignment
-// and project status steps are best-effort and never block the PR. Part of
-// the agent tooling in scripts/; not shipped in the app or bundle.
+// "Closes #42", "Fixes #42") and is assigned to you ("Assigned PR to @me").
+// Assignment is best-effort and never blocks the PR. Part of the agent tooling
+// in scripts/; not shipped in the app or bundle.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateGate, prNeedsArtifact } from '../packages/tooling/src/changeset-gate.ts';
 import { listChangedFiles } from './check-changeset.mjs';
-import { setIssueStatus } from './lib/project.mjs';
 import { exec, execOrThrow } from './lib/exec.mjs';
 import { ERROR_PREFIX, errorMessage } from '../packages/core/src/errors.ts';
 
@@ -23,7 +21,7 @@ function issueLabels(issue) {
   return JSON.parse(json).labels.map((label) => label.name);
 }
 
-// Best-effort like the project status: a missed assignment notes to stderr
+// Best-effort: a missed assignment notes to stderr
 // but must never undo a PR that already opened.
 function assignPrToMe() {
   try {
@@ -34,7 +32,7 @@ function assignPrToMe() {
   }
 }
 
-function runOpenPr(argv) {
+export function runOpenPr(argv) {
   const [title, bodyPath, base = 'main'] = argv;
   if (!title || !bodyPath) {
     console.error(`${ERROR_PREFIX}usage: node scripts/open-pr.mjs <title> <body_path> [base]`);
@@ -60,9 +58,6 @@ function runOpenPr(argv) {
     for (const label of issue ? issueLabels(issue) : []) args.push('--label', label);
     execOrThrow('gh', args, { stdio: 'inherit' });
     assignPrToMe();
-    if (issue && setIssueStatus(issue, 'In review')) {
-      console.log(`Issue ${issue} set to 'in review'`);
-    }
     return 0;
   } catch (error) {
     console.error(`${ERROR_PREFIX}${errorMessage(error)}`);

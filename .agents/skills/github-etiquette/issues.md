@@ -31,11 +31,8 @@ Current taxonomy on the repository:
 
 ## Planning
 
-Planning happens in a GitHub Project, not in milestones; newly filed issues are added to it automatically.
-
-- Project commands need extra OAuth scopes: `gh auth refresh -s read:project` to read, add `write:project` to add or edit items.
-
-Project management belongs to the humans. Don't change anything in the project unless explicitly asked to by a human.
+GitHub Issues are used for day-to-day tracking, with milestones available when a
+group of issues needs a shared target.
 
 ## Epics and issue relationships
 
