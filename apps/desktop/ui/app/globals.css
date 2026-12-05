@@ -2011,7 +2011,8 @@ input[type='radio']:disabled {
   gap: 6px;
   flex: none;
 }
-.archive-rescan-icon {
+.archive-rescan-icon,
+.archive-header-icon {
   min-width: var(--control-h);
   min-height: var(--control-h);
   padding: 0;
@@ -2136,21 +2137,24 @@ input[type='radio']:disabled {
 .archive-clips-summary {
   flex: none;
   display: grid;
-  gap: 10px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--hairline);
 }
-.archive-clips-summary input[type='search'],
+.archive-clips-actions input[type='search'],
 .archive-clips-actions select {
   min-width: 0;
-  min-height: var(--control-h);
-  padding: 0 10px;
+  min-height: 30px;
+  padding: 0 8px;
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
   color: var(--text);
   background: var(--surface-2);
   font: inherit;
   font-size: 13px;
+}
+.archive-clips-actions input[type='search'] {
+  flex: 1 1 0;
 }
 .archive-clips-summary input::placeholder {
   color: var(--text-3);
@@ -2162,7 +2166,7 @@ input[type='radio']:disabled {
   gap: 2px 8px;
 }
 .archive-clips-actions select {
-  margin-inline-start: auto;
+  flex: 0 0 auto;
   max-width: 100%;
 }
 .archive-list-scroll {
@@ -2179,23 +2183,27 @@ input[type='radio']:disabled {
 .archive-list-scroll > .prepare-status {
   margin: 10px 16px 0;
 }
-.archive-filter-toggle,
-.archive-export-trigger,
-.archive-filter-clear,
-.archive-filter-clear-all {
-  min-height: var(--control-h);
-  padding: 0 10px;
+.archive-filter-toggle {
+  min-height: 30px;
+  padding: 0 8px;
   font-size: 13px;
+  flex: 0 0 auto;
+}
+.archive-filter-clear {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex: 0 0 auto;
 }
 .archive-clips-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
 }
 @media (max-width: 1100px) {
   .archive-clips-actions :is(button, select) {
-    padding-inline: 7px;
+    padding-inline: 6px;
   }
 }
 .archive-filter-count {
@@ -2214,11 +2222,11 @@ input[type='radio']:disabled {
 }
 .archive-filter-rail {
   flex: none;
-  margin: 10px 14px 0;
+  margin: 8px 14px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
+  gap: 8px;
+  padding: 8px 10px;
   background: var(--surface-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
@@ -2231,28 +2239,36 @@ input[type='radio']:disabled {
   border: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+}
+.archive-filter-duration-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 .archive-filter-date-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
+}
+.archive-filter-row-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 6px;
+  align-items: end;
 }
 .archive-filter-sublabel {
   font-size: 11px;
   font-weight: 400;
   color: var(--text-3);
 }
-.archive-filter-spatial {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .archive-filter-toggle-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  min-width: 0;
+  font-size: 12px;
   color: var(--text-2);
   cursor: pointer;
 }
@@ -2261,7 +2277,7 @@ input[type='radio']:disabled {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .archive-filter-label {
   padding: 0;
@@ -2275,7 +2291,7 @@ input[type='radio']:disabled {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: var(--control-h);
+  min-height: 30px;
   padding: 0 8px;
   font: inherit;
   font-size: 13px;
@@ -2293,16 +2309,20 @@ input[type='radio']:disabled {
 }
 .archive-filter-readouts {
   display: flex;
-  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.archive-filter-readout-sep {
+  color: var(--text-3);
 }
 .archive-filter-range {
   --archive-filter-thumb-size: 16px;
   display: grid;
   align-items: center;
-  height: 32px;
+  height: 24px;
   position: relative;
 }
 .archive-filter-range-track {
@@ -2358,7 +2378,8 @@ input[type='radio']:disabled {
 }
 .archive-filter-footer {
   display: flex;
-  align-items: end;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 .archive-empty {
