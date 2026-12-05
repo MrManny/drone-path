@@ -17,12 +17,24 @@ export interface PullRequestReview {
   } | null;
 }
 
-export interface SpecOwnershipInput {
-  changedPaths: readonly string[];
-  headSha: string;
+export interface PullRequestComment {
+  id: number;
+  body: string | null;
+  createdAt: string | null;
+  user: PullRequestReview['user'];
+}
+
+interface SpecOwnershipDiscussion {
   prAuthorLogin: string;
   reviews: readonly PullRequestReview[];
+  comments?: readonly PullRequestComment[];
   maintainers?: readonly string[];
+}
+
+export interface SpecOwnershipInput extends SpecOwnershipDiscussion {
+  changedPaths: readonly string[];
+  headSha: string;
+  changedPathsSinceSanction?: ReadonlyMap<string, readonly string[]>;
 }
 
 export type SpecOwnershipOutcome =
@@ -61,11 +73,44 @@ function isHumanMaintainer(
   return maintainerSet.has(user.login.toLowerCase());
 }
 
-function reviewSortOrder(a: PullRequestReview, b: PullRequestReview): number {
-  const timeA = a.submittedAt ? Date.parse(a.submittedAt) : 0;
-  const timeB = b.submittedAt ? Date.parse(b.submittedAt) : 0;
+type DiscussionEntry =
+  | (PullRequestReview & { kind: 'review'; timestamp: string | null })
+  | (PullRequestComment & { kind: 'comment'; timestamp: string | null });
+
+function discussionSortOrder(a: DiscussionEntry, b: DiscussionEntry): number {
+  const timeA = a.timestamp ? Date.parse(a.timestamp) : 0;
+  const timeB = b.timestamp ? Date.parse(b.timestamp) : 0;
   if (timeA !== timeB) return timeA - timeB;
-  return a.id - b.id;
+  return a.kind === b.kind ? a.id - b.id : a.kind === 'comment' ? -1 : 1;
+}
+
+export function findSpecSanctions(input: SpecOwnershipDiscussion): { sha: string; login: string }[] {
+  const maintainers = input.maintainers ?? DESIGNATED_SPEC_MAINTAINERS;
+  const maintainerSet = new Set(maintainers.map((login) => login.toLowerCase()));
+  const prAuthor = input.prAuthorLogin.trim().toLowerCase();
+  const discussion: DiscussionEntry[] = [
+    ...input.reviews.map((review) => ({ ...review, kind: 'review' as const, timestamp: review.submittedAt })),
+    ...(input.comments ?? []).map((comment) => ({ ...comment, kind: 'comment' as const, timestamp: comment.createdAt })),
+  ];
+  const sanctions: { sha: string; login: string }[] = [];
+  for (const entry of discussion.sort(discussionSortOrder)) {
+    if (!isHumanMaintainer(entry.user, maintainerSet)) continue;
+    if (entry.kind === 'review') {
+      const state = entry.state.toUpperCase();
+      if (state === 'CHANGES_REQUESTED') {
+        sanctions.length = 0;
+        continue;
+      }
+      if (state !== 'APPROVED' && !(state === 'COMMENTED' && entry.user.login.toLowerCase() === prAuthor)) continue;
+    }
+
+    const marker = extractSpecSanctionSha(entry.body);
+    if (!marker) continue;
+    const sha = entry.kind === 'review' ? entry.commitId?.trim().toLowerCase() ?? '' : marker;
+    if (!HEX_SHA.test(sha) || !sha.startsWith(marker)) continue;
+    sanctions.push({ sha, login: entry.user.login });
+  }
+  return sanctions;
 }
 
 export function evaluateSpecOwnershipGate(input: SpecOwnershipInput): SpecOwnershipOutcome {
@@ -82,46 +127,25 @@ export function evaluateSpecOwnershipGate(input: SpecOwnershipInput): SpecOwners
     };
   }
 
-  const maintainers = input.maintainers ?? DESIGNATED_SPEC_MAINTAINERS;
-  const maintainerSet = new Set(maintainers.map((login) => login.toLowerCase()));
-  const prAuthor = input.prAuthorLogin.trim().toLowerCase();
-
-  let sanctionedBy: string | null = null;
-  for (const review of [...input.reviews].sort(reviewSortOrder)) {
-    if (!isHumanMaintainer(review.user, maintainerSet)) continue;
-    const state = review.state.toUpperCase();
-    if (state === 'DISMISSED') continue;
-    if (state === 'CHANGES_REQUESTED') {
-      sanctionedBy = null;
-      continue;
-    }
-
-    const reviewSha = review.commitId?.trim().toLowerCase() ?? '';
-    if (reviewSha !== headSha) continue;
-
-    const reviewer = review.user.login.toLowerCase();
-    const allowedStates = reviewer === prAuthor ? new Set(['APPROVED', 'COMMENTED']) : new Set(['APPROVED']);
-    if (!allowedStates.has(state)) continue;
-
-    const sanctionSha = extractSpecSanctionSha(review.body);
-    if (!sanctionSha || !headSha.startsWith(sanctionSha)) continue;
-
-    sanctionedBy = review.user.login;
-  }
-
-  if (sanctionedBy !== null) {
+  const sanction = findSpecSanctions(input).findLast(({ sha }) => {
+    if (headSha === sha) return true;
+    const changedPaths = input.changedPathsSinceSanction?.get(sha);
+    return changedPaths !== undefined && !changedPaths.some(isProtectedSpecPath);
+  });
+  if (sanction) {
     return {
       ok: true,
-      note: `spec-ownership: sanctioned for ${headSha.slice(0, 7)} by @${sanctionedBy} (${protectedPaths.length} protected path(s))`,
+      note: `spec-ownership: sanctioned for ${headSha.slice(0, 7)} by @${sanction.login} (${protectedPaths.length} protected path(s))`,
     };
   }
 
   const shortHead = headSha.slice(0, 7);
   const pathList = protectedPaths.join(', ');
+  const maintainers = input.maintainers ?? DESIGNATED_SPEC_MAINTAINERS;
   return {
     ok: false,
     error:
       `protected specification paths changed (${pathList}) without a qualifying human maintainer sanction on ${shortHead}; ` +
-      `a designated maintainer (${maintainers.map((m) => `@${m}`).join(', ')}) must submit a PR review on ${shortHead} containing \`Spec-Sanction: ${shortHead}\``,
+      `a designated maintainer (${maintainers.map((m) => `@${m}`).join(', ')}) must post \`Spec-Sanction: ${shortHead}\` in a PR conversation comment or qualifying review`,
   };
 }
