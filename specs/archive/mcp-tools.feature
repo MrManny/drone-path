@@ -111,23 +111,17 @@ Feature: Query the archive through the MCP server
     When an MCP client calls "archive_get_sharpness" for the recording "unknown.mp4"
     Then the MCP tool call fails with "clip is not indexed in archive"
 
-  Scenario: An unknown argument is rejected by the strict tool schema
-    When an MCP client calls "archive_list_clips" with:
-      """
-      { "since": "2026-06-01" }
-      """
-    Then the MCP tool call fails with 'Unrecognized key: "since"'
+  Rule: Strict input validation
 
-  Scenario: A date bound given twice is rejected
-    When an MCP client calls "archive_list_clips" with:
-      """
-      { "after": "2026-06-01", "afterMs": 1780272000000 }
-      """
-    Then the MCP tool call fails with "specify either after or afterMs, not both"
+    Scenario Outline: Invalid tool arguments are rejected
+      When an MCP client calls "<tool>" with:
+        """
+        <payload>
+        """
+      Then the MCP tool call fails with '<error>'
 
-  Scenario: Marker ranges combined with archive filters are rejected
-    When an MCP client calls "export_markers" with:
-      """
-      { "outputPath": "markers.csv", "ranges": [], "filters": {} }
-      """
-    Then the MCP tool call fails with "specify either ranges or filters, not both"
+      Examples:
+        | tool               | payload                                                | error                                    |
+        | archive_list_clips | { "since": "2026-06-01" }                              | Unrecognized key: "since"                |
+        | archive_list_clips | { "after": "2026-06-01", "afterMs": 1780272000000 }    | specify either after or afterMs, not both |
+        | export_markers     | { "outputPath": "markers.csv", "ranges": [], "filters": {} } | specify either ranges or filters, not both |

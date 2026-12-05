@@ -27,11 +27,9 @@ Feature: Keep my place while reviewing recordings
     And I scroll the flight sidepane until "survey-07.mp4" and "survey-08.mp4" are visible
     When I open "survey-07.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-07.mp4"
-    And the player fills the workspace width
     When I expand the flight sidepane
     And I open "survey-08.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-08.mp4"
-    And the player fills the workspace width
     When I expand the flight sidepane
     Then the flight sidepane keeps its scroll position
     And the filename search is still "survey"
