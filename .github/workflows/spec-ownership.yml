@@ -1,12 +1,12 @@
 name: Specification ownership
 
-# Requires explicit designated human maintainer sanction on the current PR
-# revision whenever protected specification paths (`specs/**` or `**/*.feature`)
-# are added, edited, renamed, or deleted.
+# Requires explicit designated human maintainer sanction whenever protected
+# specification paths (`specs/**` or `**/*.feature`) are added, edited, renamed,
+# or deleted. Sanction carries forward only while those paths are untouched.
 #
 # `pull_request_target` runs this file and the gate from the base branch, so a
 # PR cannot rewrite its own gate. Head commits are only fetched as git objects
-# for `git diff`; never check out, install, or execute files from the PR head.
+# for Git history checks; never check out, install, or execute PR-head files.
 # `pull_request_review` re-evaluates after a sanction review but runs the PR's
 # copy of this file, so workflow changes rely on CODEOWNERS review.
 

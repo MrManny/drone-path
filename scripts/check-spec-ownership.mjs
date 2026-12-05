@@ -4,8 +4,9 @@ import { ERROR_PREFIX, errorMessage } from '../packages/core/src/errors.ts';
 import {
   evaluateSpecOwnershipGate,
   findProtectedSpecPaths,
+  findSpecSanctions,
 } from '../packages/tooling/src/spec-ownership-gate.ts';
-import { execOrThrow } from './lib/exec.mjs';
+import { exec, execOrThrow } from './lib/exec.mjs';
 
 export function listAllChangedFiles(baseSha, headSha) {
   // --no-renames without --diff-filter ensures additions, edits, renames, and
@@ -15,6 +16,30 @@ export function listAllChangedFiles(baseSha, headSha) {
     ['diff', '--name-only', '--no-renames', '-z', `${baseSha}...${headSha}`],
   );
   return output.split('\0').filter(Boolean);
+}
+
+export function listPathsSinceSanction(sanctionSha, headSha, cwd = process.cwd()) {
+  const options = { cwd };
+  const matches = execOrThrow('git', ['rev-parse', `--disambiguate=${sanctionSha}`], options).trim().split('\n');
+  const [resolved] = matches;
+  if (!resolved || matches.length !== 1) return null;
+  if (execOrThrow('git', ['cat-file', '-t', resolved], options).trim() !== 'commit') return null;
+
+  const ancestry = exec('git', ['merge-base', '--is-ancestor', resolved, headSha], options);
+  if (ancestry.status === 1) return null;
+  if (ancestry.error || ancestry.status !== 0) {
+    throw ancestry.error ?? new Error(ancestry.stderr.trim() || 'could not verify sanction ancestry');
+  }
+
+  const range = `${resolved}..${headSha}`;
+  const args = ['--name-only', '--no-renames', '-z'];
+  const diff = execOrThrow('git', ['diff', ...args, range, '--'], options);
+  const history = execOrThrow(
+    'git',
+    ['log', '--format=', '--diff-merges=first-parent', ...args, range, '--'],
+    options,
+  );
+  return diff.split('\0').concat(history.split('\0')).filter(Boolean);
 }
 
 function normalizeReview(raw) {
@@ -28,15 +53,24 @@ function normalizeReview(raw) {
   };
 }
 
-export async function fetchPullRequestReviews({
+function normalizeComment(raw) {
+  return {
+    id: raw.id,
+    body: raw.body ?? null,
+    createdAt: raw.created_at ?? null,
+    user: raw.user ? { login: raw.user.login, type: raw.user.type } : null,
+  };
+}
+
+async function fetchDiscussion({
   repository,
   prNumber,
   token,
   fetchFn = globalThis.fetch,
-}) {
-  const reviews = [];
+}, resource, kind, normalize) {
+  const entries = [];
   for (let page = 1; ; page += 1) {
-    const url = `https://api.github.com/repos/${repository}/pulls/${prNumber}/reviews?per_page=100&page=${page}`;
+    const url = `https://api.github.com/repos/${repository}/${resource}/${prNumber}/${kind}?per_page=100&page=${page}`;
     const response = await fetchFn(url, {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -45,22 +79,32 @@ export async function fetchPullRequestReviews({
       },
     });
     if (!response.ok) {
-      throw new Error(`GitHub API ${response.status} while reading PR #${prNumber} reviews`);
+      throw new Error(`GitHub API ${response.status} while reading PR #${prNumber} ${kind}`);
     }
     const pageItems = await response.json();
     if (!Array.isArray(pageItems)) {
-      throw new Error('unexpected GitHub PR reviews response payload');
+      throw new Error(`unexpected GitHub PR ${kind} response payload`);
     }
-    for (const item of pageItems) reviews.push(normalizeReview(item));
+    for (const item of pageItems) entries.push(normalize(item));
     if (pageItems.length < 100) break;
   }
-  return reviews;
+  return entries;
+}
+
+export function fetchPullRequestReviews(options) {
+  return fetchDiscussion(options, 'pulls', 'reviews', normalizeReview);
+}
+
+export function fetchPullRequestComments(options) {
+  return fetchDiscussion(options, 'issues', 'comments', normalizeComment);
 }
 
 export async function runSpecOwnershipCheck(env, deps) {
   const {
     listChanged = listAllChangedFiles,
+    listSinceSanction = listPathsSinceSanction,
     fetchReviews = fetchPullRequestReviews,
+    fetchComments = fetchPullRequestComments,
     log = console.error,
   } = deps ?? {};
 
@@ -85,28 +129,43 @@ export async function runSpecOwnershipCheck(env, deps) {
   }
 
   if (!GITHUB_TOKEN) {
-    log(`${ERROR_PREFIX}GITHUB_TOKEN must be set to verify specification ownership reviews`);
+    log(`${ERROR_PREFIX}GITHUB_TOKEN must be set to verify specification ownership sanctions`);
     return 1;
   }
 
+  const request = { repository: GITHUB_REPOSITORY, prNumber: PR_NUMBER, token: GITHUB_TOKEN };
   let reviews;
   try {
-    reviews = await fetchReviews({
-      repository: GITHUB_REPOSITORY,
-      prNumber: PR_NUMBER,
-      token: GITHUB_TOKEN,
-    });
+    reviews = await fetchReviews(request);
   } catch (cause) {
     log(`${ERROR_PREFIX}could not fetch pull request reviews: ${errorMessage(cause)}`);
     return 1;
   }
 
-  const outcome = evaluateSpecOwnershipGate({
-    changedPaths,
-    headSha: HEAD_SHA,
-    prAuthorLogin: PR_AUTHOR,
-    reviews,
-  });
+  let comments;
+  try {
+    comments = await fetchComments(request);
+  } catch (cause) {
+    log(`${ERROR_PREFIX}could not fetch pull request comments: ${errorMessage(cause)}`);
+    return 1;
+  }
+
+  const discussion = { prAuthorLogin: PR_AUTHOR, reviews, comments };
+  const changedPathsSinceSanction = new Map();
+  const headSha = HEAD_SHA.trim().toLowerCase();
+  const sanctions = findSpecSanctions(discussion);
+  if (!sanctions.some(({ sha }) => headSha === sha)) {
+    try {
+      for (const sha of new Set(sanctions.map((sanction) => sanction.sha))) {
+        const paths = listSinceSanction(sha, headSha);
+        if (paths !== null) changedPathsSinceSanction.set(sha, paths);
+      }
+    } catch (cause) {
+      log(`${ERROR_PREFIX}could not check specification changes since sanction: ${errorMessage(cause)}`);
+      return 1;
+    }
+  }
+  const outcome = evaluateSpecOwnershipGate({ changedPaths, headSha, ...discussion, changedPathsSinceSanction });
   log(outcome.ok ? outcome.note : `${ERROR_PREFIX}${outcome.error}`);
   return outcome.ok ? 0 : 1;
 }
