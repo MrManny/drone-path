@@ -29,6 +29,12 @@ export const NAMED_ROUTES: Readonly<Record<string, readonly RouteWaypoint[]>> = 
     { lat: 46.61906, lon: 14.2655, tSec: 1.25, altAbs: 455 },
     { lat: 46.62026, lon: 14.2615, tSec: 2.25, altAbs: 455 },
   ],
+  // Starts where Harbor Promenade ends, so the two can chain into one flight.
+  'Harbor Return': [
+    { lat: 46.61966, lon: 14.2655, tSec: 0, altAbs: 455 },
+    { lat: 46.61966, lon: 14.2635, tSec: 1, altAbs: 455 },
+    { lat: 46.61966, lon: 14.2615, tSec: 2, altAbs: 455 },
+  ],
   'Alpine Ridge': [
     { lat: 46.685, lon: 14.35, tSec: 0, altAbs: 620 },
     { lat: 46.686, lon: 14.352, tSec: 2, altAbs: 625 },
