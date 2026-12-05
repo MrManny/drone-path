@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { SQLInputValue } from 'node:sqlite';
+import type { SQLInputValue, StatementSync } from 'node:sqlite';
 
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
@@ -331,8 +331,29 @@ const SHARPNESS_SCHEMA = `
     ON sharpness_samples (run_id, t_sec, frame_index);
 `;
 
+interface FlightInputRow {
+  clip_key: string;
+  size: number;
+  camera_time: string | null;
+  duration_sec: number | null;
+  first_lat: number | null;
+  first_lon: number | null;
+  first_t_sec: number | null;
+  last_lat: number | null;
+  last_lon: number | null;
+  last_t_sec: number | null;
+}
+
+/** Smallest string above every string that starts with `prefix` in SQLite's binary (UTF-8) order, if cheaply known. */
+function prefixUpperBound(prefix: string): string | null {
+  const last = prefix.charCodeAt(prefix.length - 1);
+  if (!(last < 0xd7ff)) return null;
+  return prefix.slice(0, -1) + String.fromCharCode(last + 1);
+}
+
 export class ArchiveStore {
   private readonly db: DatabaseSync;
+  private readonly statements = new Map<string, StatementSync>();
 
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
@@ -795,7 +816,7 @@ export class ArchiveStore {
       for (const key of offline) setAvailability.run('offline', key);
       const remove = this.db.prepare('DELETE FROM clips WHERE clip_key = ?');
       for (const key of removed) remove.run(key);
-      if (updates.length + removed.length > 0) this.refreshFlights();
+      if (updates.length + removed.length > 0) this.refreshFlights([...updates.map(({ key }) => key), ...removed]);
       if (updates.length + online.length + offline.length + removed.length > 0) {
         this.db.exec('UPDATE archive_revision SET revision = revision + 1');
       }
@@ -813,7 +834,7 @@ export class ArchiveStore {
       if (matched.length === 0) return 0;
       const remove = this.db.prepare('DELETE FROM clips WHERE clip_key = ?');
       for (const key of matched) remove.run(key);
-      this.refreshFlights();
+      this.refreshFlights(matched);
       this.db.exec('UPDATE archive_revision SET revision = revision + 1');
       return matched.length;
     });
@@ -821,10 +842,11 @@ export class ArchiveStore {
 
   pruneOffline(): number {
     return this.transaction('BEGIN IMMEDIATE', () => {
-      const { changes } = this.db.prepare("DELETE FROM clips WHERE availability = 'offline'").run();
-      const count = Number(changes);
+      const removed = this.db.prepare("DELETE FROM clips WHERE availability = 'offline' RETURNING clip_key")
+        .all() as { clip_key: string }[];
+      const count = removed.length;
       if (count === 0) return 0;
-      this.refreshFlights();
+      this.refreshFlights(removed.map(({ clip_key }) => clip_key));
       this.db.exec('UPDATE archive_revision SET revision = revision + 1');
       return count;
     });
@@ -902,29 +924,66 @@ export class ArchiveStore {
     return new Map(rows.map(({ flight_id, camera_time }) => [flight_id, camera_time]));
   }
 
-  private refreshFlights(): void {
+  /** Regroup the streams that hold `changedKeys` (every clip when omitted); other memberships cannot change. */
+  private refreshFlights(changedKeys?: readonly string[]): void {
+    const keys = changedKeys === undefined ? undefined : this.clipKeysInDirectories(changedKeys);
+    if (keys?.length === 0) return;
+    const filter = keys === undefined ? '' : 'WHERE clip_key IN (SELECT value FROM json_each(?))';
+    const params = keys === undefined ? [] : [JSON.stringify(keys)];
     const rows = this.db.prepare(`
-      SELECT clip_key, size, json_extract(record_json, '$.cameraCreationTime') AS camera_time,
-        json_extract(record_json, '$.video.durationSec') AS duration_sec
-      FROM clips ORDER BY clip_key
-    `).all() as { clip_key: string; size: number; camera_time: string | null; duration_sec: number | null }[];
-    const first = this.db.prepare(`
-      SELECT lat, lon, t_sec AS tSec FROM clip_samples
-      WHERE clip_key = ? ORDER BY segment, sample_index LIMIT 1
-    `);
-    const last = this.db.prepare(`
-      SELECT lat, lon, t_sec AS tSec FROM clip_samples
-      WHERE clip_key = ? ORDER BY segment DESC, sample_index DESC LIMIT 1
-    `);
-    const memberships = groupFlights(rows.map(({ clip_key, size, camera_time, duration_sec }) => ({
-      key: clip_key, size, startMs: camera_time === null ? null : zonedTimeMs(camera_time),
-      durationSec: duration_sec,
-      firstFix: first.get(clip_key) as unknown as ScanPoint | undefined,
-      lastFix: last.get(clip_key) as unknown as ScanPoint | undefined,
+      SELECT clip.clip_key, clip.size, clip.camera_time, clip.duration_sec,
+        first_fix.lat AS first_lat, first_fix.lon AS first_lon, first_fix.t_sec AS first_t_sec,
+        last_fix.lat AS last_lat, last_fix.lon AS last_lon, last_fix.t_sec AS last_t_sec
+      FROM (
+        SELECT clip_key, size,
+          json_extract(record_json, '$.cameraCreationTime') AS camera_time,
+          json_extract(record_json, '$.video.durationSec') AS duration_sec,
+          (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
+            ORDER BY segment, sample_index LIMIT 1) AS first_id,
+          (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
+            ORDER BY segment DESC, sample_index DESC LIMIT 1) AS last_id
+        FROM clips ${filter}
+      ) AS clip
+      LEFT JOIN clip_samples AS first_fix ON first_fix.rowid = clip.first_id
+      LEFT JOIN clip_samples AS last_fix ON last_fix.rowid = clip.last_id
+      ORDER BY clip.clip_key
+    `).all(...params) as unknown as FlightInputRow[];
+    const memberships = groupFlights(rows.map((row) => ({
+      key: row.clip_key, size: row.size,
+      startMs: row.camera_time === null ? null : zonedTimeMs(row.camera_time),
+      durationSec: row.duration_sec,
+      firstFix: row.first_lat === null ? undefined : { lat: row.first_lat, lon: row.first_lon!, tSec: row.first_t_sec! },
+      lastFix: row.last_lat === null ? undefined : { lat: row.last_lat, lon: row.last_lon!, tSec: row.last_t_sec! },
     })));
-    this.db.exec('DELETE FROM clip_flights');
+    if (keys === undefined) this.db.exec('DELETE FROM clip_flights');
+    else this.db.prepare('DELETE FROM clip_flights WHERE clip_key IN (SELECT value FROM json_each(?))').run(params[0]);
     const add = this.db.prepare('INSERT INTO clip_flights VALUES (?, ?, ?, ?)');
     for (const { key, flightId, order, splitFromKey } of memberships) add.run(key, flightId, order, splitFromKey);
+  }
+
+  /** Flight streams never span directories (`groupFlights` partitions by `path.dirname`). */
+  private clipKeysInDirectories(changedKeys: readonly string[]): string[] {
+    const directories = new Set(changedKeys.map((key) => path.dirname(key)));
+    const bounds = [...directories].map((directory) => [directory, prefixUpperBound(directory)] as const);
+    const scanAll = changedKeys.some((key) => !key.startsWith(path.dirname(key))) ||
+      bounds.some(([, upper]) => upper === null);
+    const candidates = scanAll
+      ? this.db.prepare('SELECT clip_key FROM clips').all() as { clip_key: string }[]
+      : bounds.flatMap(([lower, upper]) => this.statement(
+        'SELECT clip_key FROM clips WHERE clip_key >= ? AND clip_key < ?',
+      ).all(lower, upper) as { clip_key: string }[]);
+    return [...new Set(candidates.map(({ clip_key }) => clip_key))]
+      .filter((key) => directories.has(path.dirname(key)))
+      .sort();
+  }
+
+  private statement(sql: string): StatementSync {
+    let statement = this.statements.get(sql);
+    if (!statement) {
+      statement = this.db.prepare(sql);
+      this.statements.set(sql, statement);
+    }
+    return statement;
   }
 
   private transaction<T>(begin: 'BEGIN' | 'BEGIN IMMEDIATE', body: () => T): T {
@@ -943,7 +1002,7 @@ export class ArchiveStore {
     const { size, mtimeMs, srtSize, srtMtimeMs, schemaVersion } = fingerprint;
     const bbox = record.bbox;
     const segmentsIndexed = segments !== undefined ? 1 : 0;
-    this.db.prepare(`
+    this.statement(`
       INSERT INTO clips (
         clip_key, availability, size, mtime_ms, srt_size, srt_mtime_ms, schema_version,
         min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed
@@ -962,29 +1021,29 @@ export class ArchiveStore {
       bbox?.minLat ?? null, bbox?.minLon ?? null, bbox?.maxLat ?? null, bbox?.maxLon ?? null,
       JSON.stringify(record), JSON.stringify(overview), segmentsIndexed,
     );
-    this.db.prepare('DELETE FROM clip_samples WHERE clip_key = ?').run(key);
+    this.statement('DELETE FROM clip_samples WHERE clip_key = ?').run(key);
     this.writeGaze(key, gaze);
     this.writeSegments(key, segments);
-    const add = this.db.prepare('INSERT INTO clip_samples VALUES (?, ?, ?, ?, ?, ?)');
+    const add = this.statement('INSERT INTO clip_samples VALUES (?, ?, ?, ?, ?, ?)');
     for (const [index, sample] of samples.entries()) {
       add.run(key, sample.segment, index, sample.tSec, sample.lat, sample.lon);
     }
   }
 
   private writeGaze(key: string, gaze: GazeSample[] | undefined): void {
-    this.db.prepare('DELETE FROM clip_gaze WHERE clip_key = ?').run(key);
+    this.statement('DELETE FROM clip_gaze WHERE clip_key = ?').run(key);
     if (!gaze) return;
     const bbox = gazeBbox(gaze);
-    this.db.prepare('INSERT INTO clip_gaze VALUES (?, ?, ?, ?, ?, ?)').run(
+    this.statement('INSERT INTO clip_gaze VALUES (?, ?, ?, ?, ?, ?)').run(
       key, bbox?.minLat ?? null, bbox?.maxLat ?? null, bbox?.minLon ?? null, bbox?.maxLon ?? null,
       JSON.stringify(gaze),
     );
   }
 
   private writeSegments(key: string, segments: readonly KinematicShot[] | undefined): void {
-    this.db.prepare('DELETE FROM segments WHERE clip_key = ?').run(key);
+    this.statement('DELETE FROM segments WHERE clip_key = ?').run(key);
     if (!segments) return;
-    const add = this.db.prepare(`
+    const add = this.statement(`
       INSERT INTO segments (
         clip_key, segment_index, segment_type, start_sec, end_sec, duration_sec,
         smoothness, exposure_stable, mean_speed_mps, mean_yaw_rate_deg_per_sec

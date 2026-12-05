@@ -743,3 +743,115 @@ describe('ArchiveStore sharpness runs and samples', () => {
     }
   });
 });
+
+describe('ArchiveStore flight refresh', () => {
+  function flightClip(filePath: string, cameraCreationTime: string, size = 100, availability: 'online' | 'offline' = 'online') {
+    const fix = { lat: 46.6, lon: 14.2 };
+    return {
+      key: archiveClipKey(filePath),
+      availability,
+      fingerprint: { size, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+      record: {
+        path: filePath, size, mtimeMs: 1000, status: 'ok' as const,
+        video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 90, width: 1920, height: 1080, durationSec: 3 },
+        cameraCreationTime,
+        telemetry: null, bbox: null, track: [], error: null,
+      },
+      overview: [],
+      samples: [{ segment: 0, ...fix, tSec: 0 }, { segment: 0, ...fix, tSec: 3 }],
+    };
+  }
+
+  // DJI_0001 (≈4 GB) and DJI_0002 starting when it ends form one split recording.
+  function splitPair(directory: string, start = '2026-01-01T10:00:00Z', next = '2026-01-01T10:00:03Z') {
+    return [
+      flightClip(path.join(directory, 'DJI_0001.MP4'), start, 4_000_000_000),
+      flightClip(path.join(directory, 'DJI_0002.MP4'), next),
+    ];
+  }
+
+  function flightRows(file: string) {
+    const raw = new DatabaseSync(file);
+    try {
+      return raw.prepare('SELECT * FROM clip_flights ORDER BY clip_key').all();
+    } finally {
+      raw.close();
+    }
+  }
+
+  it('regroups only the directories of changed clips', () => {
+    const base = tmpDir();
+    const file = path.join(base, 'archive.sqlite');
+    const changed = splitPair(path.join(base, 'flights'));
+    const untouched = [
+      ...splitPair(path.join(base, 'flights-archive')),
+      ...splitPair(path.join(base, 'flights', 'day1')),
+      ...splitPair(path.join(base, 'other')),
+    ];
+    const store = new ArchiveStore(file);
+    const raw = new DatabaseSync(file);
+    try {
+      store.commit(0, [...changed, ...untouched], [], [], []);
+      raw.exec("UPDATE clip_flights SET flight_id = 'stale'");
+
+      store.commit(1, [flightClip(changed[1].record.path, '2026-01-01T12:00:00Z')], [], [], []);
+
+      const flights = new Map(store.listClips().map((clip) => [clip.key, clip.flight]));
+      expect(flights.get(changed[0].key)).toMatchObject({ order: 0, splitFromKey: null });
+      expect(flights.get(changed[1].key)).toMatchObject({ order: 0, splitFromKey: null });
+      expect(flights.get(changed[0].key)?.flightId).not.toBe('stale');
+      expect(flights.get(changed[1].key)?.flightId).not.toBe(flights.get(changed[0].key)?.flightId);
+      for (const { key } of untouched) expect(flights.get(key)?.flightId).toBe('stale');
+    } finally {
+      raw.close();
+      store.close();
+    }
+  });
+
+  it('regroups clips whose keys have no directory', () => {
+    const file = path.join(tmpDir(), 'archive.sqlite');
+    const [first, second] = splitPair('');
+    const store = new ArchiveStore(file);
+    try {
+      store.commit(0, [first, second], [], [], []);
+      expect(store.listClips()[1].flight.splitFromKey).toBe(first.key);
+      store.commit(1, [flightClip(second.record.path, '2026-01-01T12:00:00Z')], [], [], []);
+      expect(store.listClips()[1].flight.splitFromKey).toBeNull();
+      store.commit(2, [second], [], [], []);
+      expect(store.listClips()[1].flight.splitFromKey).toBe(first.key);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('matches a full regroup after incremental commits, removals, and pruning', () => {
+    const base = tmpDir();
+    const [a1, a2] = splitPair(path.join(base, 'a'));
+    const [b1, b2] = splitPair(path.join(base, 'b'));
+    const [c1, c2] = splitPair(path.join(base, 'c'));
+    const [d1, d2] = splitPair(path.join(base, 'd', 'nested'));
+    const b0 = flightClip(path.join(base, 'b', 'DJI_0000.MP4'), '2026-01-01T09:59:57Z', 4_000_000_000);
+    const offline = flightClip(path.join(base, 'a', 'DJI_0003.MP4'), '2026-01-01T10:00:06Z', 100, 'offline');
+
+    const incremental = path.join(base, 'incremental.sqlite');
+    const store = new ArchiveStore(incremental);
+    try {
+      store.commit(0, [a1, a2, offline], [], [], []);
+      store.commit(1, [b1, b2, c1, c2, d1, d2], [], [], []);
+      store.commit(2, [b0, { ...b1, fingerprint: { ...b1.fingerprint, size: 4_000_000_000 } }], [], [], [c2.key]);
+      store.removeClipsUnder(path.join(base, 'd') + path.sep);
+      store.pruneOffline();
+    } finally {
+      store.close();
+    }
+
+    const full = path.join(base, 'full.sqlite');
+    const reference = new ArchiveStore(full);
+    try {
+      reference.commit(0, [a1, a2, b0, b1, b2, c1], [], [], []);
+    } finally {
+      reference.close();
+    }
+    expect(flightRows(incremental)).toEqual(flightRows(full));
+  });
+});
