@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { SQLInputValue } from 'node:sqlite';
+import type { SQLInputValue, StatementSync } from 'node:sqlite';
 
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
@@ -331,8 +331,21 @@ const SHARPNESS_SCHEMA = `
     ON sharpness_samples (run_id, t_sec, frame_index);
 `;
 
+function clipMatchesViewport(bbox: Bbox, record: ScanRecord, samples: readonly SparseSample[]): boolean {
+  const raw = record.bbox;
+  if (raw === null) return false;
+  if (!spansAntimeridian(raw)) return true;
+  return bboxIntersects(bbox, resolveTrackBbox(raw, [...record.track, ...groupSamples(samples)]));
+}
+
+function spansAntimeridian(raw: Bbox | null): boolean {
+  return raw !== null && raw.maxLon - raw.minLon > 180;
+}
+
 export class ArchiveStore {
   private readonly db: DatabaseSync;
+  private samplesStatement?: StatementSync;
+  private samplesByClipStatement?: StatementSync;
 
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
@@ -466,11 +479,10 @@ export class ArchiveStore {
     return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true));
   }
 
-  private clipMatchesViewport(bbox: Bbox, key: string, record: ScanRecord): boolean {
-    const raw = record.bbox;
-    if (raw === null) return false;
-    if (raw.maxLon - raw.minLon <= 180) return true;
-    return bboxIntersects(bbox, resolveTrackBbox(raw, [...record.track, ...groupSamples(this.readSamples(key))]));
+  private viewportMatcher(bbox: Bbox, clips: readonly IndexedClip[]): (clip: IndexedClip) => boolean {
+    const wide = new Set(clips.filter(({ record }) => spansAntimeridian(record.bbox)).map(({ key }) => key));
+    const samples = this.readSamplesByClip([...wide]);
+    return ({ key, record }) => clipMatchesViewport(bbox, record, samples.get(key) ?? []);
   }
 
   private selectClipViewport(
@@ -481,7 +493,7 @@ export class ArchiveStore {
   ): IndexedFlightClip[] {
     const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly);
     if (bbox === undefined) return clips;
-    return clips.filter(({ key, record }) => this.clipMatchesViewport(bbox, key, record));
+    return clips.filter(this.viewportMatcher(bbox, clips));
   }
 
   readExportCandidates(
@@ -527,10 +539,14 @@ export class ArchiveStore {
   }
 
   readNearCandidates(bbox: Bbox, point?: LatLon) {
-    return this.transaction('BEGIN', () => ({
-      tracks: this.selectClips(bbox, undefined, true).map((clip) => ({ clip, samples: this.readSamples(clip.key) })),
-      gaze: point ? this.selectGazeCandidates(point) : [],
-    }));
+    return this.transaction('BEGIN', () => {
+      const clips = this.selectClips(bbox, undefined, true);
+      const samples = this.readSamplesByClip(clips.map(({ key }) => key));
+      return {
+        tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
+        gaze: point ? this.selectGazeCandidates(point) : [],
+      };
+    });
   }
 
   private selectGazeCandidates({ lat, lon }: LatLon): { clip: IndexedClip; samples: GazeSample[] }[] {
@@ -550,10 +566,35 @@ export class ArchiveStore {
   }
 
   readSamples(key: string): SparseSample[] {
-    return this.db.prepare(`
+    this.samplesStatement ??= this.db.prepare(`
       SELECT segment, lat, lon, t_sec AS tSec FROM clip_samples
       WHERE clip_key = ? ORDER BY segment, sample_index
-    `).all(key) as unknown as SparseSample[];
+    `);
+    return this.samplesStatement.all(key) as unknown as SparseSample[];
+  }
+
+  private readSamplesByClip(keys: readonly string[]): Map<string, SparseSample[]> {
+    const samples = new Map(keys.map((key) => [key, [] as SparseSample[]]));
+    if (keys.length === 0) return samples;
+    if (this.samplesByClipStatement === undefined) {
+      this.samplesByClipStatement = this.db.prepare(`
+        SELECT clip_key, segment, lat, lon, t_sec FROM clip_samples
+        WHERE clip_key IN (SELECT value FROM json_each(?)) ORDER BY clip_key, segment, sample_index
+      `);
+      // Array rows skip per-row named-object materialization, which dominates this query's cost.
+      this.samplesByClipStatement.setReturnArrays(true);
+    }
+    const rows = this.samplesByClipStatement.all(JSON.stringify(keys)) as unknown as [string, number, number, number, number][];
+    let current: string | undefined;
+    let list: SparseSample[] | undefined;
+    for (const [key, segment, lat, lon, tSec] of rows) {
+      if (key !== current) {
+        current = key;
+        list = samples.get(key);
+      }
+      list?.push({ segment, lat, lon, tSec });
+    }
+    return samples;
   }
 
   readSegments(key: string): KinematicShot[] {
@@ -763,14 +804,17 @@ export class ArchiveStore {
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
       `).all(...values) as unknown as (ClipRow & SegmentRow)[];
 
+      const decoded = rows.map((row) => ({ row, clip: decodeClip(row) }));
+      const matchesViewport = filters.bbox === undefined
+        ? undefined
+        : this.viewportMatcher(filters.bbox, decoded.map(({ clip }) => clip));
       const viewportCache = new Map<string, boolean>();
       const results: { clip: IndexedClip; segment: KinematicShot }[] = [];
-      for (const row of rows) {
-        const clip = decodeClip(row);
-        if (filters.bbox !== undefined) {
+      for (const { row, clip } of decoded) {
+        if (matchesViewport !== undefined) {
           let matches = viewportCache.get(clip.key);
           if (matches === undefined) {
-            matches = this.clipMatchesViewport(filters.bbox, clip.key, clip.record);
+            matches = matchesViewport(clip);
             viewportCache.set(clip.key, matches);
           }
           if (!matches) continue;

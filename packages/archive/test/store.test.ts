@@ -405,6 +405,51 @@ describe('ArchiveStore narrow lookups', () => {
   });
 });
 
+describe('ArchiveStore.readNearCandidates', () => {
+  function trackClip(filePath: string, samples: { segment: number; tSec: number; lat: number; lon: number }[]) {
+    return {
+      key: filePath,
+      availability: 'online' as const,
+      fingerprint: { size: 100, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+      record: {
+        path: filePath, size: 100, mtimeMs: 1000, status: 'ok' as const, video: null, cameraCreationTime: null,
+        telemetry: null, bbox: { minLat: 1, maxLat: 2, minLon: 1, maxLon: 2 }, track: [], error: null,
+      },
+      overview: [],
+      samples,
+    };
+  }
+
+  it('returns each candidate with its own samples in segment and sample order', () => {
+    const base = tmpDir();
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      const clips = [
+        trackClip(path.join(base, 'b.mp4'), [
+          { segment: 1, tSec: 5, lat: 1.5, lon: 1.5 },
+          { segment: 0, tSec: 0, lat: 1.1, lon: 1.1 },
+          { segment: 0, tSec: 1, lat: 1.2, lon: 1.2 },
+        ]),
+        trackClip(path.join(base, 'a.mp4'), []),
+        trackClip(path.join(base, 'c.mp4'), [{ segment: 0, tSec: 0, lat: 1.9, lon: 1.9 }]),
+      ];
+      store.commit(0, clips, [], [], []);
+
+      const { tracks } = store.readNearCandidates({ minLat: 0, maxLat: 3, minLon: 0, maxLon: 3 });
+      expect(tracks.map(({ clip, samples }) => [clip.key, samples])).toEqual(
+        [...clips].sort((a, b) => a.key.localeCompare(b.key)).map(({ key }) => [key, store.readSamples(key)]),
+      );
+      expect(tracks.find(({ clip }) => clip.key === clips[0].key)?.samples).toEqual([
+        { segment: 0, tSec: 0, lat: 1.1, lon: 1.1 },
+        { segment: 0, tSec: 1, lat: 1.2, lon: 1.2 },
+        { segment: 1, tSec: 5, lat: 1.5, lon: 1.5 },
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('ArchiveStore.listClipOverviews', () => {
   it('returns decimated overview tracks instead of full record.track and honors filters', () => {
     const base = tmpDir();
