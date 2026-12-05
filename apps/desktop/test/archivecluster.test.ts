@@ -7,6 +7,7 @@ import {
   clusterArchiveClips,
   computeItemsBounds,
   extractClipSpatialItems,
+  wrapLon,
 } from '../ui/lib/archivecluster.js';
 
 function makeFlight(
@@ -48,6 +49,23 @@ function makeFlight(
     })),
   };
 }
+
+describe('wrapLon', () => {
+  it.each([
+    [0, 0],
+    [180, 180],
+    [-180, -180],
+    [190, -170],
+    [-190, 170],
+    [540, 180],
+    [-540, -180],
+    [725, 5],
+    [Number.NaN, 0],
+    [Number.POSITIVE_INFINITY, 0],
+  ])('wraps %s to %s', (lon, expected) => {
+    expect(wrapLon(lon)).toBe(expected);
+  });
+});
 
 describe('clipBounds', () => {
   const [clip] = makeFlight('f1', [{ path: 'a.mp4', lat: 46.6, lon: 14.2, withBbox: false }]).clips;

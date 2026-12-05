@@ -15,6 +15,7 @@ import {
   clusterArchiveClips,
   computeItemsBounds,
   extractClipSpatialItems,
+  wrapLon,
 } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
@@ -83,12 +84,6 @@ function tileUrlFor(style: MapStyle): string {
 
 function tileOptionsFor(style: MapStyle): Leaflet.TileLayerOptions {
   return style === 'topo' ? { maxZoom: 19, maxNativeZoom: 17 } : { maxZoom: 19 };
-}
-
-function wrapLon(lon: number): number {
-  if (lon >= -180 && lon <= 180) return lon;
-  const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
-  return wrapped === -180 && lon > 0 ? 180 : wrapped;
 }
 
 function clampLat(lat: number): number {
