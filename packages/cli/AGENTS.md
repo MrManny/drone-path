@@ -14,4 +14,5 @@
 - Canonical CLI/Archive acceptance `.feature` specifications in `specs/archive/`
   are human-owned (do not add, edit, or delete files under `specs/**` or
   `**/*.feature`). Drivers in `acceptance/archive/` invoke the built CLI
-  (`bin/drone-path.mjs`) via `npm run test:acceptance:archive`.
+  (`bin/drone-path.mjs`) via `npm run test:acceptance:archive`; `mcp-driver.ts`
+  spawns `drone-path mcp` against the seeded archive and speaks JSON-RPC over stdio.
