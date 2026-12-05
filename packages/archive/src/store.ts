@@ -466,11 +466,19 @@ export class ArchiveStore {
     return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true));
   }
 
-  private clipMatchesViewport(bbox: Bbox, key: string, record: ScanRecord): boolean {
+  private clipMatchesViewport(bbox: Bbox, key: string, record: ScanRecord, overviewOnly = false): boolean {
     const raw = record.bbox;
     if (raw === null) return false;
     if (raw.maxLon - raw.minLon <= 180) return true;
-    return bboxIntersects(bbox, resolveTrackBbox(raw, [...record.track, ...groupSamples(this.readSamples(key))]));
+    // An overview record carries the decimated track, which can drop the fixes that reach the viewport.
+    const track = overviewOnly ? this.readRecordTrack(key) : record.track;
+    return bboxIntersects(bbox, resolveTrackBbox(raw, [...track, ...groupSamples(this.readSamples(key))]));
+  }
+
+  private readRecordTrack(key: string): ScanPoint[][] {
+    const row = this.db.prepare(`SELECT json_extract(record_json, '$.track') AS track_json FROM clips WHERE clip_key = ?`)
+      .get(key) as { track_json: string | null } | undefined;
+    return row?.track_json ? JSON.parse(row.track_json) as ScanPoint[][] : [];
   }
 
   private selectClipViewport(
@@ -481,7 +489,7 @@ export class ArchiveStore {
   ): IndexedFlightClip[] {
     const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly);
     if (bbox === undefined) return clips;
-    return clips.filter(({ key, record }) => this.clipMatchesViewport(bbox, key, record));
+    return clips.filter(({ key, record }) => this.clipMatchesViewport(bbox, key, record, overviewOnly));
   }
 
   readExportCandidates(

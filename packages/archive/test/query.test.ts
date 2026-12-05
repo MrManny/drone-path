@@ -156,6 +156,18 @@ it('lists an indexed antimeridian crossing in a narrow wrapped viewport and excl
   }).map(({ path: name }) => name)).toEqual(['greenwich']);
 });
 
+it('matches overview clips in a wide viewport by their full track, not the decimated overview', () => {
+  const wide = clip('wide', [
+    { lat: 10, lon: 179, tSec: 1, segment: 0 },
+    { lat: 10, lon: -179, tSec: 3, segment: 0 },
+  ]);
+  wide.record.track = [[{ lat: 10, lon: 179, tSec: 1 }, { lat: 10, lon: 0, tSec: 2 }, { lat: 10, lon: -179, tSec: 3 }]];
+  const db = index(wide);
+  const filters = { bbox: { minLat: 9, maxLat: 11, minLon: -0.5, maxLon: 0.5 } };
+  expect(listArchive(db, filters).map(({ path: name }) => name)).toEqual(['wide']);
+  expect(listArchiveClipOverviews(db, filters).map(({ path: name }) => name)).toEqual(['wide']);
+});
+
 it('keeps arcs that reach outside the raw latitude bounds in the SQL prefilter', () => {
   const db = index(clip('arc', [
     { lat: 60, lon: -60, tSec: 2, segment: 0 },
