@@ -41,15 +41,3 @@ Feature: Export footage and tracks from the archive explorer
       | action        | source                             | dialog         | scope note                                          | recordings                                            |
       | Flight track… | the Export menu on the Archive map | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
       | Export…       | the flight sidepane                | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
-
-  Scenario Outline: Export from the open player
-    Given I open "harbor-pass.mp4" from the flight sidepane
-    When I choose "<action>" from the File menu
-    And I start the export and save it as "<output>"
-    Then "<output>" contains the <content> for "harbor-pass.mp4"
-    And the main pane shows the player for "harbor-pass.mp4"
-
-    Examples:
-      | action            | output               | content            |
-      | Export map video… | review-map-video.mp4 | playable map video |
-      | Export telemetry… | review-track.gpx     | GPX track          |

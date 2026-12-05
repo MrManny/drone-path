@@ -12,8 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Lint and test gate the workflow: build verification, dry-run packs, and the
-# desktop packaging smoke only run when the quality gate is green.
+# Lint and test gate packaging: build verification, dry-run packs, and desktop
+# packaging smoke only run when the quality gate is green. Desktop acceptance
+# shards start in parallel with the quality gate to cut overall wallclock time.
 
 jobs:
   check:
@@ -38,10 +39,31 @@ jobs:
       - run: npm run test:acceptance:archive
 
   desktop-acceptance:
-    name: Desktop acceptance
-    needs: check
+    name: Desktop acceptance (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            features: >-
+              --features specs/desktop/archive-explorer-filters.feature
+              --features specs/desktop/archive-explorer-export.feature
+              --features specs/desktop/archive-explorer.feature
+              --features specs/desktop/archive-sidepane-navigation.feature
+              --features specs/desktop/archive-watched-folders.feature
+              --features specs/desktop/what-filmed-here.feature
+          - shard: 2
+            features: >-
+              --features specs/desktop/interface-language.feature
+              --features specs/desktop/review-map-seek.feature
+              --features specs/desktop/archive-review-context.feature
+              --features specs/desktop/review-export.feature
+              --features specs/desktop/review-timeline-lanes.feature
+              --features specs/desktop/review-live-telemetry.feature
+              --features specs/desktop/review-layout.feature
+              --features specs/desktop/review-header.feature
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -55,12 +77,12 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run build
       - name: Run desktop acceptance suite
-        run: xvfb-run --auto-servernum npm run test:acceptance:desktop
+        run: xvfb-run --auto-servernum npm run test:acceptance:desktop -- ${{ matrix.features }}
       - name: Upload desktop acceptance report and diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-acceptance-diagnostics
+          name: desktop-acceptance-diagnostics-shard-${{ matrix.shard }}
           path: out/acceptance/desktop/
           if-no-files-found: warn
           retention-days: 5
