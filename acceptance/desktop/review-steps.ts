@@ -10,6 +10,18 @@ When('I press {string}', async function (this: DesktopWorld, key: string) {
   await this.driver.pressKey(key);
 });
 
+When('I toggle Picture in picture via {string}', async function (this: DesktopWorld, trigger: string) {
+  if (trigger === 'shortcut') {
+    await this.driver.pressKey('P');
+    return;
+  }
+  if (trigger === 'View menu') {
+    await this.driver.chooseFromMenu('View', 'Picture in picture');
+    return;
+  }
+  await this.driver.choose(trigger);
+});
+
 Then('Review shows the map beside the recording', async function (this: DesktopWorld) {
   await this.driver.assertReviewLayout('split');
 });
