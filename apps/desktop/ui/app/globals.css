@@ -741,23 +741,18 @@ button.primary {
 }
 
 /* Transport row: the time readout at the left edge and rewind / play / forward
-   centered under the footage. The grid mirrors the stage's columns so the
-   cluster sits on the video pane's center in both layouts. The timeline panel
-   owns the scrubber. */
+   centered across the full playback bar. The timeline panel owns the scrubber. */
 .transport {
   flex: none;
   height: var(--transport-h);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--rail-w);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   padding: 0 16px;
   box-sizing: border-box;
   background: var(--bar);
   border-top: 1px solid var(--hairline);
-}
-.stage-overlay ~ .transport {
-  grid-template-columns: minmax(0, 1fr);
 }
 .transport-time {
   grid-row: 1;
