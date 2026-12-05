@@ -66,7 +66,7 @@ type Scenario = Phase | Outcome;
 const FOOTERS: Record<Phase, string[]> = {
   form: ['Cancel', 'Start export'],
   running: ['Cancel export'],
-  done: ['Open video', 'Reveal in folder'],
+  done: ['Open map video', 'Reveal in folder'],
 };
 
 // A settled run returns to the form, so its actions — retry among them —
@@ -187,11 +187,11 @@ async function reachPhase(phase: Scenario, emitDone: (outcome: ExportOutcome) =>
 }
 
 function dialogFooter(): HTMLElement | null {
-  return screen.getByRole('dialog', { name: 'Export video' }).querySelector('.dialog-actions');
+  return screen.getByRole('dialog', { name: 'Export map video' }).querySelector('.dialog-actions');
 }
 
 function headerClose(): HTMLButtonElement {
-  const header = screen.getByRole('dialog', { name: 'Export video' }).querySelector('.settings-header') as HTMLElement;
+  const header = screen.getByRole('dialog', { name: 'Export map video' }).querySelector('.settings-header') as HTMLElement;
   return within(header).getByRole<HTMLButtonElement>('button', { name: 'Close' });
 }
 
@@ -299,7 +299,7 @@ describe.each<Phase>(['form', 'running', 'done'])(
         ? [...footer.querySelectorAll('button')].map((b) => b.textContent?.trim())
         : [];
       expect(labels).toEqual(FOOTERS[phase]);
-      const dialog = screen.getByRole('dialog', { name: 'Export video' });
+      const dialog = screen.getByRole('dialog', { name: 'Export map video' });
       expect(footer).toBe(dialog.lastElementChild);
       expect(footer?.previousElementSibling?.classList.contains('export-body')).toBe(true);
       const primaryLabels = [...(footer?.querySelectorAll('.dialog-primary') ?? [])].map(
@@ -365,15 +365,15 @@ describe('ExportModal dismissal', () => {
   it('closes the form through Cancel', () => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
   });
 
   it('ignores a backdrop click while the job runs', async () => {
     const { emitDone } = installBridge();
     await reachPhase('running', emitDone);
     await waitFor(() => expect(headerClose().disabled).toBe(true));
-    fireEvent.click(screen.getByRole('dialog', { name: 'Export video' }).parentElement as HTMLElement);
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('dialog', { name: 'Export map video' }).parentElement as HTMLElement);
+    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
   });
 
   it('closes on a backdrop click once the job has settled', async () => {
@@ -385,8 +385,8 @@ describe('ExportModal dismissal', () => {
     emitDone({ status: 'canceled' });
     await screen.findByRole('button', { name: 'Start export' });
     expect(headerClose().disabled).toBe(false);
-    fireEvent.click(screen.getByRole('dialog', { name: 'Export video' }).parentElement as HTMLElement);
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    fireEvent.click(screen.getByRole('dialog', { name: 'Export map video' }).parentElement as HTMLElement);
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
   });
 });
 
@@ -456,7 +456,7 @@ describe('ExportModal done action payloads', () => {
   it('sends Open video the exported path of the kept render', async () => {
     const { bridge, emitDone } = installBridge();
     await reachPhase('done', emitDone);
-    fireEvent.click(screen.getByRole('button', { name: 'Open video' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open map video' }));
     expect(bridge.openExportOutput.mock.calls[0][0]).toEqual({ out: '/exports/a.mp4' });
   });
 
@@ -857,7 +857,7 @@ describe('ExportModal save-picker guards (#313)', () => {
     expect(bridge.pickExportOutput).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
 
     await act(async () => {
       resolvePick({ ok: true, path: '/exports/a.mp4' });

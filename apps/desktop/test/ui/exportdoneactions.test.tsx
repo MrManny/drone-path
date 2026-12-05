@@ -12,13 +12,13 @@ describe('ExportDoneActions', () => {
     render(
       <div className="dialog-actions">
         <ExportDoneActions onReveal={onReveal}>
-          <button type="button">Open video</button>
+          <button type="button">Open map video</button>
         </ExportDoneActions>
       </div>,
     );
 
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((button) => button.textContent)).toEqual(['Open video', 'Reveal in folder']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['Open map video', 'Reveal in folder']);
     const reveal = buttons[1];
     expect(reveal.className).toBe('dialog-primary');
     expect(reveal.hasAttribute('data-phase-focus')).toBe(true);

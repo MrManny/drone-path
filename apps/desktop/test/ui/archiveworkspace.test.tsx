@@ -1711,7 +1711,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('exports overlay video for a selected clip from sidepane and map without opening Review or resetting explorer state (#496)', async () => {
+  it('exports a map video for the selected flight from the Export menu without opening Review or resetting explorer state (#496, #599)', async () => {
     const [first, second] = SAMPLE_QUERY.flights[0].clips;
     const secondFlightClip = {
       ...first,
@@ -1749,18 +1749,21 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     await expandFirstFlight();
-    const offlineExportBtn = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Export video for DJI_0002.MP4',
-    });
-    expect(offlineExportBtn.disabled).toBe(true);
-    expect(offlineExportBtn.getAttribute('title')).toContain('Offline or missing');
+    expect(screen.queryByRole('button', { name: /^Export video for/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Export flight track for/ })).toBeNull();
+    fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
 
-    // Trigger overlay video export from expanded clip row without calling openArchiveClip.
-    fireEvent.click(screen.getByRole('button', { name: 'Export video for DJI_0001.MP4' }));
+    // Map video for a multi-recording flight asks which recording to render.
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    const offlineRow = screen.getByRole('menuitem', { name: 'DJI_0002.MP4' });
+    expect(offlineRow.getAttribute('aria-disabled')).toBe('true');
+    expect(offlineRow.getAttribute('title')).toBe('No GPS flight data');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'DJI_0001.MP4' }));
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
     expect(document.querySelector('.pane-video')).toBeNull();
 
-    const exportDialog = screen.getByRole('dialog', { name: 'Export video' });
+    const exportDialog = screen.getByRole('dialog', { name: 'Export map video' });
     fireEvent.click(within(exportDialog).getByRole('button', { name: 'Start export' }));
     await waitFor(() => expect(bridge.pickExportOutput).toHaveBeenCalledWith(SAMPLE_CLIP_PATH));
     await waitFor(() =>
@@ -1786,7 +1789,7 @@ describe('Unified archive-first explorer shell', () => {
     await within(exportDialog).findByRole('button', { name: 'Reveal in folder' });
     expect(exportDialog.querySelector('.phase-status')?.textContent).toBe('Export finished.');
     fireEvent.click(within(exportDialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Export video' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
 
     // Explorer search, filters, selection, expanded state, and map viewport are intact.
     expect(search.value).toBe('DJI_000');
@@ -1797,9 +1800,11 @@ describe('Unified archive-first explorer shell', () => {
     ).toBe('true');
     expect(workspaceLeafletMock.fakeMap.getZoom()).toBe(15);
 
-    // Also verify direct video export from the solo flight card and ArchiveMap readout.
-    fireEvent.click(screen.getByRole('button', { name: 'Export video for DJI_0003.MP4' }));
-    const soloDialog = screen.getByRole('dialog', { name: 'Export video' });
+    // A single-recording flight opens the map video export directly.
+    fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0003.MP4 in Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    const soloDialog = screen.getByRole('dialog', { name: 'Export map video' });
     fireEvent.click(within(soloDialog).getByRole('button', { name: 'Start export' }));
     await waitFor(() =>
       expect(bridge.startExport).toHaveBeenLastCalledWith(
@@ -1807,11 +1812,6 @@ describe('Unified archive-first explorer shell', () => {
         secondFlightClip.path,
       ),
     );
-    emitExportDone({ status: 'canceled' });
-    fireEvent.click(await within(soloDialog).findByRole('button', { name: 'Cancel' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Export video…' }));
-    expect(screen.getByRole('dialog', { name: 'Export video' })).toBeTruthy();
   });
 
   it('exports a selected flight track via ArchiveExportModal without resetting explorer state (#496)', async () => {
@@ -1839,7 +1839,8 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(search, { target: { value: 'DJI' } });
     fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export flight track for DJI_0001.MP4' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Flight track…' }));
     const dialog = screen.getByRole('dialog', { name: 'Export flight' });
     expect(within(dialog).getByText('Exports the selected flight (DJI_0001.MP4).')).toBeTruthy();
 

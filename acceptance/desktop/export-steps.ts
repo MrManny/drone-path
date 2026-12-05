@@ -4,24 +4,21 @@ import type { DesktopWorld } from './world.js';
 
 const EXPORT_TIMEOUT_MS = 240_000;
 
-When(
-  'I choose {string} for the selected recording on the Archive map',
-  async function (this: DesktopWorld, action: string) {
-    await this.driver.chooseMapAction(action);
-  },
-);
+When('I choose {string} from the Export menu on the Archive map', async function (this: DesktopWorld, action: string) {
+  await this.driver.chooseExportMenuItem(action);
+});
 
 When('I open {string} from {string}', async function (this: DesktopWorld, action: string, source: string) {
-  if (source === 'the selected map path') await this.driver.chooseMapAction(action);
+  if (source === 'the Export menu on the Archive map') await this.driver.chooseExportMenuItem(action);
   else if (source === 'the flight sidepane') await this.driver.chooseSidepaneAction(action);
   else throw new Error(`unknown export source '${source}'`);
 });
 
 Then(
-  'the {string} dialog shows the overlay preview for {string}',
+  'the {string} dialog shows the map preview for {string}',
   async function (this: DesktopWorld, title: string, recordingName: string) {
-    if (title !== 'Export video') throw new Error(`overlay previews live in "Export video", not "${title}"`);
-    await this.driver.assertOverlayPreview(recordingName);
+    if (title !== 'Export map video') throw new Error(`map previews live in "Export map video", not "${title}"`);
+    await this.driver.assertMapVideoPreview(recordingName);
   },
 );
 
@@ -48,16 +45,16 @@ Then('Drone Path reports {string}', { timeout: EXPORT_TIMEOUT_MS }, async functi
   await this.driver.assertReported(message);
 });
 
-When('I close the video export dialog', async function (this: DesktopWorld) {
-  await this.driver.closeDialog('Export video');
+When('I close the map video export dialog', async function (this: DesktopWorld) {
+  await this.driver.closeDialog('Export map video');
 });
 
 Then(
-  /^"([^"]+)" contains the (playable overlay video|GPX track) for "([^"]+)"$/,
+  /^"([^"]+)" contains the (playable map video|GPX track) for "([^"]+)"$/,
   { timeout: EXPORT_TIMEOUT_MS },
   async function (this: DesktopWorld, fileName: string, content: string, recordingName: string) {
     if (content === 'GPX track') await this.driver.assertGpxTracks(fileName, [recordingName]);
-    else await this.driver.assertOverlayVideo(fileName, recordingName);
+    else await this.driver.assertMapVideo(fileName, recordingName);
   },
 );
 

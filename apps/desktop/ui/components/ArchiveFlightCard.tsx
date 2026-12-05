@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ChevronDown, Download, Film, FolderOpen, LocateFixed, LocateOff, Video } from 'lucide-react';
+import { ChevronDown, Film, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
 
 import { archivePosterUrlFor } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
@@ -46,7 +46,6 @@ interface ClipActions {
   onSelectClip: (path: string) => void;
   onOpenClip: (path: string) => void;
   onRevealClip: (path: string) => void;
-  onExportClipVideo?: (clip: Clip) => void;
 }
 
 function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTranslation>) {
@@ -68,49 +67,6 @@ function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTr
   };
 }
 
-function canExportClipVideo(clip: Clip): boolean {
-  return (
-    clip.availability !== 'offline' &&
-    clip.status !== 'error' &&
-    (clip.telemetry?.fixCount ?? 0) > 0
-  );
-}
-
-function clipVideoExportHint(clip: Clip, t: ReturnType<typeof useTranslation>): string {
-  if (clip.availability === 'offline') return t('archiveWorkspace.exportVideoOfflineHint');
-  if (clip.status === 'error') return t('archiveWorkspace.exportVideoErrorHint');
-  if ((clip.telemetry?.fixCount ?? 0) === 0) return t('archiveWorkspace.exportVideoNoGpsHint');
-  return t('archiveWorkspace.exportClipVideo');
-}
-
-function ExportClipVideo({
-  clip,
-  onSelectClip,
-  onExportClipVideo,
-}: {
-  clip: Clip;
-  onSelectClip: ClipActions['onSelectClip'];
-  onExportClipVideo: NonNullable<ClipActions['onExportClipVideo']>;
-}) {
-  const t = useTranslation();
-  const name = leafName(clip.path);
-  return (
-    <button
-      type="button"
-      className="archive-clip-export"
-      aria-label={t('archiveWorkspace.exportClipVideoLabel', { name })}
-      title={clipVideoExportHint(clip, t)}
-      disabled={!canExportClipVideo(clip)}
-      onClick={() => {
-        onSelectClip(clip.path);
-        onExportClipVideo(clip);
-      }}
-    >
-      <Video aria-hidden="true" />
-    </button>
-  );
-}
-
 function RevealClip({ clip, onRevealClip }: { clip: Clip; onRevealClip: ClipActions['onRevealClip'] }) {
   const t = useTranslation();
   return (
@@ -130,10 +86,9 @@ interface ArchiveFlightCardProps extends ClipActions {
   expanded: boolean;
   onToggle: () => void;
   onHover: (flightId: string | null) => void;
-  onExportFlightTrack?: (flight: ArchiveFlightDto) => void;
 }
 
-export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, onExportFlightTrack, ...actions }: ArchiveFlightCardProps) {
+export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
   const [filenameHovered, setFilenameHovered] = useState(false);
@@ -239,28 +194,6 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
           {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
           <span className="archive-flight-filename-tooltip" aria-hidden="true" hidden={!filenameVisible}>{name}</span>
         </button>
-        {((!multiple && actions.onExportClipVideo) || (onExportFlightTrack && gpsClips.length > 0)) ? (
-          <div className="archive-flight-actions">
-            {!multiple && actions.onExportClipVideo ? (
-              <ExportClipVideo
-                clip={representative}
-                onSelectClip={actions.onSelectClip}
-                onExportClipVideo={actions.onExportClipVideo}
-              />
-            ) : null}
-            {onExportFlightTrack && gpsClips.length > 0 ? (
-              <button
-                type="button"
-                className="archive-flight-export"
-                aria-label={t('archiveWorkspace.exportFlightTrackLabel', { name })}
-                title={t('archiveWorkspace.exportFlightTrack')}
-                onClick={() => onExportFlightTrack(flight)}
-              >
-                <Download aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
         <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
       </div>
       {multiple && expanded ? (
@@ -287,13 +220,6 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
                   </span>
                 </button>
                 <div className="archive-clip-actions">
-                  {actions.onExportClipVideo ? (
-                    <ExportClipVideo
-                      clip={clip}
-                      onSelectClip={actions.onSelectClip}
-                      onExportClipVideo={actions.onExportClipVideo}
-                    />
-                  ) : null}
                   <RevealClip clip={clip} onRevealClip={actions.onRevealClip} />
                 </div>
               </li>

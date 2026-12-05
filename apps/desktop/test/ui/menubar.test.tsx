@@ -65,7 +65,7 @@ describe('MenuBar', () => {
     const names = within(panel)
       .getAllByRole('menuitem')
       .map((row) => row.textContent);
-    expect(names).toEqual(['Open…Ctrl+O', 'Open folder…', 'Export video…', 'Export telemetry…', 'Exit']);
+    expect(names).toEqual(['Open…Ctrl+O', 'Open folder…', 'Export map video…', 'Export telemetry…', 'Exit']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     const viewNames = within(screen.getByRole('menu', { name: 'View' }))
       .getAllByRole('menuitem')
@@ -76,7 +76,7 @@ describe('MenuBar', () => {
   it('marks disabled rows with aria-disabled', () => {
     renderBar({ hasRecording: false });
     openFile();
-    const row = screen.getByRole('menuitem', { name: 'Export video…' });
+    const row = screen.getByRole('menuitem', { name: 'Export map video…' });
     expect(row.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByRole('menuitem', { name: 'Open…' }).getAttribute('aria-disabled')).toBeNull();
   });
@@ -100,7 +100,7 @@ describe('MenuBar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open folder…' }));
 
     openFile();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Export video…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export map video…' }));
 
     openFile();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export telemetry…' }));
@@ -137,7 +137,7 @@ describe('MenuBar', () => {
   it('marks the recording-bound rows disabled without a recording', () => {
     renderBar({ hasRecording: false });
     openFile();
-    for (const name of ['Export video…', 'Export telemetry…']) {
+    for (const name of ['Export map video…', 'Export telemetry…']) {
       expect(screen.getByRole('menuitem', { name }).getAttribute('aria-disabled')).toBe('true');
     }
     expect(screen.getByRole('menuitem', { name: 'Open…' }).getAttribute('aria-disabled')).toBeNull();
