@@ -64,4 +64,9 @@ describe('formatNumber and decimalSeparator', () => {
     expect(formatNumber(locale, 1234, { grouping: false })).toBe('1234');
     expect(formatNumber(locale, -12.25, { maxFractionDigits: 1 })).toBe(`-12${separator}3`);
   });
+
+  it('follows the locale minimum grouping digits', () => {
+    expect(formatNumber('es', 1234)).toBe('1234');
+    expect(formatNumber('es', 12345)).toBe('12.345');
+  });
 });

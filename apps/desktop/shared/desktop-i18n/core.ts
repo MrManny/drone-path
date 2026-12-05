@@ -76,7 +76,8 @@ function numberFormat(
     // 'negative' keeps a rounded -0 (e.g. an altitude of -0.1 m) from reading "-0".
     format = new Intl.NumberFormat(locale, {
       signDisplay: 'negative',
-      useGrouping: grouping,
+      // 'auto' keeps locale rules such as Spanish leaving four-digit numbers ungrouped; `true` would force it.
+      useGrouping: grouping ? 'auto' : false,
       ...(fractionDigits !== undefined && { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
       ...(maxFractionDigits !== undefined && { maximumFractionDigits: maxFractionDigits }),
     });
