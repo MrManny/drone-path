@@ -1085,7 +1085,21 @@ describe('Unified archive-first explorer shell', () => {
     );
   });
 
-  it('exports matching flights independently of sidebar filename search', async () => {
+  it('does not offer archive export when no filenames match', async () => {
+    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT] });
+    render(<Page />);
+
+    await expandFirstFlight();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
+    expect(screen.getByText('No filenames match your search.')).toBeTruthy();
+    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
+    expect(exportButton.disabled).toBe(true);
+    fireEvent.click(exportButton);
+    expect(screen.queryByRole('dialog', { name: 'Export archive' })).toBeNull();
+    expect(bridge.pickArchiveExportOutput).not.toHaveBeenCalled();
+  });
+
+  it('exports the intersection of filename search and structured filters', async () => {
     const [withGps, withoutGps] = SAMPLE_QUERY.flights[0].clips;
     const queryResult = {
       ...SAMPLE_QUERY,
@@ -1100,14 +1114,14 @@ describe('Unified archive-first explorer shell', () => {
     await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
-    expect(screen.getByText('No filenames match your search.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'DJI_0001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
     await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
       flightIds: ['with-gps'],
+      clipPaths: [withGps.path],
     })));
   });
 
@@ -1199,7 +1213,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(exportButton.disabled).toBe(true);
   });
 
-  it('exports recordings that match the active tag chips even when sidebar text hides them', async () => {
+  it('exports only the matching recording within a flight when filename search and tag chips are active', async () => {
     const [first, second] = SAMPLE_QUERY.flights[0].clips;
     const { bridge } = installArchiveBridge({
       initialRoots: [SAMPLE_ROOT],
@@ -1216,13 +1230,18 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter by tag: Evening' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), {
-      target: { value: 'not-a-recording' },
+      target: { value: 'DJI_0002' },
     });
     expect(screen.getByText('No recordings match your search.')).toBeTruthy();
     const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
+    expect(exportButton.disabled).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), {
+      target: { value: 'DJI_0001' },
+    });
     expect(exportButton.disabled).toBe(false);
     fireEvent.click(exportButton);
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
+    expect(within(dialog).getByText('Exports the recordings matching the active filters.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
     await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
       clipPaths: [first.path],
@@ -1758,7 +1777,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
     await screen.findByText('No filenames match your search.');
     expect(screen.getByText('0 matches out of 1')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' }).disabled).toBe(true);
   });
 
   it('expands a flight and scrolls to the clip selected from the map', async () => {

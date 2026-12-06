@@ -415,9 +415,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [activeFilterCount, visibleFlights],
   );
   const exportClipPaths = useMemo(
-    () => exactTags.length === 0 ? undefined : filterFlightsBySearch(visibleFlights, '', exactTags)
-      .flatMap(({ clips }) => clips.map(({ path }) => path)),
-    [exactTags, visibleFlights],
+    () => search.trim() === '' && exactTags.length === 0
+      ? undefined
+      : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
+    [exactTags.length, mapFlights, search],
   );
 
   return {

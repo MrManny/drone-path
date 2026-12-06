@@ -140,7 +140,7 @@ For one flight, select it on the map and open the **Export** menu next to **Open
 
 Without GPS flight data, both items and the **Export** button itself are disabled with *No GPS flight data*.
 
-Click **Export…** above the recording list to open **Export archive**. If filters are active, the export includes only the recordings matching those filters.
+Click **Export…** above the recording list to open **Export archive**. The export follows the filename or tag search and the active filters. If the search matches no recordings, **Export…** is unavailable.
 
 - **Format:** Choose **GPX track (.gpx)**, **GeoJSON track (.geojson)**, **KML track (.kml)**, **KMZ track (.kmz)**, or **Interactive HTML map (.html)**.
 - **Redact launch area:** Trims geometry within the entered positive radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
