@@ -229,7 +229,7 @@ export function ArchiveExportModal({
                   ? t('archiveExportModal.selectedFlightNamedNote', { name: scopeLabel })
                   : t('archiveExportModal.selectedFlightNote')}
               </p>
-            ) : flightIds !== undefined ? (
+            ) : effectiveScope === 'filtered' ? (
               <p className="hint">{t('archiveExportModal.filteredNote')}</p>
             ) : null}
           </div>
