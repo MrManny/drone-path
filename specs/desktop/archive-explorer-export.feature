@@ -29,3 +29,15 @@ Feature: Export footage and tracks from the archive explorer
       | action        | source                             | dialog         | scope note                                          | recordings                                            |
       | Flight track… | the Export menu on the Archive map | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
       | Export…       | the flight sidepane                | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
+
+  Scenario: Export only recordings matching the filename search
+    Given I choose "Clear all"
+    When I search filenames for "missing"
+    Then the sidepane shows "No filenames match your search."
+    And "Export…" is disabled in the flight sidepane
+    When I search filenames for "harbor"
+    And I open "Export…" from "the flight sidepane"
+    Then the "Export archive" dialog shows "Exports the recordings matching the active filters."
+    When I export a GPX track to "harbor.gpx"
+    Then Drone Path reports "Archive exported."
+    And "harbor.gpx" contains only the tracks for "harbor-pass.mp4, harbor-evening.mp4"
