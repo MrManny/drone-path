@@ -15,12 +15,15 @@ const EMPTY = '{"elements":[]}';
 
 afterEach(cleanupTmpDirs);
 
-it('splits both dateline lobes in one query with a bounded element limit', () => {
+it('splits both dateline lobes in one query with bounded element limits for buildings and vegetation', () => {
   const query = buildingQuery({ ...BOUNDS, minLon: 179.99, maxLon: 180.01 });
   expect(query).toContain('(46,179.99,46.01,180)');
   expect(query).toMatch(/\(46,-180,46\.01,-179\.99\d*\)/);
-  expect(query).toMatch(/out geom qt 5001;$/);
+  expect(query).toContain('out geom qt 5001;');
+  expect(query).toMatch(/out geom qt 10001;$/);
   expect(query).toContain('relation["type"="multipolygon"]');
+  expect(query).toContain('node["natural"="tree"]');
+  expect(query).toContain('way["landuse"="forest"]');
 });
 
 it('identifies the app in the POST, caches the result, and refuses oversized regions', async () => {
@@ -28,7 +31,7 @@ it('identifies the app in the POST, caches the result, and refuses oversized reg
   const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ elements: [] })));
   const find = createBuildingLookup(directory, request);
   const result = await find.load('first', BOUNDS);
-  expect(result).toEqual({ ok: true, data: { type: 'FeatureCollection', features: [] } });
+  expect(result).toEqual({ ok: true, data: { type: 'FeatureCollection', features: [] }, trees: [] });
   expect(request).toHaveBeenCalledExactlyOnceWith(ENDPOINTS[0], expect.objectContaining({
     method: 'POST', headers: expect.objectContaining({ 'User-Agent': expect.stringContaining('Drone Path') }),
     body: expect.any(URLSearchParams), redirect: 'error',
@@ -105,12 +108,11 @@ it('reports unavailable and keeps the cache empty when no provider returns usabl
   expect(await readdir(directory)).toEqual([]);
 });
 
-it('reuses a cached result under its original query key', async () => {
+it('reuses a cached result under its query key', async () => {
   const directory = tmpDir();
-  const original = buildingQuery(BOUNDS).replace('out geom qt', 'out geom');
-  const key = createHash('sha256').update(original).digest('hex');
+  const key = createHash('sha256').update(buildingQuery(BOUNDS)).digest('hex');
   await buildingCache(directory).write(key, EMPTY);
   const request = vi.fn<typeof fetch>();
-  expect(await createBuildingLookup(directory, request).load('one', BOUNDS)).toMatchObject({ ok: true });
+  expect(await createBuildingLookup(directory, request).load('one', BOUNDS)).toMatchObject({ ok: true, trees: [] });
   expect(request).not.toHaveBeenCalled();
 });
