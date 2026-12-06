@@ -65,10 +65,6 @@ const VIEWPORT_DEBOUNCE_SETTLE_MS = 600;
 const DRAG_HOLD_MS = 350;
 const DRAG_GAP_MS = 150;
 const SCROLL_SETTLE_MS = 150;
-// Leaflet pans 80 px per arrow key; at zoom 17 the 50 m point radius spans more than half a step.
-const KEYBOARD_PAN_TOLERANCE_PX = 40;
-const KEYBOARD_AIM_ZOOM = 17;
-const KEYBOARD_AIM_MAX_PRESSES = 60;
 
 export type MainPaneContent = 'map' | 'player';
 
@@ -610,35 +606,6 @@ export class DesktopAppDriver {
     await page.getByText('Select a point on the map').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
-  async startPointSearchWithKeyboard(): Promise<void> {
-    const page = this.requirePage();
-    const toggle = page.getByRole('button', { name: 'What filmed here?' });
-    await toggle.focus({ timeout: UI_WAIT_MS });
-    await page.keyboard.press('Enter');
-    await page.getByText('Aim with the arrow keys, then press Enter')
-      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-  }
-
-  async centerMapWithKeyboard(locationName: string): Promise<void> {
-    const page = this.requirePage();
-    const location = resolveLocation(locationName);
-    for (let presses = 0; presses < KEYBOARD_AIM_MAX_PRESSES; presses += 1) {
-      const view = await this.readViewport();
-      const target = toCanvasPoint(view, location);
-      const dx = target.x - view.width / 2;
-      const dy = target.y - view.height / 2;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) <= KEYBOARD_PAN_TOLERANCE_PX) {
-        if (view.zoom >= KEYBOARD_AIM_ZOOM) return;
-        await page.keyboard.press('+');
-      } else if (Math.abs(dx) >= Math.abs(dy)) {
-        await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
-      } else {
-        await page.keyboard.press(dy > 0 ? 'ArrowDown' : 'ArrowUp');
-      }
-    }
-    throw new Error(`could not center the Archive map on ${locationName} with ${KEYBOARD_AIM_MAX_PRESSES} key presses`);
-  }
-
   async clickLocationOnMap(locationName: string): Promise<void> {
     const { page: target } = await this.pageXY(resolveLocation(locationName));
     await this.requirePage().mouse.click(Math.round(target.x), Math.round(target.y));
@@ -679,18 +646,6 @@ export class DesktopAppDriver {
       .getByRole('button', { name, exact: true })
       .and(this.requirePage().locator('[aria-pressed="true"]'))
       .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-  }
-
-  async assertToggleButtonInactive(name: string): Promise<void> {
-    await this.requirePage()
-      .getByRole('button', { name, exact: true })
-      .and(this.requirePage().locator('[aria-pressed="false"]'))
-      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-  }
-
-  async assertButtonFocused(name: string): Promise<void> {
-    const button = this.requirePage().getByRole('button', { name, exact: true });
-    await poll(`keyboard focus on ${name}`, async () => button.evaluate((element) => element === document.activeElement));
   }
 
   // ---- Player and layout ---------------------------------------------------
