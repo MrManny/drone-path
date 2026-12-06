@@ -29,6 +29,10 @@ Current taxonomy on the repository:
 
 `accessibility` and `question` need no rules beyond their names.
 
+## BDD
+
+New features should include a minimal set of BDD tests in a GIVEN-WHEN-THEN format.
+
 ## Planning
 
 GitHub Issues are used for day-to-day tracking, with milestones available when a

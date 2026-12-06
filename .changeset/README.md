@@ -1,7 +1,7 @@
 # Changesets
 
-Every user-visible change ships with a small Markdown fragment in this
-directory. Changesets folds fragments into the affected workspace changelogs.
+Changesets folds fragments into the affected workspace changelogs.
+They are required for `feat` and `fix` type commits.
 The release PR also summarizes user-facing changes in the root `CHANGELOG.md`.
 
 ## Adding a changeset
@@ -14,7 +14,8 @@ Add a `<issue-number>-<slug>.md` file:
 "drone-path-desktop": minor
 ---
 
-Describe the change as a user would notice it in one or two sentences.
+Describe the change as a user would notice it in one easily scannable paragraph.
+Focus on value or capabilities, not technical details.
 ```
 
 List the affected release workspaces:
@@ -28,16 +29,13 @@ List the affected release workspaces:
 A single fragment can name several workspaces with their own bump levels.
 These five workspaces version in lockstep at the highest requested bump.
 Changesets updates internal npm dependency ranges, and the release procedure
-syncs the root lockfile. The desktop app stays private and ships through
-GitHub Releases.
+syncs the root lockfile. The desktop app ships through GitHub Releases.
 
 The bump level in the front matter (`major`, `minor`, `patch`) says how the
 change affects the version:
 
 - `major` — breaking changes
 - `minor` — new features and other backward-compatible behavior changes
-- `patch` — bug fixes
+- `patch` — bug fixes, refactors, and polishing of existing features
 
-Pull requests titled `feat:`/`fix:` must add a fragment, and pull requests
-titled `release:` must change `CHANGELOG.md`; CI enforces both. Pull requests
-titled `chore:`, `docs:`, `refactor:`, `test:` or `ci:` need no fragment.
+Pull requests titled `release:` must change `CHANGELOG.md`; CI enforces both.
