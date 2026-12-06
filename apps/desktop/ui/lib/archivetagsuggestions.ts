@@ -19,7 +19,7 @@ export function countArchiveTags(
       }
     }
   }
-  return [...byKey.values()];
+  return [...byKey.values()].filter(({ count }) => count > 0);
 }
 
 export function matchArchiveTags(

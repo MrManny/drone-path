@@ -1366,6 +1366,45 @@ describe('Unified archive-first explorer shell', () => {
     ).toBeNull();
   });
 
+  it('stops suggesting tags only used by recordings in a removed folder', async () => {
+    const [first] = SAMPLE_QUERY.flights[0].clips;
+    const otherRoot = 'F:\\Drone\\Other';
+    const retained = { flightId: 'retained', clips: [{ ...first, tags: ['Castle'] }] };
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT, otherRoot],
+      queryResult: {
+        totalCount: 2,
+        offlineCount: 0,
+        flights: [
+          retained,
+          { flightId: 'removed', clips: [{ ...first, path: `${otherRoot}\\ridge.mp4`, tags: ['Castle gardens'] }] },
+        ],
+      },
+    });
+    Object.assign(bridge, {
+      archiveTagState: vi.fn(async () => ({ revision: 1, suggestions: ['Castle', 'Castle gardens'] })),
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open ridge.mp4 in Review' });
+    const search = screen.getByRole('combobox', { name: 'Search filenames or tags' });
+    fireEvent.change(search, { target: { value: 'cas' } });
+    expect(await screen.findByRole('option', { name: 'Castle gardens 1 recording' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Folders · 2' }));
+    bridge.queryArchive.mockResolvedValue({ totalCount: 1, offlineCount: 0, flights: [retained] });
+    const folders = screen.getByRole('dialog', { name: 'Watched folders' });
+    fireEvent.click(within(folders).getByRole('button', { name: 'Remove Other' }));
+    await waitFor(() => expect(bridge.removeArchiveRoot).toHaveBeenCalledWith(otherRoot));
+    fireEvent.keyDown(folders, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Open ridge.mp4 in Review' })).toBeNull());
+    fireEvent.change(search, { target: { value: 'cast' } });
+    const options = within(screen.getByRole('listbox', { name: 'Suggested tags' }));
+    expect(options.getByRole('option', { name: 'Castle 1 recording' })).toBeTruthy();
+    expect(options.getAllByRole('option')).toHaveLength(1);
+  });
+
   it('collapses and expands the persistent sidepane in both map and player views and allows Back to map while collapsed', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);

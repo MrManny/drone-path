@@ -3,14 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { countArchiveTags, matchArchiveTags } from '../../ui/lib/archivetagsuggestions.js';
 
 describe('countArchiveTags', () => {
-  it('counts recordings across flights and keeps the known spelling', () => {
+  it('counts indexed recordings across flights and omits unused tags without changing their known spelling', () => {
     expect(countArchiveTags([
       { clips: [{ tags: ['Ä', 'ä', 'Castle'] }, { tags: ['a\u0308'] }] },
       { clips: [{ tags: ['CASTLE'] }, {}] },
-    ], ['castle', 'Ä', 'Offline label'])).toEqual([
+    ], ['castle', 'Ä', 'Unindexed label'])).toEqual([
       { tag: 'castle', count: 2 },
       { tag: 'Ä', count: 2 },
-      { tag: 'Offline label', count: 0 },
     ]);
   });
 });
