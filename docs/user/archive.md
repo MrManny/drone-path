@@ -96,6 +96,8 @@ Use point-in-view search to find every recording that flew near a coordinate or 
 1. Click **What filmed here?** at the top right of the map.
 2. When **Select a point on the map** appears, click a location. Click **Cancel** to exit search mode.
 
+From the keyboard, press `Enter` on **What filmed here?** to start the search and move focus to the map. Center the spot under the reticle with the arrow keys (`+` / `-` zoom), then press `Enter`. Press `Esc` before searching to exit search mode.
+
 Clicking a flight track also searches that location.
 
 The **Recordings at this spot** popover lists the clicked coordinates and ranked matches:

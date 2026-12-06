@@ -1795,7 +1795,7 @@ describe('Unified archive-first explorer shell', () => {
     await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalled());
     fireEvent.click(toggle);
-    expect(screen.getByText('Select a point on the map')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
     expect(screen.getByTestId('archive-map-canvas').classList.contains('is-point-query')).toBe(true);
     act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.6, lng: 14.2 } }));
     await screen.findByRole('region', { name: 'Recordings at selected point' });
@@ -1806,7 +1806,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
     fireEvent.click(toggle);
     fireEvent.click(toggle);
-    expect(screen.queryByText('Select a point on the map')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
   it('fetches full-detail tracks at zoom >= 14 and reverts to overview when zoomed out', async () => {

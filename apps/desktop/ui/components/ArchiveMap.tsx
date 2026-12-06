@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type * as Leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
@@ -261,6 +262,8 @@ export function ArchiveMap({
   const onPointQueryRef = useLatestRef(onPointQuery);
   const pointQueryActiveRef = useLatestRef(pointQueryActive);
   const pointToggleRef = useRef<HTMLButtonElement>(null);
+  const pointPromptId = useId();
+  const [keyboardPointing, setKeyboardPointing] = useState(false);
 
   const [mapReady, setMapReady] = useState(false);
   const [tilesLoading, setTilesLoading] = useState(false);
@@ -938,13 +941,76 @@ export function ArchiveMap({
   const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
   const hoveredStart = startResult.clusters.find((cluster) => cluster.id === hoveredCluster?.id);
 
+  const togglePointQuery = () => {
+    if (!onTogglePointQuery) return;
+    const starting = !pointQueryActive;
+    onTogglePointQuery();
+    if (!starting) return;
+    // A new search replaces what the map already shows, so nothing hides the reticle or swallows Escape.
+    setSharedStartId(null);
+    if (pointQueryCoord) onClearPointQuery?.();
+    hostRef.current?.focus({ preventScroll: true });
+  };
+
+  // Results restored after Review open with focus on the page body; keep it on the map so Escape still ends the search,
+  // but never pull focus away from a control the user moved to.
+  const closePointResults = () => {
+    const active = document.activeElement;
+    const focusInResults = !active || active === document.body || Boolean(active.closest('.archive-point-popover'));
+    onClearPointQuery?.();
+    if (pointQueryActive && focusInResults) hostRef.current?.focus({ preventScroll: true });
+  };
+
+  const cancelPointQuery = () => {
+    onTogglePointQuery?.();
+    pointToggleRef.current?.focus();
+  };
+
+  // Keyboard users aim with the map center: arrow keys pan under a fixed reticle.
+  const queryMapCenter = () => {
+    const map = mapRef.current;
+    if (!map || !onPointQuery) return;
+    const center = map.getCenter();
+    onPointQuery(
+      { lat: clampLat(center.lat), lon: wrapLon(center.lng) },
+      queryRadiusForZoom(map.getZoom()),
+    );
+  };
+
+  const handleCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!pointQueryActive || event.target !== event.currentTarget) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    queryMapCenter();
+  };
+
+  const handleContainerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!pointQueryActive || pointQueryCoord || sharedStart) return;
+    event.preventDefault();
+    cancelPointQuery();
+  };
+
   return (
-    <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region" aria-label={t('archiveMap.regionLabel')}>
+    <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region"
+      aria-label={t('archiveMap.regionLabel')} onKeyDown={handleContainerKeyDown}>
       <div
         ref={hostRef}
         className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
         data-testid="archive-map-canvas"
+        tabIndex={0}
+        aria-describedby={pointQueryActive ? pointPromptId : undefined}
+        onKeyDown={handleCanvasKeyDown}
+        onFocus={(event) => {
+          if (event.target === event.currentTarget) setKeyboardPointing(event.currentTarget.matches(':focus-visible'));
+        }}
+        onBlur={(event) => {
+          if (event.target === event.currentTarget) setKeyboardPointing(false);
+        }}
       />
+      {pointQueryActive && keyboardPointing && !pointQueryCoord ? (
+        <span className="archive-map-reticle" aria-hidden="true" />
+      ) : null}
 
       {sharedStart ? (
         <section className="archive-point-popover archive-start-chooser" aria-label={t('archiveMap.sharedStart')}
@@ -994,7 +1060,7 @@ export function ArchiveMap({
               className="archive-map-btn archive-map-point-toggle"
               aria-pressed={Boolean(pointQueryActive)}
               title={t('archiveMap.whatFilmedHereHint')}
-              onClick={onTogglePointQuery}
+              onClick={togglePointQuery}
             >
               <Crosshair aria-hidden="true" />
               <span>{t('archiveMap.whatFilmedHere')}</span>
@@ -1002,11 +1068,10 @@ export function ArchiveMap({
           ) : null}
         {pointQueryActive && onTogglePointQuery ? (
           <div className="archive-map-point-prompt">
-            <span role="status">{t('archiveMap.selectPoint')}</span>
-            <button type="button" className="archive-map-btn" onClick={() => {
-              onTogglePointQuery();
-              pointToggleRef.current?.focus();
-            }}>{t('native.cancel')}</button>
+            <span role="status" id={pointPromptId}>
+              {keyboardPointing ? t('archiveMap.selectPointKeyboard') : t('archiveMap.selectPoint')}
+            </span>
+            <button type="button" className="archive-map-btn" onClick={cancelPointQuery}>{t('native.cancel')}</button>
           </div>
         ) : null}
       </div>
@@ -1110,7 +1175,7 @@ export function ArchiveMap({
           hits={pointHits}
           loading={pointQueryLoading}
           onOpenClip={onOpenClip}
-          onClose={() => onClearPointQuery?.()}
+          onClose={closePointResults}
         />
       ) : null}
     </div>

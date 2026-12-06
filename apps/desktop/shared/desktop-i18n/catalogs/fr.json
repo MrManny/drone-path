@@ -66,6 +66,7 @@
   "archiveMap.recordingStart": "Début de l’enregistrement : {name}",
   "archiveMap.sharedStart": "Enregistrements à ce point de départ",
   "archiveMap.selectPoint": "Sélectionner un point sur la carte",
+  "archiveMap.selectPointKeyboard": "Viser avec les flèches, puis Entrée",
   "archiveMap.whatFilmedHere": "Qu’est-ce qui a filmé ici ?",
   "archiveMap.whatFilmedHereHint": "Clique sur un point de la carte pour trouver les enregistrements qui sont passés près ou l’ont filmé",
   "archivePointPopover.close": "Fermer",
