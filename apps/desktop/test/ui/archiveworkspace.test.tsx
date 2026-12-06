@@ -818,6 +818,24 @@ describe('Unified archive-first explorer shell', () => {
     expect(previewImage(summary)).toBeNull();
   });
 
+  it('includes focusable offline recording rows in arrow navigation', async () => {
+    installPreviewArchiveBridge();
+    render(<Page />);
+    await expandFirstFlight();
+    const online = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    const offline = screen.getByRole('button', { name: 'DJI_0002.MP4 (offline)' }).parentElement!;
+    const summary = screen.getByRole('button', { name: /Show recordings for/ });
+
+    act(() => online.focus());
+    fireEvent.keyDown(online, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(offline);
+    fireEvent.keyDown(offline, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(online);
+    fireEvent.keyDown(online, { key: 'ArrowDown' });
+    fireEvent.keyDown(offline, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(summary);
+  });
+
   it('previews an offline row even if its poster failed and keeps the static thumbnail if the strip is missing', async () => {
     installPreviewArchiveBridge();
     render(<Page />);

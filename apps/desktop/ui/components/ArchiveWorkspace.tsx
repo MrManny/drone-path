@@ -184,16 +184,15 @@ export function ArchiveWorkspace({
 
   const handleClipListKeyDown = useCallback((event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      '.archive-flight-button:not(:disabled), .archive-clip-row:not(:disabled)',
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>(
+      '.archive-flight-button:not(:disabled), .archive-clip-row:not(:disabled), .archive-clip-card[tabindex="0"]',
     )];
-    if (buttons.length === 0) return;
-    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const currentIndex = items.findIndex((item) => item === document.activeElement);
     if (currentIndex === -1) return;
     event.preventDefault();
     const delta = event.key === 'ArrowDown' ? 1 : -1;
-    const nextIndex = (currentIndex + delta + buttons.length) % buttons.length;
-    buttons[nextIndex].focus();
+    const nextIndex = (currentIndex + delta + items.length) % items.length;
+    items[nextIndex].focus();
   }, []);
 
   const openMapAppearance = useCallback(() => {
