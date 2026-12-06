@@ -1,21 +1,31 @@
 # drone-path-archive
 
-Index and query a local library of DJI drone recordings. This package owns
-recording discovery, the SQLite archive store, flight grouping, spatial and
-camera-gaze search, kinematic shot-segment queries, and combined HTML map and
-track exports. It uses `drone-path-core` for telemetry extraction and spatial
-math.
+Build a searchable library of local DJI recordings in a SQLite database. Discover
+recordings, group clips into flights, filter by tag, search by location or camera
+direction, and export a combined HTML map or track file.
+
+## Install
+
+Requires Node.js 24 or later.
 
 ```sh
 npm install drone-path-archive
 ```
 
-Use the module subpaths in Node.js 24 or later.
+## Query an indexed archive
+
+Given an existing `archive.sqlite` database (for example, one populated by
+[`drone-path archive scan`](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md#scan-a-recording-library)),
+list clips tagged `Golden hour`:
 
 ```js
-import { scanArchive } from 'drone-path-archive/indexed-scan';
-import { listArchive, nearArchive } from 'drone-path-archive/query';
+import { listArchive } from 'drone-path-archive/query';
+
+const clips = listArchive('./archive.sqlite', { tags: ['Golden hour'] });
+console.log(clips.map((clip) => clip.path));
 ```
+
+## TypeScript
 
 Each module ships TypeScript declarations.
 
@@ -31,6 +41,9 @@ Install `@types/node` for your Node.js major version. In TypeScript 6, list
 }
 ```
 
-See the [project manual](https://github.com/MrManny/drone-path/tree/main/docs/user)
-for archive indexing, search filters, and export formats. Install `drone-path`
-for the command-line interface.
+## Learn more
+
+Use the [`drone-path` CLI](https://www.npmjs.com/package/drone-path) to scan and
+search recordings without writing code. See the
+[Archive guide](https://github.com/MrManny/drone-path/blob/main/docs/user/archive.md)
+for indexing, search, and export options.
