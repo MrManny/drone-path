@@ -79,10 +79,23 @@
   "archivePointPopover.regionLabel": "Aufnahmen am gewählten Punkt",
   "archivePointPopover.searching": "Passende Aufnahmen werden gesucht…",
   "archivePointPopover.title": "Aufnahmen an dieser Stelle",
-  "archiveWorkspace.filenameMatch": "Passender Dateiname",
+  "archiveTags.tags": "Tags",
+  "archiveTags.more": "+{count} weitere",
+  "archiveTags.showLess": "Weniger anzeigen",
+  "archiveTags.noMatches": "Keine Aufnahmen entsprechen der Suche.",
+  "archiveTags.editClip": "Tags für {name} bearbeiten",
+  "archiveTags.filterTag": "Nach Tag filtern: {tag}",
+  "archiveTags.clearFilter": "Tag-Filter entfernen: {tag}",
+  "archiveTags.removeTag": "Tag entfernen: {tag}",
+  "archiveTags.close": "Tag-Editor schließen",
+  "archiveTags.addPlaceholder": "Tag hinzufügen",
+  "archiveTags.add": "Tag hinzufügen",
+  "archiveTags.suggestions": "Vorgeschlagene Tags",
+  "archiveTags.addSuggestion": "Vorgeschlagenen Tag hinzufügen: {tag}",
+  "archiveWorkspace.filenameMatch": "Treffer",
   "archiveWorkspace.filenameMatches": {
-    "one": "{count} passender Dateiname",
-    "other": "{count} passende Dateinamen"
+    "one": "{count} passende Aufnahme",
+    "other": "{count} passende Aufnahmen"
   },
   "archiveWorkspace.flightClips": "Aufnahmen für {flight} anzeigen",
   "archiveWorkspace.folders": "Ordner · {count}",
@@ -95,10 +108,10 @@
   "archiveWorkspace.noGrouping": "Keine Gruppierung",
   "archiveWorkspace.oldestFirst": "Älteste zuerst",
   "archiveWorkspace.searchCount": {
-    "one": "{count} passender Dateiname von {total}",
-    "other": "{count} passende Dateinamen von {total}"
+    "one": "{count} Treffer von {total}",
+    "other": "{count} Treffer von {total}"
   },
-  "archiveWorkspace.searchFilenames": "Dateinamen suchen",
+  "archiveWorkspace.searchFilenames": "Dateinamen oder Tags suchen",
   "archiveWorkspace.sortFlights": "Flüge sortieren",
   "archiveWorkspace.undated": "Ohne Datum",
   "archiveWorkspace.addFolder": "Ordner hinzufügen…",
@@ -181,6 +194,7 @@
   "errors.archiveExportFailed": "Der Archivexport konnte nicht abgeschlossen werden. Probier es erneut.",
   "errors.archiveRootInvalid": "Der ausgewählte Ordner konnte nicht geöffnet werden. Wähle einen vorhandenen Ordner.",
   "errors.archiveScanCanceled": "Archivscan abgebrochen.",
+  "errors.archiveTagFailed": "Die Tags der Aufnahme konnten nicht aktualisiert werden. Versuche es erneut.",
   "errors.archiveScanRunning": "Es läuft bereits ein Archivscan. Warte auf den Abschluss oder brich ihn ab.",
   "errors.bridgeUnavailable": "Die App kann ihre internen Dienste nicht erreichen. Starte die App neu.",
   "errors.diskFull": "Das Laufwerk ist voll. Gib Speicherplatz frei oder wähle ein anderes Laufwerk.",

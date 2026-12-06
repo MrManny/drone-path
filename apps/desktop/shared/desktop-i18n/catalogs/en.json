@@ -79,10 +79,23 @@
   "archivePointPopover.regionLabel": "Recordings at selected point",
   "archivePointPopover.searching": "Finding matching recordings…",
   "archivePointPopover.title": "Recordings at this spot",
-  "archiveWorkspace.filenameMatch": "Filename match",
+  "archiveTags.tags": "Tags",
+  "archiveTags.more": "+{count} more",
+  "archiveTags.showLess": "Show less",
+  "archiveTags.noMatches": "No recordings match your search.",
+  "archiveTags.editClip": "Edit tags for {name}",
+  "archiveTags.filterTag": "Filter by tag: {tag}",
+  "archiveTags.clearFilter": "Clear tag filter: {tag}",
+  "archiveTags.removeTag": "Remove tag: {tag}",
+  "archiveTags.close": "Close tag editor",
+  "archiveTags.addPlaceholder": "Add a tag",
+  "archiveTags.add": "Add tag",
+  "archiveTags.suggestions": "Suggested tags",
+  "archiveTags.addSuggestion": "Add suggested tag: {tag}",
+  "archiveWorkspace.filenameMatch": "Match",
   "archiveWorkspace.filenameMatches": {
-    "one": "{count} matching filename",
-    "other": "{count} matching filenames"
+    "one": "{count} matching recording",
+    "other": "{count} matching recordings"
   },
   "archiveWorkspace.flightClips": "Show recordings for {flight}",
   "archiveWorkspace.folders": "Folders · {count}",
@@ -95,10 +108,10 @@
   "archiveWorkspace.noGrouping": "No grouping",
   "archiveWorkspace.oldestFirst": "Oldest first",
   "archiveWorkspace.searchCount": {
-    "one": "{count} filename match out of {total}",
-    "other": "{count} filename matches out of {total}"
+    "one": "{count} match out of {total}",
+    "other": "{count} matches out of {total}"
   },
-  "archiveWorkspace.searchFilenames": "Search filenames",
+  "archiveWorkspace.searchFilenames": "Search filenames or tags",
   "archiveWorkspace.sortFlights": "Sort flights",
   "archiveWorkspace.undated": "Undated",
   "archiveWorkspace.addFolder": "Add folder…",
@@ -181,6 +194,7 @@
   "errors.archiveExportFailed": "The archive export could not be completed. Try again.",
   "errors.archiveRootInvalid": "The selected folder could not be opened. Choose an existing folder.",
   "errors.archiveScanCanceled": "Archive scan canceled.",
+  "errors.archiveTagFailed": "Couldn’t update the recording’s tags. Try again.",
   "errors.archiveScanRunning": "An archive scan is already running. Wait for it to finish or cancel it.",
   "errors.bridgeUnavailable": "The app cannot reach its own services. Restart the app.",
   "errors.diskFull": "The disk is full. Free some space or choose another drive.",

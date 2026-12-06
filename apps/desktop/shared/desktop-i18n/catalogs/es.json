@@ -79,10 +79,23 @@
   "archivePointPopover.regionLabel": "Grabaciones en el punto seleccionado",
   "archivePointPopover.searching": "Buscando grabaciones coincidentes…",
   "archivePointPopover.title": "Grabaciones en este punto",
-  "archiveWorkspace.filenameMatch": "Nombre de archivo coincidente",
+  "archiveTags.tags": "Etiquetas",
+  "archiveTags.more": "+{count} más",
+  "archiveTags.showLess": "Mostrar menos",
+  "archiveTags.noMatches": "Ninguna grabación coincide con tu búsqueda.",
+  "archiveTags.editClip": "Editar etiquetas de {name}",
+  "archiveTags.filterTag": "Filtrar por etiqueta: {tag}",
+  "archiveTags.clearFilter": "Quitar filtro por etiqueta: {tag}",
+  "archiveTags.removeTag": "Quitar etiqueta: {tag}",
+  "archiveTags.close": "Cerrar editor de etiquetas",
+  "archiveTags.addPlaceholder": "Añadir una etiqueta",
+  "archiveTags.add": "Añadir etiqueta",
+  "archiveTags.suggestions": "Etiquetas sugeridas",
+  "archiveTags.addSuggestion": "Añadir etiqueta sugerida: {tag}",
+  "archiveWorkspace.filenameMatch": "Coincidencia",
   "archiveWorkspace.filenameMatches": {
-    "one": "{count} nombre de archivo coincidente",
-    "other": "{count} nombres de archivo coincidentes"
+    "one": "{count} grabación coincidente",
+    "other": "{count} grabaciones coincidentes"
   },
   "archiveWorkspace.flightClips": "Mostrar grabaciones de {flight}",
   "archiveWorkspace.folders": "Carpetas · {count}",
@@ -95,10 +108,10 @@
   "archiveWorkspace.noGrouping": "Sin agrupación",
   "archiveWorkspace.oldestFirst": "Más antiguos primero",
   "archiveWorkspace.searchCount": {
-    "one": "{count} nombre de archivo coincidente de {total}",
-    "other": "{count} nombres de archivo coincidentes de {total}"
+    "one": "{count} coincidencia de {total}",
+    "other": "{count} coincidencias de {total}"
   },
-  "archiveWorkspace.searchFilenames": "Buscar nombres de archivo",
+  "archiveWorkspace.searchFilenames": "Buscar nombres de archivo o etiquetas",
   "archiveWorkspace.sortFlights": "Ordenar vuelos",
   "archiveWorkspace.undated": "Sin fecha",
   "archiveWorkspace.addFolder": "Añadir carpeta…",
@@ -181,6 +194,7 @@
   "errors.archiveExportFailed": "No se pudo completar la exportación del archivo. Inténtalo de nuevo.",
   "errors.archiveRootInvalid": "No se pudo abrir la carpeta seleccionada. Elige una carpeta existente.",
   "errors.archiveScanCanceled": "Se canceló el análisis del archivo.",
+  "errors.archiveTagFailed": "No se pudieron actualizar las etiquetas de la grabación. Inténtalo de nuevo.",
   "errors.archiveScanRunning": "Ya hay un análisis del archivo en curso. Espera a que termine o cancélalo.",
   "errors.bridgeUnavailable": "La aplicación no puede conectarse a sus servicios. Reiníciala.",
   "errors.diskFull": "El disco está lleno. Libera espacio o elige otra unidad.",

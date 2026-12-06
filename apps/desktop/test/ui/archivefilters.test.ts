@@ -139,6 +139,20 @@ describe('archivefilters', () => {
     expect(narrowed[0].clips.map((c) => c.path)).toEqual(['E:\\Drone\\DJI_0002.MP4']);
   });
 
+  it('matches filename or tag in text search but only a complete tag in the chip filter', () => {
+    const castle = makeFlight('castle', 'E:\\Drone\\DJI_0001.MP4');
+    const garden = makeFlight('garden', 'E:\\Drone\\DJI_0002.MP4');
+    const filename = makeFlight('filename', 'E:\\Drone\\Castle.MP4');
+    castle.clips[0].tags = ['Castle', 'Ä'];
+    garden.clips[0].tags = ['Castle gardens'];
+    const flights = [castle, garden, filename];
+
+    expect(filterFlightsBySearch(flights, '  CASTLE ')).toEqual(flights);
+    expect(filterFlightsBySearch(flights, '', 'CASTLE')).toEqual([castle]);
+    expect(filterFlightsBySearch(flights, 'a\u0308')).toEqual([castle]);
+    expect(filterFlightsBySearch(flights, '', 'ä')).toEqual([castle]);
+  });
+
   it('excludes U-shaped tracks that wrap the viewport without entering it', () => {
     const uFlight: ArchiveFlightDto = {
       flightId: 'u-shape',

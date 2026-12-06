@@ -9,6 +9,8 @@ import {
   FolderPlus,
   Funnel,
   RefreshCw,
+  Tag,
+  X,
 } from 'lucide-react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
@@ -26,6 +28,7 @@ import type { ArchiveExportScope } from './ArchiveExportModal.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
+import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { Notice } from './Notice.js';
@@ -65,6 +68,7 @@ interface ArchiveWorkspaceProps {
 type ArchiveExportTarget = {
   scope: ArchiveExportScope;
   flightIds: string[] | undefined;
+  clipPaths?: string[];
   label?: string;
 };
 
@@ -98,6 +102,8 @@ export function ArchiveWorkspace({
   const [sort, setSort] = useState<ArchiveSort>('oldest');
   const [grouping, setGrouping] = useState<ArchiveGrouping>('date');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
+  const [tagEditorPath, setTagEditorPath] = useState<string | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
   const [exportModalBusy, setExportModalBusy] = useState(false);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
@@ -126,9 +132,12 @@ export function ArchiveWorkspace({
     pointQueryLoading,
     pointQueryActive,
     search,
+    exactTag,
+    tagSuggestions,
     filters,
     activeFilterCount,
     exportFlightIds,
+    exportClipPaths,
     setDetailViewportBbox,
     setMapView,
     setMapBounds,
@@ -138,6 +147,8 @@ export function ArchiveWorkspace({
     queryAtPoint,
     clearPointQuery,
     setSearch,
+    setExactTag,
+    editTag,
     setFilters,
     clearFilters,
     removeFolder,
@@ -157,7 +168,12 @@ export function ArchiveWorkspace({
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
   const hasRecording = loaded !== null;
-  const { dates, items, matchCount } = useMemo(() => archiveSidebar(flights, search, sort), [flights, search, sort]);
+  const { dates, items, matchCount } = useMemo(
+    () => archiveSidebar(flights, search, sort, exactTag), [exactTag, flights, search, sort],
+  );
+  const hasSearch = search.trim() !== '' || exactTag !== null;
+  const tagEditorClip = tagEditorPath === null ? undefined
+    : flights.flatMap(({ clips }) => clips).find(({ path }) => path === tagEditorPath);
   if (hoveredFlightId !== null && !items.some(({ flight }) => flight.flightId === hoveredFlightId)) {
     setHoveredFlightId(null);
   }
@@ -320,7 +336,7 @@ export function ArchiveWorkspace({
                     <h2 className="archive-sidebar-title">{t('archiveWorkspace.title')}</h2>
                     <div className="archive-clips-counts" role="status">
                       <span className="readout">
-                        {search.trim()
+                        {hasSearch
                           ? t('archiveWorkspace.searchCount', { count: matchCount, total: totalCount })
                           : t('archiveWorkspace.recordingCount', { count: totalCount })}
                       </span>
@@ -345,13 +361,14 @@ export function ArchiveWorkspace({
                     <button
                       type="button"
                       className="archive-export-trigger archive-header-icon"
-                      disabled={totalCount === 0 || scanning}
+                      disabled={totalCount === 0 || exportClipPaths?.length === 0 || scanning}
                       aria-label={t('archiveWorkspace.exportArchive')}
                       title={t('archiveWorkspace.exportArchive')}
                       onClick={() =>
                         setExportTarget({
-                          scope: exportFlightIds ? 'filtered' : 'all',
+                          scope: exportClipPaths || exportFlightIds ? 'filtered' : 'all',
                           flightIds: exportFlightIds,
+                          clipPaths: exportClipPaths,
                         })
                       }
                     >
@@ -365,6 +382,7 @@ export function ArchiveWorkspace({
                 </div>
                 <div className="archive-clips-actions">
                   <input
+                    ref={searchInput}
                     type="search"
                     aria-label={t('archiveWorkspace.searchFilenames')}
                     placeholder={t('archiveWorkspace.searchFilenames')}
@@ -384,6 +402,19 @@ export function ArchiveWorkspace({
                     ) : null}
                   </button>
                 </div>
+                {exactTag !== null ? (
+                  <div className="archive-tag-filter">
+                    <button type="button" className="archive-tag-chip archive-tag-chip-active"
+                      aria-label={t('archiveTags.clearFilter', { tag: exactTag })}
+                      title={t('archiveTags.clearFilter', { tag: exactTag })}
+                      onClick={() => {
+                        setExactTag(null);
+                        searchInput.current?.focus();
+                      }}>
+                      <Tag aria-hidden="true" /><span>{exactTag}</span><X aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
                 <div className="archive-clips-view-actions">
                   <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
                     onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
@@ -402,7 +433,7 @@ export function ArchiveWorkspace({
                   filters={filters}
                   durationLimitSec={durationLimitSec}
                   activeCount={activeFilterCount}
-                  hasSearch={search.trim() !== ''}
+                  hasSearch={hasSearch}
                   onChange={setFilters}
                   onClear={clearFilters}
                 />
@@ -410,6 +441,10 @@ export function ArchiveWorkspace({
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {!loaded && !sidebarCollapsed ? openNotice : null}
                 {!sidebarCollapsed ? archiveNotices : null}
+                {tagEditorClip ? (
+                  <ArchiveTagEditor key={tagEditorClip.path} clip={tagEditorClip} suggestions={tagSuggestions}
+                    onEdit={editTag} onClose={() => setTagEditorPath(null)} />
+                ) : null}
                 {dates.length === 0 ? (
                   <div className="archive-empty">
                     {roots.length === 0 ? (
@@ -435,8 +470,10 @@ export function ArchiveWorkspace({
                           </button>
                         </div>
                       </div>
-                    ) : search.trim() ? (
-                      <p className="hint">{t('archiveWorkspace.noFilenameMatches')}</p>
+                    ) : hasSearch ? (
+                      <p className="hint">{exactTag !== null || tagSuggestions.length > 0
+                        ? t('archiveTags.noMatches')
+                        : t('archiveWorkspace.noFilenameMatches')}</p>
                     ) : activeFilterCount > 0 ? (
                       <p className="hint">{t('archiveFilters.noMatches')}</p>
                     ) : scanning ? (
@@ -486,6 +523,13 @@ export function ArchiveWorkspace({
                           onSelectClip={setSelectedClipPath}
                           onOpenClip={onOpenClip}
                           onRevealClip={(path) => void revealClip(path)}
+                          onEditTags={(path) => {
+                            setSelectedClipPath(path);
+                            setTagEditorPath((previous) => previous === path ? null : path);
+                          }}
+                          tagEditorPath={tagEditorPath}
+                          exactTag={exactTag}
+                          onFilterTag={setExactTag}
                         />
                       );
 
@@ -590,6 +634,7 @@ export function ArchiveWorkspace({
           {exportTarget ? (
             <ArchiveExportModal
               flightIds={exportTarget.flightIds}
+              clipPaths={exportTarget.clipPaths}
               scope={exportTarget.scope}
               scopeLabel={exportTarget.label}
               onClose={closeExportDialog}

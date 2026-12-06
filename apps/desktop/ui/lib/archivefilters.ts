@@ -1,4 +1,5 @@
 import { dateRangeToBounds, zonedTimeMs } from 'drone-path-archive/camera-time';
+import { archiveTagKey } from 'drone-path-archive/tags';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import {
   bboxIntersects,
@@ -252,15 +253,28 @@ export function flightMatchesFilters(
   return true;
 }
 
+export function archiveClipMatcher(search: string, exactTag: string | null) {
+  if (exactTag !== null) {
+    const key = archiveTagKey(exactTag);
+    return ({ tags }: { tags?: string[] }) => tags?.some((tag) => archiveTagKey(tag) === key) ?? false;
+  }
+  const needle = search.trim().toLowerCase();
+  if (!needle) return null;
+  const tagNeedle = archiveTagKey(search);
+  return ({ path, tags }: { path: string; tags?: string[] }) =>
+    leafName(path).toLowerCase().includes(needle) || (tags?.some((tag) => archiveTagKey(tag).includes(tagNeedle)) ?? false);
+}
+
 export function filterFlightsBySearch(
   flights: readonly ArchiveFlightDto[],
   search: string,
+  exactTag: string | null = null,
 ): readonly ArchiveFlightDto[] {
-  const needle = search.trim().toLowerCase();
-  if (!needle) return flights;
+  const matches = archiveClipMatcher(search, exactTag);
+  if (!matches) return flights;
   const matched: ArchiveFlightDto[] = [];
   for (const flight of flights) {
-    const clips = flight.clips.filter(({ path }) => leafName(path).toLowerCase().includes(needle));
+    const clips = flight.clips.filter(matches);
     if (clips.length > 0) matched.push({ ...flight, clips });
   }
   return matched;

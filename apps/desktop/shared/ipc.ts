@@ -35,6 +35,8 @@ export const IPC_INVOKE_CHANNELS = {
   scanArchive: 'dronepath:archive:scan',
   cancelArchiveScan: 'dronepath:archive:cancel-scan',
   queryArchive: 'dronepath:archive:query',
+  archiveTagState: 'dronepath:archive:tag-state',
+  editArchiveTag: 'dronepath:archive:edit-tag',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
   openArchiveClip: 'dronepath:archive:open-clip',
   previewArchiveClip: 'dronepath:archive:preview-clip',
@@ -147,6 +149,7 @@ export interface ArchiveClipDto {
   status: ArchiveScanStatus;
   availability: ArchiveAvailability;
   posterId?: string;
+  tags?: string[];
   video: {
     fps: { num: number; den: number; value: number; str: string };
     frames: number;
@@ -202,6 +205,7 @@ export interface ArchiveExportRequest {
   format: ArchiveExportFormat;
   filters?: ArchiveQueryFilters;
   flightIds?: string[];
+  clipPaths?: string[];
   redactLaunchM?: number;
   includeGaze?: boolean;
   offline?: boolean;
@@ -212,6 +216,12 @@ export interface ArchiveQueryResult {
   totalCount: number;
   offlineCount: number;
   offlineRoots?: string[];
+}
+
+export interface ArchiveTagEdit {
+  path: string;
+  operation: 'add' | 'remove';
+  tag: string;
 }
 
 export interface ArchiveNearHit {
@@ -348,6 +358,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.queryArchive]: {
     args: [filters?: ArchiveQueryFilters];
     result: ArchiveQueryResult;
+  };
+  [IPC_INVOKE_CHANNELS.archiveTagState]: {
+    args: [knownRevision?: number];
+    result: { revision: number; suggestions?: string[] };
+  };
+  [IPC_INVOKE_CHANNELS.editArchiveTag]: {
+    args: [edit: ArchiveTagEdit];
+    result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.findArchiveAtPoint]: {
     args: [point: LatLon, radiusM?: number, includeGaze?: boolean];

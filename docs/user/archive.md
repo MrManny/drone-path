@@ -21,7 +21,7 @@ The Archive sidebar shows live scan progress in place, and the index uses the sa
 
 The sidebar groups thumbnail cards by the date each flight started (UTC). Flights without a recording date appear under **Undated**. Use **Oldest first** or **Newest first** above the list to change the order.
 
-Type part of a filename in **Search filenames** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
+Type part of a filename or tag in **Search filenames or tags** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
 
 A single-clip card opens the recording in Review. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
 
@@ -31,9 +31,20 @@ Rest the pointer on a flight card or an expanded recording row, or use the keybo
 
 ## Recording tags
 
-Tags are freeform labels for indexed recordings. Use the [CLI tag commands](cli.md#tag-recordings)
-or [MCP tag tools](cli.md#mcp-server) to edit and find tags in the same archive database.
-Tagging changes the archive index, not the video file.
+Tags are freeform labels for indexed recordings. Select the tag icon on a recording card
+to open its editor. For a flight with multiple recordings, expand the card first. Type a tag
+and press **Enter** (separate multiple tags with commas), or choose a suggested tag from
+the archive. Use the **×** next to a
+tag in the editor to remove it.
+
+Flight cards show tags from their recordings. Click a chip to find recordings with that
+exact tag, or click the active chip below the search box to clear the filter.
+Tags stay on one line by default. Use **+N more** to reveal the remaining tags
+and **Show less** to return to one line.
+
+The sidebar, [CLI tag commands](cli.md#tag-recordings), and [MCP tag tools](cli.md#mcp-server)
+use the same archive database. Changes made in the CLI or MCP appear automatically in the
+sidebar. Tagging changes the archive index, not the video file.
 
 Separate multiple tags with commas. Surrounding whitespace is trimmed from each tag.
 Each tag must contain 1–64 Unicode code points and only printable characters. Spaces

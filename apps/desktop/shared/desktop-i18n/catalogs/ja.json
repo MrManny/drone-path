@@ -79,9 +79,22 @@
   "archivePointPopover.regionLabel": "選択地点の撮影動画",
   "archivePointPopover.searching": "一致する撮影動画を検索中…",
   "archivePointPopover.title": "この地点の撮影動画",
-  "archiveWorkspace.filenameMatch": "ファイル名が一致",
+  "archiveTags.tags": "タグ",
+  "archiveTags.more": "ほか{count}件",
+  "archiveTags.showLess": "表示を減らす",
+  "archiveTags.noMatches": "検索に一致する撮影動画はありません。",
+  "archiveTags.editClip": "{name} のタグを編集",
+  "archiveTags.filterTag": "タグで絞り込む：{tag}",
+  "archiveTags.clearFilter": "タグの絞り込みを解除：{tag}",
+  "archiveTags.removeTag": "タグを削除：{tag}",
+  "archiveTags.close": "タグエディターを閉じる",
+  "archiveTags.addPlaceholder": "タグを入力",
+  "archiveTags.add": "タグを追加",
+  "archiveTags.suggestions": "おすすめのタグ",
+  "archiveTags.addSuggestion": "おすすめのタグを追加：{tag}",
+  "archiveWorkspace.filenameMatch": "一致",
   "archiveWorkspace.filenameMatches": {
-    "other": "一致するファイル名 {count} 件"
+    "other": "一致する撮影動画 {count} 件"
   },
   "archiveWorkspace.flightClips": "{flight} の撮影動画を表示",
   "archiveWorkspace.folders": "フォルダー · {count}",
@@ -96,7 +109,7 @@
   "archiveWorkspace.searchCount": {
     "other": "全 {total} 件中 {count} 件が一致"
   },
-  "archiveWorkspace.searchFilenames": "ファイル名を検索",
+  "archiveWorkspace.searchFilenames": "ファイル名またはタグを検索",
   "archiveWorkspace.sortFlights": "フライトを並べ替え",
   "archiveWorkspace.undated": "日付なし",
   "archiveWorkspace.addFolder": "フォルダーを追加…",
@@ -173,6 +186,7 @@
   "errors.archiveExportFailed": "アーカイブの書き出しを完了できませんでした。もう一度お試しください。",
   "errors.archiveRootInvalid": "選択したフォルダーを開けませんでした。存在するフォルダーを選んでください。",
   "errors.archiveScanCanceled": "アーカイブのスキャンをキャンセルしました。",
+  "errors.archiveTagFailed": "撮影動画のタグを更新できませんでした。もう一度お試しください。",
   "errors.archiveScanRunning": "アーカイブのスキャンはすでに実行中です。完了するまで待つか、キャンセルしてください。",
   "errors.bridgeUnavailable": "アプリ内のサービスに接続できません。アプリを再起動してください。",
   "errors.diskFull": "ディスクの空き容量がありません。空き容量を増やすか、別のドライブを選んでください。",

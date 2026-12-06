@@ -237,7 +237,7 @@ async function indexSingleClip(
   signal?: AbortSignal,
   assertAllowedPath?: (filePath: string) => void,
 ): Promise<TaggedIndexedClip> {
-  const revision = withArchiveStore(db, (store) => store.currentRevision());
+  const revision = withArchiveStore(db, (store) => store.currentIndexRevision());
   const { sidecar, fingerprint } = input;
   // Re-check right before the scan reads the sidecar: awaiting the tools widens the swap window.
   if (sidecar !== null) assertAllowedPath?.(sidecar);

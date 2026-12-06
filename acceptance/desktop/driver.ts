@@ -1089,7 +1089,32 @@ export class DesktopAppDriver {
   // ---- Search and filters --------------------------------------------------
 
   private searchBox(): Locator {
-    return this.sidepane().getByRole('searchbox', { name: 'Search filenames', exact: true });
+    return this.sidepane().getByRole('searchbox', { name: 'Search filenames or tags', exact: true });
+  }
+
+  async openTagEditor(recording: string): Promise<void> {
+    await this.sidepane().getByRole('button', { name: `Edit tags for ${recording}`, exact: true }).click();
+  }
+
+  async addRecordingTag(tag: string): Promise<void> {
+    const input = this.sidepane().getByRole('textbox', { name: 'Add a tag', exact: true });
+    await input.fill(tag);
+    await input.press('Enter');
+    await this.sidepane().getByRole('button', { name: `Filter by tag: ${tag}`, exact: true }).waitFor();
+  }
+
+  async removeRecordingTag(tag: string): Promise<void> {
+    await this.sidepane().getByRole('button', { name: `Remove tag: ${tag}`, exact: true }).click();
+  }
+
+  async expectTagChip(tag: string, visible: boolean): Promise<void> {
+    await this.sidepane().getByRole('button', { name: `Filter by tag: ${tag}`, exact: true })
+      .waitFor({ state: visible ? 'visible' : 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async filterByTagChip(tag: string): Promise<void> {
+    await this.sidepane().getByRole('button', { name: `Filter by tag: ${tag}`, exact: true }).first().click();
+    await this.sidepane().getByRole('button', { name: `Clear tag filter: ${tag}`, exact: true }).waitFor();
   }
 
   async searchFilenames(query: string): Promise<void> {

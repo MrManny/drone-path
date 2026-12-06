@@ -76,6 +76,8 @@ export interface ArchiveService {
   scan(roots?: string[]): Promise<{ scanned: number }>;
   cancelScan(): void;
   query(filters?: ArchiveQueryFilters): ArchiveQueryResult;
+  tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
+  editTag(raw: unknown): void;
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   exportArchive(request: ArchiveExportRequest): void;
   pruneOffline(): number;
@@ -125,6 +127,7 @@ const ARCHIVE_EXPORT_SCHEMA = strictShape(
     format: z.enum(ARCHIVE_EXPORT_FORMATS),
     filters: QUERY_FILTERS_SCHEMA.optional(),
     flightIds: z.array(z.string().min(1)).optional(),
+    clipPaths: z.array(z.string().min(1)).optional(),
     redactLaunchM: z.number().finite().min(0).optional(),
     includeGaze: z.boolean().optional(),
     offline: z.boolean().optional(),
@@ -409,6 +412,27 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         : { flights, totalCount, offlineCount };
     },
 
+    tagState(knownRevision?: unknown) {
+      const known = parseValue(z.number().int().nonnegative().optional(), knownRevision);
+      return withArchiveStoreFn(dbPath, (store) => {
+        const revision = store.currentRevision();
+        return revision === known ? { revision } : { revision, suggestions: store.listTags() };
+      });
+    },
+
+    editTag(raw: unknown): void {
+      const edit = parseValue(z.strictObject({
+        path: z.string().refine((file) => path.isAbsolute(file)),
+        operation: z.enum(['add', 'remove']),
+        tag: z.string(),
+      }), raw);
+      try {
+        withArchiveStoreFn(dbPath, (store) => store.updateClipTags(archiveClipKey(edit.path), edit.operation, [edit.tag]));
+      } catch (cause) {
+        throw codedDesktopError('ARCHIVE_TAG_FAILED', errorMessage(cause), undefined, cause);
+      }
+    },
+
     findAtPoint(point: LatLon, radiusM?: number, includeGaze = true): ArchiveNearHit[] {
       const parsedPoint = parseValue(POINT_SCHEMA, point);
       const parsedRadius =
@@ -422,7 +446,10 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     exportArchive(request: ArchiveExportRequest): void {
       const parsed = parseArchiveExportRequest(request);
       const listFilters = parsed.filters ? toListFilters(parsed.filters) : undefined;
-      const selection = parsed.flightIds === undefined ? {} : { flightIds: parsed.flightIds };
+      const selection = {
+        ...(parsed.flightIds !== undefined ? { flightIds: parsed.flightIds } : {}),
+        ...(parsed.clipPaths !== undefined ? { clipKeys: parsed.clipPaths.map(archiveClipKey) } : {}),
+      };
       try {
         if (parsed.format === 'html') {
           exportArchiveMapFn(dbPath, parsed.outPath, {

@@ -1,19 +1,18 @@
-import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
-import { flightStartMs } from './archivefilters.js';
+import { archiveClipMatcher, flightStartMs } from './archivefilters.js';
 
 export type ArchiveSort = 'oldest' | 'newest';
 export type ArchiveGrouping = 'date' | 'none';
 
-export function archiveSidebar(flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort) {
-  const needle = search.trim().toLowerCase();
+export function archiveSidebar(
+  flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort, exactTag: string | null = null,
+) {
+  const matchesClip = archiveClipMatcher(search, exactTag);
   let matchCount = 0;
   const visible = flights.flatMap((flight) => {
     if (flight.clips.length === 0) return [];
-    const matches = needle
-      ? new Set(flight.clips
-          .map(({ path }) => path)
-          .filter((path) => leafName(path).toLowerCase().includes(needle)))
+    const matches = matchesClip
+      ? new Set(flight.clips.filter(matchesClip).map(({ path }) => path))
       : null;
     if (matches?.size === 0) return [];
     matchCount += matches?.size ?? flight.clips.length;
