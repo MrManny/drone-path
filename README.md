@@ -8,6 +8,11 @@ You can also index a local recording library, search flights by location or came
 gaze, export combined tracks or standalone HTML maps with selectable basemaps, and
 expose your library to AI agents via an MCP server.
 
+![DJI footage near Hochosterwitz Castle alongside a satellite map with a growing flight trail, heading, altitude, and speed](docs/images/hochosterwitz-flight-path.webp)
+
+*DJI footage near Hochosterwitz Castle, Austria, next to the synchronized
+satellite map video rendered by Drone Path.*
+
 Drone Path reads geo-coordinates from DJI's telemetry in two ways:
 
 - **Embedded CAM meta (DVTM)** (DJI's protobuf stream) when the recording has one.
