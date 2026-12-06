@@ -4,8 +4,8 @@ Source artwork and derived platform formats for the desktop app icon.
 
 ## Files
 
-- `icon-master.svg` — 512x512 pure-vector source (Inkscape, no embedded
-  raster); committed so the chain below can be re-run.
+- `icon-master.svg` — 512x512 vector source with a coral drone rotated 30°
+  clockwise about its center on a charcoal badge.
 - `icon-master.png` — 512x512 RGBA master rasterized from the SVG, keeping the
   artwork's own alpha shape and IHDR/IDAT/IEND chunks only. Replace these two
   to rebrand, then re-derive.
@@ -19,17 +19,17 @@ Source artwork and derived platform formats for the desktop app icon.
 
 ## Provenance
 
-Provided by the maintainer as the final branded artwork (no third-party
-assets); the derived formats inherit its provenance and the MIT project
-license.
+The maintainer supplied the drone artwork. The colors come from the Drone
+Path palette. The artwork and its derived formats use the MIT project license.
 
 ## Deriving the platform formats
 
 One-off steps; temporary tools live in the git-ignored `.scratch/` and are not
 added to the project.
 
-1. Rasterize `icon-master.svg` to 512x512 RGBA (headless Chrome here: zero-margin
-   page, 512x512 screenshot, transparent background).
+1. Rasterize `icon-master.svg` to 512x512 RGBA on a transparent background,
+   for example with ImageMagick and its librsvg delegate:
+   `magick -background none RSVG:build/icon-master.svg PNG32:build/icon-master.png`.
 2. Python + Pillow: keep the raster's alpha, fill transparent pixels' RGB with
    the badge's `#232323` to keep non-premultiplied resamplers fringe-free; save
    with IHDR/IDAT/IEND only.
