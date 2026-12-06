@@ -103,7 +103,11 @@ it('backfills flight memberships on query without invalidating existing media fi
   const before = inspect(db);
   const legacy = new DatabaseSync(db);
   try {
-    legacy.exec('DROP TABLE clip_tags; DROP TABLE clip_gaze; DROP TABLE clip_flights; PRAGMA user_version = 1');
+    legacy.exec(`
+      DROP TABLE clip_tags; DROP TABLE clip_gaze; DROP TABLE clip_flights;
+      ALTER TABLE archive_revision DROP COLUMN index_revision;
+      PRAGMA user_version = 1;
+    `);
   } finally {
     legacy.close();
   }
@@ -274,7 +278,11 @@ it.each([true, false])('backfills migrated DVTM once even with usable gaze = %s'
   await scanArchive([root], options);
   const legacy = new DatabaseSync(db);
   try {
-    legacy.exec('DROP TABLE clip_tags; DROP TABLE clip_gaze; PRAGMA user_version = 2');
+    legacy.exec(`
+      DROP TABLE clip_tags; DROP TABLE clip_gaze;
+      ALTER TABLE archive_revision DROP COLUMN index_revision;
+      PRAGMA user_version = 2;
+    `);
   } finally {
     legacy.close();
   }
