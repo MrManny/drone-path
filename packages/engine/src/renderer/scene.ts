@@ -1,8 +1,7 @@
 import type { HudLayout, MapStyle, ViewMode } from '../config.js';
 import type { LatLon } from 'drone-path-core/geo';
 import { TILE_SOURCES } from './tilesources.js';
-import { droneMarkerMarkup, el, hudMarkup, mapMarkup, quietAttributionLinks, sceneCss, stripReadoutMarkup } from './dom.js';
-import type { StripLabels } from './dom.js';
+import { droneMarkerMarkup, el, hudMarkup, mapMarkup, quietAttributionLinks, sceneCss } from './dom.js';
 import type * as Leaflet from 'leaflet';
 import { computeScale, metersPerPixel, scaleBarMeters } from './framemath.js';
 import type { FrameChannels } from 'drone-path-core/telemetry-math';
@@ -31,7 +30,6 @@ export interface SceneData extends FrameChannels {
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
   hudPills?: boolean;
-  stripLabels?: StripLabels;
   trailLat: number[];
   trailLon: number[];
   trailFrame: number[];
@@ -131,10 +129,8 @@ class SceneState implements Scene {
   private headingChip: HTMLElement | null = null;
   private altChip: HTMLElement | null = null;
   private speedChip: HTMLElement | null = null;
-  /** Chip container: inside the map frame for exports, or an external strip. */
+  /** Chip container inside the map frame for exports. */
   private hudRoot: HTMLElement | null;
-  /** External strips get the column markup; the export frame keeps its pills. */
-  private readonly externalHud: boolean;
   private curIdx = 0;
   private disposed = false;
   private readonly picker: TrackPicker | null = null;
@@ -143,7 +139,6 @@ class SceneState implements Scene {
     host: HTMLElement,
     firstData: SceneData,
     L: LeafletApi,
-    hudHost?: HTMLElement,
     trackPick?: TrackPickHandlers,
   ) {
     this.host = host;
@@ -153,15 +148,10 @@ class SceneState implements Scene {
 
     this.styleEl = document.createElement('style');
     document.head.appendChild(this.styleEl);
-    // One definedness rule for both: a caller either supplies the external
-    // strip host or gets the in-frame export HUD (unless hudPills is false),
-    // never a mix of the two.
-    const externalHud = hudHost !== undefined;
-    const suppressHud = externalHud || firstData.hudPills === false;
+    const suppressHud = firstData.hudPills === false;
     host.innerHTML = mapMarkup(suppressHud ? null : firstData.hud, firstData.attribution);
     this.frameEl = el<HTMLElement>(host, '#map-frame');
-    this.hudRoot = hudHost ?? host.querySelector<HTMLElement>('#hud');
-    this.externalHud = externalHud;
+    this.hudRoot = host.querySelector<HTMLElement>('#hud');
     this.attrEl = el<HTMLElement>(host, '#attr');
     this.applyChrome();
 
@@ -411,14 +401,8 @@ class SceneState implements Scene {
   }
 
   private rebuildHud(): void {
-    // Scoped to the chip container so an external strip and a second scene
-    // (the export preview) can never cross-write. A scene whose caller
-    // overlays its own pills draws none of its own (#283).
-    if (this.externalHud) {
-      if (this.hudRoot) {
-        this.hudRoot.innerHTML = stripReadoutMarkup(this.data.hud, this.data.stripLabels);
-      }
-    } else if (this.data.hudPills === false) {
+    // A scene whose caller overlays its own pills draws none of its own (#283).
+    if (this.data.hudPills === false) {
       this.hudRoot?.remove();
       this.hudRoot = null;
     } else {
@@ -485,7 +469,6 @@ class SceneState implements Scene {
   ): void {
     if (!chip) return;
     setChipText(chip.querySelector<HTMLElement>('.num'), value, format);
-    if (this.externalHud) chip.classList.toggle('map-readout-off', isMissing(value));
   }
 
   setFrame(i: number): Promise<void> {
@@ -536,9 +519,7 @@ class SceneState implements Scene {
     if (lookChanged || trailChanged || trackChanged) this.rebuildDecor();
     if (
       !hudEq(prev.hud, next.hud) ||
-      next.hudPills !== prev.hudPills ||
-      next.stripLabels?.speed !== prev.stripLabels?.speed ||
-      next.stripLabels?.altitude !== prev.stripLabels?.altitude
+      next.hudPills !== prev.hudPills
     ) this.rebuildHud();
     this.layoutMap();
     this.curIdx = Math.max(0, Math.min(this.curIdx, this.latlngs.length - 1));
@@ -560,7 +541,7 @@ class SceneState implements Scene {
 export function createScene(
   host: HTMLElement,
   firstData: SceneData,
-  deps: { L: LeafletApi; hudHost?: HTMLElement; trackPick?: TrackPickHandlers },
+  deps: { L: LeafletApi; trackPick?: TrackPickHandlers },
 ): Scene {
-  return new SceneState(host, firstData, deps.L, deps.hudHost, deps.trackPick);
+  return new SceneState(host, firstData, deps.L, deps.trackPick);
 }

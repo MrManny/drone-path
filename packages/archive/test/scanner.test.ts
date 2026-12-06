@@ -7,7 +7,13 @@ import { probeVideo } from 'drone-path-core/ffmpeg';
 
 import { cleanupTmpDirs, probeFixture, productMetaPacket, SRT_SAMPLE, tmpDir } from '../../../test/fixtures/core.js';
 import { camMetaMp4 } from '../../../test/fixtures/mp4-cammeta.js';
-import { scanFolders } from '../src/scanner.js';
+import { discoverRecordings, scanRecordings } from '../src/scanner.js';
+import type { ScanOptions } from '../src/scanner.js';
+
+async function scanDirs(dirs: readonly string[], options: ScanOptions) {
+  const files = await discoverRecordings(dirs, options);
+  return scanRecordings(files, options);
+}
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
 
@@ -21,7 +27,7 @@ beforeEach(() => {
 });
 afterEach(cleanupTmpDirs);
 
-describe('scanFolders', () => {
+describe('discoverRecordings + scanRecordings', () => {
   it('recursively classifies mixed media and keeps GPS gaps and camera metadata', async () => {
     const dir = tmpDir();
     const sub = path.join(dir, 'sub');
@@ -37,7 +43,7 @@ describe('scanFolders', () => {
       return probeFixture({ camMeta: null, creationTime });
     });
 
-    const records = await scanFolders([dir, sub, dir], { tools, recurse: true });
+    const records = await scanDirs([dir, sub, dir], { tools, recurse: true });
     expect(records.map(({ path: file, status }) => [path.basename(file), status])).toEqual([
       ['a-flight.mp4', 'ok'],
       ['b-indoor.MP4', 'no-gps'],
@@ -56,7 +62,7 @@ describe('scanFolders', () => {
     expect(records[1]).toMatchObject({ bbox: null, track: [], telemetry: { noLock: 1 } });
     expect(records[2]).toMatchObject({ size: 5, error: 'unreadable video' });
     expect(records[3]).toMatchObject({ telemetry: null, video: { frames: 3 } });
-    await expect(scanFolders([dir], { tools })).resolves.toHaveLength(3);
+    await expect(scanDirs([dir], { tools })).resolves.toHaveLength(3);
   });
 
   it('reports a no-lock DVTM clip without consulting its SRT sidecar', async () => {
@@ -68,7 +74,7 @@ describe('scanFolders', () => {
     fs.writeFileSync(path.join(dir, 'indoor.srt'), SRT_SAMPLE);
     probe.mockResolvedValue(probeFixture({ camMeta: { index: 1, trackId: 3 } }));
 
-    const [record] = await scanFolders([dir], { tools });
+    const [record] = await scanDirs([dir], { tools });
     expect(record).toMatchObject({
       status: 'no-gps', bbox: null, track: [], telemetry: { source: 'cammeta', fixCount: 0, noLock: 3 },
     });
@@ -82,7 +88,7 @@ describe('scanFolders', () => {
     probe.mockImplementation(async (_tools, file) => file.endsWith('a.mp4')
       ? first.promise
       : probeFixture({ camMeta: null }));
-    const records = await scanFolders([dir], {
+    const records = await scanDirs([dir], {
       tools,
       concurrency: 2,
       onRecord: ({ path: file }) => {
@@ -113,7 +119,7 @@ describe('scanFolders', () => {
 
     const onRecord = vi.fn();
     let settled = false;
-    const scan = scanFolders([dir], { tools, concurrency: 1, signal: controller.signal, onRecord });
+    const scan = scanDirs([dir], { tools, concurrency: 1, signal: controller.signal, onRecord });
     const verified = expect(scan.finally(() => { settled = true; })).rejects.toBe(canceled);
     await started.promise;
     controller.abort(canceled);

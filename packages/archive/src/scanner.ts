@@ -127,11 +127,6 @@ export async function scanRecording(
   return record;
 }
 
-export async function scanFolders(dirs: readonly string[], options: ScanOptions): Promise<ScanRecord[]> {
-  const files = await discoverRecordings(dirs, options);
-  return scanRecordings(files, options);
-}
-
 export async function scanRecordings(files: readonly string[], options: ScanOptions): Promise<ScanRecord[]> {
   const queue = new PQueue({ concurrency: options.concurrency ?? 4 });
   // Wait for active tasks to release their file handles and child processes after abort.

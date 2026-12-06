@@ -324,84 +324,6 @@ describe('createScene', () => {
     expect(host.querySelector('#chip-alt')).toBeTruthy();
   });
 
-  it('renders the chips into an external hud host instead of the map frame', async () => {
-    const { host } = mount();
-    const strip = document.createElement('div');
-    document.body.appendChild(strip);
-    const { L } = fakeL(host);
-    const scene = createScene(host, sceneData(), { L, hudHost: strip });
-    expect(strip.querySelector('#chip-alt')).toBeTruthy();
-    expect(strip.querySelector('#chip-speed')).toBeTruthy();
-    expect(strip.querySelector('#chip-speed .label')?.textContent).toBe('Speed');
-    expect(strip.querySelector('#chip-alt .label')?.textContent).toBe('Altitude');
-    expect(host.querySelector('#hud')).toBeNull();
-    expect(host.querySelector('#chip-alt')).toBeNull();
-
-    await applyFrame(scene, 1);
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('11');
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('2.5');
-
-    const updated = scene.update(sceneData({ hud: { heading: true, alt: false, speed: true } }));
-    flushRaf();
-    flushRaf();
-    await updated;
-    // The strip columns never move: a disabled chip keeps its place with a
-    // dimmed "--" while the enabled one keeps streaming values (#272).
-    expect(strip.querySelector('#chip-alt')).toBeTruthy();
-    expect(strip.querySelector('#chip-alt')?.className).toContain('map-readout-off');
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('--');
-    expect(strip.querySelector('#chip-speed')?.className).not.toContain('map-readout-off');
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('2.5');
-    expect(host.querySelector('#chip-speed')).toBeNull();
-  });
-
-  it('holds the dimmed placeholder in every disabled strip column (#272)', async () => {
-    const { host } = mount();
-    const strip = document.createElement('div');
-    document.body.appendChild(strip);
-    const { L } = fakeL(host);
-    const scene = createScene(
-      host,
-      sceneData({ hud: { heading: false, alt: false, speed: false } }),
-      { L, hudHost: strip },
-    );
-
-    // The data carries values (11 m, 2.5 m/s) but both chips are off.
-    await applyFrame(scene, 1);
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('--');
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('--');
-    expect(strip.querySelector('#chip-speed')?.className).toContain('map-readout-off');
-    expect(strip.querySelector('#chip-alt')?.className).toContain('map-readout-off');
-  });
-
-  it('dims the placeholder when a live sample is missing (#272 review)', async () => {
-    const { host } = mount();
-    const strip = document.createElement('div');
-    document.body.appendChild(strip);
-    const { L } = fakeL(host);
-    const scene = createScene(host, sceneData(), { L, hudHost: strip });
-
-    // Chips on: frame 2 has no altitude sample, frame 0 no speed sample.
-    await applyFrame(scene, 2);
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('--');
-    expect(strip.querySelector('#chip-alt')?.className).toContain('map-readout-off');
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('3.1');
-    expect(strip.querySelector('#chip-speed')?.className).not.toContain('map-readout-off');
-
-    await applyFrame(scene, 0);
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('--');
-    expect(strip.querySelector('#chip-speed')?.className).toContain('map-readout-off');
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('10');
-    expect(strip.querySelector('#chip-alt')?.className).not.toContain('map-readout-off');
-
-    // A sample returning restores the undimmed live value.
-    await applyFrame(scene, 1);
-    expect(strip.querySelector('#chip-alt .num')?.textContent).toBe('11');
-    expect(strip.querySelector('#chip-alt')?.className).not.toContain('map-readout-off');
-    expect(strip.querySelector('#chip-speed .num')?.textContent).toBe('2.5');
-    expect(strip.querySelector('#chip-speed')?.className).not.toContain('map-readout-off');
-  });
-
   it('carries the full credit text in the attribution title', async () => {
     const { host } = mount();
     const { L } = fakeL(host);
@@ -714,9 +636,7 @@ describe('coexisting scenes', () => {
 
   it('binds each scene chips to its own hud root (#236)', async () => {
     const a = mount();
-    const strip = document.createElement('div');
-    document.body.appendChild(strip);
-    const sceneA = createScene(a.host, sceneData(), { L: fakeL(a.host).L, hudHost: strip });
+    const sceneA = createScene(a.host, sceneData(), { L: fakeL(a.host).L });
     const b = mount();
     const sceneB = createScene(b.host, sceneData(), { L: fakeL(b.host).L });
 
@@ -724,35 +644,32 @@ describe('coexisting scenes', () => {
       root.querySelector<HTMLElement>(`${id} .num`)?.textContent;
 
     await applyFrame(sceneA, 1);
-    expect(chip(strip, '#chip-alt')).toBe('11');
-    expect(chip(strip, '#chip-speed')).toBe('2.5');
+    expect(chip(a.host, '#chip-alt')).toBe('11');
+    expect(chip(a.host, '#chip-speed')).toBe('2.5');
     expect(chip(b.host, '#chip-alt')).toBe('--');
 
     await applyFrame(sceneB, 0);
     expect(chip(b.host, '#chip-alt')).toBe('10');
-    expect(chip(strip, '#chip-alt')).toBe('11');
+    expect(chip(a.host, '#chip-alt')).toBe('11');
 
     const updated = sceneB.update(sceneData({ alt: [20, 21, null] }));
     flushRaf();
     flushRaf();
     await updated;
     expect(chip(b.host, '#chip-alt')).toBe('20');
-    expect(chip(strip, '#chip-alt')).toBe('11');
+    expect(chip(a.host, '#chip-alt')).toBe('11');
 
-    // A HUD toggle rebuilds A's strip only; the disabled chip holds "--" and
-    // B keeps writing into its own chips.
     const rebuilt = sceneA.update(sceneData({ hud: { heading: true, alt: true, speed: false } }));
     flushRaf();
     flushRaf();
     await rebuilt;
-    expect(strip.querySelector('#chip-speed')?.className).toContain('map-readout-off');
-    expect(chip(strip, '#chip-speed')).toBe('--');
+    expect(a.host.querySelector('#chip-speed')).toBeNull();
     const refilled = sceneB.update(sceneData({ alt: [30, 31, null] }));
     flushRaf();
     flushRaf();
     await refilled;
     expect(chip(b.host, '#chip-alt')).toBe('30');
-    expect(chip(strip, '#chip-alt')).toBe('11');
+    expect(chip(a.host, '#chip-alt')).toBe('11');
   });
 
   it('dispose removes the injected style and the map and settles ready', async () => {

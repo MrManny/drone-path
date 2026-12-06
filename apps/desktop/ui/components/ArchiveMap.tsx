@@ -63,7 +63,6 @@ export interface ArchiveMapProps {
   onOpenClip?: (clipPath: string, seekSec?: number) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;
-  onViewportChange?: (bbox: Bbox | null) => void;
   onBoundsChange?: (bbox: Bbox | null) => void;
   onDetailViewportChange?: (bbox: Bbox | null) => void;
   initialMapView?: ArchiveMapView | null;
@@ -216,7 +215,6 @@ export function ArchiveMap({
   onOpenClip,
   onExportMapVideo,
   onExportFlightTrack,
-  onViewportChange,
   onBoundsChange,
   onDetailViewportChange,
   initialMapView = null,
@@ -256,7 +254,6 @@ export function ArchiveMap({
   const viewportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onSelectClipRef = useLatestRef(onSelectClip);
-  const onViewportChangeRef = useLatestRef(onViewportChange);
   const onBoundsChangeRef = useLatestRef(onBoundsChange);
   const onDetailViewportChangeRef = useLatestRef(onDetailViewportChange);
   const lastDetailActiveRef = useRef(false);
@@ -516,11 +513,10 @@ export function ArchiveMap({
       viewportTimerRef.current = setTimeout(() => {
         viewportTimerRef.current = null;
         const bbox = boundsToBbox(map.getBounds());
-        onViewportChangeRef.current?.(bbox);
         emitDetailViewport(map, bbox);
       }, VIEWPORT_DEBOUNCE_MS);
     },
-    [emitDetailViewport, onViewportChangeRef],
+    [emitDetailViewport],
   );
 
   // Leaflet reports a programmatic view change with zoomend and/or moveend, synchronously or
@@ -919,7 +915,6 @@ export function ArchiveMap({
       viewportTimerRef.current = null;
     }
     pendingFitAllRef.current = true;
-    onViewportChangeRef.current?.(null);
 
     const L = leafletRef.current;
     const map = mapRef.current;
@@ -931,7 +926,7 @@ export function ArchiveMap({
       lastDetailActiveRef.current = false;
       onDetailViewportChangeRef.current?.(null);
     }
-  }, [fitMapTo, libraryBounds, onDetailViewportChangeRef, onViewportChangeRef, spatialBounds]);
+  }, [fitMapTo, libraryBounds, onDetailViewportChangeRef, spatialBounds]);
 
   const activeClipItem =
     (hoveredClipPath ? itemByPath.get(hoveredClipPath) : undefined) ??
