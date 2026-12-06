@@ -25,6 +25,7 @@ import {
   getArchiveSharpness,
 } from 'drone-path-archive/sharpness';
 import type { ArchiveSharpnessRun } from 'drone-path-archive/sharpness';
+import { parseArchiveTags } from 'drone-path-archive/tags';
 import { errorMessage } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -185,6 +186,14 @@ const BboxSchema = z
 
 const DateBoundSchema = z.union([z.string().min(1), z.number().finite()]);
 
+const ArchiveTagSchema = z.string().superRefine((input, context) => {
+  try {
+    parseArchiveTags([input]);
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: errorMessage(error) });
+  }
+});
+
 const ArchiveFiltersSchema = z
   .object({
     bbox: BboxSchema.optional(),
@@ -196,7 +205,7 @@ const ArchiveFiltersSchema = z
     availability: z.enum(['online', 'offline']).optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
-    tags: z.array(z.string().trim().min(1)).optional(),
+    tags: z.array(ArchiveTagSchema).optional(),
   })
   .strict();
 
@@ -498,7 +507,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
 
   const clipTagsSchema = z.object({
     clipPath: z.string().min(1),
-    tags: z.array(z.string().trim().min(1)).min(1),
+    tags: z.array(ArchiveTagSchema).min(1),
   }).strict();
   for (const [tool, operation, description] of [
     ['archive_tag_clip', 'add', 'Add tags to an indexed recording and return its current tags.'],

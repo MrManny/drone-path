@@ -33,6 +33,12 @@ Tags are freeform labels for indexed recordings. Use the [CLI tag commands](cli.
 or [MCP tag tools](cli.md#mcp-server) to edit and find tags in the same archive database.
 Tagging changes the archive index, not the video file.
 
+Separate multiple tags with commas. Surrounding whitespace is trimmed from each tag.
+Each tag must contain 1–64 Unicode code points and only printable characters. Spaces
+inside a tag are allowed, but tabs, line breaks, and empty entries such as `Castle,`
+are rejected. The archive preserves the spelling you first add; matching uses Unicode
+lowercase and treats canonically equivalent spellings alike.
+
 Tags are attached to a recording's filename and file size, not its folder or drive.
 They survive rescanning a moved recording, even if the old archive entry was removed.
 Renaming the file breaks that association; two recordings with the same filename and file size share tags.

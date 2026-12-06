@@ -32,12 +32,34 @@ it('adds and removes multiple tags on an indexed offline clip through the CLI', 
     },
     overview: [], samples: [],
   }], [], [], []));
-  await main(['node', 'drone-path', 'archive', 'tag', 'add', clip, ' Castle ', 'Golden hour', '--archive-db', db]);
-  expect(listArchive(db, { tags: ['castle', 'golden hour'] })).toMatchObject([
+  await main(['node', 'drone-path', 'archive', 'tag', 'add', clip, ' Castle , Golden hour', '--archive-db', db]);
+  expect(listArchive(db, { tags: ['castle,golden hour'] })).toMatchObject([
     { path: clip, tags: ['Castle', 'Golden hour'] },
   ]);
   await main(['node', 'drone-path', 'archive', 'tag', 'remove', clip, 'CASTLE', 'golden hour', '--archive-db', db]);
   expect(listArchive(db)).toMatchObject([{ path: clip, tags: [] }]);
+});
+
+it.each([
+  ['🚁'.repeat(65), 'expected a tag of at most 64 characters'],
+  ['Castle\t', 'expected a tag with only printable characters'],
+  ['Castle,', 'expected a nonempty tag'],
+])('rejects invalid tags in writes and filters', async (tag, message) => {
+  const dir = fs.realpathSync(tmpDir());
+  const db = path.join(dir, 'archive.sqlite');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const priorExit = process.exitCode;
+  try {
+    for (const args of [['tag', 'add', path.join(dir, 'clip.mp4'), tag], ['list', '--tag', tag]]) {
+      stderr.mockClear();
+      process.exitCode = 0;
+      await main(['node', 'drone-path', 'archive', ...args, '--archive-db', db]);
+      expect(process.exitCode).toBe(1);
+      expect(stderr).toHaveBeenCalledWith(`[drone-path] ERROR: ${message}\n`);
+    }
+  } finally {
+    process.exitCode = priorExit;
+  }
 });
 
 it('routes archive scan to the scanner and sends only NDJSON to stdout', async () => {

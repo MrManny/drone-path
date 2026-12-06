@@ -507,9 +507,9 @@ describe('end-to-end offline MCP workflow', () => {
     await h.initialize();
     const scan = await h.callTool('archive_scan', { dirs: [root] });
     expect(scan.parsed).toMatchObject({ records: [{ path: clipPath, tags: [] }] });
-    const added = await h.callTool('archive_tag_clip', { clipPath, tags: [' Castle ', 'castle', 'Golden hour'] });
+    const added = await h.callTool('archive_tag_clip', { clipPath, tags: [' Castle , castle', 'Golden hour'] });
     expect(added.parsed).toEqual({ clipPath, tags: ['Castle', 'Golden hour'] });
-    const filters = { tags: [' CASTLE ', 'golden hour'] };
+    const filters = { tags: [' CASTLE , golden hour'] };
     const clips = await h.callTool('archive_list_clips', filters);
     expect(clips.parsed).toMatchObject({ total: 1, clips: [{ path: clipPath, tags: ['Castle', 'Golden hour'] }] });
     const flights = await h.callTool('archive_list_flights', filters);
@@ -523,6 +523,24 @@ describe('end-to-end offline MCP workflow', () => {
 
     const invalid = await h.callTool('archive_untag_clip', { clipPath, tags: [' '] });
     expect(invalid.envelope.isError).toBe(true);
+    for (const [tag, message] of [
+      ['🚁'.repeat(65), 'expected a tag of at most 64 characters'],
+      ['Castle\t', 'expected a tag with only printable characters'],
+      ['Castle,', 'expected a nonempty tag'],
+    ]) {
+      for (const [tool, args] of [
+        ['archive_tag_clip', { clipPath, tags: [tag] }],
+        ['archive_list_clips', { tags: [tag] }],
+      ] as const) {
+        const rejected = await h.callTool(tool, args);
+        expect(rejected.envelope.isError).toBe(true);
+        expect(rejected.envelope.content[0]?.text).toContain(message);
+      }
+    }
+    const limit = '🚁'.repeat(64);
+    expect((await h.callTool('archive_tag_clip', { clipPath, tags: [`  ${limit}  `] })).parsed)
+      .toEqual({ clipPath, tags: ['Castle', 'Golden hour', limit] });
+    await h.callTool('archive_untag_clip', { clipPath, tags: [limit] });
     const removed = await h.callTool('archive_untag_clip', { clipPath, tags: ['cAsTlE'] });
     expect(removed.parsed).toEqual({ clipPath, tags: ['Golden hour'] });
     expect((await h.callTool('archive_list_clips', filters)).parsed).toMatchObject({ total: 0, clips: [] });

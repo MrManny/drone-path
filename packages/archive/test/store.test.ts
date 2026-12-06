@@ -325,6 +325,52 @@ describe('ArchiveStore clip tags', () => {
       store.close();
     }
   });
+
+  it('validates writes and filters using trimmed code-point length and rejecting controls anywhere', () => {
+    const base = tmpDir();
+    const clip = sampleClip(path.join(base, 'clip.mp4'));
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      store.commit(0, [clip], [], [], []);
+      const limit = '🚁'.repeat(64);
+      expect(store.updateClipTags(clip.key, 'add', [`  ${limit}  , Castle `])).toEqual(['Castle', limit]);
+      expect(store.listClips(undefined, undefined, undefined, [`  ${limit}  , castle `])).toHaveLength(1);
+      for (const [tag, message] of [
+        [limit + '🚁', 'expected a tag of at most 64 characters'],
+        ['Castle\u0085garden', 'expected a tag with only printable characters'],
+        ['Castle\t', 'expected a tag with only printable characters'],
+        ['Cast\u200Ble', 'expected a tag with only printable characters'],
+        ['Castle\u2028garden', 'expected a tag with only printable characters'],
+        ['Castle, ', 'expected a nonempty tag'],
+        ['Castle,,garden', 'expected a nonempty tag'],
+      ]) {
+        expect(() => store.updateClipTags(clip.key, 'add', ['not stored', tag])).toThrow(message);
+        expect(() => store.listClips(undefined, undefined, undefined, [tag])).toThrow(message);
+      }
+      expect(store.listTags()).toEqual(['Castle', limit]);
+      expect(store.currentRevision()).toBe(2);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('uses normalized Unicode case for uniqueness, filters and removal without changing display spelling', () => {
+    const base = tmpDir();
+    const clip = sampleClip(path.join(base, 'clip.mp4'));
+    const other = sampleClip(path.join(base, 'other.mp4'));
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      store.commit(0, [clip, other], [], [], []);
+      const display = ['Straße', 'A\u0308'];
+      expect(store.updateClipTags(clip.key, 'add', [...display, 'ä', 'STRAẞE'])).toEqual(display);
+      store.updateClipTags(other.key, 'add', ['strAße', 'Ä']);
+      expect(store.listTags()).toEqual(display);
+      expect(store.listClips(undefined, undefined, undefined, ['Ä', 'STRAẞE'])).toHaveLength(2);
+      expect(store.updateClipTags(clip.key, 'remove', ['ä', 'STRaẞE'])).toEqual([]);
+    } finally {
+      store.close();
+    }
+  });
 });
 
 describe('ArchiveStore.removeClipsUnder', () => {

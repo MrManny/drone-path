@@ -215,7 +215,7 @@ Options for `drone-path archive list`:
 | `--status <state>` | Availability filter: `online` or `offline`. |
 | `--segment-type <type>` | Match kinematic shot type (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal`, or `reposition`). |
 | `--min-smoothness <score>` | Match shot segments with smoothness score at or above `<score>` (`0` to `1`). |
-| `--tag <tag>` | Require an exact tag, ignoring ASCII case. Repeat to require every listed tag. |
+| `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--group-by flight` | Group matching clips into inferred flights in recording order. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
@@ -226,7 +226,7 @@ Options for `drone-path archive near <lat,lon>`:
 | --- | --- |
 | `--radius <m>` | Search radius in meters (default: `100`). |
 | `--include-gaze` | Also match clips whose estimated camera ground footprint contains the point. |
-| `--tag <tag>` | Require an exact tag, ignoring ASCII case. Repeat to require every listed tag. |
+| `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
 
@@ -245,9 +245,10 @@ drone-path archive tag remove "/footage/DJI_0001.MP4" CASTLE
 ```
 
 Pass an indexed clip's path, even if its drive is disconnected. Both tag commands accept
-`--archive-db <path>` to use a different archive database. Tags are trimmed and must not be
-empty; quote labels containing spaces. The `list` and `near` JSON results include a `tags`
-array on every clip, empty when no tags are set.
+`--archive-db <path>` to use a different archive database. CLI and MCP use the same
+[recording tag rules](archive.md#recording-tags). Each CLI argument, `--tag` value, or
+MCP `tags` entry can contain a comma-separated list; quote CLI values containing spaces.
+The `list` and `near` JSON results include a `tags` array on every clip, empty when no tags are set.
 
 ### Export the recording library
 
@@ -343,6 +344,6 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 
 - **Results:** Every successful tool call returns its full result as `structuredContent`; the text content is a short one-line summary that lists scalar fields and array lengths, not a JSON copy. `archive_scan`, `archive_list_clips`, and `archive_list_flights` omit clip `track` geometry (use `clip_get_telemetry` for a clip's track samples). They return `total` (all matches), `count` (items on this page), `limit`, `offset`, and `truncated` (more items follow the page). `archive_scan` also reports `statuses` with the number of scanned records per status (`ok`, `no-telemetry`, `no-gps`, `error`).
-- **Recording tags:** The archive list tools match every string in `tags` by exact label, ignoring ASCII case. Indexed clips in results include their `tags` array. The tag tools return the current `{ clipPath, tags }` after editing.
+- **Recording tags:** The archive list tools match every string in `tags` by exact label, ignoring case. Indexed clips in results include their `tags` array. The tag tools return the current `{ clipPath, tags }` after editing.
 
 The `render_map_video` tool temporarily accepts and ignores `introSec` and `outroSec`. When supplied, the successful result includes a `warnings` array naming each ignored argument. Omit both arguments to avoid these deprecation warnings. They will be removed entirely in a future release, when supplying them will be an error.

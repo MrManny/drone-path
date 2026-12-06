@@ -17,6 +17,7 @@ import type { GazeSample } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
+import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
@@ -347,35 +348,28 @@ const TAGS_SCHEMA = `
   CREATE TABLE clip_tags (
     file_name TEXT NOT NULL,
     size INTEGER NOT NULL,
-    tag TEXT NOT NULL COLLATE NOCASE,
+    tag TEXT NOT NULL,
+    tag_key TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    PRIMARY KEY (file_name, size, tag)
+    PRIMARY KEY (file_name, size, tag_key)
   );
-  CREATE INDEX clip_tags_by_tag ON clip_tags(tag);
+  CREATE INDEX clip_tags_by_tag ON clip_tags(tag_key);
 `;
 
 const CLIP_TAG_IDENTITY = `file_name = clip_basename(json_extract(clips.record_json, '$.path'))
   AND clip_tags.size = clips.size`;
-const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag) FROM clip_tags
+const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag_key) FROM clip_tags
   WHERE ${CLIP_TAG_IDENTITY}) AS tags_json`;
-
-function trimmedTags(tags: readonly string[]): string[] {
-  return tags.map((tag) => {
-    const trimmed = tag.trim();
-    if (!trimmed) throw new Error('expected a nonempty tag');
-    return trimmed;
-  });
-}
 
 function clipTagFilter(tags: readonly string[] | undefined): { clause: string; values: SQLInputValue[] } {
   if (!tags?.length) return { clause: '', values: [] };
   return {
     clause: `NOT EXISTS (
       SELECT 1 FROM json_each(?) AS requested WHERE NOT EXISTS (
-        SELECT 1 FROM clip_tags WHERE ${CLIP_TAG_IDENTITY} AND tag = requested.value
+        SELECT 1 FROM clip_tags WHERE ${CLIP_TAG_IDENTITY} AND tag_key = requested.value
       )
     )`,
-    values: [JSON.stringify(trimmedTags(tags))],
+    values: [JSON.stringify(parseArchiveTags(tags).map(archiveTagKey))],
   };
 }
 
@@ -718,13 +712,18 @@ export class ArchiveStore {
   }
 
   listTags(): string[] {
-    return (this.statement('SELECT MIN(tag COLLATE BINARY) AS tag FROM clip_tags GROUP BY tag ORDER BY tag COLLATE NOCASE')
+    return (this.statement(`
+      SELECT tag FROM (
+        SELECT tag, tag_key, ROW_NUMBER() OVER (PARTITION BY tag_key ORDER BY created_at, rowid) AS first_added
+        FROM clip_tags
+      ) WHERE first_added = 1 ORDER BY tag_key
+    `)
       .all() as { tag: string }[]).map(({ tag }) => tag);
   }
 
   updateClipTags(key: string, operation: 'add' | 'remove', tags: readonly string[]): string[] {
     if (tags.length === 0) throw new Error('expected at least one tag');
-    const values = trimmedTags(tags);
+    const values = parseArchiveTags(tags);
     return this.transaction('BEGIN IMMEDIATE', () => {
       const clip = this.statement(`
         SELECT clip_basename(json_extract(record_json, '$.path')) AS file_name, size FROM clips WHERE clip_key = ?
@@ -732,12 +731,15 @@ export class ArchiveStore {
       if (!clip) throw new Error(`clip is not indexed: ${key}`);
       const { file_name: fileName, size } = clip;
       const write = operation === 'add'
-        ? this.statement('INSERT INTO clip_tags VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
-        : this.statement('DELETE FROM clip_tags WHERE file_name = ? AND size = ? AND tag = ?');
+        ? this.statement('INSERT INTO clip_tags (file_name, size, tag, tag_key, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+        : this.statement('DELETE FROM clip_tags WHERE file_name = ? AND size = ? AND tag_key = ?');
       const now = Date.now();
       let changed = false;
       for (const tag of values) {
-        const { changes } = operation === 'add' ? write.run(fileName, size, tag, now) : write.run(fileName, size, tag);
+        const tagKey = archiveTagKey(tag);
+        const { changes } = operation === 'add'
+          ? write.run(fileName, size, tag, tagKey, now)
+          : write.run(fileName, size, tagKey);
         if (changes) changed = true;
       }
       if (changed) this.db.exec('UPDATE archive_revision SET revision = revision + 1');
