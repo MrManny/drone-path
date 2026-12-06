@@ -1031,6 +1031,24 @@ describe('ArchiveMap', () => {
       fireEvent.keyDown(canvas, { key: 'Escape' });
       expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
     });
+
+    it('leaves focus on another control when Escape closes the results from there', async () => {
+      const onClearPointQuery = vi.fn();
+      renderPointSearch({
+        pointQueryActive: true,
+        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
+        pointHits: [],
+        onClearPointQuery,
+      });
+      await screen.findByRole('region', { name: 'Recordings at selected point' });
+      const toggle = screen.getByRole('button', { name: 'What filmed here?' });
+      toggle.focus();
+
+      fireEvent.keyDown(toggle, { key: 'Escape' });
+
+      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(toggle);
+    });
   });
 
   it('queries point on track click without resetting view and toggles ground point-query mode', async () => {

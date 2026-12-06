@@ -952,10 +952,13 @@ export function ArchiveMap({
     hostRef.current?.focus({ preventScroll: true });
   };
 
-  // Results restored after Review open with focus on the page body; keep it on the map so Escape still ends the search.
+  // Results restored after Review open with focus on the page body; keep it on the map so Escape still ends the search,
+  // but never pull focus away from a control the user moved to.
   const closePointResults = () => {
+    const active = document.activeElement;
+    const focusInResults = !active || active === document.body || Boolean(active.closest('.archive-point-popover'));
     onClearPointQuery?.();
-    if (pointQueryActive) hostRef.current?.focus({ preventScroll: true });
+    if (pointQueryActive && focusInResults) hostRef.current?.focus({ preventScroll: true });
   };
 
   const cancelPointQuery = () => {
