@@ -8,7 +8,7 @@ import type { ScanRecord } from 'drone-path-archive/scanner';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
-import { CLIP_FINGERPRINT_VERSION, withArchiveStore } from 'drone-path-archive/store';
+import { archiveClipKey, CLIP_FINGERPRINT_VERSION, withArchiveStore } from 'drone-path-archive/store';
 import type { ClipUpdate } from 'drone-path-archive/store';
 import {
   DEFAULT_MIN_EDGE_COVERAGE,
@@ -110,7 +110,7 @@ export class ArchiveCliDriver {
       const mtimeMs = cameraTimeMs;
       const cameraCreationTime = new Date(cameraTimeMs).toISOString();
       const size = entry.fileSize ?? SEEDED_FILE_SIZE;
-      const key = process.platform === 'win32' ? filePath.toLowerCase() : filePath;
+      const key = archiveClipKey(filePath);
 
       return {
         key,
@@ -195,6 +195,14 @@ export class ArchiveCliDriver {
       throw new Error(`recording '${recording}' has not been seeded into the archive`);
     }
     return update;
+  }
+
+  indexedRecordingPath(clipKey: string): string {
+    const key = this.outputPath(clipKey);
+    for (const clip of this.seeded.values()) {
+      if (clip.key === key) return clip.record.path;
+    }
+    throw new Error(`archive key '${clipKey}' does not refer to an indexed recording`);
   }
 
   mcpLaunch(): ArchiveCliLaunch {
