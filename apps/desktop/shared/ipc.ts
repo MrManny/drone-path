@@ -93,8 +93,21 @@ export interface PickRequest {
   settings: AppearanceSettings;
 }
 
+export type TreeSpecies = 'broadleaved' | 'needleleaved';
+
+export interface ReplayTreeInstance {
+  lon: number;
+  lat: number;
+  height: number;
+  crown: number;
+  species: TreeSpecies;
+  variant: 0 | 1 | 2;
+  yaw: number;
+  tint: number;
+}
+
 export type ReplayBuildingData = FeatureCollection<Polygon | MultiPolygon>;
-export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData }
+export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData; trees: ReplayTreeInstance[] }
   | { ok: false; reason: 'area' | 'unavailable' };
 
 export interface TrackSaveRequest {

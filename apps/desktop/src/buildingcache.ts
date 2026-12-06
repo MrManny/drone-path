@@ -7,7 +7,7 @@ const MAX_ENTRIES = 8;
 const ORPHAN_AGE_MS = 60_000;
 const TEMP_FILE = /^pending(?:-[a-f0-9-]{36})?\.tmp$/;
 const CACHE_FILE = /^[a-f0-9]{64}\.json$/;
-export const MAX_BUILDING_BYTES = 4 * 1024 * 1024;
+export const MAX_BUILDING_BYTES = 8 * 1024 * 1024;
 
 export function buildingCache(directory: string, now = Date.now) {
   let writing = false;

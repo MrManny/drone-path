@@ -105,11 +105,11 @@ describe('MapCard replay', () => {
     renderReplay();
     const island = screen.getByTestId('map-island');
     expect(screen.queryByText('Ready replay')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buildings & trees' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     expect(screen.getByText('Loading 3D map…')).toBeTruthy();
     fireEvent.click(screen.getByText('Ready replay'));
-    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings & trees' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Camera mode' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
@@ -158,7 +158,7 @@ describe('MapCard replay', () => {
 
     fireEvent.click(screen.getByText('Ready replay'));
     act(() => first.ready());
-    expect(screen.getByRole('button', { name: 'Buildings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buildings & trees' })).toBeTruthy();
     expect(island.parentElement?.style.visibility).toBe('hidden');
     await act(async () => {});
   });

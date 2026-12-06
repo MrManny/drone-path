@@ -68,12 +68,12 @@ Choose **3D** to see how the flight relates to the terrain. The camera follows t
 
 3D needs internet access and WebGL2. If it fails to load, the 2D map stays available. Terrain is from [Mapterhorn](https://mapterhorn.com/attribution/) and imagery from [EOxCloudless 2016, CC BY 4.0](https://cloudless.eox.at/documentation/license). Coverage extends to about 85° north and south. The roughly 10 m imagery can look soft when zoomed in.
 
-#### Buildings
+#### Buildings & trees
 
-Turn on **Buildings** (off by default) to see the flight in relation to nearby structures. Building data comes from [OpenStreetMap](https://www.openstreetmap.org/copyright). When a height isn't mapped, the app estimates 3 m per floor or uses 6 m if the floor count is unknown.
+Turn on **Buildings & trees** (off by default) to see the flight in relation to nearby structures, trees, and forests. Map data comes from [OpenStreetMap](https://www.openstreetmap.org/copyright). When a building height isn't mapped, the app estimates 3 m per floor or uses 6 m if the floor count is unknown; untagged trees and forests use varied natural heights.
 
 - **Privacy:** If there’s no cached result, the lookup sends the flight area’s bounds (with up to 500 m of padding), not the recording’s audio or video. The app tries [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances).
-- **Availability:** The app caches up to eight successful lookups for 24 hours. If the area is too large or a lookup fails, replay stays usable without buildings. Choose **Buildings** again to retry an unavailable lookup.
+- **Availability:** The app caches up to eight successful lookups for 24 hours. If the area is too large or a lookup fails, replay stays usable without buildings or trees. Choose **Buildings & trees** again to retry an unavailable lookup.
 
 ![3D flight replay over a town with OpenStreetMap building footprints](../images/app-review-3d.jpg)
 

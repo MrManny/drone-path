@@ -4,33 +4,38 @@ import { resolveBuildingParts } from './buildingparts.js';
 import type { BuildingFootprint } from './buildingparts.js';
 
 export const MAX_BUILDING_ELEMENTS = 5_000;
+export const MAX_VEGETATION_ELEMENTS = 10_000;
+export const MAX_OVERPASS_ELEMENTS = MAX_BUILDING_ELEMENTS + MAX_VEGETATION_ELEMENTS + 2;
 export const DEFAULT_BUILDING_HEIGHT = 6;
 const METERS_PER_FLOOR = 3;
 const OSM_POINT = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 const OSM_MEMBER = z.object({ type: z.string(), ref: z.number(), role: z.string(), geometry: z.array(OSM_POINT).optional() });
 const OSM_ELEMENT = z.object({
-  type: z.string(), id: z.number(), tags: z.record(z.string(), z.string()).optional(),
+  type: z.string(), id: z.number(),
+  lat: z.number().min(-90).max(90).optional(),
+  lon: z.number().min(-180).max(180).optional(),
+  tags: z.record(z.string(), z.string()).optional(),
   geometry: z.array(OSM_POINT).optional(), members: z.array(OSM_MEMBER).optional(),
 });
-const OSM_RESPONSE = z.object({
-  elements: z.array(OSM_ELEMENT).max(MAX_BUILDING_ELEMENTS),
+export const OSM_RESPONSE = z.object({
+  elements: z.array(OSM_ELEMENT).max(MAX_OVERPASS_ELEMENTS),
   remark: z.string().optional(),
 });
 
-type Position = [number, number];
-type Ring = Position[];
-type Tags = Record<string, string>;
-type OsmElement = z.infer<typeof OSM_ELEMENT>;
+export type OsmPosition = [number, number];
+export type OsmRing = OsmPosition[];
+export type OsmTags = Record<string, string>;
+export type OsmElement = z.infer<typeof OSM_ELEMENT>;
 type Shape = Polygon | MultiPolygon;
 
-function meters(raw: string | undefined): number | null {
+export function meters(raw: string | undefined): number | null {
   const match = raw?.trim().match(/^(\d+(?:\.\d+)?)\s*(m|ft|'|feet)?$/i);
   if (!match) return null;
   const value = Number(match[1]) * (match[2] && match[2].toLowerCase() !== 'm' ? 0.3048 : 1);
   return Number.isFinite(value) ? value : null;
 }
 
-export function buildingHeights(tags: Tags): { height: number; base: number } {
+export function buildingHeights(tags: OsmTags): { height: number; base: number } {
   const height = meters(tags.height);
   const levels = /^\d+(?:\.\d+)?$/.test(tags['building:levels']?.trim() ?? '')
     ? Number(tags['building:levels']) : 0;
@@ -39,21 +44,21 @@ export function buildingHeights(tags: Tags): { height: number; base: number } {
   return { height: top, base: Math.min(meters(tags.min_height) ?? 0, top) };
 }
 
-function positions(geometry: z.infer<typeof OSM_POINT>[]): Ring {
+export function positions(geometry: z.infer<typeof OSM_POINT>[]): OsmRing {
   return geometry.map(({ lon, lat }) => [lon, lat]);
 }
 
-function matches(a: Position, b: Position): boolean {
+function matches(a: OsmPosition, b: OsmPosition): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }
 
-function closed(ring: Ring): boolean {
+export function closed(ring: OsmRing): boolean {
   return ring.length >= 4 && matches(ring[0], ring[ring.length - 1]);
 }
 
-function joinRings(segments: Ring[]): Ring[] {
+function joinRings(segments: OsmRing[]): OsmRing[] {
   const endpoints = new Map<string, number[]>();
-  const key = (position: Position) => position.join(',');
+  const key = (position: OsmPosition) => position.join(',');
   const used = new Set<number>();
   for (const [index, segment] of segments.entries()) {
     for (const endpoint of [key(segment[0]), key(segment[segment.length - 1])]) {
@@ -62,7 +67,7 @@ function joinRings(segments: Ring[]): Ring[] {
       endpoints.set(endpoint, adjacent);
     }
   }
-  const rings: Ring[] = [];
+  const rings: OsmRing[] = [];
   for (const [index, ring] of segments.entries()) {
     if (used.has(index)) continue;
     used.add(index);
@@ -82,11 +87,11 @@ function joinRings(segments: Ring[]): Ring[] {
   return rings;
 }
 
-function localLongitude(lon: number, origin: number): number {
+export function localLongitude(lon: number, origin: number): number {
   return lon + 360 * Math.round((origin - lon) / 360);
 }
 
-function contains(ring: Ring, [x, y]: Position): boolean {
+export function contains(ring: OsmRing, [x, y]: OsmPosition): boolean {
   let inside = false;
   for (let i = 1; i < ring.length; i++) {
     const [lonA, aY] = ring[i - 1];
@@ -98,9 +103,9 @@ function contains(ring: Ring, [x, y]: Position): boolean {
   return inside;
 }
 
-function relationPolygons(element: OsmElement): Ring[][] {
-  const outer: Ring[] = [];
-  const inner: Ring[] = [];
+export function relationPolygons(element: OsmElement): OsmRing[][] {
+  const outer: OsmRing[] = [];
+  const inner: OsmRing[] = [];
   for (const member of element.members ?? []) {
     if (member.type !== 'way' || !member.geometry || member.geometry.length < 2) continue;
     if (member.role === 'inner') inner.push(positions(member.geometry));
@@ -113,12 +118,22 @@ function relationPolygons(element: OsmElement): Ring[][] {
   return polygons;
 }
 
-function buildingPartTag(tags: Tags | undefined): string | undefined {
+function buildingPartTag(tags: OsmTags | undefined): string | undefined {
   const value = tags?.['building:part'];
   return value && value !== 'no' ? value : undefined;
 }
 
-function buildingFeature(element: OsmElement, polygons: Ring[][]): BuildingFootprint {
+function hasBuildingTag(tags: OsmTags | undefined): boolean {
+  if (!tags) return false;
+  return (tags.building !== undefined && tags.building !== 'no') || buildingPartTag(tags) !== undefined;
+}
+
+export function isVegetationTags(tags: OsmTags | undefined): boolean {
+  if (!tags) return false;
+  return tags.natural === 'tree' || tags.natural === 'tree_row' || tags.natural === 'wood' || tags.landuse === 'forest';
+}
+
+function buildingFeature(element: OsmElement, polygons: OsmRing[][]): BuildingFootprint {
   const tags = element.tags ?? {};
   // Keep local rings continuous when the polygon itself straddles the dateline.
   const [[[anchor]]] = polygons;
@@ -139,14 +154,14 @@ function buildingFeature(element: OsmElement, polygons: Ring[][]): BuildingFootp
   };
 }
 
-export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
-  const { elements, remark } = OSM_RESPONSE.parse(raw);
-  if (remark) throw new Error('overpass did not complete the building lookup');
+export function decodeBuildingElements(elements: OsmElement[]): FeatureCollection<Shape> {
+  const candidates = elements.filter((element) => hasBuildingTag(element.tags) || !isVegetationTags(element.tags));
+  if (candidates.length > MAX_BUILDING_ELEMENTS) throw new Error('building lookup exceeded element limit');
   // Keep the same clipping work order regardless of the provider's output order.
-  elements.sort((a, b) => a.id - b.id);
+  candidates.sort((a, b) => a.id - b.id);
   const features: BuildingFootprint[] = [];
   const relationOutlines = new Set<number>();
-  for (const element of elements) {
+  for (const element of candidates) {
     if (element.type !== 'relation') continue;
     const polygons = relationPolygons(element);
     if (!polygons.length) continue;
@@ -155,11 +170,17 @@ export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
       if (member.type === 'way' && (member.role === 'outer' || member.role === '')) relationOutlines.add(member.ref);
     }
   }
-  for (const element of elements) {
+  for (const element of candidates) {
     if (element.type !== 'way' || !element.geometry ||
       (relationOutlines.has(element.id) && !buildingPartTag(element.tags))) continue;
     const ring = positions(element.geometry);
     if (closed(ring)) features.push(buildingFeature(element, [[ring]]));
   }
   return { type: 'FeatureCollection', features: resolveBuildingParts(features) };
+}
+
+export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
+  const { elements, remark } = OSM_RESPONSE.parse(raw);
+  if (remark) throw new Error('overpass did not complete the building lookup');
+  return decodeBuildingElements(elements);
 }
