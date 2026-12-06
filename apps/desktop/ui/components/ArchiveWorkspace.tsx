@@ -28,6 +28,7 @@ import type { ArchiveExportScope } from './ArchiveExportModal.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
+import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
@@ -132,7 +133,7 @@ export function ArchiveWorkspace({
     pointQueryLoading,
     pointQueryActive,
     search,
-    exactTag,
+    exactTags,
     tagSuggestions,
     filters,
     activeFilterCount,
@@ -147,7 +148,8 @@ export function ArchiveWorkspace({
     queryAtPoint,
     clearPointQuery,
     setSearch,
-    setExactTag,
+    addExactTag,
+    removeExactTag,
     editTag,
     setFilters,
     clearFilters,
@@ -169,9 +171,9 @@ export function ArchiveWorkspace({
   const opening = openState.kind === 'preparing';
   const hasRecording = loaded !== null;
   const { dates, items, matchCount } = useMemo(
-    () => archiveSidebar(flights, search, sort, exactTag), [exactTag, flights, search, sort],
+    () => archiveSidebar(flights, search, sort, exactTags), [exactTags, flights, search, sort],
   );
-  const hasSearch = search.trim() !== '' || exactTag !== null;
+  const hasSearch = search.trim() !== '' || exactTags.length > 0;
   const tagEditorClip = tagEditorPath === null ? undefined
     : flights.flatMap(({ clips }) => clips).find(({ path }) => path === tagEditorPath);
   if (hoveredFlightId !== null && !items.some(({ flight }) => flight.flightId === hoveredFlightId)) {
@@ -381,13 +383,15 @@ export function ArchiveWorkspace({
                   </div>
                 </div>
                 <div className="archive-clips-actions">
-                  <input
-                    ref={searchInput}
+                  <ArchiveTagCombobox
+                    inputRef={searchInput}
                     type="search"
-                    aria-label={t('archiveWorkspace.searchFilenames')}
-                    placeholder={t('archiveWorkspace.searchFilenames')}
+                    label={t('archiveWorkspace.searchFilenames')}
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    suggestions={tagSuggestions}
+                    excluded={exactTags}
+                    onChange={setSearch}
+                    onPick={addExactTag}
                   />
                   <button
                     type="button"
@@ -402,17 +406,19 @@ export function ArchiveWorkspace({
                     ) : null}
                   </button>
                 </div>
-                {exactTag !== null ? (
+                {exactTags.length > 0 ? (
                   <div className="archive-tag-filter">
-                    <button type="button" className="archive-tag-chip archive-tag-chip-active"
-                      aria-label={t('archiveTags.clearFilter', { tag: exactTag })}
-                      title={t('archiveTags.clearFilter', { tag: exactTag })}
-                      onClick={() => {
-                        setExactTag(null);
-                        searchInput.current?.focus();
-                      }}>
-                      <Tag aria-hidden="true" /><span>{exactTag}</span><X aria-hidden="true" />
-                    </button>
+                    {exactTags.map((tag) => (
+                      <button key={tag} type="button" className="archive-tag-chip archive-tag-chip-active"
+                        aria-label={t('archiveTags.clearFilter', { tag })}
+                        title={t('archiveTags.clearFilter', { tag })}
+                        onClick={() => {
+                          removeExactTag(tag);
+                          searchInput.current?.focus();
+                        }}>
+                        <Tag aria-hidden="true" /><span>{tag}</span><X aria-hidden="true" />
+                      </button>
+                    ))}
                   </div>
                 ) : null}
                 <div className="archive-clips-view-actions">
@@ -471,7 +477,7 @@ export function ArchiveWorkspace({
                         </div>
                       </div>
                     ) : hasSearch ? (
-                      <p className="hint">{exactTag !== null || tagSuggestions.length > 0
+                      <p className="hint">{exactTags.length > 0 || tagSuggestions.length > 0
                         ? t('archiveTags.noMatches')
                         : t('archiveWorkspace.noFilenameMatches')}</p>
                     ) : activeFilterCount > 0 ? (
@@ -528,8 +534,8 @@ export function ArchiveWorkspace({
                             setTagEditorPath((previous) => previous === path ? null : path);
                           }}
                           tagEditorPath={tagEditorPath}
-                          exactTag={exactTag}
-                          onFilterTag={setExactTag}
+                          exactTags={exactTags}
+                          onFilterTag={addExactTag}
                         />
                       );
 

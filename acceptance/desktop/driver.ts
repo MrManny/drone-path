@@ -1089,7 +1089,7 @@ export class DesktopAppDriver {
   // ---- Search and filters --------------------------------------------------
 
   private searchBox(): Locator {
-    return this.sidepane().getByRole('searchbox', { name: 'Search filenames or tags', exact: true });
+    return this.sidepane().getByRole('combobox', { name: 'Search filenames or tags', exact: true });
   }
 
   async openTagEditor(recording: string): Promise<void> {
@@ -1097,7 +1097,7 @@ export class DesktopAppDriver {
   }
 
   async addRecordingTag(tag: string): Promise<void> {
-    const input = this.sidepane().getByRole('textbox', { name: 'Add a tag', exact: true });
+    const input = this.sidepane().getByRole('combobox', { name: 'Add a tag', exact: true });
     await input.fill(tag);
     await input.press('Enter');
     await this.sidepane().getByRole('button', { name: `Filter by tag: ${tag}`, exact: true }).waitFor();
@@ -1119,6 +1119,13 @@ export class DesktopAppDriver {
 
   async searchFilenames(query: string): Promise<void> {
     await this.searchBox().fill(query);
+  }
+
+  async pickSearchTag(tag: string): Promise<void> {
+    const list = this.sidepane().getByRole('listbox', { name: 'Suggested tags', exact: true });
+    await list.getByRole('option').getByText(tag, { exact: true }).click();
+    await this.sidepane().getByRole('button', { name: `Clear tag filter: ${tag}`, exact: true }).waitFor();
+    await this.assertFilenameSearch('');
   }
 
   async assertFilenameSearch(query: string): Promise<void> {

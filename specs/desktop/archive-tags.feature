@@ -29,3 +29,12 @@ Feature: Tag recordings in the Archive sidebar
     Then all two flights are listed and mapped
     When I filter by the "Castle" tag chip
     Then only the flight for "harbor-pass.mp4" is listed and mapped
+
+  Scenario: Pick a tag from the search suggestions
+    Given "ridge-survey.mp4" is tagged "Castle gardens"
+    And "harbor-pass.mp4" is tagged "Castle"
+    And I launch Drone Path Desktop
+    When I search filenames or tags for "cas"
+    Then all two flights are listed and mapped
+    When I pick the "Castle" tag from the search suggestions
+    Then only the flight for "harbor-pass.mp4" is listed and mapped

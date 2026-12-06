@@ -91,7 +91,6 @@
   "archiveTags.addPlaceholder": "タグを入力",
   "archiveTags.add": "タグを追加",
   "archiveTags.suggestions": "おすすめのタグ",
-  "archiveTags.addSuggestion": "おすすめのタグを追加：{tag}",
   "archiveWorkspace.filenameMatch": "一致",
   "archiveWorkspace.filenameMatches": {
     "other": "一致する撮影動画 {count} 件"

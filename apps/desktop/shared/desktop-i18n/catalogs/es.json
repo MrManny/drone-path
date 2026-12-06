@@ -91,7 +91,6 @@
   "archiveTags.addPlaceholder": "Añadir una etiqueta",
   "archiveTags.add": "Añadir etiqueta",
   "archiveTags.suggestions": "Etiquetas sugeridas",
-  "archiveTags.addSuggestion": "Añadir etiqueta sugerida: {tag}",
   "archiveWorkspace.filenameMatch": "Coincidencia",
   "archiveWorkspace.filenameMatches": {
     "one": "{count} grabación coincidente",

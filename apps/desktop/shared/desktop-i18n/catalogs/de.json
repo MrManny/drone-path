@@ -91,7 +91,6 @@
   "archiveTags.addPlaceholder": "Tag hinzufügen",
   "archiveTags.add": "Tag hinzufügen",
   "archiveTags.suggestions": "Vorgeschlagene Tags",
-  "archiveTags.addSuggestion": "Vorgeschlagenen Tag hinzufügen: {tag}",
   "archiveWorkspace.filenameMatch": "Treffer",
   "archiveWorkspace.filenameMatches": {
     "one": "{count} passende Aufnahme",

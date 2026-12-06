@@ -46,6 +46,10 @@ When('I search filenames or tags for {string}', async function (this: DesktopWor
   await this.driver.searchFilenames(search);
 });
 
+When('I pick the {string} tag from the search suggestions', async function (this: DesktopWorld, tag: string) {
+  await this.driver.pickSearchTag(tag);
+});
+
 When('I filter by the {string} tag chip', async function (this: DesktopWorld, tag: string) {
   await this.driver.filterByTagChip(tag);
 });

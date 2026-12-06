@@ -5,9 +5,9 @@ export type ArchiveSort = 'oldest' | 'newest';
 export type ArchiveGrouping = 'date' | 'none';
 
 export function archiveSidebar(
-  flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort, exactTag: string | null = null,
+  flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort, exactTags: readonly string[] = [],
 ) {
-  const matchesClip = archiveClipMatcher(search, exactTag);
+  const matchesClip = archiveClipMatcher(search, exactTags);
   let matchCount = 0;
   const visible = flights.flatMap((flight) => {
     if (flight.clips.length === 0) return [];

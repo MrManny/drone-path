@@ -253,24 +253,24 @@ export function flightMatchesFilters(
   return true;
 }
 
-export function archiveClipMatcher(search: string, exactTag: string | null) {
-  if (exactTag !== null) {
-    const key = archiveTagKey(exactTag);
-    return ({ tags }: { tags?: string[] }) => tags?.some((tag) => archiveTagKey(tag) === key) ?? false;
-  }
+export function archiveClipMatcher(search: string, exactTags: readonly string[]) {
   const needle = search.trim().toLowerCase();
-  if (!needle) return null;
+  const required = exactTags.map(archiveTagKey);
+  if (!needle && required.length === 0) return null;
   const tagNeedle = archiveTagKey(search);
-  return ({ path, tags }: { path: string; tags?: string[] }) =>
-    leafName(path).toLowerCase().includes(needle) || (tags?.some((tag) => archiveTagKey(tag).includes(tagNeedle)) ?? false);
+  return ({ path, tags }: { path: string; tags?: string[] }) => {
+    const keys = tags?.map(archiveTagKey) ?? [];
+    return required.every((key) => keys.includes(key)) &&
+      (!needle || leafName(path).toLowerCase().includes(needle) || keys.some((key) => key.includes(tagNeedle)));
+  };
 }
 
 export function filterFlightsBySearch(
   flights: readonly ArchiveFlightDto[],
   search: string,
-  exactTag: string | null = null,
+  exactTags: readonly string[] = [],
 ): readonly ArchiveFlightDto[] {
-  const matches = archiveClipMatcher(search, exactTag);
+  const matches = archiveClipMatcher(search, exactTags);
   if (!matches) return flights;
   const matched: ArchiveFlightDto[] = [];
   for (const flight of flights) {

@@ -2137,8 +2137,7 @@ input[type='radio']:disabled {
   padding: 12px 16px;
   border-bottom: 1px solid var(--hairline);
 }
-.archive-clips-actions input[type='search'],
-.archive-tag-form input,
+.archive-tag-combobox input,
 .archive-clips-summary select {
   min-width: 0;
   min-height: 30px;
@@ -2150,10 +2149,54 @@ input[type='radio']:disabled {
   font: inherit;
   font-size: 13px;
 }
-.archive-clips-actions input[type='search'] {
+.archive-tag-combobox {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
-  width: 0;
+}
+.archive-tag-combobox input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.archive-tag-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: 264px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-float);
+}
+.archive-tag-options > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  cursor: pointer;
+}
+.archive-tag-options > li:hover,
+.archive-tag-options > li[aria-selected='true'] {
+  background: var(--surface-3);
+}
+.archive-tag-options > li > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archive-tag-options > li > :last-child {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
 }
 .archive-clips-summary input::placeholder {
   color: var(--text-3);
@@ -2514,6 +2557,8 @@ input[type='radio']:disabled {
 }
 .archive-tag-filter {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   min-width: 0;
 }
 .archive-clip-tag,
@@ -2563,23 +2608,12 @@ input[type='radio']:disabled {
   margin: 0;
   font-size: var(--type-label);
 }
-.archive-tag-editor-head p,
-.archive-tag-suggestions > span {
+.archive-tag-editor-head p {
   color: var(--text-2);
 }
 .archive-tag-form {
   display: flex;
   gap: 6px;
-}
-.archive-tag-form input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.archive-tag-suggestions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  font-size: var(--type-label);
 }
 .archive-flight-summary {
   position: relative;

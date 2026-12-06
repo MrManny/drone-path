@@ -23,6 +23,12 @@ The sidebar groups thumbnail cards by the date each flight started (UTC). Flight
 
 Type part of a filename or tag in **Search filenames or tags** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
 
+As you type, the search box suggests up to eight tags with recording counts. Tags that start with your text come first, followed by tags that contain it. Filename search keeps working while the suggestions are open.
+
+Click a suggestion to turn it into a tag filter and clear the search text. With the keyboard, use **Up** or **Down** to highlight a suggestion, **Enter** to pick it, and **Esc** to close the suggestions without clearing the text.
+
+![Archive search suggesting Harbor, Harbor approach, and Old harbor with recording counts](../images/app-archive-tag-suggestions.jpg)
+
 A single-clip card opens the recording in Review. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
 
 Rest the pointer on a flight card or an expanded recording row, or use the keyboard to focus it, to preview eight stills from the clip. Move away or leave the focused item to return to the static thumbnail. Offline recordings can play previews that were already cached; the system's reduced-motion setting keeps thumbnails static.
@@ -32,15 +38,21 @@ Rest the pointer on a flight card or an expanded recording row, or use the keybo
 ## Recording tags
 
 Tags are freeform labels for indexed recordings. Select the tag icon on a recording card
-to open its editor. For a flight with multiple recordings, expand the card first. Type a tag
-and press **Enter** (separate multiple tags with commas), or choose a suggested tag from
-the archive. Use the **×** next to a
-tag in the editor to remove it.
+to open its editor. For a flight with multiple recordings, expand the card first. Type in
+**Add a tag** to see the same suggestions as in Archive search. Pick a suggestion, or
+press **Enter** without highlighting a suggestion to add what you typed (separate multiple
+tags with commas). Use the **×** next to a tag in the editor to remove it.
+
+![The Add a tag field suggests Harbor approach in the tag editor](../images/app-archive-tag-editor.jpg)
 
 Flight cards show tags from their recordings. Click a chip to find recordings with that
-exact tag, or click the active chip below the search box to clear the filter.
+exact tag. Pick more tags from the search suggestions or flight cards to require every
+active tag on the same recording. You can still search by filename or tag without clearing
+the active chips. Click a chip below the search box to remove just that filter.
 Tags stay on one line by default. Use **+N more** to reveal the remaining tags
 and **Show less** to return to one line.
+
+![The Harbor and Evening filter chips leave only the recording with both tags](../images/app-archive-tag-filters.jpg)
 
 The sidebar, [CLI tag commands](cli.md#tag-recordings), and [MCP tag tools](cli.md#mcp-server)
 use the same archive database. Changes made in the CLI or MCP appear automatically in the

@@ -91,7 +91,6 @@
   "archiveTags.addPlaceholder": "Ajouter une étiquette",
   "archiveTags.add": "Ajouter l’étiquette",
   "archiveTags.suggestions": "Étiquettes suggérées",
-  "archiveTags.addSuggestion": "Ajouter l’étiquette suggérée : {tag}",
   "archiveWorkspace.filenameMatch": "Correspondance",
   "archiveWorkspace.filenameMatches": {
     "one": "{count} enregistrement correspondant",
