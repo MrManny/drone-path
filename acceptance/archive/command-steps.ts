@@ -127,7 +127,7 @@ Then('the listed flights are:', function (this: ArchiveWorld, table: DataTable) 
     flight.clips.map((clip) => ({
       flight: String(index + 1),
       recording: recordingName(clip.path),
-      'split from': clip.splitFromKey ? recordingName(clip.splitFromKey) : '',
+      'split from': clip.splitFromKey ? recordingName(this.driver.indexedRecordingPath(clip.splitFromKey)) : '',
     })),
   );
   const expected = table.hashes().map((row) => ({
