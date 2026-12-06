@@ -2910,6 +2910,32 @@ input[type='radio']:disabled {
 .archive-map-canvas.is-point-query .leaflet-interactive {
   cursor: crosshair;
 }
+.archive-map-canvas:focus-visible {
+  outline: none;
+}
+/* Leaflet panes paint over the container's own outline, so the ring sits above them. */
+.archive-map-canvas:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  box-shadow: inset 0 0 0 2px var(--focus);
+  pointer-events: none;
+}
+.archive-map-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1000;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--page);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .archive-map-canvas * {
   animation: none !important;
   transition: none !important;

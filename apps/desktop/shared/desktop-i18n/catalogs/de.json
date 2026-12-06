@@ -66,6 +66,7 @@
   "archiveMap.recordingStart": "Aufzeichnungsstart: {name}",
   "archiveMap.sharedStart": "Aufnahmen an diesem Startpunkt",
   "archiveMap.selectPoint": "Punkt auf der Karte auswählen",
+  "archiveMap.selectPointKeyboard": "Mit Pfeiltasten zielen, Eingabe drücken",
   "archiveMap.whatFilmedHere": "Was wurde hier gefilmt?",
   "archiveMap.whatFilmedHereHint": "Klicke auf einen Punkt auf der Karte, um Aufnahmen zu finden, die dort vorbeiflogen oder filmten",
   "archivePointPopover.close": "Schließen",

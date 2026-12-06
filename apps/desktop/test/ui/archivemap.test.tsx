@@ -884,6 +884,108 @@ describe('ArchiveMap', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  describe('point search from the keyboard', () => {
+    function renderPointSearch(props: Partial<Parameters<typeof ArchiveMap>[0]> = {}) {
+      const onPointQuery = vi.fn();
+      const onTogglePointQuery = vi.fn();
+      const element = (overrides: Partial<Parameters<typeof ArchiveMap>[0]>) => (
+        <ArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onViewportChange={vi.fn()}
+          onTogglePointQuery={onTogglePointQuery}
+          onPointQuery={onPointQuery}
+          {...props}
+          {...overrides}
+        />
+      );
+      const view = render(element({}));
+      return { ...view, onPointQuery, onTogglePointQuery, rerenderWith: (overrides: Partial<Parameters<typeof ArchiveMap>[0]>) => view.rerender(element(overrides)) };
+    }
+
+    it('moves focus to the map when the search starts', async () => {
+      const { rerenderWith } = renderPointSearch({ pointQueryActive: false });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+      rerenderWith({ pointQueryActive: true });
+
+      expect(document.activeElement).toBe(canvas);
+      expect(canvas.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
+    });
+
+    it('shows the keyboard instructions and center reticle only while the map has keyboard focus', async () => {
+      renderPointSearch({ pointQueryActive: true });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+      const reticle = () => document.querySelector('.archive-map-reticle');
+      expect(screen.getByRole('status').textContent).toBe('Select a point on the map');
+      expect(reticle()).toBeNull();
+
+      act(() => canvas.focus());
+      expect(screen.getByRole('status').textContent).toBe('Aim with the arrow keys, then press Enter');
+      expect(reticle()).not.toBeNull();
+
+      act(() => canvas.blur());
+      expect(screen.getByRole('status').textContent).toBe('Select a point on the map');
+      expect(reticle()).toBeNull();
+    });
+
+    it.for(['Enter', ' '])('searches at the map center when %j is pressed on the map', async (key) => {
+      const { onPointQuery } = renderPointSearch({ pointQueryActive: true });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+      act(() => leafletMock.fakeMap.setView([46.6195, 14.2635], 17));
+
+      fireEvent.keyDown(canvas, { key });
+
+      expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6195, lon: 14.2635 }, 50);
+    });
+
+    it('ignores Enter on the map while the search is off or a map control has focus', async () => {
+      const { onPointQuery, rerenderWith } = renderPointSearch({ pointQueryActive: false });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+      fireEvent.keyDown(canvas, { key: 'Enter' });
+
+      rerenderWith({ pointQueryActive: true });
+      const control = document.createElement('button');
+      canvas.append(control);
+      fireEvent.keyDown(control, { key: 'Enter' });
+
+      expect(onPointQuery).not.toHaveBeenCalled();
+    });
+
+    it('leaves the search with Escape before a point is chosen and returns focus to the toggle', async () => {
+      const { onTogglePointQuery } = renderPointSearch({ pointQueryActive: true });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+      canvas.focus();
+
+      fireEvent.keyDown(canvas, { key: 'Escape' });
+
+      expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'What filmed here?' }));
+    });
+
+    it('closes only the results with Escape once a point is chosen', async () => {
+      const onClearPointQuery = vi.fn();
+      const { onTogglePointQuery } = renderPointSearch({
+        pointQueryActive: true,
+        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
+        pointHits: [],
+        onClearPointQuery,
+      });
+      const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
+
+      fireEvent.keyDown(popover, { key: 'Escape' });
+
+      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
+      expect(onTogglePointQuery).not.toHaveBeenCalled();
+    });
+  });
+
   it('debounces moveend viewport updates and resets viewport on Fit all', async () => {
     const onViewportChange = vi.fn();
     render(

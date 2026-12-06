@@ -77,6 +77,14 @@ When('I start a point-in-view search on the Archive map', async function (this: 
   await this.driver.startPointSearch();
 });
 
+When('I start a point-in-view search on the Archive map using the keyboard', async function (this: DesktopWorld) {
+  await this.driver.startPointSearchWithKeyboard();
+});
+
+When('I center the Archive map on {string} using the keyboard', async function (this: DesktopWorld, locationName: string) {
+  await this.driver.centerMapWithKeyboard(locationName);
+});
+
 When('I click {string} on the Archive map', async function (this: DesktopWorld, locationName: string) {
   await this.driver.clickLocationOnMap(locationName);
 });
@@ -91,6 +99,14 @@ When('I open {string} from the point search results', async function (this: Desk
 
 Then('{string} is still active', async function (this: DesktopWorld, name: string) {
   await this.driver.assertToggleButtonActive(name);
+});
+
+Then('{string} is not active', async function (this: DesktopWorld, name: string) {
+  await this.driver.assertToggleButtonInactive(name);
+});
+
+Then('{string} has keyboard focus', async function (this: DesktopWorld, name: string) {
+  await this.driver.assertButtonFocused(name);
 });
 
 Then('the point marker is still at {string}', async function (this: DesktopWorld, locationName: string) {
