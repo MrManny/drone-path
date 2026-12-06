@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { StructuredError } from '../../shared/errors.js';
-import type { ArchiveFlightDto, ArchiveScanProgress } from '../../shared/ipc.js';
+import type { ArchiveFlightDto, ArchiveScanProgress, ArchiveTagEdit } from '../../shared/ipc.js';
 import { computeItemsBounds, extractClipSpatialItems } from '../lib/archivecluster.js';
 import {
   countActiveFilters,
@@ -51,6 +51,8 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   selectedClipPath: string | null;
   filtersOpen: boolean;
   search: string;
+  exactTag: string | null;
+  tagSuggestions: string[];
   filters: ArchiveFilterState;
   activeFilterCount: number;
   hasAnyFilter: boolean;
@@ -61,6 +63,8 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   setSelectedClipPath: (clipPath: string | null) => void;
   setFiltersOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   setSearch: (next: string) => void;
+  setExactTag: (tag: string | null) => void;
+  editTag: (edit: ArchiveTagEdit) => Promise<boolean>;
   setFilters: (next: ArchiveFilterState) => void;
   clearFilters: () => void;
   addFolder: () => Promise<boolean>;
@@ -126,7 +130,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [mapBounds, setMapBoundsState] = useState<Bbox | null>(null);
   const [selectedClipPath, setSelectedClipPath] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearchText] = useState('');
+  const [exactTag, setTagFilter] = useState<string | null>(null);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const tagRevision = useRef<number | undefined>(undefined);
   const [filters, setFilters] = useState<ArchiveFilterState>(DEFAULT_ARCHIVE_FILTERS);
 
   const mounted = useMountedRef();
@@ -138,6 +145,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const locationClipPaths = useLocationFilter(filters.location, flights, bridgeCalls);
 
   const [querySequence] = useState(createRequestSequence);
+  const [tagSequence] = useState(createRequestSequence);
   const rootsRef = useRef(roots);
   useLayoutEffect(() => {
     rootsRef.current = roots;
@@ -169,10 +177,53 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [bridgeCalls, querySequence, reloadDetailTracks],
   );
 
+  const setSearch = useCallback((next: string) => {
+    setTagFilter(null);
+    setSearchText(next);
+  }, []);
+
+  const setExactTag = useCallback((next: string | null) => {
+    setSearchText('');
+    setTagFilter(next);
+  }, []);
+
+  const refreshTagState = useCallback(async () => {
+    await bridgeCalls.run('archiveTagState', [tagRevision.current], {
+      isLatest: tagSequence.next(),
+      onValue: async ({ revision, suggestions }) => {
+        if (suggestions !== undefined) setTagSuggestions(suggestions);
+        if (revision === tagRevision.current) return;
+        tagRevision.current = revision;
+        await refreshQuery();
+      },
+    });
+  }, [bridgeCalls, refreshQuery, tagSequence]);
+
+  useEffect(() => {
+    if (roots.length === 0 || !tryBridgeMethod('archiveTagState')) return;
+    const refresh = () => { void refreshTagState(); };
+    refresh();
+    const timer = window.setInterval(refresh, 2000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [roots.length, refreshTagState]);
+
+  const editTag = useCallback(async (edit: ArchiveTagEdit): Promise<boolean> =>
+    (await bridgeCalls.runAck('editArchiveTag', [edit], {
+      clearError: true,
+      onOk: async () => {
+        await refreshTagState();
+        return true;
+      },
+    })) ?? false, [bridgeCalls, refreshTagState]);
+
   const clearFilters = useCallback(() => {
     setFilters(DEFAULT_ARCHIVE_FILTERS);
     setSearch('');
-  }, []);
+  }, [setSearch]);
 
   const runScan = useCallback(
     async (targetRoots?: string[]) => {
@@ -307,7 +358,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [flights],
   );
   const activeFilterCount = countActiveFilters(filters);
-  const hasAnyFilter = activeFilterCount > 0 || search.trim() !== '';
+  const hasAnyFilter = activeFilterCount > 0 || search.trim() !== '' || exactTag !== null;
   const [stabilizeVisibleFlights] = useState(() =>
     createArrayStabilizer<ArchiveFlightDto, ArchiveFlightDto[]>(),
   );
@@ -322,10 +373,6 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
           : flights,
       ),
     [activeFilterCount, filters, flights, locationClipPaths, stabilizeVisibleFlights, viewportBounds],
-  );
-  const exportFlightIds = useMemo(
-    () => (activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined),
-    [activeFilterCount, visibleFlights],
   );
   const visibleCounts = useMemo(() => {
     if (activeFilterCount === 0) return { recordings: totalCount, offline: offlineCount };
@@ -352,8 +399,14 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   }, [detailTracksByPath, visibleFlights]);
 
   const mapFlights = useMemo(
-    () => filterFlightsBySearch(displayFlights, search),
-    [displayFlights, search],
+    () => filterFlightsBySearch(displayFlights, search, exactTag),
+    [displayFlights, exactTag, search],
+  );
+  const exportFlightIds = useMemo(
+    () => exactTag !== null
+      ? mapFlights.map(({ flightId }) => flightId)
+      : activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined,
+    [activeFilterCount, exactTag, mapFlights, visibleFlights],
   );
 
   return {
@@ -377,6 +430,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     selectedClipPath,
     filtersOpen,
     search,
+    exactTag,
+    tagSuggestions,
     filters,
     activeFilterCount,
     hasAnyFilter,
@@ -387,6 +442,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     setSelectedClipPath,
     setFiltersOpen,
     setSearch,
+    setExactTag,
+    editTag,
     setFilters,
     clearFilters,
     addFolder,

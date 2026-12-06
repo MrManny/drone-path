@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ChevronDown, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
+import { ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
 
+import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
@@ -35,6 +36,8 @@ interface ClipActions {
   onSelectClip: (path: string) => void;
   onOpenClip: (path: string) => void;
   onRevealClip: (path: string) => void;
+  onEditTags: (path: string) => void;
+  tagEditorPath: string | null;
 }
 
 function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTranslation>) {
@@ -64,6 +67,18 @@ function RevealClip({ clip, onRevealClip }: { clip: Clip; onRevealClip: ClipActi
       title={t('archiveWorkspace.revealClip')} disabled={clip.availability === 'offline'}
       onClick={() => onRevealClip(clip.path)}>
       <FolderOpen aria-hidden="true" />
+    </button>
+  );
+}
+
+function EditTags({ clip, actions }: { clip: Clip; actions: ClipActions }) {
+  const t = useTranslation();
+  const label = t('archiveTags.editClip', { name: leafName(clip.path) });
+  return (
+    <button type="button" className="archive-clip-tag" aria-label={label} title={label}
+      aria-expanded={actions.tagEditorPath === clip.path}
+      onClick={() => actions.onEditTags(clip.path)}>
+      <Tag aria-hidden="true" />
     </button>
   );
 }
@@ -105,12 +120,12 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
         </span>
       </button>
       <div className="archive-clip-actions">
+        <EditTags clip={clip} actions={actions} />
         <RevealClip clip={clip} onRevealClip={actions.onRevealClip} />
       </div>
     </li>
   );
 }
-
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
   recordingDate: string;
@@ -118,9 +133,13 @@ interface ArchiveFlightCardProps extends ClipActions {
   expanded: boolean;
   onToggle: () => void;
   onHover: (flightId: string | null) => void;
+  onFilterTag: (tag: string) => void;
+  exactTag: string | null;
 }
 
-export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, onToggle, onHover, ...actions }: ArchiveFlightCardProps) {
+export function ArchiveFlightCard({
+  flight, recordingDate, matches, expanded, onToggle, onHover, onFilterTag, exactTag, ...actions
+}: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
   const [filenameHovered, setFilenameHovered] = useState(false);
@@ -141,6 +160,7 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
   }, [filenameVisible]);
 
   const { clips } = flight;
+  const tags = [...new Map(clips.flatMap(({ tags }) => tags ?? []).map((tag) => [archiveTagKey(tag), tag])).values()];
   const candidates = matches ? clips.filter(({ path }) => matches.has(path)) : clips;
   const representative = candidates.find(({ posterId }) => posterId && !failedPosters.has(posterId)) ?? candidates[0];
   const { posterId } = representative;
@@ -236,8 +256,23 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
           {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
           <span className="archive-flight-filename-tooltip" aria-hidden="true" hidden={!filenameVisible}>{name}</span>
         </button>
+        {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
         <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
       </div>
+      {tags.length > 0 ? (
+        <ul className="archive-flight-tags" aria-label={t('archiveTags.tags')}>
+          {tags.map((tag) => (
+            <li key={archiveTagKey(tag)}>
+              <button type="button" className="archive-tag-chip"
+                aria-label={t('archiveTags.filterTag', { tag })} title={tag}
+                aria-pressed={exactTag !== null && archiveTagKey(exactTag) === archiveTagKey(tag)}
+                onClick={() => onFilterTag(tag)}>
+                <span>{tag}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {multiple && expanded ? (
         <ul className="archive-clip-list">
           {clips.map((clip) => <ArchiveClipRow key={clip.path} clip={clip} actions={actions} matching={matches?.has(clip.path)} />)}

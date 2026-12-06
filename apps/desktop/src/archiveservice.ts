@@ -76,6 +76,8 @@ export interface ArchiveService {
   scan(roots?: string[]): Promise<{ scanned: number }>;
   cancelScan(): void;
   query(filters?: ArchiveQueryFilters): ArchiveQueryResult;
+  tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
+  editTag(raw: unknown): void;
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   exportArchive(request: ArchiveExportRequest): void;
   pruneOffline(): number;
@@ -407,6 +409,27 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       return offlineRoots.length > 0
         ? { flights, totalCount, offlineCount, offlineRoots }
         : { flights, totalCount, offlineCount };
+    },
+
+    tagState(knownRevision?: unknown) {
+      const known = parseValue(z.number().int().nonnegative().optional(), knownRevision);
+      return withArchiveStoreFn(dbPath, (store) => {
+        const revision = store.currentRevision();
+        return revision === known ? { revision } : { revision, suggestions: store.listTags() };
+      });
+    },
+
+    editTag(raw: unknown): void {
+      const edit = parseValue(z.strictObject({
+        path: z.string().refine((file) => path.isAbsolute(file)),
+        operation: z.enum(['add', 'remove']),
+        tag: z.string(),
+      }), raw);
+      try {
+        withArchiveStoreFn(dbPath, (store) => store.updateClipTags(archiveClipKey(edit.path), edit.operation, [edit.tag]));
+      } catch (cause) {
+        throw codedDesktopError('ARCHIVE_TAG_FAILED', errorMessage(cause), undefined, cause);
+      }
     },
 
     findAtPoint(point: LatLon, radiusM?: number, includeGaze = true): ArchiveNearHit[] {

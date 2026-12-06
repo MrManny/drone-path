@@ -2458,6 +2458,119 @@ input[type='radio']:disabled {
 .archive-flight.is-selected {
   border-color: var(--accent);
 }
+.archive-flight-tags,
+.archive-tag-editor-tags,
+.archive-tag-suggestions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.archive-flight-tags {
+  padding: 0 8px 8px;
+}
+.archive-flight-tags li,
+.archive-tag-editor-tags li,
+.archive-tag-suggestions li {
+  min-width: 0;
+  max-width: 100%;
+}
+.archive-tag-chip {
+  gap: 5px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  font-size: var(--type-label);
+  color: var(--text-2);
+}
+.archive-tag-chip span,
+.archive-tag-editor-head p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archive-tag-chip svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.archive-tag-chip[aria-pressed='true'],
+.archive-tag-chip-active {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--menu-active-tint);
+}
+.archive-tag-filter {
+  display: flex;
+  min-width: 0;
+}
+.archive-clip-tag,
+.archive-tag-icon {
+  flex: none;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px;
+}
+.archive-clip-tag {
+  margin: 0 6px 0 0;
+  align-self: center;
+  color: var(--text-2);
+  border-color: transparent;
+  background: transparent;
+}
+.archive-clip-tag[aria-expanded='true'] {
+  color: var(--accent-text);
+}
+.archive-clip-tag svg,
+.archive-tag-icon svg,
+.archive-tag-editor-head > svg {
+  width: 15px;
+  height: 15px;
+}
+.archive-tag-editor {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+}
+.archive-tag-editor-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.archive-tag-editor-head > svg {
+  color: var(--text-2);
+}
+.archive-tag-editor-head h3,
+.archive-tag-editor-head p {
+  margin: 0;
+  font-size: var(--type-label);
+}
+.archive-tag-editor-head p,
+.archive-tag-suggestions > span {
+  color: var(--text-2);
+}
+.archive-tag-form {
+  display: flex;
+  gap: 6px;
+}
+.archive-tag-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.archive-tag-suggestions {
+  display: grid;
+  gap: 4px;
+  font-size: var(--type-label);
+}
 .archive-flight-summary {
   position: relative;
   display: flex;

@@ -307,6 +307,13 @@ function registerArchiveHandlers(controller, devUrl, log) {
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.queryArchive, (filters) =>
     controller.queryArchive(filters),
   );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.archiveTagState, (revision) =>
+    controller.archiveTagState(revision),
+  );
+  handle(devUrl, IPC_INVOKE_CHANNELS.editArchiveTag, (edit) => {
+    controller.editArchiveTag(edit);
+    return { ok: true };
+  });
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.findArchiveAtPoint, (point, radiusM, includeGaze) =>
     controller.findArchiveAtPoint(point, radiusM, includeGaze),
   );

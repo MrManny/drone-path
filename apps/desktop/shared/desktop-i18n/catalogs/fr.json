@@ -79,10 +79,21 @@
   "archivePointPopover.regionLabel": "Enregistrements au point sélectionné",
   "archivePointPopover.searching": "Recherche des enregistrements correspondants…",
   "archivePointPopover.title": "Enregistrements à cet endroit",
-  "archiveWorkspace.filenameMatch": "Nom de fichier correspondant",
+  "archiveTags.tags": "Étiquettes",
+  "archiveTags.noMatches": "Aucun enregistrement ne correspond à ta recherche.",
+  "archiveTags.editClip": "Modifier les étiquettes de {name}",
+  "archiveTags.filterTag": "Filtrer par étiquette : {tag}",
+  "archiveTags.clearFilter": "Effacer le filtre par étiquette : {tag}",
+  "archiveTags.removeTag": "Retirer l’étiquette : {tag}",
+  "archiveTags.close": "Fermer l’éditeur d’étiquettes",
+  "archiveTags.addPlaceholder": "Ajouter une étiquette",
+  "archiveTags.add": "Ajouter l’étiquette",
+  "archiveTags.suggestions": "Étiquettes suggérées",
+  "archiveTags.addSuggestion": "Ajouter l’étiquette suggérée : {tag}",
+  "archiveWorkspace.filenameMatch": "Correspondance",
   "archiveWorkspace.filenameMatches": {
-    "one": "{count} nom de fichier correspondant",
-    "other": "{count} noms de fichiers correspondants"
+    "one": "{count} enregistrement correspondant",
+    "other": "{count} enregistrements correspondants"
   },
   "archiveWorkspace.flightClips": "Afficher les enregistrements de {flight}",
   "archiveWorkspace.folders": "Dossiers · {count}",
@@ -95,10 +106,10 @@
   "archiveWorkspace.noGrouping": "Aucun groupement",
   "archiveWorkspace.oldestFirst": "Plus anciens d’abord",
   "archiveWorkspace.searchCount": {
-    "one": "{count} nom de fichier correspondant sur {total}",
-    "other": "{count} noms de fichiers correspondants sur {total}"
+    "one": "{count} correspondance sur {total}",
+    "other": "{count} correspondances sur {total}"
   },
-  "archiveWorkspace.searchFilenames": "Rechercher des noms de fichiers",
+  "archiveWorkspace.searchFilenames": "Rechercher des noms de fichiers ou des étiquettes",
   "archiveWorkspace.sortFlights": "Trier les vols",
   "archiveWorkspace.undated": "Sans date",
   "archiveWorkspace.addFolder": "Ajouter un dossier…",
@@ -181,6 +192,7 @@
   "errors.archiveExportFailed": "L’exportation de l’archive n’a pas pu être terminée. Réessaie.",
   "errors.archiveRootInvalid": "Impossible d’ouvrir le dossier sélectionné. Choisis un dossier existant.",
   "errors.archiveScanCanceled": "Analyse de l’archive annulée.",
+  "errors.archiveTagFailed": "Impossible de mettre à jour les étiquettes de l’enregistrement. Réessaie.",
   "errors.archiveScanRunning": "Une analyse de l’archive est déjà en cours. Attends qu’elle se termine ou annule-la.",
   "errors.bridgeUnavailable": "L’application ne parvient pas à joindre ses services. Redémarre-la.",
   "errors.diskFull": "Le disque est plein. Libère de l’espace ou choisis un autre disque.",

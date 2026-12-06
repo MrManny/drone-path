@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { IndexedScanOptions } from 'drone-path-archive/indexed-scan';
+import { updateArchiveClipTags } from 'drone-path-archive/query';
 import type { ArchiveFlight, NearHit } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
@@ -31,6 +32,36 @@ beforeEach(() => {
 afterEach(cleanupTmpDirs);
 
 const TOOLS: FfmpegToolPaths = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+
+describe('archive tags', () => {
+  it('reports changes from desktop edits and another archive client by revision', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const dbPath = path.join(tmpDir(), 'archive.sqlite');
+    const clip = path.join(root, 'flight.mp4');
+    fs.writeFileSync(clip, 'video');
+    const service = createArchiveService({
+      getRoots: () => [root],
+      addRootState: () => [root],
+      removeRootState: () => [],
+      deps: { dbPath, getTools: async () => TOOLS },
+    });
+    await service.scan();
+    const initial = service.tagState();
+    expect(initial.suggestions).toEqual([]);
+    expect(service.tagState(initial.revision)).toEqual({ revision: initial.revision });
+
+    service.editTag({ path: clip, operation: 'add', tag: '  Castle  ' });
+    expect(service.tagState(initial.revision)).toEqual({ revision: initial.revision + 1, suggestions: ['Castle'] });
+    expect(service.query().flights[0].clips[0].tags).toEqual(['Castle']);
+
+    updateArchiveClipTags(dbPath, clip, 'add', ['Scout']);
+    service.editTag({ path: clip, operation: 'remove', tag: 'CASTLE' });
+    expect(service.tagState(initial.revision + 1)).toEqual({ revision: initial.revision + 3, suggestions: ['Scout'] });
+    expect(service.query().flights[0].clips[0].tags).toEqual(['Scout']);
+    expect(() => service.editTag({ path: clip, operation: 'add', tag: ' ' })).toThrow();
+    expect(service.tagState(initial.revision + 3)).toEqual({ revision: initial.revision + 3 });
+  });
+});
 
 describe('readArchiveSharpness', () => {
   it('only loads samples for a saved run matching the current recording fingerprint', async () => {

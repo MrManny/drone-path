@@ -430,7 +430,7 @@ describe('Unified archive-first explorer shell', () => {
 
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
     await expandFirstFlight();
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
 
     const clipButton = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
@@ -1094,7 +1094,7 @@ describe('Unified archive-first explorer shell', () => {
     await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), { target: { value: 'missing' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
     expect(screen.getByText('No filenames match your search.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
 
@@ -1248,7 +1248,7 @@ describe('Unified archive-first explorer shell', () => {
 
     await expandFirstFlight();
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
 
     const collapseBtn = screen.getByRole('button', { name: 'Collapse flights pane' });
@@ -1576,10 +1576,10 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
     expect(headings()).toEqual(['January 3, 2026', 'January 1, 2026', 'Undated']);
 
-    const search = screen.getByRole('searchbox', { name: 'Search filenames' });
+    const search = screen.getByRole('searchbox', { name: 'Search filenames or tags' });
     const queryCount = bridge.queryArchive.mock.calls.length;
     fireEvent.change(search, { target: { value: '  dji_0002.mp4  ' } });
-    expect(screen.getByText('1 filename match out of 4')).toBeTruthy();
+    expect(screen.getByText('1 match out of 4')).toBeTruthy();
     expect(headings()).toEqual(['January 1, 2026']);
     expect(bridge.queryArchive.mock.calls).toHaveLength(queryCount);
     const card = screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
@@ -1588,13 +1588,13 @@ describe('Unified archive-first explorer shell', () => {
     const rows = [...container.querySelectorAll('.archive-clip-row')];
     expect(rows.map((row) => row.getAttribute('data-archive-clip'))).toEqual([SAMPLE_CLIP_PATH, SAMPLE_OFFLINE_PATH]);
     const matchingRow = within(rows[1] as HTMLElement);
-    expect(matchingRow.getByText('Filename match')).toBeTruthy();
+    expect(matchingRow.getByText('Match')).toBeTruthy();
     expect(matchingRow.getByText('DJI_0002.MP4').getAttribute('title')).toBe(SAMPLE_OFFLINE_PATH);
 
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
     await screen.findByText('No filenames match your search.');
-    expect(screen.getByText('0 filename matches out of 1')).toBeTruthy();
+    expect(screen.getByText('0 matches out of 1')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' }).disabled).toBe(false);
   });
 
@@ -1808,7 +1808,7 @@ describe('Unified archive-first explorer shell', () => {
     await expandFirstFlight();
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_000' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Group flights' }), { target: { value: 'none' } });
@@ -1874,7 +1874,7 @@ describe('Unified archive-first explorer shell', () => {
 
     await expandFirstFlight();
     fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), {
       target: { value: 'DJI_0001' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
@@ -1911,7 +1911,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
     expect(screen.queryByText('Recording · 0:07')).toBeNull();
     expect(screen.getByRole('button', { name: 'Folders · 1' })).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' }).value).toBe('DJI_0001');
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' }).value).toBe('DJI_0001');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
     expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
@@ -1947,7 +1947,7 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
 
     // Set search, filters, map viewport, and expanded clip selection before exporting.
-    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
     fireEvent.change(search, { target: { value: 'DJI_000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
@@ -2043,7 +2043,7 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
-    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' });
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
     fireEvent.change(search, { target: { value: 'DJI' } });
     fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
 
@@ -2163,7 +2163,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeNull();
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames' }), { target: { value: 'nonexistent' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), { target: { value: 'nonexistent' } });
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
 
     // One-click Clear all in the filter rail restores full library across sidepane and ArchiveMap.
@@ -2172,7 +2172,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(3));
-    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames' }).value).toBe('');
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' }).value).toBe('');
   });
 
   it('supports in-place folder management from explorer, cold-start onboarding, and SettingsDialog', async () => {
