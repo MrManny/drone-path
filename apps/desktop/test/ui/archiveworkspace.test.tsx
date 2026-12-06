@@ -1111,6 +1111,26 @@ describe('Unified archive-first explorer shell', () => {
     })));
   });
 
+  it('exports only the tagged recording when a flight contains tagged and untagged clips', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [{ flightId: 'mixed', clips: [{ ...first, tags: ['Castle'] }, second] }],
+      },
+    });
+    render(<Page />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export archive' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
+    await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
+      clipPaths: [first.path],
+    })));
+  });
+
   it('preserves map center/zoom, selected clip, filter rail state, and point-query popover across Review switches', async () => {
     const pointHits: ArchiveNearHit[] = [
       {

@@ -528,6 +528,16 @@ describe('createArchiveService', () => {
     );
   });
 
+  it('passes an explicit recording selection through to the exporter', () => {
+    const { service, exportArchiveTracks } = makeHarness();
+    const outPath = path.join(tmpDir(), 'archive.gpx');
+    const clipPath = path.join(tmpDir(), 'DJI_0001.MP4');
+    service.exportArchive({ outPath, format: 'gpx', clipPaths: [clipPath] });
+    expect(exportArchiveTracks).toHaveBeenCalledWith(expect.any(String), outPath, {
+      clipKeys: [process.platform === 'win32' ? clipPath.toLowerCase() : clipPath],
+    });
+  });
+
   it('handles unreachable empty roots gracefully without failing scan', async () => {
     const missing = path.join(tmpDir(), 'unplugged-empty');
     const { service, progressEvents, scanArchive } = makeHarness({

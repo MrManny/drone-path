@@ -205,6 +205,7 @@ export interface ArchiveExportRequest {
   format: ArchiveExportFormat;
   filters?: ArchiveQueryFilters;
   flightIds?: string[];
+  clipPaths?: string[];
   redactLaunchM?: number;
   includeGaze?: boolean;
   offline?: boolean;

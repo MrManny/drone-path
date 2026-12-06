@@ -68,6 +68,7 @@ interface ArchiveWorkspaceProps {
 type ArchiveExportTarget = {
   scope: ArchiveExportScope;
   flightIds: string[] | undefined;
+  clipPaths?: string[];
   label?: string;
 };
 
@@ -136,6 +137,7 @@ export function ArchiveWorkspace({
     filters,
     activeFilterCount,
     exportFlightIds,
+    exportClipPaths,
     setDetailViewportBbox,
     setMapView,
     setMapBounds,
@@ -364,8 +366,9 @@ export function ArchiveWorkspace({
                       title={t('archiveWorkspace.exportArchive')}
                       onClick={() =>
                         setExportTarget({
-                          scope: exportFlightIds ? 'filtered' : 'all',
+                          scope: exportClipPaths || exportFlightIds ? 'filtered' : 'all',
                           flightIds: exportFlightIds,
+                          clipPaths: exportClipPaths,
                         })
                       }
                     >
@@ -631,6 +634,7 @@ export function ArchiveWorkspace({
           {exportTarget ? (
             <ArchiveExportModal
               flightIds={exportTarget.flightIds}
+              clipPaths={exportTarget.clipPaths}
               scope={exportTarget.scope}
               scopeLabel={exportTarget.label}
               onClose={closeExportDialog}

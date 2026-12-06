@@ -127,6 +127,7 @@ const ARCHIVE_EXPORT_SCHEMA = strictShape(
     format: z.enum(ARCHIVE_EXPORT_FORMATS),
     filters: QUERY_FILTERS_SCHEMA.optional(),
     flightIds: z.array(z.string().min(1)).optional(),
+    clipPaths: z.array(z.string().min(1)).optional(),
     redactLaunchM: z.number().finite().min(0).optional(),
     includeGaze: z.boolean().optional(),
     offline: z.boolean().optional(),
@@ -445,7 +446,10 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     exportArchive(request: ArchiveExportRequest): void {
       const parsed = parseArchiveExportRequest(request);
       const listFilters = parsed.filters ? toListFilters(parsed.filters) : undefined;
-      const selection = parsed.flightIds === undefined ? {} : { flightIds: parsed.flightIds };
+      const selection = {
+        ...(parsed.flightIds !== undefined ? { flightIds: parsed.flightIds } : {}),
+        ...(parsed.clipPaths !== undefined ? { clipKeys: parsed.clipPaths.map(archiveClipKey) } : {}),
+      };
       try {
         if (parsed.format === 'html') {
           exportArchiveMapFn(dbPath, parsed.outPath, {

@@ -17,6 +17,7 @@ export type ArchiveExportScope = 'all' | 'filtered' | 'flight';
 
 export interface ArchiveExportModalProps {
   flightIds?: string[];
+  clipPaths?: string[];
   scope?: ArchiveExportScope;
   scopeLabel?: string;
   onClose: () => void;
@@ -33,13 +34,14 @@ function formatFromPath(filePath: string, fallback: ArchiveExportFormat): Archiv
 
 export function ArchiveExportModal({
   flightIds,
+  clipPaths,
   scope,
   scopeLabel,
   onClose,
   onBusyChange,
 }: ArchiveExportModalProps) {
   const effectiveScope: ArchiveExportScope =
-    scope ?? (flightIds !== undefined ? 'filtered' : 'all');
+    scope ?? (flightIds !== undefined || clipPaths !== undefined ? 'filtered' : 'all');
   const t = useTranslation();
   const baseId = useId();
   const formatId = `${baseId}-format`;
@@ -83,6 +85,7 @@ export function ArchiveExportModal({
         outPath: pick.path,
         format: targetFormat,
         ...(flightIds !== undefined ? { flightIds } : {}),
+        ...(clipPaths !== undefined ? { clipPaths } : {}),
         ...(redactEnabled ? { redactLaunchM: parsedRedact } : {}),
         ...(targetFormat === 'html'
           ? { includeGaze: includeGaze && !redactEnabled, offline }

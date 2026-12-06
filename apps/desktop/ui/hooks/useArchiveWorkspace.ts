@@ -57,6 +57,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   activeFilterCount: number;
   hasAnyFilter: boolean;
   exportFlightIds: string[] | undefined;
+  exportClipPaths: string[] | undefined;
   setDetailViewportBbox: (bbox: Bbox | null) => void;
   setMapView: (view: ArchiveMapView | null) => void;
   setMapBounds: (bbox: Bbox | null) => void;
@@ -403,10 +404,12 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [displayFlights, exactTag, search],
   );
   const exportFlightIds = useMemo(
-    () => exactTag !== null
-      ? mapFlights.map(({ flightId }) => flightId)
-      : activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined,
-    [activeFilterCount, exactTag, mapFlights, visibleFlights],
+    () => activeFilterCount > 0 ? visibleFlights.map(({ flightId }) => flightId) : undefined,
+    [activeFilterCount, visibleFlights],
+  );
+  const exportClipPaths = useMemo(
+    () => exactTag === null ? undefined : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
+    [exactTag, mapFlights],
   );
 
   return {
@@ -436,6 +439,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     activeFilterCount,
     hasAnyFilter,
     exportFlightIds,
+    exportClipPaths,
     setDetailViewportBbox,
     setMapView,
     setMapBounds,

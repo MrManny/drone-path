@@ -114,6 +114,21 @@ it('rejects unsupported formats and prevents overwriting the archive at a custom
   expect(listArchiveFlights(db)).toEqual([]);
 });
 
+it('exports selected clips, not their whole flight, in maps and tracks', () => {
+  const { dir, db } = fixture();
+  const [flight] = listArchiveFlights(db);
+  const selection = { flightIds: [flight.flightId], clipKeys: ['/private/DJI_0001.MP4'] };
+  const html = path.join(dir, 'clip.html');
+  exportArchiveMap(db, html, selection);
+  const map = fs.readFileSync(html, 'utf8');
+  expect(map).toContain('DJI_0001.MP4');
+  expect(map).not.toContain('DJI_0002.MP4');
+  const gpx = path.join(dir, 'clip.gpx');
+  exportArchiveTracks(db, gpx, selection);
+  const track = fs.readFileSync(gpx, 'utf8');
+  expect(track.match(/<trkpt /gu)).toHaveLength(2);
+});
+
 describe.for([
   { name: 'map', file: 'export.html', run: (db: string, out: string) => exportArchiveMap(db, out) },
   { name: 'tracks', file: 'export.gpx', run: (db: string, out: string) => exportArchiveTracks(db, out) },
