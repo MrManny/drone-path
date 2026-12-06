@@ -80,6 +80,8 @@
   "archivePointPopover.searching": "Recherche des enregistrements correspondants…",
   "archivePointPopover.title": "Enregistrements à cet endroit",
   "archiveTags.tags": "Étiquettes",
+  "archiveTags.more": "+{count} de plus",
+  "archiveTags.showLess": "Afficher moins",
   "archiveTags.noMatches": "Aucun enregistrement ne correspond à ta recherche.",
   "archiveTags.editClip": "Modifier les étiquettes de {name}",
   "archiveTags.filterTag": "Filtrer par étiquette : {tag}",

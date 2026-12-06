@@ -80,6 +80,8 @@
   "archivePointPopover.searching": "一致する撮影動画を検索中…",
   "archivePointPopover.title": "この地点の撮影動画",
   "archiveTags.tags": "タグ",
+  "archiveTags.more": "ほか{count}件",
+  "archiveTags.showLess": "表示を減らす",
   "archiveTags.noMatches": "検索に一致する撮影動画はありません。",
   "archiveTags.editClip": "{name} のタグを編集",
   "archiveTags.filterTag": "タグで絞り込む：{tag}",

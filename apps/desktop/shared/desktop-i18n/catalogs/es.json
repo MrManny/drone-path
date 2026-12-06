@@ -80,6 +80,8 @@
   "archivePointPopover.searching": "Buscando grabaciones coincidentes…",
   "archivePointPopover.title": "Grabaciones en este punto",
   "archiveTags.tags": "Etiquetas",
+  "archiveTags.more": "+{count} más",
+  "archiveTags.showLess": "Mostrar menos",
   "archiveTags.noMatches": "Ninguna grabación coincide con tu búsqueda.",
   "archiveTags.editClip": "Editar etiquetas de {name}",
   "archiveTags.filterTag": "Filtrar por etiqueta: {tag}",

@@ -7,6 +7,7 @@ import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveTagEdit } from '../../shared/ipc.js';
 import { useTranslation } from '../lib/i18n.js';
+import { ArchiveTagLine } from './ArchiveTagLine.js';
 
 interface ArchiveTagEditorProps {
   clip: ArchiveFlightClipDto;
@@ -59,17 +60,15 @@ export function ArchiveTagEditor({ clip, suggestions, onEdit, onClose }: Archive
         </button>
       </div>
       {tags.length > 0 ? (
-        <ul className="archive-tag-editor-tags">
+        <ArchiveTagLine label={t('archiveTags.tags')}>
           {tags.map((tag) => (
-            <li key={archiveTagKey(tag)}>
-              <button className="archive-tag-chip" type="button" disabled={busy}
-                title={t('archiveTags.removeTag', { tag })} aria-label={t('archiveTags.removeTag', { tag })}
-                onClick={() => void edit('remove', tag)}>
-                <span>{tag}</span><X aria-hidden="true" />
-              </button>
-            </li>
+            <button key={archiveTagKey(tag)} className="archive-tag-chip" type="button" disabled={busy}
+              title={t('archiveTags.removeTag', { tag })} aria-label={t('archiveTags.removeTag', { tag })}
+              onClick={() => void edit('remove', tag)}>
+              <span>{tag}</span><X aria-hidden="true" />
+            </button>
           ))}
-        </ul>
+        </ArchiveTagLine>
       ) : null}
       <form className="archive-tag-form" onSubmit={(event) => {
         event.preventDefault();
@@ -85,17 +84,15 @@ export function ArchiveTagEditor({ clip, suggestions, onEdit, onClose }: Archive
       {matches.length > 0 ? (
         <div className="archive-tag-suggestions">
           <span>{t('archiveTags.suggestions')}</span>
-          <ul>
+          <ArchiveTagLine label={t('archiveTags.suggestions')}>
             {matches.map((tag) => (
-              <li key={archiveTagKey(tag)}>
-                <button type="button" className="archive-tag-chip" disabled={busy}
-                  aria-label={t('archiveTags.addSuggestion', { tag })} title={tag}
-                  onClick={() => void edit('add', tag)}>
-                  <Plus aria-hidden="true" /><span>{tag}</span>
-                </button>
-              </li>
+              <button key={archiveTagKey(tag)} type="button" className="archive-tag-chip" disabled={busy}
+                aria-label={t('archiveTags.addSuggestion', { tag })} title={tag}
+                onClick={() => void edit('add', tag)}>
+                <Plus aria-hidden="true" /><span>{tag}</span>
+              </button>
             ))}
-          </ul>
+          </ArchiveTagLine>
         </div>
       ) : null}
     </section>

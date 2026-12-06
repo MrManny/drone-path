@@ -39,6 +39,8 @@ tag in the editor to remove it.
 
 Flight cards show tags from their recordings. Click a chip to find recordings with that
 exact tag, or click the active chip below the search box to clear the filter.
+Tags stay on one line by default. Use **+N more** to reveal the remaining tags
+and **Show less** to return to one line.
 
 The sidebar, [CLI tag commands](cli.md#tag-recordings), and [MCP tag tools](cli.md#mcp-server)
 use the same archive database. Changes made in the CLI or MCP appear automatically in the

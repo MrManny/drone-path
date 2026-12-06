@@ -80,6 +80,8 @@
   "archivePointPopover.searching": "Passende Aufnahmen werden gesucht…",
   "archivePointPopover.title": "Aufnahmen an dieser Stelle",
   "archiveTags.tags": "Tags",
+  "archiveTags.more": "+{count} weitere",
+  "archiveTags.showLess": "Weniger anzeigen",
   "archiveTags.noMatches": "Keine Aufnahmen entsprechen der Suche.",
   "archiveTags.editClip": "Tags für {name} bearbeiten",
   "archiveTags.filterTag": "Nach Tag filtern: {tag}",

@@ -80,6 +80,8 @@
   "archivePointPopover.searching": "Finding matching recordings…",
   "archivePointPopover.title": "Recordings at this spot",
   "archiveTags.tags": "Tags",
+  "archiveTags.more": "+{count} more",
+  "archiveTags.showLess": "Show less",
   "archiveTags.noMatches": "No recordings match your search.",
   "archiveTags.editClip": "Edit tags for {name}",
   "archiveTags.filterTag": "Filter by tag: {tag}",

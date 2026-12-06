@@ -10,6 +10,7 @@ import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 import { ArchivePreviewThumbnail, useArchivePreview } from './ArchivePreviewThumbnail.js';
+import { ArchiveTagLine } from './ArchiveTagLine.js';
 
 type Clip = ArchiveFlightClipDto;
 
@@ -126,6 +127,7 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
     </li>
   );
 }
+
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
   recordingDate: string;
@@ -260,18 +262,18 @@ export function ArchiveFlightCard({
         <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
       </div>
       {tags.length > 0 ? (
-        <ul className="archive-flight-tags" aria-label={t('archiveTags.tags')}>
-          {tags.map((tag) => (
-            <li key={archiveTagKey(tag)}>
-              <button type="button" className="archive-tag-chip"
+        <div className="archive-flight-tags">
+          <ArchiveTagLine label={t('archiveTags.tags')}>
+            {tags.map((tag) => (
+              <button key={archiveTagKey(tag)} type="button" className="archive-tag-chip"
                 aria-label={t('archiveTags.filterTag', { tag })} title={tag}
                 aria-pressed={exactTag !== null && archiveTagKey(exactTag) === archiveTagKey(tag)}
                 onClick={() => onFilterTag(tag)}>
                 <span>{tag}</span>
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </ArchiveTagLine>
+        </div>
       ) : null}
       {multiple && expanded ? (
         <ul className="archive-clip-list">
