@@ -408,7 +408,6 @@ function spansAntimeridian(raw: Bbox | null): boolean {
 export class ArchiveStore {
   private readonly db: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
-  private samplesStatement?: StatementSync;
   private samplesByClipStatement?: StatementSync;
 
   constructor(file: string) {
@@ -634,10 +633,6 @@ export class ArchiveStore {
     return endpoints;
   }
 
-  readTrackCandidates(bbox: Bbox): { clip: IndexedClip; samples: SparseSample[] }[] {
-    return this.readNearCandidates(bbox).tracks;
-  }
-
   readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]) {
     return this.transaction('BEGIN', () => {
       const clips = this.selectClips(bbox, undefined, true, undefined, false, tags);
@@ -662,19 +657,6 @@ export class ArchiveStore {
     return rows.map((row) => ({ clip: decodeTaggedClip(row), samples: JSON.parse(row.samples_json) as GazeSample[] }));
   }
 
-  readOverview(key: string): ScanPoint[][] {
-    const row = this.db.prepare('SELECT overview_json FROM clips WHERE clip_key = ?').get(key);
-    return row ? JSON.parse(row.overview_json as string) as ScanPoint[][] : [];
-  }
-
-  readSamples(key: string): SparseSample[] {
-    this.samplesStatement ??= this.db.prepare(`
-      SELECT segment, lat, lon, t_sec AS tSec FROM clip_samples
-      WHERE clip_key = ? ORDER BY segment, sample_index
-    `);
-    return this.samplesStatement.all(key) as unknown as SparseSample[];
-  }
-
   private readSamplesByClip(keys: readonly string[]): Map<string, SparseSample[]> {
     const samples = new Map(keys.map((key) => [key, [] as SparseSample[]]));
     if (keys.length === 0) return samples;
@@ -697,14 +679,6 @@ export class ArchiveStore {
       list?.push({ segment, lat, lon, tSec });
     }
     return samples;
-  }
-
-  readSegments(key: string): KinematicShot[] {
-    const rows = this.db.prepare(`
-      SELECT ${SEGMENT_COLUMNS}
-      FROM segments WHERE clip_key = ? ORDER BY segment_index
-    `).all(key) as unknown as SegmentRow[];
-    return rows.map(decodeSegment);
   }
 
   getClipByKey(key: string): TaggedIndexedClip | null {

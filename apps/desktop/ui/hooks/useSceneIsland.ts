@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { RefObject } from 'react';
 
 import { bootScene } from 'drone-path-engine/renderer/boot';
 import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
@@ -12,19 +11,16 @@ export interface SceneIslandOptions {
   data: SceneData;
   frame?: number;
   onScene?: (scene: Scene) => void;
-  /** External chip container (a map-card strip) outside the map image. */
-  hudHostRef?: RefObject<HTMLElement | null>;
   /** Makes the flight path hoverable and clickable; read when the scene boots. */
   trackPick?: TrackPickHandlers;
 }
 
-export function useSceneIsland({ data, frame, onScene, hudHostRef, trackPick }: SceneIslandOptions) {
+export function useSceneIsland({ data, frame, onScene, trackPick }: SceneIslandOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const dataRef = useLatestRef(data);
   const frameRef = useLatestRef(frame);
   const onSceneRef = useLatestRef(onScene);
-  const hudHostRefRef = useLatestRef(hudHostRef);
   const trackPickRef = useLatestRef(trackPick);
 
   useEffect(() => {
@@ -41,7 +37,6 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef, trackPick }: 
       };
       if (cancelled) return;
       const created = bootScene(host, dataRef.current, L, {
-        hudHost: hudHostRefRef.current?.current ?? undefined,
         trackPick: trackPickRef.current && {
           label: (i) => trackPickRef.current?.label(i) ?? '',
           seek: (i) => trackPickRef.current?.seek(i),
@@ -57,7 +52,7 @@ export function useSceneIsland({ data, frame, onScene, hudHostRef, trackPick }: 
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [dataRef, frameRef, hudHostRefRef, onSceneRef, trackPickRef]);
+  }, [dataRef, frameRef, onSceneRef, trackPickRef]);
 
   useEffect(() => {
     sceneRef.current?.update(data);

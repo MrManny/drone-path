@@ -93,14 +93,6 @@ describe('MenuPanel', () => {
     expect(onActivateRow).toHaveBeenCalledWith(2);
   });
 
-  it('passes per-item tooltips through', () => {
-    renderPanel({ titles: { exportTelemetry: 'Export telemetry for the full recording (0:03)' } });
-    expect(screen.getByRole('menuitem', { name: 'Export telemetry…' }).title).toBe(
-      'Export telemetry for the full recording (0:03)',
-    );
-    expect(screen.getByRole('menuitem', { name: 'Export map video…' }).title).toBe('');
-  });
-
   it('wires every menu icon id to its intended glyph', () => {
     expect(ICONS).toEqual({
       folderOpen: FolderOpen,

@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import {
   decodePacketSamples,
-  decodeProductMeta,
-  decodeProvenance,
   scanGpsPair,
 } from '../src/cammeta-decode.js';
 import type { CamMetaPacket } from '../src/cammeta-decode.js';
 import { GPS_FIX_CASES } from '../../../test/fixtures/core.js';
+
+function decodeProductMeta(buf: Buffer) {
+  const { samples } = decodePacketSamples(buf, [{ size: buf.length, tSec: 0 }], true);
+  const { tSec: _tSec, ...meta } = samples[0];
+  return meta;
+}
+
+function decodeProvenance(buf: Buffer) {
+  return decodePacketSamples(buf, [{ size: buf.length, tSec: 0 }], true).provenance;
+}
 
 function dbl(value: number): Buffer {
   const b = Buffer.alloc(8);

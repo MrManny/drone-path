@@ -418,16 +418,3 @@ export type AppBridge<TLocale extends string = string> = {
       : (payload: IpcEventMap[(typeof IPC_EVENT_CHANNELS)[K]]) => void,
   ) => () => void;
 };
-
-export type IpcHandler<C extends IpcInvokeChannel, TLocale extends string = string> = (
-  ...args: IpcInvokeMap<TLocale>[C]['args']
-) => IpcInvokeMap<TLocale>[C]['result'] | Promise<IpcInvokeMap<TLocale>[C]['result']>;
-
-export type IpcHandlerMap<TLocale extends string = string> = {
-  [C in IpcInvokeChannel]: IpcHandler<C, TLocale>;
-};
-
-export type IpcEventSender = <C extends IpcEventChannel>(
-  channel: C,
-  ...args: IpcEventMap[C] extends void ? [] : [payload: IpcEventMap[C]]
-) => void;

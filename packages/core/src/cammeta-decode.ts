@@ -108,14 +108,6 @@ function emptyProductMeta(): ProductMeta {
   };
 }
 
-export function decodeProductMeta(
-  buf: Buffer,
-  start = 0,
-  end = buf.length,
-): ProductMeta {
-  return decodeProductMetaFields(buf, parseProtoFields(buf, start, end));
-}
-
 function decodeProductMetaFields(buf: Buffer, top: ProtoFieldMap): ProductMeta {
   const frameMeta = firstSubMessage(buf, top, FRAME_META);
   const camera = frameMeta ? firstSubMessage(buf, frameMeta, CAMERA) : null;
@@ -226,14 +218,6 @@ function decodeEulerAngles(
     rollDeg: (firstVarintField(euler, ROLL) ?? 0) / 10,
     yawDeg: (firstVarintField(euler, YAW) ?? 0) / 10,
   };
-}
-
-export function decodeProvenance(
-  buf: Buffer,
-  start = 0,
-  end = buf.length,
-): ClipProvenance {
-  return decodeProvenanceFields(buf, parseProtoFields(buf, start, end));
 }
 
 function decodeProvenanceFields(
