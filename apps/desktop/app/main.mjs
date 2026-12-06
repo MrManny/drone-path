@@ -207,8 +207,11 @@ export async function handleRequest(controller, tileTraffic, request, csp, root 
   switch (plan.kind) {
     case 'video':
       return videoResponse(request, plan.filePath, csp);
-    case 'poster': {
-      const file = await controller.resolveArchivePoster(plan.id);
+    case 'poster':
+    case 'preview': {
+      const file = await (plan.kind === 'poster'
+        ? controller.resolveArchivePoster(plan.id)
+        : controller.resolveArchivePreview(plan.id));
       if (!file || !fs.existsSync(file)) return notFound(csp, root);
       return fileResponse(file, 'image/jpeg', 200, csp);
     }

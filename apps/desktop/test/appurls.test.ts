@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   APP_ORIGIN,
   ARCHIVE_POSTER_PREFIX,
+  ARCHIVE_PREVIEW_PREFIX,
   MEDIA_PATH,
   TILE_BASE,
   archivePosterUrlFor,
+  archivePreviewUrlFor,
   isAllowedAppUrl,
   mediaUrlFor,
   parseLoopbackDevUrl,
@@ -24,6 +26,11 @@ describe('protocol and URL constants', () => {
     expect(archivePosterUrlFor('0123456789abcdef')).toBe(
       'app://bundle/archive/poster/0123456789abcdef',
     );
+  });
+
+  it('derives Archive preview JPEG URLs from APP_ORIGIN', () => {
+    expect(ARCHIVE_PREVIEW_PREFIX).toBe('/archive-previews/');
+    expect(archivePreviewUrlFor('0123456789abcdef')).toBe('app://bundle/archive-previews/0123456789abcdef.jpg');
   });
 });
 

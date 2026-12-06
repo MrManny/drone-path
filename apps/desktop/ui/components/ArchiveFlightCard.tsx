@@ -1,27 +1,16 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ChevronDown, Film, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
+import { ChevronDown, FolderOpen, LocateFixed, LocateOff } from 'lucide-react';
 
-import { archivePosterUrlFor } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
+import { ArchivePreviewThumbnail, useArchivePreview } from './ArchivePreviewThumbnail.js';
 
 type Clip = ArchiveFlightClipDto;
-
-function Poster({ posterId, onError }: { posterId?: string; onError: () => void }) {
-  return (
-    <span className="archive-clip-poster" aria-hidden="true">
-      {posterId ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="archive-clip-poster-img" src={archivePosterUrlFor(posterId)} alt="" loading="lazy" onError={onError} />
-      ) : <Film aria-hidden="true" />}
-    </span>
-  );
-}
 
 function ClipBadge({ clip }: { clip: Clip }) {
   const t = useTranslation();
@@ -79,6 +68,49 @@ function RevealClip({ clip, onRevealClip }: { clip: Clip; onRevealClip: ClipActi
   );
 }
 
+function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: ClipActions; matching?: boolean }) {
+  const t = useTranslation();
+  const offline = clip.availability === 'offline';
+  const clipName = leafName(clip.path);
+  const duration = clip.video?.durationSec ?? null;
+  const [failedPoster, setFailedPoster] = useState<string>();
+  const preview = useArchivePreview(clip.posterId);
+
+  return (
+    <li className={`archive-clip-card${actions.selectedClipPath === clip.path ? ' is-selected' : ''}`}
+      tabIndex={offline ? 0 : undefined}
+      aria-label={offline ? t('archiveWorkspace.offlineClipLabel', { name: clipName }) : undefined}
+      onPointerEnter={(event) => { if (event.pointerType !== 'touch') preview.start(); }}
+      onPointerLeave={preview.stop}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible') &&
+          (event.target === event.currentTarget || event.target.matches('.archive-clip-row'))) preview.start();
+      }}
+      onBlur={preview.stop}>
+      <button className={`archive-clip-row${offline ? ' archive-clip-row-offline' : ''}`}
+        {...clipButton(clip, actions, t)}>
+        <ArchivePreviewThumbnail posterId={failedPoster !== clip.posterId ? clip.posterId : undefined}
+          onPosterError={() => setFailedPoster(clip.posterId)} {...preview.thumbnail} />
+        <span className="archive-clip-main">
+          <span className="archive-clip-name" title={clip.path}>{clipName}</span>
+          <span className="archive-clip-subline">
+            <span className="readout">
+              <span>{duration === null ? '--' : formatTime(duration)}</span>
+              <span aria-hidden="true">{' · '}</span>
+              <span>{clip.telemetry ? formatArchiveDistance(clip.telemetry.trackDistanceM, t) : '--'}</span>
+            </span>
+            <ClipBadge clip={clip} />
+            {matching ? <span className="archive-flight-match">{t('archiveWorkspace.filenameMatch')}</span> : null}
+          </span>
+        </span>
+      </button>
+      <div className="archive-clip-actions">
+        <RevealClip clip={clip} onRevealClip={actions.onRevealClip} />
+      </div>
+    </li>
+  );
+}
+
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
   recordingDate: string;
@@ -112,6 +144,7 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
   const candidates = matches ? clips.filter(({ path }) => matches.has(path)) : clips;
   const representative = candidates.find(({ posterId }) => posterId && !failedPosters.has(posterId)) ?? candidates[0];
   const { posterId } = representative;
+  const preview = useArchivePreview(posterId);
   const name = leafName(clips[0].path);
   const nameCharacters = Array.from(name);
   const suffixLength = Math.min(8, Math.floor(nameCharacters.length / 2));
@@ -144,13 +177,21 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
         role={offlineSummary ? 'group' : undefined}
         aria-describedby={offlineSummary ? descriptionIds : undefined}
         aria-label={offlineSummary ? t('archiveWorkspace.offlineClipLabel', { name }) : undefined}
-        onPointerLeave={() => setFilenameHovered(false)}
+        onPointerEnter={(event) => { if (event.pointerType !== 'touch') preview.start(); }}
+        onPointerLeave={() => {
+          setFilenameHovered(false);
+          preview.stop();
+        }}
         onFocus={(event) => {
           if (!event.target.matches(':focus-visible')) return;
+          preview.start();
           setFilenameFocused(true);
           setFilenameDismissed(false);
         }}
-        onBlur={() => setFilenameFocused(false)}>
+        onBlur={() => {
+          setFilenameFocused(false);
+          preview.stop();
+        }}>
         <button className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
           {...(multiple ? {
             type: 'button' as const,
@@ -158,8 +199,9 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
             'aria-expanded': expanded,
             onClick: onToggle,
           } : clipButton(representative, actions, t))} aria-describedby={descriptionIds}>
-          <Poster posterId={posterId && !failedPosters.has(posterId) ? posterId : undefined}
-            onError={() => posterId && setFailedPosters((previous) => new Set([...previous, posterId]))} />
+          <ArchivePreviewThumbnail posterId={posterId && !failedPosters.has(posterId) ? posterId : undefined}
+            onPosterError={() => posterId && setFailedPosters((previous) => new Set([...previous, posterId]))}
+            {...preview.thumbnail} />
           <span className="archive-flight-details">
             <span className="archive-flight-title" aria-hidden="true"
               onPointerEnter={(event) => {
@@ -198,33 +240,7 @@ export function ArchiveFlightCard({ flight, recordingDate, matches, expanded, on
       </div>
       {multiple && expanded ? (
         <ul className="archive-clip-list">
-          {clips.map((clip) => {
-            const clipName = leafName(clip.path);
-            const matching = matches?.has(clip.path);
-            const duration = clip.video?.durationSec ?? null;
-            return (
-              <li key={clip.path} className={`archive-clip-card${actions.selectedClipPath === clip.path ? ' is-selected' : ''}`}>
-                <button className={`archive-clip-row${clip.availability === 'offline' ? ' archive-clip-row-offline' : ''}`}
-                  {...clipButton(clip, actions, t)}>
-                  <span className="archive-clip-main">
-                    <span className="archive-clip-name" title={clip.path}>{clipName}</span>
-                    <span className="archive-clip-subline">
-                      <span className="readout">
-                        <span>{duration === null ? '--' : formatTime(duration)}</span>
-                        <span aria-hidden="true">{' · '}</span>
-                        <span>{clip.telemetry ? formatArchiveDistance(clip.telemetry.trackDistanceM, t) : '--'}</span>
-                      </span>
-                      <ClipBadge clip={clip} />
-                      {matching ? <span className="archive-flight-match">{t('archiveWorkspace.filenameMatch')}</span> : null}
-                    </span>
-                  </span>
-                </button>
-                <div className="archive-clip-actions">
-                  <RevealClip clip={clip} onRevealClip={actions.onRevealClip} />
-                </div>
-              </li>
-            );
-          })}
+          {clips.map((clip) => <ArchiveClipRow key={clip.path} clip={clip} actions={actions} matching={matches?.has(clip.path)} />)}
         </ul>
       ) : null}
     </li>

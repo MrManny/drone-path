@@ -113,3 +113,16 @@ describe('resolveAppAsset (archive posters)', () => {
     expect(resolveAppAsset(pathname, routes())).toEqual({ kind: 'not-found' });
   });
 });
+
+describe('resolveAppAsset (archive previews)', () => {
+  it('parses a JPEG strip URL with a valid id', () => {
+    const id = '0123456789abcdef';
+    expect(resolveAppAsset(`/archive-previews/${id}.jpg`, routes())).toEqual({ kind: 'preview', id });
+  });
+
+  it.for([
+    '0123456789abcdef', '0123456789ABCDEF.jpg', 'abcdef.jpg', '../secret.jpg', '0123456789abcdef/extra.jpg',
+  ])('rejects %s', (filename) => {
+    expect(resolveAppAsset(`/archive-previews/${filename}`, routes())).toEqual({ kind: 'not-found' });
+  });
+});

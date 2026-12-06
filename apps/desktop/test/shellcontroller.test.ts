@@ -351,8 +351,12 @@ describe('createShellController IPC coordination and update state', () => {
     expect(controller.ipc.resolveKnownOutput({ out: archiveOut })).toBe(archiveOut);
 
     await expect(controller.resolveArchivePoster('0123456789abcdef')).resolves.toBeNull();
+    await expect(controller.resolveArchivePreview('0123456789abcdef')).resolves.toBeNull();
     const resolvePoster = vi.fn(async () => '/cache/poster.jpg');
-    controller.attachArchivePosters({ register: vi.fn(), resolvePoster });
+    const resolvePreview = vi.fn(async () => '/cache/preview.jpg');
+    controller.attachArchivePosters({ register: vi.fn(), resolvePoster, resolvePreview });
     await expect(controller.resolveArchivePoster('0123456789abcdef')).resolves.toBe('/cache/poster.jpg');
+    await expect(controller.resolveArchivePreview('0123456789abcdef')).resolves.toBe('/cache/preview.jpg');
+    expect(resolvePreview).toHaveBeenCalledWith('0123456789abcdef');
   });
 });

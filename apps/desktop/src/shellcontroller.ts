@@ -154,6 +154,7 @@ export interface ShellController {
   attachArchiveService(service: ArchiveService | null): void;
   attachArchivePosters(posters: ArchivePosters | null): void;
   resolveArchivePoster(posterId: string): Promise<string | null>;
+  resolveArchivePreview(posterId: string): Promise<string | null>;
   getArchiveRoots(): string[];
   addArchiveRootState(dir: string): string[];
   removeArchiveRootState(dir: string): string[];
@@ -530,6 +531,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     resolveArchivePoster(posterId: string): Promise<string | null> {
       return archivePosters ? archivePosters.resolvePoster(posterId) : Promise.resolve(null);
+    },
+    resolveArchivePreview(posterId: string): Promise<string | null> {
+      return archivePosters ? archivePosters.resolvePreview(posterId) : Promise.resolve(null);
     },
     getArchiveRoots: () => [...appState.archiveRoots],
     addArchiveRootState(dir: string): string[] {
