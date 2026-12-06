@@ -44,9 +44,9 @@ export function ReplayBuildings({ controls, onCredit }: {
       const result = await appBridge().loadReplayBuildings(id, controls.bounds);
       if (pending.current !== id) return;
       if (!result.ok) setStatus(result.reason);
-      else if (result.data.features.length === 0) setStatus('empty');
+      else if (result.data.features.length === 0 && result.trees.length === 0) setStatus('empty');
       else {
-        controls.display(result.data);
+        controls.display(result.data, result.trees);
         onCredit(controls);
         setStatus('visible');
       }
