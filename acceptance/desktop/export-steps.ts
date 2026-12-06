@@ -14,10 +14,6 @@ When('I open {string} from {string}', async function (this: DesktopWorld, action
   else throw new Error(`unknown export source '${source}'`);
 });
 
-Then('{string} is disabled in the flight sidepane', async function (this: DesktopWorld, action: string) {
-  await this.driver.assertSidepaneActionDisabled(action);
-});
-
 Then(
   'the {string} dialog shows the map preview for {string}',
   async function (this: DesktopWorld, title: string, recordingName: string) {

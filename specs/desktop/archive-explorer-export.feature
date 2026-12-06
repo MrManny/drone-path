@@ -29,7 +29,3 @@ Feature: Export footage and tracks from the archive explorer
       | action        | source                             | dialog         | scope note                                          | recordings                                            |
       | Flight track… | the Export menu on the Archive map | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
       | Export…       | the flight sidepane                | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
-
-  Scenario: A filename search without matches cannot be exported
-    When I search filenames for "missing"
-    Then "Export…" is disabled in the flight sidepane

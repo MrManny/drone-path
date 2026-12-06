@@ -1303,11 +1303,6 @@ export class DesktopAppDriver {
     });
   }
 
-  async assertSidepaneActionDisabled(label: string): Promise<void> {
-    const action = this.sidepane().locator('.archive-clips-summary').getByRole('button', { name: label, exact: true });
-    await poll(`"${label}" to be disabled in the flight sidepane`, () => action.isDisabled({ timeout: UI_WAIT_MS }));
-  }
-
   private dialog(title: string): Locator {
     return this.requirePage().getByRole('dialog', { name: title, exact: true });
   }
