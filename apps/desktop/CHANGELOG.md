@@ -1,5 +1,36 @@
 # drone-path-desktop
 
+## 2.2.0
+
+- **New:** Tag recordings from the Archive sidebar with suggestions from your
+  archive as you type. Find recordings by typing a tag or clicking a tag chip,
+  and pick several tags to show only recordings that have them all.
+- **New:** Preview eight stills from a recording by hovering or focusing its
+  flight card or row, including cached previews of offline recordings.
+- **New:** Choose **By date** or **No grouping** for the Archive sidebar.
+- **New:** Export the selected flight from one **Export** menu next to
+  **Open in Review**, with **Flight track…** and **Map video…**; unavailable
+  exports explain why.
+- **New:** Use **What filmed here?** from the keyboard: the arrow keys move the
+  map under a center crosshair, Enter searches that spot, and Escape leaves.
+- **New:** Zoom the Review 2D map with the mouse wheel.
+- **New:** Numbers, HUD chip values, timeline readouts, and coordinates follow
+  the selected app language, for example "2,5 km" in German.
+- **New:** Compact Archive search, filter, and sort controls leave more room for
+  recordings, and the Review playback controls sit centered in the playback
+  bar.
+- **Fixed:** Archive export follows the filename and tag search; when nothing
+  matches, **Export…** is unavailable.
+- **Fixed:** Recording starts stay visible as small halo bubbles when Archive
+  map clusters expand, and keyboard focus stays on a visible start after
+  opening a numbered bubble.
+- **Fixed:** Invalid map video dimensions stay visible and keep
+  **Start export** disabled until both are valid.
+- **Fixed:** The export summary no longer shows "undefined" when the frame
+  count is unknown, and reads "1 frame" for single-frame exports.
+- **Fixed:** The active Buildings button on the 3D map keeps its accent
+  background and a readable icon.
+
 ## 2.1.0
 
 - **New:** Follow altitude, speed, and labeled shot segments on the Review

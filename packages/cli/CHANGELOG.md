@@ -1,5 +1,16 @@
 # drone-path
 
+## 2.2.0
+
+- **New:** Tag recordings with `archive tag add` and `archive tag remove`, find
+  them with `archive list --tag`, and do the same over MCP with
+  `archive_tag_clip` and `archive_untag_clip`.
+- **New:** MCP archive tools return compact, paginated results:
+  `archive_scan`, `archive_list_clips`, and `archive_list_flights` accept
+  `limit` (default 100, up to 1000) and `offset`, report `total` alongside the
+  page `count`, and omit clip tracks (use `clip_get_telemetry`). Tool text is a
+  short summary; read `structuredContent` for the full result.
+
 ## 2.1.0
 
 - **Internal:** Republish 2.0.1 unchanged alongside the 2.1.0 release.
