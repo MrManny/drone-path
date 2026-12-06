@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import type { EncodeSettings, RenderConfig } from 'drone-path-engine/config';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { ExportAck } from '../lib/backend.js';
@@ -56,6 +58,7 @@ export function ExportModal({
     previewSession?.video.frames ??
     (clip ? archivePreviewFrames(clip) : (session?.video.frames ?? EXAMPLE_FRAMES));
   const { phase, form, result, error, notice, canceling } = state;
+  const [invalidDimensions, setInvalidDimensions] = useState({ width: false, height: false });
 
   const previewConfig = state.request?.config ?? settings;
 
@@ -98,6 +101,9 @@ export function ExportModal({
               notice={notice ? canceledSentence(t) : null}
               dispatch={onDispatch}
               onEncoderChange={changeEncoder}
+              onDimensionInvalidChange={(dimension, invalid) =>
+                setInvalidDimensions((current) => ({ ...current, [dimension]: invalid }))
+              }
             />
           ) : null}
 
@@ -118,6 +124,7 @@ export function ExportModal({
               type="button"
               className="dialog-primary"
               data-phase-focus
+              disabled={invalidDimensions.width || invalidDimensions.height}
               onClick={onStart}
             >
               {t('exportModal.startExport')}

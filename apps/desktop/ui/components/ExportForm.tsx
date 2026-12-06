@@ -23,6 +23,7 @@ export interface ExportFormProps {
   notice: string | null;
   dispatch: (event: ExportEvent) => void;
   onEncoderChange: (patch: Partial<EncodeSettings>) => void;
+  onDimensionInvalidChange?: (dimension: 'width' | 'height', invalid: boolean) => void;
 }
 
 const CODEC_LABELS: Record<Codec, string> = {
@@ -37,6 +38,7 @@ export function ExportForm({
   notice,
   dispatch,
   onEncoderChange,
+  onDimensionInvalidChange,
 }: ExportFormProps) {
   const t = useTranslation();
   const qualities: Record<Quality, string> = {
@@ -60,6 +62,8 @@ export function ExportForm({
             min={MIN_DIMENSION}
             rule={t('exportForm.minimumDimension', { minimum: MIN_DIMENSION })}
             unit={t('exportForm.px')}
+            onInvalidChange={(invalid) => onDimensionInvalidChange?.('width', invalid)}
+            keepInvalidDraft
             onValue={(width) => {
               if (!isValidDimensions(width, form.height)) return false;
               dispatch({ type: 'setWidth', width });
@@ -72,6 +76,8 @@ export function ExportForm({
             min={MIN_DIMENSION}
             rule={t('exportForm.minimumDimension', { minimum: MIN_DIMENSION })}
             unit={t('exportForm.px')}
+            onInvalidChange={(invalid) => onDimensionInvalidChange?.('height', invalid)}
+            keepInvalidDraft
             onValue={(height) => {
               if (!isValidDimensions(form.width, height)) return false;
               dispatch({ type: 'setHeight', height });

@@ -520,19 +520,33 @@ describe('ExportModal dimension fields commit the effective size (#94)', () => {
     expect(screen.getByText('120 frames @ 29.97 fps · 4 s · 768×768')).toBeTruthy();
   });
 
-  it.for<{ typed: string; label: string }>([
-    { typed: '10', label: 'a below-minimum value' },
-    { typed: '', label: 'a non-finite value' },
-  ])('drops $label on blur and shows the last valid size', ({ typed }) => {
-    installBridge();
+  it.for([
+    { label: 'Width', typed: '63' },
+    { label: 'Height', typed: '63' },
+    { label: 'Width', typed: '' },
+  ])('blocks export while $label has invalid draft "$typed"', async ({ label, typed }) => {
+    const { bridge } = installBridge();
     renderModal();
-    const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
-    fireEvent.change(width, { target: { value: typed } });
+    const input = screen.getByLabelText<HTMLInputElement>(label, { exact: true });
+    const start = screen.getByRole<HTMLButtonElement>('button', { name: 'Start export' });
+    fireEvent.change(input, { target: { value: typed } });
     expect(screen.getByText('Must be at least 64 px.')).toBeTruthy();
-    fireEvent.blur(width);
+    expect(start.disabled).toBe(true);
+
+    fireEvent.blur(input);
+    fireEvent.click(start);
+    expect(input.value).toBe(typed);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(start.disabled).toBe(true);
+    expect(bridge.pickExportOutput).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '64' } });
     expect(screen.queryByText('Must be at least 64 px.')).toBeNull();
-    expect(width.value).toBe('768');
-    expect(width.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(start.disabled).toBe(false);
+    fireEvent.click(start);
+    await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(1));
+    expect(bridge.startExport.mock.calls[0][0].config).toMatchObject({ [label.toLowerCase()]: 64 });
   });
 });
 

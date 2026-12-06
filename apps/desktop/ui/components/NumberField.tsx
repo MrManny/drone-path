@@ -12,9 +12,22 @@ export interface NumberFieldProps {
   unit?: string;
   hint?: string;
   onValue: (value: number) => boolean;
+  onInvalidChange?: (invalid: boolean) => void;
+  keepInvalidDraft?: boolean;
 }
 
-export function NumberField({ label, value, min, rule, step, unit, hint, onValue }: NumberFieldProps) {
+export function NumberField({
+  label,
+  value,
+  min,
+  rule,
+  step,
+  unit,
+  hint,
+  onValue,
+  onInvalidChange,
+  keepInvalidDraft,
+}: NumberFieldProps) {
   return (
     <DraftField
       label={label}
@@ -28,6 +41,8 @@ export function NumberField({ label, value, min, rule, step, unit, hint, onValue
       hint={hint}
       suffix={unit ? <span className="field-unit">{unit}</span> : null}
       onValue={onValue}
+      onInvalidChange={onInvalidChange}
+      keepInvalidDraft={keepInvalidDraft}
     />
   );
 }
