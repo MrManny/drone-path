@@ -1311,15 +1311,6 @@ export class DesktopAppDriver {
     await this.dialog(title).getByText(text).first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
-  async fillMapVideoDimension(label: string, value: string): Promise<void> {
-    await this.dialog('Export map video').getByRole('spinbutton', { name: label, exact: true }).fill(value);
-  }
-
-  async assertMapVideoStartEnabled(enabled: boolean): Promise<void> {
-    const button = this.dialog('Export map video').getByRole('button', { name: 'Start export', exact: true });
-    await poll(`Start export to be ${enabled ? 'enabled' : 'disabled'}`, async () => (await button.isEnabled()) === enabled);
-  }
-
   async assertMapVideoPreview(recordingName: string): Promise<void> {
     const dialog = this.dialog('Export map video');
     await dialog.locator('.export-preview .scene-host').waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
