@@ -25,15 +25,11 @@ The app opens in the [Archive workspace](archive.md) and rescans any watched fol
 - **Review one recording:** Choose **Open file…** in the sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
 - **Build a library:** Choose **Add folder…** in the empty sidebar or **File → Open folder…** to index a folder of recordings.
 
-When the recording and telemetry are ready, you can start playback without waiting for the map tiles to load.
-
 ![Empty archive workspace with the Add folder and Open file call to action](../images/app-empty-workspace.jpg)
 
 ## Reviewing a flight
 
 Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to map** returns to the Archive and restores the sidebar’s previous state.
-
-The Review header shows the file name, duration, and recording date if the MP4 includes one. Hover over the name for the full path.
 
 ### Choose a layout
 
@@ -47,10 +43,22 @@ The Review header shows the file name, duration, and recording date if the MP4 i
 ### Find a moment in the recording
 
 - **By location:** On the 2D map, hover over the trail for the playback time or click to jump there. At a crossing, the app picks the pass closest in time to the playhead. This works in either layout, paused or playing.
-- **By maneuver:** Click a labeled shot segment such as takeoff, hover, or orbit, or focus it and press `Enter` to jump to its start.
+- **By maneuver:** Click a labeled shot segment, or focus it and press `Enter`, to jump to its start.
 - **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Archive recordings with saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines) also show a **Sharpness** lane.
 
 See all [playback shortcuts](keyboard-shortcuts.md).
+
+The app estimates maneuvers from telemetry:
+
+| Maneuver | What it usually looks like |
+| --- | --- |
+| **Takeoff** | The drone climbs quickly near the start of the recording. |
+| **Landing** | The drone descends quickly near the end of the recording. |
+| **Hover** | The drone barely moves, with little change in height or camera tilt. |
+| **Gimbal reveal** | The camera tilts up or down while the drone isn't speeding up or slowing down sharply. |
+| **Orbit** | The drone moves while turning at a moderate rate. |
+| **Smooth glide** | The drone moves with little change in speed, direction, or height. |
+| **Reposition** | The movement doesn't match any of the other patterns. |
 
 ### 3D flight replay
 
@@ -62,7 +70,7 @@ Choose **3D** to see how the flight relates to the terrain. The camera follows t
 
 #### Buildings
 
-Turn on **Buildings** (off by default) to see the flight in relation to nearby structures. Buildings use OpenStreetMap footprints and mapped heights where available; otherwise heights are estimated at 3 m per floor or 6 m when the floor count is unknown.
+Turn on **Buildings** (off by default) to see the flight in relation to nearby structures. Building data comes from [OpenStreetMap](https://www.openstreetmap.org/copyright). When a height isn't mapped, the app estimates 3 m per floor or uses 6 m if the floor count is unknown.
 
 - **Privacy:** If there’s no cached result, the lookup sends the flight area’s bounds (with up to 500 m of padding), not the recording’s audio or video. The app tries [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances).
 - **Availability:** The app caches up to eight successful lookups for 24 hours. If the area is too large or a lookup fails, replay stays usable without buildings. Choose **Buildings** again to retry an unavailable lookup.
@@ -77,17 +85,19 @@ Turn on **Buildings** (off by default) to see the flight in relation to nearby s
 2. Set width and height (at least 64 px each), codec (H.264 or H.265), quality, and encoding preset (**Balanced** or **Faster**). **Start export** is disabled if either dimension is invalid.
 3. Choose **Start export** and pick the destination. The dialog shows progress and names the file when export finishes.
 
-The app remembers encoding choices between launches and output size while the recording is open. Rendering requires Chrome, Edge, or Playwright Chromium; see [Requirements](getting-started.md#requirements).
+Rendering requires Chrome, Edge, or Playwright Chromium; see [Requirements](getting-started.md#requirements).
 
 ![The export dialog with the output preview beside the export form](../images/app-export-form.jpg)
 
 ## Exporting telemetry
 
-Choose **File → Export telemetry…** to save data from the full recording without rendering video. The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file.
+Choose **File → Export telemetry…** to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
+
+The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file.
 
 | Use it to… | Choose |
 | --- | --- |
-| Analyze telemetry frame by frame | `.json`: one record per source frame, covering time, position, altitude, body and gimbal attitude, heading, and camera exposure where available |
+| Analyze telemetry frame by frame | `.json`: one record per frame in the full recording |
 | Import the flight path into a mapping tool | `.gpx` (GPX), `.geojson` (GeoJSON), or `.kml` / `.kmz` (KML / KMZ) |
 
 Track formats use decoded GPS fixes, break the line at telemetry gaps, and report available GPS altitude in meters above mean sea level. They only include timestamps when the source has trustworthy UTC; current sources don’t, so KML shows lines rather than timed tracks. The files match the CLI’s [`--track-out` formats](cli.md#flight-track-export).
@@ -120,6 +130,8 @@ The installed Windows app and Linux AppImage download [updates](https://github.c
 
 - **Help → User manual** opens this manual offline.
 - **Help → About** shows the installed version, MIT license, and links to the website and repository.
+
+Found a bug or have a feature idea? Tell us what happened or what you'd like to do in the [GitHub issue tracker](https://github.com/MrManny/drone-path/issues).
 
 ## Notes
 
