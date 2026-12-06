@@ -6,12 +6,14 @@ import { Plus, Tag, X } from 'lucide-react';
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveTagEdit } from '../../shared/ipc.js';
+import type { ArchiveTagSuggestion } from '../lib/archivetagsuggestions.js';
 import { useTranslation } from '../lib/i18n.js';
+import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagLine } from './ArchiveTagLine.js';
 
 interface ArchiveTagEditorProps {
   clip: ArchiveFlightClipDto;
-  suggestions: readonly string[];
+  suggestions: readonly ArchiveTagSuggestion[];
   onEdit: (edit: ArchiveTagEdit) => Promise<boolean>;
   onClose: () => void;
 }
@@ -26,10 +28,6 @@ export function ArchiveTagEditor({ clip, suggestions, onEdit, onClose }: Archive
   const keys = new Set(tags.map(archiveTagKey));
   const trimmed = draft.trim();
   const query = archiveTagKey(trimmed);
-  const matches = suggestions.filter((tag) => {
-    const key = archiveTagKey(tag);
-    return !keys.has(key) && key.includes(query);
-  }).slice(0, 4);
 
   useEffect(() => {
     input.current?.focus();
@@ -74,27 +72,14 @@ export function ArchiveTagEditor({ clip, suggestions, onEdit, onClose }: Archive
         event.preventDefault();
         if (!busy && trimmed && !keys.has(query)) void edit('add', draft);
       }}>
-        <input ref={input} type="text" aria-label={t('archiveTags.addPlaceholder')} placeholder={t('archiveTags.addPlaceholder')}
-          value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <ArchiveTagCombobox inputRef={input} label={t('archiveTags.addPlaceholder')}
+          value={draft} suggestions={suggestions} excluded={tags} disabled={busy}
+          onChange={setDraft} onPick={(tag) => void edit('add', tag)} />
         <button type="submit" className="archive-tag-icon" aria-label={t('archiveTags.add')} title={t('archiveTags.add')}
           disabled={busy || !trimmed || keys.has(query)}>
           <Plus aria-hidden="true" />
         </button>
       </form>
-      {matches.length > 0 ? (
-        <div className="archive-tag-suggestions">
-          <span>{t('archiveTags.suggestions')}</span>
-          <ArchiveTagLine label={t('archiveTags.suggestions')}>
-            {matches.map((tag) => (
-              <button key={archiveTagKey(tag)} type="button" className="archive-tag-chip" disabled={busy}
-                aria-label={t('archiveTags.addSuggestion', { tag })} title={tag}
-                onClick={() => void edit('add', tag)}>
-                <Plus aria-hidden="true" /><span>{tag}</span>
-              </button>
-            ))}
-          </ArchiveTagLine>
-        </div>
-      ) : null}
     </section>
   );
 }

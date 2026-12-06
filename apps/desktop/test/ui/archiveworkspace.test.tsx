@@ -430,7 +430,7 @@ describe('Unified archive-first explorer shell', () => {
 
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
     await expandFirstFlight();
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
+    const searchInput = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
 
     const clipButton = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
@@ -1100,7 +1100,7 @@ describe('Unified archive-first explorer shell', () => {
     await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
     expect(screen.getByText('No filenames match your search.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
 
@@ -1109,6 +1109,51 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
       flightIds: ['with-gps'],
     })));
+  });
+
+  it('keeps filename search live, then picks tags by keyboard and mouse as intersecting filters', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        totalCount: 3,
+        offlineCount: 0,
+        flights: [
+          { flightId: 'both', clips: [{ ...first, tags: ['Castle', 'Älms'] }] },
+          { flightId: 'one', clips: [{ ...second, path: 'Castle-pass.MP4', availability: 'online', tags: ['Castle'] }] },
+          { flightId: 'filename', clips: [{ ...first, path: 'Castle-only.MP4', tags: [] }] },
+        ],
+      },
+    });
+    render(<Page />);
+
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
+    await screen.findByRole('button', { name: 'Open Castle-only.MP4 in Review' });
+    fireEvent.change(search, { target: { value: 'cas' } });
+    const castle = screen.getByRole('option', { name: 'Castle 2 recordings' });
+    expect(screen.getByRole('button', { name: 'Open Castle-only.MP4 in Review' })).toBeTruthy();
+    expect(search.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(castle.id);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: 'Suggested tags' })).toBeNull();
+    expect(search.value).toBe('cas');
+    fireEvent.keyDown(search, { key: 'ArrowUp' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(search.value).toBe('');
+    expect(screen.getByRole('button', { name: 'Clear tag filter: Castle' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Castle-only.MP4 in Review' })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'äl' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Älms 1 recording' }));
+    expect(search.value).toBe('');
+    expect(screen.getByRole('button', { name: 'Clear tag filter: Älms' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Castle-pass.MP4 in Review' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear tag filter: Älms' }));
+    expect(screen.getByRole('button', { name: 'Open Castle-pass.MP4 in Review' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Castle-only.MP4 in Review' })).toBeNull();
   });
 
   it('exports only the tagged recording when a flight contains tagged and untagged clips', async () => {
@@ -1297,7 +1342,7 @@ describe('Unified archive-first explorer shell', () => {
 
     await expandFirstFlight();
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
+    const searchInput = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
 
     const collapseBtn = screen.getByRole('button', { name: 'Collapse flights pane' });
@@ -1625,7 +1670,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
     expect(headings()).toEqual(['January 3, 2026', 'January 1, 2026', 'Undated']);
 
-    const search = screen.getByRole('searchbox', { name: 'Search filenames or tags' });
+    const search = screen.getByRole('combobox', { name: 'Search filenames or tags' });
     const queryCount = bridge.queryArchive.mock.calls.length;
     fireEvent.change(search, { target: { value: '  dji_0002.mp4  ' } });
     expect(screen.getByText('1 match out of 4')).toBeTruthy();
@@ -1857,7 +1902,7 @@ describe('Unified archive-first explorer shell', () => {
     await expandFirstFlight();
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    const searchInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
+    const searchInput = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(searchInput, { target: { value: 'DJI_000' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort flights' }), { target: { value: 'newest' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Group flights' }), { target: { value: 'none' } });
@@ -1923,7 +1968,7 @@ describe('Unified archive-first explorer shell', () => {
 
     await expandFirstFlight();
     fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), {
       target: { value: 'DJI_0001' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
@@ -1960,7 +2005,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
     expect(screen.queryByText('Recording · 0:07')).toBeNull();
     expect(screen.getByRole('button', { name: 'Folders · 1' })).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' }).value).toBe('DJI_0001');
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' }).value).toBe('DJI_0001');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
     expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
@@ -1996,7 +2041,7 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
 
     // Set search, filters, map viewport, and expanded clip selection before exporting.
-    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(search, { target: { value: 'DJI_000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
@@ -2092,7 +2137,7 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
-    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' });
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(search, { target: { value: 'DJI' } });
     fireEvent.focus(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
 
@@ -2212,7 +2257,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeNull();
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search filenames or tags' }), { target: { value: 'nonexistent' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'nonexistent' } });
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
 
     // One-click Clear all in the filter rail restores full library across sidepane and ArchiveMap.
@@ -2221,7 +2266,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open ridge-jan05.mp4 in Review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open valley-jan10.mp4 in Review' })).toBeTruthy();
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(3));
-    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search filenames or tags' }).value).toBe('');
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' }).value).toBe('');
   });
 
   it('supports in-place folder management from explorer, cold-start onboarding, and SettingsDialog', async () => {

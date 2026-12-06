@@ -148,9 +148,23 @@ describe('archivefilters', () => {
     const flights = [castle, garden, filename];
 
     expect(filterFlightsBySearch(flights, '  CASTLE ')).toEqual(flights);
-    expect(filterFlightsBySearch(flights, '', 'CASTLE')).toEqual([castle]);
+    expect(filterFlightsBySearch(flights, '', ['CASTLE'])).toEqual([castle]);
     expect(filterFlightsBySearch(flights, 'a\u0308')).toEqual([castle]);
-    expect(filterFlightsBySearch(flights, '', 'ä')).toEqual([castle]);
+    expect(filterFlightsBySearch(flights, '', ['ä'])).toEqual([castle]);
+  });
+
+  it('requires every tag on the same recording and still applies filename search', () => {
+    const both = makeFlight('both', 'DJI_0001.MP4');
+    both.clips[0].tags = ['Castle', 'Ä'];
+    const castle = makeFlight('castle', 'DJI_0002.MP4');
+    castle.clips[0].tags = ['Castle'];
+    const other = makeFlight('other', 'DJI_0003.MP4');
+    other.clips[0].tags = ['Ä'];
+    const split = { flightId: 'split', clips: [...castle.clips, ...other.clips] };
+    const filters = ['CASTLE', 'a\u0308'];
+    expect(filterFlightsBySearch([both, split], '', filters)).toEqual([both]);
+    expect(filterFlightsBySearch([both, split], '0001', filters)).toEqual([both]);
+    expect(filterFlightsBySearch([both, split], '0002', filters)).toEqual([]);
   });
 
   it('excludes U-shaped tracks that wrap the viewport without entering it', () => {

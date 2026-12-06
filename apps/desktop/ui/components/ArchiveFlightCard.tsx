@@ -136,11 +136,11 @@ interface ArchiveFlightCardProps extends ClipActions {
   onToggle: () => void;
   onHover: (flightId: string | null) => void;
   onFilterTag: (tag: string) => void;
-  exactTag: string | null;
+  exactTags: readonly string[];
 }
 
 export function ArchiveFlightCard({
-  flight, recordingDate, matches, expanded, onToggle, onHover, onFilterTag, exactTag, ...actions
+  flight, recordingDate, matches, expanded, onToggle, onHover, onFilterTag, exactTags, ...actions
 }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
@@ -267,7 +267,7 @@ export function ArchiveFlightCard({
             {tags.map((tag) => (
               <button key={archiveTagKey(tag)} type="button" className="archive-tag-chip"
                 aria-label={t('archiveTags.filterTag', { tag })} title={tag}
-                aria-pressed={exactTag !== null && archiveTagKey(exactTag) === archiveTagKey(tag)}
+                aria-pressed={exactTags.some((exactTag) => archiveTagKey(exactTag) === archiveTagKey(tag))}
                 onClick={() => onFilterTag(tag)}>
                 <span>{tag}</span>
               </button>

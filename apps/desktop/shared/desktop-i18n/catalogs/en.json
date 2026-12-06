@@ -91,7 +91,6 @@
   "archiveTags.addPlaceholder": "Add a tag",
   "archiveTags.add": "Add tag",
   "archiveTags.suggestions": "Suggested tags",
-  "archiveTags.addSuggestion": "Add suggested tag: {tag}",
   "archiveWorkspace.filenameMatch": "Match",
   "archiveWorkspace.filenameMatches": {
     "one": "{count} matching recording",
