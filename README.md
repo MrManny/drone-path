@@ -60,6 +60,10 @@ npx drone-path archive scan <folder> --recurse --json
 npx drone-path archive list --status offline --json
 npx drone-path archive list --group-by flight
 
+# Add a tag to an indexed recording and find matching clips
+npx drone-path archive tag add "my-flight.mp4" "Golden hour"
+npx drone-path archive list --tag "golden hour" --json
+
 # Find each clip's closest pass (or DVTM camera gaze footprint) near a point
 npx drone-path archive near 46.62,14.31 --radius 250 --include-gaze --json
 

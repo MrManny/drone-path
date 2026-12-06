@@ -29,6 +29,7 @@ interface ListOptions extends QueryOptions {
   status?: ArchiveAvailability;
   segmentType?: ShotType;
   minSmoothness?: number;
+  tag?: string[];
 }
 
 function decimal(text: string): number {
@@ -105,7 +106,7 @@ function writeJson(value: unknown): void {
 }
 
 function listOptions(options: ListOptions): ListFilters {
-  const { inBbox, after, before, minDist, status, segmentType, minSmoothness } = options;
+  const { inBbox, after, before, minDist, status, segmentType, minSmoothness, tag } = options;
   if (after !== undefined && before !== undefined && after > before) {
     throw new Error('expected --after at or before --before');
   }
@@ -117,6 +118,7 @@ function listOptions(options: ListOptions): ListFilters {
     availability: status,
     ...(segmentType !== undefined ? { segmentType } : {}),
     ...(minSmoothness !== undefined ? { minSmoothness } : {}),
+    ...(tag !== undefined ? { tags: tag } : {}),
   };
 }
 
@@ -127,7 +129,11 @@ export function archiveCommand(command: Command): Command {
 }
 
 function queryOptions(command: Command): Command {
-  return archiveCommand(command).option('--json', 'write a JSON array to stdout');
+  return archiveCommand(command)
+    .option('--json', 'write a JSON array to stdout')
+    .option('--tag <tag>', 'require an exact case-insensitive tag (repeatable)', (tag: string, tags: string[] = []) => [
+      ...tags, tag,
+    ]);
 }
 
 function listFilters(command: Command): Command {
@@ -195,8 +201,8 @@ export function addArchiveQueries(program: Command): void {
     .argument('<lat,lon>', 'query latitude and longitude', point)
     .option('--radius <m>', 'search radius in meters', meters, DEFAULT_RADIUS_M)
     .option('--include-gaze', 'also match points inside estimated camera ground footprints')
-    .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean }) => {
-      const hits = nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze);
+    .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean; tag?: string[] }) => {
+      const hits = nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag);
       if (options.json) writeJson(hits);
       else for (const hit of hits) {
         const label = hit.matchType === 'gaze' ? 'in camera view' : `${hit.distanceM.toFixed(1)} m`;

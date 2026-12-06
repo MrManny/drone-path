@@ -21,7 +21,7 @@ import type { ArchiveAvailability, ArchiveClip } from './query.js';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { scanRecording } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
-import type { ArchiveStore, ClipUpdate, IndexedClip, SharpnessRunRecord } from './store.js';
+import type { ArchiveStore, ClipUpdate, IndexedClip, SharpnessRunRecord, TaggedIndexedClip } from './store.js';
 
 export { archiveClipKey } from './store.js';
 
@@ -77,6 +77,7 @@ export interface ArchiveSharpnessTimeline {
   clipPath: string;
   clipKey: string;
   availability: ArchiveAvailability;
+  tags: string[];
   analyzed: boolean;
   run: ArchiveSharpnessRun | null;
   totalSamples: number;
@@ -99,6 +100,7 @@ export interface ExportArchiveSharpnessNdjsonResult {
   clipPath: string;
   clipKey: string;
   availability: ArchiveAvailability;
+  tags: string[];
   run: ArchiveSharpnessRun;
   count: number;
   ndjson: string;
@@ -162,7 +164,7 @@ function validatePaging(limit: number | undefined, offset: number | undefined): 
   return { limit: resolvedLimit, offset: resolvedOffset };
 }
 
-function resolveClipInStore(store: ArchiveStore, videoPath: string): IndexedClip | null {
+function resolveClipInStore(store: ArchiveStore, videoPath: string): TaggedIndexedClip | null {
   const candidates: string[] = [];
   const addCandidate = (candidatePath: string) => {
     const key = archiveClipKey(candidatePath);
@@ -234,7 +236,7 @@ async function indexSingleClip(
   tools: FfmpegToolPaths,
   signal?: AbortSignal,
   assertAllowedPath?: (filePath: string) => void,
-): Promise<IndexedClip> {
+): Promise<TaggedIndexedClip> {
   const revision = withArchiveStore(db, (store) => store.currentRevision());
   const { sidecar, fingerprint } = input;
   // Re-check right before the scan reads the sidecar: awaiting the tools widens the swap window.
@@ -279,10 +281,10 @@ async function indexSingleClip(
     segments,
   };
 
-  withArchiveStore(db, (store) => {
+  return withArchiveStore(db, (store) => {
     store.commit(revision, [update], [], [], []);
+    return { ...update, tags: store.readTagsForClips([key]).get(key) ?? [] };
   });
-  return update;
 }
 
 /** Run or reuse opt-in clip-wide sharpness analysis and atomically persist the result in SQLite. */
@@ -361,7 +363,7 @@ export async function analyzeArchiveSharpness(
     );
     if (cachedRun) {
       return {
-        clip: { ...indexed.record, availability: indexed.availability },
+        clip: { ...indexed.record, availability: indexed.availability, tags: indexed.tags },
         clipKey: key,
         cached: true,
         run: decodeArchiveRun(cachedRun),
@@ -399,7 +401,7 @@ export async function analyzeArchiveSharpness(
   );
 
   return {
-    clip: { ...indexed.record, availability: indexed.availability },
+    clip: { ...indexed.record, availability: indexed.availability, tags: indexed.tags },
     clipKey: key,
     cached: false,
     run: decodeArchiveRun(saved),
@@ -430,6 +432,7 @@ export function getArchiveSharpness(
         clipPath: clip.record.path,
         clipKey: clip.key,
         availability: clip.availability,
+        tags: clip.tags,
         analyzed: false,
         run: null,
         totalSamples: 0,
@@ -455,6 +458,7 @@ export function getArchiveSharpness(
       clipPath: clip.record.path,
       clipKey: clip.key,
       availability: clip.availability,
+      tags: clip.tags,
       analyzed: true,
       run: decodeArchiveRun(run),
       totalSamples,
@@ -498,6 +502,7 @@ export function exportArchiveSharpnessNdjson(
       clipPath: clip.record.path,
       clipKey: clip.key,
       availability: clip.availability,
+      tags: clip.tags,
       run: decodeArchiveRun(run),
       count: samples.length,
       ndjson,

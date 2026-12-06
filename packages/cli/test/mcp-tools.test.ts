@@ -169,6 +169,7 @@ describe('archive sharpness MCP tools', () => {
         path: path.join(realRoot, 'clip.mp4'),
         status: 'ok',
         availability: 'online',
+        tags: ['Castle'],
         size: 3,
         mtimeMs: 1,
         video: null,
@@ -210,6 +211,7 @@ describe('archive sharpness MCP tools', () => {
     expect(ok.structuredContent).toEqual({
       clipPath: 'clip.mp4',
       availability: 'online',
+      tags: ['Castle'],
       cached: false,
       run: {
         runId: 1,
@@ -242,6 +244,7 @@ describe('archive sharpness MCP tools', () => {
       clipPath: path.join(realRoot, 'offline.mp4'),
       clipKey: path.join(realRoot, 'offline.mp4').toLowerCase(),
       availability: 'offline' as const,
+      tags: ['Castle'],
       analyzed: true,
       run: {
         runId: 1,
@@ -266,6 +269,7 @@ describe('archive sharpness MCP tools', () => {
     expect(queried.structuredContent).toEqual({
       clipPath: 'offline.mp4',
       availability: 'offline',
+      tags: ['Castle'],
       analyzed: true,
       run: {
         runId: 1,
@@ -310,6 +314,7 @@ describe('archive sharpness MCP tools', () => {
       clipPath: timeline.clipPath,
       clipKey: timeline.clipKey,
       availability: 'offline',
+      tags: ['Castle'],
       run: timeline.run,
       count: 2,
       ndjson: '{"frameIndex":0}\n{"frameIndex":30}\n',
@@ -323,6 +328,7 @@ describe('archive sharpness MCP tools', () => {
     );
     expect(exportOk.structuredContent).toMatchObject({
       clipPath: 'offline.mp4',
+      tags: ['Castle'],
       outPath: 'nested/timeline-new.ndjson',
       format: 'ndjson',
       count: 2,

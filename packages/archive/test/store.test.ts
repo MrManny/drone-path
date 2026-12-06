@@ -123,7 +123,7 @@ it('does not initialize the archive in an existing database without an archive s
   }
 });
 
-describe.each([1, 2, 3, 4])('migrating archive schema v%i to v5', (sourceVersion) => {
+describe.each([1, 2, 3, 4])('migrating archive schema v%i to the current version', (sourceVersion) => {
   it('adds segments and sharpness schema while preserving existing clips', () => {
     const file = path.join(tmpDir(), 'archive.sqlite');
     const legacy = new DatabaseSync(file);
@@ -247,6 +247,82 @@ describe.each([1, 2, 3, 4])('migrating archive schema v%i to v5', (sourceVersion
       });
     } finally {
       check.close();
+    }
+  });
+});
+
+describe('ArchiveStore clip tags', () => {
+  function sampleClip(file: string, size = 100) {
+    return {
+      key: archiveClipKey(file),
+      availability: 'online' as const,
+      fingerprint: { size, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+      record: {
+        path: file, size, mtimeMs: 1000, status: 'no-telemetry' as const, video: null,
+        cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+      },
+      overview: [],
+      samples: [],
+    };
+  }
+
+  it('upgrades a populated schema 5 without changing existing tables or revision', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const clip = sampleClip(path.join(base, 'DJI_0001.MP4'));
+    const initial = new ArchiveStore(dbPath);
+    initial.commit(0, [clip], [], [], []);
+    const run = initial.saveSharpnessRun({
+      clipKey: clip.key, fingerprintKey: 'fixture', method: 'fixture', version: '1', settingsJson: '{}',
+      samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 10, edgeCoverage: 0.1 }],
+    });
+    initial.close();
+
+    using legacy = new DatabaseSync(dbPath);
+    legacy.exec('DROP TABLE clip_tags; PRAGMA user_version = 5');
+    const originalSchema = legacy.prepare('SELECT name, sql FROM sqlite_schema ORDER BY name').all();
+
+    const migrated = new ArchiveStore(dbPath);
+    try {
+      expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(6);
+      expect(legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name != 'clip_tags' ORDER BY name")
+        .all()).toEqual(originalSchema);
+      expect(legacy.prepare("SELECT name FROM sqlite_schema WHERE name = 'clip_tags_by_tag'").get())
+        .toEqual({ name: 'clip_tags_by_tag' });
+      expect(migrated.snapshot()).toMatchObject({ revision: 1, clips: [{ key: clip.key, record: clip.record }] });
+      expect(migrated.getSharpnessRun(run.runId)).toEqual(run);
+      expect(migrated.readSharpnessSamples(run.runId)).toHaveLength(1);
+      expect(migrated.updateClipTags(clip.key, 'add', ['Castle'])).toEqual(['Castle']);
+    } finally {
+      migrated.close();
+    }
+  });
+
+  it('trims and edits tags case-insensitively for the same filename and size and bumps revisions on changes', () => {
+    const base = tmpDir();
+    const original = sampleClip(path.join(base, 'first', 'DJI_0001.MP4'));
+    const otherLocation = sampleClip(path.join(base, 'second', 'DJI_0001.MP4'));
+    const otherSize = sampleClip(path.join(base, 'third', 'DJI_0001.MP4'), 101);
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      store.commit(0, [original, otherLocation, otherSize], [], [], []);
+      expect(store.updateClipTags(original.key, 'add', ['  Castle  ', 'castle', 'Golden hour'])).toEqual([
+        'Castle', 'Golden hour',
+      ]);
+      expect(store.currentRevision()).toBe(2);
+      expect(store.getClipByKey(otherLocation.key)?.tags).toEqual(['Castle', 'Golden hour']);
+      expect(store.getClipByKey(otherSize.key)?.tags).toEqual([]);
+      expect(store.updateClipTags(original.key, 'add', ['CASTLE'])).toEqual(['Castle', 'Golden hour']);
+      expect(store.updateClipTags(original.key, 'remove', ['missing'])).toEqual(['Castle', 'Golden hour']);
+      expect(store.currentRevision()).toBe(2);
+      expect(() => store.updateClipTags(original.key, 'add', ['not stored', '   '])).toThrow('expected a nonempty tag');
+      expect(() => store.updateClipTags(path.join(base, 'missing.MP4'), 'add', ['test'])).toThrow('clip is not indexed');
+      expect(store.listTags()).toEqual(['Castle', 'Golden hour']);
+      expect(store.updateClipTags(otherLocation.key, 'remove', ['  cAsTlE  '])).toEqual(['Golden hour']);
+      expect(store.currentRevision()).toBe(3);
+      expect(store.getClipByKey(original.key)?.tags).toEqual(['Golden hour']);
+    } finally {
+      store.close();
     }
   });
 });

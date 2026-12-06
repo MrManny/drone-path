@@ -8,13 +8,13 @@ import { groupFlightMembers } from './flight-members.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
-import type { ArchiveStore, IndexedClip, SegmentFilter } from './store.js';
+import type { ArchiveStore, IndexedClip, SegmentFilter, TaggedIndexedClip } from './store.js';
 
 export { dateRangeToBounds, parseDateBound } from './camera-time.js';
 
 export const DEFAULT_RADIUS_M = 100;
 export type ArchiveAvailability = IndexedClip['availability'];
-export type ArchiveClip = ScanRecord & { availability: ArchiveAvailability };
+export type ArchiveClip = ScanRecord & { availability: ArchiveAvailability; tags: string[] };
 export type FlightListClip = ArchiveClip & { splitFromKey: string | null };
 
 export interface ArchiveFlight {
@@ -35,6 +35,7 @@ export interface ListFilters {
   availability?: ArchiveAvailability;
   segmentType?: ShotType;
   minSmoothness?: number;
+  tags?: readonly string[];
 }
 
 export interface ArchiveSegment extends KinematicShot {
@@ -90,16 +91,16 @@ export function matchesMetadata(
     (beforeMs === undefined || time < beforeMs);
 }
 
-function toClip({ record, availability }: IndexedClip): ArchiveClip {
-  return { ...record, availability };
+function toClip({ record, availability, tags }: TaggedIndexedClip): ArchiveClip {
+  return { ...record, availability, tags };
 }
 
 function matchingClips(store: ArchiveStore, filters: ListFilters, overview = false) {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   const clips = overview
-    ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter)
-    : store.listClips(filters.bbox, filters.availability, segmentFilter);
+    ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter, filters.tags)
+    : store.listClips(filters.bbox, filters.availability, segmentFilter, filters.tags);
   return clips.flatMap((indexed) => {
     const clip = toClip(indexed);
     return matchesMetadata(clip, filters) ? [{ clip, flight: indexed.flight }] : [];
@@ -165,6 +166,7 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}): Arch
       availability: filters.availability,
       segmentType: segmentFilter?.segmentType,
       minSmoothness: segmentFilter?.minSmoothness,
+      tags: filters.tags,
     }).flatMap(({ clip: indexed, segment }) => {
       const clip = toClip(indexed);
       return matchesMetadata(clip, filters) ? [{ clip, ...segment }] : [];
@@ -173,11 +175,11 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}): Arch
 }
 
 export function nearArchive(
-  db: string, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false,
+  db: string, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
 ): NearHit[] {
   return withArchiveStore(db, (store) => {
     const hits: NearHit[] = [];
-    const { tracks, gaze } = store.readNearCandidates(radiusBbox(point, radiusM), includeGaze ? point : undefined);
+    const { tracks, gaze } = store.readNearCandidates(radiusBbox(point, radiusM), includeGaze ? point : undefined, tags);
     for (const { clip, samples } of tracks) {
       const match = nearestOnTrack(point, groupSamples(samples));
       if (match !== null && match.distanceM <= radiusM) {
@@ -191,6 +193,23 @@ export function nearArchive(
     // Stable sorting preserves clip-key order within each match type for equal distances.
     return hits.sort((a, b) => a.distanceM - b.distanceM);
   });
+}
+
+export function listArchiveTags(db: string): string[] {
+  return withArchiveStore(db, (store) => store.listTags());
+}
+
+export function readArchiveClipTags(db: string, indexedPaths: readonly string[]): Map<string, string[]> {
+  if (indexedPaths.length === 0) return new Map();
+  const tags = withArchiveStore(db, (store) => store.readTagsForClips(indexedPaths.map(archiveClipKey)));
+  return new Map(indexedPaths.map((file) => [file, tags.get(archiveClipKey(file)) ?? []]));
+}
+
+/** Updates an already-indexed path and returns its current tags without opening the recording. */
+export function updateArchiveClipTags(
+  db: string, indexedPath: string, operation: 'add' | 'remove', tags: readonly string[],
+): string[] {
+  return withArchiveStore(db, (store) => store.updateClipTags(archiveClipKey(indexedPath), operation, tags));
 }
 
 export function pruneArchiveOffline(db: string): number {

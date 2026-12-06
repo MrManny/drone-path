@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const clip: ArchiveClip = {
   path: 'flight.mp4', status: 'ok', availability: 'online', size: 1, mtimeMs: 1,
-  video: null, cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+  video: null, cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null, tags: [],
 };
 
 it('routes list filters and writes only a JSON array', async () => {
@@ -44,7 +44,7 @@ it('routes negative near coordinates followed by flags', async () => {
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '-20,179.5', '--json', '--radius', '50']);
-  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, 50, undefined);
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, 50, undefined, undefined);
   expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
@@ -54,7 +54,7 @@ it('opts into camera coverage and prints the gaze result as JSON', async () => {
   vi.mocked(nearArchive).mockReturnValue(hits);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '45,14', '--include-gaze', '--json']);
-  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, 100, true);
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, 100, true, undefined);
   expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
 });
 
@@ -67,6 +67,18 @@ it('lists flight groups as JSON while honoring clip filters', async () => {
   expect(listArchiveFlights).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ availability: 'online' }));
   expect(output.mock.calls).toEqual([[JSON.stringify(grouped) + '\n']]);
   expect(error).not.toHaveBeenCalled();
+});
+
+it('collects each repeatable --tag for list and near', async () => {
+  vi.mocked(listArchive).mockReturnValue([]);
+  vi.mocked(nearArchive).mockReturnValue([]);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const flags = ['--tag', 'Castle', '--tag', 'Golden hour', '--json'];
+  await main(['node', 'drone-path', 'archive', 'list', ...flags]);
+  await main(['node', 'drone-path', 'archive', 'near', '45,14', ...flags]);
+  expect(listArchive).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ tags: ['Castle', 'Golden hour'] }));
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, 100, undefined, ['Castle', 'Golden hour']);
+  expect(output.mock.calls).toEqual([['[]\n'], ['[]\n']]);
 });
 
 it.each([
@@ -190,6 +202,7 @@ it('routes archive sharpness queries with time-range, paging, and NDJSON export'
     clipPath: 'flight.mp4',
     clipKey: 'flight.mp4',
     availability: 'offline' as const,
+    tags: [],
     analyzed: true,
     run: {
       runId: 2,
@@ -228,6 +241,7 @@ it('routes archive sharpness queries with time-range, paging, and NDJSON export'
     clipPath: 'flight.mp4',
     clipKey: 'flight.mp4',
     availability: 'offline',
+    tags: [],
     run: timeline.run,
     count: 2,
     ndjson: '{"frameIndex":30}\n{"frameIndex":60}\n',

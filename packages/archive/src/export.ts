@@ -47,6 +47,7 @@ function exportFlights(
       ({ record, flight }) => (selectedFlightIds === undefined || selectedFlightIds.has(flight.flightId)) && matchesMetadata(record, filters),
       { redact, includeGaze: includeGaze && !redact },
       segmentFilter,
+      filters.tags,
     );
     const redactTrack = launchRedactor(endpoints, redactLaunchM);
     const flights = groupFlightMembers(clips);

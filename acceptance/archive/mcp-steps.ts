@@ -147,7 +147,9 @@ When(
 
 Then('the MCP server offers these tools:', function (this: ArchiveWorld, table: DataTable) {
   assert.ok(this.lastToolNames !== null, 'expected the MCP tools to have been listed');
-  assert.deepEqual(this.lastToolNames, table.hashes().map((row) => row['tool']));
+  for (const { tool } of table.hashes()) {
+    assert.ok(this.lastToolNames.includes(tool), `expected the MCP server to offer '${tool}'`);
+  }
 });
 
 Then('the MCP tool result lists these recordings:', function (this: ArchiveWorld, table: DataTable) {

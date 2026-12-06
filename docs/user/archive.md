@@ -27,6 +27,16 @@ A single-clip card opens the recording in Review. Expand a multi-clip card to op
 
 ![Archive sidebar with dated thumbnail cards beside the satellite map](../images/app-archive-workspace.jpg)
 
+## Recording tags
+
+Tags are freeform labels for indexed recordings. Use the [CLI tag commands](cli.md#tag-recordings)
+or [MCP tag tools](cli.md#mcp-server) to edit and find tags in the same archive database.
+Tagging changes the archive index, not the video file.
+
+Tags are attached to a recording's filename and file size, not its folder or drive.
+They survive rescanning a moved recording, even if the old archive entry was removed.
+Renaming the file breaks that association; two recordings with the same filename and file size share tags.
+
 ## Opening recordings from Archive
 
 - Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in the review player at auto-fit zoom.

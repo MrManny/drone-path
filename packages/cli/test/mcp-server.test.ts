@@ -270,6 +270,8 @@ describe('MCP stdio protocol', () => {
       'archive_list_flights',
       'archive_find_at_point',
       'archive_list_segments',
+      'archive_tag_clip',
+      'archive_untag_clip',
       'archive_analyze_sharpness',
       'archive_get_sharpness',
       'clip_get_telemetry',
@@ -329,6 +331,8 @@ describe('MCP path boundary enforcement', () => {
     const checks: Array<[string, Record<string, unknown>, RegExp]> = [
       ['archive_scan', { dirs: [outside] }, /path is outside allowed roots/],
       ['archive_scan', { dirs: [linkDir] }, /path is outside allowed roots/],
+      ['archive_tag_clip', { clipPath: outsideClip, tags: ['Castle'] }, /path is outside allowed roots/],
+      ['archive_untag_clip', { clipPath: linkedOutside, tags: ['Castle'] }, /path is outside allowed roots/],
       ['archive_analyze_sharpness', { videoPath: outsideClip }, /path is outside allowed roots/],
       ['archive_analyze_sharpness', { videoPath: linkedOutside }, /path is outside allowed roots/],
       ['archive_get_sharpness', { videoPath: outsideClip }, /path is outside allowed roots/],
@@ -493,6 +497,38 @@ describe('MCP path boundary enforcement', () => {
 });
 
 describe('end-to-end offline MCP workflow', () => {
+  it('edits recording tags and filters lists over stdio', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const archiveDb = path.join(tmpDir(), 'archive.sqlite');
+    const clipPath = path.join(root, 'DJI_0100.MP4');
+    fs.writeFileSync(clipPath, 'fake-mp4-bytes');
+    fs.writeFileSync(path.join(root, 'DJI_0100.SRT'), SAMPLE_SRT_FLIGHT);
+    const h = createHarness({ allowedRoots: [root], archiveDb });
+    await h.initialize();
+    const scan = await h.callTool('archive_scan', { dirs: [root] });
+    expect(scan.parsed).toMatchObject({ records: [{ path: clipPath, tags: [] }] });
+    const added = await h.callTool('archive_tag_clip', { clipPath, tags: [' Castle ', 'castle', 'Golden hour'] });
+    expect(added.parsed).toEqual({ clipPath, tags: ['Castle', 'Golden hour'] });
+    const filters = { tags: [' CASTLE ', 'golden hour'] };
+    const clips = await h.callTool('archive_list_clips', filters);
+    expect(clips.parsed).toMatchObject({ total: 1, clips: [{ path: clipPath, tags: ['Castle', 'Golden hour'] }] });
+    const flights = await h.callTool('archive_list_flights', filters);
+    expect(flights.parsed).toMatchObject({ total: 1, flights: [{ clips: [{ tags: ['Castle', 'Golden hour'] }] }] });
+    const segments = await h.callTool('archive_list_segments', filters);
+    expect(segments.parsed).toMatchObject({ count: 1, segments: [{ clip: { tags: ['Castle', 'Golden hour'] } }] });
+    const near = await h.callTool('archive_find_at_point', { lat: 46.61309, lon: 14.262 });
+    expect(near.parsed).toMatchObject({ count: 1, hits: [{ clip: { tags: ['Castle', 'Golden hour'] } }] });
+    const rescan = await h.callTool('archive_scan', { dirs: [root] });
+    expect(rescan.parsed).toMatchObject({ records: [{ tags: ['Castle', 'Golden hour'] }] });
+
+    const invalid = await h.callTool('archive_untag_clip', { clipPath, tags: [' '] });
+    expect(invalid.envelope.isError).toBe(true);
+    const removed = await h.callTool('archive_untag_clip', { clipPath, tags: ['cAsTlE'] });
+    expect(removed.parsed).toEqual({ clipPath, tags: ['Golden hour'] });
+    expect((await h.callTool('archive_list_clips', filters)).parsed).toMatchObject({ total: 0, clips: [] });
+    await h.shutdown();
+  });
+
   it('completes scan -> find/segments -> telemetry -> keyframes -> export_markers -> render_map_video over stdio', async () => {
     const workspace = tmpDir();
     const footageDir = path.join(workspace, 'footage');

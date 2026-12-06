@@ -2,7 +2,9 @@ import fs from 'node:fs';
 
 import { Command, Option } from 'commander';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
+import { canonicalizePath } from 'drone-path-archive/output-guard';
 import { archiveDbPath } from 'drone-path-archive/paths';
+import { updateArchiveClipTags } from 'drone-path-archive/query';
 import { analyzeArchiveSharpness } from 'drone-path-archive/sharpness';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
@@ -129,6 +131,16 @@ export async function runArchive(argv: string[]): Promise<void> {
       }
     });
 
+  const tag = program.command('tag').description('Manage tags on indexed recordings.').exitOverride();
+  for (const operation of ['add', 'remove'] as const) {
+    archiveCommand(tag.command(operation))
+      .description(`${operation === 'add' ? 'Add' : 'Remove'} tags on an indexed recording.`)
+      .argument('<clip>', 'path of an indexed recording')
+      .argument('<tags...>', 'one or more tags')
+      .action((clip: string, tags: string[], options: { archiveDb?: string }) => {
+        updateArchiveClipTags(archiveDbPath(options.archiveDb), canonicalizePath(clip), operation, tags);
+      });
+  }
   addArchiveQueries(program);
   await program.parseAsync(argv, { from: 'user' });
 }

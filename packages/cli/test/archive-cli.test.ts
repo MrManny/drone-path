@@ -4,9 +4,12 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { scanArchive } from 'drone-path-archive/indexed-scan';
+import { listArchive } from 'drone-path-archive/query';
 import { analyzeArchiveSharpness } from 'drone-path-archive/sharpness';
+import { archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 
+import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import { main } from '../src/cli.js';
 
 vi.mock('drone-path-archive/indexed-scan');
@@ -14,6 +17,28 @@ vi.mock('drone-path-archive/sharpness');
 vi.mock('drone-path-core/ffmpeg', { spy: true });
 
 afterEach(() => vi.restoreAllMocks());
+afterEach(cleanupTmpDirs);
+
+it('adds and removes multiple tags on an indexed offline clip through the CLI', async () => {
+  const dir = fs.realpathSync(tmpDir());
+  const db = path.join(dir, 'archive.sqlite');
+  const clip = path.join(dir, 'clip.mp4');
+  withArchiveStore(db, (store) => store.commit(0, [{
+    key: archiveClipKey(clip), availability: 'offline',
+    fingerprint: { size: 1, mtimeMs: 1, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+    record: {
+      path: clip, size: 1, mtimeMs: 1, status: 'no-telemetry', video: null,
+      cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+    },
+    overview: [], samples: [],
+  }], [], [], []));
+  await main(['node', 'drone-path', 'archive', 'tag', 'add', clip, ' Castle ', 'Golden hour', '--archive-db', db]);
+  expect(listArchive(db, { tags: ['castle', 'golden hour'] })).toMatchObject([
+    { path: clip, tags: ['Castle', 'Golden hour'] },
+  ]);
+  await main(['node', 'drone-path', 'archive', 'tag', 'remove', clip, 'CASTLE', 'golden hour', '--archive-db', db]);
+  expect(listArchive(db)).toMatchObject([{ path: clip, tags: [] }]);
+});
 
 it('routes archive scan to the scanner and sends only NDJSON to stdout', async () => {
   const record = {
@@ -49,7 +74,7 @@ it('routes archive scan to the scanner and sends only NDJSON to stdout', async (
 it('routes archive analyze-sharpness with options and writes JSON summary to stdout', async () => {
   const analysisResult = {
     clip: {
-      path: 'clip.mp4', status: 'ok' as const, availability: 'online' as const, size: 100, mtimeMs: 1,
+      path: 'clip.mp4', status: 'ok' as const, availability: 'online' as const, size: 100, mtimeMs: 1, tags: [],
       video: null, cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
     },
     clipKey: 'clip.mp4',
