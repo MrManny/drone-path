@@ -3,10 +3,10 @@
 [Official website](https://dronepath.dev/)
 
 Render flight-path map videos from DJI drone recordings (DJI Neo 2 and similar):
-the actual flight path on a 2D map, ready to overlay over the drone recording.
+the actual flight path on a 2D or 3D map, ready to overlay over the drone recording.
 You can also index a local recording library, search flights by location or camera
 gaze, export combined tracks or standalone HTML maps with selectable basemaps, and
-expose your library to AI agents via an MCP server.
+expose your library to AI agents via CLI or an MCP server.
 
 Drone Path reads geo-coordinates from DJI's telemetry in two ways:
 
@@ -20,15 +20,9 @@ on a synchronized timeline.
 
 ![Desktop app: a drone recording beside the synchronized flight map](docs/images/app-main-window.jpg)
 
-*The desktop app playing a recording: the video beside the synchronized flight
-map, with the flight trail, drone position, and telemetry readout strip on one
-shared timeline.*
-
 ## Quick start
 
 Renders use the selected camera mode from the first frame through the last.
-If your scripts or config files still supply opening or closing zoom durations,
-see the [migration details](docs/user/cli.md#render-flight-path-videos).
 
 ```sh
 # Render a flight-path map overlay (writes out/my-flight_map.mp4)
@@ -42,13 +36,13 @@ npx drone-path "my-flight.mp4" --track-out "my-flight.gpx"
 ```
 
 Requirements: Node.js 24 or 26 and FFmpeg/FFprobe (bundled with the desktop app
-and the npm package, overridable via `--ffmpeg`/`--ffprobe`, with a `PATH`
+and the npm package, or bring your own via `--ffmpeg`/`--ffprobe`, with a `PATH`
 fallback). See [Getting started](docs/user/getting-started.md) for all install
 options.
 
 ### Recording library & spatial search (`archive`)
 
-Index a local folder of MP4 recordings into a local SQLite archive to query
+Index a local folder of MP4 drone recordings into a local SQLite archive to query
 flights, kinematic shot segments, and camera footprints, or export combined maps
 and tracks:
 
@@ -91,7 +85,7 @@ npx drone-path extract-frame "my-flight.mp4" --at 2.5,f90 --max-width 640 --shar
 
 When enabled, each keyframe includes `sharpness: { sharpnessScore, edgeCoverage, analyzer }`:
 
-- **`sharpnessScore` (`number | null`)** — monotonic higher-is-sharper score in `(0, 100]` (`100 / (1 + blurWidth / 4)` from FFmpeg `blurdetect` at 640 px luminance width) for ranking frames within a shot.
+- **`sharpnessScore` (`number | null`)** — monotonic higher-is-sharper score in `(0, 100]` (using FFmpeg's `blurdetect`) for ranking frames within a shot.
 - **`edgeCoverage` (`number` in `[0, 1]`)** — fraction of the analysis frame with usable edges.
 - **`null` score** — returned when `edgeCoverage < 0.002` (flat sky, dark, or featureless frames) or when no reliable edge blur width can be measured.
 
@@ -112,25 +106,13 @@ CLI manual for the full tool catalog.
 
 ## Desktop app
 
+The desktop app allows you to review and catalog your collection of drone videos.
+
 Grab the packaged desktop app (Windows NSIS installer or portable exe, Linux
 AppImage) from [GitHub Releases](https://github.com/MrManny/drone-path/releases),
 or run `npm run build && npm run app` from a checkout.
 
-The app supports two connected modes: **Archive** for indexing watched folders,
-browsing inferred flights on a multi-flight map, searching **"What filmed here?"**
-by location or camera gaze, filtering by duration, GPS, date, location, or map view, managing
-offline drives, and exporting combined tracks or interactive HTML maps; and
-**Review** for inspecting a recording and its synchronized flight map on one
-shared timeline. Opening a recording collapses the Archive sidebar to give the
-video more room, and the Review header identifies the open file with its
-duration and recording date when available. Live speed and altitude readouts
-appear below the map by default, the map toolbar switches between a side-by-side
-view and a corner overlay, and clicking the 2D flight path jumps playback straight
-to that point. Inspect altitude, speed, and saved sharpness on the timeline, or
-select a labeled shot segment to jump to its start.
-The 3D replay follows the drone with an adjustable camera and optional buildings
-with roof shapes. See the
-[Desktop app guide](docs/user/desktop-app.md) and
+See the [Desktop app guide](docs/user/desktop-app.md) and
 [Archive workspace guide](docs/user/archive.md).
 
 ## User manual
@@ -147,16 +129,7 @@ desktop app as offline help:
 - [Config file](docs/user/config-file.md) — where `.dronepath.json` is found and how defaults apply.
 - [Tiles and attribution](docs/user/tiles-and-attribution.md) — map sources, attribution, and tile caching.
 
-## Development & repository layout
-
-Run `npm ci`, `npm run lint`, `npm test`, and `npm run build` from the
-repository root. All workspaces share a single lockfile and version in lockstep.
-To run the human-owned Gherkin acceptance suites locally:
-
-```sh
-npm run test:acceptance:archive
-npm run build && npm run test:acceptance:desktop
-```
+## Repository layout
 
 | Workspace | Package | Owns |
 | --- | --- | --- |
