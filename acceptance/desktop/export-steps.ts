@@ -26,6 +26,14 @@ Then('the {string} dialog shows {string}', async function (this: DesktopWorld, t
   await this.driver.assertDialogShows(title, text);
 });
 
+When('I enter {string} in the map video {string} field', async function (this: DesktopWorld, value: string, label: string) {
+  await this.driver.fillMapVideoDimension(label, value);
+});
+
+Then(/^Start export is (enabled|disabled)$/, async function (this: DesktopWorld, state: string) {
+  await this.driver.assertMapVideoStartEnabled(state === 'enabled');
+});
+
 Then('the Archive map remains in the main pane', async function (this: DesktopWorld) {
   await this.driver.assertMapInMainPane();
 });

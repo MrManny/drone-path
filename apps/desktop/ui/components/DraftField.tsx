@@ -16,6 +16,8 @@ export interface DraftFieldProps<T> {
   hint?: string;
   suffix?: ReactNode;
   onValue: (value: T) => boolean;
+  onInvalidChange?: (invalid: boolean) => void;
+  keepInvalidDraft?: boolean;
 }
 
 export function DraftField<T>({
@@ -27,6 +29,8 @@ export function DraftField<T>({
   hint,
   suffix,
   onValue,
+  onInvalidChange,
+  keepInvalidDraft,
 }: DraftFieldProps<T>) {
   const t = useTranslation();
   const id = useId();
@@ -50,15 +54,15 @@ export function DraftField<T>({
           const raw = e.target.value;
           setDraft(raw);
           const parsed = parse(raw);
-          if (!parsed.ok) {
-            setInvalid(true);
-            return;
-          }
-          setInvalid(!onValue(parsed.value));
+          const nextInvalid = !parsed.ok || !onValue(parsed.value);
+          setInvalid(nextInvalid);
+          if (nextInvalid !== invalid) onInvalidChange?.(nextInvalid);
         }}
         onBlur={() => {
+          if (invalid && keepInvalidDraft) return;
           setDraft(null);
           setInvalid(false);
+          if (invalid) onInvalidChange?.(false);
         }}
       />
       {suffix}

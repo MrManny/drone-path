@@ -72,7 +72,7 @@ Building heights use the OpenStreetMap height when available, an estimate of 3 m
 
 The **Export map video…** item in the File menu is the export entry point; it stays disabled until a recording is loaded. The dialog opens with an **Output preview** beside the form: the preview shows the exact map output — the very scene the export captures, planned at the output size — and states the rule under the frame: *Export captures the map, not the source recording.*
 
-The form sets *Output and encoding*: the output size and the encoding — codec (H.264 or H.265), quality (*Near-lossless* down to *Low*) and encoding preset (*Balanced* or *Faster*).
+The form sets *Output and encoding*: the output size and the encoding — codec (H.264 or H.265), quality (*Near-lossless* down to *Low*) and encoding preset (*Balanced* or *Faster*). Width and height must each be at least 64 px. **Start export** stays disabled until you correct any invalid dimension.
 
 Press **Start export**, pick the destination file, and follow the progress beside the preview until the done state names the exported file. The app remembers the encoding choices between launches like the look settings, and the output size while the recording is open.
 
