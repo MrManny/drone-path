@@ -162,14 +162,6 @@ describe('MenuBar', () => {
     expect(screen.getByRole('menuitem', { name: 'Exit' }).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('passes item tooltips through to the rows', () => {
-    renderBar({ itemTitles: { exportTelemetry: 'Export telemetry for the full recording (0:03)' } });
-    openFile();
-    expect(screen.getByRole('menuitem', { name: 'Export telemetry…' }).title).toBe(
-      'Export telemetry for the full recording (0:03)',
-    );
-  });
-
   it('switches open menus on label hover and closes on an outside click', () => {
     renderBar();
     openFile();

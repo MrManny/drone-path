@@ -32,15 +32,27 @@ function setup() {
 
 function inspect(db: string) {
   const store = new ArchiveStore(db);
+  const raw = new DatabaseSync(db, { readOnly: true });
   try {
     const snapshot = store.snapshot();
+    const overviews = new Map(store.listClipOverviews().map((clip) => [clip.key, clip.record.track]));
+    const segmentsByClip = new Map<string, ReturnType<ArchiveStore['listSegments']>[number]['segment'][]>();
+    for (const { clip, segment } of store.listSegments()) {
+      const list = segmentsByClip.get(clip.key) ?? [];
+      list.push(segment);
+      segmentsByClip.set(clip.key, list);
+    }
+    const readSamples = raw.prepare(
+      'SELECT segment, lat, lon, t_sec AS tSec FROM clip_samples WHERE clip_key = ? ORDER BY segment, sample_index',
+    );
     return snapshot.clips.map((clip) => ({
       ...clip,
-      overview: store.readOverview(clip.key),
-      samples: store.readSamples(clip.key),
-      segments: store.readSegments(clip.key),
+      overview: overviews.get(clip.key) ?? [],
+      samples: readSamples.all(clip.key),
+      segments: segmentsByClip.get(clip.key) ?? [],
     }));
   } finally {
+    raw.close();
     store.close();
   }
 }

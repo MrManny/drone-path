@@ -6,9 +6,9 @@ export function bootScene(
   host: HTMLElement,
   data: SceneData,
   L: LeafletApi,
-  opts?: { hudHost?: HTMLElement; trackPick?: TrackPickHandlers },
+  opts?: { trackPick?: TrackPickHandlers },
 ): Scene {
-  const scene = createScene(host, data, { L, hudHost: opts?.hudHost, trackPick: opts?.trackPick });
+  const scene = createScene(host, data, { L, trackPick: opts?.trackPick });
   let disposed = false;
   let rafId: number | undefined;
   const baseDispose = scene.dispose.bind(scene);

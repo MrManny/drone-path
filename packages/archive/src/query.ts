@@ -10,7 +10,7 @@ import type { ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
 import type { ArchiveStore, IndexedClip, SegmentFilter, TaggedIndexedClip } from './store.js';
 
-export { dateRangeToBounds, parseDateBound } from './camera-time.js';
+export { parseDateBound } from './camera-time.js';
 
 export const DEFAULT_RADIUS_M = 100;
 export type ArchiveAvailability = IndexedClip['availability'];
@@ -193,10 +193,6 @@ export function nearArchive(
     // Stable sorting preserves clip-key order within each match type for equal distances.
     return hits.sort((a, b) => a.distanceM - b.distanceM);
   });
-}
-
-export function listArchiveTags(db: string): string[] {
-  return withArchiveStore(db, (store) => store.listTags());
 }
 
 export function readArchiveClipTags(db: string, indexedPaths: readonly string[]): Map<string, string[]> {

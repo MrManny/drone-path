@@ -425,37 +425,6 @@ button.primary {
   background: var(--frame-bg);
   display: block;
 }
-/* The empty stage's open call to action: the accent button centered in the
-   footage pane with the Open flow's notice riding along, the explainer copy
-   under it as quiet text. */
-.stage-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
-  box-sizing: border-box;
-  text-align: center;
-}
-.stage-empty p {
-  margin: 0;
-  max-width: 480px;
-  line-height: 1.5;
-  color: var(--text-2);
-}
-/* The notice sits in the gap-spaced stack: no top margin of its own. */
-.stage-empty > .notice,
-.stage-empty > .prepare-status {
-  margin-top: 0;
-  width: min(560px, 100%);
-}
-.stage-empty .primary {
-  width: 320px;
-  max-width: 100%;
-}
 .scene-host {
   position: absolute;
   inset: 0;

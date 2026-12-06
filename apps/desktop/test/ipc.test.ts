@@ -14,9 +14,6 @@ import type { Locale } from '../shared/desktop-i18n/loader.js';
 import type {
   AppBridge,
   IpcEventChannel,
-  IpcEventSender,
-  IpcHandlerMap,
-  IpcInvokeChannel,
   PickResult,
 } from '../shared/ipc.js';
 import { IPC_EVENT_CHANNELS, IPC_INVOKE_CHANNELS } from '../shared/ipc.js';
@@ -635,16 +632,6 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
   it('enforces compile-time type parity between AppBridge and main IPC handlers', () => {
     expectTypeOf<keyof AppBridge<Locale>>().toEqualTypeOf<
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
-    >();
-    expectTypeOf<keyof IpcHandlerMap<Locale>>().toEqualTypeOf<IpcInvokeChannel>();
-    expectTypeOf<AppBridge<Locale>['saveLanguage']>().parameters.toEqualTypeOf<
-      Parameters<IpcHandlerMap<Locale>[typeof IPC_INVOKE_CHANNELS.saveLanguage]>
-    >();
-    expectTypeOf<ReturnType<AppBridge<Locale>['saveLanguage']>>().toEqualTypeOf<
-      Promise<Awaited<ReturnType<IpcHandlerMap<Locale>[typeof IPC_INVOKE_CHANNELS.saveLanguage]>>>
-    >();
-    expectTypeOf<Parameters<Parameters<AppBridge<Locale>['onUpdateRestartFailed']>[0]>[0]>().toEqualTypeOf<
-      Parameters<IpcEventSender>[1] extends infer _ ? Parameters<Parameters<AppBridge<Locale>['onUpdateRestartFailed']>[0]>[0] : never
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
     expect(new Set(allChannels).size).toBe(42);

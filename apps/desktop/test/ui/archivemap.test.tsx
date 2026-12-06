@@ -471,7 +471,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onStyleChange={onStyleChange}
       />,
     );
@@ -495,7 +494,6 @@ describe('ArchiveMap', () => {
         style="topo"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onStyleChange={onStyleChange}
       />,
     );
@@ -721,7 +719,6 @@ describe('ArchiveMap', () => {
         selectedClipPath={null}
         onSelectClip={onSelectClip}
         onOpenClip={onOpenClip}
-        onViewportChange={vi.fn()}
       />,
     );
 
@@ -745,7 +742,6 @@ describe('ArchiveMap', () => {
         selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
         onSelectClip={onSelectClip}
         onOpenClip={onOpenClip}
-        onViewportChange={vi.fn()}
       />,
     );
     expect(leafletMock.polylines[0].options.color).toBe('#e87f54');
@@ -812,7 +808,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
       />,
     );
 
@@ -841,7 +836,7 @@ describe('ArchiveMap', () => {
     };
     render(
       <ArchiveMap flights={[...FLIGHTS, distant]} style="satellite" selectedClipPath={null}
-        onSelectClip={vi.fn()} onViewportChange={vi.fn()} />,
+        onSelectClip={vi.fn()} />,
     );
 
     await waitFor(() => expect(leafletMock.circleMarkers).toHaveLength(2));
@@ -859,7 +854,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onStyleChange={vi.fn()}
         pointQueryActive
         onTogglePointQuery={onToggle}
@@ -884,40 +878,6 @@ describe('ArchiveMap', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it('debounces moveend viewport updates and resets viewport on Fit all', async () => {
-    const onViewportChange = vi.fn();
-    render(
-      <ArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={vi.fn()}
-        onViewportChange={onViewportChange}
-      />,
-    );
-
-    await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
-
-    vi.useFakeTimers();
-    act(() => {
-      leafletMock.triggerMap('moveend');
-    });
-    expect(onViewportChange).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(onViewportChange).toHaveBeenCalledWith({
-      minLat: 46.6,
-      maxLat: 46.61,
-      minLon: 14.2,
-      maxLon: 14.21,
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    expect(onViewportChange).toHaveBeenLastCalledWith(null);
-  });
-
   it('queries point on track click without resetting view and toggles ground point-query mode', async () => {
     const onSelectClip = vi.fn();
     const onPointQuery = vi.fn();
@@ -928,7 +888,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={onSelectClip}
-        onViewportChange={vi.fn()}
         pointQueryActive={false}
         onTogglePointQuery={onTogglePointQuery}
         onPointQuery={onPointQuery}
@@ -963,7 +922,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={onSelectClip}
-        onViewportChange={vi.fn()}
         pointQueryActive={true}
         onTogglePointQuery={onTogglePointQuery}
         onPointQuery={onPointQuery}
@@ -991,7 +949,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={onSelectClip}
-        onViewportChange={vi.fn()}
         pointQueryActive={true}
         onTogglePointQuery={onTogglePointQuery}
         onPointQuery={onPointQuery}
@@ -1036,7 +993,6 @@ describe('ArchiveMap', () => {
         selectedClipPath={null}
         onSelectClip={vi.fn()}
         onOpenClip={onOpenClip}
-        onViewportChange={vi.fn()}
         pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
         pointHits={hits}
         pointQueryLoading={false}
@@ -1079,7 +1035,6 @@ describe('ArchiveMap', () => {
         selectedClipPath={null}
         onSelectClip={vi.fn()}
         onOpenClip={onOpenClip}
-        onViewportChange={vi.fn()}
         pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
         pointHits={[]}
         pointQueryLoading={false}
@@ -1100,7 +1055,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
       />,
     );
 
@@ -1132,7 +1086,6 @@ describe('ArchiveMap', () => {
         style="topo"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
       />,
     );
     expect(satelliteLayer.remove).toHaveBeenCalledTimes(1);
@@ -1157,7 +1110,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         initialMapView={{ center: { lat: 46.607, lon: 14.208 }, zoom: 16 }}
       />,
     );
@@ -1178,7 +1130,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         initialMapView={{ center: { lat: 46.607, lon: 14.208 }, zoom: 16 }}
       />,
     );
@@ -1189,46 +1140,6 @@ describe('ArchiveMap', () => {
     { timing: 'synchronously', async: false },
     { timing: 'after an animation', async: true },
   ])('when a programmatic fit fires zoomend and moveend $timing', ({ async }) => {
-    it('keeps the viewport filter cleared after Fit all and reports the next user move', async () => {
-      const onViewportChange = vi.fn();
-      render(
-        <ArchiveMap
-          flights={FLIGHTS}
-          style="satellite"
-          selectedClipPath={null}
-          onSelectClip={vi.fn()}
-          onViewportChange={onViewportChange}
-        />,
-      );
-
-      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
-
-      vi.useFakeTimers();
-      const fireFitEvents = () => {
-        leafletMock.triggerMap('zoomend');
-        leafletMock.triggerMap('moveend');
-      };
-      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
-        if (async) setTimeout(fireFitEvents, 250);
-        else fireFitEvents();
-      });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-      expect(onViewportChange).toHaveBeenLastCalledWith(null);
-
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(onViewportChange).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        leafletMock.triggerMap('moveend');
-        vi.advanceTimersByTime(200);
-      });
-      expect(onViewportChange).toHaveBeenCalledTimes(2);
-      expect(onViewportChange).toHaveBeenLastCalledWith(expect.objectContaining({ minLat: 46.6 }));
-    });
-
     it('reports detail tracks for the fitted view once the fit settles', async () => {
       const onDetailViewportChange = vi.fn();
       render(
@@ -1237,8 +1148,7 @@ describe('ArchiveMap', () => {
           style="satellite"
           selectedClipPath={null}
           onSelectClip={vi.fn()}
-          onViewportChange={vi.fn()}
-          onDetailViewportChange={onDetailViewportChange}
+            onDetailViewportChange={onDetailViewportChange}
         />,
       );
 
@@ -1277,7 +1187,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onMapViewChange={onMapViewChange}
       />,
     );
@@ -1322,7 +1231,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onDetailViewportChange={onDetailViewportChange}
       />,
     );
@@ -1367,7 +1275,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onMapViewChange={onMapViewChange}
       />,
     );
@@ -1398,7 +1305,6 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onViewportChange={vi.fn()}
         onDetailViewportChange={onDetailViewportChange}
       />,
     );

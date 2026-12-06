@@ -35,7 +35,6 @@ export interface MenuPanelProps {
   menu: MenuDef;
   active: number | null;
   flags: MenuFlags;
-  titles?: Partial<Record<MenuItemId, string>>;
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   onHoverRow: (index: number) => void;
   onActivateRow: (index: number) => void;
@@ -45,7 +44,6 @@ export function MenuPanel({
   menu,
   active,
   flags,
-  titles,
   checkedItems,
   onHoverRow,
   onActivateRow,
@@ -69,7 +67,6 @@ export function MenuPanel({
             <MenuRow
               label={item.label}
               hint={item.hint}
-              title={titles?.[item.id]}
               icon={<ItemIcon size={16} />}
               active={index === active}
               disabled={!itemEnabled(item.id, flags)}

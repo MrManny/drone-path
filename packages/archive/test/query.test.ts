@@ -3,8 +3,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/core.js';
+import { dateRangeToBounds } from '../src/camera-time.js';
 import {
-  dateRangeToBounds,
   listArchive,
   listArchiveClipOverviews,
   listArchiveFlightOverviews,

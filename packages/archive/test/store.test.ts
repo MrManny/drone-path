@@ -226,7 +226,7 @@ describe.each([1, 2, 3, 4])('migrating archive schema v%i to the current version
         ['notel.mp4', false],
         ['ok.mp4', sourceVersion < 4],
       ]);
-      expect(store.readSegments('ok.mp4')).toEqual([]);
+      expect(store.listSegments()).toEqual([]);
       expect(store.latestSharpnessRun('ok.mp4')).toBeNull();
     } finally {
       store.close();
@@ -488,8 +488,6 @@ describe('ArchiveStore.removeClipsUnder', () => {
       expect(snap.revision).toBe(2);
       expect(snap.clips.map((c) => c.record.path)).toEqual([clipOther.record.path]);
       expect(store.listClips().map((c) => c.record.path)).toEqual([clipOther.record.path]);
-      expect(store.readSamples(clip1.key)).toEqual([]);
-      expect(store.readSegments(clip1.key)).toEqual([]);
     } finally {
       store.close();
     }
@@ -619,13 +617,14 @@ describe('ArchiveStore.readNearCandidates', () => {
       store.commit(0, clips, [], [], []);
 
       const { tracks } = store.readNearCandidates({ minLat: 0, maxLat: 3, minLon: 0, maxLon: 3 });
-      expect(tracks.map(({ clip, samples }) => [clip.key, samples])).toEqual(
-        [...clips].sort((a, b) => a.key.localeCompare(b.key)).map(({ key }) => [key, store.readSamples(key)]),
-      );
-      expect(tracks.find(({ clip }) => clip.key === clips[0].key)?.samples).toEqual([
-        { segment: 0, tSec: 0, lat: 1.1, lon: 1.1 },
-        { segment: 0, tSec: 1, lat: 1.2, lon: 1.2 },
-        { segment: 1, tSec: 5, lat: 1.5, lon: 1.5 },
+      expect(tracks.map(({ clip, samples }) => [clip.key, samples])).toEqual([
+        [clips[1].key, []],
+        [clips[0].key, [
+          { segment: 0, tSec: 0, lat: 1.1, lon: 1.1 },
+          { segment: 0, tSec: 1, lat: 1.2, lon: 1.2 },
+          { segment: 1, tSec: 5, lat: 1.5, lon: 1.5 },
+        ]],
+        [clips[2].key, [{ segment: 0, tSec: 0, lat: 1.9, lon: 1.9 }]],
       ]);
     } finally {
       store.close();
@@ -777,8 +776,6 @@ describe('ArchiveStore.pruneOffline', () => {
       const remaining = store.listClips();
       expect(remaining).toHaveLength(1);
       expect(remaining[0]?.flight.splitFromKey).toBeNull();
-      expect(store.readSamples(offlineA.key)).toEqual([]);
-      expect(store.readSegments(offlineA.key)).toEqual([]);
       expect(store.pruneOffline()).toBe(0);
       expect(store.snapshot().revision).toBe(2);
     } finally {
