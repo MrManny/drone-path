@@ -17,3 +17,15 @@ Feature: Export map video and telemetry from the Review player
       | action            | output               | content            |
       | Export map video… | review-map-video.mp4 | playable map video |
       | Export telemetry… | review-track.gpx     | GPX track          |
+
+  Scenario: Correct invalid dimensions before exporting a map video
+    When I choose "Export map video…" from the File menu
+    And I enter "63" in the map video "Width" field
+    Then the "Export map video" dialog shows "Must be at least 64 px."
+    And Start export is disabled
+    When I enter "63" in the map video "Height" field
+    And I enter "64" in the map video "Height" field
+    Then the "Export map video" dialog shows "Must be at least 64 px."
+    And Start export is disabled
+    When I enter "64" in the map video "Width" field
+    Then Start export is enabled
