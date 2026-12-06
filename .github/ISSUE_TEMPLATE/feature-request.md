@@ -24,6 +24,15 @@ You may use a common user story structure like:
 
 <!-- Concrete behavior: a new CLI flag? a different default? an output change? -->
 
+## Proposed BDD tests
+
+<!--
+Follow this structure akin to Gherkin/Cucumber tests:
+- GIVEN <some context>
+- WHEN <some action is carried out>
+- THEN <a particular set of observable consequences should occur>
+-->
+
 ## Acceptance sketch
 
 <!-- How would we tell it works? A list of checkable outcomes. -->

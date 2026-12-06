@@ -44,26 +44,16 @@ relative paths across workspace boundaries.
   `npm run test:acceptance:archive` stays Node-only and offline (no Electron),
   while `npm run test:acceptance:desktop` drives the built Electron app against
   isolated local fixtures.
-- Behavior changes ship with tests: sunny and common rainy cases; a bug fix
+- Behavior changes ship with tests: sunny and common rainy cases; a bug fix issue
   gets a regression test. Use parameterized tests (`describe.for`/`describe.each`)
-  for bulk cases. Never commit `.only`, `.skip`, or `.todo`.
+  for bulk cases.
 
 ## Executable specifications & human ownership
 
 - Every canonical `.feature` file (`**/*.feature`) and any companion document
-  under `specs/` (`specs/**`) is **human-owned**: a human must author, own, and
-  personally apply every addition, edit, rename, or deletion in those paths.
-- AI agents may suggest draft wording outside canonical paths (for example in
-  `.scratch/` or PR comments) and may implement step definitions, drivers,
-  fixtures, and CI wiring in `acceptance/`, `scripts/`, and `.github/workflows/`.
-- Pull requests touching `specs/**` or `**/*.feature` require explicit sanction
-  from a designated human maintainer: put `Spec-Sanction: <sha>` on its own
-  line in a PR conversation comment or qualifying review. The sanction
-  applies to that commit and its descendants until a subsequent commit
-  touches a protected path. If posting a conversation comment, rerun the
-  `Specification ownership` check on the current head; comments do not
-  trigger it. Human authorship remains a human review responsibility because
-  CI cannot infer who wrote the text.
+  under `specs/` (`specs/**`) is **human-owned**.
+- Pull requests touching `specs/**/*.feature` require explicit sanction
+  from a designated human maintainer.
 
 ## Conventions
 
@@ -71,8 +61,8 @@ relative paths across workspace boundaries.
 - TypeScript strict, ESM, NodeNext: relative imports carry `.js`, built-ins use
   `node:`, types via `import type`.
 - camelCase / PascalCase / UPPER_SNAKE_CASE; one concern per file.
-- Comments say *why*, not *what* — and only where they add something that is not
-  self-evident; drop comments that provide no real value.
+- Comments must carry value: say *why*, not *what* — and only where they add
+  something that is not clear from the code.
 - Progress/errors → stderr; `--json` output → stdout.
 - Errors: throw plain `Error` with a lowercase message; when catching and
   rethrowing, wrap the original with `{ cause }` instead of dropping it.
@@ -90,9 +80,8 @@ relative paths across workspace boundaries.
 ## Definition of done
 
 - `npm run lint`, `npm test`, `npm run test:acceptance:archive`, `npm run build`,
-  and `npm run test:acceptance:desktop` green (CI gates on lint + unit tests +
-  archive acceptance over Node 24 + 26, then adds desktop acceptance, dry-run
-  packs for published workspaces, and desktop packaging smoke on Node 24).
+  and `npm run test:acceptance:desktop` green.
+  `safe-push` and `open-pr` already perform lint and test.
 - Docs updated (README: user-visible, here: commands and standards).
 - Release bookkeeping for `feat`/`fix` commits is defined in
   [`.changeset/README.md`](.changeset/README.md).

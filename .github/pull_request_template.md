@@ -20,11 +20,10 @@
 
 ## Checklist
 
-- [ ] Self-reviewed the code for obvious errors
 - [ ] Added or updated tests where applicable
 - [ ] Existing tests pass
 - [ ] Updated documentation if needed
-- [ ] *for features or fixes:* changeset created
+- [ ] *for `feat` or `fix`:* changeset created
 
 ## Related Issues
 
