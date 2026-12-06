@@ -350,8 +350,42 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   delete (window as { dronepath?: unknown }).dronepath;
 });
+
+function previewThumbnail(element: Element) {
+  return element.querySelector<HTMLElement>('.archive-clip-poster')!;
+}
+
+function previewImage(element: Element) {
+  return element.querySelector<HTMLImageElement>('.archive-clip-preview-img');
+}
+
+function advancePreview(ms: number): void {
+  act(() => { vi.advanceTimersByTime(ms); });
+}
+
+const OFFLINE_PREVIEW_ID = 'fedcba9876543210fedcba9876543210';
+
+function installPreviewArchiveBridge() {
+  const flight = SAMPLE_QUERY.flights[0];
+  const [online, offline] = flight.clips;
+  installArchiveBridge({
+    initialRoots: [SAMPLE_ROOT],
+    queryResult: {
+      ...SAMPLE_QUERY,
+      flights: [{
+        ...flight,
+        clips: [
+          { ...online, telemetry: null, bbox: null, track: [] },
+          { ...offline, posterId: OFFLINE_PREVIEW_ID },
+        ],
+      }],
+    },
+  });
+}
 
 describe('Unified archive-first explorer shell', () => {
   it('launches directly into the two-pane explorer on cold start with folder onboarding and open-file option', async () => {
@@ -705,6 +739,156 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.click(revealOnline);
     await waitFor(() => expect(bridge.revealArchiveClip).toHaveBeenCalledWith(SAMPLE_CLIP_PATH));
+  });
+
+  it('ignores a quick sweep, then loads and loops a summary preview until pointer leave', async () => {
+    installPreviewArchiveBridge();
+    render(<Page />);
+    const button = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
+    const summary = button.parentElement!;
+    const thumbnail = previewThumbnail(button);
+    const poster = thumbnail.querySelector('.archive-clip-poster-img');
+    vi.useFakeTimers();
+
+    fireEvent.pointerOver(summary);
+    advancePreview(299);
+    expect(previewImage(thumbnail)).toBeNull();
+    fireEvent.pointerOut(summary);
+    advancePreview(500);
+    expect(thumbnail.dataset['previewState']).toBe('idle');
+    expect(previewImage(thumbnail)).toBeNull();
+
+    fireEvent.pointerOver(summary);
+    advancePreview(300);
+    const strip = previewImage(thumbnail)!;
+    expect(strip.getAttribute('src')).toBe(`app://bundle/archive-previews/${SAMPLE_POSTER_ID}.jpg`);
+    expect(strip.hidden).toBe(true);
+    expect(thumbnail.dataset['previewState']).toBe('loading');
+    expect(thumbnail.contains(poster)).toBe(true);
+
+    fireEvent.load(strip);
+    expect(strip.hidden).toBe(false);
+    expect(thumbnail.dataset['previewState']).toBe('playing');
+    expect(thumbnail.dataset['previewFrame']).toBe('0');
+    advancePreview(400);
+    expect(thumbnail.dataset['previewFrame']).toBe('1');
+    expect(strip.style.transform).toBe('translateX(-12.5%)');
+    advancePreview(6 * 400);
+    expect(thumbnail.dataset['previewFrame']).toBe('7');
+    advancePreview(400);
+    expect(thumbnail.dataset['previewFrame']).toBe('0');
+
+    fireEvent.pointerOut(summary);
+    advancePreview(400);
+    expect(thumbnail.dataset['previewState']).toBe('idle');
+    expect(previewImage(thumbnail)).toBeNull();
+    expect(thumbnail.querySelector('.archive-clip-poster-img')).toBe(poster);
+  });
+
+  it('starts preview on keyboard focus and stops on blur, independently for summary and row', async () => {
+    installPreviewArchiveBridge();
+    render(<Page />);
+    await expandFirstFlight();
+    const summary = screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
+    const row = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    vi.useFakeTimers();
+
+    act(() => summary.focus());
+    advancePreview(300);
+    fireEvent.load(previewImage(summary)!);
+    expect(previewThumbnail(summary).dataset['previewState']).toBe('playing');
+    act(() => row.focus());
+    expect(previewImage(summary)).toBeNull();
+    advancePreview(300);
+    fireEvent.load(previewImage(row)!);
+    expect(previewThumbnail(row).dataset['previewState']).toBe('playing');
+    expect(previewImage(summary)).toBeNull();
+    act(() => row.blur());
+    expect(previewImage(row)).toBeNull();
+
+    act(() => row.focus());
+    advancePreview(299);
+    act(() => row.blur());
+    advancePreview(300);
+    expect(previewImage(row)).toBeNull();
+
+    fireEvent.pointerOver(row);
+    advancePreview(300);
+    expect(previewImage(row)).not.toBeNull();
+    expect(previewImage(summary)).toBeNull();
+  });
+
+  it('includes focusable offline recording rows in arrow navigation', async () => {
+    installPreviewArchiveBridge();
+    render(<Page />);
+    await expandFirstFlight();
+    const online = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    const offline = screen.getByRole('button', { name: 'DJI_0002.MP4 (offline)' }).parentElement!;
+    const summary = screen.getByRole('button', { name: /Show recordings for/ });
+
+    act(() => online.focus());
+    fireEvent.keyDown(online, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(offline);
+    fireEvent.keyDown(offline, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(online);
+    fireEvent.keyDown(online, { key: 'ArrowDown' });
+    fireEvent.keyDown(offline, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it('previews an offline row even if its poster failed and keeps the static thumbnail if the strip is missing', async () => {
+    installPreviewArchiveBridge();
+    render(<Page />);
+    await expandFirstFlight();
+    const button = screen.getByRole('button', { name: 'DJI_0002.MP4 (offline)' });
+    const row = button.parentElement!;
+    const thumbnail = previewThumbnail(button);
+    vi.useFakeTimers();
+
+    fireEvent.pointerOver(button);
+    advancePreview(300);
+    fireEvent.error(previewImage(thumbnail)!);
+    expect(thumbnail.dataset['previewState']).toBe('idle');
+    expect(thumbnail.querySelector('.archive-clip-poster-img')).not.toBeNull();
+    fireEvent.pointerOut(button);
+    fireEvent.error(thumbnail.querySelector('.archive-clip-poster-img')!);
+    expect(thumbnail.querySelector('svg')).not.toBeNull();
+    act(() => row.focus());
+    expect(document.activeElement).toBe(row);
+    advancePreview(300);
+    const strip = previewImage(thumbnail)!;
+    expect(strip.getAttribute('src')).toBe(`app://bundle/archive-previews/${OFFLINE_PREVIEW_ID}.jpg`);
+    fireEvent.load(strip);
+    expect(thumbnail.dataset['previewState']).toBe('playing');
+    act(() => row.blur());
+    expect(previewImage(thumbnail)).toBeNull();
+  });
+
+  it('does not request previews under reduced motion and stops playing when the setting changes', async () => {
+    const media = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal('matchMedia', vi.fn(() => media));
+    installPreviewArchiveBridge();
+    render(<Page />);
+    const button = await screen.findByRole('button', { name: 'Show recordings for DJI_0001.MP4' });
+    vi.useFakeTimers();
+
+    function changeMotion(matches: boolean): void {
+      media.matches = matches;
+      act(() => { media.dispatchEvent(Object.assign(new Event('change'), { matches })); });
+    }
+
+    fireEvent.pointerOver(button);
+    advancePreview(1000);
+    expect(previewImage(button)).toBeNull();
+    fireEvent.pointerOut(button);
+    changeMotion(false);
+    fireEvent.pointerOver(button);
+    advancePreview(300);
+    fireEvent.load(previewImage(button)!);
+    expect(previewThumbnail(button).dataset['previewState']).toBe('playing');
+    changeMotion(true);
+    expect(previewImage(button)).toBeNull();
+    expect(previewThumbnail(button).dataset['previewState']).toBe('idle');
   });
 
   it('summarizes a flight using the first filename and all clip totals', async () => {

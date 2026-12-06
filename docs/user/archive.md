@@ -25,6 +25,8 @@ Type part of a filename in **Search filenames** to narrow both the sidebar fligh
 
 A single-clip card opens the recording in Review. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
 
+Rest the pointer on a flight card or an expanded recording row, or use the keyboard to focus it, to preview eight stills from the clip. Move away or leave the focused item to return to the static thumbnail. Offline recordings can play previews that were already cached; the system's reduced-motion setting keeps thumbnails static.
+
 ![Archive sidebar with dated thumbnail cards beside the satellite map](../images/app-archive-workspace.jpg)
 
 ## Opening recordings from Archive

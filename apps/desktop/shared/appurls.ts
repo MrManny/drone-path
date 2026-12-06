@@ -3,6 +3,7 @@ export const MEDIA_PATH = '/media/video';
 const MEDIA_URL = APP_ORIGIN + MEDIA_PATH;
 export const TILE_BASE = APP_ORIGIN + '/tiles';
 export const ARCHIVE_POSTER_PREFIX = '/archive/poster/';
+export const ARCHIVE_PREVIEW_PREFIX = '/archive-previews/';
 
 const APP_URL = new URL(APP_ORIGIN);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -71,4 +72,8 @@ export function mediaUrlFor(videoPath: string): string {
 
 export function archivePosterUrlFor(posterId: string): string {
   return `${APP_ORIGIN}${ARCHIVE_POSTER_PREFIX}${encodeURIComponent(posterId)}`;
+}
+
+export function archivePreviewUrlFor(posterId: string): string {
+  return `${APP_ORIGIN}${ARCHIVE_PREVIEW_PREFIX}${encodeURIComponent(posterId)}.jpg`;
 }

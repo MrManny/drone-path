@@ -570,7 +570,7 @@ describe('handleRequest (#405)', () => {
     const resolvePoster = vi.fn(async (id: string) =>
       id === '0123456789abcdef0123456789abcdef' ? posterFile : null,
     );
-    controller.attachArchivePosters({ register: vi.fn(), resolvePoster });
+    controller.attachArchivePosters({ register: vi.fn(), resolvePoster, resolvePreview: vi.fn() });
     const tileTraffic = { ensure: vi.fn() };
 
     const hit = await handleRequest(
@@ -604,6 +604,32 @@ describe('handleRequest (#405)', () => {
       root,
     );
     expect(invalid.status).toBe(404);
+  });
+
+  it('serves Archive preview strips with security headers and rejects unavailable or invalid strips', async () => {
+    const root = tmpDir();
+    const previewFile = path.join(root, 'preview.jpg');
+    fs.writeFileSync(previewFile, 'strip-bytes');
+    mockFileFetch();
+    const controller = makeRequestController();
+    const id = '0123456789abcdef0123456789abcdef';
+    const resolvePreview = vi.fn(async (requested: string) => requested === id ? previewFile : null);
+    const resolvePoster = vi.fn();
+    controller.attachArchivePosters({ register: vi.fn(), resolvePoster, resolvePreview });
+    const request = (name: string) => handleRequest(
+      controller, { ensure: vi.fn() }, new Request(`${APP_ORIGIN}/archive-previews/${name}`), csp, root,
+    );
+
+    const hit = await request(`${id}.jpg`);
+    expect(hit.status).toBe(200);
+    expect(hit.headers.get('content-type')).toBe('image/jpeg');
+    expect(hit.headers.get('content-security-policy')).toBe(csp);
+    expect(hit.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await hit.text()).toBe('strip-bytes');
+    expect((await request('fedcba9876543210fedcba9876543210.jpg')).status).toBe(404);
+    expect((await request('..%2Fsecret.jpg')).status).toBe(404);
+    expect(resolvePreview.mock.calls).toEqual([[id], ['fedcba9876543210fedcba9876543210']]);
+    expect(resolvePoster).not.toHaveBeenCalled();
   });
 
   it('serves static export files and falls back to 404.html or plain 404 and 400 bad request', async () => {

@@ -12,6 +12,9 @@ import { isRegularFile } from './file-status.js';
 
 export const POSTER_ID_RE = /^[a-f0-9]{16,64}$/;
 const DEFAULT_MAX_CONCURRENCY = 2;
+const PREVIEW_FRAMES = 8;
+const PREVIEW_SCALE = 'scale=480:270:force_original_aspect_ratio=increase,crop=480:270,setsar=1';
+type ArchiveImage = 'poster' | 'preview';
 
 export interface PosterRegistration {
   path: string;
@@ -39,6 +42,7 @@ export interface ArchivePostersOptions {
 export interface ArchivePosters {
   register(clip: PosterRegistration): string;
   resolvePoster(posterId: string): Promise<string | null>;
+  resolvePreview(posterId: string): Promise<string | null>;
 }
 
 /** Computes a deterministic hex cache key for a clip path and file stats. */
@@ -55,9 +59,41 @@ async function defaultRunFfmpeg(ffmpegPath: string, args: readonly string[]): Pr
   await runTool(ffmpegPath, args);
 }
 
-/** Lazily extracts and caches mid-clip JPEG posters with bounded concurrency. */
+function positiveDuration(durationSec: number | null): number {
+  return durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+}
+
+function posterArgs({ videoPath, durationSec }: PosterEntry): string[] {
+  const seekSec = positiveDuration(durationSec) / 2;
+  return [
+    ...(seekSec > 0 ? ['-ss', seekSec.toFixed(3)] : []),
+    '-i', videoPath, '-vf', 'scale=320:-2',
+  ];
+}
+
+function paddedPreviewArgs(videoPath: string, duration: number): string[] {
+  const sampling = duration > 0
+    ? `tpad=stop_mode=clone:stop=-1,fps=8/${duration}:start_time=0`
+    : 'trim=end_frame=1,tpad=stop_mode=clone:stop=7';
+  return ['-i', videoPath, '-map', '0:v:0', '-vf', `${PREVIEW_SCALE},${sampling},tile=8x1`];
+}
+
+function seekPreviewArgs(videoPath: string, duration: number): string[] {
+  const frames = Array.from({ length: PREVIEW_FRAMES }, (_, index) => index);
+  const inputs = frames.flatMap((index) => [
+    '-threads', '2', '-ss', (((index + 0.5) / PREVIEW_FRAMES) * duration).toFixed(6), '-i', videoPath,
+  ]);
+  const filters = frames.map((index) =>
+    `[${index}:v:0]trim=end_frame=1,setpts=PTS-STARTPTS,${PREVIEW_SCALE}[f${index}]`,
+  );
+  filters.push(frames.map((index) => `[f${index}]`).join('') + `hstack=inputs=${PREVIEW_FRAMES}[strip]`);
+  return [...inputs, '-filter_complex_threads', '2', '-filter_complex', filters.join(';'), '-map', '[strip]'];
+}
+
+/** Lazily extracts and caches Archive thumbnails with bounded concurrency. */
 export function createArchivePosters(options: ArchivePostersOptions): ArchivePosters {
   const cacheDir = path.resolve(options.cacheDir);
+  const previewDir = path.join(path.dirname(cacheDir), 'previews');
   const isFile = options.isFile ?? isRegularFile;
   const runFfmpeg = options.runFfmpeg ?? defaultRunFfmpeg;
   const maxConcurrency = Math.max(1, Math.floor(options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY));
@@ -83,49 +119,69 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
     });
   }
 
-  async function extractPoster(posterId: string, entry: PosterEntry, cacheFile: string): Promise<string | null> {
+  async function extractImage(
+    kind: ArchiveImage, posterId: string, entry: PosterEntry, cacheFile: string,
+  ): Promise<string | null> {
     if (isFile(cacheFile)) return cacheFile;
     if (entry.availability === 'offline' || !isFile(entry.videoPath)) return null;
 
-    fs.mkdirSync(cacheDir, { recursive: true });
-    const tmpFile = path.join(cacheDir, `${posterId}.${process.pid}.${Date.now()}.tmp.jpg`);
-    const seekSec =
-      entry.durationSec !== null && Number.isFinite(entry.durationSec) && entry.durationSec > 0
-        ? entry.durationSec / 2
-        : 0;
-    const args = [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      ...(seekSec > 0 ? ['-ss', seekSec.toFixed(3)] : []),
-      '-i',
-      entry.videoPath,
-      '-frames:v',
-      '1',
-      '-vf',
-      'scale=320:-2',
-      '-q:v',
-      '5',
-      tmpFile,
-    ];
-
+    const directory = path.dirname(cacheFile);
+    const tmpFile = path.join(directory, `${posterId}.${process.pid}.${Date.now()}.tmp.jpg`);
     try {
+      fs.mkdirSync(directory, { recursive: true });
       const tools = await options.getTools();
-      await runFfmpeg(tools.ffmpeg, args);
+      const runImage = (imageArgs: string[]) => runFfmpeg(tools.ffmpeg, [
+        '-hide_banner', '-loglevel', 'error', '-y', ...imageArgs, '-frames:v', '1', '-q:v', '5', tmpFile,
+      ]);
+      if (kind === 'poster') {
+        await runImage(posterArgs(entry));
+      } else {
+        const duration = positiveDuration(entry.durationSec);
+        const hasOutput = () => (fs.statSync(tmpFile, { throwIfNoEntry: false })?.size ?? 0) > 0;
+        if (duration >= 2) {
+          try {
+            await runImage(seekPreviewArgs(entry.videoPath, duration));
+          } catch {
+            fs.rmSync(tmpFile, { force: true });
+          }
+        }
+        if (!hasOutput()) {
+          await runImage(paddedPreviewArgs(entry.videoPath, duration));
+          if (!hasOutput()) return null;
+        }
+      }
       if (!isFile(tmpFile)) return null;
       fs.renameSync(tmpFile, cacheFile);
       return cacheFile;
     } catch (error) {
-      log(`poster extraction failed for ${posterId}: ${errorMessage(error)}`);
+      log(`${kind} extraction failed for ${posterId}: ${errorMessage(error)}`);
       return null;
     } finally {
       try {
         fs.rmSync(tmpFile, { force: true });
       } catch {
-        // Best-effort cleanup of temp poster artifact.
+        // Best-effort cleanup of the temporary image.
       }
     }
+  }
+
+  async function resolveImage(kind: ArchiveImage, posterId: string): Promise<string | null> {
+    if (!POSTER_ID_RE.test(posterId)) return null;
+    const cacheFile = path.join(kind === 'poster' ? cacheDir : previewDir, `${posterId}.jpg`);
+    if (isFile(cacheFile)) return cacheFile;
+
+    const entry = registry.get(posterId);
+    if (!entry || entry.availability === 'offline' || !isFile(entry.videoPath)) return null;
+
+    const key = `${kind}:${posterId}`;
+    const existing = inFlight.get(key);
+    if (existing) return existing;
+
+    const pending = schedule(() => extractImage(kind, posterId, entry, cacheFile)).finally(() => {
+      inFlight.delete(key);
+    });
+    inFlight.set(key, pending);
+    return pending;
   }
 
   return {
@@ -138,25 +194,7 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
       });
       return id;
     },
-
-    async resolvePoster(posterId: string): Promise<string | null> {
-      if (!POSTER_ID_RE.test(posterId)) return null;
-      const cacheFile = path.join(cacheDir, `${posterId}.jpg`);
-      if (isFile(cacheFile)) return cacheFile;
-
-      const entry = registry.get(posterId);
-      if (!entry || entry.availability === 'offline' || !isFile(entry.videoPath)) {
-        return null;
-      }
-
-      const existing = inFlight.get(posterId);
-      if (existing) return existing;
-
-      const pending = schedule(() => extractPoster(posterId, entry, cacheFile)).finally(() => {
-        inFlight.delete(posterId);
-      });
-      inFlight.set(posterId, pending);
-      return pending;
-    },
+    resolvePoster: (posterId) => resolveImage('poster', posterId),
+    resolvePreview: (posterId) => resolveImage('preview', posterId),
   };
 }

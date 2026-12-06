@@ -169,6 +169,8 @@ describe('createArchivePosters', () => {
       posters.resolvePoster(ids[0]),
       posters.resolvePoster(ids[0]),
       ...ids.slice(1).map((id) => posters.resolvePoster(id)),
+      posters.resolvePreview(ids[0]),
+      posters.resolvePreview(ids[0]),
     ];
 
     // Wait a tick for the queue to dispatch the first 2 tasks.
@@ -184,8 +186,10 @@ describe('createArchivePosters', () => {
 
     const results = await Promise.all(promises);
     expect(results[0]).toBe(results[1]);
+    expect(results.at(-2)).not.toBe(results[0]);
+    expect(results.at(-2)).toBe(results.at(-1));
     expect(results.every((entry) => entry !== null)).toBe(true);
-    expect(runFfmpeg).toHaveBeenCalledTimes(5);
+    expect(runFfmpeg).toHaveBeenCalledTimes(6);
     expect(maxObserved).toBe(2);
   });
 
@@ -216,5 +220,94 @@ describe('createArchivePosters', () => {
     await expect(posters.resolvePoster(id)).resolves.toBeNull();
     expect(fs.readdirSync(cacheDir)).toEqual([]);
     expect(log).toHaveBeenCalledWith(expect.stringContaining('poster extraction failed'));
+    await expect(posters.resolvePreview(id)).resolves.toBeNull();
+    expect(fs.readdirSync(path.join(root, 'previews'))).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('preview extraction failed'));
+  });
+
+  it('seeks to eight evenly spaced times and serves the cached strip after going offline', async () => {
+    const root = tmpDir();
+    const cacheDir = path.join(root, 'posters');
+    const videoPath = path.join(root, 'video.mp4');
+    fs.writeFileSync(videoPath, 'video');
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      fs.writeFileSync(args.at(-1)!, 'strip');
+    });
+    const posters = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
+    const registration = { path: videoPath, mtimeMs: 1, size: 2, durationSec: 16 } as const;
+    const id = posters.register({ ...registration, availability: 'online' });
+    const file = path.join(root, 'previews', `${id}.jpg`);
+    await expect(posters.resolvePreview(id)).resolves.toBe(file);
+    const args = runFfmpeg.mock.calls[0][1];
+    expect(args.flatMap((arg, index) => arg === '-ss' ? [args.slice(index + 1, index + 4)] : []))
+      .toEqual([1, 3, 5, 7, 9, 11, 13, 15].map((time) => [time.toFixed(6), '-i', videoPath]));
+    expect(args[args.indexOf('-filter_complex') + 1]).toContain('hstack=inputs=8');
+    expect(fs.readFileSync(file, 'utf8')).toBe('strip');
+    await expect(posters.resolvePreview(id)).resolves.toBe(file);
+
+    const nextLaunch = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
+    fs.unlinkSync(videoPath);
+    nextLaunch.register({ ...registration, availability: 'offline' });
+    await expect(nextLaunch.resolvePreview(id)).resolves.toBe(file);
+    const uncachedId = nextLaunch.register({ ...registration, size: 3, availability: 'offline' });
+    await expect(nextLaunch.resolvePreview(uncachedId)).resolves.toBeNull();
+    expect(runFfmpeg).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['error', 'missing', 'empty'])('uses a padded strip when fast seeking returns %s', async (result) => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'longer-audio.mp4');
+    fs.writeFileSync(videoPath, 'video');
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      const output = args.at(-1)!;
+      if (args.includes('-filter_complex')) {
+        if (result === 'error') {
+          fs.writeFileSync(output, 'partial');
+          throw new Error('ffmpeg exited with code 1');
+        }
+        if (result === 'empty') fs.writeFileSync(output, '');
+        return;
+      }
+      expect(fs.existsSync(output) && fs.statSync(output).size).toBeFalsy();
+      fs.writeFileSync(output, 'strip');
+    });
+    const posters = createArchivePosters({
+      cacheDir: path.join(root, 'posters'), getTools: async () => TOOLS, runFfmpeg,
+    });
+    const id = posters.register({ path: videoPath, mtimeMs: 1, size: 2, durationSec: 5, availability: 'online' });
+    const file = path.join(root, 'previews', `${id}.jpg`);
+    await expect(posters.resolvePreview(id)).resolves.toBe(file);
+    expect(runFfmpeg).toHaveBeenCalledTimes(2);
+    expect(runFfmpeg.mock.calls[0][1]).toContain('-filter_complex');
+    const fallbackArgs = runFfmpeg.mock.calls[1][1];
+    expect(fallbackArgs.filter((arg) => arg === '-i')).toHaveLength(1);
+    expect(fallbackArgs).not.toContain('-ss');
+    expect(fallbackArgs[fallbackArgs.indexOf('-vf') + 1]).toContain('tpad=stop_mode=clone:stop=-1,fps=8/5:start_time=0,tile=8x1');
+    expect(fs.readFileSync(file, 'utf8')).toBe('strip');
+  });
+
+  it.each([
+    [1, 'fps=8/1'],
+    [0, 'stop=7'],
+    [null, 'stop=7'],
+  ])('builds a padded eight-cell strip with one input for duration %s', async (durationSec, filter) => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'short.mp4');
+    fs.writeFileSync(videoPath, 'video');
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      fs.writeFileSync(args.at(-1)!, 'strip');
+    });
+    const posters = createArchivePosters({
+      cacheDir: path.join(root, 'posters'), getTools: async () => TOOLS, runFfmpeg,
+    });
+    const id = posters.register({ path: videoPath, mtimeMs: 1, size: 2, durationSec, availability: 'online' });
+    await expect(posters.resolvePreview(id)).resolves.toBe(path.join(root, 'previews', `${id}.jpg`));
+    const args = runFfmpeg.mock.calls[0][1];
+    expect(args.filter((arg) => arg === '-i')).toHaveLength(1);
+    expect(args).not.toContain('-ss');
+    const vf = args[args.indexOf('-vf') + 1];
+    expect(vf).toContain('scale=480:270:force_original_aspect_ratio=increase,crop=480:270,setsar=1');
+    expect(vf).toContain(filter);
+    expect(vf).toContain('tile=8x1');
   });
 });
