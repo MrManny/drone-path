@@ -1011,6 +1011,26 @@ describe('ArchiveMap', () => {
       expect(onClearPointQuery).toHaveBeenCalledTimes(1);
       expect(onTogglePointQuery).not.toHaveBeenCalled();
     });
+
+    it('keeps focus on the map after closing restored results so Escape still leaves the search', async () => {
+      const onClearPointQuery = vi.fn();
+      const { onTogglePointQuery, rerenderWith } = renderPointSearch({
+        pointQueryActive: true,
+        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
+        pointHits: [],
+        onClearPointQuery,
+      });
+      const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
+      const canvas = screen.getByTestId('archive-map-canvas');
+
+      fireEvent.keyDown(popover, { key: 'Escape' });
+      rerenderWith({ pointQueryCoord: null, pointHits: null });
+
+      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(canvas);
+      fireEvent.keyDown(canvas, { key: 'Escape' });
+      expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('queries point on track click without resetting view and toggles ground point-query mode', async () => {

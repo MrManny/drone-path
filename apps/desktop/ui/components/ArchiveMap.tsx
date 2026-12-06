@@ -952,6 +952,12 @@ export function ArchiveMap({
     hostRef.current?.focus({ preventScroll: true });
   };
 
+  // Results restored after Review open with focus on the page body; keep it on the map so Escape still ends the search.
+  const closePointResults = () => {
+    onClearPointQuery?.();
+    if (pointQueryActive) hostRef.current?.focus({ preventScroll: true });
+  };
+
   const cancelPointQuery = () => {
     onTogglePointQuery?.();
     pointToggleRef.current?.focus();
@@ -1166,7 +1172,7 @@ export function ArchiveMap({
           hits={pointHits}
           loading={pointQueryLoading}
           onOpenClip={onOpenClip}
-          onClose={() => onClearPointQuery?.()}
+          onClose={closePointResults}
         />
       ) : null}
     </div>
