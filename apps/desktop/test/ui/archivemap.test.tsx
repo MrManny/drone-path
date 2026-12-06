@@ -951,6 +951,40 @@ describe('ArchiveMap', () => {
       expect(onPointQuery).not.toHaveBeenCalled();
     });
 
+    it('closes open point results when the search starts', async () => {
+      const onClearPointQuery = vi.fn();
+      renderPointSearch({
+        pointQueryActive: false,
+        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
+        pointHits: [],
+        onClearPointQuery,
+      });
+      const canvas = await screen.findByTestId('archive-map-canvas');
+
+      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+
+      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(canvas);
+    });
+
+    it('closes the shared-start chooser when the search starts', async () => {
+      const clip = FLIGHTS[0].clips[0];
+      const { rerenderWith } = renderPointSearch({
+        flights: [{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }],
+        initialMapView: { center: { lat: 46.6, lon: 14.2 }, zoom: 19 },
+        pointQueryActive: false,
+      });
+      await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
+      fireEvent.click((leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html);
+      expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+      rerenderWith({ pointQueryActive: true });
+
+      expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId('archive-map-canvas'));
+    });
+
     it('leaves the search with Escape before a point is chosen and returns focus to the toggle', async () => {
       const { onTogglePointQuery } = renderPointSearch({ pointQueryActive: true });
       const canvas = await screen.findByTestId('archive-map-canvas');

@@ -945,7 +945,11 @@ export function ArchiveMap({
     if (!onTogglePointQuery) return;
     const starting = !pointQueryActive;
     onTogglePointQuery();
-    if (starting) hostRef.current?.focus({ preventScroll: true });
+    if (!starting) return;
+    // A new search replaces what the map already shows, so nothing hides the reticle or swallows Escape.
+    setSharedStartId(null);
+    if (pointQueryCoord) onClearPointQuery?.();
+    hostRef.current?.focus({ preventScroll: true });
   };
 
   const cancelPointQuery = () => {
