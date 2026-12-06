@@ -2,7 +2,7 @@ export const MAX_ARCHIVE_TAG_LENGTH = 64;
 const NON_PRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/u;
 
 export function archiveTagKey(tag: string): string {
-  return tag.trim().normalize('NFC').toLowerCase();
+  return tag.trim().toLowerCase().normalize('NFC');
 }
 
 export function parseArchiveTags(inputs: readonly string[]): string[] {

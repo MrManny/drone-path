@@ -371,6 +371,22 @@ describe('ArchiveStore clip tags', () => {
       store.close();
     }
   });
+
+  it('matches a Greek uppercase tag whose lowercase form requires recomposition', () => {
+    const base = tmpDir();
+    const clip = sampleClip(path.join(base, 'clip.mp4'));
+    const store = new ArchiveStore(path.join(base, 'archive.sqlite'));
+    try {
+      store.commit(0, [clip], [], [], []);
+      const tag = 'Ταΰγετος';
+      const uppercase = 'ΤΑΫ́ΓΕΤΟΣ';
+      expect(store.updateClipTags(clip.key, 'add', [tag, uppercase])).toEqual([tag]);
+      expect(store.listClips(undefined, undefined, undefined, [uppercase])[0].tags).toEqual([tag]);
+      expect(store.updateClipTags(clip.key, 'remove', [uppercase])).toEqual([]);
+    } finally {
+      store.close();
+    }
+  });
 });
 
 describe('ArchiveStore.removeClipsUnder', () => {
