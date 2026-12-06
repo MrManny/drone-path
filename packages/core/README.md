@@ -1,21 +1,30 @@
 # drone-path-core
 
-Extract telemetry from DJI CAM-meta streams and SRT sidecars. This package also
-owns the telemetry document, frame ranges, spatial and camera-footprint math,
-flight grouping, kinematic shot segmentation, launch redaction, track export
-formats (`.gpx`, `.geojson`, `.kml`, `.kmz`, `.json`), and NLE timeline markers.
+Read DJI flight telemetry in your own Node.js scripts. Convert coordinates from
+embedded CAM-meta (DVTM) streams or SRT sidecars into tracks, export them as GPX,
+GeoJSON, KML, KMZ, or JSON, or use the spatial and camera-footprint utilities to
+analyze a flight. No map renderer or archive database is required.
+
+## Install
+
+Requires Node.js 24 or later.
 
 ```sh
 npm install drone-path-core
 ```
 
-Use the module subpaths in Node.js 24 or later.
+## Read GPS positions from an SRT sidecar
+
+Use the `srt` subpath to read a DJI sidecar and print the first GPS fix:
 
 ```js
 import { parseSrt } from 'drone-path-core/srt';
 
-const result = await parseSrt('flight.SRT');
+const { cues } = await parseSrt('flight.SRT');
+console.log(cues.find((cue) => cue.fix !== null)?.fix ?? 'No GPS fix');
 ```
+
+## TypeScript
 
 Each module ships TypeScript declarations.
 
@@ -31,7 +40,9 @@ Install `@types/node` for your Node.js major version. In TypeScript 6, list
 }
 ```
 
-Use `drone-path-archive` for library indexing and spatial search, and
-`drone-path-engine` for render planning and video export.
-See the [project manual](https://github.com/MrManny/drone-path/tree/main/docs/user)
-for DJI input formats and telemetry details.
+## Learn more
+
+Use the [`drone-path` CLI](https://www.npmjs.com/package/drone-path) if you want to
+export a track without writing code. See the
+[project manual](https://github.com/MrManny/drone-path/tree/main/docs/user)
+for DJI input formats and track export details.
