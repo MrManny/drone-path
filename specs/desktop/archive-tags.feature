@@ -5,26 +5,27 @@ Feature: Tag recordings in the Archive sidebar
       | recording        | route             |
       | harbor-pass.mp4  | Harbor Promenade  |
       | ridge-survey.mp4 | Mountain Overlook |
-    And I launch Drone Path Desktop
 
-  Scenario: Add a tag to a selected recording
+  Scenario: Add a tag to a recording
+    Given I launch Drone Path Desktop
     When I edit the tags for "harbor-pass.mp4"
-    Then "harbor-pass.mp4" is selected in the Archive workspace
-    When I add the recording tag "Castle"
+    And I add the recording tag "Castle"
     Then the flight sidepane shows the "Castle" tag chip
+    And the archive stores the tag "Castle" for "harbor-pass.mp4"
 
   Scenario: Remove a recording tag
+    Given "harbor-pass.mp4" is tagged "Castle"
+    And I launch Drone Path Desktop
     When I edit the tags for "harbor-pass.mp4"
-    And I add the recording tag "Castle"
     And I remove the recording tag "Castle"
     Then the flight sidepane no longer shows the "Castle" tag chip
+    And the archive no longer stores the tag "Castle" for "harbor-pass.mp4"
 
   Scenario: Find recordings by tag
-    When I edit the tags for "ridge-survey.mp4"
-    And I add the recording tag "Castle gardens"
-    And I edit the tags for "harbor-pass.mp4"
-    And I add the recording tag "Castle"
-    And I search filenames or tags for "castle"
+    Given "ridge-survey.mp4" is tagged "Castle gardens"
+    And "harbor-pass.mp4" is tagged "Castle"
+    And I launch Drone Path Desktop
+    When I search filenames or tags for "castle"
     Then all two flights are listed and mapped
     When I filter by the "Castle" tag chip
     Then only the flight for "harbor-pass.mp4" is listed and mapped
