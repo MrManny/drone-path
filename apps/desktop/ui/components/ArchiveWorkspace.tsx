@@ -361,7 +361,7 @@ export function ArchiveWorkspace({
                     <button
                       type="button"
                       className="archive-export-trigger archive-header-icon"
-                      disabled={totalCount === 0 || scanning}
+                      disabled={totalCount === 0 || exportClipPaths?.length === 0 || scanning}
                       aria-label={t('archiveWorkspace.exportArchive')}
                       title={t('archiveWorkspace.exportArchive')}
                       onClick={() =>

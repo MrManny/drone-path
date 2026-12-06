@@ -1131,6 +1131,29 @@ describe('Unified archive-first explorer shell', () => {
     })));
   });
 
+  it('disables archive export when an exact tag matches none of the remaining flights', async () => {
+    const [withGps, withoutGps] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [
+          { flightId: 'with-gps', clips: [{ ...withGps, tags: ['Castle'] }] },
+          { flightId: 'without-gps', clips: [withoutGps] },
+        ],
+      },
+    });
+    render(<Page />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
+    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
+    expect(exportButton.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
+    expect(screen.getByRole('button', { name: 'Clear tag filter: Castle' })).toBeTruthy();
+    expect(exportButton.disabled).toBe(true);
+  });
+
   it('preserves map center/zoom, selected clip, filter rail state, and point-query popover across Review switches', async () => {
     const pointHits: ArchiveNearHit[] = [
       {
