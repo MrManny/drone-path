@@ -2138,6 +2138,7 @@ input[type='radio']:disabled {
   border-bottom: 1px solid var(--hairline);
 }
 .archive-clips-actions input[type='search'],
+.archive-tag-form input,
 .archive-clips-summary select {
   min-width: 0;
   min-height: 30px;
@@ -2533,7 +2534,7 @@ input[type='radio']:disabled {
 .archive-tag-editor {
   display: grid;
   gap: 8px;
-  margin-bottom: 12px;
+  margin: 16px 16px 0;
   min-width: 0;
   padding: 10px;
   background: var(--surface-1);
@@ -2575,6 +2576,12 @@ input[type='radio']:disabled {
   position: relative;
   display: flex;
   align-items: center;
+}
+.archive-flight-summary > .archive-clip-tag {
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block-end: 8px;
+  margin: 0;
 }
 .archive-flight-button {
   display: flex;

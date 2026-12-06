@@ -203,7 +203,7 @@ export function ArchiveFlightCard({
           preview.stop();
         }}
         onFocus={(event) => {
-          if (!event.target.matches(':focus-visible')) return;
+          if (event.target.closest('.archive-clip-tag') || !event.target.matches(':focus-visible')) return;
           preview.start();
           setFilenameFocused(true);
           setFilenameDismissed(false);

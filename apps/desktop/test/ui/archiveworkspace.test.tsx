@@ -987,6 +987,12 @@ describe('Unified archive-first explorer shell', () => {
     const card = await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
     expect(card.getAttribute('aria-expanded')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reveal DJI_0001.MP4 in folder' })).toBeNull();
+    const editTags = screen.getByRole('button', { name: 'Edit tags for DJI_0001.MP4' });
+    const tooltip = card.querySelector<HTMLElement>('.archive-flight-filename-tooltip')!;
+    act(() => card.focus());
+    expect(tooltip.hidden).toBe(false);
+    act(() => editTags.focus());
+    expect(tooltip.hidden).toBe(true);
     fireEvent.click(card);
     await waitFor(() => expect(bridge.openArchiveClip).toHaveBeenCalledWith(
       expect.objectContaining({ path: SAMPLE_CLIP_PATH }),
