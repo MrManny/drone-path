@@ -1,5 +1,21 @@
 # drone-path-archive
 
+## 2.2.0
+
+- **New:** Tag indexed recordings with freeform labels and find tagged clips.
+  Tags survive folder moves and rescans while the recording's filename and size
+  stay the same.
+- **New:** List compact clip overviews with `listArchiveClipOverviews` from
+  `drone-path-archive/query`.
+- **Fixed:** Overview listings match wide or antimeridian-crossing clips against
+  their full track, so they return the same clips for a viewport as full
+  listings.
+- **Internal:** Remove unused public exports: `listArchiveTags` and the
+  `dateRangeToBounds` re-export from `drone-path-archive/query` (import it from
+  `drone-path-archive/camera-time`), the `ArchiveStore` methods
+  `readTrackCandidates`, `readOverview`, `readSamples`, and `readSegments`, and
+  `scanFolders` from `drone-path-archive/scanner`.
+
 ## 2.1.0
 
 - **Internal:** Republish 2.0.1 unchanged alongside the 2.1.0 release.

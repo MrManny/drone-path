@@ -1,5 +1,10 @@
 # drone-path-core
 
+## 2.2.0
+
+- **Internal:** Remove unused public exports: `decodeProductMeta` and
+  `decodeProvenance` from `drone-path-core/cammeta-decode`.
+
 ## 2.1.0
 
 - **Internal:** Republish 2.0.1 unchanged alongside the 2.1.0 release.

@@ -1,5 +1,12 @@
 # drone-path-engine
 
+## 2.2.0
+
+- **Internal:** Remove unused public exports: `StripLabels` and
+  `stripReadoutMarkup` from `drone-path-engine/renderer/dom`, and the external
+  HUD options `SceneData.stripLabels` and `hudHost` from the renderer scene and
+  boot modules.
+
 ## 2.1.0
 
 - **New:** Hovering the interactive 2D map's flight path highlights the
