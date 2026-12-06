@@ -1,7 +1,7 @@
 ---
-"drone-path-core": major
-"drone-path-archive": major
-"drone-path-engine": major
+"drone-path-core": minor
+"drone-path-archive": minor
+"drone-path-engine": minor
 ---
 
 Remove unused public exports across core, archive, and engine:
