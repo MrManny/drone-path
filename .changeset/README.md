@@ -38,4 +38,4 @@ change affects the version:
 - `minor` — new features and other backward-compatible behavior changes
 - `patch` — bug fixes, refactors, and polishing of existing features
 
-Pull requests titled `release:` must change `CHANGELOG.md`; CI enforces both.
+Pull requests titled `release:` must change `CHANGELOG.md`; CI enforces this.

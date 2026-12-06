@@ -52,7 +52,7 @@ relative paths across workspace boundaries.
 
 - Every canonical `.feature` file (`**/*.feature`) and any companion document
   under `specs/` (`specs/**`) is **human-owned**.
-- Pull requests touching `specs/**/.featzre` require explicit sanction.
+- Pull requests touching `specs/**/*.feature` require explicit sanction
   from a designated human maintainer.
 
 ## Conventions
