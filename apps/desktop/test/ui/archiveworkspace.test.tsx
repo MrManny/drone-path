@@ -1199,6 +1199,36 @@ describe('Unified archive-first explorer shell', () => {
     expect(exportButton.disabled).toBe(true);
   });
 
+  it('exports recordings that match the active tag chips even when sidebar text hides them', async () => {
+    const [first, second] = SAMPLE_QUERY.flights[0].clips;
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        ...SAMPLE_QUERY,
+        flights: [{
+          flightId: 'mixed',
+          clips: [{ ...first, tags: ['Castle', 'Evening'] }, { ...second, tags: ['Castle'] }],
+        }],
+      },
+    });
+    render(<Page />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by tag: Evening' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), {
+      target: { value: 'not-a-recording' },
+    });
+    expect(screen.getByText('No recordings match your search.')).toBeTruthy();
+    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
+    expect(exportButton.disabled).toBe(false);
+    fireEvent.click(exportButton);
+    const dialog = screen.getByRole('dialog', { name: 'Export archive' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
+    await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
+      clipPaths: [first.path],
+    })));
+  });
+
   it('preserves map center/zoom, selected clip, filter rail state, and point-query popover across Review switches', async () => {
     const pointHits: ArchiveNearHit[] = [
       {

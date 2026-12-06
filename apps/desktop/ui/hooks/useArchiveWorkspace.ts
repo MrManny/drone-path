@@ -415,8 +415,9 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [activeFilterCount, visibleFlights],
   );
   const exportClipPaths = useMemo(
-    () => exactTags.length === 0 ? undefined : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
-    [exactTags, mapFlights],
+    () => exactTags.length === 0 ? undefined : filterFlightsBySearch(visibleFlights, '', exactTags)
+      .flatMap(({ clips }) => clips.map(({ path }) => path)),
+    [exactTags, visibleFlights],
   );
 
   return {
