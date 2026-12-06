@@ -21,7 +21,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 6;
+export const ARCHIVE_SCHEMA_VERSION = 7;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -476,6 +476,12 @@ export class ArchiveStore {
       if (version < 6) {
         this.db.exec(TAGS_SCHEMA);
       }
+      if (version < 7) {
+        this.db.exec(`
+          ALTER TABLE archive_revision ADD COLUMN index_revision INTEGER NOT NULL DEFAULT 0;
+          UPDATE archive_revision SET index_revision = revision;
+        `);
+      }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
   }
@@ -486,7 +492,7 @@ export class ArchiveStore {
 
   snapshot(): { revision: number; clips: (IndexedClip & { gazePending: boolean; segmentsPending: boolean })[] } {
     return this.transaction('BEGIN', () => ({
-      revision: this.revision(),
+      revision: this.currentIndexRevision(),
       clips: (this.db.prepare(`
         SELECT clips.*,
           clip_gaze.clip_key IS NULL AND
@@ -503,7 +509,11 @@ export class ArchiveStore {
   }
 
   currentRevision(): number {
-    return this.revision();
+    return this.db.prepare('SELECT revision FROM archive_revision').get()?.revision as number;
+  }
+
+  currentIndexRevision(): number {
+    return this.db.prepare('SELECT index_revision FROM archive_revision').get()?.index_revision as number;
   }
 
   availabilityOf(key: string): IndexedClip['availability'] | null {
@@ -968,7 +978,7 @@ export class ArchiveStore {
     online: readonly string[], offline: readonly string[], removed: readonly string[],
   ): void {
     this.transaction('BEGIN IMMEDIATE', () => {
-      if (this.revision() !== expectedRevision) {
+      if (this.currentIndexRevision() !== expectedRevision) {
         throw new Error('archive index changed during scan, rerun the scan');
       }
       for (const update of updates) this.writeClip(update);
@@ -979,7 +989,7 @@ export class ArchiveStore {
       for (const key of removed) remove.run(key);
       if (updates.length + removed.length > 0) this.refreshFlights([...updates.map(({ key }) => key), ...removed]);
       if (updates.length + online.length + offline.length + removed.length > 0) {
-        this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+        this.bumpIndexRevision();
       }
     });
   }
@@ -996,7 +1006,7 @@ export class ArchiveStore {
       const remove = this.db.prepare('DELETE FROM clips WHERE clip_key = ?');
       for (const key of matched) remove.run(key);
       this.refreshFlights(matched);
-      this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      this.bumpIndexRevision();
       return matched.length;
     });
   }
@@ -1008,13 +1018,13 @@ export class ArchiveStore {
       const count = removed.length;
       if (count === 0) return 0;
       this.refreshFlights(removed.map(({ clip_key }) => clip_key));
-      this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      this.bumpIndexRevision();
       return count;
     });
   }
 
-  private revision(): number {
-    return this.db.prepare('SELECT revision FROM archive_revision').get()?.revision as number;
+  private bumpIndexRevision(): void {
+    this.db.exec('UPDATE archive_revision SET revision = revision + 1, index_revision = index_revision + 1');
   }
 
   private clipFilterClauses(

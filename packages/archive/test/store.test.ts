@@ -279,13 +279,13 @@ describe('ArchiveStore clip tags', () => {
     initial.close();
 
     using legacy = new DatabaseSync(dbPath);
-    legacy.exec('DROP TABLE clip_tags; PRAGMA user_version = 5');
-    const originalSchema = legacy.prepare('SELECT name, sql FROM sqlite_schema ORDER BY name').all();
+    legacy.exec('DROP TABLE clip_tags; ALTER TABLE archive_revision DROP COLUMN index_revision; PRAGMA user_version = 5');
+    const originalSchema = legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name != 'archive_revision' ORDER BY name").all();
 
     const migrated = new ArchiveStore(dbPath);
     try {
-      expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(6);
-      expect(legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name != 'clip_tags' ORDER BY name")
+      expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
+      expect(legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name NOT IN ('archive_revision', 'clip_tags') ORDER BY name")
         .all()).toEqual(originalSchema);
       expect(legacy.prepare("SELECT name FROM sqlite_schema WHERE name = 'clip_tags_by_tag'").get())
         .toEqual({ name: 'clip_tags_by_tag' });
@@ -323,6 +323,51 @@ describe('ArchiveStore clip tags', () => {
       expect(store.getClipByKey(original.key)?.tags).toEqual(['Golden hour']);
     } finally {
       store.close();
+    }
+  });
+
+  it('commits a scan after a concurrent tag edit, but rejects a concurrent index change', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const existing = sampleClip(path.join(base, 'existing.mp4'));
+    const discovered = sampleClip(path.join(base, 'discovered.mp4'));
+    const store = new ArchiveStore(dbPath);
+    const other = new ArchiveStore(dbPath);
+    try {
+      store.commit(0, [existing], [], [], []);
+      const { revision } = store.snapshot();
+      other.updateClipTags(existing.key, 'add', ['Castle']);
+      expect(store.currentRevision()).toBe(2);
+
+      store.commit(revision, [discovered], [], [], []);
+      expect(store.currentRevision()).toBe(3);
+      expect(store.getClipByKey(existing.key)?.tags).toEqual(['Castle']);
+      expect(store.getClipByKey(discovered.key)).not.toBeNull();
+      expect(() => other.commit(revision, [], [], [existing.key], [])).toThrow('archive index changed during scan');
+    } finally {
+      other.close();
+      store.close();
+    }
+  });
+
+  it('preserves tagged recordings and their revision when migrating schema 6', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const clip = sampleClip(path.join(base, 'existing.mp4'));
+    const initial = new ArchiveStore(dbPath);
+    initial.commit(0, [clip], [], [], []);
+    initial.updateClipTags(clip.key, 'add', ['Castle']);
+    initial.close();
+
+    using legacy = new DatabaseSync(dbPath);
+    legacy.exec('ALTER TABLE archive_revision DROP COLUMN index_revision; PRAGMA user_version = 6');
+    const migrated = new ArchiveStore(dbPath);
+    try {
+      expect(migrated.currentIndexRevision()).toBe(2);
+      expect(migrated.currentRevision()).toBe(2);
+      expect(migrated.getClipByKey(clip.key)?.tags).toEqual(['Castle']);
+    } finally {
+      migrated.close();
     }
   });
 
