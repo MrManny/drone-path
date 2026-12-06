@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   exitCode: 0,
   screenshotFailAt: 0,
   screenshots: 0,
+  onScreenshot: null as ((n: number) => void) | null,
   evaluatedFrames: [] as number[],
   launchFail: false,
   spawnCmds: [] as string[],
@@ -77,6 +78,7 @@ vi.mock('playwright-core', () => ({
           },
           screenshot: async () => {
             mocks.screenshots++;
+            mocks.onScreenshot?.(mocks.screenshots);
             if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
               throw new Error('screenshot failed');
             }
@@ -94,6 +96,7 @@ beforeEach(() => {
   mocks.exitCode = 0;
   mocks.screenshotFailAt = 0;
   mocks.screenshots = 0;
+  mocks.onScreenshot = null;
   mocks.evaluatedFrames = [];
   mocks.launchFail = false;
   mocks.spawnCmds = [];

@@ -3,6 +3,8 @@ import { Writable } from 'node:stream';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { ERR_RENDER_CANCELED } from 'drone-path-core/errors';
+
 import { mocks, renderOpts, TOOLS } from '../../../test/fixtures/render.js';
 import type { RenderJobOptions } from '../src/render.js';
 import { OrderedFrameStream, renderVideo } from '../src/render.js';
@@ -58,6 +60,112 @@ describe('renderVideo encode and capture failures', () => {
     await expect(renderVideo(renderOpts())).rejects.toThrow('screenshot failed');
     expect(mocks.killed).toBe(1);
     expect(Date.now() - start).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('renderVideo cancellation', () => {
+  async function rejection(promise: Promise<unknown>): Promise<Error & { code?: string }> {
+    return promise.then(
+      () => {
+        throw new Error('expected renderVideo to reject');
+      },
+      (e: unknown) => e as Error & { code?: string },
+    );
+  }
+
+  it('rejects as canceled, kills ffmpeg, and awaits its exit when aborted mid-capture', async () => {
+    const controller = new AbortController();
+    let killedOnAbort = -1;
+    mocks.onScreenshot = (n) => {
+      if (n !== 2) return;
+      controller.abort();
+      killedOnAbort = mocks.killed;
+    };
+    mocks.closeDelayMs = 40;
+    const start = Date.now();
+
+    const err = await rejection(
+      renderVideo(renderOpts({ frames: 20, signal: controller.signal })),
+    );
+
+    expect(err.message).toBe(ERR_RENDER_CANCELED);
+    expect(err.code).toBe('RENDER_CANCELED');
+    expect(killedOnAbort).toBe(1);
+    expect(mocks.screenshots).toBeLessThan(20);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(30);
+  });
+
+  it('wraps a generic failure after abort as canceled and keeps it as the cause', async () => {
+    const controller = new AbortController();
+    mocks.onScreenshot = (n) => {
+      if (n === 2) controller.abort();
+    };
+    mocks.screenshotFailAt = 2;
+
+    const err = await rejection(
+      renderVideo(renderOpts({ workers: 1, signal: controller.signal })),
+    );
+
+    expect(err.message).toBe(ERR_RENDER_CANCELED);
+    expect(err.code).toBe('RENDER_CANCELED');
+    expect((err.cause as Error).message).toBe('screenshot failed');
+    expect(mocks.killed).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects as canceled without encoding when aborted after every worker finished', async () => {
+    const controller = new AbortController();
+    const logs: string[] = [];
+    const log = (msg: string): void => {
+      logs.push(msg);
+      if (msg === 'worker 1 done') controller.abort();
+    };
+
+    const err = await rejection(
+      renderVideo(renderOpts({ frames: 3, workers: 1, signal: controller.signal, log })),
+    );
+
+    expect(err.message).toBe(ERR_RENDER_CANCELED);
+    expect(err.cause).toBeUndefined();
+    expect(mocks.killed).toBeGreaterThanOrEqual(1);
+    expect(logs.some((m) => m.startsWith('encoded:'))).toBe(false);
+  });
+
+  it('rejects before starting the server or ffmpeg when the signal is already aborted', async () => {
+    const createServerSpy = vi.spyOn(http, 'createServer');
+    try {
+      const err = await rejection(renderVideo(renderOpts({ signal: AbortSignal.abort() })));
+      expect(err.message).toBe(ERR_RENDER_CANCELED);
+      expect(createServerSpy).not.toHaveBeenCalled();
+      expect(mocks.spawnCmds).toEqual([]);
+      expect(mocks.screenshots).toBe(0);
+    } finally {
+      createServerSpy.mockRestore();
+    }
+  });
+
+  it('removes its abort listener after a successful render', async () => {
+    const controller = new AbortController();
+    const addSpy = vi.spyOn(controller.signal, 'addEventListener');
+    const removeSpy = vi.spyOn(controller.signal, 'removeEventListener');
+
+    await renderVideo(renderOpts({ signal: controller.signal }));
+
+    expect(addSpy).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+    expect(removeSpy).toHaveBeenCalledWith('abort', addSpy.mock.calls[0][1]);
+    controller.abort();
+    expect(mocks.killed).toBe(0);
+  });
+
+  it('removes its abort listener after a failed render so a reused signal does not kill a stale encoder', async () => {
+    const controller = new AbortController();
+    mocks.exitCode = 3;
+
+    await expect(renderVideo(renderOpts({ signal: controller.signal }))).rejects.toThrow(
+      'ffmpeg exited with code 3',
+    );
+    const killedAfterFailure = mocks.killed;
+    controller.abort();
+    expect(mocks.killed).toBe(killedAfterFailure);
   });
 });
 
