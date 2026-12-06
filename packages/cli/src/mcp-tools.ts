@@ -12,7 +12,9 @@ import {
   listArchiveSegments,
   nearArchive,
   parseDateBound,
+  readArchiveClipTags,
   readArchiveVideos,
+  updateArchiveClipTags,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanStatus } from 'drone-path-archive/scanner';
@@ -23,6 +25,7 @@ import {
   getArchiveSharpness,
 } from 'drone-path-archive/sharpness';
 import type { ArchiveSharpnessRun } from 'drone-path-archive/sharpness';
+import { parseArchiveTags } from 'drone-path-archive/tags';
 import { errorMessage } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -183,6 +186,14 @@ const BboxSchema = z
 
 const DateBoundSchema = z.union([z.string().min(1), z.number().finite()]);
 
+const ArchiveTagSchema = z.string().superRefine((input, context) => {
+  try {
+    parseArchiveTags([input]);
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: errorMessage(error) });
+  }
+});
+
 const ArchiveFiltersSchema = z
   .object({
     bbox: BboxSchema.optional(),
@@ -194,6 +205,7 @@ const ArchiveFiltersSchema = z
     availability: z.enum(['online', 'offline']).optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
+    tags: z.array(ArchiveTagSchema).optional(),
   })
   .strict();
 
@@ -264,6 +276,7 @@ function toListFilters(raw: RawArchiveFilters): ListFilters {
     ...(raw.availability !== undefined ? { availability: raw.availability } : {}),
     ...(raw.segmentType !== undefined ? { segmentType: raw.segmentType } : {}),
     ...(raw.minSmoothness !== undefined ? { minSmoothness: raw.minSmoothness } : {}),
+    ...(raw.tags !== undefined ? { tags: raw.tags } : {}),
   };
 }
 
@@ -406,7 +419,11 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           ctx.log(`archive_scan ${record.status}: ${path.basename(record.path)}`),
       });
       const { items, ...page } = pageOf(records, args);
-      return { db: ctx.archiveDb, statuses: countStatuses(records), ...page, records: items.map(withoutTrack) };
+      const tags = readArchiveClipTags(ctx.archiveDb, items.map(({ path }) => path));
+      return {
+        db: ctx.archiveDb, statuses: countStatuses(records), ...page,
+        records: items.map((record) => ({ ...withoutTrack(record), tags: tags.get(record.path) ?? [] })),
+      };
     }),
   );
 
@@ -414,7 +431,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_list_clips',
     {
       description:
-        'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, or kinematic shot filters, paginated with limit and offset.',
+        'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, kinematic shot, or tag filters, paginated with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
     },
     wrap(async (args) => {
@@ -488,6 +505,21 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     }),
   );
 
+  const clipTagsSchema = z.object({
+    clipPath: z.string().min(1),
+    tags: z.array(ArchiveTagSchema).min(1),
+  }).strict();
+  for (const [tool, operation, description] of [
+    ['archive_tag_clip', 'add', 'Add tags to an indexed recording and return its current tags.'],
+    ['archive_untag_clip', 'remove', 'Remove tags from an indexed recording and return its current tags.'],
+  ] as const) {
+    sdkServer.registerTool(tool, { description, inputSchema: clipTagsSchema }, wrap(async (args) => {
+      const clipPath = assertPathInAllowedRoots(args.clipPath, ctx.allowedRoots);
+      const tags = updateArchiveClipTags(ctx.archiveDb, clipPath, operation, args.tags);
+      return { clipPath, tags };
+    }));
+  }
+
   sdkServer.registerTool(
     'archive_analyze_sharpness',
     {
@@ -519,6 +551,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       return {
         clipPath: toAllowedRootRelativePath(result.clip.path, ctx.allowedRoots),
         availability: result.clip.availability,
+        tags: result.clip.tags,
         cached: result.cached,
         run: sanitizeArchiveSharpnessRun(result.run, ctx.allowedRoots),
       };
@@ -561,6 +594,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         return {
           clipPath: toAllowedRootRelativePath(exported.clipPath, ctx.allowedRoots),
           availability: exported.availability,
+          tags: exported.tags,
           analyzed: true,
           run: sanitizeArchiveSharpnessRun(exported.run, ctx.allowedRoots),
           outPath: toAllowedRootRelativePath(outPath, ctx.allowedRoots),
@@ -579,6 +613,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       return {
         clipPath: toAllowedRootRelativePath(timeline.clipPath, ctx.allowedRoots),
         availability: timeline.availability,
+        tags: timeline.tags,
         analyzed: timeline.analyzed,
         run: timeline.run ? sanitizeArchiveSharpnessRun(timeline.run, ctx.allowedRoots) : null,
         totalSamples: timeline.totalSamples,

@@ -10,7 +10,7 @@ import { probeVideo } from 'drone-path-core/ffmpeg';
 import { cleanupTmpDirs, probeFixture, productMetaPacket, SRT_SAMPLE, tmpDir } from '../../../test/fixtures/core.js';
 import { camMetaMp4 } from '../../../test/fixtures/mp4-cammeta.js';
 import { scanArchive } from '../src/indexed-scan.js';
-import { listArchiveFlights, listArchiveSegments, nearArchive } from '../src/query.js';
+import { listArchive, listArchiveFlights, listArchiveSegments, nearArchive, updateArchiveClipTags } from '../src/query.js';
 import { ArchiveStore } from '../src/store.js';
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
@@ -51,6 +51,26 @@ beforeEach(() => {
 });
 afterEach(cleanupTmpDirs);
 
+it('keeps tags after pruning a moved recording and rescanning it under a different root', async () => {
+  const { db, root, file, options } = setup();
+  await scanArchive([root], options);
+  updateArchiveClipTags(db, file, 'add', ['Castle']);
+  const newRoot = path.join(path.dirname(root), 'other-drive');
+  fs.renameSync(root, newRoot);
+  await scanArchive([root], { ...options, prune: true });
+  expect(listArchive(db)).toEqual([]);
+
+  await scanArchive([newRoot], options);
+  const newFile = path.join(newRoot, path.basename(file));
+  expect(listArchive(db, { tags: ['castle'] })).toMatchObject([
+    { path: newFile, tags: ['Castle'], availability: 'online' },
+  ]);
+
+  fs.renameSync(newFile, path.join(newRoot, 'renamed.mp4'));
+  await scanArchive([newRoot], { ...options, prune: true });
+  expect(listArchive(db, { tags: ['castle'] })).toEqual([]);
+});
+
 it('reuses unchanged clips and reprobes after video and sidecar changes', async () => {
   const { db, root, file, options } = setup();
   const sidecar = path.join(root, 'flight.SRT');
@@ -83,7 +103,7 @@ it('backfills flight memberships on query without invalidating existing media fi
   const before = inspect(db);
   const legacy = new DatabaseSync(db);
   try {
-    legacy.exec('DROP TABLE clip_gaze; DROP TABLE clip_flights; PRAGMA user_version = 1');
+    legacy.exec('DROP TABLE clip_tags; DROP TABLE clip_gaze; DROP TABLE clip_flights; PRAGMA user_version = 1');
   } finally {
     legacy.close();
   }
@@ -254,7 +274,7 @@ it.each([true, false])('backfills migrated DVTM once even with usable gaze = %s'
   await scanArchive([root], options);
   const legacy = new DatabaseSync(db);
   try {
-    legacy.exec('DROP TABLE clip_gaze; PRAGMA user_version = 2');
+    legacy.exec('DROP TABLE clip_tags; DROP TABLE clip_gaze; PRAGMA user_version = 2');
   } finally {
     legacy.close();
   }

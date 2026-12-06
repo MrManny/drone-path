@@ -15,6 +15,7 @@ import {
   parseDateBound,
   pruneArchiveOffline,
   readArchiveVideos,
+  updateArchiveClipTags,
 } from '../src/query.js';
 import { decimateSegments } from '../src/scan-track.js';
 import type { SparseSample } from '../src/scan-track.js';
@@ -215,8 +216,8 @@ it('assembles filtered flight members in recording order with their split predec
   expect(listArchiveFlights(db)).toEqual([{
     flightId: expect.any(String),
     clips: [
-      { ...first.record, availability: 'offline', splitFromKey: null },
-      { ...next.record, availability: 'online', splitFromKey: first.key },
+      { ...first.record, availability: 'offline', splitFromKey: null, tags: [] },
+      { ...next.record, availability: 'online', splitFromKey: first.key, tags: [] },
     ],
   }]);
   expect(listArchiveFlights(db, { availability: 'online' })).toEqual([{ ...flight, clips: [flight.clips[1]] }]);
@@ -224,7 +225,7 @@ it('assembles filtered flight members in recording order with their split predec
     { ...flight, clips: [flight.clips[1]], startMs: Date.parse(time) },
   ]);
   expect(listArchive(db)).toEqual([
-    { ...next.record, availability: 'online' }, { ...first.record, availability: 'offline' },
+    { ...next.record, availability: 'online', tags: [] }, { ...first.record, availability: 'offline', tags: [] },
   ]);
 
   const store = new ArchiveStore(db);
@@ -235,7 +236,7 @@ it('assembles filtered flight members in recording order with their split predec
   }
   const [remaining] = listArchiveFlights(db);
   expect(remaining.flightId).not.toBe(flight.flightId);
-  expect(remaining.clips).toEqual([{ ...next.record, availability: 'online', splitFromKey: null }]);
+  expect(remaining.clips).toEqual([{ ...next.record, availability: 'online', splitFromKey: null, tags: [] }]);
 });
 it('finds a gaze match outside the track radius without adding gaze to SRT clips', () => {
   const point = { lat: 45, lon: -180 };
@@ -305,6 +306,24 @@ it('lists and filters ranked segments and matching clips/flights', () => {
   expect(listArchive(db, { segmentType: 'smooth-glide', minSmoothness: 0.8 }).map(({ path: p }) => p)).toEqual(['beta.mp4']);
   expect(listArchiveFlights(db, { segmentType: 'hover' }).map(({ clips }) => clips[0].path)).toEqual(['gamma.mp4']);
   expect(() => listArchiveSegments(db, { minSmoothness: 1.5 })).toThrow('expected a smoothness score between 0 and 1');
+});
+
+it('matches all exact tags case-insensitively across clip, flight, segment and point queries', () => {
+  const db = index(...segmentedClips());
+  updateArchiveClipTags(db, 'alpha.mp4', 'add', ['Castle', 'Golden hour']);
+  updateArchiveClipTags(db, 'beta.mp4', 'add', ['Castle']);
+  const tags = ['  cAsTlE  ', 'GOLDEN HOUR'];
+  expect(listArchive(db, { tags })).toMatchObject([{ path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] }]);
+  expect(listArchiveClipOverviews(db, { tags })).toMatchObject([{ path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] }]);
+  expect(listArchiveFlightOverviews(db, { tags })).toMatchObject([{ clips: [{ path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] }] }]);
+  expect(listArchiveSegments(db, { tags, segmentType: 'smooth-glide' })).toMatchObject([
+    { clip: { path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] } },
+  ]);
+  expect(nearArchive(db, { lat: 46, lon: 14 }, 50, true, tags)).toMatchObject([
+    { clip: { path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] } },
+  ]);
+  expect(listArchive(db, { tags: ['cast'] })).toEqual([]);
+  expect(nearArchive(db, { lat: 46, lon: 14 }, 50, true, ['missing'])).toEqual([]);
 });
 
 describe.for([

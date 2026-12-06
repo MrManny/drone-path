@@ -17,10 +17,11 @@ import type { GazeSample } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
+import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 5;
+export const ARCHIVE_SCHEMA_VERSION = 6;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -54,7 +55,11 @@ export interface ClipUpdate extends IndexedClip {
   segments?: KinematicShot[];
 }
 
-export interface IndexedFlightClip extends IndexedClip {
+export interface TaggedIndexedClip extends IndexedClip {
+  tags: string[];
+}
+
+export interface IndexedFlightClip extends TaggedIndexedClip {
   flight: FlightMembership;
 }
 
@@ -121,7 +126,11 @@ interface ClipRow {
   record_json: string;
 }
 
-interface FlightClipRow extends ClipRow {
+interface TaggedClipRow extends ClipRow {
+  tags_json: string;
+}
+
+interface FlightClipRow extends TaggedClipRow {
   flight_id: string;
   flight_order: number;
   split_from_key: string | null;
@@ -157,11 +166,15 @@ function decodeClip(row: ClipRow): IndexedClip {
 
 function decodeFlightClip(row: FlightClipRow): IndexedFlightClip {
   return {
-    ...decodeClip(row),
+    ...decodeTaggedClip(row),
     flight: {
       key: row.clip_key, flightId: row.flight_id, order: row.flight_order, splitFromKey: row.split_from_key,
     },
   };
+}
+
+function decodeTaggedClip(row: TaggedClipRow): TaggedIndexedClip {
+  return { ...decodeClip(row), tags: JSON.parse(row.tags_json) as string[] };
 }
 
 function decodeClipOverview(row: FlightClipOverviewRow): IndexedFlightClip {
@@ -331,6 +344,35 @@ const SHARPNESS_SCHEMA = `
     ON sharpness_samples (run_id, t_sec, frame_index);
 `;
 
+const TAGS_SCHEMA = `
+  CREATE TABLE clip_tags (
+    file_name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    tag_key TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (file_name, size, tag_key)
+  );
+  CREATE INDEX clip_tags_by_tag ON clip_tags(tag_key);
+`;
+
+const CLIP_TAG_IDENTITY = `file_name = clip_basename(json_extract(clips.record_json, '$.path'))
+  AND clip_tags.size = clips.size`;
+const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag_key) FROM clip_tags
+  WHERE ${CLIP_TAG_IDENTITY}) AS tags_json`;
+
+function clipTagFilter(tags: readonly string[] | undefined): { clause: string; values: SQLInputValue[] } {
+  if (!tags?.length) return { clause: '', values: [] };
+  return {
+    clause: `NOT EXISTS (
+      SELECT 1 FROM json_each(?) AS requested WHERE NOT EXISTS (
+        SELECT 1 FROM clip_tags WHERE ${CLIP_TAG_IDENTITY} AND tag_key = requested.value
+      )
+    )`,
+    values: [JSON.stringify(parseArchiveTags(tags).map(archiveTagKey))],
+  };
+}
+
 interface FlightInputRow {
   clip_key: string;
   size: number;
@@ -375,6 +417,8 @@ export class ArchiveStore {
     try {
       this.db.exec('PRAGMA busy_timeout = 5000');
       this.db.exec('PRAGMA foreign_keys = ON');
+      this.db.function('clip_basename', { deterministic: true }, (file) =>
+        typeof file === 'string' ? path.basename(file) : null);
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
       this.ensureFlightIndexes();
     } catch (error) {
@@ -428,6 +472,9 @@ export class ArchiveStore {
       }
       if (version < 5) {
         this.db.exec(SHARPNESS_SCHEMA);
+      }
+      if (version < 6) {
+        this.db.exec(TAGS_SCHEMA);
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
@@ -487,18 +534,20 @@ export class ArchiveStore {
     bbox?: Bbox,
     availability?: IndexedClip['availability'],
     segmentFilter?: SegmentFilter,
+    tags?: readonly string[],
   ): IndexedFlightClip[] {
-    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter);
-    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter));
+    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter, false, tags);
+    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, false, tags));
   }
 
   listClipOverviews(
     bbox?: Bbox,
     availability?: IndexedClip['availability'],
     segmentFilter?: SegmentFilter,
+    tags?: readonly string[],
   ): IndexedFlightClip[] {
-    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter, true);
-    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true));
+    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter, true, tags);
+    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true, tags));
   }
 
   private viewportMatcher(
@@ -529,8 +578,9 @@ export class ArchiveStore {
     availability?: IndexedClip['availability'],
     segmentFilter?: SegmentFilter,
     overviewOnly = false,
+    tags?: readonly string[],
   ): IndexedFlightClip[] {
-    const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly);
+    const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly, tags);
     if (bbox === undefined) return clips;
     return clips.filter(this.viewportMatcher(bbox, clips, overviewOnly));
   }
@@ -539,9 +589,10 @@ export class ArchiveStore {
     bbox: Bbox | undefined, availability: IndexedClip['availability'] | undefined,
     matches: (clip: IndexedFlightClip) => boolean, options: { includeGaze: boolean; redact: boolean },
     segmentFilter?: SegmentFilter,
+    tags?: readonly string[],
   ) {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClipViewport(bbox, availability, segmentFilter).filter(matches);
+      const clips = this.selectClipViewport(bbox, availability, segmentFilter, false, tags).filter(matches);
       const endpoints = options.redact ? this.readLaunchEndpoints(new Set(clips.map(({ flight }) => flight.flightId))) : [];
       const gaze = options.includeGaze ? this.db.prepare('SELECT samples_json FROM clip_gaze WHERE clip_key = ?') : undefined;
       return {
@@ -577,26 +628,28 @@ export class ArchiveStore {
     return this.readNearCandidates(bbox).tracks;
   }
 
-  readNearCandidates(bbox: Bbox, point?: LatLon) {
+  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]) {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClips(bbox, undefined, true);
+      const clips = this.selectClips(bbox, undefined, true, undefined, false, tags);
       const samples = this.readSamplesByClip(clips.map(({ key }) => key));
       return {
         tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
-        gaze: point ? this.selectGazeCandidates(point) : [],
+        gaze: point ? this.selectGazeCandidates(point, tags) : [],
       };
     });
   }
 
-  private selectGazeCandidates({ lat, lon }: LatLon): { clip: IndexedClip; samples: GazeSample[] }[] {
+  private selectGazeCandidates({ lat, lon }: LatLon, tags?: readonly string[]) {
     const longitude = lon === 180 ? -180 : lon;
+    const filter = clipTagFilter(tags);
     const rows = this.db.prepare(`
-      SELECT clips.*, samples_json FROM clips JOIN clip_gaze USING (clip_key)
+      SELECT clips.*, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
       WHERE clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?
         AND clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?
+        ${filter.clause ? `AND ${filter.clause}` : ''}
       ORDER BY clip_key
-    `).all(lat, lat, longitude, longitude) as unknown as (ClipRow & { samples_json: string })[];
-    return rows.map((row) => ({ clip: decodeClip(row), samples: JSON.parse(row.samples_json) as GazeSample[] }));
+    `).all(lat, lat, longitude, longitude, ...filter.values) as unknown as (TaggedClipRow & { samples_json: string })[];
+    return rows.map((row) => ({ clip: decodeTaggedClip(row), samples: JSON.parse(row.samples_json) as GazeSample[] }));
   }
 
   readOverview(key: string): ScanPoint[][] {
@@ -644,9 +697,54 @@ export class ArchiveStore {
     return rows.map(decodeSegment);
   }
 
-  getClipByKey(key: string): IndexedClip | null {
-    const row = this.db.prepare('SELECT * FROM clips WHERE clip_key = ?').get(key) as unknown as ClipRow | undefined;
-    return row ? decodeClip(row) : null;
+  getClipByKey(key: string): TaggedIndexedClip | null {
+    const row = this.statement(`SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips WHERE clip_key = ?`)
+      .get(key) as unknown as TaggedClipRow | undefined;
+    return row ? decodeTaggedClip(row) : null;
+  }
+
+  readTagsForClips(keys: readonly string[]): Map<string, string[]> {
+    if (keys.length === 0) return new Map();
+    const rows = this.statement(`
+      SELECT clip_key, ${CLIP_TAGS_COLUMN} FROM clips WHERE clip_key IN (SELECT value FROM json_each(?))
+    `).all(JSON.stringify(keys)) as { clip_key: string; tags_json: string }[];
+    return new Map(rows.map(({ clip_key, tags_json }) => [clip_key, JSON.parse(tags_json) as string[]]));
+  }
+
+  listTags(): string[] {
+    return (this.statement(`
+      SELECT tag FROM (
+        SELECT tag, tag_key, ROW_NUMBER() OVER (PARTITION BY tag_key ORDER BY created_at, rowid) AS first_added
+        FROM clip_tags
+      ) WHERE first_added = 1 ORDER BY tag_key
+    `)
+      .all() as { tag: string }[]).map(({ tag }) => tag);
+  }
+
+  updateClipTags(key: string, operation: 'add' | 'remove', tags: readonly string[]): string[] {
+    if (tags.length === 0) throw new Error('expected at least one tag');
+    const values = parseArchiveTags(tags);
+    return this.transaction('BEGIN IMMEDIATE', () => {
+      const clip = this.statement(`
+        SELECT clip_basename(json_extract(record_json, '$.path')) AS file_name, size FROM clips WHERE clip_key = ?
+      `).get(key) as { file_name: string; size: number } | undefined;
+      if (!clip) throw new Error(`clip is not indexed: ${key}`);
+      const { file_name: fileName, size } = clip;
+      const write = operation === 'add'
+        ? this.statement('INSERT INTO clip_tags (file_name, size, tag, tag_key, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+        : this.statement('DELETE FROM clip_tags WHERE file_name = ? AND size = ? AND tag_key = ?');
+      const now = Date.now();
+      let changed = false;
+      for (const tag of values) {
+        const tagKey = archiveTagKey(tag);
+        const { changes } = operation === 'add'
+          ? write.run(fileName, size, tag, tagKey, now)
+          : write.run(fileName, size, tagKey);
+        if (changes) changed = true;
+      }
+      if (changed) this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      return this.readTagsForClips([key]).get(key) ?? [];
+    });
   }
 
   readClipVideos(keys: readonly string[]): Map<string, ArchiveVideo> {
@@ -829,26 +927,27 @@ export class ArchiveStore {
     availability?: IndexedClip['availability'];
     segmentType?: ShotType;
     minSmoothness?: number;
-  } = {}): { clip: IndexedClip; segment: KinematicShot }[] {
+    tags?: readonly string[];
+  } = {}): { clip: TaggedIndexedClip; segment: KinematicShot }[] {
     return this.transaction('BEGIN', () => {
-      const { clauses, values } = this.clipFilterClauses(filters.bbox, filters.availability, false);
+      const { clauses, values } = this.clipFilterClauses(filters.bbox, filters.availability, false, undefined, filters.tags);
       const segment = segmentFilterClauses(filters);
       clauses.push(...segment.clauses);
       values.push(...segment.values);
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const rows = this.db.prepare(`
-        SELECT clips.*, ${SEGMENT_COLUMNS}
+        SELECT clips.*, ${CLIP_TAGS_COLUMN}, ${SEGMENT_COLUMNS}
         FROM segments JOIN clips USING (clip_key)
         ${where}
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
-      `).all(...values) as unknown as (ClipRow & SegmentRow)[];
+      `).all(...values) as unknown as (TaggedClipRow & SegmentRow)[];
 
-      const decoded = rows.map((row) => ({ row, clip: decodeClip(row) }));
+      const decoded = rows.map((row) => ({ row, clip: decodeTaggedClip(row) }));
       const matchesViewport = filters.bbox === undefined
         ? undefined
         : this.viewportMatcher(filters.bbox, decoded.map(({ clip }) => clip));
       const viewportCache = new Map<string, boolean>();
-      const results: { clip: IndexedClip; segment: KinematicShot }[] = [];
+      const results: { clip: TaggedIndexedClip; segment: KinematicShot }[] = [];
       for (const { row, clip } of decoded) {
         if (matchesViewport !== undefined) {
           let matches = viewportCache.get(clip.key);
@@ -923,6 +1022,7 @@ export class ArchiveStore {
     availability: IndexedClip['availability'] | undefined,
     includeArcs: boolean,
     segmentFilter?: SegmentFilter,
+    tags?: readonly string[],
   ): { clauses: string[]; values: SQLInputValue[] } {
     const clauses: string[] = [];
     const values: SQLInputValue[] = [];
@@ -954,14 +1054,19 @@ export class ArchiveStore {
       clauses.push(`EXISTS (SELECT 1 FROM segments WHERE ${segmentClauses.join(' AND ')})`);
       values.push(...segment.values);
     }
+    const filter = clipTagFilter(tags);
+    if (filter.clause) {
+      clauses.push(filter.clause);
+      values.push(...filter.values);
+    }
     return { clauses, values };
   }
 
   private selectClips(
     bbox: Bbox | undefined, availability: IndexedClip['availability'] | undefined, includeArcs: boolean,
-    segmentFilter?: SegmentFilter, overviewOnly = false,
+    segmentFilter?: SegmentFilter, overviewOnly = false, tags?: readonly string[],
   ): IndexedFlightClip[] {
-    const { clauses, values } = this.clipFilterClauses(bbox, availability, includeArcs, segmentFilter);
+    const { clauses, values } = this.clipFilterClauses(bbox, availability, includeArcs, segmentFilter, tags);
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const columns = overviewOnly
       ? `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
@@ -969,7 +1074,7 @@ export class ArchiveStore {
          clips.overview_json, clip_flights.flight_id, clip_flights.flight_order, clip_flights.split_from_key`
       : '*';
     const rows = this.db.prepare(`
-      SELECT ${columns} FROM clips JOIN clip_flights USING (clip_key) ${where} ORDER BY clip_key
+      SELECT ${columns}, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_flights USING (clip_key) ${where} ORDER BY clip_key
     `).all(...values);
     return overviewOnly
       ? (rows as unknown as FlightClipOverviewRow[]).map(decodeClipOverview)

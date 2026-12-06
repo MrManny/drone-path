@@ -308,13 +308,13 @@ describe('createArchiveService', () => {
 
   it('returns query counts including offline clips and delegates findAtPoint with includeGaze defaulting to true', () => {
     const dir = tmpDir();
-    const onlineClip = { ...makeScanRecord(path.join(dir, 'a.mp4')), availability: 'online' as const, splitFromKey: null };
-    const offlineClip = { ...makeScanRecord(path.join(dir, 'b.mp4')), availability: 'offline' as const, splitFromKey: null };
+    const onlineClip = { ...makeScanRecord(path.join(dir, 'a.mp4')), availability: 'online' as const, splitFromKey: null, tags: [] };
+    const offlineClip = { ...makeScanRecord(path.join(dir, 'b.mp4')), availability: 'offline' as const, splitFromKey: null, tags: [] };
     const flights: ArchiveFlight[] = [
       { flightId: 'f1', clips: [onlineClip, offlineClip] },
     ];
     const hit: NearHit = {
-      clip: { ...makeScanRecord(path.join(dir, 'a.mp4')), availability: 'online' },
+      clip: { ...makeScanRecord(path.join(dir, 'a.mp4')), availability: 'online', tags: [] },
       tSec: 12.5,
       distanceM: 0,
       matchType: 'gaze',
@@ -382,7 +382,7 @@ describe('createArchiveService', () => {
 
   it('uses listArchiveFlightOverviews for viewport queries when provided', () => {
     const flights: ArchiveFlight[] = [
-      { flightId: 'f1', clips: [{ ...makeScanRecord('a.mp4'), availability: 'online', splitFromKey: null }] },
+      { flightId: 'f1', clips: [{ ...makeScanRecord('a.mp4'), availability: 'online', splitFromKey: null, tags: [] }] },
     ];
     const { service, listArchiveFlightOverviews, listArchiveFlights } = makeHarness({
       listArchiveFlightOverviews: () => flights,
@@ -409,7 +409,7 @@ describe('createArchiveService', () => {
 
   it('uses listArchiveFlights for detail: full viewport queries', () => {
     const flights: ArchiveFlight[] = [
-      { flightId: 'f1', clips: [{ ...makeScanRecord('a.mp4'), availability: 'online', splitFromKey: null }] },
+      { flightId: 'f1', clips: [{ ...makeScanRecord('a.mp4'), availability: 'online', splitFromKey: null, tags: [] }] },
     ];
     const { service, listArchiveFlightOverviews, listArchiveFlights } = makeHarness({
       listArchiveFlightOverviews: () => [],
@@ -425,8 +425,8 @@ describe('createArchiveService', () => {
   it('filters query results by folderRoot and flightId and registers poster entries', () => {
     const rootA = path.join(tmpDir(), 'rootA');
     const rootB = path.join(tmpDir(), 'rootB');
-    const clipA = { ...makeScanRecord(path.join(rootA, 'DJI_0001.MP4')), availability: 'online' as const, splitFromKey: null };
-    const clipB = { ...makeScanRecord(path.join(rootB, 'DJI_0002.MP4')), availability: 'offline' as const, splitFromKey: null };
+    const clipA = { ...makeScanRecord(path.join(rootA, 'DJI_0001.MP4')), availability: 'online' as const, splitFromKey: null, tags: [] };
+    const clipB = { ...makeScanRecord(path.join(rootB, 'DJI_0002.MP4')), availability: 'offline' as const, splitFromKey: null, tags: [] };
     const registerPoster = vi.fn((clip: PosterRegistration) => posterIdFor(clip.path, clip.mtimeMs, clip.size));
     const { service, listArchiveFlights } = makeHarness({
       listArchiveFlights: () => [
