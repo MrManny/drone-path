@@ -71,15 +71,14 @@ function posterArgs({ videoPath, durationSec }: PosterEntry): string[] {
   ];
 }
 
-function previewArgs({ videoPath, durationSec }: PosterEntry): string[] {
-  const duration = positiveDuration(durationSec);
-  if (duration < 2) {
-    const sampling = duration > 0
-      ? `tpad=stop_mode=clone:stop=-1,fps=8/${duration}:start_time=0`
-      : 'trim=end_frame=1,tpad=stop_mode=clone:stop=7';
-    return ['-i', videoPath, '-map', '0:v:0', '-vf', `${PREVIEW_SCALE},${sampling},tile=8x1`];
-  }
+function paddedPreviewArgs(videoPath: string, duration: number): string[] {
+  const sampling = duration > 0
+    ? `tpad=stop_mode=clone:stop=-1,fps=8/${duration}:start_time=0`
+    : 'trim=end_frame=1,tpad=stop_mode=clone:stop=7';
+  return ['-i', videoPath, '-map', '0:v:0', '-vf', `${PREVIEW_SCALE},${sampling},tile=8x1`];
+}
 
+function seekPreviewArgs(videoPath: string, duration: number): string[] {
   const frames = Array.from({ length: PREVIEW_FRAMES }, (_, index) => index);
   const inputs = frames.flatMap((index) => [
     '-threads', '2', '-ss', (((index + 0.5) / PREVIEW_FRAMES) * duration).toFixed(6), '-i', videoPath,
@@ -128,23 +127,29 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
 
     const directory = path.dirname(cacheFile);
     const tmpFile = path.join(directory, `${posterId}.${process.pid}.${Date.now()}.tmp.jpg`);
-    const args = [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      ...(kind === 'poster' ? posterArgs(entry) : previewArgs(entry)),
-      '-frames:v',
-      '1',
-      '-q:v',
-      '5',
-      tmpFile,
-    ];
-
     try {
       fs.mkdirSync(directory, { recursive: true });
       const tools = await options.getTools();
-      await runFfmpeg(tools.ffmpeg, args);
+      const runImage = (imageArgs: string[]) => runFfmpeg(tools.ffmpeg, [
+        '-hide_banner', '-loglevel', 'error', '-y', ...imageArgs, '-frames:v', '1', '-q:v', '5', tmpFile,
+      ]);
+      if (kind === 'poster') {
+        await runImage(posterArgs(entry));
+      } else {
+        const duration = positiveDuration(entry.durationSec);
+        const hasOutput = () => (fs.statSync(tmpFile, { throwIfNoEntry: false })?.size ?? 0) > 0;
+        if (duration >= 2) {
+          try {
+            await runImage(seekPreviewArgs(entry.videoPath, duration));
+          } catch {
+            fs.rmSync(tmpFile, { force: true });
+          }
+        }
+        if (!hasOutput()) {
+          await runImage(paddedPreviewArgs(entry.videoPath, duration));
+          if (!hasOutput()) return null;
+        }
+      }
       if (!isFile(tmpFile)) return null;
       fs.renameSync(tmpFile, cacheFile);
       return cacheFile;

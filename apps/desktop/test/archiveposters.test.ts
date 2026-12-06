@@ -254,6 +254,38 @@ describe('createArchivePosters', () => {
     expect(runFfmpeg).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['error', 'missing', 'empty'])('uses a padded strip when fast seeking returns %s', async (result) => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'longer-audio.mp4');
+    fs.writeFileSync(videoPath, 'video');
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      const output = args.at(-1)!;
+      if (args.includes('-filter_complex')) {
+        if (result === 'error') {
+          fs.writeFileSync(output, 'partial');
+          throw new Error('ffmpeg exited with code 1');
+        }
+        if (result === 'empty') fs.writeFileSync(output, '');
+        return;
+      }
+      expect(fs.existsSync(output) && fs.statSync(output).size).toBeFalsy();
+      fs.writeFileSync(output, 'strip');
+    });
+    const posters = createArchivePosters({
+      cacheDir: path.join(root, 'posters'), getTools: async () => TOOLS, runFfmpeg,
+    });
+    const id = posters.register({ path: videoPath, mtimeMs: 1, size: 2, durationSec: 5, availability: 'online' });
+    const file = path.join(root, 'previews', `${id}.jpg`);
+    await expect(posters.resolvePreview(id)).resolves.toBe(file);
+    expect(runFfmpeg).toHaveBeenCalledTimes(2);
+    expect(runFfmpeg.mock.calls[0][1]).toContain('-filter_complex');
+    const fallbackArgs = runFfmpeg.mock.calls[1][1];
+    expect(fallbackArgs.filter((arg) => arg === '-i')).toHaveLength(1);
+    expect(fallbackArgs).not.toContain('-ss');
+    expect(fallbackArgs[fallbackArgs.indexOf('-vf') + 1]).toContain('tpad=stop_mode=clone:stop=-1,fps=8/5:start_time=0,tile=8x1');
+    expect(fs.readFileSync(file, 'utf8')).toBe('strip');
+  });
+
   it.each([
     [1, 'fps=8/1'],
     [0, 'stop=7'],
