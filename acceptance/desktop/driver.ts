@@ -174,7 +174,6 @@ export class DesktopAppDriver {
   private sidepaneScrollBefore: number | null = null;
   private pipBoundsBefore: { x: number; y: number; width: number; height: number } | null = null;
   private pipMovedBounds: { x: number; y: number; width: number; height: number } | null = null;
-  private pipDefaultBounds: { x: number; y: number; width: number; height: number } | null = null;
   private readonly mainStderrLines: string[] = [];
   private readonly rendererLogLines: string[] = [];
 
@@ -713,11 +712,6 @@ export class DesktopAppDriver {
     });
   }
 
-  async noteDefaultPipBounds(): Promise<void> {
-    await this.assertReviewLayout('overlay');
-    this.pipDefaultBounds = await this.readPipBounds();
-  }
-
   private async dragPipHandle(locator: Locator, dx: number, dy: number): Promise<void> {
     const page = this.requirePage();
     this.pipBoundsBefore = await this.readPipBounds();
@@ -795,18 +789,6 @@ export class DesktopAppDriver {
 
   async assertPipInsideVideoPane(): Promise<void> {
     await this.assertReviewLayout('overlay');
-  }
-
-  async assertPipReturnedToDefaultBounds(): Promise<void> {
-    const expected = this.pipDefaultBounds;
-    if (!expected) throw new Error('no default PiP bounds were recorded');
-    await poll('the PiP map to return to its default bounds', async () => {
-      const now = await this.readPipBounds();
-      return Math.abs(now.x - expected.x) <= 2
-        && Math.abs(now.y - expected.y) <= 2
-        && Math.abs(now.width - expected.width) <= 2
-        && Math.abs(now.height - expected.height) <= 2;
-    });
   }
 
   async assertReviewMapHasNoCredits(): Promise<void> {
