@@ -104,7 +104,15 @@ it('rejects an unsupported database schema and leaves its version intact', () =>
   const db = new DatabaseSync(file);
   try {
     db.exec(`PRAGMA user_version = ${newer}`);
-    expect(() => new ArchiveStore(file)).toThrow(`unsupported archive database schema version: ${newer}`);
+    let caught: unknown;
+    try {
+      new ArchiveStore(file);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toBe(`unsupported archive database schema version: ${newer}`);
+    expect((caught as Error & { code?: string }).code).toBe('ARCHIVE_SCHEMA_UNSUPPORTED');
     expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(newer);
   } finally {
     db.close();

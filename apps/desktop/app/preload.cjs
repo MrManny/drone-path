@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('dronepath', {
   pickArchiveExportOutput: (...args) => ipcRenderer.invoke('dronepath:archive:pick-export-output', ...args),
   exportArchive: (...args) => ipcRenderer.invoke('dronepath:archive:export', ...args),
   pruneArchiveOffline: (...args) => ipcRenderer.invoke('dronepath:archive:prune-offline', ...args),
+  resetArchiveIndex: (...args) => ipcRenderer.invoke('dronepath:archive:reset-index', ...args),
   onExportCapture: (cb) => subscribe('dronepath:export:capture', cb),
   onExportDone: (cb) => subscribe('dronepath:export:done', cb),
   onPreparing: (cb) => subscribe('dronepath:preparing', () => cb()),

@@ -347,6 +347,10 @@ function registerArchiveHandlers(controller, devUrl, log) {
     ok: true,
     removed: controller.pruneArchiveOffline(),
   }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.resetArchiveIndex, () => {
+    controller.resetArchiveIndex();
+    return { ok: true };
+  });
 }
 
 /**

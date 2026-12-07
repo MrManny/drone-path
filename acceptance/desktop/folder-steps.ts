@@ -2,9 +2,25 @@ import fs from 'node:fs';
 
 import { Given, Then, When } from '@cucumber/cucumber';
 
+import { DesktopFixtureWorkspace } from './fixtures.js';
 import type { DesktopWorld } from './world.js';
 
 const SCAN_TIMEOUT_MS = 120_000;
+
+Given(
+  /^"([^"]+)" is configured as a watched folder containing "([^"]+)" with the (.+) route$/,
+  { timeout: SCAN_TIMEOUT_MS },
+  async function (this: DesktopWorld, folder: string, recording: string, route: string) {
+    const workspace = DesktopFixtureWorkspace.create();
+    this.driver.attachWorkspace(workspace);
+    await workspace.addRecording(folder, { recording, route });
+    workspace.watch(folder);
+  },
+);
+
+Given('the local archive database has an unsupported newer schema version', function (this: DesktopWorld) {
+  this.driver.requireWorkspace().writeUnsupportedArchiveSchema();
+});
 
 Given(
   /^the unindexed "([^"]+)" folder contains "([^"]+)" with the (.+) route$/,
@@ -70,3 +86,20 @@ Then(
     await this.driver.assertLibrarySameAsBefore();
   },
 );
+
+Then(
+  'an archive error notice warns that resetting will clear saved tags and offers an option to reset the index',
+  async function (this: DesktopWorld) {
+    await this.driver.assertArchiveErrorNoticeWithReset();
+  },
+);
+
+When('I choose to reset the index and the scan finishes', { timeout: SCAN_TIMEOUT_MS }, async function (
+  this: DesktopWorld,
+) {
+  await this.driver.resetArchiveIndex();
+});
+
+Then('the error notice clears', async function (this: DesktopWorld) {
+  await this.driver.assertArchiveErrorNoticeCleared();
+});

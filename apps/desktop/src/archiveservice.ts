@@ -81,6 +81,7 @@ export interface ArchiveService {
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   exportArchive(request: ArchiveExportRequest): void;
   pruneOffline(): number;
+  resetIndex(): void;
   clipAvailability(clipPath: string): ArchiveAvailability | null;
   fileExists(filePath: string): boolean;
 }
@@ -182,6 +183,22 @@ function defaultIsDir(dirPath: string): boolean {
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
+}
+
+function nextBackupPath(dbPath: string): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  let candidate = `${dbPath}.bak-${stamp}`;
+  let index = 1;
+  while (
+    fs.existsSync(candidate) ||
+    fs.existsSync(`${candidate}-wal`) ||
+    fs.existsSync(`${candidate}-shm`) ||
+    fs.existsSync(`${candidate}-journal`)
+  ) {
+    candidate = `${dbPath}.bak-${stamp}-${index}`;
+    index += 1;
+  }
+  return candidate;
 }
 
 function isWithinScanRoot(root: string, filePath: string): boolean {
@@ -479,6 +496,42 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
 
     pruneOffline(): number {
       return withArchiveStoreFn(dbPath, (store) => store.pruneOffline());
+    },
+
+    resetIndex(): void {
+      if (activeScan !== null) {
+        throw codedDesktopError('ARCHIVE_SCAN_RUNNING', 'an archive scan is already running');
+      }
+      if (fs.existsSync(dbPath)) {
+        let unsupportedSchema = false;
+        try {
+          withArchiveStoreFn(dbPath, () => {});
+        } catch (error) {
+          unsupportedSchema =
+            errorMessage(error).includes('unsupported archive database schema version:');
+          if (!unsupportedSchema) throw error;
+        }
+        if (!unsupportedSchema) {
+          throw codedDesktopError(
+            'INVALID_REQUEST',
+            'archive database schema is supported; reset is not needed',
+          );
+        }
+        const backupPath = nextBackupPath(dbPath);
+        fs.renameSync(dbPath, backupPath);
+        for (const suffix of ['-wal', '-shm', '-journal']) {
+          const sidecar = `${dbPath}${suffix}`;
+          if (fs.existsSync(sidecar)) {
+            fs.renameSync(sidecar, `${backupPath}${suffix}`);
+          }
+        }
+      } else {
+        for (const suffix of ['-wal', '-shm', '-journal']) {
+          fs.rmSync(`${dbPath}${suffix}`, { force: true });
+        }
+      }
+      withArchiveStoreFn(dbPath, () => {});
+      log('archive index reset');
     },
 
     clipAvailability(clipPath: string): ArchiveAvailability | null {

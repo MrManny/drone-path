@@ -10,6 +10,7 @@ import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { Notice } from './Notice.js';
+import type { NoticeAction } from './Notice.js';
 
 export function formatArchiveScanStatus(
   scanning: boolean,
@@ -42,6 +43,7 @@ export interface WatchedFoldersPanelProps {
   lastPrunedCount: number | null;
   scanProgress: ArchiveScanProgress | null;
   error: StructuredError | null;
+  errorAction?: NoticeAction;
   confirmPruneOpen?: boolean;
   onConfirmPruneChange?: (open: boolean) => void;
   onAddFolder: () => void;
@@ -63,6 +65,7 @@ export function WatchedFoldersPanel({
   lastPrunedCount,
   scanProgress,
   error,
+  errorAction,
   confirmPruneOpen: controlledConfirmPrune,
   onConfirmPruneChange,
   onAddFolder,
@@ -83,7 +86,7 @@ export function WatchedFoldersPanel({
   if (confirmPruneOpen) {
     return (
       <>
-        {error ? <ErrorNotice error={error} onDismiss={onDismissError} /> : null}
+        {error ? <ErrorNotice error={error} action={errorAction} onDismiss={onDismissError} /> : null}
         <Notice tone="warning">
           {t('archiveWorkspace.pruneOfflineConfirm', { count: offlineCount })}
         </Notice>
@@ -110,7 +113,7 @@ export function WatchedFoldersPanel({
 
   return (
     <>
-      {error ? <ErrorNotice error={error} onDismiss={onDismissError} /> : null}
+      {error ? <ErrorNotice error={error} action={errorAction} onDismiss={onDismissError} /> : null}
       {lastPrunedCount !== null && lastPrunedCount > 0 ? (
         <Notice tone="info" onDismiss={onDismissPruneStatus}>
           {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}

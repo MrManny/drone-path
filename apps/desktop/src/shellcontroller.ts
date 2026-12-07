@@ -143,6 +143,7 @@ export interface IpcController {
   approveArchiveExportOut(outPath: string): void;
   exportArchive(raw: unknown): string;
   pruneArchiveOffline(): number;
+  resetArchiveIndex(): void;
   liveWindow(): ShellWindow | null;
   translator(): Translate;
 }
@@ -508,6 +509,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     pruneArchiveOffline(): number {
       return requireArchiveService().pruneOffline();
+    },
+    resetArchiveIndex(): void {
+      requireArchiveService().resetIndex();
     },
     liveWindow,
     translator: currentTranslator,

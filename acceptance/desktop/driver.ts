@@ -1424,6 +1424,34 @@ export class DesktopAppDriver {
     if (!ok) throw new Error(`expected watched folders ${JSON.stringify(expected)}, got ${JSON.stringify(roots)}`);
   }
 
+  async assertArchiveErrorNoticeWithReset(): Promise<void> {
+    const notice = this.sidepane().getByRole('alert');
+    await notice.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const text = (await notice.textContent()) ?? '';
+    if (!/Saved recording tags/i.test(text)) {
+      throw new Error(`expected archive error notice to warn about saved tags, got ${JSON.stringify(text)}`);
+    }
+    await notice.getByRole('button', { name: 'Reset and rebuild index', exact: true }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+  }
+
+  async resetArchiveIndex(): Promise<void> {
+    const workspace = this.requireWorkspace();
+    await this.sidepane()
+      .getByRole('alert')
+      .getByRole('button', { name: 'Reset and rebuild index', exact: true })
+      .click();
+    workspace.markIndexed();
+    await this.waitForRecordingCount(workspace.indexedClips.length);
+    await this.waitForScanIdle();
+  }
+
+  async assertArchiveErrorNoticeCleared(): Promise<void> {
+    await this.sidepane().getByRole('alert').waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
   // ---- Exports -------------------------------------------------------------
 
   async chooseExportMenuItem(label: string): Promise<void> {

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +11,7 @@ import { updateArchiveClipTags } from 'drone-path-archive/query';
 import type { ArchiveFlight, NearHit } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
-import { archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
+import { ARCHIVE_SCHEMA_VERSION, archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
 import type { ArchiveStore } from 'drone-path-archive/store';
 import { SHARPNESS_ANALYZER_METHOD, SHARPNESS_ANALYZER_VERSION } from 'drone-path-core/sharpness';
 import type { ArchiveScanProgress } from '../shared/ipc.js';
@@ -626,5 +627,148 @@ describe('createArchiveService', () => {
     expect(afterPrune.totalCount).toBe(1);
     expect(afterPrune.offlineCount).toBe(0);
     expect(afterPrune.flights.flatMap((f) => f.clips).map((c) => c.path)).toEqual([localKept]);
+  });
+
+  it('resetIndex removes an incompatible schema database and sidecars while keeping configured roots', async () => {
+    const base = tmpDir();
+    const root = path.join(base, 'Coast');
+    fs.mkdirSync(root, { recursive: true });
+    const clipPath = path.join(root, 'harbor-pass.mp4');
+    fs.writeFileSync(clipPath, 'mp4');
+    fs.writeFileSync(path.join(root, 'harbor-pass.srt'), SRT_SAMPLE);
+
+    const dbPath = path.join(base, 'archive.sqlite');
+    const incompatible = new DatabaseSync(dbPath);
+    incompatible.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION + 2}`);
+    incompatible.close();
+    fs.writeFileSync(`${dbPath}-wal`, 'stale-wal');
+    fs.writeFileSync(`${dbPath}-shm`, 'stale-shm');
+
+    let state = addArchiveRoot(emptyAppState(), root);
+    const service = createArchiveService({
+      getRoots: () => state.archiveRoots,
+      addRootState: (dir) => (state = addArchiveRoot(state, dir)).archiveRoots,
+      removeRootState: (dir) => (state = removeArchiveRoot(state, dir)).archiveRoots,
+      deps: {
+        dbPath,
+        getTools: async () => TOOLS,
+      },
+    });
+
+    expect(() => service.query()).toThrow('unsupported archive database schema version');
+
+    service.resetIndex();
+
+    const backups = fs.readdirSync(base).filter((name) => name.startsWith('archive.sqlite.bak-'));
+    expect(backups).toContainEqual(expect.stringMatching(/^archive\.sqlite\.bak-\d{4}-\d{2}-\d{2}T/));
+    expect(fs.existsSync(`${dbPath}-wal`)).toBe(false);
+    expect(fs.existsSync(`${dbPath}-shm`)).toBe(false);
+    expect(service.listRoots()).toEqual([root]);
+    expect(service.query().totalCount).toBe(0);
+
+    await expect(service.scan()).resolves.toEqual({ scanned: 1 });
+    expect(service.query().flights.flatMap((f) => f.clips).map((c) => c.path)).toEqual([clipPath]);
+
+    // A second incompatible reset preserves the first backup rather than overwriting it.
+    const secondIncompatible = new DatabaseSync(dbPath);
+    secondIncompatible.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION + 3}`);
+    secondIncompatible.close();
+    service.resetIndex();
+    const allBackups = fs.readdirSync(base).filter((name) => name.startsWith('archive.sqlite.bak-'));
+    expect(allBackups).toHaveLength(2);
+  });
+
+  it('resetIndex preserves uncheckpointed -wal, -shm, and -journal sidecars alongside the backup', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    fs.writeFileSync(dbPath, 'main-db');
+    fs.writeFileSync(`${dbPath}-wal`, 'wal-frames');
+    fs.writeFileSync(`${dbPath}-shm`, 'shm-index');
+    fs.writeFileSync(`${dbPath}-journal`, 'rollback-journal');
+
+    let calls = 0;
+    const service = createArchiveService({
+      getRoots: () => [],
+      addRootState: () => [],
+      removeRootState: () => [],
+      deps: {
+        dbPath,
+        withArchiveStore: ((() => {
+          calls += 1;
+          if (calls === 1) throw new Error('unsupported archive database schema version: 99');
+          return undefined;
+        }) as unknown) as typeof withArchiveStore,
+      },
+    });
+
+    service.resetIndex();
+
+    const backupMain = fs
+      .readdirSync(base)
+      .find((name) => /^archive\.sqlite\.bak-\d{4}-\d{2}-\d{2}T/.test(name) && !name.endsWith('-wal') && !name.endsWith('-shm') && !name.endsWith('-journal'));
+    expect(backupMain).toBeDefined();
+    expect(fs.readFileSync(path.join(base, backupMain!), 'utf8')).toBe('main-db');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-wal`), 'utf8')).toBe('wal-frames');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-shm`), 'utf8')).toBe('shm-index');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-journal`), 'utf8')).toBe('rollback-journal');
+    expect(fs.existsSync(`${dbPath}-wal`)).toBe(false);
+    expect(fs.existsSync(`${dbPath}-shm`)).toBe(false);
+    expect(fs.existsSync(`${dbPath}-journal`)).toBe(false);
+  });
+
+  it('resetIndex refuses to wipe a supported-schema archive database', async () => {
+    const base = tmpDir();
+    const root = path.join(base, 'Coast');
+    fs.mkdirSync(root, { recursive: true });
+    const clipPath = path.join(root, 'harbor-pass.mp4');
+    fs.writeFileSync(clipPath, 'mp4');
+    fs.writeFileSync(path.join(root, 'harbor-pass.srt'), SRT_SAMPLE);
+
+    const dbPath = path.join(base, 'archive.sqlite');
+    let state = addArchiveRoot(emptyAppState(), root);
+    const service = createArchiveService({
+      getRoots: () => state.archiveRoots,
+      addRootState: (dir) => (state = addArchiveRoot(state, dir)).archiveRoots,
+      removeRootState: (dir) => (state = removeArchiveRoot(state, dir)).archiveRoots,
+      deps: { dbPath, getTools: async () => TOOLS },
+    });
+
+    await expect(service.scan()).resolves.toEqual({ scanned: 1 });
+    service.editTag({ path: clipPath, operation: 'add', tag: 'Harbor' });
+
+    expect(() => service.resetIndex()).toThrow(
+      'archive database schema is supported; reset is not needed',
+    );
+    expect(service.query().flights[0].clips[0].tags).toEqual(['Harbor']);
+  });
+
+  it('resetIndex rejects when an archive scan is already running', async () => {
+    const base = tmpDir();
+    const root = path.join(base, 'Coast');
+    fs.mkdirSync(root, { recursive: true });
+    const dbPath = path.join(base, 'archive.sqlite');
+    let state = addArchiveRoot(emptyAppState(), root);
+
+    let releaseScan = () => {};
+    const service = createArchiveService({
+      getRoots: () => state.archiveRoots,
+      addRootState: (dir) => (state = addArchiveRoot(state, dir)).archiveRoots,
+      removeRootState: (dir) => (state = removeArchiveRoot(state, dir)).archiveRoots,
+      deps: {
+        dbPath,
+        scanArchive: async () => {
+          await new Promise<void>((resolve) => {
+            releaseScan = resolve;
+          });
+          return [];
+        },
+      },
+    });
+
+    const pending = service.scan();
+    await Promise.resolve();
+    expect(() => service.resetIndex()).toThrow('an archive scan is already running');
+    releaseScan();
+    await pending;
   });
 });

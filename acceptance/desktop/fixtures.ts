@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
-import { archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
+import { ARCHIVE_SCHEMA_VERSION, archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -307,6 +308,16 @@ export class DesktopFixtureWorkspace {
     const dir = this.folderDir(folderName);
     if (!this.watched.includes(dir)) this.watched.push(dir);
     this.writeAppState();
+  }
+
+  /** Writes an archive database with a schema version newer than this build supports. */
+  writeUnsupportedArchiveSchema(): void {
+    const db = new DatabaseSync(this.archiveDbPath);
+    try {
+      db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION + 1}`);
+    } finally {
+      db.close();
+    }
   }
 
   unwatch(folderName: string): void {

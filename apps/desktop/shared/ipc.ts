@@ -44,6 +44,7 @@ export const IPC_INVOKE_CHANNELS = {
   pickArchiveExportOutput: 'dronepath:archive:pick-export-output',
   exportArchive: 'dronepath:archive:export',
   pruneArchiveOffline: 'dronepath:archive:prune-offline',
+  resetArchiveIndex: 'dronepath:archive:reset-index',
 } as const;
 
 export const IPC_EVENT_CHANNELS = {
@@ -407,6 +408,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.pruneArchiveOffline]: {
     args: [];
     result: ArchivePruneOfflineResult;
+  };
+  [IPC_INVOKE_CHANNELS.resetArchiveIndex]: {
+    args: [];
+    result: IpcAck;
   };
 }
 
