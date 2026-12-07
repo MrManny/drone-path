@@ -693,10 +693,11 @@ describe('createArchiveService', () => {
       removeRootState: () => [],
       deps: {
         dbPath,
-        withArchiveStore: () => {
+        withArchiveStore: ((() => {
           calls += 1;
           if (calls === 1) throw new Error('unsupported archive database schema version: 99');
-        },
+          return undefined;
+        }) as unknown) as typeof withArchiveStore,
       },
     });
 
