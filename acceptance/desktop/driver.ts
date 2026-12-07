@@ -702,6 +702,63 @@ export class DesktopAppDriver {
     });
   }
 
+  async assertReviewMapHasNoCredits(): Promise<void> {
+    const mapCard = this.requirePage().locator('.stage .map-card');
+    await mapCard.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await poll('the Review map to contain no attribution links or credit text', async () => {
+      const links = await mapCard.getByRole('link').count();
+      const creditText = await mapCard
+        .getByText(/Esri|OpenStreetMap|OpenTopoMap|Mapterhorn|EOxCloudless/i)
+        .count();
+      return links === 0 && creditText === 0;
+    });
+  }
+
+  async assertPlaybackBarMapCredits(buttonName: string, creditName: string): Promise<void> {
+    const transport = this.requirePage().locator('.explorer-player .transport');
+    await transport.getByRole('button', { name: buttonName, exact: true }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+    await transport.getByRole('link', { name: creditName, exact: true }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+  }
+
+  async assertMapCreditsPopover(title: string, layer: string, href: string): Promise<void> {
+    const popover = this.requirePage().getByRole('region', { name: title, exact: true });
+    await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await popover.getByText(layer, { exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await poll(`the "${title}" popover to link to ${href}`, async () => {
+      const links = popover.getByRole('link');
+      const count = await links.count();
+      for (let i = 0; i < count; i += 1) {
+        const link = links.nth(i);
+        if ((await link.isVisible()) && (await link.getAttribute('href')) === href) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  async assertPopoverClosed(title: string): Promise<void> {
+    await this.requirePage()
+      .getByRole('region', { name: title, exact: true })
+      .waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async assertButtonFocused(name: string): Promise<void> {
+    const page = this.requirePage();
+    await poll(`focus to return to "${name}"`, async () => page.evaluate((targetName) => {
+      const active = document.activeElement;
+      if (!active || active.tagName !== 'BUTTON') return false;
+      const label = active.getAttribute('aria-label') ?? active.textContent?.trim();
+      return label === targetName;
+    }, name));
+  }
+
   async assertReviewHeader(title: string, date?: string): Promise<void> {
     const header = this.requirePage().locator('.workspace-header .header-project');
     await header.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({
