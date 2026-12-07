@@ -47,6 +47,8 @@ relative paths across workspace boundaries.
 - Behavior changes ship with tests: sunny and common rainy cases; a bug fix issue
   gets a regression test. Use parameterized tests (`describe.for`/`describe.each`)
   for bulk cases.
+- Test observable behavior, not styling: never write unit tests based purely on
+  CSS classes or stylesheet text, and skip tests for purely visual CSS polish.
 
 ## Executable specifications & human ownership
 
