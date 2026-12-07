@@ -1,5 +1,31 @@
 # drone-path
 
+## 2.3.0
+
+### Core libraries
+
+- **New:** Hide on-map credits with `SceneData.attributionOnMap: false`, and
+  derive layer credits with `parseAttributionCredits` from
+  `drone-path-engine/renderer/tilesources`. Rendered videos are unchanged.
+
+### CLI
+
+- **Internal:** Republish 2.2.0 unchanged alongside the 2.3.0 release.
+
+### Desktop
+
+- **New:** See OpenStreetMap trees, tree rows, and forests as 3D trees on the
+  terrain alongside buildings in 3D flight replay; turn them on with
+  **Buildings & trees**.
+- **New:** Move the Picture-in-picture minimap by its top handle, resize it
+  from any edge or corner, and restore it with **Reset PiP layout**.
+- **Updated:** Map credits sit in the playback bar below the video instead of
+  covering the map, with a keyboard-accessible **Map credits** popover listing
+  full credits for the active layers.
+- **Updated:** The video pane in Review has square corners, matching the map
+  pane.
+- **Updated:** Refreshed app icon: a coral drone on a charcoal badge.
+
 ## 2.2.0
 
 ### Core libraries

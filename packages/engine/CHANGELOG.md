@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.3.0
+
+- **New:** Hide on-map credits with `SceneData.attributionOnMap: false`, and
+  derive layer credits with `parseAttributionCredits` from
+  `drone-path-engine/renderer/tilesources`. Rendered videos are unchanged.
+
 ## 2.2.0
 
 - **Internal:** Remove unused public exports: `StripLabels` and
