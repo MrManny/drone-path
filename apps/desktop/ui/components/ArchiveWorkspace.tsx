@@ -121,6 +121,7 @@ export function ArchiveWorkspace({
     offlineCount,
     visibleOfflineCount,
     scanning,
+    resettingIndex,
     pruning,
     lastPrunedCount,
     scanProgress,
@@ -158,6 +159,7 @@ export function ArchiveWorkspace({
     cancelScan,
     revealClip,
     pruneOffline,
+    resetIndex,
     dismissPruneStatus,
     dismissError,
   } = archive;
@@ -246,8 +248,20 @@ export function ArchiveWorkspace({
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
       <OpenNotice state={openState} onDismiss={onDismissOpenState} />
     ) : null;
+  const errorAction =
+    error?.code === 'ARCHIVE_SCHEMA_UNSUPPORTED'
+      ? {
+          label: resettingIndex
+            ? t('archiveWorkspace.resettingIndex')
+            : t('archiveWorkspace.resetIndex'),
+          onClick: () => void resetIndex(),
+          disabled: resettingIndex || scanning,
+        }
+      : undefined;
   const archiveErrorNotice =
-    error && !foldersOpen ? <ErrorNotice error={error} onDismiss={dismissError} /> : null;
+    error && !foldersOpen ? (
+      <ErrorNotice error={error} action={errorAction} onDismiss={dismissError} />
+    ) : null;
   const scanNotice = scanning && !foldersOpen && scanStatusText ? (
     <div className="archive-scan-banner" role="status">
       <span className="hint">{scanStatusText}</span>
@@ -625,6 +639,7 @@ export function ArchiveWorkspace({
                 lastPrunedCount={lastPrunedCount}
                 scanProgress={scanProgress}
                 error={error}
+                errorAction={errorAction}
                 confirmPruneOpen={confirmPruneOpen}
                 onConfirmPruneChange={setConfirmPruneOpen}
                 onAddFolder={onOpenFolder}

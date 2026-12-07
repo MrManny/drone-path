@@ -634,7 +634,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(42);
+    expect(new Set(allChannels).size).toBe(43);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -947,6 +947,7 @@ describe('archive IPC handlers (#326)', () => {
       findAtPoint,
       exportArchive,
       pruneOffline,
+      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => fileExists,
     });
@@ -1086,6 +1087,7 @@ describe('archive IPC handlers (#326)', () => {
       findAtPoint: () => [],
       exportArchive: vi.fn(),
       pruneOffline: () => 0,
+      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => fileExists,
     });
@@ -1207,6 +1209,7 @@ describe('archive IPC handlers (#326)', () => {
       findAtPoint: () => [],
       exportArchive: vi.fn(),
       pruneOffline: () => 0,
+      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => true,
     });

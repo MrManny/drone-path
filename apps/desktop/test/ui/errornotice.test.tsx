@@ -63,4 +63,19 @@ describe('ErrorNotice', () => {
     render(<ErrorNotice error={{ code: 'UNKNOWN', detail: 'boom' }} />);
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });
+
+  it('renders an action button and warns about cleared tags for ARCHIVE_SCHEMA_UNSUPPORTED', () => {
+    const onReset = vi.fn();
+    render(
+      <ErrorNotice
+        error={{ code: 'ARCHIVE_SCHEMA_UNSUPPORTED', detail: 'unsupported archive database schema version: 99' }}
+        action={{ label: 'Reset and rebuild index', onClick: onReset }}
+      />,
+    );
+    expect(
+      screen.getByText(/Saved recording tags and cached sharpness runs will be cleared/i),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset and rebuild index' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

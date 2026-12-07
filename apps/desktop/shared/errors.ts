@@ -41,6 +41,7 @@ export type DesktopErrorCode =
   | 'ARCHIVE_ROOT_INVALID'
   | 'ARCHIVE_CLIP_OFFLINE'
   | 'ARCHIVE_EXPORT_FAILED'
+  | 'ARCHIVE_SCHEMA_UNSUPPORTED'
   | 'BACKEND_ERROR'
   | 'UNKNOWN';
 
@@ -160,6 +161,12 @@ export function classifyError(
     if (isRecord(node) && node.name === 'ZodError') {
       return structuredError('INVALID_REQUEST', detail);
     }
+  }
+
+  // Electron IPC rejections on handleQuery channels strip custom .code properties,
+  // leaving only the error message string.
+  if (detail.includes('unsupported archive database schema version:')) {
+    return structuredError('ARCHIVE_SCHEMA_UNSUPPORTED', detail);
   }
 
   return structuredError(fallbackCode, detail);

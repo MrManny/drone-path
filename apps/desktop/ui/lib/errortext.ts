@@ -83,6 +83,7 @@ const CODE_MESSAGES: Partial<Record<DesktopErrorCode, (error: StructuredError, t
         })
       : t('errors.archiveClipOffline', { name: String(error.params?.name ?? '') }),
   ARCHIVE_EXPORT_FAILED: (_error, t) => t('errors.archiveExportFailed'),
+  ARCHIVE_SCHEMA_UNSUPPORTED: (_error, t) => t('errors.archiveSchemaUnsupported'),
   UNKNOWN: (_error, t) => t('errors.unknown'),
 };
 

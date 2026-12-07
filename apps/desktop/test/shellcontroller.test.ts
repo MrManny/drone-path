@@ -245,6 +245,7 @@ describe('createShellController IPC coordination and update state', () => {
       findAtPoint: () => [],
       exportArchive,
       pruneOffline,
+      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => exists,
     });
@@ -312,6 +313,7 @@ describe('createShellController IPC coordination and update state', () => {
       findAtPoint: () => [],
       exportArchive,
       pruneOffline: () => 0,
+      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => exists,
     });

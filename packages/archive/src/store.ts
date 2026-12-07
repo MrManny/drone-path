@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue, StatementSync } from 'node:sqlite';
 
+import { codedError } from 'drone-path-core/errors';
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
@@ -447,7 +448,10 @@ export class ArchiveStore {
       const version = this.schemaVersion();
       if (version === ARCHIVE_SCHEMA_VERSION) return;
       if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > ARCHIVE_SCHEMA_VERSION) {
-        throw new Error(`unsupported archive database schema version: ${String(version)}`);
+        throw codedError(`unsupported archive database schema version: ${String(version)}`, {
+          code: 'ARCHIVE_SCHEMA_UNSUPPORTED',
+          params: { version: String(version) },
+        });
       }
       if (version === 0) {
         if (this.db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {

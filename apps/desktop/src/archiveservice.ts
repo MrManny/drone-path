@@ -81,6 +81,7 @@ export interface ArchiveService {
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   exportArchive(request: ArchiveExportRequest): void;
   pruneOffline(): number;
+  resetIndex(): void;
   clipAvailability(clipPath: string): ArchiveAvailability | null;
   fileExists(filePath: string): boolean;
 }
@@ -479,6 +480,17 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
 
     pruneOffline(): number {
       return withArchiveStoreFn(dbPath, (store) => store.pruneOffline());
+    },
+
+    resetIndex(): void {
+      if (activeScan !== null) {
+        throw codedDesktopError('ARCHIVE_SCAN_RUNNING', 'an archive scan is already running');
+      }
+      for (const suffix of ['', '-wal', '-shm', '-journal']) {
+        fs.rmSync(`${dbPath}${suffix}`, { force: true });
+      }
+      withArchiveStoreFn(dbPath, () => {});
+      log('archive index reset');
     },
 
     clipAvailability(clipPath: string): ArchiveAvailability | null {

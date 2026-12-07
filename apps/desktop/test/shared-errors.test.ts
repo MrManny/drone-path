@@ -133,6 +133,27 @@ describe('classifyError', () => {
       params: { frames: 10, fps: '30', expectedFrames: 12, expectedFps: '30' },
     });
   });
+
+  it('classifies unsupported archive schema errors from both coded throws and serialized IPC rejections', () => {
+    const coded = codedError('unsupported archive database schema version: 99', {
+      code: 'ARCHIVE_SCHEMA_UNSUPPORTED',
+      params: { version: '99' },
+    });
+    expect(classifyError(coded)).toEqual({
+      code: 'ARCHIVE_SCHEMA_UNSUPPORTED',
+      detail: 'unsupported archive database schema version: 99',
+      params: { version: '99' },
+    });
+
+    const ipcRejected = new Error(
+      "Error invoking remote method 'dronepath:archive:query': Error: unsupported archive database schema version: 99",
+    );
+    expect(classifyError(ipcRejected)).toEqual({
+      code: 'ARCHIVE_SCHEMA_UNSUPPORTED',
+      detail:
+        "Error invoking remote method 'dronepath:archive:query': Error: unsupported archive database schema version: 99",
+    });
+  });
 });
 
 describe('fromIpcFailure', () => {

@@ -45,6 +45,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   offlineCount: number;
   visibleOfflineCount: number;
   scanning: boolean;
+  resettingIndex: boolean;
   pruning: boolean;
   lastPrunedCount: number | null;
   scanProgress: ArchiveScanProgress | null;
@@ -78,6 +79,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   cancelScan: () => Promise<void>;
   revealClip: (clipPath: string) => Promise<void>;
   pruneOffline: () => Promise<number | null>;
+  resetIndex: () => Promise<void>;
   dismissPruneStatus: () => void;
   dismissError: () => void;
 }
@@ -127,6 +129,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [totalCount, setTotalCount] = useState(0);
   const [offlineCount, setOfflineCount] = useState(0);
   const [scanning, setScanning] = useState(false);
+  const [resettingIndex, setResettingIndex] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [lastPrunedCount, setLastPrunedCount] = useState<number | null>(null);
   const [scanProgress, setScanProgress] = useState<ArchiveScanProgress | null>(null);
@@ -206,7 +209,14 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   }, [bridgeCalls, refreshQuery, tagSequence]);
 
   useEffect(() => {
-    if (roots.length === 0 || !tryBridgeMethod('archiveTagState')) return;
+    if (
+      roots.length === 0 ||
+      resettingIndex ||
+      error?.code === 'ARCHIVE_SCHEMA_UNSUPPORTED' ||
+      !tryBridgeMethod('archiveTagState')
+    ) {
+      return;
+    }
     const refresh = () => { void refreshTagState(); };
     refresh();
     const timer = window.setInterval(refresh, 2000);
@@ -215,7 +225,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
     };
-  }, [roots.length, refreshTagState]);
+  }, [error?.code, refreshTagState, resettingIndex, roots.length]);
 
   const editTag = useCallback(async (edit: ArchiveTagEdit): Promise<boolean> =>
     (await bridgeCalls.runAck('editArchiveTag', [edit], {
@@ -356,6 +366,30 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const dismissPruneStatus = useCallback(() => setLastPrunedCount(null), []);
   const dismissError = useCallback(() => setError(null), []);
 
+  const resetIndex = useCallback(async (): Promise<void> => {
+    await bridgeCalls.runAck('resetArchiveIndex', [], {
+      clearError: true,
+      onStart: () => {
+        setResettingIndex(true);
+        setLastPrunedCount(null);
+      },
+      onOk: async () => {
+        tagRevision.current = undefined;
+        setKnownTags([]);
+        setFlights([]);
+        setTotalCount(0);
+        setOfflineCount(0);
+        clearPointQuery();
+        if (rootsRef.current.length > 0) {
+          await runScan();
+        } else {
+          await refreshQuery();
+        }
+      },
+      onSettled: () => setResettingIndex(false),
+    });
+  }, [bridgeCalls, clearPointQuery, refreshQuery, runScan]);
+
   const libraryBounds = useMemo(
     () => computeItemsBounds(extractClipSpatialItems(flights)),
     [flights],
@@ -433,6 +467,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     offlineCount,
     visibleOfflineCount: visibleCounts.offline,
     scanning,
+    resettingIndex,
     pruning,
     lastPrunedCount,
     scanProgress,
@@ -466,6 +501,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     cancelScan,
     revealClip,
     pruneOffline,
+    resetIndex,
     dismissPruneStatus,
     dismissError,
   };
