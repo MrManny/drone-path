@@ -1,6 +1,6 @@
 ---
 name: gherkin-scenarios
-description: Draft Gherkin scenario proposals and review acceptance specifications for Drone Path Desktop, CLI, and MCP.
+description: Use this skill when drafting Gherkin scenarios from acceptance criteria or reviewing proposed scenarios for Drone Path Desktop, CLI, or MCP.
 ---
 
 # Draft and review Gherkin scenarios
@@ -20,6 +20,26 @@ Retain an interface detail when changing it would change what the example proves
 - **MCP.** To exercise offline filtering, name `archive_list_clips`, give it an offline availability filter, and identify the expected recording from a fixture with both online and offline clips. [Archive MCP tools](../../../specs/archive/mcp-tools.feature)
 
 Use a short Background when its facts apply to every example in scope. Use Rule to group examples of one policy. Use a Scenario Outline when the same action and assertion explain every row. Use a step data table when several records participate in a single example. [Gherkin reference](https://cucumber.io/docs/gherkin/reference/)
+
+## Worked example
+
+These two draft scenarios use the same point on the Review map. Starting the video at a different time makes an accidental seek observable in the hover case and a missed seek observable in the click case.
+
+```gherkin
+Feature: Explore a recording from its flight path
+
+  Background:
+    Given I am reviewing "harbor-pass.mp4" with the video paused at 0 seconds
+
+  Scenario: Hovering previews the time at a point on the flight path
+    When I hover the flight path at 1 second
+    Then the map labels the hovered point "0:01"
+    And the video is at 0 seconds
+
+  Scenario: Clicking a point seeks the video to that moment
+    When I click the flight path at 1 second
+    Then the video is at 1 second
+```
 
 ## Review a proposal
 
