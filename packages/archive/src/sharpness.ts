@@ -164,7 +164,7 @@ function validatePaging(limit: number | undefined, offset: number | undefined): 
   return { limit: resolvedLimit, offset: resolvedOffset };
 }
 
-function resolveClipInStore(store: ArchiveStore, videoPath: string): TaggedIndexedClip | null {
+function requireIndexedClip(store: ArchiveStore, videoPath: string): TaggedIndexedClip {
   const candidates: string[] = [];
   const addCandidate = (candidatePath: string) => {
     const key = archiveClipKey(candidatePath);
@@ -193,7 +193,7 @@ function resolveClipInStore(store: ArchiveStore, videoPath: string): TaggedIndex
     const clip = store.getClipByKey(key);
     if (clip) return clip;
   }
-  return null;
+  throw new Error(`clip is not indexed in archive: ${videoPath}`);
 }
 
 function resolveRunForClip(
@@ -419,14 +419,8 @@ export function getArchiveSharpness(
   const { limit, offset } = validatePaging(options.limit, options.offset);
 
   return withArchiveStore(db, (store) => {
-    const clip = resolveClipInStore(store, videoPath);
-    if (!clip) {
-      throw new Error(`clip is not indexed in archive: ${videoPath}`);
-    }
-    const run = resolveRunForClip(store, clip, {
-      mode: options.mode,
-      runId: options.runId,
-    });
+    const clip = requireIndexedClip(store, videoPath);
+    const run = resolveRunForClip(store, clip, options);
     if (!run) {
       return {
         clipPath: clip.record.path,
@@ -480,14 +474,8 @@ export function exportArchiveSharpnessNdjson(
   validateTimeRange(options.startSec, options.endSec);
 
   const result = withArchiveStore(db, (store) => {
-    const clip = resolveClipInStore(store, videoPath);
-    if (!clip) {
-      throw new Error(`clip is not indexed in archive: ${videoPath}`);
-    }
-    const run = resolveRunForClip(store, clip, {
-      mode: options.mode,
-      runId: options.runId,
-    });
+    const clip = requireIndexedClip(store, videoPath);
+    const run = resolveRunForClip(store, clip, options);
     if (!run) {
       throw new Error(`no sharpness analysis found for clip: ${clip.record.path}`);
     }

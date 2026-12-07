@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
-import { MapCard } from '../../ui/components/MapCard.js';
+import { MapCard as RecordingMapCard } from '../../ui/components/MapCard.js';
 import { createDeferredScene } from './harness.js';
 import { desktopStyles as cssText } from './stylesheet.js';
 
@@ -44,6 +45,16 @@ vi.mock('../../ui/components/ReplayIsland.js', () => ({
 }));
 
 const DATA = {} as SceneData;
+const noop = () => {};
+
+type CardProps = ComponentProps<typeof RecordingMapCard>;
+
+type TestCardProps = Omit<CardProps, 'onReplayFrame' | 'onSwapLayout'> &
+  Partial<Pick<CardProps, 'onReplayFrame' | 'onSwapLayout'>>;
+
+function MapCard(props: TestCardProps) {
+  return <RecordingMapCard onReplayFrame={noop} onSwapLayout={noop} {...props} />;
+}
 
 beforeEach(() => {
   slots.scene = fakeScene;
@@ -70,11 +81,6 @@ describe('MapCard', () => {
       expect(screen.queryByText('Map and video share the same playhead.')).toBeNull();
     },
   );
-
-  it('renders the map tag for the overlay layout', () => {
-    renderCard('overlay');
-    expect(screen.getByText('Map')).toBeTruthy();
-  });
 
   it.for(['split', 'overlay'] as const)('carries no synced wording in the %s layout', (layout) => {
     renderCard(layout);
@@ -118,10 +124,8 @@ describe('MapCard', () => {
 });
 
 describe('MapCard replay', () => {
-  const noop = () => {};
-
   function renderReplay() {
-    return render(<MapCard data={DATA} onScene={noop} layout="split" onReplayFrame={noop} />);
+    return render(<MapCard data={DATA} onScene={noop} layout="split" />);
   }
 
   it('loads 3D on request, keeps the 2D island mounted across switches, and omits camera/altitude bars', async () => {
@@ -204,7 +208,6 @@ describe('MapCard replay', () => {
         data={DATA}
         onScene={noop}
         layout="split"
-        onReplayFrame={noop}
         onReplayDisplayChange={onReplayDisplayChange}
       />,
     );
@@ -219,27 +222,6 @@ describe('MapCard replay', () => {
     fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(onReplayDisplayChange).toHaveBeenLastCalledWith({ active3d: false, buildings: false });
     await act(async () => {});
-  });
-});
-
-describe('MapCard empty variant', () => {
-  it.for(['split', 'overlay'] as const)(
-    'reads the quiet placeholder with no island in the %s layout',
-    (layout) => {
-      render(<MapCard data={null} layout={layout} />);
-      expect(screen.getByText('No flight path yet.')).toBeTruthy();
-      expect(screen.queryByTestId('map-island')).toBeNull();
-      const card = document.querySelector('.map-card') as HTMLElement;
-      expect(card.className).toBe(`map-card map-card-${layout}`);
-    },
-  );
-
-  it('mounts the island as soon as a scene exists', () => {
-    const { rerender } = render(<MapCard data={null} layout="split" />);
-    expect(screen.queryByTestId('map-island')).toBeNull();
-    rerender(<MapCard data={DATA} onScene={() => {}} layout="split" />);
-    expect(screen.getByTestId('map-island')).toBeTruthy();
-    expect(screen.queryByText('No flight path yet.')).toBeNull();
   });
 });
 
@@ -271,15 +253,6 @@ describe('MapCard map-loading busy state', () => {
     });
     expect(screen.queryByText('Preparing map…')).toBeNull();
   });
-
-  it.for(['split', 'overlay'] as const)(
-    'shows no busy state on the quiet placeholder in the %s layout',
-    (layout) => {
-      render(<MapCard data={null} layout={layout} />);
-      expect(screen.queryByText('Preparing map…')).toBeNull();
-      expect(screen.queryByRole('status')).toBeNull();
-    },
-  );
 });
 
 describe('MapCard chip strip (#236, #475)', () => {
@@ -317,12 +290,6 @@ describe('MapCard chip strip (#236, #475)', () => {
     const card = container.querySelector('.map-card') as HTMLElement;
     expect(card.querySelector('.map-card-map [data-testid="map-island"]')).toBeTruthy();
     expect(card.querySelector('.busy-status')?.parentElement).toBe(card);
-  });
-
-  it('renders no strip on the quiet placeholder', () => {
-    const { container } = render(<MapCard data={null} layout="split" />);
-    expect(container.querySelector('.map-card-strip')).toBeNull();
-    expect(container.querySelector('.map-card-map')).toBeNull();
   });
 
   it('keeps one strip alive across layout swaps when zoom or telemetry is shown', () => {

@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, MercatorCoordinate } from 'maplibre-gl';
 import { createTreeArchetypes, TREE_ARCHETYPE_COUNT } from './replaytreegeometry.js';
+import { compileReplayShader, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 localPos;
@@ -18,13 +19,6 @@ void main() {
 }
 `;
 
-const FRAGMENT = `#version 300 es
-precision mediump float;
-in vec3 tint;
-out vec4 pixel;
-void main() { pixel = vec4(tint, 1.0); }
-`;
-
 interface ArchetypeSlot {
   vao: WebGLVertexArrayObject;
   vertexBuffer: WebGLBuffer;
@@ -40,20 +34,10 @@ interface TreeGraphics {
   slots: ArchetypeSlot[];
 }
 
-function compileShader(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader | null {
-  const result = gl.createShader(kind);
-  if (!result) return null;
-  gl.shaderSource(result, source);
-  gl.compileShader(result);
-  if (gl.getShaderParameter(result, gl.COMPILE_STATUS)) return result;
-  gl.deleteShader(result);
-  return null;
-}
-
 function prepare(gl: WebGL2RenderingContext): TreeGraphics | null {
   const program = gl.createProgram();
-  const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+  const vertex = compileReplayShader(gl, gl.VERTEX_SHADER, VERTEX);
+  const fragment = compileReplayShader(gl, gl.FRAGMENT_SHADER, TINT_FRAGMENT_SHADER);
   const archetypes = createTreeArchetypes();
   const slots: ArchetypeSlot[] = [];
 
@@ -132,12 +116,7 @@ export function replayTreeLayer(anchor: MercatorCoordinate) {
     render(gl, { defaultProjectionData }) {
       const active = graphics;
       if (!active || active.slots.every((slot) => slot.instanceCount === 0)) return;
-      const world = defaultProjectionData.mainMatrix;
-      matrix.set(world);
-      // Offset in double precision, matching the flight and roof layers.
-      for (let row = 0; row < 4; row++) {
-        matrix[12 + row] = world[12 + row] + world[row] * anchor.x + world[4 + row] * anchor.y;
-      }
+      projectFromReplayAnchor(matrix, defaultProjectionData.mainMatrix, anchor);
       gl.useProgram(active.program);
       gl.uniformMatrix4fv(active.projection, false, matrix);
       for (const slot of active.slots) {

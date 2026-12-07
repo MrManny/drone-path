@@ -1,5 +1,6 @@
 import type { CustomLayerInterface } from 'maplibre-gl';
 import type { MercatorCoordinate } from 'maplibre-gl';
+import { compileReplayShader, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -12,13 +13,6 @@ void main() {
 }
 `;
 
-const FRAGMENT = `#version 300 es
-precision mediump float;
-in vec3 tint;
-out vec4 pixel;
-void main() { pixel = vec4(tint, 1.0); }
-`;
-
 interface RoofGraphics {
   gl: WebGL2RenderingContext;
   program: WebGLProgram;
@@ -28,22 +22,12 @@ interface RoofGraphics {
   count: number;
 }
 
-function shader(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader | null {
-  const result = gl.createShader(kind);
-  if (!result) return null;
-  gl.shaderSource(result, source);
-  gl.compileShader(result);
-  if (gl.getShaderParameter(result, gl.COMPILE_STATUS)) return result;
-  gl.deleteShader(result);
-  return null;
-}
-
 function prepare(gl: WebGL2RenderingContext): RoofGraphics | null {
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
   const array = gl.createVertexArray();
-  const vertex = shader(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = shader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+  const vertex = compileReplayShader(gl, gl.VERTEX_SHADER, VERTEX);
+  const fragment = compileReplayShader(gl, gl.FRAGMENT_SHADER, TINT_FRAGMENT_SHADER);
   try {
     if (program && buffer && array && vertex && fragment) {
       gl.attachShader(program, vertex);
@@ -86,13 +70,7 @@ export function replayRoofLayer(anchor: MercatorCoordinate) {
     render(gl, { defaultProjectionData }) {
       const active = graphics;
       if (!active || !active.count) return;
-      const world = defaultProjectionData.mainMatrix;
-      matrix.set(world);
-      // Offset in double precision, as in the flight layer. Building details
-      // near the dateline can disappear in absolute float32 coordinates.
-      for (let row = 0; row < 4; row++) {
-        matrix[12 + row] = world[12 + row] + world[row] * anchor.x + world[4 + row] * anchor.y;
-      }
+      projectFromReplayAnchor(matrix, defaultProjectionData.mainMatrix, anchor);
       gl.useProgram(active.program);
       gl.bindVertexArray(active.array);
       gl.uniformMatrix4fv(active.projection, false, matrix);

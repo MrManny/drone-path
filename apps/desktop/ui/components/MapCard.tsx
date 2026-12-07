@@ -33,52 +33,52 @@ export interface PipLayoutControls {
   onReset: () => void;
 }
 
-type MapCardProps =
-  | {
-      data: SceneData;
-      onScene: (scene: Scene) => void;
-      layout: StageLayout;
-      onSwapLayout?: () => void;
-      frame?: FrameSource;
-      showTelemetry?: boolean;
-      onOpenMapAppearance?: () => void;
-      zoomControls?: ZoomControls;
-      onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
-      onReplayCamera?: (camera: ReplayCameraControls | null) => void;
-      onReplayDisplayChange?: (display: ReplayDisplayState) => void;
-      replayAltitude?: readonly number[];
-      trackSeek?: TrackSeek;
-      pipControls?: PipLayoutControls;
-    }
-  | { data: null; layout: StageLayout };
-
-interface SceneDelivery {
-  scene: Scene;
-  seq: number;
+interface MapCardProps {
+  data: SceneData;
+  onScene: (scene: Scene) => void;
+  layout: StageLayout;
+  onSwapLayout: () => void;
+  frame?: FrameSource;
+  showTelemetry?: boolean;
+  onOpenMapAppearance?: () => void;
+  zoomControls?: ZoomControls;
+  onReplayFrame: (sink: ((frame: number) => void) | null) => void;
+  onReplayCamera?: (camera: ReplayCameraControls | null) => void;
+  onReplayDisplayChange?: (display: ReplayDisplayState) => void;
+  replayAltitude?: readonly number[];
+  trackSeek?: TrackSeek;
+  pipControls?: PipLayoutControls;
 }
 
 const LEVEL_FLIGHT: readonly number[] = [];
 
-export function MapCard(props: MapCardProps) {
+export function MapCard({
+  data,
+  onScene,
+  layout,
+  onSwapLayout,
+  frame,
+  showTelemetry,
+  onOpenMapAppearance,
+  zoomControls,
+  onReplayFrame,
+  onReplayCamera,
+  onReplayDisplayChange,
+  replayAltitude = LEVEL_FLIGHT,
+  trackSeek,
+  pipControls: availablePipControls,
+}: MapCardProps) {
   const t = useTranslation();
-  const { layout } = props;
   const isOverlay = layout === 'overlay';
   const LayoutIcon = isOverlay ? PictureInPicture2 : PanelRight;
-  const withScene = props.data === null ? null : props;
-  const [delivery, setDelivery] = useState<SceneDelivery | null>(null);
+  const [delivery, setDelivery] = useState<{ scene: Scene } | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const seq = useRef(0);
-  const data = withScene?.data;
-  const altitude = withScene?.replayAltitude ?? LEVEL_FLIGHT;
-  const onReplayFrame = withScene?.onReplayFrame;
-  const onReplayCamera = withScene?.onReplayCamera;
-  const onReplayDisplayChange = withScene?.onReplayDisplayChange;
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
   const activeSource = useMemo(
-    () => replay === 'requested' && data && onReplayFrame
-      ? { data, altitude, onFrame: onReplayFrame }
+    () => replay === 'requested'
+      ? { data, altitude: replayAltitude, onFrame: onReplayFrame }
       : null,
-    [replay, data, altitude, onReplayFrame],
+    [replay, data, replayAltitude, onReplayFrame],
   );
   const [readyReplay, setReadyReplay] = useState<{
     source: NonNullable<typeof activeSource>;
@@ -92,7 +92,7 @@ export function MapCard(props: MapCardProps) {
   const replayReady = readyCamera !== null;
   const currentSource = useRef<typeof activeSource>(null);
   const mapPaneRef = useRef<HTMLDivElement>(null);
-  const onZoomStep = withScene?.zoomControls?.onStep;
+  const onZoomStep = zoomControls?.onStep;
   const onZoomStepRef = useLatestRef(onZoomStep);
   const wheelZoomActive = Boolean(onZoomStep) && !replayReady;
 
@@ -156,16 +156,15 @@ export function MapCard(props: MapCardProps) {
     (scene: Scene) => {
       // Every island mount re-enters the map-load phase, so readiness is
       // tracked per delivery rather than per scene instance.
-      seq.current += 1;
       setMapReady(false);
-      setDelivery({ scene, seq: seq.current });
-      withScene?.onScene(scene);
+      setDelivery({ scene });
+      onScene(scene);
     },
-    [withScene],
+    [onScene],
   );
 
-  const pipControls = isOverlay ? withScene?.pipControls : undefined;
-  const resizeHandles: readonly { handle: PipResizeHandle; label: string }[] = isOverlay && pipControls
+  const pipControls = isOverlay ? availablePipControls : undefined;
+  const resizeHandles: readonly { handle: PipResizeHandle; label: string }[] = pipControls
     ? [
         { handle: 'n', label: t('mapCard.resizePipTop') },
         { handle: 's', label: t('mapCard.resizePipBottom') },
@@ -183,96 +182,81 @@ export function MapCard(props: MapCardProps) {
       className={`map-card map-card-${layout}${pipControls?.dragging ? ' is-pip-dragging' : ''}`}
       style={pipControls?.style}
     >
-      {withScene === null ? (
-        <div className="map-card-empty">{t('mapCard.noFlightPathYet')}</div>
-      ) : (
-        <>
-          {pipControls ? (
-            <div className="pip-header">
-              <div
-                className="pip-move-handle"
-                role="group"
-                aria-label={t('mapCard.movePip')}
-                title={t('mapCard.movePip')}
-                onPointerDown={pipControls.onMoveStart}
-              >
-                <GripHorizontal size={14} aria-hidden="true" />
-              </div>
-              <button
-                type="button"
-                className="pip-reset-button"
-                aria-label={t('mapCard.resetPipLayout')}
-                title={t('mapCard.resetPipLayout')}
-                onClick={pipControls.onReset}
-              >
-                <RotateCcw size={13} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-          <div className="map-card-map" ref={mapPaneRef}>
-            <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
-              <MapIsland data={withScene.data} onScene={handleScene} trackSeek={withScene.trackSeek} />
-            </div>
-            {activeSource ? (
-              <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
-                <ReplayIsland
-                  {...activeSource}
-                  onReady={onReplayReady}
-                  onFailure={onReplayFailure}
-                />
-              </div>
-            ) : null}
-            {withScene.onReplayFrame || withScene.onSwapLayout ? (
-              <div className="replay-toolbar">
-                {withScene.onReplayFrame ? (
-                  <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
-                    <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
-                    <button type="button" aria-pressed={activeSource !== null} onClick={() => {
-                      if (!activeSource) setReplay('requested');
-                    }}>3D</button>
-                  </div>
-                ) : null}
-                {withScene.onSwapLayout ? (
-                  <button
-                    type="button"
-                    className="replay-layout-toggle"
-                    aria-label={t('menumodel.pictureInPicture')}
-                    aria-pressed={isOverlay}
-                    aria-keyshortcuts="P"
-                    title={t('mapCard.pictureInPictureTooltip')}
-                    onClick={withScene.onSwapLayout}
-                  >
-                    <LayoutIcon aria-hidden="true" />
-                  </button>
-                ) : null}
-                {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-                {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
-                {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
-              </div>
-            ) : null}
+      {pipControls ? (
+        <div className="pip-header">
+          <div
+            className="pip-move-handle"
+            role="group"
+            aria-label={t('mapCard.movePip')}
+            title={t('mapCard.movePip')}
+            onPointerDown={pipControls.onMoveStart}
+          >
+            <GripHorizontal size={14} aria-hidden="true" />
           </div>
-          <MapStrip
-            layout={layout}
-            telemetrySource={withScene.data}
-            showTelemetry={withScene.showTelemetry}
-            frame={withScene.frame}
-            onOpenMapAppearance={withScene.onOpenMapAppearance}
-            zoomControls={replayReady ? undefined : withScene.zoomControls}
-            visibleZoom={withScene.data.zoom}
-          />
-          {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
-          {withScene.onReplayFrame || withScene.onSwapLayout ? null : <div className="map-overlay-tag">{t('mapCard.map')}</div>}
-          {resizeHandles.map(({ handle, label }) => (
-            <div
-              key={handle}
-              className={`pip-resize-handle pip-resize-${handle}`}
-              role="group"
-              aria-label={label}
-              onPointerDown={(event) => pipControls?.onResizeStart(handle, event)}
+          <button
+            type="button"
+            className="pip-reset-button"
+            aria-label={t('mapCard.resetPipLayout')}
+            title={t('mapCard.resetPipLayout')}
+            onClick={pipControls.onReset}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+      <div className="map-card-map" ref={mapPaneRef}>
+        <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
+          <MapIsland data={data} onScene={handleScene} trackSeek={trackSeek} />
+        </div>
+        {activeSource ? (
+          <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
+            <ReplayIsland
+              {...activeSource}
+              onReady={onReplayReady}
+              onFailure={onReplayFailure}
             />
-          ))}
-        </>
-      )}
+          </div>
+        ) : null}
+        <div className="replay-toolbar">
+          <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+            <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+            <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
+          </div>
+          <button
+            type="button"
+            className="replay-layout-toggle"
+            aria-label={t('menumodel.pictureInPicture')}
+            aria-pressed={isOverlay}
+            aria-keyshortcuts="P"
+            title={t('mapCard.pictureInPictureTooltip')}
+            onClick={onSwapLayout}
+          >
+            <LayoutIcon aria-hidden="true" />
+          </button>
+          {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
+          {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
+          {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+        </div>
+      </div>
+      <MapStrip
+        layout={layout}
+        telemetrySource={data}
+        showTelemetry={showTelemetry}
+        frame={frame}
+        onOpenMapAppearance={onOpenMapAppearance}
+        zoomControls={replayReady ? undefined : zoomControls}
+        visibleZoom={data.zoom}
+      />
+      {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
+      {resizeHandles.map(({ handle, label }) => (
+        <div
+          key={handle}
+          className={`pip-resize-handle pip-resize-${handle}`}
+          role="group"
+          aria-label={label}
+          onPointerDown={(event) => pipControls?.onResizeStart(handle, event)}
+        />
+      ))}
     </div>
   );
 }
