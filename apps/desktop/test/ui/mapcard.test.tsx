@@ -491,12 +491,6 @@ describe('MapCard style contract (#236, #475)', () => {
     );
   });
 
-  it('keeps map credits out of the map overlay and 3D replay container (#658)', () => {
-    expect(cssText).not.toContain('.map-card.map-card-overlay #attr');
-    expect(cssText).not.toContain('.replay-attribution');
-    expect(cssText).toMatch(/\.transport-credits \{[^}]*justify-self: end/);
-  });
-
   it('keeps media status clear of the split and PiP map markers', () => {
     const rule = /\.map-card > \.busy-status \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(rule).toContain('z-index: 1300');

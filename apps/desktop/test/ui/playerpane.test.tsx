@@ -101,19 +101,23 @@ describe('PlayerPane', () => {
     );
 
     expect(mapIslandData.current?.attributionOnMap).toBe(false);
-    const transport = document.querySelector('.transport') as HTMLElement;
-    expect(within(transport).getByRole('button', { name: 'Map credits' })).toBeTruthy();
-    expect(within(transport).getByRole('link', { name: 'Imagery © Esri' })).toBeTruthy();
+    const creditsBtn = screen.getByRole('button', { name: 'Map credits' });
+    expect(screen.getByRole('link', { name: 'Imagery © Esri' })).toBeTruthy();
+
+    fireEvent.click(creditsBtn);
+    const popover2d = screen.getByRole('region', { name: 'Map credits' });
+    expect(within(popover2d).getByRole('link', { name: 'Esri' })).toBeTruthy();
+    fireEvent.click(creditsBtn);
 
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     fireEvent.click(screen.getByText('Ready replay'));
-    expect(within(transport).getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
 
     act(() => {
       controlsRef.current?.swap();
     });
-    expect(document.querySelector('.stage')?.classList.contains('stage-overlay')).toBe(true);
-    expect(within(transport).getByRole('button', { name: 'Map credits' })).toBeTruthy();
-    expect(within(transport).getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Picture in picture' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Map credits' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
   });
 });

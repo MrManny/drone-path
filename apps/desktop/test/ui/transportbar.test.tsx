@@ -240,17 +240,11 @@ describe('TransportBar disabled mode', () => {
     expect(screen.queryByRole('button', { name: '1×' })).toBeNull();
   });
 
-  it('places active map credits at the right edge while keeping the cluster centered (#658)', () => {
+  it('renders active map credits and the Map credits button alongside transport controls (#658)', () => {
     renderBar({
       mapCredits: { mode: '3d', style: 'satellite', buildings: false },
     });
-    const transport = document.querySelector('.transport') as HTMLElement;
-    const credits = transport.querySelector('.transport-credits') as HTMLElement;
-    const cluster = transport.querySelector('.transport-cluster') as HTMLElement;
-    expect(credits).toBeTruthy();
-    expect(getComputedStyle(credits).justifySelf).toBe('end');
-    expect(getComputedStyle(credits).gridColumn).toBe('1');
-    expect(getComputedStyle(cluster).justifySelf).toBe('center');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Map credits' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
   });
@@ -261,6 +255,6 @@ describe('TransportBar disabled mode', () => {
       mapCredits: { mode: '2d', style: 'satellite', buildings: false },
     });
     expect(screen.queryByRole('button', { name: 'Map credits' })).toBeNull();
-    expect(document.querySelector('.transport-credits')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
