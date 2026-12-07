@@ -659,6 +659,7 @@ describe('createArchiveService', () => {
 
     service.resetIndex();
 
+    expect(fs.existsSync(`${dbPath}.bak`)).toBe(true);
     expect(fs.existsSync(`${dbPath}-wal`)).toBe(false);
     expect(fs.existsSync(`${dbPath}-shm`)).toBe(false);
     expect(service.listRoots()).toEqual([root]);
@@ -666,6 +667,32 @@ describe('createArchiveService', () => {
 
     await expect(service.scan()).resolves.toEqual({ scanned: 1 });
     expect(service.query().flights.flatMap((f) => f.clips).map((c) => c.path)).toEqual([clipPath]);
+  });
+
+  it('resetIndex refuses to wipe a supported-schema archive database', async () => {
+    const base = tmpDir();
+    const root = path.join(base, 'Coast');
+    fs.mkdirSync(root, { recursive: true });
+    const clipPath = path.join(root, 'harbor-pass.mp4');
+    fs.writeFileSync(clipPath, 'mp4');
+    fs.writeFileSync(path.join(root, 'harbor-pass.srt'), SRT_SAMPLE);
+
+    const dbPath = path.join(base, 'archive.sqlite');
+    let state = addArchiveRoot(emptyAppState(), root);
+    const service = createArchiveService({
+      getRoots: () => state.archiveRoots,
+      addRootState: (dir) => (state = addArchiveRoot(state, dir)).archiveRoots,
+      removeRootState: (dir) => (state = removeArchiveRoot(state, dir)).archiveRoots,
+      deps: { dbPath, getTools: async () => TOOLS },
+    });
+
+    await expect(service.scan()).resolves.toEqual({ scanned: 1 });
+    service.editTag({ path: clipPath, operation: 'add', tag: 'Harbor' });
+
+    expect(() => service.resetIndex()).toThrow(
+      'archive database schema is supported; reset is not needed',
+    );
+    expect(service.query().flights[0].clips[0].tags).toEqual(['Harbor']);
   });
 
   it('resetIndex rejects when an archive scan is already running', async () => {

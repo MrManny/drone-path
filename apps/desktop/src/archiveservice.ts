@@ -486,7 +486,26 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       if (activeScan !== null) {
         throw codedDesktopError('ARCHIVE_SCAN_RUNNING', 'an archive scan is already running');
       }
-      for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      if (fs.existsSync(dbPath)) {
+        let unsupportedSchema = false;
+        try {
+          withArchiveStoreFn(dbPath, () => {});
+        } catch (error) {
+          unsupportedSchema =
+            errorMessage(error).includes('unsupported archive database schema version:');
+          if (!unsupportedSchema) throw error;
+        }
+        if (!unsupportedSchema) {
+          throw codedDesktopError(
+            'INVALID_REQUEST',
+            'archive database schema is supported; reset is not needed',
+          );
+        }
+        const backupPath = `${dbPath}.bak`;
+        fs.rmSync(backupPath, { force: true });
+        fs.renameSync(dbPath, backupPath);
+      }
+      for (const suffix of ['-wal', '-shm', '-journal']) {
         fs.rmSync(`${dbPath}${suffix}`, { force: true });
       }
       withArchiveStoreFn(dbPath, () => {});
