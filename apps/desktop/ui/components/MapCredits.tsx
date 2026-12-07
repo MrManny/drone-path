@@ -82,11 +82,10 @@ export function MapCredits({ mode, style, buildings }: MapCreditsProps) {
   return (
     <div className="transport-credits" ref={rootRef} onBlur={handleBlur}>
       <span className="map-credits-persistent">
-        {credits.persistent.map((item, index) => (
-          <Fragment key={item.key}>
-            {index > 0 ? <span className="map-credits-sep" aria-hidden="true">{' · '}</span> : null}
-            <a href={item.href} target="_blank" rel="noreferrer">{item.label}</a>
-          </Fragment>
+        {credits.persistent.map((item) => (
+          <a key={item.key} href={item.href} target="_blank" rel="noreferrer">
+            {item.label}
+          </a>
         ))}
       </span>
       <button
