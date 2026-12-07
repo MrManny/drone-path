@@ -36,6 +36,8 @@ Review plays the recording and moves the drone along its flight trail on the sam
 - **Split view:** Keep the video and map side by side. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
 - **Picture in picture:** Give the video more room while keeping the map in a corner. Toggle it beside the map’s **2D/3D** switch, under **View → Picture in picture**, or with `P`.
 
+In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
+
 ![Recording and synchronized flight map side by side in the review workspace](../images/app-review-split.jpg)
 
 ![Flight map as a synchronized corner overlay on the recording](../images/app-review-overlay.jpg)

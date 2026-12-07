@@ -96,6 +96,13 @@ describe('mapMarkup', () => {
     expect(markup).toContain('id="map-frame"');
   });
 
+  it('omits the attribution block when credits mount outside the frame', () => {
+    const markup = mapMarkup({ heading: true, alt: false, speed: false }, null);
+    expect(markup).not.toContain('id="attr"');
+    expect(markup).toContain('id="hud"');
+    expect(markup).toContain('id="scalebar"');
+  });
+
   it('carries the renderer DOM contract', () => {
     const markup = mapMarkup({ heading: true, alt: true, speed: true }, 'Test Attribution');
     for (const id of [

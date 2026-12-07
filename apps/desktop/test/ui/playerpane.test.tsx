@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { createRef } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
-import type { Scene } from 'drone-path-engine/renderer/scene';
+import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { PlayerPane } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
@@ -17,14 +17,24 @@ const fakeScene = vi.hoisted((): Scene => ({
   dispose: vi.fn(),
 }));
 
+const mapIslandData = vi.hoisted((): { current: SceneData | null } => ({ current: null }));
+
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');
-  return slotMapIslandMock(() => fakeScene);
+  const mod = slotMapIslandMock(() => fakeScene);
+  return {
+    MapIsland: (props: { data: SceneData; onScene: (scene: Scene) => void }) => {
+      mapIslandData.current = props.data;
+      return mod.MapIsland(props);
+    },
+  };
 });
 
 vi.mock('../../ui/components/ReplayIsland.js', () => ({
-  ReplayIsland: ({ onReady }: { onReady: (camera: object, buildings: null) => void }) => (
-    <button type="button" onClick={() => onReady({}, null)}>Ready replay</button>
+  ReplayIsland: ({ onReady }: { onReady: (camera: object, buildings: object) => void }) => (
+    <button type="button" onClick={() => onReady({}, { bounds: null, display: vi.fn() })}>
+      Ready replay
+    </button>
   ),
 }));
 
@@ -74,5 +84,36 @@ describe('PlayerPane', () => {
 
     unmount();
     expect(controlsRef.current).toBeNull();
+  });
+
+  it('keeps map credits in the playback bar across 2D, 3D, and PiP layouts (#658)', () => {
+    const controlsRef = createRef<PlayerViewControls | null>();
+    render(
+      <PlayerPane
+        session={SESSION}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        notice={null}
+        onOpenMapAppearance={vi.fn()}
+        dispatch={vi.fn()}
+        controlsRef={controlsRef}
+      />,
+    );
+
+    expect(mapIslandData.current?.attributionOnMap).toBe(false);
+    const transport = document.querySelector('.transport') as HTMLElement;
+    expect(within(transport).getByRole('button', { name: 'Map credits' })).toBeTruthy();
+    expect(within(transport).getByRole('link', { name: 'Imagery © Esri' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(within(transport).getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
+
+    act(() => {
+      controlsRef.current?.swap();
+    });
+    expect(document.querySelector('.stage')?.classList.contains('stage-overlay')).toBe(true);
+    expect(within(transport).getByRole('button', { name: 'Map credits' })).toBeTruthy();
+    expect(within(transport).getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
   });
 });

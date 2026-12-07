@@ -12,6 +12,7 @@ import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { timelineData, timelineScrubReadout } from '../lib/timelinedata.js';
+import type { ReplayDisplayState } from '../components/MapCard.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
 import { usePlayback } from './usePlayback.js';
@@ -41,13 +42,14 @@ export interface PlayerViewModel {
   mainStyle: CSSProperties | undefined;
   stageProps: {
     video: UiSession['video'];
-    sceneData: ReturnType<typeof restyleSession> & { hudPills: false };
+    sceneData: ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false };
     layout: StageLayout;
     onSwapLayout: () => void;
     videoRef: RefObject<HTMLVideoElement | null>;
     onScene: ReturnType<typeof usePlayback>['handleScene'];
     onReplayFrame: ReturnType<typeof usePlayback>['handleReplayFrame'];
     onReplayCamera: (camera: ReplayCameraControls | null) => void;
+    onReplayDisplayChange: (display: ReplayDisplayState) => void;
     replayAltitude: UiSession['replayAltitude'];
     onPlayState: (playing: boolean) => void;
     frame: ReturnType<typeof usePlayback>['frame'];
@@ -83,7 +85,11 @@ export function usePlayerView({
   const { video, durationSec } = session;
   const { style, zoom } = settings;
   const sceneData = useMemo(
-    () => ({ ...restyleSession(session, settings), hudPills: false as const }),
+    () => ({
+      ...restyleSession(session, settings),
+      hudPills: false as const,
+      attributionOnMap: false as const,
+    }),
     [session, settings],
   );
   const data = useMemo(() => timelineData(session), [session]);
@@ -141,6 +147,23 @@ export function usePlayerView({
   const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {
     replayCameraRef.current = camera;
   }, []);
+  const [replayDisplay, setReplayDisplay] = useState<ReplayDisplayState>({
+    active3d: false,
+    buildings: false,
+  });
+  const handleReplayDisplayChange = useCallback((next: ReplayDisplayState) => {
+    setReplayDisplay((prev) =>
+      prev.active3d === next.active3d && prev.buildings === next.buildings ? prev : next,
+    );
+  }, []);
+  const mapCredits = useMemo(
+    () => ({
+      mode: replayDisplay.active3d ? ('3d' as const) : ('2d' as const),
+      style,
+      buildings: replayDisplay.buildings,
+    }),
+    [replayDisplay.active3d, replayDisplay.buildings, style],
+  );
 
   const stepReviewZoom = useCallback(
     (delta: 1 | -1) => {
@@ -176,6 +199,7 @@ export function usePlayerView({
       onScene: handleScene,
       onReplayFrame: handleReplayFrame,
       onReplayCamera: handleReplayCamera,
+      onReplayDisplayChange: handleReplayDisplayChange,
       replayAltitude: session.replayAltitude,
       onPlayState: setPlaying,
       frame,
@@ -186,7 +210,7 @@ export function usePlayerView({
       onRailWidthChange: setRailWidth,
       trackSeek,
     },
-    transport: { ready, playing, fps: video.fps, durationSec, timeRef },
+    transport: { ready, playing, fps: video.fps, durationSec, timeRef, mapCredits },
     timeline: {
       fps: video.fps,
       frames: video.frames,

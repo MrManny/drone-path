@@ -665,26 +665,7 @@ button.primary {
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
 }
-/* The compact card keeps the credit flush in the bottom-right corner of the
-   map, sharing the bottom row with the scale bar: one legible line kept clear
-   of the bar by width instead of by lifting it off the edge, with the hover
-   title carrying the full text the ellipsis hides. The higher specificity
-   beats the scene's scoped rule; the links stay inert while the credit itself
-   can hover. */
-.map-card.map-card-overlay #attr {
-  bottom: 0;
-  /* Clears the scale bar's worst-case footprint at any map render size. */
-  max-width: calc(100% - 128px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 9px;
-  line-height: 1.4;
-  pointer-events: auto;
-}
-.map-card.map-card-overlay #attr a {
-  pointer-events: none;
-}
+/* Credits live in the playback bar below the video rather than inside the map. */
 .player-notices {
   position: absolute;
   top: 16px;
@@ -712,6 +693,8 @@ button.primary {
 /* Transport row: the time readout at the left edge and rewind / play / forward
    centered across the full playback bar. The timeline panel owns the scrubber. */
 .transport {
+  position: relative;
+  z-index: 10;
   flex: none;
   height: var(--transport-h);
   display: grid;
@@ -732,6 +715,109 @@ button.primary {
   grid-row: 1;
   grid-column: 1;
   justify-self: center;
+}
+.transport-credits {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(50% - 88px);
+  min-width: 0;
+}
+.map-credits-persistent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-label);
+  color: var(--text-3);
+}
+.map-credits-persistent a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.map-credits-persistent a:hover {
+  color: var(--text);
+}
+.map-credits-sep {
+  color: var(--text-3);
+}
+.map-credits-trigger {
+  flex: none;
+}
+.map-credits-trigger[aria-expanded='true'] {
+  background: var(--surface-3);
+  border-color: var(--accent);
+}
+.map-credits-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 1500;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px;
+  box-sizing: border-box;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.map-credits-popover:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.map-credits-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.map-credits-popover-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.map-credits-popover-close {
+  flex: none;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.map-credits-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-credits-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.map-credits-row dt {
+  font-size: var(--type-label);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.map-credits-row dd {
+  margin: 0;
+  font-size: var(--type-hint);
+  line-height: 1.45;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.map-credits-row dd a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .transport-group {
   display: flex;
@@ -3418,24 +3504,6 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
 
 .replay-map > .scene-host {
   position: absolute;
-}
-
-.replay-attribution {
-  position: absolute;
-  z-index: 1;
-  right: 0;
-  bottom: 0;
-  max-width: 100%;
-  padding: 2px 5px;
-  background: var(--bar);
-  color: var(--text);
-  font-size: 11px;
-  text-align: right;
-}
-
-.replay-attribution a {
-  color: inherit;
-  text-decoration: underline;
 }
 
 .replay-toolbar {

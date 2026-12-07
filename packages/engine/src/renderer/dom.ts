@@ -163,19 +163,21 @@ export function hudMarkup(hud: HudLayout): string {
   return chips.map((chip) => `  ${chip}`).join('\n');
 }
 
-/** A null hud keeps the chips out of the map frame: the caller renders its own
-    readout outside the map image instead. */
-export function mapMarkup(hud: HudLayout | null, attribution: string): string {
+/** A null hud or attribution keeps that chrome out of the map frame: the caller
+    renders its own readout or credits outside the map image instead. */
+export function mapMarkup(hud: HudLayout | null, attribution: string | null): string {
   const hudBlock =
     hud === null ? '' : `<div id="hud">
 ${hudMarkup(hud)}
 </div>
 `;
+  const attrBlock =
+    attribution === null ? '' : `<div id="attr">${attribution}</div>
+`;
   return `<div id="map-frame">
 <div id="map"></div>
 <div id="vignette"></div>
-${hudBlock}<div id="attr">${attribution}</div>
-<div id="scalebar"><span id="scaletext"></span><div id="scaleline"></div></div>
+${hudBlock}${attrBlock}<div id="scalebar"><span id="scaletext"></span><div id="scaleline"></div></div>
 </div>`;
 }
 

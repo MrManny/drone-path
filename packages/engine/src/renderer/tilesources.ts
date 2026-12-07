@@ -39,15 +39,36 @@ export const TILE_SOURCES: Record<MapStyle, TileSource> = {
   },
 };
 
+export interface AttributionSegment {
+  text: string;
+  href?: string;
+}
+
+/** Splits an attribution HTML string (`<a>` tags and `&copy;`) into typed
+    segments per `|`-separated source so UI callers can render links directly. */
+export function parseAttributionCredits(html: string): AttributionSegment[][] {
+  return html.split(' | ').map((part) => {
+    const normalized = part.replaceAll('&copy;', '©');
+    const segments: AttributionSegment[] = [];
+    const anchor = /<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+    let last = 0;
+    for (const match of normalized.matchAll(anchor)) {
+      const index = match.index ?? 0;
+      if (index > last) segments.push({ text: normalized.slice(last, index) });
+      segments.push({ text: match[2], href: match[1] });
+      last = index + match[0].length;
+    }
+    if (last < normalized.length) segments.push({ text: normalized.slice(last) });
+    return segments;
+  });
+}
+
 /** Leaflet wants HTML and the map style thumbnails plain text; the thumbnail
     credits derive from these attributions so the wording can never drift. */
 function plainCredit(html: string): string[] {
-  return html
-    .replaceAll('&copy;', '©')
-    .replace(/<a [^>]+>/g, '')
-    .replaceAll('</a>', '')
-    .split(' | ')
-    .map((part) => part.replace('Style: ', 'Style ')); // the thumbnail wording drops the colon
+  return parseAttributionCredits(html).map((segments) =>
+    segments.map((segment) => segment.text).join('').replace('Style: ', 'Style '),
+  );
 }
 
 export const TILE_CREDITS: string = [

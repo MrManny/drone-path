@@ -406,5 +406,15 @@
   "archiveExportMenu.chooseRecording": "地図動画にする撮影動画を選択",
   "archiveExportMenu.noGps": "GPS 飛行データがありません",
   "archiveExportMenu.offlineHint": "オフラインか見つかりません。地図動画を書き出すにはドライブを再接続するか再スキャンしてください。",
-  "archiveExportMenu.unreadableHint": "動画を読み込めませんでした。地図動画を書き出す前に再スキャンするかファイルを確認してください。"
+  "archiveExportMenu.unreadableHint": "動画を読み込めませんでした。地図動画を書き出す前に再スキャンするかファイルを確認してください。",
+  "mapCredits.button": "地図のクレジット",
+  "mapCredits.title": "地図のクレジット",
+  "mapCredits.layerImagery": "衛星画像",
+  "mapCredits.layerTerrain": "地形",
+  "mapCredits.layerMapData": "地図データ",
+  "mapCredits.layerMapStyle": "地図スタイル",
+  "mapCredits.esriShort": "画像 © Esri",
+  "mapCredits.eoxShort": "EOX の EOxCloudless",
+  "mapCredits.osmShort": "© OpenStreetMap",
+  "mapCredits.openTopoMapShort": "© OpenTopoMap"
 }

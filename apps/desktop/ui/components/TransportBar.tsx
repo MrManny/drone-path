@@ -7,6 +7,8 @@ import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 import { formatTimeReadout } from '../lib/frametime.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
+import type { MapCreditState } from '../lib/mapcredits.js';
+import { MapCredits } from './MapCredits.js';
 
 export interface TransportBarProps {
   dispatch?: (action: HotkeyAction) => void;
@@ -16,6 +18,7 @@ export interface TransportBarProps {
   fps?: number;
   durationSec?: number;
   timeRef?: RefObject<HTMLSpanElement | null>;
+  mapCredits?: MapCreditState;
 }
 
 export function TransportBar({
@@ -26,6 +29,7 @@ export function TransportBar({
   fps = 0,
   durationSec = 0,
   timeRef,
+  mapCredits,
 }: TransportBarProps) {
   const t = useTranslation();
   return (
@@ -65,6 +69,7 @@ export function TransportBar({
           <SkipForward size={16} />
         </button>
       </div>
+      {!disabled && mapCredits ? <MapCredits {...mapCredits} /> : null}
     </div>
   );
 }

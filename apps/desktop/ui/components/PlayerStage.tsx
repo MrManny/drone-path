@@ -23,6 +23,7 @@ import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
+import type { ReplayDisplayState } from './MapCard.js';
 
 interface PlayerStageProps {
   video: PageVideo;
@@ -33,6 +34,7 @@ interface PlayerStageProps {
   onScene: (scene: Scene) => void;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
   onReplayCamera?: (camera: ReplayCameraControls | null) => void;
+  onReplayDisplayChange?: (display: ReplayDisplayState) => void;
   replayAltitude?: number[];
   onPlayState: (playing: boolean) => void;
   notice: ReactNode;
@@ -54,6 +56,7 @@ export function PlayerStage({
   onScene,
   onReplayFrame,
   onReplayCamera,
+  onReplayDisplayChange,
   replayAltitude,
   onPlayState,
   notice,
@@ -198,6 +201,7 @@ export function PlayerStage({
         onScene={onScene}
         onReplayFrame={onReplayFrame}
         onReplayCamera={onReplayCamera}
+        onReplayDisplayChange={onReplayDisplayChange}
         replayAltitude={replayAltitude}
         layout={layout}
         onSwapLayout={onSwapLayout}

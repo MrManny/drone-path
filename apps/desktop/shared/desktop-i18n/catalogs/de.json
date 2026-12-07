@@ -417,5 +417,15 @@
   "archiveExportMenu.chooseRecording": "Aufnahme für das Kartenvideo wählen",
   "archiveExportMenu.noGps": "Keine GPS-Flugdaten",
   "archiveExportMenu.offlineHint": "Offline oder nicht gefunden. Laufwerk erneut verbinden oder neu scannen, um ein Kartenvideo zu exportieren.",
-  "archiveExportMenu.unreadableHint": "Aufnahme konnte nicht gelesen werden. Vor dem Export eines Kartenvideos neu scannen oder Datei prüfen."
+  "archiveExportMenu.unreadableHint": "Aufnahme konnte nicht gelesen werden. Vor dem Export eines Kartenvideos neu scannen oder Datei prüfen.",
+  "mapCredits.button": "Kartenquellen",
+  "mapCredits.title": "Kartenquellen",
+  "mapCredits.layerImagery": "Satellitenbilder",
+  "mapCredits.layerTerrain": "Gelände",
+  "mapCredits.layerMapData": "Kartendaten",
+  "mapCredits.layerMapStyle": "Kartenstil",
+  "mapCredits.esriShort": "Bilder © Esri",
+  "mapCredits.eoxShort": "EOxCloudless von EOX",
+  "mapCredits.osmShort": "© OpenStreetMap",
+  "mapCredits.openTopoMapShort": "© OpenTopoMap"
 }
