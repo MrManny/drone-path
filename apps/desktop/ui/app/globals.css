@@ -626,10 +626,10 @@ button.primary {
   transform: translateY(-50%);
   z-index: 6;
 }
-/* The compact overlay card crowds its furniture: the label tucks under the
-   layout tag and right of the chips, still clear of the center marker. */
+/* The compact overlay card crowds its furniture: the label tucks below the
+   PiP header and replay toolbar, still clear of the center marker. */
 .map-card-overlay > .busy-status {
-  top: 34px;
+  top: 72px;
   bottom: auto;
   justify-content: flex-end;
   padding-right: 8px;

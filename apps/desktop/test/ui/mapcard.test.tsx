@@ -518,7 +518,7 @@ describe('MapCard style contract (#236, #475)', () => {
     const rule = /\.map-card > \.busy-status \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(rule).toContain('z-index: 1300');
     expect(cssText).toMatch(/\.pane-video > \.busy-status \{[^}]*bottom: calc\(50% \+ 56px\)/);
-    expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 34px/);
+    expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 72px/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*bottom: auto/);
   });
 
