@@ -192,6 +192,24 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     return archiveService;
   }
 
+  function resolveArchivePlayback(raw: unknown) {
+    if (!session) throw new Error('session not initialized');
+    const request = parseOpenArchiveClipRequest(raw);
+    const resolved = path.resolve(request.path);
+    if (
+      archiveService &&
+      (archiveService.clipAvailability(resolved) === 'offline' ||
+        (isRecordingName(resolved) && !archiveService.fileExists(resolved)))
+    ) {
+      throw codedDesktopError(
+        'ARCHIVE_CLIP_OFFLINE',
+        `recording is offline or missing: ${resolved}`,
+        { name: path.basename(resolved), path: resolved },
+      );
+    }
+    return { session, resolved, settings: request.settings };
+  }
+
   function liveWindow(): ShellWindow | null {
     return win && !win.isDestroyed() ? win : null;
   }
@@ -419,21 +437,8 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       );
     },
     async openArchiveClip(raw: unknown): Promise<PickResult> {
-      if (!session) throw new Error('session not initialized');
-      const request = parseOpenArchiveClipRequest(raw);
-      const resolved = path.resolve(request.path);
-      if (
-        archiveService &&
-        (archiveService.clipAvailability(resolved) === 'offline' ||
-          (isRecordingName(resolved) && !archiveService.fileExists(resolved)))
-      ) {
-        throw codedDesktopError(
-          'ARCHIVE_CLIP_OFFLINE',
-          `recording is offline or missing: ${resolved}`,
-          { name: path.basename(resolved), path: resolved },
-        );
-      }
-      const result = await session.openFile(resolved, { settings: request.settings });
+      const { session, resolved, settings } = resolveArchivePlayback(raw);
+      const result = await session.openFile(resolved, { settings });
       if (result.ok) {
         outputs.clearPending();
         pendingExportVideo = undefined;
@@ -441,21 +446,8 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       return result;
     },
     async previewArchiveClip(raw: unknown): Promise<UiSession | null> {
-      if (!session) throw new Error('session not initialized');
-      const request = parseOpenArchiveClipRequest(raw);
-      const resolved = path.resolve(request.path);
-      if (
-        archiveService &&
-        (archiveService.clipAvailability(resolved) === 'offline' ||
-          (isRecordingName(resolved) && !archiveService.fileExists(resolved)))
-      ) {
-        throw codedDesktopError(
-          'ARCHIVE_CLIP_OFFLINE',
-          `recording is offline or missing: ${resolved}`,
-          { name: path.basename(resolved), path: resolved },
-        );
-      }
-      return (await session.previewFile?.(resolved, { settings: request.settings })) ?? null;
+      const { session, resolved, settings } = resolveArchivePlayback(raw);
+      return (await session.previewFile?.(resolved, { settings })) ?? null;
     },
     resolveArchiveClipForReveal(clipPath: unknown): string {
       if (typeof clipPath !== 'string' || clipPath.trim().length === 0) {

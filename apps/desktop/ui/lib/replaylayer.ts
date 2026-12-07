@@ -2,6 +2,7 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import type { CustomLayerInterface, Map } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
+import { projectFromReplayAnchor } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -139,13 +140,7 @@ export function replayLayer(
     },
     render(gl, { defaultProjectionData }) {
       if (!program || !array) return;
-      const world = defaultProjectionData.mainMatrix;
-      matrix.set(world);
-      // Translate in CPU precision before uploading the matrix. Absolute
-      // Mercator coordinates in float32 lose precision on a short flight.
-      for (let row = 0; row < 4; row++) {
-        matrix[12 + row] = world[12 + row] + world[row] * anchor.x + world[4 + row] * anchor.y;
-      }
+      projectFromReplayAnchor(matrix, defaultProjectionData.mainMatrix, anchor);
       gl.useProgram(program);
       gl.bindVertexArray(array);
       gl.uniformMatrix4fv(projection, false, matrix);

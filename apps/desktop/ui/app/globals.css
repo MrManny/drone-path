@@ -581,21 +581,6 @@ button.primary {
   font-size: 12px;
   line-height: 20px;
 }
-/* The map rail before a recording loads: a quiet pane that says so. */
-.map-card-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-3);
-  background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
-}
 /* Media status is legible over the image and leaves pointer controls usable. */
 .busy-status {
   position: absolute;
@@ -634,10 +619,7 @@ button.primary {
   justify-content: flex-end;
   padding-right: 8px;
 }
-.map-overlay-tag {
-  display: none;
-}
-/* Overlay layout: the map becomes a floating card with a tag over it. */
+/* Overlay layout: the map floats over the video. */
 .map-card-overlay {
   position: absolute;
   right: 18px;
@@ -771,20 +753,6 @@ button.primary {
   height: 10px;
   cursor: nwse-resize;
 }
-.map-card-overlay .map-overlay-tag {
-  display: block;
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 1;
-  padding: 4px 8px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--bar);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-}
-/* Credits live in the playback bar below the video rather than inside the map. */
 .player-notices {
   position: absolute;
   top: 16px;
@@ -835,6 +803,7 @@ button.primary {
   grid-column: 1;
   justify-self: center;
 }
+/* Credits live in the playback bar below the video. */
 .transport-credits {
   grid-row: 1;
   grid-column: 1;
@@ -906,13 +875,15 @@ button.primary {
   justify-content: space-between;
   gap: 8px;
 }
-.map-credits-popover-title {
+.map-credits-popover-title,
+.archive-point-popover-title {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
-.map-credits-popover-close {
+.map-credits-popover-close,
+.archive-point-popover-close {
   flex: none;
   width: 30px;
   min-height: 30px;
@@ -3491,22 +3462,10 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   flex: none;
   color: var(--accent-text);
 }
-.archive-point-popover-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
 .archive-point-popover-coord {
   font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
-}
-.archive-point-popover-close {
-  flex: none;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
 }
 .archive-point-popover-status {
   margin: 0;
