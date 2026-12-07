@@ -121,3 +121,52 @@ Then('the {string} popover is closed', async function (this: DesktopWorld, title
 Then('focus returns to the {string} button', async function (this: DesktopWorld, name: string) {
   await this.driver.assertButtonFocused(name);
 });
+
+Given('I note the default PiP map bounds', async function (this: DesktopWorld) {
+  await this.driver.noteDefaultPipBounds();
+});
+
+When('I drag the PiP move handle by {int} and {int} pixels', async function (this: DesktopWorld, dx: number, dy: number) {
+  await this.driver.dragPipMoveHandle(dx, dy);
+});
+
+When(
+  'I drag the {string} handle by {int} and {int} pixels',
+  async function (this: DesktopWorld, handleName: string, dx: number, dy: number) {
+    await this.driver.dragPipResizeHandle(handleName, dx, dy);
+  },
+);
+
+Then(
+  'the PiP map moved by about {int} and {int} pixels without changing size',
+  async function (this: DesktopWorld, dx: number, dy: number) {
+    await this.driver.assertPipMovedBy(dx, dy);
+  },
+);
+
+Then('the PiP map stays inside the video pane', async function (this: DesktopWorld) {
+  await this.driver.assertPipInsideVideoPane();
+});
+
+Then('the PiP map remains in its moved position', async function (this: DesktopWorld) {
+  await this.driver.assertPipRemainsInMovedPosition();
+});
+
+Then(
+  'the PiP map is wider by {int} pixels with its height unchanged',
+  async function (this: DesktopWorld, deltaWidth: number) {
+    await this.driver.assertPipWidthChangedWithHeightUnchanged(deltaWidth);
+  },
+);
+
+Then('the PiP map grew in both width and height', async function (this: DesktopWorld) {
+  await this.driver.assertPipGrewInBothDirections();
+});
+
+Then('the PiP map stops at the minimum usable size inside the video pane', async function (this: DesktopWorld) {
+  await this.driver.assertPipAtMinimumSizeInsideVideoPane();
+});
+
+Then('the PiP map returns to its default bounds', async function (this: DesktopWorld) {
+  await this.driver.assertPipReturnedToDefaultBounds();
+});

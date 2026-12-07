@@ -7,7 +7,8 @@ import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { PlayerPane } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
-import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
+import type { FakeObserver } from './harness.js';
+import { SESSION, installRafStub, installResizeObserverStub, pointer } from './harness.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -38,9 +39,11 @@ vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ),
 }));
 
+let observers: FakeObserver[] = [];
+
 beforeEach(() => {
   installRafStub();
-  installResizeObserverStub();
+  observers = installResizeObserverStub();
 });
 
 afterEach(() => {
@@ -119,5 +122,51 @@ describe('PlayerPane', () => {
     expect(screen.getByRole('button', { name: 'Picture in picture' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Map credits' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
+  });
+
+  it('preserves custom PiP position across split swaps and restores defaults on Reset PiP layout (#659)', () => {
+    const controlsRef = createRef<PlayerViewControls | null>();
+    render(
+      <PlayerPane
+        session={SESSION}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        notice={null}
+        onOpenMapAppearance={vi.fn()}
+        dispatch={vi.fn()}
+        controlsRef={controlsRef}
+      />,
+    );
+
+    const videoPane = document.querySelector('.pane-video') as HTMLElement;
+    vi.spyOn(videoPane, 'clientWidth', 'get').mockReturnValue(1200);
+    vi.spyOn(videoPane, 'clientHeight', 'get').mockReturnValue(600);
+    act(() => {
+      controlsRef.current?.swap();
+    });
+    act(() => {
+      for (const observer of observers) observer.cb([] as never, {} as never);
+    });
+
+    const card = screen.getByTestId('map-island').closest('.map-card') as HTMLElement;
+    const defaultLeft = card.style.left;
+
+    const moveHandle = screen.getByRole('group', { name: 'Move PiP map' });
+    pointer('pointerdown', moveHandle, { clientX: 1000, clientY: 400, button: 0 });
+    pointer('pointermove', window, { clientX: 850, clientY: 320 });
+    pointer('pointerup', window);
+    const movedLeft = card.style.left;
+    expect(movedLeft).not.toBe(defaultLeft);
+
+    act(() => {
+      controlsRef.current?.swap();
+    });
+    act(() => {
+      controlsRef.current?.swap();
+    });
+    expect((screen.getByTestId('map-island').closest('.map-card') as HTMLElement).style.left).toBe(movedLeft);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
+    expect((screen.getByTestId('map-island').closest('.map-card') as HTMLElement).style.left).toBe(defaultLeft);
   });
 });

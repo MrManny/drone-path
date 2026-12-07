@@ -7,6 +7,7 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
 import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import type { StageLayout } from '../lib/layout.js';
+import type { PipRect } from '../lib/piplayout.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
@@ -63,6 +64,8 @@ export interface PlayerViewModel {
     };
     railWidth: number | null;
     onRailWidthChange: (width: number | null) => void;
+    pipRect: PipRect | null;
+    onPipRectChange: (rect: PipRect | null) => void;
     trackSeek: TrackSeek;
   };
   transport: Omit<TransportBarProps, 'dispatch'>;
@@ -112,6 +115,7 @@ export function usePlayerView({
 
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
+  const [pipRect, setPipRect] = useState<PipRect | null>(null);
   const swap = useCallback(
     () => setLayout((prev) => (prev === 'split' ? 'overlay' : 'split')),
     [],
@@ -208,6 +212,8 @@ export function usePlayerView({
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,
+      pipRect,
+      onPipRectChange: setPipRect,
       trackSeek,
     },
     transport: { ready, playing, fps: video.fps, durationSec, timeRef, mapCredits },

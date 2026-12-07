@@ -563,7 +563,7 @@ button.primary {
    Zoom column down to its readout (no stepper buttons in PiP). */
 .map-card-overlay .map-card-strip {
   gap: 4px 8px;
-  padding: 4px 8px;
+  padding: 4px 8px 6px;
 }
 .map-card-overlay .map-strip-telemetry {
   font-size: 11px;
@@ -650,6 +650,126 @@ button.primary {
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
   z-index: 2;
+}
+.map-card-overlay.is-pip-dragging {
+  border-color: var(--accent);
+}
+.pip-header {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 2px;
+  box-sizing: border-box;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.pip-move-handle {
+  flex: 1 1 auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    color var(--motion) var(--ease),
+    background-color var(--motion) var(--ease);
+}
+.pip-move-handle:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+.is-pip-dragging .pip-move-handle {
+  cursor: grabbing;
+  color: var(--text);
+}
+.pip-reset-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+}
+.pip-reset-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-3);
+}
+.pip-reset-button:active:not(:disabled) {
+  background: var(--surface-4);
+}
+.pip-resize-handle {
+  position: absolute;
+  z-index: 600;
+  touch-action: none;
+  user-select: none;
+}
+.pip-resize-n {
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.pip-resize-s {
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.pip-resize-w {
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.pip-resize-e {
+  right: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.pip-resize-nw {
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+}
+.pip-resize-ne {
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+.pip-resize-sw {
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+.pip-resize-se {
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
 }
 .map-card-overlay .map-overlay-tag {
   display: block;
