@@ -417,5 +417,15 @@
   "archiveExportMenu.chooseRecording": "Choose a recording for the map video",
   "archiveExportMenu.noGps": "No GPS flight data",
   "archiveExportMenu.offlineHint": "Offline or missing. Reconnect the drive or rescan to export a map video.",
-  "archiveExportMenu.unreadableHint": "Recording could not be read. Rescan or check the file before exporting a map video."
+  "archiveExportMenu.unreadableHint": "Recording could not be read. Rescan or check the file before exporting a map video.",
+  "mapCredits.button": "Map credits",
+  "mapCredits.title": "Map credits",
+  "mapCredits.layerImagery": "Imagery",
+  "mapCredits.layerTerrain": "Terrain",
+  "mapCredits.layerMapData": "Map data",
+  "mapCredits.layerMapStyle": "Map style",
+  "mapCredits.esriShort": "Imagery © Esri",
+  "mapCredits.eoxShort": "EOxCloudless by EOX",
+  "mapCredits.osmShort": "© OpenStreetMap",
+  "mapCredits.openTopoMapShort": "© OpenTopoMap"
 }

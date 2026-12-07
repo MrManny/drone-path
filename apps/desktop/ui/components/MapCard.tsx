@@ -18,6 +18,11 @@ import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
 
+export interface ReplayDisplayState {
+  active3d: boolean;
+  buildings: boolean;
+}
+
 type MapCardProps =
   | {
       data: SceneData;
@@ -30,6 +35,7 @@ type MapCardProps =
       zoomControls?: ZoomControls;
       onReplayFrame?: (sink: ((frame: number) => void) | null) => void;
       onReplayCamera?: (camera: ReplayCameraControls | null) => void;
+      onReplayDisplayChange?: (display: ReplayDisplayState) => void;
       replayAltitude?: readonly number[];
       trackSeek?: TrackSeek;
     }
@@ -55,6 +61,7 @@ export function MapCard(props: MapCardProps) {
   const altitude = withScene?.replayAltitude ?? LEVEL_FLIGHT;
   const onReplayFrame = withScene?.onReplayFrame;
   const onReplayCamera = withScene?.onReplayCamera;
+  const onReplayDisplayChange = withScene?.onReplayDisplayChange;
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
   const activeSource = useMemo(
     () => replay === 'requested' && data && onReplayFrame
@@ -97,6 +104,12 @@ export function MapCard(props: MapCardProps) {
     onReplayCamera(readyCamera);
     return () => onReplayCamera(null);
   }, [onReplayCamera, readyCamera]);
+
+  useLayoutEffect(() => {
+    if (!onReplayDisplayChange) return;
+    onReplayDisplayChange({ active3d: replayReady, buildings: showBuildingCredit });
+    return () => onReplayDisplayChange({ active3d: false, buildings: false });
+  }, [onReplayDisplayChange, replayReady, showBuildingCredit]);
 
   useLayoutEffect(() => {
     currentSource.current = activeSource;
@@ -154,7 +167,6 @@ export function MapCard(props: MapCardProps) {
               <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
                 <ReplayIsland
                   {...activeSource}
-                  showBuildingCredit={showBuildingCredit}
                   onReady={onReplayReady}
                   onFailure={onReplayFailure}
                 />

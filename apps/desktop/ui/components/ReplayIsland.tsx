@@ -10,7 +10,6 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 interface ReplayIslandProps {
   data: SceneData;
   altitude: readonly number[];
-  showBuildingCredit: boolean;
   onFrame: (sink: ((frame: number) => void) | null) => void;
   onReady: (
     controls: ReplayCameraControls,
@@ -19,7 +18,7 @@ interface ReplayIslandProps {
   onFailure: () => void;
 }
 
-export function ReplayIsland({ data, altitude, showBuildingCredit, onFrame, onReady, onFailure }: ReplayIslandProps) {
+export function ReplayIsland({ data, altitude, onFrame, onReady, onFailure }: ReplayIslandProps) {
   const t = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -55,17 +54,6 @@ export function ReplayIsland({ data, altitude, showBuildingCredit, onFrame, onRe
   return (
     <div className="replay-map">
       <div ref={hostRef} className="scene-host" aria-label={t('replay.mapLabel')} role="group" />
-      <div className="replay-attribution">
-        <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noreferrer">© Mapterhorn</a>
-        {' · '}
-        <a href="https://cloudless.eox.at/documentation/license" target="_blank" rel="noreferrer">
-          {t('replay.imageryCredit')}
-        </a>
-        {showBuildingCredit ? <>
-          {' · '}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t('replay.buildingsCredit')}</a>
-        </> : null}
-      </div>
     </div>
   );
 }

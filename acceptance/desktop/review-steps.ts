@@ -82,3 +82,42 @@ Then('the video is at {float} second(s)', async function (this: DesktopWorld, se
 Then('the video keeps playing from {float} second(s)', async function (this: DesktopWorld, sec: number) {
   await this.driver.assertPlayingFrom(sec);
 });
+
+Given('the Review layout is {string}', async function (this: DesktopWorld, layout: string) {
+  if (layout === 'split view') {
+    await this.driver.assertReviewLayout('split');
+    return;
+  }
+  if (layout === 'Picture in picture') {
+    await this.driver.choose('Picture in picture');
+    await this.driver.assertReviewLayout('overlay');
+    return;
+  }
+  throw new Error(`unknown Review layout: ${layout}`);
+});
+
+Then('the Review map contains no attribution links or credit text', async function (this: DesktopWorld) {
+  await this.driver.assertReviewMapHasNoCredits();
+});
+
+Then(
+  'the playback bar shows the {string} button beside the {string} credit',
+  async function (this: DesktopWorld, buttonName: string, creditName: string) {
+    await this.driver.assertPlaybackBarMapCredits(buttonName, creditName);
+  },
+);
+
+Then(
+  'the {string} popover lists the {string} credit linking to {string}',
+  async function (this: DesktopWorld, title: string, layer: string, href: string) {
+    await this.driver.assertMapCreditsPopover(title, layer, href);
+  },
+);
+
+Then('the {string} popover is closed', async function (this: DesktopWorld, title: string) {
+  await this.driver.assertPopoverClosed(title);
+});
+
+Then('focus returns to the {string} button', async function (this: DesktopWorld, name: string) {
+  await this.driver.assertButtonFocused(name);
+});

@@ -417,5 +417,15 @@
   "archiveExportMenu.chooseRecording": "Choisis un enregistrement pour la vidéo de la carte",
   "archiveExportMenu.noGps": "Aucune donnée de vol GPS",
   "archiveExportMenu.offlineHint": "Hors ligne ou introuvable. Reconnecte le lecteur ou réanalyse pour exporter une vidéo de la carte.",
-  "archiveExportMenu.unreadableHint": "Impossible de lire l’enregistrement. Réanalyse ou vérifie le fichier avant d’exporter une vidéo de la carte."
+  "archiveExportMenu.unreadableHint": "Impossible de lire l’enregistrement. Réanalyse ou vérifie le fichier avant d’exporter une vidéo de la carte.",
+  "mapCredits.button": "Crédits de la carte",
+  "mapCredits.title": "Crédits de la carte",
+  "mapCredits.layerImagery": "Imagerie",
+  "mapCredits.layerTerrain": "Relief",
+  "mapCredits.layerMapData": "Données cartographiques",
+  "mapCredits.layerMapStyle": "Style de carte",
+  "mapCredits.esriShort": "Imagerie © Esri",
+  "mapCredits.eoxShort": "EOxCloudless par EOX",
+  "mapCredits.osmShort": "© OpenStreetMap",
+  "mapCredits.openTopoMapShort": "© OpenTopoMap"
 }

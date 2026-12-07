@@ -239,4 +239,22 @@ describe('TransportBar disabled mode', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: '1×' })).toBeNull();
   });
+
+  it('renders active map credits and the Map credits button alongside transport controls (#658)', () => {
+    renderBar({
+      mapCredits: { mode: '3d', style: 'satellite', buildings: false },
+    });
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Map credits' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
+  });
+
+  it('omits map credits in disabled mode even if passed', () => {
+    renderBar({
+      disabled: true,
+      mapCredits: { mode: '2d', style: 'satellite', buildings: false },
+    });
+    expect(screen.queryByRole('button', { name: 'Map credits' })).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });

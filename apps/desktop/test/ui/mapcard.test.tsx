@@ -173,6 +173,30 @@ describe('MapCard replay', () => {
     expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
     await act(async () => {});
   });
+
+  it('reports active 3D and buildings display state to the playback bar credits (#658)', async () => {
+    const onReplayDisplayChange = vi.fn();
+    render(
+      <MapCard
+        data={DATA}
+        onScene={noop}
+        layout="split"
+        onReplayFrame={noop}
+        onReplayDisplayChange={onReplayDisplayChange}
+      />,
+    );
+    expect(onReplayDisplayChange).toHaveBeenLastCalledWith({ active3d: false, buildings: false });
+
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    expect(onReplayDisplayChange).toHaveBeenLastCalledWith({ active3d: false, buildings: false });
+
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(onReplayDisplayChange).toHaveBeenLastCalledWith({ active3d: true, buildings: false });
+
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    expect(onReplayDisplayChange).toHaveBeenLastCalledWith({ active3d: false, buildings: false });
+    await act(async () => {});
+  });
 });
 
 describe('MapCard empty variant', () => {
@@ -465,19 +489,6 @@ describe('MapCard style contract (#236, #475)', () => {
     expect(cssText).toMatch(
       /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
     );
-  });
-
-  it('renders the compact attribution flush on the map bottom row', () => {
-    const rule = /\.map-card\.map-card-overlay #attr \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
-    expect(rule).toContain('white-space: nowrap');
-    expect(rule).toContain('text-overflow: ellipsis');
-    // Flush against the map's bottom edge; the scale bar keeps the bottom-left
-    // corner and the credit clears it by width, never by lifting off the edge.
-    expect(rule).toContain('bottom: 0');
-    expect(rule).not.toContain('bottom: 32px');
-    expect(rule).toContain('max-width: calc(100% - 128px)');
-    expect(rule).toContain('pointer-events: auto');
-    expect(cssText).toMatch(/\.map-card\.map-card-overlay #attr a \{[^}]*pointer-events: none/);
   });
 
   it('keeps media status clear of the split and PiP map markers', () => {

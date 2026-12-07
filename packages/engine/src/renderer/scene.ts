@@ -30,6 +30,9 @@ export interface SceneData extends FrameChannels {
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
   hudPills?: boolean;
+  /** Whether this viewer draws the in-frame attribution banner; Review sets
+      this to false because credits live in the playback bar instead. */
+  attributionOnMap?: boolean;
   trailLat: number[];
   trailLon: number[];
   trailFrame: number[];
@@ -115,7 +118,7 @@ class SceneState implements Scene {
   private readonly styleEl: HTMLStyleElement;
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
   private settleReady: () => void = () => {};
-  private readonly attrEl: HTMLElement;
+  private attrEl: HTMLElement | null;
   private readonly mapEl: HTMLElement;
   private readonly frameEl: HTMLElement;
   private readonly scalelineEl: HTMLElement;
@@ -149,10 +152,14 @@ class SceneState implements Scene {
     this.styleEl = document.createElement('style');
     document.head.appendChild(this.styleEl);
     const suppressHud = firstData.hudPills === false;
-    host.innerHTML = mapMarkup(suppressHud ? null : firstData.hud, firstData.attribution);
+    const suppressAttr = firstData.attributionOnMap === false;
+    host.innerHTML = mapMarkup(
+      suppressHud ? null : firstData.hud,
+      suppressAttr ? null : firstData.attribution,
+    );
     this.frameEl = el<HTMLElement>(host, '#map-frame');
     this.hudRoot = host.querySelector<HTMLElement>('#hud');
-    this.attrEl = el<HTMLElement>(host, '#attr');
+    this.attrEl = host.querySelector<HTMLElement>('#attr');
     this.applyChrome();
 
     this.mapEl = el<HTMLElement>(host, '#map');
@@ -241,6 +248,17 @@ class SceneState implements Scene {
       this.scale(),
       this.scopeClass,
     );
+    if (this.data.attributionOnMap === false) {
+      this.attrEl?.remove();
+      this.attrEl = null;
+      return;
+    }
+    if (!this.attrEl) {
+      const attr = document.createElement('div');
+      attr.id = 'attr';
+      this.frameEl.insertBefore(attr, this.scalelineEl?.parentElement ?? null);
+      this.attrEl = attr;
+    }
     this.attrEl.innerHTML = this.data.attribution;
     // The compact map card truncates the credit to one line; the hover title
     // carries the full text wherever the browser can show it.
@@ -409,7 +427,7 @@ class SceneState implements Scene {
       if (!this.hudRoot) {
         const hud = document.createElement('div');
         hud.id = 'hud';
-        this.frameEl.insertBefore(hud, this.attrEl);
+        this.frameEl.insertBefore(hud, this.attrEl ?? this.scalelineEl?.parentElement ?? null);
         this.hudRoot = hud;
       }
       this.hudRoot.innerHTML = hudMarkup(this.data.hud);
@@ -503,7 +521,9 @@ class SceneState implements Scene {
       this.bb = this.L.latLngBounds(this.latlngs);
     }
     const lookChanged = styleChanged || next.trailColor !== prev.trailColor || sizeChanged;
-    if (lookChanged || next.attribution !== prev.attribution) this.applyChrome();
+    if (lookChanged || next.attribution !== prev.attribution || next.attributionOnMap !== prev.attributionOnMap) {
+      this.applyChrome();
+    }
     if (styleChanged) {
       // Zoom constraints are per tile layer (topo is native to z17), so a style switch swaps the layer instead of only its URL.
       this.tiles.remove();

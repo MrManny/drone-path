@@ -341,6 +341,25 @@ describe('createScene', () => {
     expect(attr.title).toBe('Second credit');
   });
 
+  it('omits #attr when attributionOnMap is false and restores it when flipped on update (#658)', async () => {
+    const { host } = mount();
+    const { L } = fakeL(host);
+    const scene = createScene(host, sceneData({ attributionOnMap: false }), { L });
+    expect(host.querySelector('#attr')).toBeNull();
+
+    const on = scene.update(sceneData());
+    flushRaf();
+    flushRaf();
+    await on;
+    expect(host.querySelector('#attr')?.textContent).toBe('Test Attribution');
+
+    const off = scene.update(sceneData({ attributionOnMap: false }));
+    flushRaf();
+    flushRaf();
+    await off;
+    expect(host.querySelector('#attr')).toBeNull();
+  });
+
   it('keeps trail, marker, arrow and HUD on the same frame index', async () => {
     const { host } = mount();
     const { L, polylines, markers } = fakeL(host);
