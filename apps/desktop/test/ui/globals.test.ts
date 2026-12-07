@@ -166,4 +166,9 @@ describe('selection-state style contract (#285)', () => {
     expect(contrastRatio(dot, surface3)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(focus, page)).toBeGreaterThanOrEqual(3);
   });
+
+  it('squares off the replay video pane corners (#660)', () => {
+    expect(cssText).not.toMatch(rulePattern('.pane-video', 'border-radius:'));
+    expect(cssText).not.toMatch(rulePattern('.pane-video video', 'border-radius:'));
+  });
 });

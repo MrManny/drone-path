@@ -414,7 +414,6 @@ button.primary {
   overflow: hidden;
   background: var(--frame-bg);
   border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-panel);
 }
 .pane-video video {
   position: absolute;
