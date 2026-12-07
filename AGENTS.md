@@ -52,6 +52,8 @@ relative paths across workspace boundaries.
 
 ## Executable specifications & human ownership
 
+- Use the [Gherkin scenarios skill](.agents/skills/gherkin-scenarios/SKILL.md)
+  when drafting scenario proposals or reviewing acceptance specifications.
 - Every canonical `.feature` file (`**/*.feature`) and any companion document
   under `specs/` (`specs/**`) is **human-owned**.
 - Pull requests touching `specs/**/*.feature` require explicit sanction
