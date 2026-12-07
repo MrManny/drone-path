@@ -1,6 +1,6 @@
 {
   "name": "drone-path",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Render flight-path map overlay videos (exactly the source frame rate and frame count) from DJI drone recordings - telemetry from the embedded CAM-meta (DVTM) stream or the .SRT sidecar.",
   "type": "module",
   "exports": {
@@ -56,9 +56,9 @@
   "dependencies": {
     "@modelcontextprotocol/server": "~2.4.0",
     "commander": "~15.1.0",
-    "drone-path-archive": "~2.2.0",
-    "drone-path-core": "~2.2.0",
-    "drone-path-engine": "~2.2.0",
+    "drone-path-archive": "~2.3.0",
+    "drone-path-core": "~2.3.0",
+    "drone-path-engine": "~2.3.0",
     "zod": "~4.6.7"
   }
 }

@@ -1,5 +1,9 @@
 # drone-path
 
+## 2.3.0
+
+- **Internal:** Republish 2.2.0 unchanged alongside the 2.3.0 release.
+
 ## 2.2.0
 
 - **New:** Tag recordings with `archive tag add` and `archive tag remove`, find
