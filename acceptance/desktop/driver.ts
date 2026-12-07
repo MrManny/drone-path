@@ -172,6 +172,8 @@ export class DesktopAppDriver {
   private launchMarker: string | null = null;
   private contextBefore: ExplorerContext | null = null;
   private sidepaneScrollBefore: number | null = null;
+  private pipBoundsBefore: { x: number; y: number; width: number; height: number } | null = null;
+  private pipMovedBounds: { x: number; y: number; width: number; height: number } | null = null;
   private readonly mainStderrLines: string[] = [];
   private readonly rendererLogLines: string[] = [];
 
@@ -700,6 +702,93 @@ export class DesktopAppDriver {
         && mapBox.x + mapBox.width <= videoRight
         && mapBox.y + mapBox.height <= videoBox.y + videoBox.height;
     });
+  }
+
+  private async readPipBounds(): Promise<{ x: number; y: number; width: number; height: number }> {
+    const map = this.requirePage().locator('.stage .map-card');
+    return poll('the PiP map bounding box', async () => {
+      const box = await map.boundingBox({ timeout: UI_WAIT_MS });
+      return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+    });
+  }
+
+  private async dragPipHandle(locator: Locator, dx: number, dy: number): Promise<void> {
+    const page = this.requirePage();
+    this.pipBoundsBefore = await this.readPipBounds();
+    const box = await locator.boundingBox({ timeout: UI_WAIT_MS });
+    if (!box) throw new Error('PiP handle is missing a bounding box');
+    const startX = box.x + box.width / 2;
+    const startY = box.y + box.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + dx, startY + dy, { steps: 10 });
+    await page.mouse.up();
+  }
+
+  async dragPipMoveHandle(dx: number, dy: number): Promise<void> {
+    const handle = this.requirePage().locator('.stage').getByRole('group', { name: 'Move PiP map', exact: true });
+    await this.dragPipHandle(handle, dx, dy);
+  }
+
+  async dragPipResizeHandle(handleName: string, dx: number, dy: number): Promise<void> {
+    const handle = this.requirePage().locator('.stage').getByRole('group', { name: handleName, exact: true });
+    await this.dragPipHandle(handle, dx, dy);
+  }
+
+  async assertPipMovedBy(dx: number, dy: number): Promise<void> {
+    const before = this.pipBoundsBefore;
+    if (!before) throw new Error('no PiP bounds were recorded before dragging');
+    this.pipMovedBounds = await poll(`the PiP map to move by (${dx}, ${dy})`, async () => {
+      const now = await this.readPipBounds();
+      const moved = Math.abs((now.x - before.x) - dx) <= 2
+        && Math.abs((now.y - before.y) - dy) <= 2
+        && Math.abs(now.width - before.width) <= 1
+        && Math.abs(now.height - before.height) <= 1;
+      return moved ? now : null;
+    });
+  }
+
+  async assertPipRemainsInMovedPosition(): Promise<void> {
+    const expected = this.pipMovedBounds;
+    if (!expected) throw new Error('no moved PiP bounds were recorded');
+    await poll('the PiP map to remain in its moved position', async () => {
+      const now = await this.readPipBounds();
+      return Math.abs(now.x - expected.x) <= 1
+        && Math.abs(now.y - expected.y) <= 1
+        && Math.abs(now.width - expected.width) <= 1
+        && Math.abs(now.height - expected.height) <= 1;
+    });
+  }
+
+  async assertPipWidthChangedWithHeightUnchanged(deltaWidth: number): Promise<void> {
+    const before = this.pipBoundsBefore;
+    if (!before) throw new Error('no PiP bounds were recorded before resizing');
+    await poll(`the PiP map width to change by ${deltaWidth} px`, async () => {
+      const now = await this.readPipBounds();
+      return Math.abs((now.width - before.width) - deltaWidth) <= 2
+        && Math.abs(now.height - before.height) <= 1;
+    });
+  }
+
+  async assertPipGrewInBothDirections(): Promise<void> {
+    const before = this.pipBoundsBefore;
+    if (!before) throw new Error('no PiP bounds were recorded before resizing');
+    await poll('the PiP map to grow in both width and height', async () => {
+      const now = await this.readPipBounds();
+      return now.width > before.width + 10 && now.height > before.height + 10;
+    });
+  }
+
+  async assertPipAtMinimumSizeInsideVideoPane(): Promise<void> {
+    await this.assertReviewLayout('overlay');
+    await poll('the PiP map to clamp at its minimum usable size', async () => {
+      const now = await this.readPipBounds();
+      return now.width >= 219 && now.width <= 222 && now.height >= 189 && now.height <= 192;
+    });
+  }
+
+  async assertPipInsideVideoPane(): Promise<void> {
+    await this.assertReviewLayout('overlay');
   }
 
   async assertReviewMapHasNoCredits(): Promise<void> {

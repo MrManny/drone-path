@@ -82,6 +82,7 @@ jobs:
               --features specs/desktop/archive-sidepane-navigation.feature
               --features specs/desktop/archive-watched-folders.feature
               --features specs/desktop/what-filmed-here.feature
+              --features specs/desktop/review-pip-layout.feature
           - shard: 2
             features: >-
               --features specs/desktop/interface-language.feature

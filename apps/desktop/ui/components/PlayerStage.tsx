@@ -2,12 +2,20 @@
 
 import { useTranslation } from '../lib/i18n.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  RefObject,
+} from 'react';
 
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
+import type { PipContainerSize, PipRect, PipResizeHandle } from '../lib/piplayout.js';
+import { movePipRect, resizePipRect, resolvePipRect } from '../lib/piplayout.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { SplitBounds } from '../lib/splitwidth.js';
 import {
@@ -23,7 +31,48 @@ import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
-import type { ReplayDisplayState } from './MapCard.js';
+import type { PipLayoutControls, ReplayDisplayState } from './MapCard.js';
+
+interface PipContainerBounds extends PipContainerSize {
+  left: number;
+  top: number;
+}
+
+function measureVideoBox(stage: HTMLDivElement, videoPane: HTMLDivElement): PipContainerBounds | null {
+  const width = videoPane.clientWidth;
+  const height = videoPane.clientHeight;
+  if (width <= 0 || height <= 0) return null;
+  if (videoPane.offsetParent === stage) {
+    return {
+      left: videoPane.offsetLeft + videoPane.clientLeft,
+      top: videoPane.offsetTop + videoPane.clientTop,
+      width,
+      height,
+    };
+  }
+  const stageRect = stage.getBoundingClientRect();
+  const paneRect = videoPane.getBoundingClientRect();
+  if (stageRect.width > 0 && paneRect.width > 0) {
+    return {
+      left: Math.round(paneRect.left - stageRect.left + videoPane.clientLeft),
+      top: Math.round(paneRect.top - stageRect.top + videoPane.clientTop),
+      width,
+      height,
+    };
+  }
+  return {
+    left: videoPane.offsetLeft + videoPane.clientLeft,
+    top: videoPane.offsetTop + videoPane.clientTop,
+    width,
+    height,
+  };
+}
+
+function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+}
 
 interface PlayerStageProps {
   video: PageVideo;
@@ -44,6 +93,8 @@ interface PlayerStageProps {
   zoomControls?: ZoomControls;
   railWidth?: number | null;
   onRailWidthChange?: (width: number | null) => void;
+  pipRect?: PipRect | null;
+  onPipRectChange?: (rect: PipRect | null) => void;
   trackSeek?: TrackSeek;
 }
 
@@ -66,24 +117,37 @@ export function PlayerStage({
   zoomControls,
   railWidth,
   onRailWidthChange,
+  pipRect,
+  onPipRectChange,
   trackSeek,
 }: PlayerStageProps) {
   const t = useTranslation();
   const [videoLoading, setVideoLoading] = useState(true);
   const [internalRailWidth, setInternalRailWidth] = useState<number | null>(null);
+  const [internalPipRect, setInternalPipRect] = useState<PipRect | null>(null);
   const [bounds, setBounds] = useState<SplitBounds>(DEFAULT_SPLIT_BOUNDS);
+  const [videoBox, setVideoBox] = useState<PipContainerBounds | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [pipDragging, setPipDragging] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const videoPaneRef = useRef<HTMLDivElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const pipDragCleanupRef = useRef<(() => void) | null>(null);
 
   const activeRailWidth = railWidth !== undefined ? railWidth : internalRailWidth;
   const setWidth = onRailWidthChange ?? setInternalRailWidth;
   const currentWidth = resolveSplitWidth(activeRailWidth, bounds);
 
+  const activePipRect = pipRect !== undefined ? pipRect : internalPipRect;
+  const setPip = onPipRectChange ?? setInternalPipRect;
+
   const boundsRef = useLatestRef(bounds);
   const activeWidthRef = useLatestRef(activeRailWidth);
   const setWidthRef = useLatestRef(setWidth);
+  const videoBoxRef = useLatestRef(videoBox);
+  const activePipRef = useLatestRef(activePipRect);
+  const setPipRef = useLatestRef(setPip);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -97,22 +161,33 @@ export function PlayerStage({
         if (clamped !== custom) setWidthRef.current(clamped);
       }
     };
+    const syncVideoBox = (): void => {
+      const videoPane = videoPaneRef.current;
+      if (!videoPane) return;
+      const next = measureVideoBox(stage, videoPane);
+      setVideoBox((prev) => (sameBox(prev, next) ? prev : next));
+    };
     syncBounds(stage.clientWidth);
+    syncVideoBox();
     if (typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       const measured =
         stage.clientWidth || (entry?.contentRect?.width ? entry.contentRect.width + 32 : 0);
       syncBounds(measured);
+      syncVideoBox();
     });
     observer.observe(stage);
+    if (videoPaneRef.current) observer.observe(videoPaneRef.current);
     return () => observer.disconnect();
-  }, [activeWidthRef, setWidthRef]);
+  }, [activeWidthRef, setWidthRef, layout]);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
+  useEffect(() => () => pipDragCleanupRef.current?.(), []);
 
   useEffect(() => {
     if (layout !== 'split') dragCleanupRef.current?.();
+    if (layout !== 'overlay') pipDragCleanupRef.current?.();
   }, [layout]);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -142,6 +217,71 @@ export function PlayerStage({
     window.addEventListener('pointercancel', stop);
   };
 
+  const startPipDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    compute: (startRect: PipRect, dx: number, dy: number, container: PipContainerSize) => PipRect,
+  ): void => {
+    if (typeof event.button === 'number' && event.button !== 0) return;
+    const container = videoBoxRef.current;
+    if (!container) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pipDragCleanupRef.current?.();
+    const target = event.currentTarget;
+    target.setPointerCapture?.(event.pointerId);
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startRect = resolvePipRect(activePipRef.current, container);
+    setPipDragging(true);
+
+    const move = (ev: PointerEvent): void => {
+      const currentContainer = videoBoxRef.current;
+      if (!currentContainer) return;
+      setPipRef.current(
+        compute(startRect, ev.clientX - startX, ev.clientY - startY, currentContainer),
+      );
+    };
+    const stop = (): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      setPipDragging(false);
+      if (pipDragCleanupRef.current === stop) pipDragCleanupRef.current = null;
+    };
+    pipDragCleanupRef.current = stop;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+
+  const resolvedPipRect = layout === 'overlay' && videoBox ? resolvePipRect(activePipRect, videoBox) : null;
+  const pipStyle: CSSProperties | undefined =
+    resolvedPipRect && videoBox
+      ? {
+          left: `${videoBox.left + resolvedPipRect.x}px`,
+          top: `${videoBox.top + resolvedPipRect.y}px`,
+          right: 'auto',
+          bottom: 'auto',
+          width: `${resolvedPipRect.width}px`,
+          height: `${resolvedPipRect.height}px`,
+          aspectRatio: 'auto',
+        }
+      : undefined;
+
+  const pipControls: PipLayoutControls | undefined =
+    layout === 'overlay'
+      ? {
+          style: pipStyle,
+          dragging: pipDragging,
+          onMoveStart: (event) => startPipDrag(event, movePipRect),
+          onResizeStart: (handle: PipResizeHandle, event) =>
+            startPipDrag(event, (start, dx, dy, container) =>
+              resizePipRect(start, handle, dx, dy, container),
+            ),
+          onReset: () => setPip(null),
+        }
+      : undefined;
+
   const handleSeparatorKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     const step = event.shiftKey ? SPLIT_LARGE_STEP_PX : SPLIT_STEP_PX;
     let next: number | null = null;
@@ -161,7 +301,7 @@ export function PlayerStage({
       className={`stage${layout === 'overlay' ? ' stage-overlay' : ''}`}
       data-resizable={layout === 'split' ? 'true' : undefined}
     >
-      <div className="pane-video">
+      <div className="pane-video" ref={videoPaneRef}>
         <video
           ref={videoRef}
           src={video.src}
@@ -210,6 +350,7 @@ export function PlayerStage({
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={zoomControls}
         trackSeek={trackSeek}
+        pipControls={pipControls}
       />
       {notice ? <div className="player-notices">{notice}</div> : null}
     </div>

@@ -92,6 +92,29 @@ describe('MapCard', () => {
     expect(screen.getByTestId('map-island')).toBe(island);
     expect(vi.mocked(fakeScene.setFrame)).not.toHaveBeenCalled();
   });
+
+  it('renders PiP move, resize, and reset controls in overlay layout when wired (#659)', () => {
+    const onMoveStart = vi.fn();
+    const onResizeStart = vi.fn();
+    const onReset = vi.fn();
+    const pipControls = { onMoveStart, onResizeStart, onReset };
+
+    const { rerender } = render(
+      <MapCard data={DATA} onScene={() => {}} layout="split" pipControls={pipControls} />,
+    );
+    expect(screen.queryByRole('group', { name: 'Move PiP map' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset PiP layout' })).toBeNull();
+
+    rerender(<MapCard data={DATA} onScene={() => {}} layout="overlay" pipControls={pipControls} />);
+    fireEvent.pointerDown(screen.getByRole('group', { name: 'Move PiP map' }));
+    expect(onMoveStart).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerDown(screen.getByRole('group', { name: 'Resize PiP map from bottom-right corner' }));
+    expect(onResizeStart).toHaveBeenCalledWith('se', expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('MapCard replay', () => {
@@ -495,7 +518,7 @@ describe('MapCard style contract (#236, #475)', () => {
     const rule = /\.map-card > \.busy-status \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
     expect(rule).toContain('z-index: 1300');
     expect(cssText).toMatch(/\.pane-video > \.busy-status \{[^}]*bottom: calc\(50% \+ 56px\)/);
-    expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 34px/);
+    expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*top: 72px/);
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*bottom: auto/);
   });
 

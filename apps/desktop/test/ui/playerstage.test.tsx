@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import { PlayerStage } from '../../ui/components/PlayerStage.js';
+import type { PipRect } from '../../ui/lib/piplayout.js';
+import { PIP_DEFAULT_MARGIN, PIP_DEFAULT_MAX_SIZE, PIP_MIN_HEIGHT, PIP_MIN_WIDTH } from '../../ui/lib/piplayout.js';
 import type { FakeObserver } from './harness.js';
 import { SESSION, installResizeObserverStub, pointer } from './harness.js';
 
@@ -36,11 +38,14 @@ afterEach(() => {
 function StageHarness({
   layout = 'split',
   initialWidth = null,
+  initialPipRect = null,
 }: {
   layout?: 'split' | 'overlay';
   initialWidth?: number | null;
+  initialPipRect?: PipRect | null;
 }) {
   const [railWidth, setRailWidth] = useState<number | null>(initialWidth);
+  const [pipRect, setPipRect] = useState<PipRect | null>(initialPipRect);
   const videoRef = createRef<HTMLVideoElement>();
   return (
     <PlayerStage
@@ -55,8 +60,19 @@ function StageHarness({
       notice={null}
       railWidth={railWidth}
       onRailWidthChange={setRailWidth}
+      pipRect={pipRect}
+      onPipRectChange={setPipRect}
     />
   );
+}
+
+function pipBox(element: HTMLElement): PipRect {
+  return {
+    x: Number.parseFloat(element.style.left),
+    y: Number.parseFloat(element.style.top),
+    width: Number.parseFloat(element.style.width),
+    height: Number.parseFloat(element.style.height),
+  };
 }
 
 describe('PlayerStage resizable map pane (#476)', () => {
@@ -134,5 +150,132 @@ describe('PlayerStage resizable map pane (#476)', () => {
     expect(sep.getAttribute('aria-valuemin')).toBe('280');
     expect(sep.getAttribute('aria-valuemax')).toBe('616');
     expect(sep.getAttribute('aria-valuenow')).toBe('616');
+  });
+});
+
+describe('PlayerStage movable and resizable PiP minimap (#659)', () => {
+  function setupOverlay(width = 1400, height = 700) {
+    render(<StageHarness layout="overlay" />);
+    const videoPane = document.querySelector('.pane-video') as HTMLElement;
+    const widthSpy = vi.spyOn(videoPane, 'clientWidth', 'get').mockReturnValue(width);
+    const heightSpy = vi.spyOn(videoPane, 'clientHeight', 'get').mockReturnValue(height);
+    act(() => {
+      observers[observers.length - 1].cb([] as never, {} as never);
+    });
+    const card = screen.getByTestId('map-island').closest('.map-card') as HTMLElement;
+    return { card, widthSpy, heightSpy };
+  }
+
+  it('exposes move, resize, and reset controls only in overlay layout', () => {
+    const { rerender } = render(<StageHarness layout="split" />);
+    expect(screen.queryByRole('group', { name: 'Move PiP map' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset PiP layout' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Resize PiP map from left edge' })).toBeNull();
+
+    rerender(<StageHarness layout="overlay" />);
+    expect(screen.getByRole('group', { name: 'Move PiP map' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reset PiP layout' })).toBeTruthy();
+    for (const label of [
+      'Resize PiP map from top edge',
+      'Resize PiP map from bottom edge',
+      'Resize PiP map from left edge',
+      'Resize PiP map from right edge',
+      'Resize PiP map from top-left corner',
+      'Resize PiP map from top-right corner',
+      'Resize PiP map from bottom-left corner',
+      'Resize PiP map from bottom-right corner',
+    ]) {
+      expect(screen.getByRole('group', { name: label })).toBeTruthy();
+    }
+  });
+
+  it('moves via the move handle within bounds while dragging inside the map does not move it', () => {
+    const { card } = setupOverlay(1400, 700);
+    const initial = pipBox(card);
+    expect(initial).toEqual({
+      x: 1400 - PIP_DEFAULT_MAX_SIZE - PIP_DEFAULT_MARGIN,
+      y: 700 - PIP_DEFAULT_MAX_SIZE - PIP_DEFAULT_MARGIN,
+      width: PIP_DEFAULT_MAX_SIZE,
+      height: PIP_DEFAULT_MAX_SIZE,
+    });
+
+    const moveHandle = screen.getByRole('group', { name: 'Move PiP map' });
+    pointer('pointerdown', moveHandle, { clientX: 1200, clientY: 500, button: 0 });
+    pointer('pointermove', window, { clientX: 1000, clientY: 380 });
+    pointer('pointerup', window);
+
+    const moved = pipBox(card);
+    expect(moved).toEqual({
+      x: initial.x - 200,
+      y: initial.y - 120,
+      width: initial.width,
+      height: initial.height,
+    });
+
+    // Dragging inside the map surface must leave the PiP card in place.
+    const island = screen.getByTestId('map-island');
+    pointer('pointerdown', island, { clientX: 1050, clientY: 420, button: 0 });
+    pointer('pointermove', window, { clientX: 900, clientY: 300 });
+    pointer('pointerup', window);
+    expect(pipBox(card)).toEqual(moved);
+
+    // Dragging past the top-left edge clamps at (0, 0).
+    pointer('pointerdown', moveHandle, { clientX: 1000, clientY: 380, button: 0 });
+    pointer('pointermove', window, { clientX: -500, clientY: -500 });
+    pointer('pointercancel', window);
+    expect(pipBox(card)).toEqual({
+      x: 0,
+      y: 0,
+      width: initial.width,
+      height: initial.height,
+    });
+  });
+
+  it('resizes along edges and corners, clamps to minimum size, keeps in view on shrink, and resets', () => {
+    const { card, widthSpy, heightSpy } = setupOverlay(1400, 700);
+    const defaultBox = pipBox(card);
+
+    // Dragging the left edge expands only width.
+    const leftEdge = screen.getByRole('group', { name: 'Resize PiP map from left edge' });
+    pointer('pointerdown', leftEdge, { clientX: 1146, clientY: 550, button: 0 });
+    pointer('pointermove', window, { clientX: 1046, clientY: 480 });
+    pointer('pointerup', window);
+    expect(pipBox(card)).toEqual({
+      x: defaultBox.x - 100,
+      y: defaultBox.y,
+      width: defaultBox.width + 100,
+      height: defaultBox.height,
+    });
+
+    // Dragging the top-left corner inward past minimum clamps at minimum width and height.
+    const topLeft = screen.getByRole('group', { name: 'Resize PiP map from top-left corner' });
+    pointer('pointerdown', topLeft, { clientX: 1046, clientY: 446, button: 0 });
+    pointer('pointermove', window, { clientX: 1500, clientY: 900 });
+    pointer('pointerup', window);
+    expect(pipBox(card)).toEqual({
+      x: defaultBox.x + defaultBox.width - PIP_MIN_WIDTH,
+      y: defaultBox.y + defaultBox.height - PIP_MIN_HEIGHT,
+      width: PIP_MIN_WIDTH,
+      height: PIP_MIN_HEIGHT,
+    });
+
+    // Shrinking the video pane keeps the PiP minimap inside bounds.
+    widthSpy.mockReturnValue(800);
+    heightSpy.mockReturnValue(400);
+    act(() => {
+      observers[observers.length - 1].cb([] as never, {} as never);
+    });
+    const shrunk = pipBox(card);
+    expect(shrunk.x + shrunk.width).toBeLessThanOrEqual(800);
+    expect(shrunk.y + shrunk.height).toBeLessThanOrEqual(400);
+
+    // Reset PiP layout restores the default position and size for the current pane.
+    widthSpy.mockReturnValue(1400);
+    heightSpy.mockReturnValue(700);
+    act(() => {
+      observers[observers.length - 1].cb([] as never, {} as never);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
+    expect(pipBox(card)).toEqual(defaultBox);
   });
 });

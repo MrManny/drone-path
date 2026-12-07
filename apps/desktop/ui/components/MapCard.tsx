@@ -1,12 +1,14 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { PanelRight, PictureInPicture2 } from 'lucide-react';
+import { GripHorizontal, PanelRight, PictureInPicture2, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
+import type { PipResizeHandle } from '../lib/piplayout.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import type { FrameSource } from '../lib/framestore.js';
@@ -21,6 +23,14 @@ import { MapStrip } from './MapStrip.js';
 export interface ReplayDisplayState {
   active3d: boolean;
   buildings: boolean;
+}
+
+export interface PipLayoutControls {
+  style?: CSSProperties;
+  dragging?: boolean;
+  onMoveStart: (event: ReactPointerEvent<HTMLElement>) => void;
+  onResizeStart: (handle: PipResizeHandle, event: ReactPointerEvent<HTMLElement>) => void;
+  onReset: () => void;
 }
 
 type MapCardProps =
@@ -38,6 +48,7 @@ type MapCardProps =
       onReplayDisplayChange?: (display: ReplayDisplayState) => void;
       replayAltitude?: readonly number[];
       trackSeek?: TrackSeek;
+      pipControls?: PipLayoutControls;
     }
   | { data: null; layout: StageLayout };
 
@@ -153,12 +164,51 @@ export function MapCard(props: MapCardProps) {
     [withScene],
   );
 
+  const pipControls = isOverlay ? withScene?.pipControls : undefined;
+  const resizeHandles: readonly { handle: PipResizeHandle; label: string }[] = isOverlay && pipControls
+    ? [
+        { handle: 'n', label: t('mapCard.resizePipTop') },
+        { handle: 's', label: t('mapCard.resizePipBottom') },
+        { handle: 'w', label: t('mapCard.resizePipLeft') },
+        { handle: 'e', label: t('mapCard.resizePipRight') },
+        { handle: 'nw', label: t('mapCard.resizePipTopLeft') },
+        { handle: 'ne', label: t('mapCard.resizePipTopRight') },
+        { handle: 'sw', label: t('mapCard.resizePipBottomLeft') },
+        { handle: 'se', label: t('mapCard.resizePipBottomRight') },
+      ]
+    : [];
+
   return (
-    <div className={`map-card map-card-${layout}`}>
+    <div
+      className={`map-card map-card-${layout}${pipControls?.dragging ? ' is-pip-dragging' : ''}`}
+      style={pipControls?.style}
+    >
       {withScene === null ? (
         <div className="map-card-empty">{t('mapCard.noFlightPathYet')}</div>
       ) : (
         <>
+          {pipControls ? (
+            <div className="pip-header">
+              <div
+                className="pip-move-handle"
+                role="group"
+                aria-label={t('mapCard.movePip')}
+                title={t('mapCard.movePip')}
+                onPointerDown={pipControls.onMoveStart}
+              >
+                <GripHorizontal size={14} aria-hidden="true" />
+              </div>
+              <button
+                type="button"
+                className="pip-reset-button"
+                aria-label={t('mapCard.resetPipLayout')}
+                title={t('mapCard.resetPipLayout')}
+                onClick={pipControls.onReset}
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           <div className="map-card-map" ref={mapPaneRef}>
             <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
               <MapIsland data={withScene.data} onScene={handleScene} trackSeek={withScene.trackSeek} />
@@ -212,6 +262,15 @@ export function MapCard(props: MapCardProps) {
           />
           {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
           {withScene.onReplayFrame || withScene.onSwapLayout ? null : <div className="map-overlay-tag">{t('mapCard.map')}</div>}
+          {resizeHandles.map(({ handle, label }) => (
+            <div
+              key={handle}
+              className={`pip-resize-handle pip-resize-${handle}`}
+              role="group"
+              aria-label={label}
+              onPointerDown={(event) => pipControls?.onResizeStart(handle, event)}
+            />
+          ))}
         </>
       )}
     </div>

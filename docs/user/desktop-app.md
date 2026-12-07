@@ -34,7 +34,7 @@ Review plays the recording and moves the drone along its flight trail on the sam
 ### Choose a layout
 
 - **Split view:** Keep the video and map side by side. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
-- **Picture in picture:** Give the video more room while keeping the map in a corner. Toggle it beside the map’s **2D/3D** switch, under **View → Picture in picture**, or with `P`.
+- **Picture in picture:** Give the video more room while keeping the map over the footage. Toggle it beside the map’s **2D/3D** switch, under **View → Picture in picture**, or with `P`. Drag the move handle at the top of the card to reposition it inside the video pane, drag any edge or corner to resize it within the minimum size and player bounds, and choose **Reset PiP layout** to restore the default position and size.
 
 In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
 
