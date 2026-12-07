@@ -659,7 +659,8 @@ describe('createArchiveService', () => {
 
     service.resetIndex();
 
-    expect(fs.existsSync(`${dbPath}.bak`)).toBe(true);
+    const backups = fs.readdirSync(base).filter((name) => name.startsWith('archive.sqlite.bak-'));
+    expect(backups).toContainEqual(expect.stringMatching(/^archive\.sqlite\.bak-\d{4}-\d{2}-\d{2}T/));
     expect(fs.existsSync(`${dbPath}-wal`)).toBe(false);
     expect(fs.existsSync(`${dbPath}-shm`)).toBe(false);
     expect(service.listRoots()).toEqual([root]);
@@ -667,6 +668,51 @@ describe('createArchiveService', () => {
 
     await expect(service.scan()).resolves.toEqual({ scanned: 1 });
     expect(service.query().flights.flatMap((f) => f.clips).map((c) => c.path)).toEqual([clipPath]);
+
+    // A second incompatible reset preserves the first backup rather than overwriting it.
+    const secondIncompatible = new DatabaseSync(dbPath);
+    secondIncompatible.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION + 3}`);
+    secondIncompatible.close();
+    service.resetIndex();
+    const allBackups = fs.readdirSync(base).filter((name) => name.startsWith('archive.sqlite.bak-'));
+    expect(allBackups).toHaveLength(2);
+  });
+
+  it('resetIndex preserves uncheckpointed -wal, -shm, and -journal sidecars alongside the backup', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    fs.writeFileSync(dbPath, 'main-db');
+    fs.writeFileSync(`${dbPath}-wal`, 'wal-frames');
+    fs.writeFileSync(`${dbPath}-shm`, 'shm-index');
+    fs.writeFileSync(`${dbPath}-journal`, 'rollback-journal');
+
+    let calls = 0;
+    const service = createArchiveService({
+      getRoots: () => [],
+      addRootState: () => [],
+      removeRootState: () => [],
+      deps: {
+        dbPath,
+        withArchiveStore: () => {
+          calls += 1;
+          if (calls === 1) throw new Error('unsupported archive database schema version: 99');
+        },
+      },
+    });
+
+    service.resetIndex();
+
+    const backupMain = fs
+      .readdirSync(base)
+      .find((name) => /^archive\.sqlite\.bak-\d{4}-\d{2}-\d{2}T/.test(name) && !name.endsWith('-wal') && !name.endsWith('-shm') && !name.endsWith('-journal'));
+    expect(backupMain).toBeDefined();
+    expect(fs.readFileSync(path.join(base, backupMain!), 'utf8')).toBe('main-db');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-wal`), 'utf8')).toBe('wal-frames');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-shm`), 'utf8')).toBe('shm-index');
+    expect(fs.readFileSync(path.join(base, `${backupMain!}-journal`), 'utf8')).toBe('rollback-journal');
+    expect(fs.existsSync(`${dbPath}-wal`)).toBe(false);
+    expect(fs.existsSync(`${dbPath}-shm`)).toBe(false);
+    expect(fs.existsSync(`${dbPath}-journal`)).toBe(false);
   });
 
   it('resetIndex refuses to wipe a supported-schema archive database', async () => {
