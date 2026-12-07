@@ -32,3 +32,12 @@ Feature: Manage watched folders while browsing the archive
     And only the flight for "harbor-pass.mp4" is listed and mapped
     And the explorer updated without restarting Drone Path Desktop
     And "ridge-survey.mp4" still exists on disk
+
+  Scenario: Reset and rebuild an archive index written by a newer schema version
+    Given "Coast" is configured as a watched folder containing "harbor-pass.mp4" with the Harbor Promenade route
+    And the local archive database has an unsupported newer schema version
+    When I launch Drone Path Desktop
+    Then an archive error notice warns that resetting will clear saved tags and offers an option to reset the index
+    When I choose to reset the index and the scan finishes
+    Then the error notice clears
+    And the flight for "harbor-pass.mp4" is listed and mapped
