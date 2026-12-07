@@ -111,6 +111,18 @@ Feature: Query the archive through the MCP server
     When an MCP client calls "archive_get_sharpness" for the recording "unknown.mp4"
     Then the MCP tool call fails with "clip is not indexed in archive"
 
+  Scenario: An agent finds a real recording at a point and extracts a keyframe from its telemetry
+    Given an archive of real recordings inside the MCP allowed root:
+      | recording        | route            |
+      | harbor-pass.mp4  | Harbor Promenade |
+      | alpine-ridge.mp4 | Alpine Ridge     |
+    When an MCP client finds a recording with "archive_find_at_point" within 150 meters of "Lakeside Pier"
+    And reads that recording's sampled telemetry with "clip_get_telemetry"
+    And extracts a keyframe at a non-zero returned sample time with "clip_extract_keyframes" into "keyframes"
+    Then the sampled telemetry follows "Harbor Promenade"
+    And "clip_extract_keyframes" reports 1 keyframe at that sample time
+    And the reported keyframe file in "keyframes" is a decodable JPEG
+
   Rule: Strict input validation
 
     Scenario Outline: Invalid tool arguments are rejected
