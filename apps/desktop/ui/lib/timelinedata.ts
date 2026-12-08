@@ -25,7 +25,7 @@ function finiteValue(value: number | null): number | null {
   return value !== null && Number.isFinite(value) ? value : null;
 }
 
-export function timelineData({ scene, video, sharpness, shots }: UiSession): TimelineData {
+export function timelineData({ scene, altitude, video, sharpness, shots }: UiSession): TimelineData {
   const lanes: TimelineLane[] = [];
   const addTelemetry = (metric: Metric, values: readonly (number | null)[]) => {
     if (video.fps > 0 && values.some((value) => finiteValue(value) !== null)) {
@@ -35,8 +35,8 @@ export function timelineData({ scene, video, sharpness, shots }: UiSession): Tim
       });
     }
   };
-  addTelemetry('altitude', scene.alt ?? []);
-  addTelemetry('speed', scene.speed ?? []);
+  addTelemetry('altitude', scene?.alt ?? altitude ?? []);
+  addTelemetry('speed', scene?.speed ?? []);
   if (sharpness !== undefined) {
     lanes.push({
       metric: 'sharpness',

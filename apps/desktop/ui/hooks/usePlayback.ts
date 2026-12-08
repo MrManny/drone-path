@@ -33,6 +33,7 @@ export function usePlayback(
   durationSec: number,
   initialSeekSec?: number,
   scrubReadout?: (index: number) => string,
+  hasScene = true,
 ): Playback {
   const initialFrame =
     initialSeekSec !== undefined && Number.isFinite(initialSeekSec) && initialSeekSec > 0
@@ -46,7 +47,8 @@ export function usePlayback(
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
-  const [ready, setReady] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
+  const ready = hasScene ? sceneReady : true;
   const [playing, setPlaying] = useState(false);
   const [frameStore] = useState(() => createFrameStore(initialFrame));
   const readScrubPosition = useEffectEvent((index: number, fallback: string) => scrubReadout?.(index) ?? fallback);
@@ -54,7 +56,7 @@ export function usePlayback(
   const handleScene = useCallback((scene: Scene) => {
     sceneRef.current = scene;
     void scene.setFrame(latestIndexRef.current);
-    setReady(true);
+    setSceneReady(true);
   }, []);
 
   const handleReplayFrame = useCallback((sink: ((frame: number) => void) | null) => {

@@ -43,7 +43,7 @@ export interface PlayerViewModel {
   mainStyle: CSSProperties | undefined;
   stageProps: {
     video: UiSession['video'];
-    sceneData: ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false };
+    sceneData: (ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false }) | null;
     layout: StageLayout;
     onSwapLayout: () => void;
     videoRef: RefObject<HTMLVideoElement | null>;
@@ -87,13 +87,17 @@ export function usePlayerView({
   const locale = useLocale();
   const { video, durationSec } = session;
   const { style, zoom } = settings;
+  const hasMap = session.scene !== null;
   const sceneData = useMemo(
-    () => ({
-      ...restyleSession(session, settings),
-      hudPills: false as const,
-      attributionOnMap: false as const,
-    }),
-    [session, settings],
+    () =>
+      hasMap
+        ? {
+            ...restyleSession(session, settings),
+            hudPills: false as const,
+            attributionOnMap: false as const,
+          }
+        : null,
+    [hasMap, session, settings],
   );
   const data = useMemo(() => timelineData(session), [session]);
   const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t, locale);
@@ -111,7 +115,7 @@ export function usePlayerView({
     scrubRef,
     timeRef,
     playheadRef,
-  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout);
+  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap);
 
   const [layout, setLayout] = useState<StageLayout>('split');
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -125,8 +129,10 @@ export function usePlayerView({
   // A refusal reason is keyed to the level it was announced at, so it can
   // never speak for a level that arrived through another entry point (#271).
   const [zoomNotice, setZoomNotice] = useState<{ level: number; direction: 1 | -1 } | null>(null);
+  const currentZoom = sceneData?.zoom ?? settings.zoom;
   const stepZoom = useCallback(
     (delta: 1 | -1) => {
+      if (!sceneData) return;
       const pinned = stepPinnedZoom(sceneData.zoom, delta, style);
       if (pinned === null) {
         setZoomNotice({
@@ -138,10 +144,10 @@ export function usePlayerView({
       setZoomNotice(null);
       onSettingsChange({ ...settings, zoom: pinned });
     },
-    [settings, style, sceneData.zoom, onSettingsChange],
+    [settings, style, sceneData, onSettingsChange],
   );
   const zoomNoticeText =
-    zoomNotice !== null && zoomNotice.level === sceneData.zoom
+    zoomNotice !== null && zoomNotice.level === currentZoom
       ? zoomNotice.direction > 0
         ? t('zoomStepper.alreadyAtMaximum')
         : t('zoomStepper.alreadyAtMinimum')
@@ -185,19 +191,19 @@ export function usePlayerView({
     togglePlay,
     stepBy,
     scrubTo,
-    swap,
-    zoomStep: stepReviewZoom,
+    swap: hasMap ? swap : () => {},
+    zoomStep: hasMap ? stepReviewZoom : () => {},
   };
 
   return {
-    layout,
+    layout: hasMap ? layout : 'split',
     railWidth,
     setRailWidth,
-    mainStyle: railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined,
+    mainStyle: hasMap && railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined,
     stageProps: {
       video,
       sceneData,
-      layout,
+      layout: hasMap ? layout : 'split',
       onSwapLayout: swap,
       videoRef,
       onScene: handleScene,
@@ -216,7 +222,14 @@ export function usePlayerView({
       onPipRectChange: setPipRect,
       trackSeek,
     },
-    transport: { ready, playing, fps: video.fps, durationSec, timeRef, mapCredits },
+    transport: {
+      ready,
+      playing,
+      fps: video.fps,
+      durationSec,
+      timeRef,
+      ...(hasMap ? { mapCredits } : {}),
+    },
     timeline: {
       fps: video.fps,
       frames: video.frames,

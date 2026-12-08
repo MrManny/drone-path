@@ -80,13 +80,14 @@ export interface UiSession {
   fileName: string;
   filePath: string;
   recordingDate?: string;
-  scene: SceneData;
+  scene: SceneData | null;
+  altitude?: (number | null)[];
   replayAltitude?: number[];
   shots?: KinematicShot[];
   sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
   video: PageVideo;
   tileBase: string;
-  bbox: Bbox;
+  bbox: Bbox | null;
   durationSec: number;
 }
 

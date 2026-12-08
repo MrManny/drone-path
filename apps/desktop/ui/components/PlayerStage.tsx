@@ -76,7 +76,7 @@ function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): bo
 
 interface PlayerStageProps {
   video: PageVideo;
-  sceneData: SceneData;
+  sceneData: SceneData | null;
   layout: StageLayout;
   onSwapLayout: () => void;
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -295,11 +295,14 @@ export function PlayerStage({
     }
   };
 
+  const hasMap = sceneData !== null;
+  const effectiveLayout = hasMap ? layout : 'split';
+
   return (
     <div
       ref={stageRef}
-      className={`stage${layout === 'overlay' ? ' stage-overlay' : ''}`}
-      data-resizable={layout === 'split' ? 'true' : undefined}
+      className={`stage${effectiveLayout === 'overlay' ? ' stage-overlay' : ''}`}
+      data-resizable={hasMap && effectiveLayout === 'split' ? 'true' : undefined}
     >
       <div className="pane-video" ref={videoPaneRef}>
         <video
@@ -316,7 +319,7 @@ export function PlayerStage({
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
       </div>
-      {layout === 'split' ? (
+      {hasMap && effectiveLayout === 'split' ? (
         <div
           className={`stage-splitter${dragging ? ' dragging' : ''}`}
           role="separator"
@@ -336,22 +339,24 @@ export function PlayerStage({
           </div>
         </div>
       ) : null}
-      <MapCard
-        data={sceneData}
-        onScene={onScene}
-        onReplayFrame={onReplayFrame}
-        onReplayCamera={onReplayCamera}
-        onReplayDisplayChange={onReplayDisplayChange}
-        replayAltitude={replayAltitude}
-        layout={layout}
-        onSwapLayout={onSwapLayout}
-        frame={frame}
-        showTelemetry={showTelemetry}
-        onOpenMapAppearance={onOpenMapAppearance}
-        zoomControls={zoomControls}
-        trackSeek={trackSeek}
-        pipControls={pipControls}
-      />
+      {sceneData ? (
+        <MapCard
+          data={sceneData}
+          onScene={onScene}
+          onReplayFrame={onReplayFrame}
+          onReplayCamera={onReplayCamera}
+          onReplayDisplayChange={onReplayDisplayChange}
+          replayAltitude={replayAltitude}
+          layout={effectiveLayout}
+          onSwapLayout={onSwapLayout}
+          frame={frame}
+          showTelemetry={showTelemetry}
+          onOpenMapAppearance={onOpenMapAppearance}
+          zoomControls={zoomControls}
+          trackSeek={trackSeek}
+          pipControls={pipControls}
+        />
+      ) : null}
       {notice ? <div className="player-notices">{notice}</div> : null}
     </div>
   );

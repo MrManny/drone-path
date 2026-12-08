@@ -10,6 +10,7 @@ import { MenuPanel } from './MenuPanel.js';
 
 export interface MenuBarProps {
   hasRecording: boolean;
+  hasGps?: boolean;
   opening: boolean;
   /** Menu keys are inert while a modal dialog holds the workspace. */
   modalOpen: boolean;
@@ -21,6 +22,7 @@ export interface MenuBarProps {
 
 export function MenuBar({
   hasRecording,
+  hasGps,
   opening,
   modalOpen,
   checkedItems,
@@ -30,8 +32,8 @@ export function MenuBar({
   const t = useTranslation();
   const menus = useMemo(() => menuBar(t), [t]);
   const flags = useMemo<MenuFlags>(
-    () => ({ hasRecording, opening }),
-    [hasRecording, opening],
+    () => ({ hasRecording, ...(hasGps !== undefined ? { hasGps } : {}), opening }),
+    [hasRecording, hasGps, opening],
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const labelRefs = useRef<Partial<Record<MenuId, HTMLButtonElement | null>>>({});

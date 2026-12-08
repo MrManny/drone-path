@@ -172,6 +172,7 @@ export function ArchiveWorkspace({
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
   const hasRecording = loaded !== null;
+  const hasGps = loaded !== null && loaded.value.scene !== null;
   const { dates, items, matchCount } = useMemo(
     () => archiveSidebar(flights, search, sort, exactTags), [exactTags, flights, search, sort],
   );
@@ -296,6 +297,7 @@ export function ArchiveWorkspace({
   return (
     <WorkspaceShell
       hasRecording={hasRecording}
+      hasGps={hasGps}
       opening={opening}
       recording={loaded?.value ?? null}
       dateFormat={dateFormat}
@@ -316,9 +318,13 @@ export function ArchiveWorkspace({
       onBackToMap={loaded ? onBackToMap : undefined}
       checkedItems={{ reviewTelemetry }}
       extraActions={{
-        exportVideo: onExportVideo,
-        exportTelemetry: onExportTelemetry,
-        swap: () => playerControlsRef.current?.swap(),
+        ...(hasGps
+          ? {
+              exportVideo: onExportVideo,
+              exportTelemetry: onExportTelemetry,
+              swap: () => playerControlsRef.current?.swap(),
+            }
+          : {}),
         ...(onToggleReviewTelemetry ? { reviewTelemetry: onToggleReviewTelemetry } : {}),
       }}
       hotkeyHandlers={
@@ -327,8 +333,12 @@ export function ArchiveWorkspace({
               togglePlay: () => playerControlsRef.current?.togglePlay(),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
               scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
-              swap: () => playerControlsRef.current?.swap(),
-              zoomStep: (delta) => playerControlsRef.current?.zoomStep(delta),
+              swap: () => {
+                if (hasGps) playerControlsRef.current?.swap();
+              },
+              zoomStep: (delta) => {
+                if (hasGps) playerControlsRef.current?.zoomStep(delta);
+              },
             }
           : undefined
       }

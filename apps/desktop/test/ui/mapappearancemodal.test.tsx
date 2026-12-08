@@ -329,4 +329,10 @@ describe('MapAppearanceModal preview', () => {
     expect(screen.getByText(`auto-fit → ${resolved}`)).toBeTruthy();
   });
 
+  it('falls back to the example flight when the open recording has no GPS (#684)', async () => {
+    renderModal({ session: { ...SESSION, scene: null, bbox: null } });
+    await waitFor(() => expect(boot.calls).toHaveLength(1));
+    expect(screen.getByText(/Example flight/)).toBeTruthy();
+  });
+
 });

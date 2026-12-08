@@ -84,6 +84,19 @@ describe('timelineData', () => {
     expect(timelineScrubReadout(1, 25, 0.2, data, tEnglish, 'en')).toContain('Sharpness: 20');
     expect(timelineScrubReadout(2, 25, 0.2, data, tEnglish, 'en')).toContain('Sharpness: Unavailable');
   });
+
+  it('builds altitude and sharpness lanes when scene is null (#684)', () => {
+    const noGps = { ...SESSION, scene: null, bbox: null, altitude: [12, 14] };
+    const withAlt = timelineData(noGps);
+    expect(withAlt.lanes.map(({ metric }) => metric)).toEqual(['altitude']);
+    expect(timelineReadouts(withAlt, 0, tEnglish, 'en')).toEqual([
+      { label: 'Altitude', reading: '12 m' },
+    ]);
+
+    const empty = timelineData({ ...SESSION, scene: null, bbox: null });
+    expect(empty.lanes).toEqual([]);
+    expect(empty.shots).toEqual([]);
+  });
 });
 
 describe('timeline points', () => {
