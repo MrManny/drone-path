@@ -23,10 +23,6 @@ Then('the Archive map shows a start bubble at the first GPS position of each rec
   }
 });
 
-Then('the Archive map shows a start bubble at the first GPS position of {string}', async function (this: DesktopWorld, recordingName: string) {
-  await this.driver.assertRecordingStart(recordingName);
-});
-
 When('I select the start bubble for {string} on the Archive map using the keyboard', async function (this: DesktopWorld, recordingName: string) {
   await this.driver.selectRecordingStart(recordingName);
 });

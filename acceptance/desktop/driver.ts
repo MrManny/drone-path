@@ -1542,12 +1542,6 @@ export class DesktopAppDriver {
     }, timeout, 250);
   }
 
-  async closeDialog(title: string): Promise<void> {
-    const dialog = this.dialog(title);
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
-  }
-
   async assertMapVideo(fileName: string, recordingName: string): Promise<void> {
     const workspace = this.requireWorkspace();
     const clip = this.findClip(recordingName);
