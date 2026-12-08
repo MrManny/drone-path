@@ -27,6 +27,7 @@ import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ArchiveMapView } from '../hooks/useArchiveWorkspace.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
+import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
@@ -1029,28 +1030,7 @@ export function ArchiveMap({
 
       <div className="archive-map-toolbar">
         {onStyleChange ? (
-          <div
-            className="segmented archive-map-style"
-            role="group"
-            aria-label={t('mapStyleTiles.mapStyle')}
-          >
-            <button
-              type="button"
-              className="segment"
-              aria-pressed={style === 'satellite'}
-              onClick={() => onStyleChange('satellite')}
-            >
-              {t('settings.satellite')}
-            </button>
-            <button
-              type="button"
-              className="segment"
-              aria-pressed={style === 'topo'}
-              onClick={() => onStyleChange('topo')}
-            >
-              {t('settings.topographic')}
-            </button>
-          </div>
+          <ArchiveMapStyleMenu style={style} onStyleChange={onStyleChange} />
         ) : null}
 
           {onTogglePointQuery ? (
@@ -1097,14 +1077,13 @@ export function ArchiveMap({
           </button>
           <button
             type="button"
-            className="archive-map-btn"
+            className="archive-map-icon-btn"
             aria-label={t('archiveMap.fitAll')}
             title={t('archiveMap.fitAll')}
             disabled={!canFitAll}
             onClick={handleFitAll}
           >
             <LocateFixed aria-hidden="true" />
-            <span>{t('archiveMap.fitAll')}</span>
           </button>
         </div>
         {!pointQueryCoord && hoveredCluster ? (

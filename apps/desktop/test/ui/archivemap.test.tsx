@@ -485,8 +485,15 @@ describe('ArchiveMap', () => {
     });
     expect(leafletMock.polylines[0].options.renderer).toBe(leafletMock.canvasInstances[0]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Topographic' }));
+    const styleButton = screen.getByRole('button', { name: 'Map style' });
+    expect(styleButton.getAttribute('title')).toBe('Map style');
+    fireEvent.click(styleButton);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Topographic' }));
     expect(onStyleChange).toHaveBeenCalledWith('topo');
+
+    const fitAll = screen.getByRole('button', { name: 'Fit all' });
+    expect(fitAll.getAttribute('title')).toBe('Fit all');
+    expect(fitAll.textContent).toBe('');
 
     rerender(
       <ArchiveMap
@@ -868,8 +875,7 @@ describe('ArchiveMap', () => {
     expect(screen.getByText('Select a point on the map')).toBeTruthy();
     const toolbar = toggle.parentElement!;
     expect([...toolbar.querySelectorAll('button')]).toEqual([
-      screen.getByRole('button', { name: 'Satellite' }),
-      screen.getByRole('button', { name: 'Topographic' }),
+      screen.getByRole('button', { name: 'Map style' }),
       toggle,
       cancel,
     ]);

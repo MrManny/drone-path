@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { KeyboardEvent, Ref } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 import { matchArchiveTags } from '../lib/archivetagsuggestions.js';
 import type { ArchiveTagSuggestion } from '../lib/archivetagsuggestions.js';
@@ -15,12 +15,13 @@ interface ArchiveTagComboboxProps {
   suggestions: readonly ArchiveTagSuggestion[];
   excluded: readonly string[];
   disabled?: boolean;
+  leadingIcon?: ReactNode;
   onChange: (value: string) => void;
   onPick: (tag: string) => void;
 }
 
 export function ArchiveTagCombobox({
-  inputRef, type = 'text', label, value, suggestions, excluded, disabled, onChange, onPick,
+  inputRef, type = 'text', label, value, suggestions, excluded, disabled, leadingIcon, onChange, onPick,
 }: ArchiveTagComboboxProps) {
   const t = useTranslation();
   const listId = useId();
@@ -65,7 +66,10 @@ export function ArchiveTagCombobox({
   }
 
   return (
-    <div className="archive-tag-combobox">
+    <div className={`archive-tag-combobox${leadingIcon ? ' has-icon' : ''}`}>
+      {leadingIcon ? (
+        <span className="archive-tag-combobox-icon" aria-hidden="true">{leadingIcon}</span>
+      ) : null}
       <input
         ref={inputRef}
         type={type}
