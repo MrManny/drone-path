@@ -2945,8 +2945,8 @@ input[type='radio']:disabled {
   background: transparent;
   text-align: start;
 }
-.archive-flight-button:hover:not(:disabled),
-.archive-flight-button:active:not(:disabled) {
+button.archive-flight-button:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-flight-button:active:not(:disabled):not([aria-disabled='true']) {
   background: transparent;
   border-color: transparent;
   transform: none;
@@ -2986,23 +2986,6 @@ input[type='radio']:disabled {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.archive-flight-filename-tooltip {
-  position: absolute;
-  z-index: 3;
-  top: 100%;
-  left: 8px;
-  right: 8px;
-  padding: 4px 8px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-1);
-  box-shadow: var(--shadow-float);
-  color: var(--text);
-  font-size: var(--type-label);
-  line-height: 1.4;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .archive-flight-meta-row {
   display: flex;
@@ -3115,12 +3098,10 @@ input[type='radio']:disabled {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-.archive-clip-row:hover:not(:disabled) {
+button.archive-clip-row:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   background: transparent;
   border-color: transparent;
-}
-.archive-clip-row:active:not(:disabled) {
-  background: transparent;
   transform: none;
 }
 .archive-clip-poster {
