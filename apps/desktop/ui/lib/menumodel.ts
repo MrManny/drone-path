@@ -89,19 +89,21 @@ export const MENU_BAR = menuBar(tEnglish);
 
 export interface MenuFlags {
   hasRecording: boolean;
+  hasGps?: boolean;
   opening: boolean;
 }
 
 export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
+  const hasGps = flags.hasRecording && flags.hasGps !== false;
   switch (id) {
     case 'open':
     case 'openFolder':
       return !flags.opening;
     case 'exportVideo':
     case 'exportTelemetry':
-      return flags.hasRecording && !flags.opening;
+      return hasGps && !flags.opening;
     case 'swap':
-      return flags.hasRecording;
+      return hasGps;
     case 'appSettings':
     case 'reviewTelemetry':
     case 'settings':

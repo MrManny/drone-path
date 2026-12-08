@@ -6,6 +6,7 @@ import { TILE_BASE, mediaUrlFor } from '#shared/appurls.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
+import { ERR_NO_TELEMETRY, codedError } from 'drone-path-core/errors';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
 import type {
   OpenArchiveClipRequest,
@@ -18,8 +19,12 @@ import type {
 
 export type { OpenArchiveClipRequest, PageVideo, PickRequest, PickResult, TrackSaveRequest, UiSession };
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
+import { probeVideo } from 'drone-path-core/ffmpeg';
 import { timeAt } from 'drone-path-core/frametime';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
+import { loadTelemetrySamples } from 'drone-path-core/telemetry';
+import type { SourceSamples } from 'drone-path-core/telemetry';
+import { computeTelemetryIfFixed } from 'drone-path-core/telemetry-math';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
 import { buildSceneData } from 'drone-path-engine/render-page';
@@ -34,7 +39,7 @@ import type { PipelineDeps, PrepareProgressFn } from 'drone-path-engine/pipeline
 import type { TelemetryDocumentInput } from 'drone-path-core/telemetry-json';
 import { trackFormatOf } from 'drone-path-core/track-format';
 import type { TrackExportInput } from 'drone-path-core/track-write';
-import type { TrackStream } from 'drone-path-core/track';
+import type { TrackRecord, TrackStream } from 'drone-path-core/track';
 
 export function frameExactDuration(probe: VideoProbe): number {
   return timeAt(probe.frames, probe.fps.value);
@@ -114,20 +119,68 @@ export function parseTrackSaveRequest(raw: unknown): TrackSaveRequest {
   return { outPath };
 }
 
+const MAX_ALTITUDE_GAP_SEC = 3;
+
+function frameAltitudes(
+  records: readonly TrackRecord[],
+  frames: number,
+  fps: number,
+): (number | null)[] | undefined {
+  if (frames <= 0 || fps <= 0) return undefined;
+  const samples = records
+    .flatMap((record) => {
+      const alt = record.altRel ?? record.altAbs ?? null;
+      return typeof alt === 'number' && Number.isFinite(alt) && Number.isFinite(record.tSec)
+        ? [{ time: record.tSec, altitude: alt }]
+        : [];
+    })
+    .sort((a, b) => a.time - b.time);
+  if (samples.length === 0) return undefined;
+
+  let next = 0;
+  return Array.from({ length: frames }, (_, frame) => {
+    const time = timeAt(frame, fps);
+    while (next < samples.length && samples[next].time <= time) next++;
+    const before = samples[next - 1];
+    const after = samples[next];
+    if (!before) return after.time - time <= MAX_ALTITUDE_GAP_SEC ? after.altitude : null;
+    if (!after) return time - before.time <= MAX_ALTITUDE_GAP_SEC ? before.altitude : null;
+    const span = after.time - before.time;
+    if (span <= 0) return before.altitude;
+    if (span > MAX_ALTITUDE_GAP_SEC) {
+      if (time - before.time <= MAX_ALTITUDE_GAP_SEC) return before.altitude;
+      if (after.time - time <= MAX_ALTITUDE_GAP_SEC) return after.altitude;
+      return null;
+    }
+    const fraction = (time - before.time) / span;
+    return before.altitude + (after.altitude - before.altitude) * fraction;
+  });
+}
+
+function isNoGpsTelemetryError(error: unknown): boolean {
+  if (classifyError(error).code === 'NO_TELEMETRY') return true;
+  const message = error instanceof Error ? error.message : '';
+  return /^telemetry has fewer than \d+ GPS fixes$/.test(message);
+}
+
+export interface PrepareUiSessionDeps extends Partial<PipelineDeps> {
+  loadTelemetrySamples?: typeof loadTelemetrySamples;
+}
+
 export type PrepareUiSessionFn = (
   videoPath: string,
   config: RenderConfig,
   log: LogFn,
   onProgress: PrepareProgressFn | undefined,
-  deps?: Partial<PipelineDeps>,
+  deps?: PrepareUiSessionDeps,
 ) => Promise<PreparedUiSession>;
 
 export interface PreparedUiSession {
   session: UiSession;
-  telemetry: TelemetryDocumentInput;
+  telemetry: TelemetryDocumentInput | null;
   // Fix-faithful records for the track formats; main-side only, never sent
   // over IPC. The .json document keeps reading `telemetry`.
-  track: TrackStream;
+  track: TrackStream | null;
 }
 
 export const prepareUiSession: PrepareUiSessionFn = async (
@@ -137,32 +190,106 @@ export const prepareUiSession: PrepareUiSessionFn = async (
   onProgress,
   deps,
 ) => {
-  const prep = await prepareSession(videoPath, config, log, {
-    onProgress,
-    deps,
-  });
-  return {
-    session: {
-      fileName: path.basename(videoPath),
-      filePath: path.resolve(videoPath),
-      recordingDate: prep.probe.creationTime,
-      scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
-      replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
-      shots: segmentFlightShots(prep.trackValues),
-      video: {
-        src: mediaUrlFor(videoPath),
-        fps: prep.probe.fps.value,
-        frames: prep.probe.frames,
-        width: prep.probe.width,
-        height: prep.probe.height,
+  let capturedProbe: VideoProbe | null = null;
+  let capturedSamples: SourceSamples | null = null;
+  const baseProbeVideo = deps?.probeVideo ?? probeVideo;
+  const loadSamples = deps?.loadTelemetrySamples ?? loadTelemetrySamples;
+  const customLoadTelemetry = deps?.loadTelemetrySamples ? undefined : deps?.loadTelemetry;
+
+  try {
+    const prep = await prepareSession(videoPath, config, log, {
+      onProgress,
+      deps: {
+        ...deps,
+        probeVideo: async (tools, file, logger) => {
+          capturedProbe = await baseProbeVideo(tools, file, logger);
+          return capturedProbe;
+        },
+        loadTelemetry:
+          customLoadTelemetry ??
+          (async (file, spec) => {
+            capturedSamples = await loadSamples(
+              spec.tools,
+              file,
+              spec.durationSec,
+              spec.camMeta,
+            );
+            if (!capturedSamples) {
+              throw codedError(`${ERR_NO_TELEMETRY}no CAM meta (DVTM) stream and no .SRT sidecar`, {
+                code: 'NO_TELEMETRY',
+              });
+            }
+            const telemetry = computeTelemetryIfFixed(capturedSamples, {
+              frames: spec.frames,
+              fpsValue: spec.fpsValue,
+            });
+            if (!telemetry) {
+              throw codedError(`${ERR_NO_TELEMETRY}no GPS fix pairs`, {
+                code: 'NO_TELEMETRY',
+              });
+            }
+            return {
+              telemetry,
+              frameValues: capturedSamples.frameValues,
+              trackValues: capturedSamples.trackValues,
+              protoFile: capturedSamples.protoFile,
+              gimbalDevice: capturedSamples.gimbalDevice,
+            };
+          }),
       },
-      tileBase: TILE_BASE,
-      bbox: prep.tel.bbox,
-      durationSec: frameExactDuration(prep.probe),
-    },
-    telemetry: telemetryExportInput(prep),
-    track: trackExportStream(prep),
-  };
+    });
+    return {
+      session: {
+        fileName: path.basename(videoPath),
+        filePath: path.resolve(videoPath),
+        recordingDate: prep.probe.creationTime,
+        scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
+        replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
+        shots: segmentFlightShots(prep.trackValues),
+        video: {
+          src: mediaUrlFor(videoPath),
+          fps: prep.probe.fps.value,
+          frames: prep.probe.frames,
+          width: prep.probe.width,
+          height: prep.probe.height,
+        },
+        tileBase: TILE_BASE,
+        bbox: prep.tel.bbox,
+        durationSec: frameExactDuration(prep.probe),
+      },
+      telemetry: telemetryExportInput(prep),
+      track: trackExportStream(prep),
+    };
+  } catch (error) {
+    const probe = capturedProbe as VideoProbe | null;
+    const samples = capturedSamples as SourceSamples | null;
+    if (!probe || !isNoGpsTelemetryError(error)) throw error;
+    const altitude = samples
+      ? frameAltitudes(samples.trackValues, probe.frames, probe.fps.value)
+      : undefined;
+    log('telemetry: no GPS fixes; opening recording without map');
+    return {
+      session: {
+        fileName: path.basename(videoPath),
+        filePath: path.resolve(videoPath),
+        recordingDate: probe.creationTime,
+        scene: null,
+        ...(altitude ? { altitude } : {}),
+        video: {
+          src: mediaUrlFor(videoPath),
+          fps: probe.fps.value,
+          frames: probe.frames,
+          width: probe.width,
+          height: probe.height,
+        },
+        tileBase: TILE_BASE,
+        bbox: null,
+        durationSec: frameExactDuration(probe),
+      },
+      telemetry: null,
+      track: null,
+    };
+  }
 };
 
 export interface SessionIo {
@@ -274,6 +401,12 @@ export function createAppSession(options: AppSessionOptions): AppSession {
     videoPath: () => videoPath,
     saveTrack(file: string): void {
       if (!prepared) throw codedDesktopError('NO_RECORDING', 'no recording loaded');
+      if (!prepared.telemetry || !prepared.track) {
+        throw codedDesktopError(
+          'NO_TELEMETRY',
+          `${ERR_NO_TELEMETRY}recording has no GPS flight data`,
+        );
+      }
       io.writeTrack(file, { document: prepared.telemetry, track: prepared.track });
     },
   };

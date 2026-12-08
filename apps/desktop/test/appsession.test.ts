@@ -20,6 +20,7 @@ import { nodeSessionIo } from '../src/shellio.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { processRecording } from 'drone-path-engine/pipeline';
 import type { PrepareProgress } from 'drone-path-engine/pipeline';
+import { ERR_NO_TELEMETRY, codedError } from 'drone-path-core/errors';
 import { TelemetryDocumentSchema } from 'drone-path-core/telemetry-json';
 import type { TelemetryDocumentInput } from 'drone-path-core/telemetry-json';
 import type { PrefetchStats, WarmOptions } from 'drone-path-engine/tiles';
@@ -468,8 +469,8 @@ describe('prepareUiSession', () => {
     expect(ui.session.video.frames).toBe(probeFixture().frames);
     expect(ui.session.video.src).toContain('video');
     expect(ui.session.recordingDate).toBeUndefined();
-    expect(ui.telemetry.frameCount).toBe(probeFixture().frames);
-    expect(ui.telemetry.headingDeg).toEqual([90, 91, 92]);
+    expect(ui.telemetry?.frameCount).toBe(probeFixture().frames);
+    expect(ui.telemetry?.headingDeg).toEqual([90, 91, 92]);
   });
 
   it('includes the recording file name, absolute path, and MP4 creation time', async () => {
@@ -513,6 +514,97 @@ describe('prepareUiSession', () => {
     expect(uiA.session.video.src).not.toBe(uiB.session.video.src);
     expect(new URL(uiA.session.video.src).pathname).toBe('/media/video');
     expect(new URL(uiB.session.video.src).pathname).toBe('/media/video');
+  });
+
+  it('opens a recording without any telemetry source cleanly in no-map mode (#684)', async () => {
+    const events: PrepareProgress[] = [];
+    const logs: string[] = [];
+    const probe = probeFixture({ frames: 60, creationTime: '2026-08-01T12:00:00Z' });
+    const ui = await prepareUiSession(
+      'clips/no-telemetry.mp4',
+      testConfig(),
+      (msg) => logs.push(msg),
+      (progress) => events.push(progress),
+      {
+        ...stubDeps({ probe }),
+        loadTelemetrySamples: async () => null,
+      },
+    );
+
+    expect(events.map((e) => e.stage)).toEqual(['probe', 'telemetry']);
+    expect(ui.session).toMatchObject({
+      fileName: 'no-telemetry.mp4',
+      filePath: path.resolve('clips/no-telemetry.mp4'),
+      recordingDate: '2026-08-01T12:00:00Z',
+      scene: null,
+      bbox: null,
+      video: { frames: 60, fps: probe.fps.value, width: probe.width, height: probe.height },
+    });
+    expect(ui.session.altitude).toBeUndefined();
+    expect(ui.session.shots).toBeUndefined();
+    expect(ui.telemetry).toBeNull();
+    expect(ui.track).toBeNull();
+    expect(logs.some((line) => line.includes('opening recording without map'))).toBe(true);
+  });
+
+  it('opens a CAM-meta recording without GPS fixes and preserves frame altitudes (#684)', async () => {
+    const probe = probeFixture({
+      frames: 4,
+      fps: { num: 1, den: 1, value: 1, str: '1' },
+      durationSec: 4,
+    });
+    const ui = await prepareUiSession(
+      'clips/indoor-dvtm.mp4',
+      testConfig(),
+      () => {},
+      undefined,
+      {
+        ...stubDeps({ probe }),
+        loadTelemetrySamples: async () => ({
+          samples: [],
+          source: 'cammeta',
+          method: 'dvtm-packets',
+          noLock: 3,
+          frameValues: [{ altRel: 1.5 }, { altRel: 2.5 }, { altRel: 3.5 }],
+          trackValues: [
+            { tSec: 0, lat: null, lng: null, altRel: 1.5 },
+            { tSec: 1, lat: null, lng: null, altRel: 2.5 },
+            { tSec: 3, lat: null, lng: null, altRel: 3.5 },
+          ],
+          protoFile: 'dvtm_NEO2.proto v02.00.07',
+          gimbalDevice: null,
+        }),
+      },
+    );
+
+    expect(ui.session.scene).toBeNull();
+    expect(ui.session.bbox).toBeNull();
+    expect(ui.session.altitude).toEqual([1.5, 2.5, 3, 3.5]);
+    expect(ui.session.shots).toBeUndefined();
+    expect(ui.telemetry).toBeNull();
+    expect(ui.track).toBeNull();
+  });
+
+  it('opens cleanly when loadTelemetry fails with NO_TELEMETRY (#684)', async () => {
+    const ui = await prepareUiSession(
+      'clips/no-gps.mp4',
+      testConfig(),
+      () => {},
+      undefined,
+      stubDeps({
+        loadTelemetry: async () => {
+          throw codedError(
+            `${ERR_NO_TELEMETRY}the CAM meta (DVTM) stream has no GPS fix pairs`,
+            { code: 'NO_TELEMETRY' },
+          );
+        },
+      }),
+    );
+
+    expect(ui.session.scene).toBeNull();
+    expect(ui.session.bbox).toBeNull();
+    expect(ui.telemetry).toBeNull();
+    expect(ui.track).toBeNull();
   });
 });
 
@@ -687,6 +779,22 @@ describe('AppSession.saveTrack', () => {
       'no recording loaded',
     );
   });
+
+  it('refuses to save a track for a loaded no-GPS recording (#684)', async () => {
+    const file = mp4('no-gps.mp4');
+    const session = await loadedSession(
+      file,
+      stubDeps({
+        loadTelemetry: async () => {
+          throw codedError(`${ERR_NO_TELEMETRY}no GPS fix pairs`, { code: 'NO_TELEMETRY' });
+        },
+      }),
+    );
+    expect(session.getSession()?.scene).toBeNull();
+    expect(() => session.saveTrack(path.join(tmpDir(), 'x.gpx'))).toThrow(
+      /recording has no GPS flight data/,
+    );
+  });
 });
 
 describe('saveTrack byte parity', () => {
@@ -724,7 +832,7 @@ describe('AppSession.previewFile', () => {
       session: {
         ...SESSION,
         scene: {
-          ...SESSION.scene,
+          ...SESSION.scene!,
           alt: videoPath === preview ? [42, 43] : [1, 2],
           speed: videoPath === preview ? [6.5, 7.0] : [1.0, 1.5],
         },
@@ -746,8 +854,8 @@ describe('AppSession.previewFile', () => {
     const activeBefore = session.getSession();
 
     const previewSession = await session.previewFile!(preview, REQUEST);
-    expect(previewSession.scene.alt).toEqual([42, 43]);
-    expect(previewSession.scene.speed).toEqual([6.5, 7.0]);
+    expect(previewSession.scene?.alt).toEqual([42, 43]);
+    expect(previewSession.scene?.speed).toEqual([6.5, 7.0]);
     expect(session.getSession()).toBe(activeBefore);
     expect(session.videoPath()).toBe(path.resolve(active));
     expect(onPreparing).toHaveBeenCalledTimes(1);

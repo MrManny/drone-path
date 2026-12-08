@@ -52,7 +52,7 @@ describe('MENU_BAR', () => {
 interface FlagCase {
   name: string;
   id: MenuItemId;
-  flags: { hasRecording: boolean; opening: boolean };
+  flags: { hasRecording: boolean; hasGps?: boolean; opening: boolean };
   want: boolean;
 }
 
@@ -146,6 +146,22 @@ describe('itemEnabled', () => {
       flags: { hasRecording: false, opening: true },
       want: true,
     },
+    ...(['exportVideo', 'exportTelemetry', 'swap'] as const).map(
+      (id): FlagCase => ({
+        name: `${id} disables when recording has no GPS (#684)`,
+        id,
+        flags: { hasRecording: true, hasGps: false, opening: false },
+        want: false,
+      }),
+    ),
+    ...(['open', 'openFolder', 'settings', 'reviewTelemetry', 'appSettings', 'documentation', 'about', 'exit'] as const).map(
+      (id): FlagCase => ({
+        name: `${id} stays live when recording has no GPS (#684)`,
+        id,
+        flags: { hasRecording: true, hasGps: false, opening: false },
+        want: true,
+      }),
+    ),
   ])('$name', ({ id, flags, want }) => {
     expect(itemEnabled(id, flags)).toBe(want);
   });

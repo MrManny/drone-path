@@ -1050,4 +1050,75 @@ describe('recording switch modal safety (#392, #393)', () => {
     await exportMapVideo();
     expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
   });
+
+  it('opens a no-GPS archive clip in Review without a map and disables map/track exports (#684)', async () => {
+    const clipPath = 'E:\\Drone\\Flights\\DJI_NO_GPS.MP4';
+    const noGpsSession = {
+      ...SESSION,
+      fileName: 'DJI_NO_GPS.MP4',
+      filePath: clipPath,
+      scene: null,
+      bbox: null,
+    };
+    const queryResult: ArchiveQueryResult = {
+      totalCount: 1,
+      offlineCount: 0,
+      flights: [
+        {
+          flightId: 'no-gps-flight',
+          clips: [
+            {
+              path: clipPath,
+              size: 1024,
+              mtimeMs: 1000,
+              status: 'no-gps',
+              availability: 'online',
+              video: {
+                fps: { num: 30, den: 1, value: 30, str: '30' },
+                frames: 90,
+                width: 1920,
+                height: 1080,
+                durationSec: 3,
+              },
+              cameraCreationTime: '2026-01-01T10:00:00Z',
+              telemetry: {
+                source: 'cammeta',
+                method: 'dvtm-packets',
+                fixCount: 0,
+                noLock: 3,
+                trackDistanceM: 0,
+              },
+              bbox: null,
+              track: [],
+              error: null,
+              splitFromKey: null,
+            },
+          ],
+        },
+      ],
+    };
+    const harness = installBridge();
+    Object.assign(harness.bridge, {
+      getSession: vi.fn(async () => noGpsSession),
+      listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
+      queryArchive: vi.fn(async () => queryResult),
+      scanArchive: vi.fn(async () => ({ ok: true, scanned: 1 })),
+      openArchiveClip: vi.fn(async () => ({ ok: true as const })),
+    });
+
+    openWorkspace();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open DJI_NO_GPS.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+
+    expect(document.querySelector('.map-card')).toBeNull();
+    expect(screen.queryByRole('separator', { name: 'Resize map pane' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(false);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));
+    expect(screen.getByRole('menuitem', { name: 'Export map video…' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('menuitem', { name: 'Export telemetry…' }).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    expect(screen.getByRole('menuitem', { name: 'Picture in picture' }).getAttribute('aria-disabled')).toBe('true');
+  });
 });

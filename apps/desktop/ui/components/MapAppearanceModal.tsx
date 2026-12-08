@@ -35,7 +35,8 @@ interface MapAppearanceModalProps {
     the preview at once and applies to the map and future exports. */
 export function MapAppearanceModal({ session, config, onChange, onClose }: MapAppearanceModalProps) {
   const t = useTranslation();
-  const example = session === null ? getExampleFlight() : null;
+  const hasSessionScene = session !== null && session.scene !== null;
+  const example = hasSessionScene ? null : getExampleFlight();
 
   const appearance = useMemo(() => appearanceOf(config), [config]);
 
@@ -52,7 +53,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
   const frames = example ? example.frames : session!.video.frames;
   const frame = previewFrame(frames);
   const readouts = chipReadoutsAt(preview, frame);
-  const altUnavailable = session !== null && !hasAltitude(session.scene.alt);
+  const altUnavailable = hasSessionScene && !hasAltitude(session.scene!.alt);
 
   const apply = (patch: ConfigOverrides): boolean => {
     const next = patchConfig(config, patch);
@@ -72,7 +73,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
           <MapAppearancePreview
             data={preview}
             frame={frame}
-            isExample={session === null}
+            isExample={!hasSessionScene}
             hud={config.hud}
             readouts={readouts}
             altUnavailable={altUnavailable}

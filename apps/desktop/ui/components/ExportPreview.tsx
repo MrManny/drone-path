@@ -41,7 +41,7 @@ export function ExportPreview({
   );
   const activeSession = session ?? (previewSession !== undefined ? previewSession : ownPreviewSession);
   const data = useMemo(() => {
-    if (activeSession) return restyleSession(activeSession, config, { width, height });
+    if (activeSession?.scene) return restyleSession(activeSession, config, { width, height });
     if (clip) return archiveClipScene(clip, config, { width, height });
     return examplePreviewScene(config, { width, height });
   }, [activeSession, clip, config, width, height]);

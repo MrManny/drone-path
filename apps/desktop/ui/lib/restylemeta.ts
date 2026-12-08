@@ -11,6 +11,9 @@ import type { ArchiveClipDto, ArchiveTrackPoint, UiSession } from '../../shared/
 import { getExampleFlight } from './exampleflight.js';
 
 export function restyleMeta(session: UiSession): RestyleMeta {
+  if (!session.bbox) {
+    throw new Error('session has no map bbox');
+  }
   return {
     fps: session.video.fps,
     frames: session.video.frames,
@@ -24,6 +27,9 @@ export function restyleSession(
   config: RenderConfig,
   size?: { width: number; height: number },
 ): SceneData {
+  if (!session.scene) {
+    throw new Error('session has no map scene');
+  }
   return restyleSceneData(session.scene, appearanceOf(config), restyleMeta(session), size);
 }
 

@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
+import type { Bbox } from 'drone-path-core/geo';
 import type { UiSession } from '../../shared/ipc.js';
-import type { Scene } from 'drone-path-engine/renderer/scene';
+import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 
 type FrameCallback = (now: number) => void;
 
@@ -69,7 +70,7 @@ export function createDeferredScene(): { scene: Scene; resolveReady: () => void 
   return { scene: createFakeScene(promise), resolveReady: resolve };
 }
 
-export const SESSION: UiSession = {
+export const SESSION: UiSession & { scene: SceneData; bbox: Bbox } = {
   fileName: 'recording.mp4',
   filePath: '/clips/recording.mp4',
   scene: {

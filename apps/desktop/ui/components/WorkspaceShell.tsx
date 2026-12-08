@@ -17,6 +17,7 @@ import { WorkspaceHeader } from './WorkspaceHeader.js';
 
 interface WorkspaceShellProps {
   hasRecording: boolean;
+  hasGps?: boolean;
   opening: boolean;
   recording: ComponentProps<typeof WorkspaceHeader>['recording'];
   dateFormat: Intl.DateTimeFormat;
@@ -44,6 +45,7 @@ interface WorkspaceShellProps {
 
 export function WorkspaceShell({
   hasRecording,
+  hasGps,
   opening,
   recording,
   dateFormat,
@@ -111,6 +113,7 @@ export function WorkspaceShell({
     <div className="workspace">
       <MenuBar
         hasRecording={hasRecording}
+        hasGps={hasGps}
         opening={opening}
         modalOpen={modalOpen}
         checkedItems={checkedItems}

@@ -169,4 +169,36 @@ describe('PlayerPane', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
     expect((screen.getByTestId('map-island').closest('.map-card') as HTMLElement).style.left).toBe(defaultLeft);
   });
+
+  it('plays video without a map pane, splitter, or map credits when session has no GPS (#684)', () => {
+    const controlsRef = createRef<PlayerViewControls | null>();
+    const dispatch = vi.fn();
+    render(
+      <PlayerPane
+        session={{ ...SESSION, scene: null, bbox: null }}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        notice={null}
+        onOpenMapAppearance={vi.fn()}
+        dispatch={dispatch}
+        controlsRef={controlsRef}
+      />,
+    );
+
+    expect(document.querySelector('.pane-video video')).not.toBeNull();
+    expect(document.querySelector('.map-card')).toBeNull();
+    expect(screen.queryByRole('separator', { name: 'Resize map pane' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Map credits' })).toBeNull();
+
+    const playBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Play' });
+    expect(playBtn.disabled).toBe(false);
+    fireEvent.click(playBtn);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'togglePlay' });
+
+    const stage = document.querySelector('.stage') as HTMLElement;
+    act(() => {
+      controlsRef.current?.swap();
+    });
+    expect(stage.classList.contains('stage-overlay')).toBe(false);
+  });
 });
