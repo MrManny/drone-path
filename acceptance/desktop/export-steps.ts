@@ -45,10 +45,6 @@ Then('Drone Path reports {string}', { timeout: EXPORT_TIMEOUT_MS }, async functi
   await this.driver.assertReported(message);
 });
 
-When('I close the map video export dialog', async function (this: DesktopWorld) {
-  await this.driver.closeDialog('Export map video');
-});
-
 Then(
   /^"([^"]+)" contains the (playable map video|GPX track) for "([^"]+)"$/,
   { timeout: EXPORT_TIMEOUT_MS },
