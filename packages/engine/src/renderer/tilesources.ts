@@ -62,16 +62,3 @@ export function parseAttributionCredits(html: string): AttributionSegment[][] {
     return segments;
   });
 }
-
-/** Leaflet wants HTML and the map style thumbnails plain text; the thumbnail
-    credits derive from these attributions so the wording can never drift. */
-function plainCredit(html: string): string[] {
-  return parseAttributionCredits(html).map((segments) =>
-    segments.map((segment) => segment.text).join('').replace('Style: ', 'Style '),
-  );
-}
-
-export const TILE_CREDITS: string = [
-  ...plainCredit(TILE_SOURCES.satellite.attribution),
-  ...plainCredit(TILE_SOURCES.topo.attribution),
-].join(' · ');
