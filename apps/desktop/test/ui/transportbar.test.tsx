@@ -142,15 +142,14 @@ describe('TransportBar play button is icon-only', () => {
     expect(new Set(footprints).size).toBe(1);
   });
 
-  it('shares one icon-button recipe with the jump buttons', () => {
+  it('styles the play button as the accent control while skip buttons share a quiet recipe', () => {
     renderBar();
     const buttons = [...document.querySelectorAll('.transport-cluster button')];
     expect(buttons).toHaveLength(3);
-    const footprints = buttons.map((button) => {
-      const style = getComputedStyle(button);
-      return JSON.stringify([button.className, style.padding, button.textContent ?? '']);
-    });
-    expect(new Set(footprints).size).toBe(1);
+    expect(buttons[0].className).toBe('transport-step');
+    expect(buttons[1].className).toBe('transport-play');
+    expect(buttons[2].className).toBe('transport-step');
+    expect(getComputedStyle(buttons[0]).padding).toBe(getComputedStyle(buttons[2]).padding);
   });
 });
 
@@ -256,5 +255,24 @@ describe('TransportBar disabled mode', () => {
     });
     expect(screen.queryByRole('button', { name: 'Map credits' })).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('renders a Map toggle button when wired and hides it when disabled', () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <TransportBar ready fps={30} durationSec={3} mapToggle={{ open: true, onToggle }} />,
+    );
+    const btn = screen.getByRole('button', { name: 'Map' });
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(btn.getAttribute('title')).toBe('Hide map');
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(<TransportBar ready fps={30} durationSec={3} mapToggle={{ open: false, onToggle }} />);
+    expect(screen.getByRole('button', { name: 'Map' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Map' }).getAttribute('title')).toBe('Show map');
+
+    rerender(<TransportBar disabled mapToggle={{ open: true, onToggle }} />);
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
   });
 });

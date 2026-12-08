@@ -72,6 +72,8 @@ describe('MapCredits', () => {
     expect(screen.queryByRole('link', { name: '© OpenStreetMap' })).toBeNull();
 
     const trigger = screen.getByRole('button', { name: 'Map credits' });
+    const persistentLink = screen.getByRole('link', { name: 'EOxCloudless by EOX' });
+    expect(trigger.compareDocumentPosition(persistentLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('title')).toBe('Map credits');
 

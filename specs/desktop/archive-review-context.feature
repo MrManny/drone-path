@@ -12,7 +12,7 @@ Feature: Keep my place while reviewing recordings
     And I select the flight path for "harbor-pass.mp4" on the Archive map
     When I open the selected recording from the Archive map
     Then the main pane shows the player for "harbor-pass.mp4"
-    When I choose "Back to map"
+    When I choose "Back to Overview"
     Then the Archive map has the same center and zoom as before
     And the filename search is still "harbor"
     And the GPS filter is still "Yes"
@@ -47,7 +47,7 @@ Feature: Keep my place while reviewing recordings
     And I select the flight path for "harbor-pass.mp4" on the Archive map
     When I open "standalone.mp4" using "File → Open…"
     Then the main pane shows the player for "standalone.mp4"
-    When I choose "Back to map"
+    When I choose "Back to Overview"
     Then the configured watched folders and indexed recordings are the same as before
     And the Archive map has the same center and zoom as before
     And the GPS filter is still "Yes"

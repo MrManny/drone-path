@@ -72,7 +72,7 @@ Renaming the file breaks that association; two recordings with the same filename
 ## Opening recordings from Archive
 
 - Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in the review player at auto-fit zoom.
-- The **Back to map** button in the header returns you to the archive map with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
+- The **Back to Overview** button in the header returns you to the archive map with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
 - Opening another recording replaces the player without losing the archive context.
 
 ## Browsing the multi-flight map
