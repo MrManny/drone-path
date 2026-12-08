@@ -178,9 +178,3 @@ export function decodeBuildingElements(elements: OsmElement[]): FeatureCollectio
   }
   return { type: 'FeatureCollection', features: resolveBuildingParts(features) };
 }
-
-export function decodeBuildings(raw: unknown): FeatureCollection<Shape> {
-  const { elements, remark } = OSM_RESPONSE.parse(raw);
-  if (remark) throw new Error('overpass did not complete the building lookup');
-  return decodeBuildingElements(elements);
-}

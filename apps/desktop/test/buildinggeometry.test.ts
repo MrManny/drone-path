@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { buildingHeights, decodeBuildings, MAX_BUILDING_ELEMENTS } from '../src/buildinggeometry.js';
+import { buildingHeights, MAX_BUILDING_ELEMENTS } from '../src/buildinggeometry.js';
+import { decodeSurroundings } from '../src/vegetationgeometry.js';
 
 it.for([
   [{ height: '12.5 m', 'building:levels': '8' }, { height: 12.5, base: 0 }],
@@ -14,6 +15,7 @@ it.for([
 const square = [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]];
 const hole = [[1, 1], [1.5, 1], [1.5, 1.5], [1, 1]];
 const points = (coords: number[][]) => coords.map(([lon, lat]) => ({ lon, lat }));
+const decodeBuildings = (raw: unknown) => decodeSurroundings(raw).buildings;
 
 it('joins multipolygon ways, preserves holes and roof tags, and avoids duplicate outlines', () => {
   const tagged = {
