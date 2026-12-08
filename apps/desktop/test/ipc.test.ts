@@ -282,49 +282,27 @@ describe('dronepath:export:pick-output', () => {
     expect(result).toEqual({ ok: false, canceled: true });
   });
 
-  it('asks before replacing an existing file', async () => {
+  it('flags an existing output file for in-app replace confirmation', async () => {
     setup(makeController().controller);
     const chosen = writeFile(path.join(tmpDir(), 'exports', 'a.mp4'));
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: chosen });
-    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
 
     const result = await invoke('dronepath:export:pick-output');
 
-    expect(harness.dialog.showMessageBox).toHaveBeenCalledWith({
-      type: 'warning',
-      buttons: ['Replace', 'Cancel'],
-      defaultId: 1,
-      cancelId: 1,
-      message: 'Replace a.mp4?',
-      detail: chosen,
-    });
-    expect(result).toEqual({ ok: true, path: chosen });
+    expect(harness.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, path: chosen, exists: true });
   });
 
-  it('cancels when the replace confirmation is declined', async () => {
-    setup(makeController().controller);
-    const chosen = writeFile(path.join(tmpDir(), 'exports', 'a.mp4'));
-    harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: chosen });
-    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
-
-    const result = await invoke('dronepath:export:pick-output');
-
-    expect(result).toEqual({ ok: false, canceled: true });
-  });
-
-  it('re-checks the appended path so an existing file is never silently replaced', async () => {
+  it('re-checks the appended path so an existing file is flagged for replacement', async () => {
     setup(makeController().controller);
     const typed = path.join(tmpDir(), 'exports', 'a');
     const appended = writeFile(`${typed}.mp4`);
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: typed });
-    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
 
     const result = await invoke('dronepath:export:pick-output');
 
-    expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: appended }),
-    );
-    expect(result).toEqual({ ok: false, canceled: true });
+    expect(harness.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, path: appended, exists: true });
   });
 });
 
@@ -364,18 +342,15 @@ describe('dronepath:track:pick-output', () => {
     expect(result).toEqual({ ok: true, path: `${typed}.json` });
   });
 
-  it('asks before replacing an existing file and cancels when declined', async () => {
+  it('flags an existing track output file for in-app replace confirmation', async () => {
     setup(makeController().controller);
     const chosen = writeFile(path.join(tmpDir(), 'exports', 'a.json'));
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: chosen });
-    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
 
     const result = await invoke('dronepath:track:pick-output');
 
-    expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: chosen }),
-    );
-    expect(result).toEqual({ ok: false, canceled: true });
+    expect(harness.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, path: chosen, exists: true });
   });
 });
 
@@ -634,7 +609,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(43);
+    expect(new Set(allChannels).size).toBe(46);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();

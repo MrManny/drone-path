@@ -571,19 +571,19 @@ describe('Unified archive-first explorer shell', () => {
     expect(within(offlineFolderRow).getByText('Offline')).toBeTruthy();
     expect(within(offlineFolderRow).getByRole<HTMLButtonElement>('button', { name: 'Remove DroneSD' }).disabled).toBe(false);
 
-    const pruneTrigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing recordings…' });
+    const pruneTrigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Remove offline entries…' });
     await waitFor(() => expect(pruneTrigger.disabled).toBe(false));
     fireEvent.click(pruneTrigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Remove missing recordings' });
-    expect(within(dialog).getByText(/Remove 1 offline recording from the archive\?/)).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Remove offline entries?' });
+    expect(within(dialog).getByText(/Remove 1 offline recording from the archive index\./)).toBeTruthy();
 
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Remove missing recordings' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Remove offline entries?' })).toBeNull();
     expect(bridge.pruneArchiveOffline).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove missing recordings…' }));
-    const reopenedDialog = screen.getByRole('dialog', { name: 'Remove missing recordings' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove offline entries…' }));
+    const reopenedDialog = screen.getByRole('dialog', { name: 'Remove offline entries?' });
     bridge.queryArchive.mockResolvedValueOnce({
       totalCount: 1,
       offlineCount: 0,
@@ -598,15 +598,15 @@ describe('Unified archive-first explorer shell', () => {
     bridge.pruneArchiveOffline.mockImplementationOnce(() => new Promise((resolve) => {
       finishPrune = resolve;
     }));
-    fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Remove missing recordings' }));
+    fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Remove 1 entry' }));
     fireEvent.keyDown(reopenedDialog, { key: 'Escape' });
     fireEvent.keyDown(reopenedDialog, { key: 'o', ctrlKey: true });
-    expect(screen.getByRole('dialog', { name: 'Remove missing recordings' })).toBe(reopenedDialog);
+    expect(screen.getByRole('dialog', { name: 'Remove offline entries?' })).toBe(reopenedDialog);
     expect(bridge.pickRecording).not.toHaveBeenCalled();
     expect(bridge.pruneArchiveOffline).toHaveBeenCalledTimes(1);
     await act(async () => finishPrune({ ok: true, removed: 1 }));
     await waitFor(() => expect(screen.getByText('Removed 1 missing recording from the archive.')).toBeTruthy());
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove missing recordings…' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove offline entries…' }).disabled).toBe(true);
     expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Watched folders' }));
   });
 

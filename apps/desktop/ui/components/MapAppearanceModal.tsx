@@ -66,8 +66,12 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
   };
 
   return (
-    <DialogShell title={t('mapAppearanceModal.mapAppearance')} onClose={onClose} panelClass="map-appearance-panel">
-      <p className="map-appearance-desc">{t('mapAppearanceModal.livePreviewHint')}</p>
+    <DialogShell
+      title={t('mapAppearanceModal.mapAppearance')}
+      subtitle={t('mapAppearanceModal.livePreviewHint')}
+      onClose={onClose}
+      panelClass="map-appearance-panel"
+    >
       <div className="map-appearance-body">
         <div className="map-appearance-main">
           <MapAppearancePreview
@@ -110,7 +114,6 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
               altUnavailable={altUnavailable}
               onToggle={toggleChip}
             />
-            <p className="hint">{t('mapAppearanceModal.chipHint')}</p>
             {altUnavailable ? (
               <Notice tone="warning">
                 {t('mapAppearanceModal.altitudeUnavailable')}
@@ -122,6 +125,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
       <div className="dialog-actions">
         <button
           type="button"
+          className="dialog-ghost"
           onClick={() => {
             onChange({ ...config, ...defaultAppearance() });
           }}

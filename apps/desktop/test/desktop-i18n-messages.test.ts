@@ -48,7 +48,7 @@ describe('desktop message translation', () => {
   });
 
   it('interpolates a value without interpreting placeholders in the inserted value', () => {
-    expect(t('native.replaceFile', { name: '{path}.mp4' })).toBe('Replace {path}.mp4?');
+    expect(t('archiveWorkspace.offlineClipLabel', { name: '{path}.mp4' })).toBe('{path}.mp4 (offline)');
   });
 
   it('applies the fallback language plural rules to English copy', () => {

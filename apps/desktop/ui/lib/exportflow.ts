@@ -6,6 +6,7 @@ import type { ExportEvent, ExportForm } from './exportstate.js';
 
 export interface ExportFlowDeps {
   pickExportOutput(): Promise<PickOutputResult>;
+  confirmReplace?: (filePath: string) => Promise<boolean>;
   startExport(request: ExportRequest): Promise<ExportAck>;
   cancelExport(): Promise<ExportAck>;
   revealExportOutput(payload: ExportOutputPayload): Promise<ExportAck>;
@@ -48,13 +49,19 @@ async function runBridgeAction<T extends ExportAck | PickOutputResult>(
 async function pickDestination(
   deps: ExportFlowDeps,
   emit: EmitExportEvent,
+  isMounted: () => boolean,
 ): Promise<string | null> {
   const picked = await runBridgeAction(
     () => deps.pickExportOutput(),
     (error) => ({ type: 'failed', error }),
     emit,
   );
-  return picked?.ok && picked.path ? picked.path : null;
+  if (!picked?.ok || !picked.path) return null;
+  if (picked.exists && deps.confirmReplace) {
+    const confirmed = await deps.confirmReplace(picked.path);
+    if (!confirmed || !isMounted()) return null;
+  }
+  return picked.path;
 }
 
 async function startJob(
@@ -80,7 +87,7 @@ export async function chooseAndExport(
   const safeEmit: EmitExportEvent = (event) => {
     if (isMounted()) emit(event);
   };
-  const outPath = await pickDestination(deps, safeEmit);
+  const outPath = await pickDestination(deps, safeEmit, isMounted);
   if (outPath === null || !isMounted()) return;
   await startJob(deps, buildRequest(input, outPath), safeEmit);
 }

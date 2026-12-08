@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { FolderPlus, RefreshCw, Trash2, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Folder, RefreshCw, X } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
@@ -54,6 +55,8 @@ export interface WatchedFoldersPanelProps {
   onDismissPruneStatus: () => void;
   onDismissError: () => void;
   primaryAdd?: boolean;
+  onClose?: () => void;
+  footerActions?: ReactNode;
 }
 
 export function WatchedFoldersPanel({
@@ -76,6 +79,8 @@ export function WatchedFoldersPanel({
   onDismissPruneStatus,
   onDismissError,
   primaryAdd = true,
+  onClose,
+  footerActions,
 }: WatchedFoldersPanelProps) {
   const t = useTranslation();
   const [internalConfirmPrune, setInternalConfirmPrune] = useState(false);
@@ -87,16 +92,22 @@ export function WatchedFoldersPanel({
     return (
       <>
         {error ? <ErrorNotice error={error} action={errorAction} onDismiss={onDismissError} /> : null}
-        <Notice tone="warning">
+        <p className="confirm-body">
           {t('archiveWorkspace.pruneOfflineConfirm', { count: offlineCount })}
-        </Notice>
+        </p>
         <div className="dialog-actions">
-          <button type="button" data-phase-focus disabled={pruning} onClick={() => setConfirmPruneOpen(false)}>
+          <button
+            type="button"
+            className="dialog-ghost"
+            data-phase-focus
+            disabled={pruning}
+            onClick={() => setConfirmPruneOpen(false)}
+          >
             {t('archiveWorkspace.pruneOfflineCancel')}
           </button>
           <button
             type="button"
-            className="dialog-primary"
+            className="dialog-danger"
             disabled={pruning || offlineCount === 0}
             onClick={() =>
               void onPruneOffline().then((removed) => {
@@ -104,7 +115,9 @@ export function WatchedFoldersPanel({
               })
             }
           >
-            {pruning ? t('archiveWorkspace.pruningOffline') : t('archiveWorkspace.pruneOfflineConfirmAction')}
+            {pruning
+              ? t('archiveWorkspace.pruningOffline')
+              : t('archiveWorkspace.pruneOfflineConfirmAction', { count: offlineCount })}
           </button>
         </div>
       </>
@@ -128,54 +141,62 @@ export function WatchedFoldersPanel({
             const offline = offlineRoots.has(root);
             return (
               <li key={root} className={`archive-folder-row${offline ? ' archive-folder-row-offline' : ''}`}>
+                <Folder size={16} className="archive-folder-icon" aria-hidden="true" />
                 <div className="archive-folder-meta">
-                  <div className="archive-folder-heading">
-                    <span className="archive-folder-name">{name}</span>
-                    {offline ? (
-                      <span className="archive-badge archive-badge-offline">
-                        {t('archiveWorkspace.offlineBadge')}
-                      </span>
-                    ) : null}
-                  </div>
+                  <span className="archive-folder-name">{name}</span>
                   <span className="archive-folder-path hint" title={root}>{root}</span>
                 </div>
-                <button
-                  type="button"
-                  className="archive-folder-remove"
-                  aria-label={t('archiveWorkspace.removeFolderLabel', { name })}
-                  onClick={() => onRemoveFolder(root)}
-                >
-                  <Trash2 aria-hidden="true" />
-                  {t('archiveWorkspace.removeFolder')}
-                </button>
+                <div className="archive-folder-side">
+                  <span className={`archive-folder-status${offline ? ' is-offline' : ''}`}>
+                    {offline ? t('archiveWorkspace.offlineBadge') : t('archiveWorkspace.availableStatus')}
+                  </span>
+                  <button
+                    type="button"
+                    className="archive-folder-remove dialog-ghost"
+                    aria-label={t('archiveWorkspace.removeFolderLabel', { name })}
+                    onClick={() => onRemoveFolder(root)}
+                  >
+                    {t('archiveWorkspace.removeFolder')}
+                  </button>
+                </div>
               </li>
             );
           })}
         </ul>
       )}
       {scanStatusText ? <p className="hint" role="status">{scanStatusText}</p> : null}
-      <div className="dialog-actions archive-folder-actions">
-        {roots.length > 0 ? (
+      {roots.length > 0 ? (
+        <div className="archive-folder-utility">
           <button
             type="button"
+            className="dialog-link-danger"
             data-phase-focus
             disabled={offlineCount === 0 || scanning || pruning}
             onClick={() => setConfirmPruneOpen(true)}
           >
-            <Trash2 aria-hidden="true" />
             {t('archiveWorkspace.pruneOffline')}
           </button>
-        ) : null}
-        {roots.length > 0 ? (
-          <button type="button" onClick={() => (scanning ? onCancelScan() : onRescan())}>
+          <button
+            type="button"
+            className="dialog-ghost archive-folder-rescan"
+            onClick={() => (scanning ? onCancelScan() : onRescan())}
+          >
             {scanning ? <X aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
             {scanning ? t('archiveWorkspace.cancelScan') : t('archiveWorkspace.rescan')}
           </button>
+        </div>
+      ) : null}
+      <div className={`dialog-actions${footerActions ? ' dialog-actions-split' : ''}`}>
+        {onClose ? (
+          <button type="button" onClick={onClose}>
+            {t('dialogClose.close')}
+          </button>
         ) : null}
         <button type="button" className={primaryAdd ? 'dialog-primary' : undefined} onClick={onAddFolder}>
-          <FolderPlus aria-hidden="true" />
+          <Folder aria-hidden="true" />
           {t('archiveWorkspace.addFolder')}
         </button>
+        {footerActions}
       </div>
     </>
   );

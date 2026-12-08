@@ -654,6 +654,7 @@ export function ArchiveWorkspace({
               title={confirmPruneOpen
                 ? t('archiveWorkspace.pruneOfflineTitle')
                 : t('archiveWorkspace.watchedFolders')}
+              panelClass={confirmPruneOpen ? 'confirm-panel' : 'settings-dialog-panel'}
               focusKey={confirmPruneOpen ? 'prune' : 'folders'}
               blockedReason={pruning ? t('archiveWorkspace.pruningOffline') : undefined}
               closeOnBackdrop={!pruning}
@@ -678,6 +679,7 @@ export function ArchiveWorkspace({
                 onPruneOffline={pruneOffline}
                 onDismissPruneStatus={dismissPruneStatus}
                 onDismissError={dismissError}
+                onClose={closeFoldersDialog}
               />
             </DialogShell>
           ) : null}

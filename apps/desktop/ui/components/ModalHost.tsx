@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import type { ReactElement } from 'react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
@@ -8,7 +9,9 @@ import type { Locale } from '../../shared/desktop-i18n/loader.js';
 import type { AppModals } from '../hooks/useAppModals.js';
 import { BUILD_GIT, BUILD_VERSION } from '../lib/buildinfo/generated/buildinfo.js';
 import { MANUAL } from '../lib/manual/generated/manual.js';
+import { useTranslation } from '../lib/i18n.js';
 import { AboutDialog } from './AboutDialog.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { ExportModal } from './ExportModal.js';
 import { HelpOverlay } from './HelpOverlay.js';
 import { MapAppearanceModal } from './MapAppearanceModal.js';
@@ -40,15 +43,45 @@ export function ModalHost({
   language,
   folders,
 }: ModalHostProps) {
-  const { dialogs, exportFlow, trackSave, update, restartUpdate } = modals;
+  const t = useTranslation();
+  const { dialogs, exportFlow, trackSave, update, restartUpdate, stopExportPrompt, answerStopExport } = modals;
   const { active, dismissible, dispatchDialog } = dialogs;
   const closeOverlay = useCallback(() => dispatchDialog({ type: 'close' }), [dispatchDialog]);
 
+  const stopExportOverlay = stopExportPrompt ? (
+    <ConfirmDialog
+      title={t('native.exportInProgress')}
+      message={t('native.closeExportDetail')}
+      confirmLabel={t('native.stopExport')}
+      cancelLabel={t('native.keepExporting')}
+      confirmTone="danger"
+      cancelTone="primary"
+      confirmFirst
+      onConfirm={() => answerStopExport(true)}
+      onCancel={() => answerStopExport(false)}
+    />
+  ) : null;
+
+  const replaceTrackOverlay = trackSave.replacePromptPath ? (
+    <ConfirmDialog
+      title={t('confirmReplace.title')}
+      message={t('confirmReplace.message')}
+      detailPath={trackSave.replacePromptPath}
+      confirmLabel={t('confirmReplace.action')}
+      cancelLabel={t('archiveExportModal.cancel')}
+      confirmTone="danger"
+      onConfirm={() => trackSave.answerReplace(true)}
+      onCancel={() => trackSave.answerReplace(false)}
+    />
+  ) : null;
+
+  let modal: ReactElement | null = null;
   switch (active) {
     case 'closed':
-      return null;
+      modal = null;
+      break;
     case 'map-appearance':
-      return (
+      modal = (
         <MapAppearanceModal
           session={session}
           config={settings}
@@ -56,8 +89,9 @@ export function ModalHost({
           onClose={closeOverlay}
         />
       );
+      break;
     case 'settings':
-      return (
+      modal = (
         <SettingsDialog
           preference={language.preference}
           saving={language.saving}
@@ -67,8 +101,9 @@ export function ModalHost({
           onClose={closeOverlay}
         />
       );
+      break;
     case 'update':
-      return (
+      modal = (
         <UpdatePrompt
           restarting={update.phase === 'restarting'}
           failure={update.failure}
@@ -76,18 +111,23 @@ export function ModalHost({
           onLater={closeOverlay}
         />
       );
+      break;
     case 'help':
-      return <HelpOverlay bundle={MANUAL} onClose={closeOverlay} />;
+      modal = <HelpOverlay bundle={MANUAL} onClose={closeOverlay} />;
+      break;
     case 'about':
-      return <AboutDialog version={BUILD_VERSION} git={BUILD_GIT} onClose={closeOverlay} />;
+      modal = <AboutDialog version={BUILD_VERSION} git={BUILD_GIT} onClose={closeOverlay} />;
+      break;
     case 'export':
-      return (exportFlow.targetClip || session) && exportFlow.state ? (
+      modal = (exportFlow.targetClip || session) && exportFlow.state ? (
         <ExportModal
           session={exportFlow.targetClip ? null : session}
           clip={exportFlow.targetClip}
           settings={settings}
           state={exportFlow.state}
           dismissible={dismissible}
+          replacePromptPath={exportFlow.replacePromptPath}
+          onAnswerReplace={exportFlow.answerReplace}
           onDispatch={exportFlow.dispatch}
           onStart={() => exportFlow.start(settings)}
           onCancel={exportFlow.cancel}
@@ -96,8 +136,9 @@ export function ModalHost({
           onClose={closeOverlay}
         />
       ) : null;
+      break;
     case 'track-save':
-      return trackSave.phase ? (
+      modal = trackSave.phase ? (
         <TrackSaveModal
           phase={trackSave.phase}
           dismissible={dismissible}
@@ -105,5 +146,14 @@ export function ModalHost({
           onClose={closeOverlay}
         />
       ) : null;
+      break;
   }
+
+  return (
+    <>
+      {modal}
+      {replaceTrackOverlay}
+      {stopExportOverlay}
+    </>
+  );
 }

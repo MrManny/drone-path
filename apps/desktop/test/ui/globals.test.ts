@@ -65,14 +65,14 @@ describe('selection-state style contract (#285)', () => {
       marker: ['border-color: var(--accent)'],
     },
     {
-      control: 'map style tiles',
+      control: 'map style choices',
       selector: ".map-style-tile[aria-pressed='true']:hover",
-      marker: ['border-color: var(--accent)', 'box-shadow: 0 0 0 1px var(--accent)'],
+      marker: ['background: color-mix(in srgb, var(--accent) 22%, var(--surface-2))'],
     },
     {
       control: 'trail swatches',
       selector: ".trail-swatch[aria-pressed='true']:hover",
-      marker: ['border-color: var(--accent)'],
+      marker: ['background: color-mix(in srgb, var(--accent) 22%, var(--surface-2))'],
     },
   ])('keeps the selection marker on $control while hovered', ({ selector, marker }) => {
     for (const fragment of marker) {
@@ -121,13 +121,22 @@ describe('selection-state style contract (#285)', () => {
   });
 
   it.for([{ field: 'select' }, { field: "input[type='number']" }, { field: "input[type='text']" }])(
-    'lightens the border of $field fields on hover',
+    'highlights the fill of $field fields on hover without adding an outline',
     ({ field }) => {
       expect(cssText).toMatch(
-        rulePattern(`.settings-row ${field}:hover:not(:disabled)`, 'border-color: var(--hairline-hover)'),
+        rulePattern(`.settings-row ${field}:hover:not(:disabled)`, 'background-color: var(--surface-3)'),
       );
     },
   );
+
+  it('keeps dialog panels, secondary buttons, status badges, and path boxes borderless', () => {
+    expect(cssText).toMatch(rulePattern('.settings-panel', 'border: 0'));
+    expect(cssText).toMatch(rulePattern('.settings-panel button', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('button.dialog-danger', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('.dialog-status-badge', 'border: 0'));
+    expect(cssText).toMatch(rulePattern('.dialog-path-box', 'border: 0'));
+    expect(cssText).toMatch(rulePattern('.export-output-card', 'border: 0'));
+  });
 
   it('wraps form rows and allows messages and hints to wrap under zoom (#410)', () => {
     expect(cssText).toMatch(rulePattern('.settings-row', 'flex-wrap: wrap'));

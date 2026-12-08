@@ -87,7 +87,7 @@ describe('HelpOverlay', () => {
     renderHelp();
     await userEvent.click(within(nav()).getByRole('link', { name: 'Keyboard shortcuts' }));
     await userEvent.click(screen.getByRole('link', { name: 'jump' }));
-    expect(scroll.mock.instances).toContain(screen.getByText('Playback'));
+    expect(scroll.mock.instances).toContain(screen.getByRole('heading', { name: 'Playback' }));
     scroll.mockRestore();
   });
 
@@ -117,10 +117,28 @@ describe('HelpOverlay', () => {
     expect(fireEvent.click(unknown)).toBe(false);
   });
 
-  it('closes through the header close', async () => {
+  it('jumps to a section via the section select and updates when switching pages', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderHelp();
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Keyboard shortcuts' }));
+    scroll.mockClear();
+    const sectionJump = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Jump to section' });
+    expect([...sectionJump.options].map((o) => o.textContent)).toEqual(['Playback']);
+    fireEvent.change(sectionJump, { target: { value: 'playback' } });
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.instances).toContain(screen.getByRole('heading', { name: 'Playback' }));
+    scroll.mockRestore();
+  });
+
+  it('closes through the header and footer close controls', async () => {
     const onClose = renderHelp();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+    expect(closeButtons).toHaveLength(2);
+    await userEvent.click(closeButtons[0]);
     expect(onClose).toHaveBeenCalledTimes(1);
+    await userEvent.click(closeButtons[1]);
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('closes through the backdrop', () => {

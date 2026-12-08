@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
@@ -24,14 +24,18 @@ export interface AppModals {
   exportFlow: ExportController;
   trackSave: TrackSaveController;
   update: UpdateState;
+  stopExportPrompt: boolean;
   openExport: (settings: RenderConfig, clip?: ArchiveClipDto | null) => void;
   openTrackSave: () => void;
   restartUpdate: () => void;
+  answerStopExport: (stop: boolean) => void;
   resetForRecording: () => void;
 }
 
 export function useAppModals(): AppModals {
-  const exportFlow = useExport();
+  const [stopExportPrompt, setStopExportPrompt] = useState(false);
+  const clearStopExportPrompt = useCallback(() => setStopExportPrompt(false), []);
+  const exportFlow = useExport(null, null, clearStopExportPrompt);
   const [update, dispatchUpdate] = useReducer(updateReducer, INITIAL_UPDATE);
   // Mirrors the reducer synchronously so same-tick notifications see the
   // transition before React commits it.
@@ -94,6 +98,7 @@ export function useAppModals(): AppModals {
     if (!bridge) return;
     const offReady = bridge.onUpdateReady?.(notifyUpdateReady);
     const offFailed = bridge.onUpdateRestartFailed?.(handleRestartFailed);
+    const offConfirmStop = bridge.onConfirmStopExport?.(() => setStopExportPrompt(true));
     void bridge
       .getUpdateState?.()
       .then((state) => {
@@ -103,8 +108,19 @@ export function useAppModals(): AppModals {
     return () => {
       offReady?.();
       offFailed?.();
+      offConfirmStop?.();
     };
   }, [notifyUpdateReady, handleRestartFailed]);
+
+  useEffect(() => {
+    if (!stopExportPrompt) return;
+    void tryAppBridge()?.ackStopExport?.()?.catch(() => {});
+  }, [stopExportPrompt]);
+
+  const answerStopExport = useCallback((stop: boolean): void => {
+    setStopExportPrompt(false);
+    void tryAppBridge()?.respondStopExport?.(stop)?.catch(() => {});
+  }, []);
 
   const dispatchDialog = useCallback(
     (event: DialogEvent): void => {
@@ -184,9 +200,11 @@ export function useAppModals(): AppModals {
     exportFlow,
     trackSave,
     update,
+    stopExportPrompt,
     openExport,
     openTrackSave,
     restartUpdate,
+    answerStopExport,
     resetForRecording,
   };
 }

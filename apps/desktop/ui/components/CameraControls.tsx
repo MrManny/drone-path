@@ -40,9 +40,8 @@ export function CameraControls({
   const paddingMax = Math.max(10, framePadding);
 
   return (
-    <div>
-      <div className="settings-row">
-        <span className="settings-label">{t('cameraControls.view')}</span>
+    <div className="camera-controls">
+      <div className="camera-top-row">
         <div className="segmented" role="group" aria-label={t('cameraControls.view')}>
           {VIEW_CHOICES.map((value) => (
             <button
@@ -56,62 +55,64 @@ export function CameraControls({
             </button>
           ))}
         </div>
-      </div>
-      <label className="settings-row toggle-row">
-        <input
-          type="checkbox"
-          className="toggle"
-          checked={autoFit}
-          onChange={(e) => onChange({ zoom: e.target.checked ? 0 : resolvedZoom })}
-        />
-        <span>{t('cameraControls.autoFitZoom')}</span>
-      </label>
-      <div className="settings-row">
-        <label className="settings-label" htmlFor={zoomId}>
-          {t('cameraControls.zoomLevel')}
+        <label className="settings-row toggle-row camera-autofit-toggle">
+          <input
+            type="checkbox"
+            className="toggle"
+            checked={autoFit}
+            onChange={(e) => onChange({ zoom: e.target.checked ? 0 : resolvedZoom })}
+          />
+          <span>{t('cameraControls.autoFitZoom')}</span>
         </label>
-        <input
-          id={zoomId}
-          type="range"
-          min={zoomMin}
-          max={zoomMax}
-          step={1}
-          value={autoFit ? resolvedZoom : zoom}
-          disabled={autoFit}
-          aria-valuetext={autoFit ? t('cameraControls.resolvedZoom', { zoom: resolvedZoom }) : String(zoom)}
-          aria-describedby={`${zoomId}-readout`}
-          onChange={(e) => onChange({ zoom: Number(e.target.value) })}
-        />
-        <span className="range-readout" id={`${zoomId}-readout`}>
-          {autoFit ? t('cameraControls.resolvedZoom', { zoom: resolvedZoom }) : String(zoom)}
-        </span>
       </div>
-      <div className="settings-row">
-        <label className="settings-label" htmlFor={paddingId}>
-          {t('cameraControls.framePadding')}
-        </label>
-        <input
-          id={paddingId}
-          type="range"
-          min={0}
-          max={paddingMax}
-          step={1}
-          value={framePadding}
-          disabled={!autoFit}
-          aria-valuetext={t('cameraControls.paddingLevels', { count: framePadding })}
-          aria-describedby={
-            autoFit ? `${paddingId}-readout` : `${paddingId}-readout ${paddingId}-hint`
-          }
-          onChange={(e) => onChange({ zoomOut: Number(e.target.value) })}
-        />
-        <span className="range-readout" id={`${paddingId}-readout`}>
-          {t('cameraControls.paddingLevels', { count: framePadding })}
-        </span>
-        {autoFit ? null : (
-          <span className="hint" id={`${paddingId}-hint`}>
-            {t('cameraControls.autoFitOnly')}
+      <div className="camera-sliders-grid">
+        <div className="camera-slider-col">
+          <label className="settings-label" htmlFor={zoomId}>
+            {t('cameraControls.zoomLevel')}
+          </label>
+          <input
+            id={zoomId}
+            type="range"
+            min={zoomMin}
+            max={zoomMax}
+            step={1}
+            value={autoFit ? resolvedZoom : zoom}
+            disabled={autoFit}
+            aria-valuetext={autoFit ? t('cameraControls.resolvedZoom', { zoom: resolvedZoom }) : String(zoom)}
+            aria-describedby={`${zoomId}-readout`}
+            onChange={(e) => onChange({ zoom: Number(e.target.value) })}
+          />
+          <span className="range-readout" id={`${zoomId}-readout`}>
+            {autoFit ? t('cameraControls.resolvedZoom', { zoom: resolvedZoom }) : String(zoom)}
           </span>
-        )}
+        </div>
+        <div className="camera-slider-col">
+          <label className="settings-label" htmlFor={paddingId}>
+            {t('cameraControls.framePadding')}
+          </label>
+          <input
+            id={paddingId}
+            type="range"
+            min={0}
+            max={paddingMax}
+            step={1}
+            value={framePadding}
+            disabled={!autoFit}
+            aria-valuetext={t('cameraControls.paddingLevels', { count: framePadding })}
+            aria-describedby={
+              autoFit ? `${paddingId}-readout` : `${paddingId}-readout ${paddingId}-hint`
+            }
+            onChange={(e) => onChange({ zoomOut: Number(e.target.value) })}
+          />
+          <span className="range-readout" id={`${paddingId}-readout`}>
+            {t('cameraControls.paddingLevels', { count: framePadding })}
+          </span>
+          {autoFit ? null : (
+            <span className="hint" id={`${paddingId}-hint`}>
+              {t('cameraControls.autoFitOnly')}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

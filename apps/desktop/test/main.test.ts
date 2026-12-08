@@ -49,6 +49,7 @@ vi.mock('electron', () => ({
 vi.mock('electron-updater', () => ({ default: { autoUpdater: {} } }));
 
 import {
+  createStopExportPrompter,
   handleRequest,
   installCloseGuard,
   installNavigationGuards,
@@ -56,6 +57,7 @@ import {
   pickRecording,
   resolveDesktopConfig,
 } from '../app/main.mjs';
+import { translator } from '../shared/desktop-i18n/messages.js';
 import { showDialogWithParent } from '../app/shell.mjs';
 import { APP_ORIGIN } from '../shared/appurls.js';
 import { emptyAppState } from '../src/appstate.js';
@@ -773,5 +775,201 @@ describe('pickRecording (#405)', () => {
     harness.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [] });
     await expect(pickRecording(controller)).resolves.toBeNull();
     expect(readAppState(stateFile).lastOpenDir).toBeNull();
+  });
+});
+
+describe('createStopExportPrompter fallback and cleanup (#681)', () => {
+  type EventMap = Map<string, Set<(...args: unknown[]) => void>>;
+
+  function makeEventEmitter() {
+    const map: EventMap = new Map();
+    return {
+      on(event: string, fn: (...args: unknown[]) => void) {
+        const set = map.get(event) ?? new Set();
+        set.add(fn);
+        map.set(event, set);
+      },
+      off(event: string, fn: (...args: unknown[]) => void) {
+        map.get(event)?.delete(fn);
+      },
+      emit(event: string, ...args: unknown[]) {
+        for (const fn of [...(map.get(event) ?? [])]) fn(...args);
+      },
+      listenerCount(event: string) {
+        return map.get(event)?.size ?? 0;
+      },
+    };
+  }
+
+  function makePromptWin(opts?: { destroyed?: boolean; wcDestroyed?: boolean; wcCrashed?: boolean }) {
+    const winEvents = makeEventEmitter();
+    const wcEvents = makeEventEmitter();
+    const win = {
+      isDestroyed: () => Boolean(opts?.destroyed),
+      on: winEvents.on,
+      off: winEvents.off,
+      webContents: {
+        send: vi.fn(),
+        isDestroyed: () => Boolean(opts?.wcDestroyed),
+        isCrashed: () => Boolean(opts?.wcCrashed),
+        on: wcEvents.on,
+        off: wcEvents.off,
+      },
+    };
+    return { win, winEvents, wcEvents };
+  }
+
+  it('acknowledges healthy renderer prompts without invoking native fallback and avoids re-entrancy', async () => {
+    vi.useFakeTimers();
+    try {
+      const sendPrompt = vi.fn();
+      const nativeConfirm = vi.fn(async () => true);
+      const prompter = createStopExportPrompter({ sendPrompt, nativeConfirm, ackTimeoutMs: 500 });
+      const { win, winEvents, wcEvents } = makePromptWin();
+      const t = translator('en');
+
+      const first = prompter.confirm(win, t);
+      const second = prompter.confirm(win, t);
+      expect(second).toBe(first);
+      expect(sendPrompt).toHaveBeenCalledTimes(1);
+
+      prompter.acknowledge();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(nativeConfirm).not.toHaveBeenCalled();
+
+      prompter.answer(true);
+      await expect(first).resolves.toBe(true);
+      expect(winEvents.listenerCount('closed')).toBe(0);
+      expect(winEvents.listenerCount('unresponsive')).toBe(0);
+      expect(wcEvents.listenerCount('render-process-gone')).toBe(0);
+      expect(wcEvents.listenerCount('did-start-navigation')).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to nativeConfirm when the renderer fails to acknowledge in time and ignores stale answers', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveNative!: (stop: boolean) => void;
+      const nativeConfirm = vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveNative = resolve;
+          }),
+      );
+      const prompter = createStopExportPrompter({
+        sendPrompt: vi.fn(),
+        nativeConfirm,
+        ackTimeoutMs: 250,
+      });
+      const { win } = makePromptWin();
+
+      const pending = prompter.confirm(win, translator('en'));
+      await vi.advanceTimersByTimeAsync(250);
+      expect(nativeConfirm).toHaveBeenCalledTimes(1);
+
+      // Late renderer answer must not override active native fallback.
+      prompter.answer(false);
+      resolveNative(true);
+      await expect(pending).resolves.toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.for([
+    { caseName: 'crashed webContents', wcCrashed: true },
+    { caseName: 'destroyed webContents', wcDestroyed: true },
+  ])('uses nativeConfirm immediately for $caseName', async ({ wcCrashed, wcDestroyed }) => {
+    const sendPrompt = vi.fn();
+    const nativeConfirm = vi.fn(async () => true);
+    const prompter = createStopExportPrompter({ sendPrompt, nativeConfirm });
+    const { win } = makePromptWin({ wcCrashed, wcDestroyed });
+
+    await expect(prompter.confirm(win, translator('en'))).resolves.toBe(true);
+    expect(sendPrompt).not.toHaveBeenCalled();
+    expect(nativeConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns false immediately for destroyed or null windows', async () => {
+    const nativeConfirm = vi.fn(async () => true);
+    const prompter = createStopExportPrompter({ sendPrompt: vi.fn(), nativeConfirm });
+    const { win } = makePromptWin({ destroyed: true });
+
+    await expect(prompter.confirm(null, translator('en'))).resolves.toBe(false);
+    await expect(prompter.confirm(win, translator('en'))).resolves.toBe(false);
+    expect(nativeConfirm).not.toHaveBeenCalled();
+  });
+
+  it.for(['unresponsive', 'render-process-gone', 'navigation'] as const)(
+    'falls back to nativeConfirm when %s happens mid-prompt',
+    async (trigger) => {
+      const nativeConfirm = vi.fn(async () => true);
+      const prompter = createStopExportPrompter({ sendPrompt: vi.fn(), nativeConfirm, ackTimeoutMs: 5000 });
+      const { win, winEvents, wcEvents } = makePromptWin();
+
+      const pending = prompter.confirm(win, translator('en'));
+      prompter.acknowledge();
+
+      if (trigger === 'unresponsive') {
+        winEvents.emit('unresponsive');
+      } else if (trigger === 'render-process-gone') {
+        wcEvents.emit('render-process-gone');
+      } else {
+        // In-place / subframe navigation stays quiet; top-level navigation triggers fallback.
+        wcEvents.emit('did-start-navigation', { isMainFrame: false, isInPlace: false });
+        wcEvents.emit('did-start-navigation', { isMainFrame: true, isInPlace: true });
+        expect(nativeConfirm).not.toHaveBeenCalled();
+        wcEvents.emit('did-start-navigation', { isMainFrame: true, isInPlace: false });
+      }
+
+      await expect(pending).resolves.toBe(true);
+      expect(nativeConfirm).toHaveBeenCalledTimes(1);
+      expect(winEvents.listenerCount('unresponsive')).toBe(0);
+    },
+  );
+
+  it('resolves false on window close and dismisses cleanly when the export finishes mid-prompt', async () => {
+    const prompter = createStopExportPrompter({
+      sendPrompt: vi.fn(),
+      nativeConfirm: vi.fn(async () => true),
+      ackTimeoutMs: 5000,
+    });
+    const { win, winEvents } = makePromptWin();
+    const log = vi.fn();
+    let running = true;
+    const controller = createShellController({
+      config: DEFAULT_CONFIG,
+      stateStore: createAppStateStore(path.join(tmpDir(), 'state.json'), log),
+      systemLanguages: ['en-US'],
+      dirExists: () => true,
+      confirmStopExport: (targetWin, t) => prompter.confirm(targetWin, t),
+      dismissStopExportPrompt: () => prompter.answer(false),
+      quitApp: vi.fn(),
+      log,
+    });
+    controller.setWindow({
+      on: (_event, listener) =>
+        win.on('close', (...args) => listener(args[0] as { preventDefault(): void })),
+      isDestroyed: () => win.isDestroyed(),
+      close: vi.fn(),
+      webContents: { send: vi.fn() },
+    });
+    controller.attachExportRunner({ start: vi.fn(), running: () => running, cancel: vi.fn() });
+    controller.closeGuard.onWindowClose({ preventDefault: vi.fn() });
+    expect(controller.closeGuard.isPromptOpen()).toBe(true);
+
+    // Export finishes while the stop-export prompt is open: prompt resolves false & clears guard.
+    running = false;
+    controller.handleExportDone({ status: 'canceled' });
+    await flushMicrotasks();
+    expect(controller.closeGuard.isPromptOpen()).toBe(false);
+    expect(controller.closeGuard.isPendingClose()).toBe(false);
+
+    // Window closed event while prompt is pending also resolves false cleanly.
+    const pendingClose = prompter.confirm(win, translator('en'));
+    winEvents.emit('closed');
+    await expect(pendingClose).resolves.toBe(false);
   });
 });
