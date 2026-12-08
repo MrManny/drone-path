@@ -3,12 +3,14 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
+  ChevronDown,
   Download,
   Film,
   Folder,
   FolderPlus,
   Funnel,
   RefreshCw,
+  Search,
   Tag,
   X,
 } from 'lucide-react';
@@ -390,7 +392,7 @@ export function ArchiveWorkspace({
                     >
                       <Download aria-hidden="true" />
                     </button>
-                    <button type="button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
+                    <button type="button" className="archive-folders-button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
                       <Folder aria-hidden="true" />
                       {t('archiveWorkspace.folders', { count: roots.length })}
                     </button>
@@ -404,12 +406,13 @@ export function ArchiveWorkspace({
                     value={search}
                     suggestions={tagSuggestions}
                     excluded={exactTags}
+                    leadingIcon={<Search size={15} />}
                     onChange={setSearch}
                     onPick={addExactTag}
                   />
                   <button
                     type="button"
-                    className="archive-filter-toggle"
+                    className={`archive-filter-toggle${filtersOpen || activeFilterCount > 0 ? ' is-active' : ''}`}
                     aria-expanded={filtersOpen}
                     onClick={() => setFiltersOpen((open) => !open)}
                   >
@@ -436,16 +439,22 @@ export function ArchiveWorkspace({
                   </div>
                 ) : null}
                 <div className="archive-clips-view-actions">
-                  <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
-                    onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
-                    <option value="oldest">{t('archiveWorkspace.oldestFirst')}</option>
-                    <option value="newest">{t('archiveWorkspace.newestFirst')}</option>
-                  </select>
-                  <select aria-label={t('archiveWorkspace.groupFlights')} value={grouping}
-                    onChange={(event) => setGrouping(event.target.value === 'none' ? 'none' : 'date')}>
-                    <option value="date">{t('archiveWorkspace.groupByDate')}</option>
-                    <option value="none">{t('archiveWorkspace.noGrouping')}</option>
-                  </select>
+                  <div className="archive-quiet-select archive-quiet-select-start">
+                    <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
+                      onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
+                      <option value="oldest">{t('archiveWorkspace.oldestFirst')}</option>
+                      <option value="newest">{t('archiveWorkspace.newestFirst')}</option>
+                    </select>
+                    <ChevronDown className="archive-quiet-select-chevron" aria-hidden="true" />
+                  </div>
+                  <div className="archive-quiet-select archive-quiet-select-end">
+                    <select aria-label={t('archiveWorkspace.groupFlights')} value={grouping}
+                      onChange={(event) => setGrouping(event.target.value === 'none' ? 'none' : 'date')}>
+                      <option value="date">{t('archiveWorkspace.groupByDate')}</option>
+                      <option value="none">{t('archiveWorkspace.noGrouping')}</option>
+                    </select>
+                    <ChevronDown className="archive-quiet-select-chevron" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
               {filtersOpen ? (
@@ -525,11 +534,13 @@ export function ArchiveWorkspace({
                       const renderFlightCard = (
                         { flight, matches, day }: (typeof items)[number],
                         recordingDate: string = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated'),
+                        showDate = grouping === 'none',
                       ) => (
                         <ArchiveFlightCard
                           key={flight.flightId}
                           flight={flight}
                           recordingDate={recordingDate}
+                          showDate={showDate}
                           onHover={setHoveredFlightId}
                           matches={matches}
                           expanded={expandedFlights.has(flight.flightId)}
@@ -558,11 +569,19 @@ export function ArchiveWorkspace({
                       }
                       return dates.map(([day, groupItems]) => {
                         const recordingDate = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated');
+                        const groupClipCount = groupItems.reduce(
+                          (sum, item) => sum + (item.matches?.size ?? item.flight.clips.length),
+                          0,
+                        );
                         return (
-                          <section key={day ?? 'undated'}>
-                            <h3 className="archive-date-heading">{recordingDate}</h3>
+                          <section key={day ?? 'undated'} className="archive-date-group">
+                            <div className="archive-date-header">
+                              <ChevronDown className="archive-date-chevron" aria-hidden="true" />
+                              <h3 className="archive-date-heading">{recordingDate}</h3>
+                              <span className="archive-date-count">{groupClipCount}</span>
+                            </div>
                             <ul className="archive-flight-list">
-                              {groupItems.map((item) => renderFlightCard(item, recordingDate))}
+                              {groupItems.map((item) => renderFlightCard(item, recordingDate, false))}
                             </ul>
                           </section>
                         );

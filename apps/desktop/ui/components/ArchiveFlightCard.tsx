@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
+import { Check, ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
 
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
@@ -131,6 +131,7 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
   recordingDate: string;
+  showDate?: boolean;
   matches: ReadonlySet<string> | null;
   expanded: boolean;
   onToggle: () => void;
@@ -140,7 +141,7 @@ interface ArchiveFlightCardProps extends ClipActions {
 }
 
 export function ArchiveFlightCard({
-  flight, recordingDate, matches, expanded, onToggle, onHover, onFilterTag, exactTags, ...actions
+  flight, recordingDate, showDate = true, matches, expanded, onToggle, onHover, onFilterTag, exactTags, ...actions
 }: ArchiveFlightCardProps) {
   const t = useTranslation();
   const [failedPosters, setFailedPosters] = useState<ReadonlySet<string>>(() => new Set());
@@ -186,7 +187,11 @@ export function ArchiveFlightCard({
   const dateId = detailsId + '-date';
   const totalsId = detailsId + '-totals';
   const gpsLabelId = detailsId + '-gps';
-  const descriptionIds = [dateId, totalsId, gpsLabelId].join(' ');
+  const descriptionIds = [
+    showDate ? dateId : null,
+    totalsId,
+    gpsClips.length > 0 ? gpsLabelId : null,
+  ].filter(Boolean).join(' ');
   const offlineSummary = !multiple && allOffline;
 
   return (
@@ -234,32 +239,48 @@ export function ArchiveFlightCard({
               <span className="archive-flight-name-prefix">{namePrefix}</span>
               <span>{nameSuffix}</span>
             </span>
-            <span className="archive-flight-date" id={dateId}>{recordingDate}</span>
-            <span className="archive-flight-meta readout" id={totalsId}>
-              <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
-              {gpsClips.length > 0 ? (
+            <span className="archive-flight-meta-row">
+              <GpsIcon className="archive-flight-gps" aria-hidden="true" />
+              <span className="archive-flight-meta readout" id={totalsId}>
+                <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
+                {gpsClips.length > 0 ? (
+                  <>
+                    <span aria-hidden="true">{' · '}</span>
+                    <span>{formatArchiveDistance(totalDistance, t)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">{' · '}</span>
+                    <span>{t('archiveWorkspace.noTelemetryBadge')}</span>
+                  </>
+                )}
+              </span>
+              {showDate ? (
                 <>
-                  <span aria-hidden="true">{' · '}</span>
-                  <span>{formatArchiveDistance(totalDistance, t)}</span>
+                  <span className="archive-flight-meta-sep" aria-hidden="true">{' · '}</span>
+                  <span className="archive-flight-date" id={dateId}>{recordingDate}</span>
                 </>
               ) : null}
+              {allOffline ? (
+                <span className="archive-badge archive-badge-offline">{t('archiveWorkspace.offlineBadge')}</span>
+              ) : null}
+              {!multiple && !allOffline && representative.status === 'error' ? (
+                <span className="archive-badge archive-badge-error">{t('archiveWorkspace.errorBadge')}</span>
+              ) : null}
+              {multiple && matches ? (
+                <span className="archive-flight-match">{t('archiveWorkspace.filenameMatches', { count: matches.size })}</span>
+              ) : null}
             </span>
-            <GpsIcon className="archive-flight-gps" aria-hidden="true" />
-            {allOffline ? (
-              <span className="archive-badge archive-badge-offline">{t('archiveWorkspace.offlineBadge')}</span>
-            ) : null}
-            {!multiple && !allOffline && representative.status === 'error' ? (
-              <span className="archive-badge archive-badge-error">{t('archiveWorkspace.errorBadge')}</span>
-            ) : null}
-            {multiple && matches ? (
-              <span className="archive-flight-match">{t('archiveWorkspace.filenameMatches', { count: matches.size })}</span>
-            ) : null}
           </span>
-          {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
+          {multiple ? (
+            <ChevronDown className="archive-flight-chevron" aria-hidden="true" />
+          ) : selected ? (
+            <Check className="archive-flight-selected-check" aria-hidden="true" />
+          ) : null}
           <span className="archive-flight-filename-tooltip" aria-hidden="true" hidden={!filenameVisible}>{name}</span>
         </button>
         {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
-        <span id={gpsLabelId} className="sr-only">{gpsLabel}</span>
+        {gpsClips.length > 0 ? <span id={gpsLabelId} className="sr-only">{gpsLabel}</span> : null}
       </div>
       {tags.length > 0 ? (
         <div className="archive-flight-tags">

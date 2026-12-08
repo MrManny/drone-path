@@ -532,7 +532,8 @@ describe('Unified archive-first explorer shell', () => {
     expect(document.activeElement).toBe(secondClip);
     expect(secondClip.getAttribute('data-selected')).toBe('true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Topographic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Map style' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Topographic' }));
     expect(bridge.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ style: 'topo' }));
   });
 
@@ -913,26 +914,26 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     const card = await screen.findByRole('button', {
-      name: 'Show recordings for ' + longName, description: /January 1, 2026.*0:08.*350 m.*GPS track/,
+      name: 'Show recordings for ' + longName, description: /0:08.*350 m.*GPS track/,
     });
     const details = card.querySelector('.archive-flight-details')!;
     expect([...details.children].map((child) => child.classList[0])).toEqual([
-      'archive-flight-title', 'archive-flight-date', 'archive-flight-meta', 'lucide',
+      'archive-flight-title', 'archive-flight-meta-row',
     ]);
     expect(details.querySelector('.archive-flight-title')?.textContent).toBe(longName);
     const prefix = details.querySelector('.archive-flight-name-prefix');
     expect(prefix?.nextElementSibling?.textContent).toBe('0001.MP4');
     expect(card.parentElement?.querySelector('.archive-flight-filename-tooltip')?.textContent).toBe(longName);
-    expect(details.querySelector('.archive-flight-date')?.textContent).toBe('January 1, 2026');
+    expect(details.querySelector('.archive-flight-date')).toBeNull();
     expect(details.querySelector('.archive-flight-meta')?.textContent).toBe('0:08 · 350 m');
     expect(details.querySelector('.lucide-locate-fixed')).not.toBeNull();
     expect(within(card).queryByText('GPS track')).toBeNull();
     expect(card.querySelector('img')?.getAttribute('src')).toBe('app://bundle/archive/poster/' + SAMPLE_POSTER_ID);
 
     const noGps = screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review', description: /0:05.*No GPS/ });
-    expect(noGps.querySelector('.archive-flight-meta')?.textContent).toBe('0:05');
+    expect(noGps.querySelector('.archive-flight-meta')?.textContent).toBe('0:05 · No GPS');
     expect(noGps.querySelector('.lucide-locate-off')).not.toBeNull();
-    expect(within(noGps).queryByText('No GPS')).toBeNull();
+    expect(within(noGps).getByText('No GPS')).toBeTruthy();
   });
 
   it('keeps the full filename visible under the pointer and dismisses it with Escape', async () => {
