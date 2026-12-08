@@ -52,6 +52,18 @@ export { resolveDesktopConfig };
  * @typedef {import('../dist/shellcontroller.js').ShellWindow} ShellWindow
  * @typedef {import('../dist/shared/desktop-i18n/messages.js').Locale} Locale
  * @typedef {import('../dist/shared/desktop-i18n/messages.js').Translate} Translate
+ * @typedef {{
+ *   isDestroyed(): boolean;
+ *   on(event: any, listener: (...args: any[]) => void): unknown;
+ *   off?(event: any, listener: (...args: any[]) => void): unknown;
+ *   webContents: {
+ *     send(channel: string, payload?: unknown): void;
+ *     isDestroyed?(): boolean;
+ *     isCrashed?(): boolean;
+ *     on?(event: any, listener: (...args: any[]) => void): unknown;
+ *     off?(event: any, listener: (...args: any[]) => void): unknown;
+ *   };
+ * }} PromptWindow
  */
 
 const SCHEME = 'app';
@@ -95,28 +107,167 @@ export async function pickRecording(controller) {
   return picked;
 }
 
-/** @type {((stop: boolean) => void) | null} */
-let resolveStopExportPrompt = null;
-
-/** @param {boolean} stop */
-function answerStopExportPrompt(stop) {
-  const resolve = resolveStopExportPrompt;
-  resolveStopExportPrompt = null;
-  resolve?.(stop);
+/**
+ * @param {PromptWindow} win
+ * @param {Translate} t
+ * @returns {Promise<boolean>}
+ */
+async function nativeConfirmStopExport(win, t) {
+  /** @type {Electron.MessageBoxOptions} */
+  const box = {
+    type: 'warning',
+    buttons: [t('native.stopExport'), t('native.keepExporting')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('native.exportInProgress'),
+    detail: t('native.closeExportDetail'),
+  };
+  const { response } = await showDialogWithParent(
+    /** @type {Electron.BrowserWindow} */ (/** @type {unknown} */ (win)),
+    dialog.showMessageBox.bind(dialog),
+    box,
+  );
+  return response === 0;
 }
 
 /**
- * @param {ShellWindow | null} win
- * @returns {Promise<boolean>}
+ * Coordinates the in-app stop-export close prompt with automatic cleanup and
+ * native fallback if the renderer is destroyed, crashed, unresponsive,
+ * navigates away, or fails to acknowledge the prompt in time.
+ * @param {{
+ *   sendPrompt: (win: PromptWindow) => void;
+ *   nativeConfirm: (win: PromptWindow, t: Translate) => Promise<boolean>;
+ *   ackTimeoutMs?: number;
+ * }} deps
  */
-function confirmStopExport(win) {
-  if (!win || win.isDestroyed()) return Promise.resolve(false);
-  answerStopExportPrompt(false);
-  return new Promise((resolve) => {
-    resolveStopExportPrompt = resolve;
-    win.webContents.send(IPC_EVENT_CHANNELS.onConfirmStopExport);
-  });
+export function createStopExportPrompter(deps) {
+  const ackTimeoutMs = deps.ackTimeoutMs ?? 1500;
+  /** @type {Promise<boolean> | null} */
+  let activePromise = null;
+  /** @type {((stop: boolean) => void) | null} */
+  let settleActive = null;
+  /** @type {(() => void) | null} */
+  let ackActive = null;
+
+  /** @param {boolean} stop */
+  function answer(stop) {
+    settleActive?.(stop);
+  }
+
+  function acknowledge() {
+    ackActive?.();
+  }
+
+  /**
+   * @param {PromptWindow | null} win
+   * @param {Translate} t
+   * @returns {Promise<boolean>}
+   */
+  function confirm(win, t) {
+    if (activePromise) return activePromise;
+    if (!win || win.isDestroyed()) return Promise.resolve(false);
+    const target = win;
+    const wc = target.webContents;
+    if (wc.isDestroyed?.() || wc.isCrashed?.()) {
+      return deps.nativeConfirm(target, t);
+    }
+
+    activePromise = new Promise((resolve) => {
+      let settled = false;
+      let fallbackStarted = false;
+      /** @type {ReturnType<typeof setTimeout> | null} */
+      let ackTimer = null;
+
+      const clearAckTimer = () => {
+        if (ackTimer !== null) {
+          globalThis.clearTimeout(ackTimer);
+          ackTimer = null;
+        }
+      };
+
+      const onClosed = () => finish(false);
+      const onWcDestroyed = () => finish(false);
+      const onUnresponsive = () => triggerFallback();
+      const onGone = () => triggerFallback();
+      /** @param {unknown} details @param {unknown} _url @param {unknown} isInPlace @param {unknown} isMainFrame */
+      const onNavigation = (details, _url, isInPlace, isMainFrame) => {
+        const record = /** @type {{ isMainFrame?: boolean; isInPlace?: boolean } | null} */ (
+          details && typeof details === 'object' ? details : null
+        );
+        const mainFrame =
+          typeof record?.isMainFrame === 'boolean' ? record.isMainFrame : Boolean(isMainFrame);
+        const inPlace =
+          typeof record?.isInPlace === 'boolean' ? record.isInPlace : Boolean(isInPlace);
+        if (mainFrame && !inPlace) triggerFallback();
+      };
+
+      const detachRendererWatchers = () => {
+        clearAckTimer();
+        target.off?.('unresponsive', onUnresponsive);
+        wc.off?.('render-process-gone', onGone);
+        wc.off?.('did-start-navigation', onNavigation);
+      };
+
+      const cleanupAll = () => {
+        detachRendererWatchers();
+        target.off?.('closed', onClosed);
+        wc.off?.('destroyed', onWcDestroyed);
+      };
+
+      /** @param {boolean} stop */
+      function finish(stop) {
+        if (settled) return;
+        settled = true;
+        cleanupAll();
+        activePromise = null;
+        settleActive = null;
+        ackActive = null;
+        resolve(stop);
+      }
+
+      function triggerFallback() {
+        if (settled || fallbackStarted) return;
+        fallbackStarted = true;
+        detachRendererWatchers();
+        void deps.nativeConfirm(target, t).then(
+          (stop) => finish(stop),
+          () => finish(false),
+        );
+      }
+
+      settleActive = (stop) => {
+        if (fallbackStarted) return;
+        finish(stop);
+      };
+
+      ackActive = () => {
+        clearAckTimer();
+      };
+
+      target.on('closed', onClosed);
+      target.on('unresponsive', onUnresponsive);
+      wc.on?.('render-process-gone', onGone);
+      wc.on?.('destroyed', onWcDestroyed);
+      wc.on?.('did-start-navigation', onNavigation);
+
+      ackTimer = globalThis.setTimeout(triggerFallback, ackTimeoutMs);
+      try {
+        deps.sendPrompt(target);
+      } catch {
+        triggerFallback();
+      }
+    });
+
+    return activePromise;
+  }
+
+  return { confirm, answer, acknowledge };
 }
+
+const stopExportPrompter = createStopExportPrompter({
+  sendPrompt: (win) => win.webContents.send(IPC_EVENT_CHANNELS.onConfirmStopExport),
+  nativeConfirm: nativeConfirmStopExport,
+});
 
 /**
  * @param {Locale} locale
@@ -388,7 +539,7 @@ function createWindow(controller, devUrl) {
   });
   controller.setWindow(win);
   win.on('closed', () => {
-    answerStopExportPrompt(false);
+    stopExportPrompter.answer(false);
     controller.setWindow(null);
   });
   // Web links (e.g. in the user manual) open in the system browser, never in
@@ -432,7 +583,8 @@ async function startup() {
       stateStore,
       systemLanguages,
       dirExists: (dirPath) => fs.existsSync(dirPath),
-      confirmStopExport,
+      confirmStopExport: stopExportPrompter.confirm,
+      dismissStopExportPrompt: () => stopExportPrompter.answer(false),
       quitApp: () => app.quit(),
       log,
     });
@@ -451,7 +603,8 @@ async function startup() {
     registerIpcHandlers(controller.ipc, {
       devUrl,
       log,
-      onStopExportResponse: answerStopExportPrompt,
+      onStopExportResponse: stopExportPrompter.answer,
+      onStopExportAck: stopExportPrompter.acknowledge,
     });
     ensureUiExport(devUrl);
     const csp = buildRendererCsp({

@@ -21,6 +21,7 @@ import { showDialogWithParent } from './shell.mjs';
  *   devUrl: string | null;
  *   log: (message: string) => void;
  *   onStopExportResponse?: (stop: boolean) => void;
+ *   onStopExportAck?: () => void;
  * }} IpcHandlersOptions
  */
 
@@ -238,14 +239,18 @@ function registerUpdateHandlers(controller, devUrl) {
  * @param {IpcController} controller
  * @param {string | null} devUrl
  * @param {(stop: boolean) => void} [onStopExportResponse]
+ * @param {() => void} [onStopExportAck]
  */
-function registerWindowHandlers(controller, devUrl, onStopExportResponse) {
+function registerWindowHandlers(controller, devUrl, onStopExportResponse, onStopExportAck) {
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.closeWindow, () => {
     // The window's close handler runs the running-export guard.
     controller.closeWindow();
   });
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.respondStopExport, (stop) => {
     onStopExportResponse?.(Boolean(stop));
+  });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.ackStopExport, () => {
+    onStopExportAck?.();
   });
 }
 
@@ -336,7 +341,10 @@ function registerArchiveHandlers(controller, devUrl, log) {
  * @param {IpcController} controller
  * @param {IpcHandlersOptions} options
  */
-export function registerIpcHandlers(controller, { devUrl, log, onStopExportResponse }) {
+export function registerIpcHandlers(
+  controller,
+  { devUrl, log, onStopExportResponse, onStopExportAck },
+) {
   registerSessionHandlers(controller, devUrl);
   const buildings = createBuildingLookup(replayBuildingCacheDir());
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.loadReplayBuildings, buildings.load);
@@ -346,6 +354,6 @@ export function registerIpcHandlers(controller, { devUrl, log, onStopExportRespo
   registerExportHandlers(controller, devUrl);
   registerTrackHandlers(controller, devUrl, log);
   registerUpdateHandlers(controller, devUrl);
-  registerWindowHandlers(controller, devUrl, onStopExportResponse);
+  registerWindowHandlers(controller, devUrl, onStopExportResponse, onStopExportAck);
   registerArchiveHandlers(controller, devUrl, log);
 }

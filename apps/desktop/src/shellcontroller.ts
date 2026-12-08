@@ -99,6 +99,7 @@ export interface ShellControllerOptions {
   systemLanguages: readonly string[];
   dirExists: (dirPath: string) => boolean;
   confirmStopExport: (win: ShellWindow | null, t: Translate) => Promise<boolean>;
+  dismissStopExportPrompt?: () => void;
   quitApp: () => void;
   log: (message: string) => void;
 }
@@ -276,6 +277,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     isExportRunning: () => Boolean(exportRunner?.running()),
     cancelExport: () => exportRunner?.cancel(),
     confirmStopExport: () => options.confirmStopExport(liveWindow(), currentTranslator()),
+    dismissStopExportPrompt: () => options.dismissStopExportPrompt?.(),
     closeWindow: () => {
       const target = liveWindow();
       if (!target) return false;

@@ -30,6 +30,7 @@ export const IPC_INVOKE_CHANNELS = {
   restartToUpdate: 'dronepath:update:restart',
   closeWindow: 'dronepath:window:close',
   respondStopExport: 'dronepath:window:respond-stop-export',
+  ackStopExport: 'dronepath:window:ack-stop-export',
   pickArchiveFolder: 'dronepath:archive:pick-folder',
   listArchiveRoots: 'dronepath:archive:roots',
   removeArchiveRoot: 'dronepath:archive:remove-root',
@@ -357,6 +358,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   };
   [IPC_INVOKE_CHANNELS.respondStopExport]: {
     args: [stop: boolean];
+    result: void;
+  };
+  [IPC_INVOKE_CHANNELS.ackStopExport]: {
+    args: [];
     result: void;
   };
   [IPC_INVOKE_CHANNELS.pickArchiveFolder]: {

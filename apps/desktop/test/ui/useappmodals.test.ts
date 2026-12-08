@@ -31,6 +31,7 @@ function installBridge() {
         listeners.confirmStopExport = undefined;
       };
     }),
+    ackStopExport: vi.fn(async (): Promise<void> => {}),
     respondStopExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
     onUpdateReady: vi.fn((cb: () => void) => {
       listeners.updateReady = cb;
@@ -275,6 +276,7 @@ describe('useAppModals', () => {
     expect(result.current.stopExportPrompt).toBe(false);
     emitConfirmStopExport();
     expect(result.current.stopExportPrompt).toBe(true);
+    expect(bridge.ackStopExport).toHaveBeenCalledTimes(1);
 
     act(() => {
       result.current.answerStopExport(false);

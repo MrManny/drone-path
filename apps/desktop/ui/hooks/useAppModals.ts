@@ -112,6 +112,11 @@ export function useAppModals(): AppModals {
     };
   }, [notifyUpdateReady, handleRestartFailed]);
 
+  useEffect(() => {
+    if (!stopExportPrompt) return;
+    void tryAppBridge()?.ackStopExport?.()?.catch(() => {});
+  }, [stopExportPrompt]);
+
   const answerStopExport = useCallback((stop: boolean): void => {
     setStopExportPrompt(false);
     void tryAppBridge()?.respondStopExport?.(stop)?.catch(() => {});

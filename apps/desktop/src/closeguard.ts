@@ -5,6 +5,7 @@ export interface CloseGuardDeps {
   isExportRunning(): boolean;
   cancelExport(): void;
   confirmStopExport(): Promise<boolean>;
+  dismissStopExportPrompt?(): void;
   closeWindow(): boolean;
   quitApp(): void;
   log(message: string): void;
@@ -56,6 +57,9 @@ export function createCloseGuard(deps: CloseGuardDeps): CloseGuard {
     },
     onExportSettled(outcome: ExportOutcome, notifyWindow: (outcome: ExportOutcome) => void): void {
       notifyWindow(outcome);
+      if (closePromptOpen) {
+        deps.dismissStopExportPrompt?.();
+      }
       if (pendingClose) {
         pendingClose = false;
         closeOrQuit();
