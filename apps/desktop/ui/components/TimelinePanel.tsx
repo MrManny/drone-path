@@ -1,8 +1,9 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 
+import type { FrameSource } from '../lib/framestore.js';
 import { formatTime, formatTimeReadout, timelineTicks } from '../lib/frametime.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 import { laneLabel, lanePlot, shotLabel, timelineReadouts, timelineTime } from '../lib/timelinedata.js';
@@ -18,6 +19,7 @@ export interface TimelinePanelProps {
   scrubTo?: (i: number) => void;
   scrubRef?: RefObject<HTMLInputElement | null>;
   playheadRef?: RefObject<HTMLDivElement | null>;
+  frame?: FrameSource;
   src?: string;
   data?: TimelineData;
   scrubReadout?: (index: number) => string;
@@ -32,6 +34,7 @@ export function TimelinePanel({
   scrubTo,
   scrubRef,
   playheadRef,
+  frame,
   src = '',
   data,
   scrubReadout = (index) => formatTimeReadout(index, fps, durationSec),
@@ -41,6 +44,23 @@ export function TimelinePanel({
   const headingId = useId();
   const [hover, setHover] = useState<number | null>(null);
   const hasData = !disabled && data !== undefined && (data.lanes.length > 0 || data.shots.length > 0);
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => (frame ? frame.subscribe(onStoreChange) : () => {}),
+    [frame],
+  );
+  const activeShotIndex = useSyncExternalStore(
+    subscribe,
+    () => {
+      if (!hasData || !data || data.shots.length === 0 || !(fps > 0) || !frame) return -1;
+      const tSec = frame.get() / fps;
+      return data.shots.findIndex(
+        ({ startSec, endSec: shotEnd }, index) =>
+          tSec >= startSec && (tSec < shotEnd || (index === data.shots.length - 1 && tSec <= shotEnd)),
+      );
+    },
+    () => -1,
+  );
+  const activeShot = activeShotIndex >= 0 ? data?.shots[activeShotIndex] : undefined;
   const bandPct = (i: number): number => (maxFrame > 0 ? (i / maxFrame) * 100 : 0);
   const endSec = fps > 0 ? maxFrame / fps : 0;
   const percentAt = (time: number) => endSec > 0 ? Math.max(0, Math.min(100, time / endSec * 100)) : 0;
@@ -95,6 +115,9 @@ export function TimelinePanel({
         <h2 id={headingId} className="preview-title">
           {t('timelinePanel.timeline')}
         </h2>
+        {activeShot ? (
+          <span className="timeline-current-shot">{shotLabel(activeShot.type, t)}</span>
+        ) : null}
       </div>
       {hasData ? (
         <div
@@ -123,6 +146,7 @@ export function TimelinePanel({
                     type="button"
                     className="timeline-shot"
                     data-shot={type}
+                    data-active={index === activeShotIndex ? 'true' : undefined}
                     aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec, locale) })}
                     style={{ left: `${left}%`, width: `${percentAt(shotEndSec) - left}%` }}
                     onClick={() => scrubTo?.(startFrame)}

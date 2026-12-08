@@ -105,12 +105,12 @@ describe('WorkspaceHeader', () => {
     expect(expandButton.getAttribute('aria-controls')).toBe('archive-sidebar');
   });
 
-  it('renders the Back to map control when a recording is open and calls onBackToMap', () => {
+  it('renders the Back to Overview control when a recording is open and calls onBackToMap', () => {
     const onBackToMap = vi.fn();
     render(
       <WorkspaceHeader recording={{ ...recording, durationSec: 12 }} dateFormat={dateFormat} onBackToMap={onBackToMap} />,
     );
-    const backButton = screen.getByRole('button', { name: 'Back to map' });
+    const backButton = screen.getByRole('button', { name: 'Back to Overview' });
     expect(backButton.className).toBe('header-back-to-map');
     fireEvent.click(backButton);
     expect(onBackToMap).toHaveBeenCalledTimes(1);

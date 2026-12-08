@@ -47,17 +47,10 @@ export function ExportPreview({
   }, [activeSession, clip, config, width, height]);
   const hostRef = useSceneIsland({ data, frame });
 
+  const codecLabel = config.codec === 'h265' ? 'H.265' : 'H.264';
+
   return (
     <div className="export-preview">
-      <div className="export-preview-head">
-        <h3 className="preview-title">{t('exportPreview.outputPreview')}</h3>
-        <span className="readout">{`${width}×${height}`}</span>
-      </div>
-      {clip ? (
-        <p className="export-preview-target hint" title={clip.path}>
-          {leafName(clip.path)}
-        </p>
-      ) : null}
       <div
         className="export-preview-frame"
         style={
@@ -68,6 +61,21 @@ export function ExportPreview({
         }
       >
         <div className="scene-host" ref={hostRef} />
+      </div>
+      <div className="export-output-card">
+        <div className="export-preview-head">
+          <h3 className="preview-title">{t('exportPreview.outputPreview')}</h3>
+        </div>
+        <div className="export-output-meta">
+          <span className="readout">{`${width}×${height}`}</span>
+          <span className="readout" aria-hidden="true"> · </span>
+          <span className="readout">{codecLabel}</span>
+        </div>
+        {clip ? (
+          <p className="export-preview-target hint" title={clip.path}>
+            {leafName(clip.path)}
+          </p>
+        ) : null}
       </div>
       {note ? (
         <p className="export-preview-note">{t('exportPreview.mapOnly')}</p>

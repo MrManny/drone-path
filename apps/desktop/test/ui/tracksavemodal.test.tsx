@@ -74,21 +74,25 @@ describe('TrackSaveModal done phase', () => {
     expect(out.getAttribute('title')).toBe('/exports/flight.telemetry.json');
   });
 
-  it('offers Reveal in folder as the sole accent primary and no footer dismissal', () => {
-    const { onReveal } = renderModal();
+  it('offers Reveal in folder as the accent primary and Close in the footer', () => {
+    const { onReveal, onClose } = renderModal();
     const footer = actions() as HTMLElement;
     const reveal = within(footer).getByRole('button', { name: 'Reveal in folder' });
+    const closeBtn = within(footer).getByRole('button', { name: 'Close' });
     expect(reveal.className).toBe('dialog-primary');
     expect([...footer.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+      'Close',
       'Reveal in folder',
     ]);
     fireEvent.click(reveal);
     expect(onReveal).toHaveBeenCalledTimes(1);
+    fireEvent.click(closeBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps exactly one dismissal control, the header ✕', () => {
+  it('offers header and footer dismissal controls in the done phase', () => {
     renderModal();
-    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
   });
 
   it('surfaces a reveal failure above the done content', () => {

@@ -7,12 +7,15 @@ import { appBridge } from '../lib/backend.js';
 import type { TrackSavePhase } from '../lib/tracksave.js';
 import { trackSaveFlow, trackSaveReducer } from '../lib/tracksave.js';
 import { useMountedRef } from './useMountedRef.js';
+import { useReplaceConfirm } from './useReplaceConfirm.js';
 
 export interface TrackSaveController {
   phase: TrackSavePhase | null;
   busy: boolean;
+  replacePromptPath: string | null;
   save: () => void;
   reveal: () => void;
+  answerReplace: (confirmed: boolean) => void;
   reset: () => void;
 }
 
@@ -23,13 +26,15 @@ export function useTrackSave(options: { onOpen: () => void }): TrackSaveControll
   const sessionRef = useRef(0);
   const savingRef = useRef(false);
   const revealingRef = useRef(false);
+  const { promptPath: replacePromptPath, confirmReplace, answerReplace } = useReplaceConfirm();
 
   const reset = useCallback((): void => {
     sessionRef.current += 1;
     savingRef.current = false;
     revealingRef.current = false;
+    answerReplace(false);
     dispatch({ type: 'reset' });
-  }, []);
+  }, [answerReplace]);
 
   const save = useCallback((): void => {
     if (savingRef.current) return;
@@ -41,6 +46,7 @@ export function useTrackSave(options: { onOpen: () => void }): TrackSaveControll
         const event = await trackSaveFlow(
           {
             pickTrackOutput: () => appBridge().pickTrackOutput(),
+            confirmReplace,
             saveTrack: (request) => appBridge().saveTrack(request),
           },
           () => {
@@ -57,7 +63,7 @@ export function useTrackSave(options: { onOpen: () => void }): TrackSaveControll
         if (sessionRef.current === session) savingRef.current = false;
       }
     })();
-  }, [onOpen, mountedRef]);
+  }, [onOpen, mountedRef, confirmReplace]);
 
   const reveal = useCallback((): void => {
     if (phase?.kind !== 'done' || revealingRef.current) return;
@@ -83,5 +89,13 @@ export function useTrackSave(options: { onOpen: () => void }): TrackSaveControll
     })();
   }, [phase, mountedRef]);
 
-  return { phase, busy: phase?.kind === 'saving', save, reveal, reset };
+  return {
+    phase,
+    busy: phase?.kind === 'saving',
+    replacePromptPath,
+    save,
+    reveal,
+    answerReplace,
+    reset,
+  };
 }

@@ -35,12 +35,6 @@ export function MapAppearancePreview({
   const hostRef = useSceneIsland({ data, frame });
   return (
     <div>
-      <div className="map-appearance-head">
-        <h3 className="preview-title">
-          {isExample ? exampleStateLabel(t) : t('mapAppearancePreview.recording')}
-        </h3>
-        <span className="readout">{t('mapAppearancePreview.exportFrame')}</span>
-      </div>
       <div
         className="map-appearance-frame"
         style={{ aspectRatio: `${data.width} / ${data.height}` }}
@@ -55,6 +49,12 @@ export function MapAppearancePreview({
             onToggle={onToggleChip}
           />
         </div>
+      </div>
+      <div className="map-appearance-head">
+        <h3 className="preview-title">
+          {isExample ? exampleStateLabel(t) : t('mapAppearancePreview.recording')}
+        </h3>
+        <span className="readout">{t('mapAppearancePreview.exportFrame')}</span>
       </div>
     </div>
   );

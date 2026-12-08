@@ -29,7 +29,7 @@ The app opens in the [Archive workspace](archive.md) and rescans any watched fol
 
 ## Reviewing a flight
 
-Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to map** returns to the Archive and restores the sidebar’s previous state.
+Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to Overview** returns to the Archive and restores the sidebar’s previous state.
 
 ### Choose a layout
 
@@ -77,7 +77,7 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 - **Privacy:** If there’s no cached result, the lookup sends the flight area’s bounds (with up to 500 m of padding), not the recording’s audio or video. The app tries [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances).
 - **Availability:** The app caches up to eight successful lookups for 24 hours. If the area is too large or a lookup fails, replay stays usable without buildings or trees. Choose **Buildings & trees** again to retry an unavailable lookup.
 
-![3D flight replay over a town with OpenStreetMap buildings and trees](../images/app-review-3d.jpg)
+![3D flight replay with extruded buildings and clusters of trees beside the drone footage](../images/app-review-3d.jpg)
 
 ## Export
 

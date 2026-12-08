@@ -13,13 +13,13 @@ export function DialogClose({ onClose, blockedReason }: DialogCloseProps) {
   return (
     <button
       type="button"
+      className="dialog-close"
       aria-label={t('dialogClose.close')}
-      title={blockedReason}
+      title={blockedReason ?? t('dialogClose.close')}
       disabled={blockedReason !== undefined}
       onClick={onClose}
     >
-      <X size={16} />
-      {t('dialogClose.close')}
+      <X size={16} aria-hidden="true" />
     </button>
   );
 }

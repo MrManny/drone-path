@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { zonedTimeMs } from 'drone-path-archive/camera-time';
 import type { EncodeSettings, RenderConfig } from 'drone-path-engine/config';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { ExportAck } from '../lib/backend.js';
@@ -15,9 +16,11 @@ import {
   exportStatusText,
   previewFrame,
 } from '../lib/exportstate.js';
+import { formatTime } from '../lib/frametime.js';
 import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import { archivePreviewFrames } from '../lib/restylemeta.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { DialogShell } from './DialogShell.js';
 import { ExportDone } from './ExportDone.js';
 import { ExportDoneActions } from './ExportDoneActions.js';
@@ -31,6 +34,8 @@ export interface ExportModalProps {
   settings: RenderConfig;
   state: ExportState;
   dismissible: boolean;
+  replacePromptPath?: string | null;
+  onAnswerReplace?: (confirmed: boolean) => void;
   onDispatch: (event: ExportEvent) => void;
   onStart: () => void;
   onCancel: () => void;
@@ -45,6 +50,8 @@ export function ExportModal({
   settings,
   state,
   dismissible,
+  replacePromptPath = null,
+  onAnswerReplace,
   onDispatch,
   onStart,
   onCancel,
@@ -53,12 +60,30 @@ export function ExportModal({
   onClose,
 }: ExportModalProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const previewSession = useArchiveClipPreview(clip, settings);
   const frames =
     previewSession?.video.frames ??
     (clip ? archivePreviewFrames(clip) : (session?.video.frames ?? EXAMPLE_FRAMES));
   const { phase, form, result, error, notice, canceling } = state;
   const [invalidDimensions, setInvalidDimensions] = useState({ width: false, height: false });
+
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }),
+    [locale],
+  );
+  const recordingDate = clip?.cameraCreationTime ?? session?.recordingDate ?? null;
+  const durationSec = clip?.video?.durationSec ?? session?.durationSec ?? null;
+  const recordingTime = recordingDate ? zonedTimeMs(recordingDate) : NaN;
+  const subtitle =
+    durationSec !== null && Number.isFinite(durationSec)
+      ? Number.isFinite(recordingTime)
+        ? t('workspaceHeader.recordingDateDuration', {
+            date: dateFormat.format(recordingTime),
+            duration: formatTime(durationSec),
+          })
+        : t('workspaceHeader.recordingDuration', { duration: formatTime(durationSec) })
+      : undefined;
 
   const previewConfig = state.request?.config ?? settings;
 
@@ -68,92 +93,107 @@ export function ExportModal({
   };
 
   return (
-    <DialogShell
-      title={t('exportModal.exportVideo')}
-      panelClass="export-panel"
-      onClose={onClose}
-      closeOnBackdrop={dismissible}
-      blockedReason={dismissible ? undefined : t('exportModal.busyClose')}
-      focusKey={phase}
-    >
-      <div className="export-body">
-        <ExportPreview
-          session={session}
-          previewSession={clip ? previewSession : undefined}
-          clip={clip}
-          config={previewConfig}
-          size={{ width: form.width, height: form.height }}
-          frame={previewFrame(frames)}
-          note={phase === 'form'}
-        />
-        <div className="export-phase">
-          <p className="phase-status" aria-hidden="true">
-            {exportPhaseText(state, t)}
-          </p>
-          <span className="sr-only" role="status">
-            {exportStatusText(state, t)}
-          </span>
-          {phase === 'form' ? (
-            <ExportForm
-              form={form}
-              encode={{ codec: settings.codec, quality: settings.quality, preset: settings.preset }}
-              error={error}
-              notice={notice ? canceledSentence(t) : null}
-              dispatch={onDispatch}
-              onEncoderChange={changeEncoder}
-              onDimensionInvalidChange={(dimension, invalid) =>
-                setInvalidDimensions((current) => ({ ...current, [dimension]: invalid }))
-              }
-            />
-          ) : null}
+    <>
+      <DialogShell
+        title={t('exportModal.exportVideo')}
+        subtitle={subtitle}
+        panelClass="export-panel"
+        onClose={onClose}
+        closeOnBackdrop={dismissible}
+        blockedReason={dismissible ? undefined : t('exportModal.busyClose')}
+        focusKey={phase}
+      >
+        <div className="export-body">
+          <ExportPreview
+            session={session}
+            previewSession={clip ? previewSession : undefined}
+            clip={clip}
+            config={previewConfig}
+            size={{ width: form.width, height: form.height }}
+            frame={previewFrame(frames)}
+            note={phase === 'form'}
+          />
+          <div className="export-phase">
+            <p className="phase-status" aria-hidden="true">
+              {exportPhaseText(state, t)}
+            </p>
+            <span className="sr-only" role="status">
+              {exportStatusText(state, t)}
+            </span>
+            {phase === 'form' ? (
+              <ExportForm
+                form={form}
+                encode={{ codec: settings.codec, quality: settings.quality, preset: settings.preset }}
+                error={error}
+                notice={notice ? canceledSentence(t) : null}
+                dispatch={onDispatch}
+                onEncoderChange={changeEncoder}
+                onDimensionInvalidChange={(dimension, invalid) =>
+                  setInvalidDimensions((current) => ({ ...current, [dimension]: invalid }))
+                }
+              />
+            ) : null}
 
-          {phase === 'running' ? (
-            <ExportRunning fraction={captureFraction(state.capture)} error={error} />
-          ) : null}
+            {phase === 'running' ? (
+              <ExportRunning fraction={captureFraction(state.capture)} error={error} />
+            ) : null}
 
-          {phase === 'done' && result ? <ExportDone result={result} error={error} /> : null}
+            {phase === 'done' && result ? <ExportDone result={result} error={error} /> : null}
+          </div>
         </div>
-      </div>
-      <div className="dialog-actions">
-        {phase === 'form' ? (
-          <>
-            <button type="button" onClick={onClose}>
-              {t('exportModal.cancel')}
-            </button>
+        <div className="dialog-actions">
+          {phase === 'form' ? (
+            <>
+              <button type="button" className="dialog-ghost" onClick={onClose}>
+                {t('exportModal.cancel')}
+              </button>
+              <button
+                type="button"
+                className="dialog-primary"
+                data-phase-focus
+                disabled={invalidDimensions.width || invalidDimensions.height}
+                onClick={onStart}
+              >
+                {t('exportModal.startExport')}
+              </button>
+            </>
+          ) : null}
+          {phase === 'running' ? (
             <button
               type="button"
-              className="dialog-primary"
               data-phase-focus
-              disabled={invalidDimensions.width || invalidDimensions.height}
-              onClick={onStart}
+              disabled={canceling}
+              onClick={onCancel}
             >
-              {t('exportModal.startExport')}
+              {t('exportModal.cancelExport')}
             </button>
-          </>
-        ) : null}
-        {phase === 'running' ? (
-          <button
-            type="button"
-            data-phase-focus
-            disabled={canceling}
-            onClick={onCancel}
-          >
-            {t('exportModal.cancelExport')}
-          </button>
-        ) : null}
-        {phase === 'done' && result ? (
-          <ExportDoneActions
-            onReveal={() => onRunDone((deps) => deps.revealExportOutput({ out: result.out }))}
-          >
-            <button
-              type="button"
-              onClick={() => onRunDone((deps) => deps.openExportOutput({ out: result.out }))}
+          ) : null}
+          {phase === 'done' && result ? (
+            <ExportDoneActions
+              onReveal={() => onRunDone((deps) => deps.revealExportOutput({ out: result.out }))}
             >
-              {t('exportModal.openVideo')}
-            </button>
-          </ExportDoneActions>
-        ) : null}
-      </div>
-    </DialogShell>
+              <button
+                type="button"
+                onClick={() => onRunDone((deps) => deps.openExportOutput({ out: result.out }))}
+              >
+                {t('exportModal.openVideo')}
+              </button>
+            </ExportDoneActions>
+          ) : null}
+        </div>
+      </DialogShell>
+      {replacePromptPath && onAnswerReplace ? (
+        <ConfirmDialog
+          title={t('confirmReplace.title')}
+          message={t('confirmReplace.message')}
+          detailPath={replacePromptPath}
+          confirmLabel={t('confirmReplace.action')}
+          cancelLabel={t('exportModal.cancel')}
+          confirmTone="danger"
+          onConfirm={() => onAnswerReplace(true)}
+          onCancel={() => onAnswerReplace(false)}
+        />
+      ) : null}
+    </>
   );
 }

@@ -53,9 +53,9 @@ export function ExportForm({
   };
   return (
     <>
-      <fieldset className="settings-group">
-        <legend>{t('exportForm.outputAndEncoding')}</legend>
-        <div>
+      <fieldset className="settings-group export-form-group" aria-label={t('exportForm.outputAndEncoding')}>
+        <div className="export-section-heading">{t('exportForm.outputSize')}</div>
+        <div className="export-size-grid">
           <NumberField
             label={t('exportForm.width')}
             value={form.width}
@@ -85,6 +85,8 @@ export function ExportForm({
             }}
           />
         </div>
+        <div className="export-section-divider" />
+        <div className="export-section-heading">{t('exportForm.encoding')}</div>
         <div className="export-encode">
           <SelectField
             label={t('exportForm.codec')}

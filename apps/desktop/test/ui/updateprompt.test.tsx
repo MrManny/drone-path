@@ -25,8 +25,11 @@ describe('UpdatePrompt', () => {
   it('opens as the Update dialog with Restart now and Later in the footer', () => {
     renderPrompt();
     expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
-    expect(document.querySelector('.notice[role="status"]')?.textContent).toContain(
-      'A new version is ready to install. Restart now to finish updating, or keep working and the update installs when you quit.',
+    expect(document.querySelector('[role="status"]')?.textContent).toContain(
+      'An update is ready',
+    );
+    expect(document.querySelector('[role="status"]')?.textContent).toContain(
+      'Restart now to finish updating. If you keep working, the update installs when you quit.',
     );
     expect(screen.getByRole('button', { name: 'Restart now' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Later' }).closest('.dialog-actions')).toBeTruthy();

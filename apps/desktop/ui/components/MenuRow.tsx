@@ -12,8 +12,10 @@ export interface MenuRowProps {
   icon: ReactNode;
   active: boolean;
   disabled: boolean;
-  /** When defined, renders as a menuitemcheckbox with an aria-checked indicator. */
+  /** When defined, renders as a checkable item with an aria-checked indicator. */
   checked?: boolean;
+  /** Explicit ARIA menu item role; defaults to menuitem or menuitemcheckbox when checked is defined. */
+  role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
   onHover: () => void;
   onActivate: () => void;
   /** Roving focus target for the live row (aria-activedescendant is not used). */
@@ -28,6 +30,7 @@ export function MenuRow({
   active,
   disabled,
   checked,
+  role,
   onHover,
   onActivate,
   buttonRef,
@@ -40,7 +43,7 @@ export function MenuRow({
     <button
       type="button"
       ref={buttonRef}
-      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      role={role ?? (checked === undefined ? 'menuitem' : 'menuitemcheckbox')}
       aria-checked={checked}
       aria-disabled={disabled || undefined}
       className={`menu-row${active ? ' active' : ''}`}

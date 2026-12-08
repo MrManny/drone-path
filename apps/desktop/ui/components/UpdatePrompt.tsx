@@ -1,5 +1,7 @@
 'use client';
 
+import { RotateCw } from 'lucide-react';
+
 import type { StructuredError } from '../../shared/errors.js';
 import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
@@ -36,9 +38,15 @@ export function UpdatePrompt({ restarting, failure, onRestart, onLater }: Update
           {t('updatePrompt.restartFailure')}
         </Notice>
       ) : (
-        <Notice tone="info">
-          {t('updatePrompt.ready')}
-        </Notice>
+        <div className="dialog-status-row" role="status">
+          <span className="dialog-status-badge" aria-hidden="true">
+            <RotateCw size={18} />
+          </span>
+          <div className="dialog-status-copy">
+            <p className="dialog-status-heading">{t('updatePrompt.readyHeading')}</p>
+            <p className="dialog-status-desc">{t('updatePrompt.ready')}</p>
+          </div>
+        </div>
       )}
       <div className={restarting ? 'dialog-busy' : undefined}>
         {restarting ? <ProgressBar label={t('updatePrompt.restartProgress')} percent={null} /> : null}
@@ -47,7 +55,7 @@ export function UpdatePrompt({ restarting, failure, onRestart, onLater }: Update
         </p>
       </div>
       <div className="dialog-actions">
-        <button type="button" onClick={onLater} disabled={restarting}>
+        <button type="button" className="dialog-ghost" onClick={onLater} disabled={restarting}>
           {t('updatePrompt.later')}
         </button>
         <button

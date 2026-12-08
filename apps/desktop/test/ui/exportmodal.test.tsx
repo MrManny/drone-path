@@ -915,6 +915,8 @@ describe('ExportModal decoupled archive clip flow (#496)', () => {
         settings={SETTINGS}
         state={exportFlow.state}
         dismissible={!exportFlow.busy}
+        replacePromptPath={exportFlow.replacePromptPath}
+        onAnswerReplace={exportFlow.answerReplace}
         onDispatch={exportFlow.dispatch}
         onStart={() => exportFlow.start(SETTINGS)}
         onCancel={exportFlow.cancel}
@@ -942,5 +944,32 @@ describe('ExportModal decoupled archive clip flow (#496)', () => {
     emitDone({ status: 'ok', summary: { ...SUMMARY, video: ARCHIVE_CLIP.path } });
     await screen.findByRole('button', { name: 'Reveal in folder' });
     expect(document.querySelector('.phase-status')?.textContent).toBe('Export finished.');
+  });
+
+  it('asks for in-app replace confirmation before starting export on an existing output path', async () => {
+    const { bridge } = installBridge();
+    bridge.pickExportOutput.mockResolvedValue({
+      ok: true,
+      path: '/exports/existing.mp4',
+      exists: true,
+    } as { ok: true; path: string; exists?: boolean });
+    render(<ArchiveHarness />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    });
+    const confirm = screen.getByRole('dialog', { name: 'Replace existing file?' });
+    expect(within(confirm).getByText('/exports/existing.mp4')).toBeTruthy();
+    expect(bridge.startExport).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Replace file' }));
+    });
+    await waitFor(() =>
+      expect(bridge.startExport).toHaveBeenCalledWith(
+        expect.objectContaining({ outPath: '/exports/existing.mp4' }),
+        ARCHIVE_CLIP.path,
+      ),
+    );
   });
 });

@@ -7,6 +7,7 @@ import type { ExportAck, PickOutputResult } from './backend.js';
 
 interface TrackSaveDeps {
   pickTrackOutput(): Promise<PickOutputResult>;
+  confirmReplace?: (filePath: string) => Promise<boolean>;
   saveTrack(request: TrackSaveRequest): Promise<ExportAck>;
 }
 
@@ -78,6 +79,10 @@ export async function trackSaveFlow(
     }
     if (picked.path === undefined) {
       return { type: 'failed', error: structuredError('UNKNOWN') };
+    }
+    if (picked.exists && deps.confirmReplace) {
+      const confirmed = await deps.confirmReplace(picked.path);
+      if (!confirmed || !isMounted()) return { type: 'canceled' };
     }
     onSaving();
     const ack = await deps.saveTrack({ outPath: picked.path });

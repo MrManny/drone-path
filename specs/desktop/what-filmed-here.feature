@@ -12,7 +12,7 @@ Feature: Review a recording at a spot found on the Archive map
     When I open "harbor-pass.mp4" from the point search results
     Then the main pane shows the player for "harbor-pass.mp4"
     And the Review playhead is positioned near 1 second
-    When I choose "Back to map"
+    When I choose "Back to Overview"
     Then "What filmed here?" is still active
     And the point marker is still at "Lakeside Pier"
     And the point search results list "harbor-pass.mp4"

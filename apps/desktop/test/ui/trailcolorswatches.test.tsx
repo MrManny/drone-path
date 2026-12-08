@@ -40,28 +40,30 @@ describe('TrailColorSwatches', () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it('reveals the hex field from Custom… and emits a canonical hex', () => {
+  it('reveals the hex field from Custom… and emits canonical 6- and 8-digit hex', () => {
     const onChange = vi.fn(() => true);
     render(<TrailColorSwatches value={null} onChange={onChange} />);
     fireEvent.click(swatchButtons()[4]);
-    const field = screen.getByLabelText('Hex');
+    const field = screen.getByLabelText('Hex color');
     fireEvent.change(field, { target: { value: '41f0ff' } });
     expect(onChange).toHaveBeenLastCalledWith('#41f0ff');
     expect(onChange).not.toHaveBeenCalledWith(null);
+    fireEvent.change(field, { target: { value: 'e63946cc' } });
+    expect(onChange).toHaveBeenLastCalledWith('#e63946cc');
   });
 
   it('blocks an invalid hex with the rule instead of emitting it', () => {
     const onChange = vi.fn(() => true);
     render(<TrailColorSwatches value={null} onChange={onChange} />);
     fireEvent.click(swatchButtons()[4]);
-    fireEvent.change(screen.getByLabelText('Hex'), { target: { value: 'neon' } });
-    expect(screen.getByText('Must be hex like #e63946.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Hex color'), { target: { value: 'neon' } });
+    expect(screen.getByText('Must be hex like #e63946 or #e63946cc.')).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it('starts in custom mode for a stored custom color', () => {
     render(<TrailColorSwatches value="#41f0ff" onChange={() => true} />);
-    expect((screen.getByLabelText<HTMLInputElement>('Hex')).value).toBe('#41f0ff');
+    expect((screen.getByLabelText<HTMLInputElement>('Hex color')).value).toBe('#41f0ff');
     expect(swatchButtons()[4].getAttribute('aria-pressed')).toBe('true');
     expect(swatchButtons()[0].getAttribute('aria-pressed')).toBe('false');
   });
@@ -80,17 +82,17 @@ describe('TrailColorSwatches', () => {
       );
     }
     render(<Harness />);
-    fireEvent.change(screen.getByLabelText('Hex'), { target: { value: '' } });
-    expect(screen.queryByLabelText('Hex')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Hex color'), { target: { value: '' } });
+    expect(screen.queryByLabelText('Hex color')).toBeNull();
     expect(swatchButtons()[0].getAttribute('aria-pressed')).toBe('true');
     expect(swatchButtons()[4].getAttribute('aria-pressed')).toBe('false');
   });
 
   it('leaves custom mode when the value resets to the style default from outside', () => {
     const { rerender } = render(<TrailColorSwatches value="#41f0ff" onChange={() => true} />);
-    expect(screen.getByLabelText('Hex')).toBeTruthy();
+    expect(screen.getByLabelText('Hex color')).toBeTruthy();
     rerender(<TrailColorSwatches value={null} onChange={() => true} />);
-    expect(screen.queryByLabelText('Hex')).toBeNull();
+    expect(screen.queryByLabelText('Hex color')).toBeNull();
     expect(swatchButtons()[0].getAttribute('aria-pressed')).toBe('true');
     expect(swatchButtons()[4].getAttribute('aria-pressed')).toBe('false');
   });

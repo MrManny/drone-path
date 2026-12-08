@@ -52,6 +52,7 @@ export function HudChips({
             disabled={disabled}
             onClick={() => onToggle(chip)}
           >
+            {abbreviated ? null : <span className="hud-chip-check" aria-hidden="true" />}
             <span className="label">{abbreviated ? EXPORT_HUD_LABELS[chip] : names[chip]}</span>
             {chip === 'heading' && on && readouts.headingDeg !== null ? (
               <span

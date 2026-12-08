@@ -37,6 +37,7 @@ interface MapCardProps {
   data: SceneData;
   onScene: (scene: Scene) => void;
   layout: StageLayout;
+  hidden?: boolean;
   onSwapLayout: () => void;
   frame?: FrameSource;
   showTelemetry?: boolean;
@@ -56,6 +57,7 @@ export function MapCard({
   data,
   onScene,
   layout,
+  hidden = false,
   onSwapLayout,
   frame,
   showTelemetry,
@@ -179,7 +181,8 @@ export function MapCard({
 
   return (
     <div
-      className={`map-card map-card-${layout}${pipControls?.dragging ? ' is-pip-dragging' : ''}`}
+      className={`map-card map-card-${layout}${pipControls?.dragging ? ' is-pip-dragging' : ''}${hidden ? ' is-hidden' : ''}`}
+      hidden={hidden}
       style={pipControls?.style}
     >
       {pipControls ? (

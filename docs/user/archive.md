@@ -72,7 +72,7 @@ Renaming the file breaks that association; two recordings with the same filename
 ## Opening recordings from Archive
 
 - Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in the review player at auto-fit zoom.
-- The **Back to map** button in the header returns you to the archive map with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
+- The **Back to Overview** button in the header returns you to the archive map with your watched folders, active filters, selected clip, map viewport, and any open **What filmed here?** query results preserved in memory.
 - Opening another recording replaces the player without losing the archive context.
 
 ## Browsing the multi-flight map
@@ -156,7 +156,7 @@ If a watched folder resides on a disconnected external drive or SD card, or if i
 - Watched folders whose files are missing or unreachable show an **Offline** badge and dim the folder name when expanded.
 - Opening an offline recording or using **Reveal in folder** is disabled until you reconnect the drive and click **Rescan**.
 
-To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove missing recordings…**, and confirm **Remove missing recordings** in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
+To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove offline entries…**, and confirm removal in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
 
 ## Keyboard navigation
 
