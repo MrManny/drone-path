@@ -166,4 +166,16 @@ describe('selection-state style contract (#285)', () => {
     expect(contrastRatio(dot, surface3)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(focus, page)).toBeGreaterThanOrEqual(3);
   });
+
+  it('keeps the Archive tagging UI borderless at rest and on hover (#676)', () => {
+    expect(cssText).toMatch(rulePattern('.archive-tag-editor', 'border: 0'));
+    expect(cssText).toMatch(rulePattern('.archive-tag-editor', 'background: var(--surface-1)'));
+    expect(cssText).toMatch(rulePattern('button.archive-tag-chip', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('button.archive-tag-chip', 'background: var(--surface-2)'));
+    expect(cssText).toMatch(rulePattern("button.archive-tag-chip:hover:not(:disabled):not([aria-disabled='true'])", 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('.archive-tag-icon', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern("button.archive-tag-icon:hover:not(:disabled):not([aria-disabled='true'])", 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('.archive-tag-form .archive-tag-combobox input', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('.archive-tag-form .archive-tag-combobox input', 'background: var(--surface-2)'));
+  });
 });
