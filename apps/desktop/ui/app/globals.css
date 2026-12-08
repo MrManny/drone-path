@@ -194,16 +194,16 @@ button.dialog-ghost:active:not(:disabled):not([aria-disabled='true']) {
 }
 button.dialog-danger {
   color: var(--text);
-  background: color-mix(in srgb, var(--danger) 20%, var(--surface-1));
-  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+  background: color-mix(in srgb, var(--danger) 24%, var(--surface-1));
+  border-color: transparent;
   font-weight: 600;
 }
 button.dialog-danger:hover:not(:disabled):not([aria-disabled='true']) {
-  background: color-mix(in srgb, var(--danger) 30%, var(--surface-1));
-  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  background: color-mix(in srgb, var(--danger) 34%, var(--surface-1));
+  border-color: transparent;
 }
 button.dialog-danger:active:not(:disabled):not([aria-disabled='true']) {
-  background: color-mix(in srgb, var(--danger) 38%, var(--surface-1));
+  background: color-mix(in srgb, var(--danger) 42%, var(--surface-1));
 }
 button.dialog-link-danger {
   min-height: 30px;
@@ -1460,7 +1460,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   position: relative;
   overflow: hidden;
   background: var(--frame-bg);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-panel);
 }
 .map-appearance-head {
@@ -1577,8 +1577,11 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   min-height: 32px;
   padding: 0 12px;
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
+}
+.map-style-tile:hover:not(:disabled) {
+  background: var(--surface-3);
 }
 .map-style-label,
 .trail-swatch-label {
@@ -1587,9 +1590,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
 }
 .map-style-tile[aria-pressed='true'],
 .map-style-tile[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--menu-active-tint);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
 }
 .map-style-tile[aria-pressed='true'] .map-style-label {
   color: var(--accent-text);
@@ -1611,8 +1612,11 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   min-height: 32px;
   padding: 0 10px;
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
+}
+.trail-swatch:hover:not(:disabled) {
+  background: var(--surface-3);
 }
 .trail-swatch-dot,
 .color-swatch {
@@ -1620,7 +1624,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   height: 14px;
   flex: none;
   border-radius: 50%;
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   box-shadow: inset 0 0 0 1px var(--swatch-ring);
 }
 .trail-swatch-dot.style-default {
@@ -1632,8 +1636,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
 }
 .trail-swatch[aria-pressed='true'],
 .trail-swatch[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--menu-active-tint);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
 }
 .trail-swatch[aria-pressed='true'] .trail-swatch-label {
   color: var(--accent-text);
@@ -1800,7 +1803,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   margin: 0;
   border-radius: var(--radius-pill);
   background: var(--surface-3);
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid transparent;
   cursor: pointer;
 }
 .toggle-row input.toggle::after {
@@ -1889,11 +1892,18 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   box-sizing: border-box;
   padding: 24px;
   background: var(--surface-1);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
+}
+.settings-panel button,
+.settings-panel button:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: transparent;
+}
+.settings-panel .segmented {
+  border: 0;
 }
 .settings-panel.settings-dialog-panel {
   width: min(520px, 100%);
@@ -1950,7 +1960,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   font-size: 14px;
   color: var(--text);
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -1959,7 +1969,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   cursor: pointer;
 }
 .settings-full-select:hover:not(:disabled) {
-  border-color: var(--hairline-hover);
+  background-color: var(--surface-3);
 }
 .settings-full-select option {
   color: var(--text);
@@ -1988,7 +1998,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
   font-size: 14px;
   color: var(--text);
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
 }
 .settings-row input[type='number'] {
@@ -2015,7 +2025,7 @@ button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
 .settings-row select:hover:not(:disabled),
 .settings-row input[type='number']:hover:not(:disabled),
 .settings-row input[type='text']:hover:not(:disabled) {
-  border-color: var(--hairline-hover);
+  background-color: var(--surface-3);
 }
 .settings-row input[aria-invalid='true'] {
   border-color: var(--danger);
@@ -2146,7 +2156,7 @@ input[type='radio']:disabled {
   justify-content: center;
   border-radius: var(--radius-control);
   background: var(--surface-2);
-  border: 1px solid var(--hairline);
+  border: 0;
   color: var(--accent-text);
 }
 .dialog-status-copy {
@@ -2171,7 +2181,7 @@ input[type='radio']:disabled {
   margin: 14px 0 0;
   padding: 12px 14px;
   background: var(--page);
-  border: 1px solid var(--hairline);
+  border: 0;
   border-radius: var(--radius-control);
   font: 12px/1.5 var(--font-mono);
   color: var(--text-2);
@@ -2329,7 +2339,7 @@ input[type='radio']:disabled {
 .export-output-card {
   padding: 12px 14px;
   background: var(--page);
-  border: 1px solid var(--hairline);
+  border: 0;
   border-radius: var(--radius-control);
   display: flex;
   flex-direction: column;
@@ -2362,7 +2372,7 @@ input[type='radio']:disabled {
   position: relative;
   overflow: hidden;
   background: var(--frame-bg);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-panel);
 }
 .export-preview-note {
@@ -2528,13 +2538,16 @@ input[type='radio']:disabled {
   font-size: 13px;
   color: var(--text);
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   cursor: pointer;
+}
+.help-section-select:hover:not(:disabled) {
+  background-color: var(--surface-3);
 }
 .help-section-select option {
   color: var(--text);
@@ -2602,7 +2615,7 @@ input[type='radio']:disabled {
   padding: 14px 16px;
   overflow-x: auto;
   background: var(--page);
-  border: 1px solid var(--hairline);
+  border: 0;
   border-radius: var(--radius-control);
 }
 .help-content pre code {
@@ -2635,7 +2648,7 @@ input[type='radio']:disabled {
   max-width: 100%;
   height: auto;
   margin: 0 0 6px;
-  border: 1px solid var(--hairline);
+  border: 0;
   border-radius: var(--radius-control);
 }
 .help-figure figcaption {
@@ -3611,11 +3624,11 @@ input[type='radio']:disabled {
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
 }
 .export-nested-input-row input[type='number']:hover:not(:disabled) {
-  border-color: var(--hairline-hover);
+  background-color: var(--surface-3);
 }
 .export-nested-input-row input[aria-invalid='true'] {
   border-color: var(--danger);
