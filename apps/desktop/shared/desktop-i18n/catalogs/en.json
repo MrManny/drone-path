@@ -410,7 +410,7 @@
   "updatePrompt.restartProgress": "Restart progress",
   "updatePrompt.restarting": "Restarting…",
   "updatePrompt.update": "Update",
-  "workspaceHeader.backToMap": "Back to map",
+  "workspaceHeader.backToMap": "Back to Overview",
   "workspaceHeader.collapseSidebar": "Collapse flights pane",
   "workspaceHeader.expandSidebar": "Expand flights pane",
   "workspaceHeader.flightWorkspace": "Flight workspace",

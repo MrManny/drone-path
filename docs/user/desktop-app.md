@@ -29,7 +29,7 @@ The app opens in the [Archive workspace](archive.md) and rescans any watched fol
 
 ## Reviewing a flight
 
-Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to map** returns to the Archive and restores the sidebar’s previous state.
+Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to Overview** returns to the Archive and restores the sidebar’s previous state.
 
 ### Choose a layout
 

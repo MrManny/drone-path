@@ -81,13 +81,6 @@ export function MapCredits({ mode, style, buildings }: MapCreditsProps) {
 
   return (
     <div className="transport-credits" ref={rootRef} onBlur={handleBlur}>
-      <span className="map-credits-persistent">
-        {credits.persistent.map((item) => (
-          <a key={item.key} href={item.href} target="_blank" rel="noreferrer">
-            {item.label}
-          </a>
-        ))}
-      </span>
       <button
         type="button"
         ref={triggerRef}
@@ -101,6 +94,13 @@ export function MapCredits({ mode, style, buildings }: MapCreditsProps) {
       >
         <Info size={16} aria-hidden="true" />
       </button>
+      <span className="map-credits-persistent">
+        {credits.persistent.map((item) => (
+          <a key={item.key} href={item.href} target="_blank" rel="noreferrer">
+            {item.label}
+          </a>
+        ))}
+      </span>
       {open ? (
         <div
           id={popoverId}

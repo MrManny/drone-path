@@ -281,7 +281,7 @@ describe('the cold-start explorer at launch', () => {
     expect(screen.getByText('Recording · 0:03')).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
     expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
     expect(screen.queryByText('Recording · 0:03')).toBeNull();
@@ -341,7 +341,7 @@ describe('keyboard before a recording loads', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(sidebar.hidden).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(sidebar.hidden).toBe(true);
   });
 
@@ -964,7 +964,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(screen.getByText('Reading the recording…')).toBeTruthy();
 
     // User backs out to the map while the second recording is still preparing.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
     expect(screen.queryByText('Reading the recording…')).toBeNull();
 

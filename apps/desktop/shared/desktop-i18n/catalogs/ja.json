@@ -399,7 +399,7 @@
   "updatePrompt.restartProgress": "再起動の進行状況",
   "updatePrompt.restarting": "再起動中…",
   "updatePrompt.update": "更新",
-  "workspaceHeader.backToMap": "地図に戻る",
+  "workspaceHeader.backToMap": "全体表示に戻る",
   "workspaceHeader.collapseSidebar": "フライト一覧を折りたたむ",
   "workspaceHeader.expandSidebar": "フライト一覧を展開",
   "workspaceHeader.flightWorkspace": "飛行レビュー",

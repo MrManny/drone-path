@@ -447,15 +447,15 @@ describe('Unified archive-first explorer shell', () => {
     expect(searchInput.value).toBe('DJI_0001');
     expect(document.querySelector('.transport')).not.toBeNull();
     expect(document.querySelector('.timeline')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to map' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to Overview' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
 
     // Returning to map restores ArchiveMap without re-querying roots.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
     expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
     expect(searchInput.value).toBe('DJI_0001');
-    expect(screen.queryByRole('button', { name: 'Back to map' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Overview' })).toBeNull();
     expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1);
   });
 
@@ -669,7 +669,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
 
     // Return to map and verify point-query state is preserved in memory.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -1306,7 +1306,7 @@ describe('Unified archive-first explorer shell', () => {
     workspaceLeafletMock.fakeMap.fitBounds.mockClear();
     workspaceLeafletMock.fakeMap.setView.mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
 
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
     expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.609, 14.209], 16);
@@ -1457,7 +1457,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(sidebar.hidden).toBe(true);
     expect(document.querySelector('.pane-video video')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
     expect(sidebar.hidden).toBe(false);
     expect(searchInput.value).toBe('DJI_0001');
@@ -1945,7 +1945,7 @@ describe('Unified archive-first explorer shell', () => {
     workspaceLeafletMock.fakeMap.fitBounds.mockClear();
     workspaceLeafletMock.fakeMap.setView.mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
     expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.605, 14.205], 14);
     expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
@@ -2087,7 +2087,7 @@ describe('Unified archive-first explorer shell', () => {
     workspaceLeafletMock.fakeMap.setView.mockClear();
 
     // Close the standalone player and verify archive, sidepane, and map context are intact.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
     expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.615, 14.215], 16);
     expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
