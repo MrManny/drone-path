@@ -1411,7 +1411,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 .timeline-tooltip {
   position: absolute;
   bottom: calc(100% + 5px);
-  z-index: 5;
+  z-index: 11; /* The tooltip extends above the timeline into the transport row. */
   width: 200px;
   box-sizing: border-box;
   padding: 8px 10px;
@@ -1508,7 +1508,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   padding: 0 8px;
   box-sizing: border-box;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-control);
   line-height: 20px;
   text-align: left;
@@ -1517,9 +1517,14 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 /* One live row at a time: hover feeds the same model slot as the keyboard
    (hoverRow in ui/lib/menustate.ts), so mouse and arrows can never light two
    rows — the recipe's accent marks one "where you are about to go". */
-.menu-panel .menu-row.active {
+.menu-panel button.menu-row.active {
   background: var(--menu-active-tint);
-  border-color: transparent;
+}
+/* The active row's accent marker indicates focus in the app palette. */
+@media (forced-colors: none) {
+  .menu-panel .menu-row.active:focus-visible {
+    outline: none;
+  }
 }
 /* The pressed row already carries the live-row treatment; cancel the global
    pressed transform only. */
@@ -4133,11 +4138,6 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   left: 0;
   width: max-content;
   min-width: 172px;
-}
-.archive-map-style-panel button.menu-row:hover:not(:disabled):not([aria-disabled='true']),
-.archive-map-style-panel button.menu-row:active:not(:disabled):not([aria-disabled='true']) {
-  background: var(--menu-active-tint);
-  border-color: transparent;
 }
 .archive-map-point-toggle {
   grid-column: 3;
