@@ -952,6 +952,9 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.queryByRole('button', { name: 'Reveal DJI_0001.MP4 in folder' })).toBeNull();
     expect(card.querySelector('.archive-flight-title')?.getAttribute('title')).toBe('DJI_0001.MP4');
     expect(screen.getByRole('button', { name: 'Edit tags for DJI_0001.MP4' })).toBeTruthy();
+    fireEvent.focus(card);
+    expect(card.getAttribute('data-selected')).toBe('true');
+    expect(card.querySelector('.lucide-check')).toBeNull();
     fireEvent.click(card);
     await waitFor(() => expect(bridge.openArchiveClip).toHaveBeenCalledWith(
       expect.objectContaining({ path: SAMPLE_CLIP_PATH }),

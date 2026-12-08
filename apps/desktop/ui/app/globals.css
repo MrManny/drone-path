@@ -3025,12 +3025,6 @@ button.archive-flight-button:active:not(:disabled):not([aria-disabled='true']) {
 .archive-flight-match {
   color: var(--accent-text);
 }
-.archive-flight-selected-check {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: var(--accent);
-}
 .archive-flight-chevron {
   flex: none;
 }
@@ -3312,6 +3306,11 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   left: 0;
   width: max-content;
   min-width: 172px;
+}
+.archive-map-style-panel button.menu-row:hover:not(:disabled):not([aria-disabled='true']),
+.archive-map-style-panel button.menu-row:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--menu-active-tint);
+  border-color: transparent;
 }
 .archive-map-point-toggle {
   grid-column: 3;

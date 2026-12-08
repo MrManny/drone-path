@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Check, ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
+import { ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
 
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
@@ -243,11 +243,7 @@ export function ArchiveFlightCard({
               ) : null}
             </span>
           </span>
-          {multiple ? (
-            <ChevronDown className="archive-flight-chevron" aria-hidden="true" />
-          ) : selected ? (
-            <Check className="archive-flight-selected-check" aria-hidden="true" />
-          ) : null}
+          {multiple ? <ChevronDown className="archive-flight-chevron" aria-hidden="true" /> : null}
         </button>
         {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
         {gpsClips.length > 0 ? <span id={gpsLabelId} className="sr-only">{gpsLabel}</span> : null}
