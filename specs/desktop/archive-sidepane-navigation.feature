@@ -29,14 +29,14 @@ Feature: Navigate between the flight sidepane, Archive map, and Review player
       Then the main pane shows the player for "harbor-pass.mp4"
       And the player shows its per-clip mini-map and playback controls
       And the player fills the workspace width
-      When I choose "Back to map"
+      When I choose "Back to Overview"
       Then the Archive map is visible beside the flight sidepane
 
     Scenario: A collapsed sidepane stays collapsed when I return to the map
       Given I collapse the flight sidepane
       And I open "harbor-pass.mp4" using "File → Open…"
       And I expand the flight sidepane
-      When I choose "Back to map"
+      When I choose "Back to Overview"
       Then the Archive map fills the workspace width
 
   Rule: Direct file opening without watched folders
@@ -47,16 +47,16 @@ Feature: Navigate between the flight sidepane, Archive map, and Review player
       And I launch Drone Path Desktop
       And I resize the window to its minimum size
 
-    Scenario: File Open collapses the sidepane and Back to map restores it
+    Scenario: File Open collapses the sidepane and Back to Overview restores it
       When I open "harbor-pass.mp4" using "File → Open…"
       Then the player fills the workspace width
-      When I choose "Back to map"
+      When I choose "Back to Overview"
       Then the Archive map is visible beside the flight sidepane
 
-    Scenario: Ctrl+O collapses the sidepane and Back to map restores it
+    Scenario: Ctrl+O collapses the sidepane and Back to Overview restores it
       When I open "harbor-pass.mp4" using Ctrl+O
       Then the player fills the workspace width
-      When I choose "Back to map"
+      When I choose "Back to Overview"
       Then the Archive map is visible beside the flight sidepane
 
     Scenario: Opening an unreadable recording shows a dismissible notice without leaving the current player
