@@ -2888,7 +2888,7 @@ input[type='radio']:disabled {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   border-radius: var(--radius-control);
 }
 .archive-flight-summary:hover {
@@ -2915,6 +2915,8 @@ input[type='radio']:disabled {
 }
 .archive-flight-summary > .archive-clip-tag {
   flex: none;
+  min-width: 26px;
+  min-height: 26px;
   margin: 0 4px 0 0;
   color: var(--text-3);
   opacity: 0.45;
@@ -2936,8 +2938,8 @@ input[type='radio']:disabled {
   min-height: 0;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  padding: 6px 8px 6px 10px;
+  gap: 8px;
+  padding: 6px 4px 6px 10px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -2952,13 +2954,16 @@ input[type='radio']:disabled {
 .archive-flight-button.is-offline:disabled {
   opacity: 0.68;
 }
-.archive-flight-button:focus-visible,
+.archive-flight-button:focus-visible {
+  outline: none;
+}
+.archive-flight-summary:has(> .archive-flight-button:focus-visible),
 .archive-flight-summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .archive-flight-button > .archive-clip-poster {
-  width: 68px;
+  width: 64px;
 }
 .archive-flight-details {
   display: flex;
@@ -2984,13 +2989,18 @@ input[type='radio']:disabled {
 }
 .archive-flight-filename-tooltip {
   position: absolute;
-  z-index: 2;
-  inset: 4px 36px auto 86px;
+  z-index: 3;
+  top: 100%;
+  left: 8px;
+  right: 8px;
   padding: 4px 8px;
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
   background: var(--surface-1);
+  box-shadow: var(--shadow-float);
   color: var(--text);
+  font-size: var(--type-label);
+  line-height: 1.4;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -3029,8 +3039,8 @@ input[type='radio']:disabled {
   color: var(--accent-text);
 }
 .archive-flight-selected-check {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex: none;
   color: var(--accent);
 }
@@ -3093,11 +3103,14 @@ input[type='radio']:disabled {
   opacity: 0.68;
   cursor: default;
 }
-.archive-clip-row:focus-visible,
+.archive-clip-row:focus-visible {
+  outline: none;
+}
 .archive-folder-remove:focus-visible,
 .archive-clip-reveal:focus-visible {
   outline-offset: -2px;
 }
+.archive-clip-card:has(> .archive-clip-row:focus-visible),
 .archive-clip-card:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
