@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { createRef } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { TimelinePanel } from '../../ui/components/TimelinePanel.js';
+import { createFrameStore } from '../../ui/lib/framestore.js';
+import type { FrameSource } from '../../ui/lib/framestore.js';
 import type { TimelineData } from '../../ui/lib/timelinedata.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
@@ -28,6 +30,7 @@ interface RenderOptions {
   frames?: number;
   durationSec?: number;
   data?: TimelineData;
+  frame?: FrameSource;
 }
 
 function renderPanel({
@@ -36,6 +39,7 @@ function renderPanel({
   frames = 90,
   durationSec = 3,
   data,
+  frame,
 }: RenderOptions = {}) {
   const scrubTo = vi.fn();
   const scrubRef = createRef<HTMLInputElement>();
@@ -50,6 +54,7 @@ function renderPanel({
       scrubTo={scrubTo}
       scrubRef={scrubRef}
       playheadRef={playheadRef}
+      frame={frame}
       src="/video"
       data={data}
     />,
@@ -110,6 +115,35 @@ describe('TimelinePanel data lanes', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Seek to Orbit at 0:01.5' }));
     expect(scrubTo).toHaveBeenCalledWith(46);
+  });
+
+  it('highlights the active shot and updates the header readout as the playhead moves', () => {
+    const metrics = { durationSec: 1.5, smoothness: 0.8, exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 5 };
+    const frame = createFrameStore(10);
+    renderPanel({
+      frame,
+      data: {
+        lanes: [],
+        shots: [
+          { ...metrics, type: 'hover', startSec: 0, endSec: 1.5 },
+          { ...metrics, type: 'orbit', startSec: 1.5, endSec: 3 },
+        ],
+      },
+    });
+    const hoverBtn = screen.getByRole('button', { name: 'Seek to Hover at 0:00.0' });
+    const orbitBtn = screen.getByRole('button', { name: 'Seek to Orbit at 0:01.5' });
+    expect(hoverBtn.getAttribute('data-active')).toBe('true');
+    expect(orbitBtn.getAttribute('data-active')).toBeNull();
+    expect(document.querySelector('.timeline-current-shot')?.textContent).toBe('Hover');
+
+    act(() => frame.set(60));
+    expect(hoverBtn.getAttribute('data-active')).toBeNull();
+    expect(orbitBtn.getAttribute('data-active')).toBe('true');
+    expect(document.querySelector('.timeline-current-shot')?.textContent).toBe('Orbit');
+
+    // End frame remains inside the final shot.
+    act(() => frame.set(90));
+    expect(orbitBtn.getAttribute('data-active')).toBe('true');
   });
 });
 

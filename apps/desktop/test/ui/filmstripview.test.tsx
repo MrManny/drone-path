@@ -100,23 +100,23 @@ describe('Filmstrip', () => {
     );
   });
 
-  it('pins the filmstrip CSS contract for spacing and tiles', async () => {
+  it('pins the borderless filmstrip CSS contract for spacing and tiles', async () => {
     const sampler = fakeSampler();
     render(<Filmstrip src="/video" frames={90} fps={30} sampler={sampler} />);
     await waitFor(() => expect(document.querySelectorAll('.film-cell img')).toHaveLength(10));
     const strip = getComputedStyle(document.querySelector('.filmstrip') as HTMLElement);
-    expect(strip.gap).toBe('8px');
-    expect(strip.paddingLeft).toBe('8px');
-    expect(strip.paddingRight).toBe('8px');
+    expect(strip.gap).toBe('2px');
+    expect(strip.paddingLeft).toBe('0px');
+    expect(strip.paddingRight).toBe('0px');
     const cell = getComputedStyle(document.querySelector('.film-cell') as HTMLElement);
-    expect(cell.paddingTop).toBe('6px');
-    expect(cell.paddingBottom).toBe('6px');
+    expect(cell.paddingTop).toBe('2px');
+    expect(cell.paddingBottom).toBe('2px');
     const tile = getComputedStyle(document.querySelector('.film-cell img') as HTMLElement);
     expect(tile.maxWidth).toBe('100%');
     expect(tile.maxHeight).toBe('100%');
     expect(tile.boxSizing).toBe('border-box');
     const rules = [...(stylesheet.sheet?.cssRules ?? [])] as CSSStyleRule[];
     const tileRule = rules.find((rule) => rule.selectorText === '.film-cell img');
-    expect(tileRule?.style.getPropertyValue('border')).toBe('1px solid var(--hairline)');
+    expect(tileRule?.style.getPropertyValue('border')).toMatch(/^0(?:px)?$/);
   });
 });

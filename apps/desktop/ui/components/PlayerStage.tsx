@@ -78,6 +78,7 @@ interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData;
   layout: StageLayout;
+  mapOpen?: boolean;
   onSwapLayout: () => void;
   videoRef: RefObject<HTMLVideoElement | null>;
   onScene: (scene: Scene) => void;
@@ -102,6 +103,7 @@ export function PlayerStage({
   video,
   sceneData,
   layout,
+  mapOpen = true,
   onSwapLayout,
   videoRef,
   onScene,
@@ -180,15 +182,15 @@ export function PlayerStage({
     observer.observe(stage);
     if (videoPaneRef.current) observer.observe(videoPaneRef.current);
     return () => observer.disconnect();
-  }, [activeWidthRef, setWidthRef, layout]);
+  }, [activeWidthRef, setWidthRef, layout, mapOpen]);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
   useEffect(() => () => pipDragCleanupRef.current?.(), []);
 
   useEffect(() => {
-    if (layout !== 'split') dragCleanupRef.current?.();
-    if (layout !== 'overlay') pipDragCleanupRef.current?.();
-  }, [layout]);
+    if (layout !== 'split' || !mapOpen) dragCleanupRef.current?.();
+    if (layout !== 'overlay' || !mapOpen) pipDragCleanupRef.current?.();
+  }, [layout, mapOpen]);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (typeof event.button === 'number' && event.button !== 0) return;
@@ -298,8 +300,8 @@ export function PlayerStage({
   return (
     <div
       ref={stageRef}
-      className={`stage${layout === 'overlay' ? ' stage-overlay' : ''}`}
-      data-resizable={layout === 'split' ? 'true' : undefined}
+      className={`stage${layout === 'overlay' ? ' stage-overlay' : ''}${!mapOpen ? ' stage-map-closed' : ''}`}
+      data-resizable={layout === 'split' && mapOpen ? 'true' : undefined}
     >
       <div className="pane-video" ref={videoPaneRef}>
         <video
@@ -316,7 +318,7 @@ export function PlayerStage({
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
       </div>
-      {layout === 'split' ? (
+      {layout === 'split' && mapOpen ? (
         <div
           className={`stage-splitter${dragging ? ' dragging' : ''}`}
           role="separator"
@@ -344,6 +346,7 @@ export function PlayerStage({
         onReplayDisplayChange={onReplayDisplayChange}
         replayAltitude={replayAltitude}
         layout={layout}
+        hidden={!mapOpen}
         onSwapLayout={onSwapLayout}
         frame={frame}
         showTelemetry={showTelemetry}

@@ -332,10 +332,32 @@ button.primary {
   width: var(--control-h);
   min-height: var(--control-h);
   padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.header-sidebar-toggle:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.header-sidebar-toggle:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-4);
 }
 .header-back-to-map {
   flex: none;
   margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.header-back-to-map:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.header-back-to-map:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-4);
 }
 
 /* The stage: the video pane beside the bare flight map rail (split), or with
@@ -347,11 +369,12 @@ button.primary {
   min-height: 0;
   display: flex;
   gap: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   box-sizing: border-box;
   overflow: hidden;
 }
-.stage[data-resizable='true'] {
+.stage[data-resizable='true'],
+.stage.stage-map-closed {
   gap: 0;
 }
 .stage-splitter {
@@ -369,17 +392,25 @@ button.primary {
 .stage-splitter::before {
   content: '';
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 8px;
+  bottom: 8px;
   left: 50%;
   width: 1px;
   transform: translateX(-0.5px);
   background: var(--hairline);
-  transition: background-color var(--motion) var(--ease);
+  opacity: 0;
+  transition:
+    opacity var(--motion) var(--ease),
+    background-color var(--motion) var(--ease);
 }
 .stage-splitter:hover::before,
-.stage-splitter.dragging::before {
+.stage-splitter:focus-visible::before {
+  opacity: 1;
   background: var(--hairline-strong);
+}
+.stage-splitter.dragging::before {
+  opacity: 1;
+  background: var(--accent);
 }
 .stage-splitter-thumb {
   position: relative;
@@ -387,8 +418,8 @@ button.primary {
   height: 46px;
   box-sizing: border-box;
   border-radius: 4px;
-  background: var(--surface-3);
-  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -399,14 +430,13 @@ button.primary {
     border-color var(--motion) var(--ease);
 }
 .stage-splitter:hover .stage-splitter-thumb {
-  background: var(--surface-4);
-  border-color: var(--hairline-hover);
+  background: var(--surface-3);
 }
 .stage-splitter.dragging .stage-splitter-thumb {
   background: var(--surface-4);
-  border-color: var(--accent);
 }
 .stage-splitter:focus-visible .stage-splitter-thumb {
+  background: var(--surface-3);
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-color: var(--focus);
@@ -415,7 +445,17 @@ button.primary {
   width: 2px;
   height: 2px;
   border-radius: 50%;
+  background: var(--text-3);
+  opacity: 0.55;
+  transition:
+    background-color var(--motion) var(--ease),
+    opacity var(--motion) var(--ease);
+}
+.stage-splitter:hover .stage-splitter-dot,
+.stage-splitter.dragging .stage-splitter-dot,
+.stage-splitter:focus-visible .stage-splitter-dot {
   background: var(--text);
+  opacity: 1;
 }
 .pane-video {
   position: relative;
@@ -423,7 +463,12 @@ button.primary {
   min-width: 0;
   overflow: hidden;
   background: var(--frame-bg);
-  border: 1px solid var(--hairline-strong);
+  border: 0;
+  border-radius: var(--radius-panel);
+}
+.pane-video:fullscreen {
+  border-radius: 0;
+  background: var(--frame-bg);
 }
 .pane-video video {
   position: absolute;
@@ -433,6 +478,12 @@ button.primary {
   object-fit: contain;
   background: var(--frame-bg);
   display: block;
+}
+.pane-video video:fullscreen {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--frame-bg);
 }
 .scene-host {
   position: absolute;
@@ -446,9 +497,16 @@ button.primary {
   display: flex;
   flex-direction: column;
 }
+.map-card.is-hidden,
+.map-card[hidden] {
+  display: none;
+}
 .map-card-split {
   flex: none;
   width: var(--rail-w);
+  overflow: hidden;
+  background: var(--surface-1);
+  border-radius: var(--radius-panel);
 }
 /* The map image area: the card column's growable pane above the chip strip. */
 .map-card-map {
@@ -466,9 +524,9 @@ button.primary {
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   background: var(--surface-1);
-  border-top: 1px solid var(--hairline);
+  border-top: 0;
 }
 .map-strip-telemetry {
   display: inline-flex;
@@ -798,10 +856,10 @@ button.primary {
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px 16px;
-  padding: 4px 16px;
+  padding: 6px 16px;
   box-sizing: border-box;
-  background: var(--bar);
-  border-top: 1px solid var(--hairline);
+  background: var(--page);
+  border-top: 0;
 }
 .transport-time {
   grid-row: 1;
@@ -813,7 +871,18 @@ button.primary {
   grid-column: 1;
   justify-self: center;
 }
-/* Credits live in the playback bar below the video. */
+/* Credits and map pane toggle sit at the trailing edge of the playback bar. */
+.transport-end {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(50% - 76px);
+  min-width: 0;
+}
 .transport-credits {
   grid-row: 1;
   grid-column: 1;
@@ -824,6 +893,9 @@ button.primary {
   gap: 8px;
   max-width: calc(50% - 76px);
   min-width: 0;
+}
+.transport-end .transport-credits {
+  max-width: none;
 }
 .map-credits-persistent {
   display: flex;
@@ -847,6 +919,7 @@ button.primary {
   color: var(--text);
 }
 @media (max-width: 720px) {
+  .transport-end,
   .transport-credits {
     grid-row: 2;
     max-width: 100%;
@@ -857,7 +930,8 @@ button.primary {
 }
 .map-credits-trigger[aria-expanded='true'] {
   background: var(--surface-3);
-  border-color: var(--accent);
+  border-color: var(--hairline-hover);
+  color: var(--text);
 }
 .map-credits-popover {
   position: absolute;
@@ -933,10 +1007,59 @@ button.primary {
   gap: 8px;
   min-width: 0;
 }
-/* The cluster's buttons share one icon-only recipe: swapping play for pause
-   changes only the glyph, so the centered cluster never shifts. */
+/* Skip controls stay quiet; the play control carries the coral accent. */
 .transport-step {
+  min-width: 36px;
   padding: 0 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.transport-step:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.transport-step:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-4);
+}
+.transport-play {
+  min-width: 52px;
+  padding: 0 16px;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+.transport-play:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent-hover);
+  border-color: transparent;
+}
+.transport-play:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent-press);
+}
+.transport-map-toggle {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.transport-map-toggle[aria-pressed='true'] {
+  background: var(--surface-2);
+  border-color: transparent;
+  color: var(--text);
+}
+.transport-map-toggle:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.transport-map-toggle:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-4);
 }
 
 /* Segmented controls: view and mode choices share the pill. */
@@ -1001,17 +1124,24 @@ button.primary {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 12px 16px;
+  padding: 10px 16px 12px;
   background: var(--surface-1);
-  border-top: 1px solid var(--hairline);
+  border-top: 0;
   overflow: hidden;
 }
 .timeline-header {
-  height: 40px;
+  height: 28px;
+  margin-bottom: 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.timeline-current-shot {
+  font-size: var(--type-readout);
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
 }
 .ruler {
   position: relative;
@@ -1032,16 +1162,16 @@ button.primary {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface-2);
+  background: transparent;
 }
-/* So the strip breathes instead of reading as one packed band. */
+/* Borderless filmstrip tiles on the timeline surface. */
 .filmstrip {
   position: absolute;
   inset: 0;
   display: flex;
-  gap: 8px;
-  padding: 0 8px;
-  opacity: 0.65;
+  gap: 2px;
+  padding: 0;
+  opacity: 0.9;
 }
 .film-cell {
   flex: 1 1 0;
@@ -1049,7 +1179,7 @@ button.primary {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 0;
+  padding: 2px 0;
   overflow: hidden;
 }
 .film-cell img {
@@ -1058,8 +1188,8 @@ button.primary {
   max-width: 100%;
   max-height: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
+  border: 0;
+  border-radius: 3px;
 }
 .playhead {
   position: absolute;
@@ -1070,6 +1200,20 @@ button.primary {
   margin-left: -1px;
   background: var(--accent);
   pointer-events: none;
+}
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: translateX(-50%) rotate(45deg);
+}
+.track .playhead::before {
+  top: 0;
 }
 .track input[type='range'] {
   position: absolute;
@@ -1100,21 +1244,26 @@ button.primary {
 
 .timeline-with-data {
   --timeline-gutter: 112px;
-  height: 220px;
-  padding-block: 7px 10px;
+  height: 228px;
+  padding-block: 10px 12px;
   overflow: visible;
 }
 .timeline-with-data .timeline-header {
   flex: none;
-  height: 23px;
+  height: 24px;
+  margin-bottom: 4px;
 }
 .timeline-plot {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 3px;
   min-height: 0;
   margin-inline-start: var(--timeline-gutter);
+}
+.timeline-plot > .playhead {
+  top: 21px;
 }
 .timeline-plot .ruler {
   height: 18px;
@@ -1123,8 +1272,12 @@ button.primary {
   position: relative;
   flex: 0 0 23px;
   box-sizing: border-box;
-  border-top: 1px solid var(--hairline);
-  background: var(--page);
+  border-top: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--page) 55%, var(--surface-1));
+}
+.timeline-lane.timeline-shots {
+  background: transparent;
 }
 .timeline-lane-label {
   position: absolute;
@@ -1132,9 +1285,9 @@ button.primary {
   display: flex;
   align-items: center;
   width: var(--timeline-gutter);
-  font-size: 12px;
-  color: var(--text-2);
-  font-weight: 600;
+  font-size: var(--type-label);
+  color: var(--text-3);
+  font-weight: 500;
   white-space: nowrap;
 }
 .timeline-lane svg {
@@ -1153,35 +1306,41 @@ button.primary {
 .timeline-shot {
   position: absolute;
   display: block;
-  top: 2px;
-  bottom: 2px;
+  top: 1px;
+  bottom: 1px;
   min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
   padding: 0 6px;
   border: 0;
-  border-inline-start: 2px solid var(--shot-tone);
-  border-inline-end: 1px solid var(--page);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--shot-tone) 24%, var(--page));
-  color: var(--text);
+  border-inline-end: 2px solid var(--surface-1);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-2);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
-.timeline-shot[data-shot='takeoff'] { --shot-tone: #82cbb2; }
-.timeline-shot[data-shot='landing'] { --shot-tone: #df9dad; }
-.timeline-shot[data-shot='hover'] { --shot-tone: #a5b4bf; }
-.timeline-shot[data-shot='smooth-glide'] { --shot-tone: #8dbbe0; }
-.timeline-shot[data-shot='orbit'] { --shot-tone: #c6adf0; }
-.timeline-shot[data-shot='gimbal-reveal'] { --shot-tone: #b7c77e; }
-.timeline-shot[data-shot='reposition'] { --shot-tone: #a3a7ec; }
+.timeline-shot[data-active='true'] {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface-1));
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
 button.timeline-shot:hover:not(:disabled):not([aria-disabled='true']),
 .timeline-shot:focus-visible {
-  background: color-mix(in srgb, var(--shot-tone) 36%, var(--page));
+  background: var(--surface-3);
+  border-color: var(--surface-1);
+  color: var(--text);
+}
+button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled='true']),
+.timeline-shot[data-active='true']:focus-visible {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-1));
+  border-color: var(--surface-1);
+  color: var(--accent-text);
 }
 .timeline-shot:focus-visible {
   outline: 2px solid var(--focus);
@@ -3568,7 +3727,7 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
     --timeline-h: 140px;
   }
   .timeline-with-data {
-    height: 172px;
+    height: 180px;
   }
   .timeline-lane {
     flex-basis: 20px;
@@ -3627,7 +3786,7 @@ button.replay-layout-toggle,
 .replay-toolbar span,
 .replay-dimensions,
 button.replay-buildings {
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
   background: var(--surface-1);
 }
@@ -3672,8 +3831,8 @@ button.replay-buildings {
 
 .replay-dimensions button[aria-pressed='true'],
 .replay-dimensions button[aria-pressed='true']:hover {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--surface-3);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -3702,9 +3861,9 @@ button.replay-layout-toggle[aria-pressed='true'],
 button.replay-layout-toggle[aria-pressed='true']:hover,
 button.replay-buildings[aria-pressed='true'],
 button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--accent);
-  border-color: var(--accent-hover);
-  color: var(--accent-ink);
+  background: var(--surface-3);
+  border-color: var(--hairline-hover);
+  color: var(--text);
 }
 
 .replay-dimensions button:focus-visible,

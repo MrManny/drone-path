@@ -37,10 +37,12 @@ afterEach(() => {
 
 function StageHarness({
   layout = 'split',
+  mapOpen = true,
   initialWidth = null,
   initialPipRect = null,
 }: {
   layout?: 'split' | 'overlay';
+  mapOpen?: boolean;
   initialWidth?: number | null;
   initialPipRect?: PipRect | null;
 }) {
@@ -52,6 +54,7 @@ function StageHarness({
       video={SESSION.video}
       sceneData={SESSION.scene}
       layout={layout}
+      mapOpen={mapOpen}
       onSwapLayout={() => {}}
       videoRef={videoRef}
       onScene={() => {}}
@@ -87,6 +90,18 @@ describe('PlayerStage resizable map pane (#476)', () => {
 
     rerender(<StageHarness layout="overlay" />);
     expect(screen.queryByRole('separator')).toBeNull();
+  });
+
+  it('hides the splitter and map card when mapOpen is false', () => {
+    const { rerender, container } = render(<StageHarness layout="split" mapOpen />);
+    expect(screen.getByRole('separator', { name: 'Resize map pane' })).toBeTruthy();
+    const card = container.querySelector('.map-card') as HTMLElement;
+    expect(card.hidden).toBe(false);
+
+    rerender(<StageHarness layout="split" mapOpen={false} />);
+    expect(screen.queryByRole('separator')).toBeNull();
+    expect(card.hidden).toBe(true);
+    expect(card.className).toContain('is-hidden');
   });
 
   it('resizes via keyboard arrows and Home/End within measured bounds', () => {

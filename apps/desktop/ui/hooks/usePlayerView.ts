@@ -45,6 +45,7 @@ export interface PlayerViewModel {
     video: UiSession['video'];
     sceneData: ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false };
     layout: StageLayout;
+    mapOpen: boolean;
     onSwapLayout: () => void;
     videoRef: RefObject<HTMLVideoElement | null>;
     onScene: ReturnType<typeof usePlayback>['handleScene'];
@@ -114,12 +115,20 @@ export function usePlayerView({
   } = usePlayback(video, durationSec, initialSeekSec, scrubReadout);
 
   const [layout, setLayout] = useState<StageLayout>('split');
+  const [mapOpen, setMapOpen] = useState(true);
   const [railWidth, setRailWidth] = useState<number | null>(null);
   const [pipRect, setPipRect] = useState<PipRect | null>(null);
-  const swap = useCallback(
-    () => setLayout((prev) => (prev === 'split' ? 'overlay' : 'split')),
-    [],
-  );
+  const swap = useCallback(() => {
+    setMapOpen((open) => {
+      if (!open) {
+        setLayout('overlay');
+        return true;
+      }
+      setLayout((prev) => (prev === 'split' ? 'overlay' : 'split'));
+      return true;
+    });
+  }, []);
+  const toggleMap = useCallback(() => setMapOpen((open) => !open), []);
 
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
@@ -198,6 +207,7 @@ export function usePlayerView({
       video,
       sceneData,
       layout,
+      mapOpen,
       onSwapLayout: swap,
       videoRef,
       onScene: handleScene,
@@ -216,7 +226,15 @@ export function usePlayerView({
       onPipRectChange: setPipRect,
       trackSeek,
     },
-    transport: { ready, playing, fps: video.fps, durationSec, timeRef, mapCredits },
+    transport: {
+      ready,
+      playing,
+      fps: video.fps,
+      durationSec,
+      timeRef,
+      mapCredits,
+      mapToggle: { open: mapOpen, onToggle: toggleMap },
+    },
     timeline: {
       fps: video.fps,
       frames: video.frames,
@@ -225,6 +243,7 @@ export function usePlayerView({
       scrubTo,
       scrubRef,
       playheadRef,
+      frame,
       src: video.src,
       data,
       scrubReadout,
