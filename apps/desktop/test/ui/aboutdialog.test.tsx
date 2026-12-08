@@ -8,13 +8,17 @@ import { LanguageProvider } from '../../ui/lib/i18n.js';
 afterEach(cleanup);
 
 describe('AboutDialog', () => {
-  it('shows the brand lockup, version, license and repository link', () => {
+  it('shows the app icon, version, license, description and external links', () => {
     render(<AboutDialog version="0.8.1" git={null} onClose={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'About' })).toBeTruthy();
     const body = document.querySelector('.about-body') as HTMLElement;
-    expect(body.querySelector('.brand')?.textContent).toBe('drone / path');
+    expect(body.querySelector('.about-icon')).toBeTruthy();
+    expect(body.querySelector('.about-name')?.textContent).toBe('Drone Path');
     expect(body.querySelector('.about-version')?.textContent).toBe('Version 0.8.1');
     expect(body.querySelector('.about-license')?.textContent).toBe('MIT license');
+    expect(body.querySelector('.about-desc')?.textContent).toContain('DJI flight paths');
+    const site = screen.getByRole('link', { name: 'dronepath.dev' });
+    expect(site.getAttribute('href')).toBe('https://dronepath.dev/');
     const link = screen.getByRole('link', { name: 'MrManny/drone-path' });
     expect(link.getAttribute('href')).toBe('https://github.com/MrManny/drone-path');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -43,14 +47,18 @@ describe('AboutDialog', () => {
     expect(document.querySelector('.about-license')?.textContent).toBe('MIT-Lizenz');
   });
 
-  it('closes from the Close control and the backdrop', () => {
+  it('closes from the Close controls and the backdrop', () => {
     const onClose = vi.fn();
     const { container } = render(
       <AboutDialog version="0.8.1" git={null} onClose={onClose} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+    expect(closeButtons).toHaveLength(2);
+    fireEvent.click(closeButtons[0]);
     expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.click(container.querySelector('.settings-overlay') as Element);
+    fireEvent.click(closeButtons[1]);
     expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(container.querySelector('.settings-overlay') as Element);
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

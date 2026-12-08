@@ -165,6 +165,16 @@ export function compileMarkdown(
         images.push({ raw: href, file });
         return `<img src="/manual/images/${escapeAttr(file)}" alt="${escapeAttr(text)}"${titleAttr(title)}>`;
       },
+      paragraph({ tokens }): string {
+        if (tokens.length === 1 && tokens[0].type === 'image') {
+          const rendered = this.parser.parseInline(tokens);
+          const caption = tokens[0].text?.trim() ?? '';
+          return caption
+            ? `<figure class="help-figure">${rendered}<figcaption>${escapeHtml(caption)}</figcaption></figure>\n`
+            : `<figure class="help-figure">${rendered}</figure>\n`;
+        }
+        return `<p>${this.parser.parseInline(tokens)}</p>\n`;
+      },
       html({ text }): string {
         // Comments disappear like on GitHub; any other raw HTML is escaped.
         return /^<!--[\s\S]*-->$/.test(text) ? '' : escapeHtml(text);

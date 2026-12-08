@@ -17,6 +17,7 @@ function installBridge() {
   const listeners: {
     updateReady?: () => void;
     restartFailed?: (failure: StructuredError) => void;
+    confirmStopExport?: () => void;
   } = {};
   const bridge = {
     pickExportOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: true, path: '/exports/a.mp4' })),
@@ -24,6 +25,13 @@ function installBridge() {
     cancelExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
     pickTrackOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: true, path: '/exports/a.json' })),
     saveTrack: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
+    onConfirmStopExport: vi.fn((cb: () => void) => {
+      listeners.confirmStopExport = cb;
+      return () => {
+        listeners.confirmStopExport = undefined;
+      };
+    }),
+    respondStopExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
     onUpdateReady: vi.fn((cb: () => void) => {
       listeners.updateReady = cb;
       return () => {
@@ -50,6 +58,11 @@ function installBridge() {
     emitRestartFailed: (failure: StructuredError) => {
       act(() => {
         listeners.restartFailed?.(failure);
+      });
+    },
+    emitConfirmStopExport: () => {
+      act(() => {
+        listeners.confirmStopExport?.();
       });
     },
   };
@@ -253,5 +266,27 @@ describe('useAppModals', () => {
     });
     expect(result.current.dialogs.active).toBe('export');
     expect(result.current.trackSave.phase).toBeNull();
+  });
+
+  it('tracks the in-app stop-export confirmation prompt and answers through IPC', () => {
+    const { bridge, emitConfirmStopExport } = installBridge();
+    const { result } = renderHook(() => useAppModals());
+
+    expect(result.current.stopExportPrompt).toBe(false);
+    emitConfirmStopExport();
+    expect(result.current.stopExportPrompt).toBe(true);
+
+    act(() => {
+      result.current.answerStopExport(false);
+    });
+    expect(result.current.stopExportPrompt).toBe(false);
+    expect(bridge.respondStopExport).toHaveBeenLastCalledWith(false);
+
+    emitConfirmStopExport();
+    act(() => {
+      result.current.answerStopExport(true);
+    });
+    expect(result.current.stopExportPrompt).toBe(false);
+    expect(bridge.respondStopExport).toHaveBeenLastCalledWith(true);
   });
 });

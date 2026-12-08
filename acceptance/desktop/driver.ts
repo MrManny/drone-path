@@ -1407,7 +1407,7 @@ export class DesktopAppDriver {
     const dialog = page.getByRole('dialog', { name: 'Watched folders', exact: true });
     await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
     await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: UI_WAIT_MS });
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
     await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     const workspace = this.requireWorkspace();
     workspace.unwatch(folderName);

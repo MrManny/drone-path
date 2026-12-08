@@ -156,7 +156,7 @@ If a watched folder resides on a disconnected external drive or SD card, or if i
 - Watched folders whose files are missing or unreachable show an **Offline** badge and dim the folder name when expanded.
 - Opening an offline recording or using **Reveal in folder** is disabled until you reconnect the drive and click **Rescan**.
 
-To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove missing recordings…**, and confirm **Remove missing recordings** in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
+To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove offline entries…**, and confirm removal in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
 
 ## Keyboard navigation
 

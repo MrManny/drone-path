@@ -7,7 +7,9 @@ import type { StructuredError } from '../../shared/errors.js';
 import { ARCHIVE_EXPORT_FORMATS } from '../../shared/ipc.js';
 import type { ArchiveExportFormat } from '../lib/backend.js';
 import { appBridge } from '../lib/backend.js';
+import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import { useTranslation } from '../lib/i18n.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { ExportDoneActions } from './ExportDoneActions.js';
@@ -55,6 +57,7 @@ export function ArchiveExportModal({
   const [phase, setPhase] = useState<'form' | 'exporting' | 'done'>('form');
   const [exportedPath, setExportedPath] = useState<string | null>(null);
   const [error, setError] = useState<StructuredError | null>(null);
+  const { promptPath: replacePromptPath, confirmReplace, answerReplace } = useReplaceConfirm();
 
   const parsedRedact = Number(redactInput);
   const redactValid =
@@ -76,6 +79,9 @@ export function ArchiveExportModal({
       const pick = await bridge.pickArchiveExportOutput(format);
       if (!pick.ok) {
         if (!pick.canceled) setError(fromIpcFailure(pick));
+        return;
+      }
+      if (pick.exists && !(await confirmReplace(pick.path))) {
         return;
       }
 
@@ -128,141 +134,166 @@ export function ArchiveExportModal({
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
 
-  return (
-    <DialogShell
-      title={
-        effectiveScope === 'flight'
-          ? t('archiveExportModal.flightTitle')
-          : t('archiveExportModal.title')
-      }
-      panelClass="archive-export-panel"
-      onClose={onClose}
-      closeOnBackdrop={!busy}
-      blockedReason={busy ? t('archiveExportModal.busyClose') : undefined}
-      focusKey={phase}
-    >
-      <div>
-        <p className="phase-status" role="status">
-          {phaseText}
-        </p>
-        {phase === 'form' ? (
-          <div className="archive-export-options">
-            <div className="settings-row">
-              <label className="settings-label" htmlFor={formatId}>
-                {t('archiveExportModal.format')}
-              </label>
-              <select
-                id={formatId}
-                value={format}
-                onChange={(event) => setFormat(event.target.value as ArchiveExportFormat)}
-              >
-                {ARCHIVE_EXPORT_FORMATS.map((value) => (
-                  <option key={value} value={value}>
-                    {formatLabels[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
+  const scopeSubtitle =
+    effectiveScope === 'flight'
+      ? scopeLabel
+        ? t('archiveExportModal.selectedFlightNamedNote', { name: scopeLabel })
+        : t('archiveExportModal.selectedFlightNote')
+      : effectiveScope === 'filtered'
+        ? t('archiveExportModal.filteredNote')
+        : t('archiveExportModal.allArchiveNote');
 
-            <fieldset className="settings-group">
-              <legend>{t('archiveExportModal.privacyAndMap')}</legend>
-              <label className="settings-row toggle-row">
-                <input
-                  type="checkbox"
-                  className="toggle"
-                  checked={redactEnabled}
-                  onChange={(event) => setRedactEnabled(event.target.checked)}
-                />
-                <span>{t('archiveExportModal.redactLaunch')}</span>
-              </label>
-              {redactEnabled ? (
-                <div className="settings-row">
-                  <label className="settings-label" htmlFor={redactInputId}>
-                    {t('archiveExportModal.redactRadius')}
+  return (
+    <>
+      <DialogShell
+        title={
+          effectiveScope === 'flight'
+            ? t('archiveExportModal.flightTitle')
+            : t('archiveExportModal.title')
+        }
+        subtitle={scopeSubtitle}
+        panelClass="archive-export-panel"
+        onClose={onClose}
+        closeOnBackdrop={!busy}
+        blockedReason={busy ? t('archiveExportModal.busyClose') : undefined}
+        focusKey={phase}
+      >
+        <div>
+          <p className="phase-status" role="status">
+            {phaseText}
+          </p>
+          {phase === 'form' ? (
+            <div className="archive-export-options">
+              <div className="settings-field-stack">
+                <label className="settings-sublabel" htmlFor={formatId}>
+                  {t('archiveExportModal.format')}
+                </label>
+                <select
+                  id={formatId}
+                  className="settings-full-select"
+                  value={format}
+                  onChange={(event) => setFormat(event.target.value as ArchiveExportFormat)}
+                >
+                  {ARCHIVE_EXPORT_FORMATS.map((value) => (
+                    <option key={value} value={value}>
+                      {formatLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <fieldset className="settings-group">
+                <legend>{t('archiveExportModal.privacyAndMap')}</legend>
+                <div className="export-option-block">
+                  <label className="settings-row toggle-row export-option-check">
+                    <input
+                      type="checkbox"
+                      checked={redactEnabled}
+                      onChange={(event) => setRedactEnabled(event.target.checked)}
+                    />
+                    <span className="export-option-label">{t('archiveExportModal.redactLaunch')}</span>
                   </label>
-                  <input
-                    id={redactInputId}
-                    type="number"
-                    min={1}
-                    step={50}
-                    aria-invalid={!redactValid}
-                    value={redactInput}
-                    onChange={(event) => setRedactInput(event.target.value)}
-                  />
-                  <span className="field-unit">{t('archiveExportModal.metersUnit')}</span>
-                  {!redactValid ? (
-                    <span className="field-message">
-                      {t('field.mustBe', { rule: t('archiveExportModal.positiveMeters') })}
-                    </span>
+                  <p className="export-option-desc">{t('archiveExportModal.redactLaunchHelp')}</p>
+                  {redactEnabled ? (
+                    <div className="export-option-nested">
+                      <label className="export-nested-label" htmlFor={redactInputId}>
+                        {t('archiveExportModal.redactRadius')}
+                      </label>
+                      <div className="export-nested-input-row">
+                        <div className="export-nested-input-inline">
+                          <input
+                            id={redactInputId}
+                            type="number"
+                            min={1}
+                            step={50}
+                            aria-invalid={!redactValid}
+                            value={redactInput}
+                            onChange={(event) => setRedactInput(event.target.value)}
+                          />
+                          <span className="field-unit">{t('archiveExportModal.metersUnit')}</span>
+                        </div>
+                        {!redactValid ? (
+                          <span className="field-message">
+                            {t('field.mustBe', { rule: t('archiveExportModal.positiveMeters') })}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
                   ) : null}
                 </div>
-              ) : null}
 
-              {format === 'html' ? (
-                <>
-                  <label className="settings-row toggle-row">
-                    <input
-                      type="checkbox"
-                      className="toggle"
-                      disabled={redactEnabled}
-                      checked={includeGaze && !redactEnabled}
-                      onChange={(event) => setIncludeGaze(event.target.checked)}
-                    />
-                    <span>{t('archiveExportModal.includeGaze')}</span>
-                  </label>
-                  <label className="settings-row toggle-row">
-                    <input
-                      type="checkbox"
-                      className="toggle"
-                      checked={offline}
-                      onChange={(event) => setOffline(event.target.checked)}
-                    />
-                    <span>{t('archiveExportModal.offlineMap')}</span>
-                  </label>
-                </>
-              ) : null}
-            </fieldset>
-
-            {effectiveScope === 'flight' ? (
-              <p className="hint">
-                {scopeLabel
-                  ? t('archiveExportModal.selectedFlightNamedNote', { name: scopeLabel })
-                  : t('archiveExportModal.selectedFlightNote')}
-              </p>
-            ) : effectiveScope === 'filtered' ? (
-              <p className="hint">{t('archiveExportModal.filteredNote')}</p>
-            ) : null}
-          </div>
-        ) : null}
-        {phase === 'exporting' ? <ExportRunning fraction={null} error={error} /> : null}
-        {phase !== 'exporting' && error ? <ErrorNotice error={error} /> : null}
-        {phase === 'done' && exportedPath ? (
-          <p className="export-path" title={exportedPath}>
-            {exportedPath}
-          </p>
-        ) : null}
-      </div>
-      <div className="dialog-actions">
-        {phase === 'form' ? (
-          <>
-            <button type="button" onClick={onClose}>
-              {t('archiveExportModal.cancel')}
-            </button>
-            <button
-              type="button"
-              className="dialog-primary"
-              data-phase-focus
-              disabled={!redactValid}
-              onClick={() => void handleStartExport()}
-            >
-              {t('archiveExportModal.startExport')}
-            </button>
-          </>
-        ) : null}
-        {phase === 'done' && exportedPath ? (
-          <ExportDoneActions onReveal={() => void handleReveal()} />
-        ) : null}
-      </div>
-    </DialogShell>
+                {format === 'html' ? (
+                  <>
+                    <div className="export-option-block">
+                      <label className="settings-row toggle-row export-option-check">
+                        <input
+                          type="checkbox"
+                          disabled={redactEnabled}
+                          checked={includeGaze && !redactEnabled}
+                          onChange={(event) => setIncludeGaze(event.target.checked)}
+                        />
+                        <span className="export-option-label">{t('archiveExportModal.includeGaze')}</span>
+                      </label>
+                      <p className="export-option-desc">{t('archiveExportModal.includeGazeHelp')}</p>
+                    </div>
+                    <div className="export-option-block">
+                      <label className="settings-row toggle-row export-option-check">
+                        <input
+                          type="checkbox"
+                          checked={offline}
+                          onChange={(event) => setOffline(event.target.checked)}
+                        />
+                        <span className="export-option-label">{t('archiveExportModal.offlineMap')}</span>
+                      </label>
+                      <p className="export-option-desc">{t('archiveExportModal.offlineMapHelp')}</p>
+                    </div>
+                  </>
+                ) : null}
+              </fieldset>
+            </div>
+          ) : null}
+          {phase === 'exporting' ? <ExportRunning fraction={null} error={error} /> : null}
+          {phase !== 'exporting' && error ? <ErrorNotice error={error} /> : null}
+          {phase === 'done' && exportedPath ? (
+            <p className="export-path dialog-path-box" title={exportedPath}>
+              {exportedPath}
+            </p>
+          ) : null}
+        </div>
+        <div className="dialog-actions">
+          {phase === 'form' ? (
+            <>
+              <button type="button" className="dialog-ghost" onClick={onClose}>
+                {t('archiveExportModal.cancel')}
+              </button>
+              <button
+                type="button"
+                className="dialog-primary"
+                data-phase-focus
+                disabled={!redactValid}
+                onClick={() => void handleStartExport()}
+              >
+                {t('archiveExportModal.startExport')}
+              </button>
+            </>
+          ) : null}
+          {phase === 'done' && exportedPath ? (
+            <ExportDoneActions onReveal={() => void handleReveal()} />
+          ) : null}
+        </div>
+      </DialogShell>
+      {replacePromptPath ? (
+        <ConfirmDialog
+          title={t('confirmReplace.title')}
+          message={t('confirmReplace.message')}
+          detailPath={replacePromptPath}
+          confirmLabel={t('confirmReplace.action')}
+          cancelLabel={t('archiveExportModal.cancel')}
+          confirmTone="danger"
+          onConfirm={() => answerReplace(true)}
+          onCancel={() => answerReplace(false)}
+        />
+      ) : null}
+    </>
   );
 }

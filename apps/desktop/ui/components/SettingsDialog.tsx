@@ -7,7 +7,6 @@ import type { Locale } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
 import { DialogShell } from './DialogShell.js';
 import { Notice } from './Notice.js';
-import { SelectField } from './SelectField.js';
 import { WatchedFoldersPanel } from './WatchedFoldersPanel.js';
 import type { WatchedFoldersPanelProps } from './WatchedFoldersPanel.js';
 
@@ -26,7 +25,8 @@ export function SettingsDialog({ preference, saving, error, onSelect, folders, o
   const pruning = folders?.pruning ?? false;
   return (
     <DialogShell
-      title={t('settings.title')}
+      title={confirmPruneOpen ? t('archiveWorkspace.pruneOfflineTitle') : t('settings.title')}
+      panelClass={confirmPruneOpen ? 'confirm-panel' : 'settings-dialog-panel'}
       focusKey={confirmPruneOpen ? 'prune' : 'settings'}
       closeOnBackdrop={!pruning}
       blockedReason={pruning ? t('archiveWorkspace.pruningOffline') : undefined}
@@ -34,28 +34,62 @@ export function SettingsDialog({ preference, saving, error, onSelect, folders, o
         if (!pruning) onClose();
       }}
     >
-      <SelectField
-        label={t('settings.language')}
-        value={preference ?? ''}
-        disabled={saving}
-        options={[
-          { value: '', label: t('settings.system') },
-          ...locales.map((locale) => ({ value: locale, label: languageName(locale) })),
-        ]}
-        onValue={(value) => onSelect(isLocale(value) ? value : null)}
-      />
-      {error ? <Notice tone="danger">{t('settings.saveError')}</Notice> : null}
-      {folders ? (
-        <fieldset className="settings-group">
-          <legend>{t('archiveWorkspace.watchedFolders')}</legend>
-          <WatchedFoldersPanel
-            {...folders}
-            confirmPruneOpen={confirmPruneOpen}
-            onConfirmPruneChange={setConfirmPruneOpen}
-            primaryAdd={false}
-          />
-        </fieldset>
-      ) : null}
+      {confirmPruneOpen && folders ? (
+        <WatchedFoldersPanel
+          {...folders}
+          confirmPruneOpen={confirmPruneOpen}
+          onConfirmPruneChange={setConfirmPruneOpen}
+          primaryAdd={false}
+        />
+      ) : (
+        <>
+          <fieldset className="settings-group settings-section-first">
+            <legend>{t('settings.language')}</legend>
+            <div className="settings-field-stack">
+              <span className="settings-sublabel" aria-hidden="true">
+                {t('settings.displayLanguage')}
+              </span>
+              <select
+                className="settings-full-select"
+                aria-label={t('settings.language')}
+                value={preference ?? ''}
+                disabled={saving}
+                onChange={(e) => onSelect(isLocale(e.target.value) ? e.target.value : null)}
+              >
+                <option value="">{t('settings.system')}</option>
+                {locales.map((locale) => (
+                  <option key={locale} value={locale}>
+                    {languageName(locale)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
+          {error ? <Notice tone="danger">{t('settings.saveError')}</Notice> : null}
+          {folders ? (
+            <fieldset className="settings-group settings-section-divided">
+              <legend>{t('archiveWorkspace.watchedFolders')}</legend>
+              <WatchedFoldersPanel
+                {...folders}
+                confirmPruneOpen={confirmPruneOpen}
+                onConfirmPruneChange={setConfirmPruneOpen}
+                primaryAdd={false}
+                footerActions={
+                  <button type="button" className="dialog-primary" onClick={onClose}>
+                    {t('mapAppearanceModal.done')}
+                  </button>
+                }
+              />
+            </fieldset>
+          ) : (
+            <div className="dialog-actions">
+              <button type="button" className="dialog-primary" onClick={onClose}>
+                {t('mapAppearanceModal.done')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </DialogShell>
   );
 }

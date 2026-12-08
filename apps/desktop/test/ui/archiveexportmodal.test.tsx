@@ -116,3 +116,70 @@ describe('ArchiveExportModal done phase', () => {
     expect(bridge.revealExportOutput).toHaveBeenCalledWith({ out: OUT });
   });
 });
+
+describe('ArchiveExportModal guidance, scopes, and replace confirmation', () => {
+  it('states scope subtitles near the title for archive, filtered archive, and flight exports', () => {
+    installBridge();
+    const { rerender } = render(<ArchiveExportModal onClose={vi.fn()} />);
+    expect(screen.getByText('Exports the entire archive.')).toBeTruthy();
+
+    rerender(<ArchiveExportModal scope="filtered" onClose={vi.fn()} />);
+    expect(screen.getByText('Exports the recordings matching the active filters.')).toBeTruthy();
+
+    rerender(<ArchiveExportModal scope="flight" scopeLabel="Morning Flight" onClose={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'Export flight' })).toBeTruthy();
+    expect(screen.getByText('Exports the selected flight (Morning Flight).')).toBeTruthy();
+  });
+
+  it('shows HTML-only options with guidance and disables gaze while redacting launch', () => {
+    installBridge();
+    const { dialog } = renderModal();
+    expect(within(dialog).getByLabelText('Redact launch area')).toBeTruthy();
+    expect(within(dialog).getByText(/Trims points near takeoff and landing/)).toBeTruthy();
+    expect(within(dialog).queryByLabelText('Include camera gaze footprints')).toBeNull();
+    expect(within(dialog).queryByLabelText('Offline map (no online basemaps)')).toBeNull();
+
+    fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'html' } });
+    expect(within(dialog).getByRole('group', { name: 'Privacy and map options' })).toBeTruthy();
+    expect(within(dialog).getByText(/estimated camera ground coverage/)).toBeTruthy();
+    expect(within(dialog).getByText(/Bundles offline vector terrain/)).toBeTruthy();
+
+    const redact = within(dialog).getByLabelText<HTMLInputElement>('Redact launch area');
+    const gaze = within(dialog).getByLabelText<HTMLInputElement>('Include camera gaze footprints');
+    expect(gaze.disabled).toBe(false);
+    fireEvent.click(redact);
+    expect(gaze.disabled).toBe(true);
+
+    fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'kml' } });
+    expect(within(dialog).queryByLabelText('Include camera gaze footprints')).toBeNull();
+    expect(within(dialog).queryByLabelText('Offline map (no online basemaps)')).toBeNull();
+  });
+
+  it('gates overwriting an existing file behind an in-app replace confirmation', async () => {
+    const { bridge } = installBridge();
+    bridge.pickArchiveExportOutput.mockResolvedValue({ ok: true, path: OUT, exists: true } as {
+      ok: true;
+      path: string;
+      exists?: boolean;
+    });
+    const { dialog } = renderModal();
+
+    await startExport(dialog);
+    const confirm = screen.getByRole('dialog', { name: 'Replace existing file?' });
+    expect(within(confirm).getByText(OUT)).toBeTruthy();
+    expect(bridge.exportArchive).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    });
+    expect(screen.queryByRole('dialog', { name: 'Replace existing file?' })).toBeNull();
+    expect(bridge.exportArchive).not.toHaveBeenCalled();
+
+    await startExport(dialog);
+    const reopened = screen.getByRole('dialog', { name: 'Replace existing file?' });
+    await act(async () => {
+      fireEvent.click(within(reopened).getByRole('button', { name: 'Replace file' }));
+    });
+    expect(bridge.exportArchive).toHaveBeenCalledTimes(1);
+  });
+});

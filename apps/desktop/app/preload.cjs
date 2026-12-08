@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('dronepath', {
   getUpdateState: (...args) => ipcRenderer.invoke('dronepath:update:state', ...args),
   restartToUpdate: (...args) => ipcRenderer.invoke('dronepath:update:restart', ...args),
   closeWindow: (...args) => ipcRenderer.invoke('dronepath:window:close', ...args),
+  respondStopExport: (...args) => ipcRenderer.invoke('dronepath:window:respond-stop-export', ...args),
   pickArchiveFolder: (...args) => ipcRenderer.invoke('dronepath:archive:pick-folder', ...args),
   listArchiveRoots: (...args) => ipcRenderer.invoke('dronepath:archive:roots', ...args),
   removeArchiveRoot: (...args) => ipcRenderer.invoke('dronepath:archive:remove-root', ...args),
@@ -53,4 +54,5 @@ contextBridge.exposeInMainWorld('dronepath', {
   onUpdateReady: (cb) => subscribe('dronepath:update:ready', () => cb()),
   onUpdateRestartFailed: (cb) => subscribe('dronepath:update:restart-failed', cb),
   onArchiveScanProgress: (cb) => subscribe('dronepath:archive:scan-progress', cb),
+  onConfirmStopExport: (cb) => subscribe('dronepath:window:confirm-stop-export', () => cb()),
 });

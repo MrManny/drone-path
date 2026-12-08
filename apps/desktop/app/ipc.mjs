@@ -2,7 +2,6 @@
 // the handle() envelope answers the renderer with { ok: false, code, detail?, params? }.
 
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { dialog, ipcMain, shell } from 'electron';
 
@@ -18,7 +17,11 @@ import { showDialogWithParent } from './shell.mjs';
 /**
  * @typedef {import('../dist/shellcontroller.js').IpcController} IpcController
  * @typedef {import('../dist/shared/desktop-i18n/messages.js').Translate} Translate
- * @typedef {{ devUrl: string | null; log: (message: string) => void }} IpcHandlersOptions
+ * @typedef {{
+ *   devUrl: string | null;
+ *   log: (message: string) => void;
+ *   onStopExportResponse?: (stop: boolean) => void;
+ * }} IpcHandlersOptions
  */
 
 // Only this app's window may drive the session state machine.
@@ -66,33 +69,8 @@ function handleQuery(devUrl, channel, fn) {
 }
 
 // The native dialog confirmed the name as typed, but the extension may have
-// been appended after it: re-check the final path on every platform so an
-// existing file is never replaced without a confirmation.
-/**
- * @param {IpcController} controller
- * @param {Translate} t
- * @param {string} chosen
- * @returns {Promise<boolean>}
- */
-async function confirmReplace(controller, t, chosen) {
-  if (!fs.existsSync(chosen)) return true;
-  /** @type {Electron.MessageBoxOptions} */
-  const box = {
-    type: 'warning',
-    buttons: [t('native.replace'), t('native.cancel')],
-    defaultId: 1,
-    cancelId: 1,
-    message: t('native.replaceFile', { name: path.basename(chosen) }),
-    detail: chosen,
-  };
-  const confirm = await showDialogWithParent(
-    controller.liveWindow(),
-    dialog.showMessageBox.bind(dialog),
-    box,
-  );
-  return confirm.response === 0;
-}
-
+// been appended after it: report whether the final path already exists so
+// the UI can present the app-styled replacement confirmation.
 /**
  * @param {IpcController} controller
  * @param {{
@@ -101,11 +79,10 @@ async function confirmReplace(controller, t, chosen) {
  *   filters: Electron.FileFilter[];
  *   extensions: readonly string[];
  *   defaultExtension: string;
- *   t: Translate;
  * }} params
- * @returns {Promise<{ ok: true; path: string } | { ok: false; canceled: true }>}
+ * @returns {Promise<{ ok: true; path: string; exists?: boolean } | { ok: false; canceled: true }>}
  */
-async function pickSavePath(controller, { title, defaultPath, filters, extensions, defaultExtension, t }) {
+async function pickSavePath(controller, { title, defaultPath, filters, extensions, defaultExtension }) {
   /** @type {Electron.SaveDialogOptions} */
   const options = { title, defaultPath, filters };
   const result = await showDialogWithParent(
@@ -115,8 +92,9 @@ async function pickSavePath(controller, { title, defaultPath, filters, extension
   );
   if (result.canceled || !result.filePath) return { ok: false, canceled: true };
   const chosen = resolveSavePath(result.filePath, extensions, defaultExtension);
-  if (!(await confirmReplace(controller, t, chosen))) return { ok: false, canceled: true };
-  return { ok: true, path: chosen };
+  return fs.existsSync(chosen)
+    ? { ok: true, path: chosen, exists: true }
+    : { ok: true, path: chosen };
 }
 
 /**
@@ -170,7 +148,6 @@ function registerExportHandlers(controller, devUrl) {
       filters: [{ name: t('native.mp4Video'), extensions: ['mp4'] }],
       extensions: ['mp4'],
       defaultExtension: 'mp4',
-      t,
     });
     if (result.ok) controller.approveExportOut(result.path);
     return result;
@@ -237,7 +214,6 @@ function registerTrackHandlers(controller, devUrl, log) {
       filters: formatFilters(TRACK_FORMAT_VALUES, 'json', t),
       extensions: [...TRACK_FORMAT_VALUES],
       defaultExtension: 'json',
-      t,
     });
     if (result.ok) controller.approveTrackOut(result.path);
     return result;
@@ -261,11 +237,15 @@ function registerUpdateHandlers(controller, devUrl) {
 /**
  * @param {IpcController} controller
  * @param {string | null} devUrl
+ * @param {(stop: boolean) => void} [onStopExportResponse]
  */
-function registerWindowHandlers(controller, devUrl) {
+function registerWindowHandlers(controller, devUrl, onStopExportResponse) {
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.closeWindow, () => {
     // The window's close handler runs the running-export guard.
     controller.closeWindow();
+  });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.respondStopExport, (stop) => {
+    onStopExportResponse?.(Boolean(stop));
   });
 }
 
@@ -333,7 +313,6 @@ function registerArchiveHandlers(controller, devUrl, log) {
       filters: formatFilters(ARCHIVE_EXPORT_FORMATS, targetFormat, t),
       extensions: [...ARCHIVE_EXPORT_FORMATS],
       defaultExtension: targetFormat,
-      t,
     });
     if (result.ok) controller.approveArchiveExportOut(result.path);
     return result;
@@ -357,7 +336,7 @@ function registerArchiveHandlers(controller, devUrl, log) {
  * @param {IpcController} controller
  * @param {IpcHandlersOptions} options
  */
-export function registerIpcHandlers(controller, { devUrl, log }) {
+export function registerIpcHandlers(controller, { devUrl, log, onStopExportResponse }) {
   registerSessionHandlers(controller, devUrl);
   const buildings = createBuildingLookup(replayBuildingCacheDir());
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.loadReplayBuildings, buildings.load);
@@ -367,6 +346,6 @@ export function registerIpcHandlers(controller, { devUrl, log }) {
   registerExportHandlers(controller, devUrl);
   registerTrackHandlers(controller, devUrl, log);
   registerUpdateHandlers(controller, devUrl);
-  registerWindowHandlers(controller, devUrl);
+  registerWindowHandlers(controller, devUrl, onStopExportResponse);
   registerArchiveHandlers(controller, devUrl, log);
 }

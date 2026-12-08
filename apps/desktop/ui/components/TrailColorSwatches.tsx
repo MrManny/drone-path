@@ -23,6 +23,8 @@ export function TrailColorSwatches({ value, onChange }: TrailColorSwatchesProps)
     setPrevValue(value);
     if (value === null) setCustomOpen(false);
   }
+  const customActive = customOpen || swatchIdFor(value) === 'custom';
+  const customDotColor = swatchIdFor(value) === 'custom' ? value : null;
   return (
     <div>
       <div className="trail-swatches" role="group" aria-label={t('trailColorSwatches.trailColor')}>
@@ -50,24 +52,34 @@ export function TrailColorSwatches({ value, onChange }: TrailColorSwatchesProps)
         <button
           type="button"
           className="trail-swatch trail-swatch-custom"
-          aria-pressed={customOpen}
+          aria-pressed={customActive}
           onClick={() => setCustomOpen(true)}
         >
-          {customSwatch(t).label}
+          {customDotColor ? (
+            <span
+              className="trail-swatch-dot"
+              style={{ background: customDotColor }}
+              aria-hidden="true"
+            />
+          ) : null}
+          <span className="trail-swatch-label">{customSwatch(t).label}</span>
         </button>
       </div>
       {customOpen ? (
-        <ColorField
-          label={t('trailColorSwatches.hex')}
-          value={value}
-          parse={(raw) => asTrailColor(raw, 'trail color')}
-          rule={t('trailColorSwatches.hexRule')}
-          onValue={(next) => {
-            // Clearing the field means the style default, so custom mode ends.
-            if (next === null) setCustomOpen(false);
-            return onChange(next);
-          }}
-        />
+        <div className="trail-custom-hex">
+          <ColorField
+            label={t('trailColorSwatches.hex')}
+            value={value}
+            parse={(raw) => asTrailColor(raw, 'trail color')}
+            rule={t('trailColorSwatches.hexRule')}
+            hint={t('trailColorSwatches.hexHint')}
+            onValue={(next) => {
+              // Clearing the field means the style default, so custom mode ends.
+              if (next === null) setCustomOpen(false);
+              return onChange(next);
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

@@ -95,23 +95,27 @@ export async function pickRecording(controller) {
   return picked;
 }
 
+/** @type {((stop: boolean) => void) | null} */
+let resolveStopExportPrompt = null;
+
+/** @param {boolean} stop */
+function answerStopExportPrompt(stop) {
+  const resolve = resolveStopExportPrompt;
+  resolveStopExportPrompt = null;
+  resolve?.(stop);
+}
+
 /**
  * @param {ShellWindow | null} win
- * @param {Translate} t
  * @returns {Promise<boolean>}
  */
-async function confirmStopExport(win, t) {
-  /** @type {Electron.MessageBoxOptions} */
-  const box = {
-    type: 'warning',
-    buttons: [t('native.stopExport'), t('native.keepExporting')],
-    defaultId: 1,
-    cancelId: 1,
-    message: t('native.exportInProgress'),
-    detail: t('native.closeExportDetail'),
-  };
-  const { response } = await showDialogWithParent(win, dialog.showMessageBox.bind(dialog), box);
-  return response === 0;
+function confirmStopExport(win) {
+  if (!win || win.isDestroyed()) return Promise.resolve(false);
+  answerStopExportPrompt(false);
+  return new Promise((resolve) => {
+    resolveStopExportPrompt = resolve;
+    win.webContents.send(IPC_EVENT_CHANNELS.onConfirmStopExport);
+  });
 }
 
 /**
@@ -384,6 +388,7 @@ function createWindow(controller, devUrl) {
   });
   controller.setWindow(win);
   win.on('closed', () => {
+    answerStopExportPrompt(false);
     controller.setWindow(null);
   });
   // Web links (e.g. in the user manual) open in the system browser, never in
@@ -443,7 +448,11 @@ async function startup() {
         },
       }),
     );
-    registerIpcHandlers(controller.ipc, { devUrl, log });
+    registerIpcHandlers(controller.ipc, {
+      devUrl,
+      log,
+      onStopExportResponse: answerStopExportPrompt,
+    });
     ensureUiExport(devUrl);
     const csp = buildRendererCsp({
       devUrl,

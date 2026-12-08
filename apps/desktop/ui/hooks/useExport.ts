@@ -12,6 +12,7 @@ import { cancelExport, chooseAndExport, runDoneAction } from '../lib/exportflow.
 import type { ExportEvent, ExportState } from '../lib/exportstate.js';
 import { exportReducer, initialExportState } from '../lib/exportstate.js';
 import { useMountedRef } from './useMountedRef.js';
+import { useReplaceConfirm } from './useReplaceConfirm.js';
 
 interface ExportSlot {
   state: ExportState | null;
@@ -53,18 +54,21 @@ export interface ExportController {
   state: ExportState | null;
   targetClip: ArchiveClipDto | null;
   busy: boolean;
+  replacePromptPath: string | null;
   open: (settings: RenderConfig, clip?: ArchiveClipDto | null) => void;
   close: () => void;
   reset: () => void;
   dispatch: (event: ExportEvent) => void;
   start: (settings: RenderConfig) => void;
   cancel: () => void;
+  answerReplace: (confirmed: boolean) => void;
   runDone: (call: (deps: ExportFlowDeps) => Promise<ExportAck>) => void;
 }
 
 export function useExport(
   initial: ExportState | null = null,
   initialClip: ArchiveClipDto | null = null,
+  onSettled?: () => void,
 ): ExportController {
   const [{ state, clip }, dispatchRaw] = useReducer(reduceExport, {
     state: initial,
@@ -74,6 +78,7 @@ export function useExport(
   const sizesRef = useRef<{ width: number; height: number } | null>(null);
   const generationRef = useRef(0);
   const pickingRef = useRef(false);
+  const { promptPath: replacePromptPath, confirmReplace, answerReplace } = useReplaceConfirm();
 
   useEffect(() => {
     const bridge = tryAppBridge();
@@ -81,14 +86,15 @@ export function useExport(
     const offCapture = bridge.onExportCapture?.((progress) =>
       dispatchRaw({ type: 'event', event: { type: 'capture', progress } }),
     );
-    const offDone = bridge.onExportDone?.((outcome) =>
-      dispatchRaw({ type: 'event', event: { type: 'finish', outcome } }),
-    );
+    const offDone = bridge.onExportDone?.((outcome) => {
+      dispatchRaw({ type: 'event', event: { type: 'finish', outcome } });
+      onSettled?.();
+    });
     return () => {
       offCapture?.();
       offDone?.();
     };
-  }, []);
+  }, [onSettled]);
 
   const open = useCallback(
     (settings: RenderConfig, nextClip: ArchiveClipDto | null = null): void => {
@@ -109,15 +115,17 @@ export function useExport(
   const close = useCallback((): void => {
     generationRef.current += 1;
     pickingRef.current = false;
+    answerReplace(false);
     dispatchRaw({ type: 'close' });
-  }, []);
+  }, [answerReplace]);
 
   const reset = useCallback((): void => {
     sizesRef.current = null;
     generationRef.current += 1;
     pickingRef.current = false;
+    answerReplace(false);
     dispatchRaw({ type: 'close' });
-  }, []);
+  }, [answerReplace]);
 
   const dispatch = useCallback(
     (event: ExportEvent): void => {
@@ -139,7 +147,7 @@ export function useExport(
       const gen = generationRef.current;
       const isActive = (): boolean => mountedRef.current && generationRef.current === gen;
       void chooseAndExport(
-        flowDeps(clip?.path ?? null),
+        { ...flowDeps(clip?.path ?? null), confirmReplace },
         { settings, form: state.form },
         (event) => dispatchRaw({ type: 'event', event }),
         isActive,
@@ -147,7 +155,7 @@ export function useExport(
         if (generationRef.current === gen) pickingRef.current = false;
       });
     },
-    [state, clip, mountedRef],
+    [state, clip, mountedRef, confirmReplace],
   );
 
   const cancel = useCallback((): void => {
@@ -162,12 +170,14 @@ export function useExport(
     state,
     targetClip: clip,
     busy: state?.phase === 'running',
+    replacePromptPath,
     open,
     close,
     reset,
     dispatch,
     start,
     cancel,
+    answerReplace,
     runDone,
   };
 }

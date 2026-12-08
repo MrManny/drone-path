@@ -100,7 +100,7 @@ describe('WatchedFoldersPanel', () => {
       />,
     );
 
-    const pruneButton = screen.getByRole('button', { name: 'Remove missing recordings…' });
+    const pruneButton = screen.getByRole('button', { name: 'Remove offline entries…' });
     pruneButton.focus();
     fireEvent.click(pruneButton);
 
@@ -109,7 +109,7 @@ describe('WatchedFoldersPanel', () => {
 
     fireEvent.click(cancelButton);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove missing recordings…' }),
+      screen.getByRole('button', { name: 'Remove offline entries…' }),
     );
   });
 });

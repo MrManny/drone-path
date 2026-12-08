@@ -29,6 +29,7 @@ export const IPC_INVOKE_CHANNELS = {
   getUpdateState: 'dronepath:update:state',
   restartToUpdate: 'dronepath:update:restart',
   closeWindow: 'dronepath:window:close',
+  respondStopExport: 'dronepath:window:respond-stop-export',
   pickArchiveFolder: 'dronepath:archive:pick-folder',
   listArchiveRoots: 'dronepath:archive:roots',
   removeArchiveRoot: 'dronepath:archive:remove-root',
@@ -55,6 +56,7 @@ export const IPC_EVENT_CHANNELS = {
   onUpdateReady: 'dronepath:update:ready',
   onUpdateRestartFailed: 'dronepath:update:restart-failed',
   onArchiveScanProgress: 'dronepath:archive:scan-progress',
+  onConfirmStopExport: 'dronepath:window:confirm-stop-export',
 } as const;
 
 export type InvokeMethodName = keyof typeof IPC_INVOKE_CHANNELS;
@@ -66,6 +68,7 @@ export type IpcEventChannel = (typeof IPC_EVENT_CHANNELS)[EventMethodName];
 export const IPC_VOID_EVENT_KEYS: ReadonlySet<EventMethodName> = new Set<EventMethodName>([
   'onPreparing',
   'onUpdateReady',
+  'onConfirmStopExport',
 ]);
 
 export interface PageVideo {
@@ -123,7 +126,10 @@ export interface IpcCanceled {
 
 export type IpcAck = { ok: true } | IpcFailure;
 export type PickResult = { ok: true } | IpcCanceled | IpcFailure;
-export type PickOutputResult = { ok: true; path: string } | IpcCanceled | IpcFailure;
+export type PickOutputResult =
+  | { ok: true; path: string; exists?: boolean }
+  | IpcCanceled
+  | IpcFailure;
 
 export interface ExportOutputPayload {
   out: string;
@@ -349,6 +355,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [];
     result: void;
   };
+  [IPC_INVOKE_CHANNELS.respondStopExport]: {
+    args: [stop: boolean];
+    result: void;
+  };
   [IPC_INVOKE_CHANNELS.pickArchiveFolder]: {
     args: [];
     result: ArchivePickFolderResult;
@@ -423,6 +433,7 @@ export interface IpcEventMap {
   [IPC_EVENT_CHANNELS.onUpdateReady]: void;
   [IPC_EVENT_CHANNELS.onUpdateRestartFailed]: StructuredError;
   [IPC_EVENT_CHANNELS.onArchiveScanProgress]: ArchiveScanProgress;
+  [IPC_EVENT_CHANNELS.onConfirmStopExport]: void;
 }
 
 export type AppBridge<TLocale extends string = string> = {

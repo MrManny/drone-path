@@ -617,7 +617,7 @@ describe('update prompt', () => {
     openWorkspace();
     harness.updateReady();
     expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
-    expect(screen.getByText(/^A new version is ready to install\./).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText('An update is ready').closest('[role="status"]')).toBeTruthy();
   });
 
   it('waits out another dialog and then prompts exactly once', async () => {
@@ -629,7 +629,9 @@ describe('update prompt', () => {
     harness.updateReady();
     expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Help' })).getAllByRole('button', { name: 'Close' })[0],
+    );
     expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
 
     fireEvent.click(
