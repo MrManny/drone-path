@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.3.1
+
+- **Internal:** Removed the unused `TILE_CREDITS` export from
+  `drone-path-engine/renderer/tilesources`; use `parseAttributionCredits` with
+  `TILE_SOURCES` attributions to build map credits instead.
+
 ## 2.3.0
 
 - **New:** Hide on-map credits with `SceneData.attributionOnMap: false`, and

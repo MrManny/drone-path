@@ -1,5 +1,17 @@
 # drone-path-desktop
 
+## 2.3.1
+
+- **New:** Open recordings without GPS telemetry in Review: footage, timeline
+  scrubbing, and any available altitude or sharpness lanes work without a map
+  pane; map video and track exports stay disabled.
+- **Fixed:** Reset and rebuild `archive.sqlite` with one click from the archive
+  error notice when the local database was written by an unsupported schema
+  version; saved recording tags and cached sharpness runs are cleared, while
+  recording files stay untouched.
+- **Updated:** Polished the Archive, Review, and dialogs with fewer outlines,
+  clearer actions, and full-frame footage throughout Review.
+
 ## 2.3.0
 
 - **New:** See OpenStreetMap trees, tree rows, and forests as 3D trees on the
