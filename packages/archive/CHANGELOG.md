@@ -1,5 +1,12 @@
 # drone-path-archive
 
+## 2.3.1
+
+- **Fixed:** Reset and rebuild `archive.sqlite` with one click from the archive
+  error notice when the local database was written by an unsupported schema
+  version; saved recording tags and cached sharpness runs are cleared, while
+  recording files stay untouched.
+
 ## 2.3.0
 
 - **Internal:** Republish 2.2.0 unchanged alongside the 2.3.0 release.
