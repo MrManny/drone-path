@@ -10,7 +10,8 @@ import type {
   RefObject,
 } from 'react';
 
-import type { PageVideo } from '../../shared/ipc.js';
+import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
+import type { PageVideo, ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
@@ -27,11 +28,13 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
+import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 import type { PipLayoutControls, ReplayDisplayState } from './MapCard.js';
+import { ReviewTelemetryOverlay } from './ReviewTelemetryOverlay.js';
 
 interface PipContainerBounds extends PipContainerSize {
   left: number;
@@ -77,6 +80,7 @@ function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): bo
 interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData | null;
+  telemetrySource?: Partial<LiveHudSource> | null;
   layout: StageLayout;
   mapOpen?: boolean;
   onSwapLayout: () => void;
@@ -90,6 +94,7 @@ interface PlayerStageProps {
   notice: ReactNode;
   frame?: FrameSource;
   showTelemetry?: boolean;
+  telemetryPlacement?: ReviewTelemetryPlacement;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   railWidth?: number | null;
@@ -102,6 +107,7 @@ interface PlayerStageProps {
 export function PlayerStage({
   video,
   sceneData,
+  telemetrySource,
   layout,
   mapOpen = true,
   onSwapLayout,
@@ -114,7 +120,8 @@ export function PlayerStage({
   onPlayState,
   notice,
   frame,
-  showTelemetry,
+  showTelemetry = true,
+  telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   onOpenMapAppearance,
   zoomControls,
   railWidth,
@@ -320,6 +327,15 @@ export function PlayerStage({
           onEnded={() => onPlayState(false)}
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
+        <ReviewTelemetryOverlay
+          placement="footage"
+          source={telemetrySource ?? sceneData}
+          frame={frame}
+          enabled={showTelemetry && telemetryPlacement === 'footage'}
+          style={sceneData?.style}
+          trailColor={sceneData?.trailColor}
+          headingFormat={sceneData?.headingFormat}
+        />
       </div>
       {hasMap && mapOpen && effectiveLayout === 'split' ? (
         <div
@@ -354,6 +370,7 @@ export function PlayerStage({
           onSwapLayout={onSwapLayout}
           frame={frame}
           showTelemetry={showTelemetry}
+          telemetryPlacement={telemetryPlacement}
           onOpenMapAppearance={onOpenMapAppearance}
           zoomControls={zoomControls}
           trackSeek={trackSeek}

@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('dronepath', {
   saveSettings: (...args) => ipcRenderer.invoke('dronepath:settings:save', ...args),
   getReviewTelemetry: (...args) => ipcRenderer.invoke('dronepath:review-telemetry', ...args),
   saveReviewTelemetry: (...args) => ipcRenderer.invoke('dronepath:review-telemetry:save', ...args),
+  getReviewTelemetryPlacement: (...args) => ipcRenderer.invoke('dronepath:review-telemetry-placement', ...args),
+  saveReviewTelemetryPlacement: (...args) => ipcRenderer.invoke('dronepath:review-telemetry-placement:save', ...args),
   pickExportOutput: (...args) => ipcRenderer.invoke('dronepath:export:pick-output', ...args),
   pickTrackOutput: (...args) => ipcRenderer.invoke('dronepath:track:pick-output', ...args),
   saveTrack: (...args) => ipcRenderer.invoke('dronepath:track:save', ...args),

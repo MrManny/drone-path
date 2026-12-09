@@ -1484,7 +1484,9 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   top: 100%;
   left: 0;
   z-index: 1500;
-  width: 256px;
+  min-width: 256px;
+  width: max-content;
+  max-width: 340px;
   padding: 8px;
   box-sizing: border-box;
   background: var(--surface-1);
@@ -1537,11 +1539,20 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 }
 .menu-panel .menu-item-label {
   margin-left: 12px;
+  padding-right: 14px;
 }
 .menu-panel .menu-item-check {
   margin-left: auto;
   flex: none;
   color: var(--accent-text);
+}
+.menu-panel .menu-item-chevron {
+  margin-left: auto;
+  flex: none;
+  color: var(--text-3);
+}
+.menu-panel .menu-item-check + .menu-item-chevron {
+  margin-left: 6px;
 }
 .menu-panel .menu-item-hint {
   margin-left: auto;
@@ -1550,6 +1561,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   color: var(--text-3);
 }
 .menu-panel .menu-row.active .menu-item-icon,
+.menu-panel .menu-row.active .menu-item-chevron,
 .menu-panel .menu-row.active .menu-item-hint {
   color: var(--accent-text);
 }
@@ -1570,6 +1582,112 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   height: 1px;
   margin: 6px 8px;
   background: var(--hairline);
+}
+.menu-panel .menu-submenu-anchor {
+  position: relative;
+}
+.menu-panel .menu-submenu {
+  position: absolute;
+  top: -9px;
+  left: calc(100% + 4px);
+  z-index: 1510;
+}
+.menu-panel .menu-submenu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 12px;
+}
+
+/* Review live telemetry overlays: On footage and On map share the identical
+   export HUD chip presentation, independent of Map appearance export HUD. */
+.review-telemetry-overlay {
+  position: absolute;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.review-telemetry-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.review-telemetry-footage {
+  top: 14px;
+  left: 14px;
+  z-index: 20;
+}
+.review-telemetry-map {
+  top: 48px;
+  left: 12px;
+  z-index: 520;
+}
+.review-hud-chip {
+  background: rgba(14, 19, 28, 0.9);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  color: #ffffff;
+  padding: 4px 11px 4px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  width: fit-content;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 3px 0 0 var(--review-hud-accent, var(--accent)),
+    0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.review-hud-chip[data-chip='heading']:has(.chip-arrow) {
+  align-items: center;
+}
+.review-hud-chip .label {
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--review-hud-accent, var(--accent));
+  opacity: 0.95;
+}
+.review-hud-chip .unit {
+  font-weight: 500;
+  opacity: 0.72;
+  font-size: 0.72em;
+}
+.review-hud-chip .chip-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: #ffffff;
+}
+.review-hud-chip .chip-arrow svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.map-card-overlay .review-telemetry-map {
+  top: 42px;
+  left: 8px;
+  gap: 4px;
+}
+.map-card-overlay .review-hud-chip {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  gap: 4px;
+}
+.map-card-overlay .review-hud-chip .chip-arrow {
+  width: 13px;
+  height: 13px;
 }
 
 /* Map appearance: a modal built around the live export-frame preview. */

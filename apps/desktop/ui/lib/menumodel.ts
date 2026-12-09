@@ -10,6 +10,9 @@ export type MenuItemId =
   | 'exportTelemetry'
   | 'settings'
   | 'reviewTelemetry'
+  | 'reviewTelemetryOutside'
+  | 'reviewTelemetryFootage'
+  | 'reviewTelemetryMap'
   | 'appSettings'
   | 'exit'
   | 'swap'
@@ -20,19 +23,27 @@ export type MenuIconId =
   | 'folderOpen'
   | 'export'
   | 'telemetry'
+  | 'telemetryOutside'
+  | 'telemetryFootage'
+  | 'telemetryMap'
   | 'settings'
   | 'exit'
   | 'swap'
   | 'help'
   | 'info';
 
-interface MenuItemDef {
+export interface MenuItemDef {
   id: MenuItemId;
   label: string;
   icon: MenuIconId;
   /** Right-aligned shortcut hint, e.g. "Ctrl+O". */
   hint?: string;
+  role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
   separatorBefore?: boolean;
+  /** Nested submenu items opened on hover or ArrowRight. */
+  children?: readonly MenuItemDef[];
+  /** Accessible name for the nested submenu; falls back to `label`. */
+  submenuLabel?: string;
 }
 
 export interface MenuDef {
@@ -68,7 +79,33 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       items: [
         { id: 'settings', label: t('menumodel.mapAppearance'), icon: 'settings' },
         { id: 'swap', label: t('menumodel.pictureInPicture'), icon: 'swap', hint: 'P' },
-        { id: 'reviewTelemetry', label: t('menumodel.liveTelemetry'), icon: 'telemetry' },
+        {
+          id: 'reviewTelemetry',
+          label: t('menumodel.liveTelemetry'),
+          icon: 'telemetry',
+          separatorBefore: true,
+          submenuLabel: t('menumodel.liveTelemetryPlacement'),
+          children: [
+            {
+              id: 'reviewTelemetryOutside',
+              label: t('menumodel.liveTelemetryOutside'),
+              icon: 'telemetryOutside',
+              role: 'menuitemradio',
+            },
+            {
+              id: 'reviewTelemetryMap',
+              label: t('menumodel.liveTelemetryMap'),
+              icon: 'telemetryMap',
+              role: 'menuitemradio',
+            },
+            {
+              id: 'reviewTelemetryFootage',
+              label: t('menumodel.liveTelemetryFootage'),
+              icon: 'telemetryFootage',
+              role: 'menuitemradio',
+            },
+          ],
+        },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
       ],
     },
@@ -106,6 +143,9 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
       return hasGps;
     case 'appSettings':
     case 'reviewTelemetry':
+    case 'reviewTelemetryOutside':
+    case 'reviewTelemetryFootage':
+    case 'reviewTelemetryMap':
     case 'settings':
       // Map appearance and Review telemetry preferences are live from startup.
       return true;

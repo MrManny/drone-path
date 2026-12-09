@@ -4,7 +4,9 @@ import type { CSSProperties, RefObject } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
-import type { UiSession } from '../../shared/ipc.js';
+import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
+import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
+import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { PipRect } from '../lib/piplayout.js';
@@ -33,6 +35,7 @@ export interface UsePlayerViewOptions {
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
   showTelemetry?: boolean;
+  telemetryPlacement?: ReviewTelemetryPlacement;
   onOpenMapAppearance: () => void;
 }
 
@@ -44,6 +47,7 @@ export interface PlayerViewModel {
   stageProps: {
     video: UiSession['video'];
     sceneData: (ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false }) | null;
+    telemetrySource?: Partial<LiveHudSource> | null;
     layout: StageLayout;
     mapOpen: boolean;
     onSwapLayout: () => void;
@@ -56,6 +60,7 @@ export interface PlayerViewModel {
     onPlayState: (playing: boolean) => void;
     frame: ReturnType<typeof usePlayback>['frame'];
     showTelemetry: boolean;
+    telemetryPlacement: ReviewTelemetryPlacement;
     onOpenMapAppearance: () => void;
     zoomControls: {
       zoom: number;
@@ -82,6 +87,7 @@ export function usePlayerView({
   onSettingsChange,
   initialSeekSec,
   showTelemetry = true,
+  telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   onOpenMapAppearance,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
@@ -99,6 +105,10 @@ export function usePlayerView({
           }
         : null,
     [hasMap, session, settings],
+  );
+  const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
+    () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),
+    [sceneData, session.altitude],
   );
   const data = useMemo(() => timelineData(session), [session]);
   const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t, locale);
@@ -212,6 +222,7 @@ export function usePlayerView({
     stageProps: {
       video,
       sceneData,
+      telemetrySource,
       layout: hasMap ? layout : 'split',
       mapOpen: hasMap && mapOpen,
       onSwapLayout: swap,
@@ -224,6 +235,7 @@ export function usePlayerView({
       onPlayState: setPlaying,
       frame,
       showTelemetry,
+      telemetryPlacement,
       onOpenMapAppearance,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,

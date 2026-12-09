@@ -4,7 +4,11 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
-import type { ArchiveClipDto, PickResult } from '../../shared/ipc.js';
+import {
+  DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  isReviewTelemetryPlacement,
+} from '../../shared/ipc.js';
+import type { ArchiveClipDto, PickResult, ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
 import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
 import { ModalHost } from '../components/ModalHost.js';
@@ -22,6 +26,9 @@ export default function Page() {
   const [loaded, setLoaded] = useState<LoadedPlayerSession | null>(null);
   const [settings, setSettings] = useState<RenderConfig>(DEFAULT_CONFIG);
   const [reviewTelemetry, setReviewTelemetry] = useState(true);
+  const [reviewTelemetryPlacement, setReviewTelemetryPlacement] = useState<ReviewTelemetryPlacement>(
+    DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  );
   const modals = useAppModals();
   const language = useLanguageSettings();
   const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
@@ -31,6 +38,7 @@ export default function Page() {
   const openAttemptRef = useRef(0);
   const settingsVersion = useRef(0);
   const reviewTelemetryVersion = useRef(0);
+  const reviewTelemetryPlacementVersion = useRef(0);
   const archive = useArchiveWorkspace();
 
   useEffect(() => {
@@ -74,6 +82,30 @@ export default function Page() {
     };
   }, []);
 
+  useEffect(() => {
+    const bridge = tryAppBridge();
+    if (!bridge?.getReviewTelemetryPlacement) return;
+    let cancelled = false;
+    const version = reviewTelemetryPlacementVersion.current;
+    void (async () => {
+      try {
+        const resolved = await bridge.getReviewTelemetryPlacement();
+        if (
+          !cancelled &&
+          reviewTelemetryPlacementVersion.current === version &&
+          isReviewTelemetryPlacement(resolved)
+        ) {
+          setReviewTelemetryPlacement(resolved);
+        }
+      } catch {
+        // Keep default ('outside') if loading preference fails.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleSettingsChange = useCallback((next: RenderConfig) => {
     settingsVersion.current += 1;
     setSettings(next);
@@ -91,6 +123,14 @@ export default function Page() {
         .catch(() => {});
       return next;
     });
+  }, []);
+
+  const handleChangeReviewTelemetryPlacement = useCallback((next: ReviewTelemetryPlacement) => {
+    reviewTelemetryPlacementVersion.current += 1;
+    setReviewTelemetryPlacement(next);
+    void tryAppBridge()
+      ?.saveReviewTelemetryPlacement?.(next)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -206,6 +246,8 @@ export default function Page() {
         onSettingsChange={handleSettingsChange}
         reviewTelemetry={reviewTelemetry}
         onToggleReviewTelemetry={handleToggleReviewTelemetry}
+        reviewTelemetryPlacement={reviewTelemetryPlacement}
+        onChangeReviewTelemetryPlacement={handleChangeReviewTelemetryPlacement}
         openState={pickState}
         onOpen={handlePick}
         onOpenFolder={handleOpenFolder}

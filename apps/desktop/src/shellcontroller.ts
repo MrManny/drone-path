@@ -12,13 +12,18 @@ import { isRecordingName, videoBaseName } from 'drone-path-engine/recordings';
 
 import { codedDesktopError } from '#shared/errors.js';
 import type { StructuredError } from '#shared/errors.js';
-import { ARCHIVE_EXPORT_FORMATS, IPC_EVENT_CHANNELS } from '#shared/ipc.js';
+import {
+  ARCHIVE_EXPORT_FORMATS,
+  IPC_EVENT_CHANNELS,
+  isReviewTelemetryPlacement,
+} from '#shared/ipc.js';
 import type {
   ArchiveExportFormat,
   ArchiveNearHit,
   ArchiveQueryFilters,
   ArchiveQueryResult,
   IpcAck,
+  ReviewTelemetryPlacement,
 } from '#shared/ipc.js';
 import type { ArchivePosters } from './archiveposters.js';
 import { parseArchiveExportRequest } from './archiveservice.js';
@@ -111,6 +116,8 @@ export interface IpcController {
   saveSettings(raw: unknown): void;
   getReviewTelemetry(): boolean;
   saveReviewTelemetry(raw: unknown): void;
+  getReviewTelemetryPlacement(): ReviewTelemetryPlacement;
+  saveReviewTelemetryPlacement(raw: unknown): void;
   getLanguage(): LanguageSettings;
   saveLanguage(preference: unknown): LanguageSettings;
   beginExportPick(clipPath?: unknown): { defaultPath: string; t: Translate };
@@ -320,6 +327,14 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         throw new Error(`invalid review telemetry setting: ${String(raw)}`);
       }
       appState = { ...appState, reviewTelemetry: raw };
+      options.stateStore.saveSafely(appState);
+    },
+    getReviewTelemetryPlacement: () => appState.reviewTelemetryPlacement,
+    saveReviewTelemetryPlacement(raw: unknown): void {
+      if (!isReviewTelemetryPlacement(raw)) {
+        throw new Error(`invalid review telemetry placement: ${String(raw)}`);
+      }
+      appState = { ...appState, reviewTelemetryPlacement: raw };
       options.stateStore.saveSafely(appState);
     },
     getLanguage: () => languageSettings(),

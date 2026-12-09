@@ -1,6 +1,6 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReactNode, Ref } from 'react';
 
@@ -16,6 +16,10 @@ export interface MenuRowProps {
   checked?: boolean;
   /** Explicit ARIA menu item role; defaults to menuitem or menuitemcheckbox when checked is defined. */
   role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
+  /** True when this row owns a nested submenu. */
+  hasSubmenu?: boolean;
+  /** True while the row's nested submenu is expanded. */
+  submenuOpen?: boolean;
   onHover: () => void;
   onActivate: () => void;
   /** Roving focus target for the live row (aria-activedescendant is not used). */
@@ -31,6 +35,8 @@ export function MenuRow({
   disabled,
   checked,
   role,
+  hasSubmenu = false,
+  submenuOpen = false,
   onHover,
   onActivate,
   buttonRef,
@@ -45,6 +51,8 @@ export function MenuRow({
       ref={buttonRef}
       role={role ?? (checked === undefined ? 'menuitem' : 'menuitemcheckbox')}
       aria-checked={checked}
+      aria-haspopup={hasSubmenu ? 'menu' : undefined}
+      aria-expanded={hasSubmenu ? submenuOpen : undefined}
       aria-disabled={disabled || undefined}
       className={`menu-row${active ? ' active' : ''}`}
       tabIndex={-1}
@@ -57,6 +65,7 @@ export function MenuRow({
       <span className="menu-item-icon">{icon}</span>
       <span className="menu-item-label">{label}</span>
       {checked ? <Check size={14} className="menu-item-check" aria-hidden="true" /> : null}
+      {hasSubmenu ? <ChevronRight size={14} className="menu-item-chevron" aria-hidden="true" /> : null}
       {hint ? (
         <span className="menu-item-hint" aria-hidden="true">
           {hint === 'Ctrl+O' ? t('menuBar.openShortcut') : hint}

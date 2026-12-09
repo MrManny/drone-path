@@ -17,7 +17,8 @@ import {
 
 import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
-import type { ArchiveFlightClipDto, UiSession } from '../../shared/ipc.js';
+import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
+import type { ArchiveFlightClipDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
@@ -54,6 +55,8 @@ interface ArchiveWorkspaceProps {
   onSettingsChange: (config: RenderConfig) => void;
   reviewTelemetry?: boolean;
   onToggleReviewTelemetry?: () => void;
+  reviewTelemetryPlacement?: ReviewTelemetryPlacement;
+  onChangeReviewTelemetryPlacement?: (placement: ReviewTelemetryPlacement) => void;
   openState: PickState;
   onOpen: () => void;
   onOpenFolder: () => void;
@@ -83,6 +86,8 @@ export function ArchiveWorkspace({
   onSettingsChange,
   reviewTelemetry = true,
   onToggleReviewTelemetry,
+  reviewTelemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  onChangeReviewTelemetryPlacement,
   openState,
   onOpen,
   onOpenFolder,
@@ -318,7 +323,12 @@ export function ArchiveWorkspace({
         else setMapSidebarCollapsed((collapsed) => !collapsed);
       }}
       onBackToMap={loaded ? onBackToMap : undefined}
-      checkedItems={{ reviewTelemetry }}
+      checkedItems={{
+        reviewTelemetry,
+        reviewTelemetryOutside: reviewTelemetryPlacement === 'outside',
+        reviewTelemetryFootage: reviewTelemetryPlacement === 'footage',
+        reviewTelemetryMap: reviewTelemetryPlacement === 'map',
+      }}
       extraActions={{
         ...(hasGps
           ? {
@@ -328,6 +338,13 @@ export function ArchiveWorkspace({
             }
           : {}),
         ...(onToggleReviewTelemetry ? { reviewTelemetry: onToggleReviewTelemetry } : {}),
+        ...(onChangeReviewTelemetryPlacement
+          ? {
+              reviewTelemetryOutside: () => onChangeReviewTelemetryPlacement('outside'),
+              reviewTelemetryFootage: () => onChangeReviewTelemetryPlacement('footage'),
+              reviewTelemetryMap: () => onChangeReviewTelemetryPlacement('map'),
+            }
+          : {}),
       }}
       hotkeyHandlers={
         playerHotkeysActive
@@ -612,6 +629,7 @@ export function ArchiveWorkspace({
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
                 showTelemetry={reviewTelemetry}
+                telemetryPlacement={reviewTelemetryPlacement}
                 notice={mainNotices}
                 onOpenMapAppearance={openMapAppearance}
                 dispatch={dispatch}

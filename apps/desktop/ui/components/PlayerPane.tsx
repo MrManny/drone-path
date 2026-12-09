@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useLayoutEffect } from 'react';
 
 import type { RenderConfig } from 'drone-path-engine/config';
-import type { UiSession } from '../../shared/ipc.js';
+import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { usePlayerView } from '../hooks/usePlayerView.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
@@ -18,6 +18,7 @@ export interface PlayerPaneProps {
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
   showTelemetry?: boolean;
+  telemetryPlacement?: ReviewTelemetryPlacement;
   notice: ReactNode;
   onOpenMapAppearance: () => void;
   dispatch: (action: HotkeyAction) => void;
@@ -30,6 +31,7 @@ export function PlayerPane({
   onSettingsChange,
   initialSeekSec,
   showTelemetry,
+  telemetryPlacement,
   notice,
   onOpenMapAppearance,
   dispatch,
@@ -41,6 +43,7 @@ export function PlayerPane({
     onSettingsChange,
     initialSeekSec,
     showTelemetry,
+    telemetryPlacement,
     onOpenMapAppearance,
   });
 

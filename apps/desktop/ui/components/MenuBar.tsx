@@ -136,10 +136,18 @@ export function MenuBar({
               <MenuPanel
                 menu={menu}
                 active={state.active}
+                submenu={state.submenu}
+                subActive={state.subActive}
                 flags={flags}
                 checkedItems={checkedItems}
-                onHoverRow={(index) => dispatch({ type: 'hoverRow', index })}
-                onActivateRow={(index) => dispatch({ type: 'activateRow', index })}
+                onHoverRow={(rowIndex) => dispatch({ type: 'hoverRow', index: rowIndex })}
+                onActivateRow={(rowIndex) => dispatch({ type: 'activateRow', index: rowIndex })}
+                onHoverSubRow={(parentIndex, subIndex) =>
+                  dispatch({ type: 'hoverSubRow', parentIndex, index: subIndex })
+                }
+                onActivateSubRow={(parentIndex, subIndex) =>
+                  dispatch({ type: 'activateSubRow', parentIndex, index: subIndex })
+                }
               />
             ) : null}
           </div>

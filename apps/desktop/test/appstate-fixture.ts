@@ -22,6 +22,7 @@ export function stateFixture(overrides: Partial<AppState> = {}): AppState {
     language: null,
     archiveRoots: [],
     reviewTelemetry: true,
+    reviewTelemetryPlacement: 'outside',
     ...overrides,
   };
 }

@@ -12,6 +12,11 @@ import {
 import type { RenderConfig, SettingsPatch } from 'drone-path-engine/config';
 import { pathKey } from 'drone-path-core/paths';
 import { isRecord, parseValue, strictShape } from 'drone-path-core/validation';
+import {
+  DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  REVIEW_TELEMETRY_PLACEMENTS,
+} from '#shared/ipc.js';
+import type { ReviewTelemetryPlacement } from '#shared/ipc.js';
 
 export const APP_STATE_VERSION = 1;
 
@@ -20,8 +25,10 @@ export interface AppState {
   lastOpenDir: string | null;
   language: string | null;
   archiveRoots: string[];
-  /** Whether the Review map strip shows live telemetry readouts (default true, independent of export HUD). */
+  /** Whether Review live telemetry readouts are enabled (default true, independent of export HUD). */
   reviewTelemetry: boolean;
+  /** Where Review live telemetry readouts appear (default 'outside', independent of export HUD). */
+  reviewTelemetryPlacement: ReviewTelemetryPlacement;
 }
 
 export function emptyAppState(): AppState {
@@ -31,6 +38,7 @@ export function emptyAppState(): AppState {
     language: null,
     archiveRoots: [],
     reviewTelemetry: true,
+    reviewTelemetryPlacement: DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   };
 }
 
@@ -64,6 +72,7 @@ const APP_STATE_SHAPE = {
   language: z.unknown().optional(),
   archiveRoots: z.unknown().optional(),
   reviewTelemetry: z.unknown().optional(),
+  reviewTelemetryPlacement: z.unknown().optional(),
 } as z.ZodRawShape;
 
 const ARCHIVE_ROOTS = z
@@ -105,6 +114,15 @@ const REVIEW_TELEMETRY = z
   )
   .transform((value) => value ?? true);
 
+const REVIEW_TELEMETRY_PLACEMENT = z
+  .optional(
+    z.enum(REVIEW_TELEMETRY_PLACEMENTS, {
+      error: (issue) =>
+        `invalid app state: reviewTelemetryPlacement: ${String(issue.input)}`,
+    }),
+  )
+  .transform((value) => value ?? DEFAULT_REVIEW_TELEMETRY_PLACEMENT);
+
 export function parseAppState(raw: unknown): AppState {
   const state = parseValue(
     strictShape(APP_STATE_SHAPE, {
@@ -129,6 +147,10 @@ export function parseAppState(raw: unknown): AppState {
     language: typeof state.language === 'string' ? state.language : null,
     archiveRoots: parseValue(ARCHIVE_ROOTS, state.archiveRoots),
     reviewTelemetry: parseValue(REVIEW_TELEMETRY, state.reviewTelemetry),
+    reviewTelemetryPlacement: parseValue(
+      REVIEW_TELEMETRY_PLACEMENT,
+      state.reviewTelemetryPlacement,
+    ),
   };
 }
 
@@ -146,6 +168,9 @@ export function serializeAppState(state: AppState): string {
   if (state.language !== null) out.language = state.language;
   if (state.archiveRoots.length > 0) out.archiveRoots = state.archiveRoots;
   if (!state.reviewTelemetry) out.reviewTelemetry = false;
+  if (state.reviewTelemetryPlacement !== DEFAULT_REVIEW_TELEMETRY_PLACEMENT) {
+    out.reviewTelemetryPlacement = state.reviewTelemetryPlacement;
+  }
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 

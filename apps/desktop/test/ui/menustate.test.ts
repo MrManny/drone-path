@@ -313,6 +313,45 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
     expect(commands).toEqual([]);
   });
 
+  it('opens and activates the Live telemetry placement submenu via hover and keyboard', () => {
+    const hovered = run([
+      { type: 'toggle', menu: 'view' },
+      { type: 'hoverRow', index: 2 },
+    ]);
+    expect(hovered.state).toMatchObject({ open: 'view', active: 2, submenu: 2, subActive: null });
+
+    const activatedSub = run([
+      { type: 'toggle', menu: 'view' },
+      { type: 'hoverRow', index: 2 },
+      { type: 'hoverSubRow', parentIndex: 2, index: 1 },
+      { type: 'activateSubRow', parentIndex: 2, index: 1 },
+    ]);
+    expect(activatedSub.state.open).toBeNull();
+    expect(activatedSub.commands).toEqual([{ type: 'activate', item: 'reviewTelemetryMap' }]);
+
+    const kbActivated = run([
+      { type: 'toggle', menu: 'view' },
+      { type: 'keyDown', key: 'ArrowDown' },
+      { type: 'keyDown', key: 'ArrowDown' },
+      { type: 'keyDown', key: 'ArrowDown' },
+      { type: 'keyDown', key: 'ArrowRight' },
+      { type: 'keyDown', key: 'ArrowDown' },
+      { type: 'keyDown', key: 'ArrowDown' },
+      { type: 'keyDown', key: 'Enter' },
+    ]);
+    expect(kbActivated.state.open).toBeNull();
+    expect(kbActivated.commands).toEqual([{ type: 'activate', item: 'reviewTelemetryFootage' }]);
+
+    const kbBackedOut = run([
+      { type: 'toggle', menu: 'view' },
+      { type: 'hoverRow', index: 2 },
+      { type: 'keyDown', key: 'ArrowRight' },
+      { type: 'keyDown', key: 'ArrowLeft' },
+    ]);
+    expect(kbBackedOut.state).toMatchObject({ open: 'view', active: 2 });
+    expect(kbBackedOut.state.submenu).toBeUndefined();
+  });
+
   it('ignores auto-repeated Enter/Space on the closed bar (#406)', () => {
     const { state } = run([{ type: 'keyDown', key: 'Enter', repeat: true }], LOADED, INITIAL_MENU_STATE);
     expect(state).toEqual(INITIAL_MENU_STATE);
