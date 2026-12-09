@@ -1,14 +1,15 @@
 'use client';
 
 import { useLocale, useTranslation } from '../lib/i18n.js';
-import type { HudLayout } from 'drone-path-engine/config';
-import { EXPORT_HUD_LABELS } from 'drone-path-engine/renderer/dom';
+import type { HeadingFormat, HudLayout } from 'drone-path-engine/config';
+import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
 import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
 import { chipNames, chipAriaLabel, chipUnits, formatChipValue } from '../lib/chipreadouts.js';
 
 export interface HudChipsProps {
   hud: HudLayout;
+  headingFormat?: HeadingFormat;
   /** The preview mirrors the abbreviations used in the rendered HUD. */
   abbreviated?: boolean;
   /** Values at the preview frame; a missing value shows "--". */
@@ -21,6 +22,7 @@ export interface HudChipsProps {
 /** The on-frame readouts as the chips themselves; clicking one toggles it. */
 export function HudChips({
   hud,
+  headingFormat = 'arrow',
   abbreviated = false,
   readouts,
   altUnavailable,
@@ -37,7 +39,7 @@ export function HudChips({
       {(['heading', 'alt', 'speed'] as const).map((chip) => {
         const disabled = chip === 'alt' && altUnavailable;
         const on = hud[chip] && !disabled;
-        const text = on ? formatChipValue(chip, readouts, valueLocale) : '--';
+        const text = on ? formatChipValue(chip, readouts, valueLocale, headingFormat) : '--';
         // On-video pills abbreviate (HDG/ALT/SPD), so the aria-label carries
         // the full readout name and its value; the heading arrow encodes the
         // heading as rotation only (WCAG 1.1.1).
@@ -54,13 +56,15 @@ export function HudChips({
           >
             {abbreviated ? null : <span className="hud-chip-check" aria-hidden="true" />}
             <span className="label">{abbreviated ? EXPORT_HUD_LABELS[chip] : names[chip]}</span>
-            {chip === 'heading' && on && readouts.headingDeg !== null ? (
+            {chip === 'heading' && on && readouts.headingDeg !== null && headingFormat === 'arrow' ? (
               <span
                 className="chip-arrow"
                 aria-hidden="true"
                 style={{ transform: `rotate(${readouts.headingDeg}deg)` }}
               >
-                ▲
+                <svg viewBox="0 0 24 24">
+                  <path d={HEADING_ARROW_PATH} fill="currentColor" />
+                </svg>
               </span>
             ) : (
               <span className="num">{text}</span>

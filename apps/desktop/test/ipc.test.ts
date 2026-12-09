@@ -635,6 +635,7 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
         zoom: DEFAULT_CONFIG.zoom,
         zoomOut: DEFAULT_CONFIG.zoomOut,
         hud: DEFAULT_CONFIG.hud,
+        headingFormat: DEFAULT_CONFIG.headingFormat,
         trailColor: DEFAULT_CONFIG.trailColor,
       },
     });

@@ -8,6 +8,7 @@ export const APP_STATE_SETTINGS: SettingsPatch = {
   zoom: 16,
   zoomOut: 2,
   hud: { heading: true, alt: true, speed: true },
+  headingFormat: 'arrow',
   trailColor: '#e63946',
   codec: 'h265',
   quality: 'low',

@@ -20,6 +20,7 @@ function baseOpts(overrides: Partial<RenderPageOpts> = {}): RenderPageOpts {
     speed: [null, 2.5, 3.1],
     headingDeg: [0, 90, 180],
     hud: { heading: true, alt: false, speed: false },
+    headingFormat: 'arrow',
     decimated: { lat: [46.61, 46.612], lon: [14.26, 14.262], frame: [0, 2] },
     ...overrides,
   };
@@ -47,6 +48,13 @@ describe('buildSceneData', () => {
       '#41f0ff',
     );
   });
+
+  it('passes headingFormat through to the scene', () => {
+    expect(buildSceneData(baseOpts(), '/tiles')['headingFormat']).toBe('arrow');
+    expect(buildSceneData(baseOpts({ headingFormat: 'degrees' }), '/tiles')['headingFormat']).toBe(
+      'degrees',
+    );
+  });
 });
 
 describe('planPageOpts', () => {
@@ -72,6 +80,7 @@ describe('planPageOpts', () => {
     zoom: 0,
     zoomOut: 0,
     hud: { heading: true, alt: true, speed: true },
+    headingFormat: 'arrow' as const,
   };
 
   it('computes the planning triple when none is passed', () => {

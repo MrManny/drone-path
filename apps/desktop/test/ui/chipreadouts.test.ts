@@ -47,8 +47,12 @@ describe('formatChipValue', () => {
     expect(formatChipValue('alt', { headingDeg: null, alt: 1234.4, speed: null }, 'de')).toBe('1234');
   });
 
-  it('leaves the heading to the arrow glyph', () => {
+  it('leaves the heading to the arrow glyph by default and formats degrees when requested', () => {
     expect(formatChipValue('heading', chipReadoutsAt(CHANNELS, 1), 'en')).toBe('');
+    expect(formatChipValue('heading', { headingDeg: 135, alt: null, speed: null }, 'en', 'degrees')).toBe('135°');
+    expect(formatChipValue('heading', { headingDeg: 359.7, alt: null, speed: null }, 'en', 'degrees')).toBe('0°');
+    expect(formatChipValue('heading', { headingDeg: -45, alt: null, speed: null }, 'en', 'degrees')).toBe('315°');
+    expect(formatChipValue('heading', { headingDeg: null, alt: null, speed: null }, 'en', 'degrees')).toBe('--');
   });
 });
 

@@ -46,6 +46,7 @@ import type { TrackRecord } from 'drone-path-core/track';
 import {
   CODEC_VALUES,
   ENCODER_PRESET_VALUES,
+  HEADING_FORMAT_VALUES,
   MAP_STYLE_VALUES,
   QUALITY_VALUES,
   RETIRED_ZOOM_HELP,
@@ -860,6 +861,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           outroSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
           trailColor: z.string().nullable().optional(),
           hud: HudInputSchema.optional(),
+          headingFormat: z.enum(HEADING_FORMAT_VALUES).optional(),
           codec: z.enum(CODEC_VALUES).optional(),
           quality: z.enum(QUALITY_VALUES).optional(),
           preset: z.enum(ENCODER_PRESET_VALUES).optional(),
@@ -904,6 +906,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         ...(args.hud !== undefined
           ? { hud: typeof args.hud === 'string' ? parseHud(args.hud) : args.hud }
           : {}),
+        ...(args.headingFormat !== undefined ? { headingFormat: args.headingFormat } : {}),
         ...(args.codec !== undefined ? { codec: args.codec } : {}),
         ...(args.quality !== undefined ? { quality: args.quality } : {}),
         ...(args.preset !== undefined ? { preset: args.preset } : {}),

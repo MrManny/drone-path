@@ -44,6 +44,7 @@ describe('appearanceOf', () => {
       zoom: DEFAULT_CONFIG.zoom,
       zoomOut: DEFAULT_CONFIG.zoomOut,
       hud: DEFAULT_CONFIG.hud,
+      headingFormat: DEFAULT_CONFIG.headingFormat,
       trailColor: DEFAULT_CONFIG.trailColor,
     });
     expect(look.hud).not.toBe(DEFAULT_CONFIG.hud);
@@ -488,6 +489,7 @@ describe('parseSettingsPatch', () => {
     zoom: 16,
     zoomOut: 2,
     hud: { heading: true, alt: false, speed: true },
+    headingFormat: 'arrow',
     trailColor: null,
     codec: 'h265',
     quality: 'low',
@@ -530,6 +532,7 @@ describe('parseSettingsPatch', () => {
     ['a mistyped flag', { ...complete, zoom: '2' }],
     ['an unreadable trail color', { ...complete, trailColor: 'neon' }],
     ['a mistyped trail color', { ...complete, trailColor: 5 }],
+    ['an unknown heading format', { ...complete, headingFormat: 'compass' }],
   ])('rejects %s', (_label, raw) => {
     expect(() => parseSettingsPatch(raw, 'test')).toThrow();
   });

@@ -110,7 +110,7 @@ Open **View → Map appearance…** for a live 16:9 preview of the export frame.
 
 - **Map look:** Choose **Satellite** or **Topographic**. Keep the style’s default trail color, pick a swatch, or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.
 - **Camera:** Use **Overview** to keep the whole route in view, or **Follow** to keep the drone centered as it moves. **Auto-fit zoom** picks a zoom level for the flight path. Increase **Frame padding** to zoom out and show more surroundings, or turn off auto-fit to pin the current level and adjust it from 2 to 19.
-- **On-frame readouts:** Toggle **Heading**, **Altitude**, and **Speed** for export using the controls or their preview chips (**HDG**, **ALT**, **SPD**). Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
+- **On-frame readouts:** Toggle **Heading**, **Altitude**, and **Speed** for export using the controls or their preview chips (**HDG**, **ALT**, **SPD**). When **Heading** is on, choose **Arrow** (default) or **Degrees** (such as `135°`) for the heading readout in both preview and export. Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
 
 Use **Restore defaults** to reset the settings. Close with **Done**, **Close**, or `Esc`. Playback shortcuts are paused while the dialog is open.
 

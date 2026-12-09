@@ -118,7 +118,15 @@ describe('mapMarkup', () => {
     const markup = mapMarkup({ heading: true, alt: false, speed: false }, 'attr');
     expect(markup).toContain('id="chip-heading"');
     expect(markup).toContain('<span class="label">HDG</span>');
-    expect(markup).toContain('<span class="chip-arrow">▲</span>');
+    expect(markup).toContain('<span class="chip-arrow"><svg viewBox="0 0 24 24"');
+    expect(markup).toContain('<span class="num">--</span>');
+  });
+
+  it('omits the arrow slot when headingFormat is degrees', () => {
+    const markup = mapMarkup({ heading: true, alt: false, speed: false }, 'attr', 'degrees');
+    expect(markup).toContain('id="chip-heading"');
+    expect(markup).toContain('<span class="label">HDG</span>');
+    expect(markup).not.toContain('chip-arrow');
     expect(markup).toContain('<span class="num">--</span>');
   });
 

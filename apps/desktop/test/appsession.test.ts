@@ -59,6 +59,7 @@ const REQUEST: PickRequest = {
     zoom: 0,
     zoomOut: 0,
     hud: { heading: true, alt: false, speed: false },
+    headingFormat: 'arrow',
     trailColor: null,
   },
 };
@@ -397,6 +398,7 @@ describe('parsePickRequest', () => {
     zoom: 12,
     zoomOut: 2,
     hud: { heading: false, alt: true, speed: true },
+    headingFormat: 'arrow',
     trailColor: null,
   };
 
@@ -407,6 +409,14 @@ describe('parsePickRequest', () => {
   it('takes the trail color along', () => {
     const withColor = { ...settings, trailColor: '#41f0ff' };
     expect(parsePickRequest({ settings: withColor })).toEqual({ settings: withColor });
+  });
+
+  it('takes headingFormat along and rejects unknown values', () => {
+    const withDegrees = { ...settings, headingFormat: 'degrees' };
+    expect(parsePickRequest({ settings: withDegrees })).toEqual({ settings: withDegrees });
+    expect(() => parsePickRequest({ settings: { ...settings, headingFormat: 'compass' } })).toThrow(
+      'unknown heading format: compass',
+    );
   });
 
   it('rejects an unreadable trail color', () => {
