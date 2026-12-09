@@ -309,7 +309,7 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
   it('opens the focused label menu on ArrowUp with the last item active (#406)', () => {
     const atView: MenuState = { ...INITIAL_MENU_STATE, label: 1 };
     const { state, commands } = run([{ type: 'keyDown', key: 'ArrowUp' }], LOADED, atView);
-    expect(state).toMatchObject({ open: 'view', active: 3, label: 1 });
+    expect(state).toMatchObject({ open: 'view', active: 6, label: 1 });
     expect(commands).toEqual([]);
   });
 

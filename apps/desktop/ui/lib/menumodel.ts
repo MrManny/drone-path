@@ -10,6 +10,9 @@ export type MenuItemId =
   | 'exportTelemetry'
   | 'settings'
   | 'reviewTelemetry'
+  | 'reviewTelemetryOutside'
+  | 'reviewTelemetryFootage'
+  | 'reviewTelemetryMap'
   | 'appSettings'
   | 'exit'
   | 'swap'
@@ -20,6 +23,9 @@ export type MenuIconId =
   | 'folderOpen'
   | 'export'
   | 'telemetry'
+  | 'telemetryOutside'
+  | 'telemetryFootage'
+  | 'telemetryMap'
   | 'settings'
   | 'exit'
   | 'swap'
@@ -32,7 +38,10 @@ interface MenuItemDef {
   icon: MenuIconId;
   /** Right-aligned shortcut hint, e.g. "Ctrl+O". */
   hint?: string;
+  role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
   separatorBefore?: boolean;
+  /** Optional non-interactive section heading rendered directly above this item. */
+  groupLabel?: string;
 }
 
 export interface MenuDef {
@@ -68,7 +77,26 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       items: [
         { id: 'settings', label: t('menumodel.mapAppearance'), icon: 'settings' },
         { id: 'swap', label: t('menumodel.pictureInPicture'), icon: 'swap', hint: 'P' },
-        { id: 'reviewTelemetry', label: t('menumodel.liveTelemetry'), icon: 'telemetry' },
+        { id: 'reviewTelemetry', label: t('menumodel.liveTelemetry'), icon: 'telemetry', separatorBefore: true },
+        {
+          id: 'reviewTelemetryOutside',
+          label: t('menumodel.liveTelemetryOutside'),
+          icon: 'telemetryOutside',
+          role: 'menuitemradio',
+          groupLabel: t('menumodel.liveTelemetryPlacement'),
+        },
+        {
+          id: 'reviewTelemetryFootage',
+          label: t('menumodel.liveTelemetryFootage'),
+          icon: 'telemetryFootage',
+          role: 'menuitemradio',
+        },
+        {
+          id: 'reviewTelemetryMap',
+          label: t('menumodel.liveTelemetryMap'),
+          icon: 'telemetryMap',
+          role: 'menuitemradio',
+        },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
       ],
     },
@@ -106,6 +134,9 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
       return hasGps;
     case 'appSettings':
     case 'reviewTelemetry':
+    case 'reviewTelemetryOutside':
+    case 'reviewTelemetryFootage':
+    case 'reviewTelemetryMap':
     case 'settings':
       // Map appearance and Review telemetry preferences are live from startup.
       return true;

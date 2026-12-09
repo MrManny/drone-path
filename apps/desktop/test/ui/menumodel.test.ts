@@ -22,11 +22,30 @@ describe('MENU_BAR', () => {
     ]);
   });
 
-  it('offers Map appearance, Picture in picture, Live telemetry, and Settings under View', () => {
+  it('offers Map appearance, Picture in picture, Live telemetry with placement options, and Settings under View', () => {
     expect(menuOf('view').items).toEqual([
       { id: 'settings', label: 'Map appearance…', icon: 'settings' },
       { id: 'swap', label: 'Picture in picture', icon: 'swap', hint: 'P' },
-      { id: 'reviewTelemetry', label: 'Live telemetry', icon: 'telemetry' },
+      { id: 'reviewTelemetry', label: 'Live telemetry', icon: 'telemetry', separatorBefore: true },
+      {
+        id: 'reviewTelemetryOutside',
+        label: 'Outside footage and map',
+        icon: 'telemetryOutside',
+        role: 'menuitemradio',
+        groupLabel: 'Live telemetry placement',
+      },
+      {
+        id: 'reviewTelemetryFootage',
+        label: 'On footage',
+        icon: 'telemetryFootage',
+        role: 'menuitemradio',
+      },
+      {
+        id: 'reviewTelemetryMap',
+        label: 'On map',
+        icon: 'telemetryMap',
+        role: 'menuitemradio',
+      },
       { id: 'appSettings', label: 'Settings…', icon: 'settings', separatorBefore: true },
     ]);
   });

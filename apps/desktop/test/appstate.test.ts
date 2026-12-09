@@ -54,6 +54,14 @@ const INVALID_CASES: Array<[string, unknown]> = [
   ['a whitespace-only archiveRoots entry', { version: APP_STATE_VERSION, archiveRoots: ['   '] }],
   ['a mistyped reviewTelemetry field', { version: APP_STATE_VERSION, reviewTelemetry: 'yes' }],
   ['a null reviewTelemetry field', { version: APP_STATE_VERSION, reviewTelemetry: null }],
+  [
+    'an unknown reviewTelemetryPlacement value',
+    { version: APP_STATE_VERSION, reviewTelemetryPlacement: 'sidebar' },
+  ],
+  [
+    'a null reviewTelemetryPlacement field',
+    { version: APP_STATE_VERSION, reviewTelemetryPlacement: null },
+  ],
 ];
 
 describe('parseAppState / serializeAppState', () => {
@@ -143,6 +151,22 @@ describe('tolerant settings reading', () => {
     expect(JSON.parse(text).reviewTelemetry).toBe(false);
     expect(parseAppState(JSON.parse(text))).toEqual(disabled);
     expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
+  });
+
+  it('defaults reviewTelemetryPlacement to outside, omits default on save, and round-trips non-default values', () => {
+    const migrated = parseAppState({ version: 1, settings: { ...V1_SETTINGS, hud: 'none' } });
+    expect(migrated.reviewTelemetryPlacement).toBe('outside');
+    expect(
+      JSON.parse(serializeAppState(stateFixture({ reviewTelemetryPlacement: 'outside' }))),
+    ).not.toHaveProperty('reviewTelemetryPlacement');
+
+    for (const placement of ['footage', 'map'] as const) {
+      const state = stateFixture({ reviewTelemetryPlacement: placement });
+      const text = serializeAppState(state);
+      expect(JSON.parse(text).reviewTelemetryPlacement).toBe(placement);
+      expect(parseAppState(JSON.parse(text))).toEqual(state);
+      expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
+    }
   });
 
   it('reads an explicit null trail color as the theme default', () => {

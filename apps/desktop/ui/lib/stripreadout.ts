@@ -33,3 +33,37 @@ export function stripTelemetryAt(
 export function sameStripTelemetry(a: StripTelemetry, b: StripTelemetry): boolean {
   return a.speed === b.speed && a.alt === b.alt;
 }
+
+/** Rounded live telemetry for the on-map export-style HUD overlay. */
+export interface LiveHudTelemetry {
+  headingDeg: number | null;
+  alt: number | null;
+  speed: number | null;
+}
+
+export type LiveHudSource = Pick<SceneData, 'headingDeg' | 'alt' | 'speed'>;
+
+export const EMPTY_HUD_TELEMETRY: LiveHudTelemetry = {
+  headingDeg: null,
+  alt: null,
+  speed: null,
+};
+
+export function liveHudTelemetryAt(
+  source: Partial<LiveHudSource> | null | undefined,
+  frame: number,
+): LiveHudTelemetry {
+  if (!source) return EMPTY_HUD_TELEMETRY;
+  const headingDeg = sampleAt(source.headingDeg, frame);
+  const alt = sampleAt(source.alt, frame);
+  const speed = sampleAt(source.speed, frame);
+  return {
+    headingDeg: headingDeg !== null ? Math.round(headingDeg) : null,
+    alt: alt !== null ? Math.round(alt) : null,
+    speed: speed !== null ? Math.round(speed * 10) / 10 : null,
+  };
+}
+
+export function sameLiveHudTelemetry(a: LiveHudTelemetry, b: LiveHudTelemetry): boolean {
+  return a.headingDeg === b.headingDeg && a.alt === b.alt && a.speed === b.speed;
+}

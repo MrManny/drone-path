@@ -8,6 +8,17 @@ import type { SceneData } from 'drone-path-engine/renderer/scene';
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import type { StructuredError } from './errors.js';
 
+export const REVIEW_TELEMETRY_PLACEMENTS = ['outside', 'footage', 'map'] as const;
+export type ReviewTelemetryPlacement = (typeof REVIEW_TELEMETRY_PLACEMENTS)[number];
+export const DEFAULT_REVIEW_TELEMETRY_PLACEMENT: ReviewTelemetryPlacement = 'outside';
+
+export function isReviewTelemetryPlacement(value: unknown): value is ReviewTelemetryPlacement {
+  return (
+    typeof value === 'string' &&
+    (REVIEW_TELEMETRY_PLACEMENTS as readonly string[]).includes(value)
+  );
+}
+
 export const IPC_INVOKE_CHANNELS = {
   pickRecording: 'dronepath:pick',
   getSession: 'dronepath:session',
@@ -19,6 +30,8 @@ export const IPC_INVOKE_CHANNELS = {
   saveSettings: 'dronepath:settings:save',
   getReviewTelemetry: 'dronepath:review-telemetry',
   saveReviewTelemetry: 'dronepath:review-telemetry:save',
+  getReviewTelemetryPlacement: 'dronepath:review-telemetry-placement',
+  saveReviewTelemetryPlacement: 'dronepath:review-telemetry-placement:save',
   pickExportOutput: 'dronepath:export:pick-output',
   pickTrackOutput: 'dronepath:track:pick-output',
   saveTrack: 'dronepath:track:save',
@@ -315,6 +328,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   };
   [IPC_INVOKE_CHANNELS.saveReviewTelemetry]: {
     args: [show: boolean];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getReviewTelemetryPlacement]: {
+    args: [];
+    result: ReviewTelemetryPlacement;
+  };
+  [IPC_INVOKE_CHANNELS.saveReviewTelemetryPlacement]: {
+    args: [placement: ReviewTelemetryPlacement];
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.pickExportOutput]: {

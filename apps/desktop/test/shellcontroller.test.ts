@@ -143,6 +143,39 @@ describe('createShellController settings and language persistence', () => {
     expect(controller.ipc.getReviewTelemetry()).toBe(true);
     expect(saveSafelySpy).not.toHaveBeenCalled();
   });
+
+  it('defaults reviewTelemetryPlacement to outside and persists changes independently of export HUD', () => {
+    const { store, saveSafelySpy } = makeStore();
+    const { controller } = makeController({ stateStore: store });
+
+    expect(controller.ipc.getReviewTelemetryPlacement()).toBe('outside');
+    const initialHud = { ...controller.getConfig().hud };
+
+    controller.ipc.saveReviewTelemetryPlacement('footage');
+    expect(controller.ipc.getReviewTelemetryPlacement()).toBe('footage');
+    expect(controller.getConfig().hud).toEqual(initialHud);
+    expect(saveSafelySpy).toHaveBeenCalledWith(
+      expect.objectContaining({ reviewTelemetryPlacement: 'footage' }),
+    );
+
+    controller.ipc.saveReviewTelemetryPlacement('map');
+    expect(controller.ipc.getReviewTelemetryPlacement()).toBe('map');
+    expect(controller.getConfig().hud).toEqual(initialHud);
+
+    controller.ipc.saveReviewTelemetryPlacement('outside');
+    expect(controller.ipc.getReviewTelemetryPlacement()).toBe('outside');
+  });
+
+  it('rejects invalid reviewTelemetryPlacement values without persisting', () => {
+    const { store, saveSafelySpy } = makeStore();
+    const { controller } = makeController({ stateStore: store });
+
+    expect(() => controller.ipc.saveReviewTelemetryPlacement('corner')).toThrow(
+      'invalid review telemetry placement',
+    );
+    expect(controller.ipc.getReviewTelemetryPlacement()).toBe('outside');
+    expect(saveSafelySpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('createShellController IPC coordination and update state', () => {

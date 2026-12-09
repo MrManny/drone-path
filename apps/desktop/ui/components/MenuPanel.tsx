@@ -7,8 +7,11 @@ import {
   ArrowDownToLine,
   ArrowRightLeft,
   CircleHelp,
+  Film,
   FolderOpen,
   Info,
+  Map,
+  PanelBottom,
   Power,
   Settings,
   SquareActivity,
@@ -24,6 +27,9 @@ export const ICONS: Record<MenuIconId, LucideIcon> = {
   folderOpen: FolderOpen,
   export: ArrowDownToLine,
   telemetry: SquareActivity,
+  telemetryOutside: PanelBottom,
+  telemetryFootage: Film,
+  telemetryMap: Map,
   settings: Settings,
   exit: Power,
   swap: ArrowRightLeft,
@@ -64,9 +70,15 @@ export function MenuPanel({
         return (
           <Fragment key={item.id}>
             {item.separatorBefore ? <div className="menu-separator" role="separator" /> : null}
+            {item.groupLabel ? (
+              <div className="menu-section-label" role="presentation">
+                {item.groupLabel}
+              </div>
+            ) : null}
             <MenuRow
               label={item.label}
               hint={item.hint}
+              role={item.role}
               icon={<ItemIcon size={16} />}
               active={index === active}
               disabled={!itemEnabled(item.id, flags)}

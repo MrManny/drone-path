@@ -6,6 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
+import type { ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { PipResizeHandle } from '../lib/piplayout.js';
@@ -19,6 +21,7 @@ import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
+import { ReviewMapTelemetryOverlay } from './ReviewTelemetryOverlay.js';
 
 export interface ReplayDisplayState {
   active3d: boolean;
@@ -41,6 +44,7 @@ interface MapCardProps {
   onSwapLayout: () => void;
   frame?: FrameSource;
   showTelemetry?: boolean;
+  telemetryPlacement?: ReviewTelemetryPlacement;
   onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
@@ -60,7 +64,8 @@ export function MapCard({
   hidden = false,
   onSwapLayout,
   frame,
-  showTelemetry,
+  showTelemetry = true,
+  telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   onOpenMapAppearance,
   zoomControls,
   onReplayFrame,
@@ -240,11 +245,18 @@ export function MapCard({
           {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
           {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
         </div>
+        <ReviewMapTelemetryOverlay
+          source={data}
+          frame={frame}
+          enabled={showTelemetry && telemetryPlacement === 'map'}
+          style={data.style}
+          trailColor={data.trailColor}
+        />
       </div>
       <MapStrip
         layout={layout}
         telemetrySource={data}
-        showTelemetry={showTelemetry}
+        showTelemetry={showTelemetry && telemetryPlacement === 'outside'}
         frame={frame}
         onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={replayReady ? undefined : zoomControls}
