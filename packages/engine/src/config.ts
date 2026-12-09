@@ -15,6 +15,8 @@ export const QUALITY_VALUES = ['near-lossless', 'high', 'medium', 'low'] as cons
 export type Quality = (typeof QUALITY_VALUES)[number];
 export const ENCODER_PRESET_VALUES = ['medium', 'veryfast'] as const;
 export type EncoderPreset = (typeof ENCODER_PRESET_VALUES)[number];
+export const HEADING_FORMAT_VALUES = ['arrow', 'degrees'] as const;
+export type HeadingFormat = (typeof HEADING_FORMAT_VALUES)[number];
 
 export interface HudLayout {
   heading: boolean;
@@ -33,6 +35,7 @@ export interface RenderConfig extends FfmpegToolOverrides {
   zoomOut: number;
   trailColor: string | null;
   hud: HudLayout;
+  headingFormat: HeadingFormat;
   workers: number;
   capture: CaptureFormat;
   codec: Codec;
@@ -216,6 +219,7 @@ export const OVERRIDE_NORMALIZERS = {
   zoomOut: (v, name) => ({ zoomOut: parseValue(numberValue(name), v) }),
   trailColor: (v, name) => ({ trailColor: asTrailColor(v, name) }),
   hud: (v, name) => ({ hud: parseHud(parseValue(stringValue(name), v)) }),
+  headingFormat: (v, name) => ({ headingFormat: parseValue(enumValue(name, HEADING_FORMAT_VALUES), v) }),
   workers: (v, name) => ({ workers: parseValue(numberValue(name), v) }),
   capture: (v, name) => ({ capture: parseValue(enumValue(name, CAPTURE_FORMAT_VALUES), v) }),
   codec: (v, name) => ({ codec: parseValue(enumValue(name, CODEC_VALUES), v) }),
@@ -304,6 +308,16 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
     },
     default: { heading: true, alt: false, speed: false },
     normalize: OVERRIDE_NORMALIZERS.hud,
+  },
+  {
+    key: 'headingFormat',
+    cli: {
+      flags: '--heading-format <format>',
+      help: 'heading readout format when heading is shown',
+      choices: HEADING_FORMAT_VALUES,
+    },
+    default: 'arrow',
+    normalize: OVERRIDE_NORMALIZERS.headingFormat,
   },
   {
     key: 'workers',
@@ -544,6 +558,7 @@ const LOOK_SETTINGS_KEYS = [
   'zoom',
   'zoomOut',
   'hud',
+  'headingFormat',
   'trailColor',
 ] as const;
 const ENCODE_SETTINGS_KEYS = ['codec', 'quality', 'preset'] as const;
@@ -562,6 +577,7 @@ export function appearanceOf(config: AppearanceSettings): AppearanceSettings {
     zoom: config.zoom,
     zoomOut: config.zoomOut,
     hud: { ...config.hud },
+    headingFormat: config.headingFormat,
     trailColor: config.trailColor,
   };
 }
@@ -624,6 +640,15 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
   requireNonNegative(zoom, 'zoom must be >= 0 (0 = auto-fit)');
   requireNonNegative(zoomOut, 'zoom-out must be >= 0');
   const trailColor = asTrailColor(look.trailColor ?? null, 'trail color');
+  const headingFormat =
+    look.headingFormat === undefined
+      ? DEFAULT_CONFIG.headingFormat
+      : parseValue(
+          z.enum(HEADING_FORMAT_VALUES, {
+            error: (issue) => `unknown heading format: ${String(issue.input)}`,
+          }),
+          look.headingFormat,
+        );
   const chips = asRecord(hud);
   return {
     style: mapStyle,
@@ -631,6 +656,7 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
     zoom,
     zoomOut,
     hud: { heading: !!chips.heading, alt: !!chips.alt, speed: !!chips.speed },
+    headingFormat,
     trailColor,
   };
 }

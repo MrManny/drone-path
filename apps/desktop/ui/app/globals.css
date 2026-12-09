@@ -1698,11 +1698,14 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 13px;
-  height: 13px;
-  font-size: 11px;
-  line-height: 1;
+  width: 16px;
+  height: 16px;
   color: var(--accent-text);
+}
+.hud-chip .chip-arrow svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .hud-chip[aria-pressed='true'] {
   border-color: var(--accent);
@@ -1953,6 +1956,18 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   height: 8px;
   background: var(--accent-ink);
   clip-path: polygon(4% 52%, 16% 40%, 38% 60%, 84% 12%, 96% 24%, 38% 88%);
+}
+.heading-format-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.heading-format-row .group-label {
+  margin: 0;
 }
 /* Camera: a switch and two sliders with their readouts beside them. */
 .toggle-row {

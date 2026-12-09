@@ -183,7 +183,37 @@ describe('HudChips', () => {
     const heading = screen.getByRole('button', { name: 'Heading, 90°' });
     const arrow = heading.querySelector('.chip-arrow') as HTMLElement;
     expect(arrow.getAttribute('aria-hidden')).toBe('true');
+    expect(arrow.querySelector('svg path')).toBeTruthy();
     expect(arrow.style.transform).toBe('rotate(90deg)');
+  });
+
+  it('renders numeric degrees when headingFormat is degrees and falls back to -- when missing', () => {
+    const { rerender } = render(
+      <HudChips
+        abbreviated
+        hud={{ heading: true, alt: false, speed: false }}
+        headingFormat="degrees"
+        readouts={{ headingDeg: 135, alt: null, speed: null }}
+        altUnavailable={false}
+        onToggle={() => {}}
+      />,
+    );
+    const heading = screen.getByRole('button', { name: 'Heading, 135°' });
+    expect(heading.querySelector('.chip-arrow')).toBeNull();
+    expect(heading.querySelector('.num')?.textContent).toBe('135°');
+
+    rerender(
+      <HudChips
+        abbreviated
+        hud={{ heading: true, alt: false, speed: false }}
+        headingFormat="degrees"
+        readouts={{ headingDeg: null, alt: null, speed: null }}
+        altUnavailable={false}
+        onToggle={() => {}}
+      />,
+    );
+    const missing = screen.getByRole('button', { name: 'Heading' });
+    expect(missing.querySelector('.num')?.textContent).toBe('--');
   });
 
   it('keeps the placeholder readout in the heading chip name while it is off', () => {

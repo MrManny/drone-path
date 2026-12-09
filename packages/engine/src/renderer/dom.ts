@@ -1,4 +1,4 @@
-import type { HudLayout } from '../config.js';
+import type { HeadingFormat, HudLayout } from '../config.js';
 import type { TileSource } from './tilesources.js';
 import type { Theme } from './theme.js';
 
@@ -81,10 +81,12 @@ function chipCss(at: string, theme: Theme, scale: number): string {
     /* The heading arrow lives in a fixed square slot like the preview chip's,
        so its ink never crowds the pill padding at any rotation angle. */
     display: inline-flex; align-items: center; justify-content: center;
+    align-self: center;
     width: ${Math.round(24 * scale)}px; height: ${Math.round(24 * scale)}px;
-    font-size: ${Math.round(19 * scale)}px; line-height: 1;
     color: ${theme.core};
-  }`;
+  }
+  ${at} #chip-heading:has(.chip-arrow) { align-items: center; }
+  ${at} .chip .chip-arrow svg { width: 100%; height: 100%; display: block; }`;
 }
 
 function attrCss(at: string, scale: number): string {
@@ -143,11 +145,29 @@ export const EXPORT_HUD_LABELS = {
   speed: 'SPD',
 } as const;
 
-export function hudMarkup(hud: HudLayout): string {
+/** Longer arrowhead with a distinct tail so 0°, 120°, and 240° stay unmistakable at readout size. */
+export const HEADING_ARROW_PATH =
+  'M12 1.5 L19.5 13 L14.2 11.4 L14.2 22.5 L9.8 22.5 L9.8 11.4 L4.5 13 Z';
+
+export function headingArrowSvg(): string {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEADING_ARROW_PATH}" fill="currentColor"/></svg>`;
+}
+
+export function normalizeHeadingDegrees(deg: number): number {
+  return ((Math.round(deg) % 360) + 360) % 360;
+}
+
+export function formatHeadingDegrees(deg: number): string {
+  return `${normalizeHeadingDegrees(deg)}°`;
+}
+
+export function hudMarkup(hud: HudLayout, headingFormat: HeadingFormat = 'arrow'): string {
   const chips: string[] = [];
   if (hud.heading) {
     chips.push(
-      `<div class="chip" id="chip-heading"><span class="label">${EXPORT_HUD_LABELS.heading}</span><span class="chip-arrow">▲</span><span class="num">--</span></div>`,
+      headingFormat === 'degrees'
+        ? `<div class="chip" id="chip-heading"><span class="label">${EXPORT_HUD_LABELS.heading}</span><span class="num">--</span></div>`
+        : `<div class="chip" id="chip-heading"><span class="label">${EXPORT_HUD_LABELS.heading}</span><span class="chip-arrow">${headingArrowSvg()}</span><span class="num">--</span></div>`,
     );
   }
   if (hud.alt) {
@@ -165,10 +185,14 @@ export function hudMarkup(hud: HudLayout): string {
 
 /** A null hud or attribution keeps that chrome out of the map frame: the caller
     renders its own readout or credits outside the map image instead. */
-export function mapMarkup(hud: HudLayout | null, attribution: string | null): string {
+export function mapMarkup(
+  hud: HudLayout | null,
+  attribution: string | null,
+  headingFormat: HeadingFormat = 'arrow',
+): string {
   const hudBlock =
     hud === null ? '' : `<div id="hud">
-${hudMarkup(hud)}
+${hudMarkup(hud, headingFormat)}
 </div>
 `;
   const attrBlock =

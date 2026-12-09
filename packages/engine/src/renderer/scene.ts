@@ -1,7 +1,15 @@
-import type { HudLayout, MapStyle, ViewMode } from '../config.js';
+import type { HeadingFormat, HudLayout, MapStyle, ViewMode } from '../config.js';
 import type { LatLon } from 'drone-path-core/geo';
 import { TILE_SOURCES } from './tilesources.js';
-import { droneMarkerMarkup, el, hudMarkup, mapMarkup, quietAttributionLinks, sceneCss } from './dom.js';
+import {
+  droneMarkerMarkup,
+  el,
+  formatHeadingDegrees,
+  hudMarkup,
+  mapMarkup,
+  quietAttributionLinks,
+  sceneCss,
+} from './dom.js';
 import type * as Leaflet from 'leaflet';
 import { computeScale, metersPerPixel, scaleBarMeters } from './framemath.js';
 import type { FrameChannels } from 'drone-path-core/telemetry-math';
@@ -27,6 +35,7 @@ export interface SceneData extends FrameChannels {
   center: LatLon;
   attribution: string;
   hud: HudLayout;
+  headingFormat?: HeadingFormat;
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
   hudPills?: boolean;
@@ -156,6 +165,7 @@ class SceneState implements Scene {
     host.innerHTML = mapMarkup(
       suppressHud ? null : firstData.hud,
       suppressAttr ? null : firstData.attribution,
+      this.headingFormat(),
     );
     this.frameEl = el<HTMLElement>(host, '#map-frame');
     this.hudRoot = host.querySelector<HTMLElement>('#hud');
@@ -418,6 +428,10 @@ class SceneState implements Scene {
     this.picker?.invalidate();
   }
 
+  private headingFormat(): HeadingFormat {
+    return this.data.headingFormat ?? 'arrow';
+  }
+
   private rebuildHud(): void {
     // A scene whose caller overlays its own pills draws none of its own (#283).
     if (this.data.hudPills === false) {
@@ -430,7 +444,7 @@ class SceneState implements Scene {
         this.frameEl.insertBefore(hud, this.attrEl ?? this.scalelineEl?.parentElement ?? null);
         this.hudRoot = hud;
       }
-      this.hudRoot.innerHTML = hudMarkup(this.data.hud);
+      this.hudRoot.innerHTML = hudMarkup(this.data.hud, this.headingFormat());
     }
     this.headingChip = this.hudRoot?.querySelector<HTMLElement>('#chip-heading') ?? null;
     this.altChip = this.hudRoot?.querySelector<HTMLElement>('#chip-alt') ?? null;
@@ -466,18 +480,26 @@ class SceneState implements Scene {
     this.setHeading(this.headingChip, this.data.headingDeg[i]);
   }
 
-  /** The heading pill rotates its arrow like the marker does; a missing
-      sample falls back to the dimmed "--", matching the preview chip (#283). */
+  /** The heading pill shows either a rotated arrow or numeric degrees; a
+      missing sample falls back to the dimmed "--", matching the preview chip (#283). */
   private setHeading(chip: HTMLElement | null, deg: number | null | undefined): void {
     if (!chip) return;
+    const num = chip.querySelector<HTMLElement>('.num');
+    if (this.headingFormat() === 'degrees') {
+      if (num) num.style.display = '';
+      setChipText(num, deg, formatHeadingDegrees);
+      return;
+    }
     const missing = isMissing(deg);
     const arrow = chip.querySelector<HTMLElement>('.chip-arrow');
-    const num = chip.querySelector<HTMLElement>('.num');
     if (arrow) {
       arrow.style.display = missing ? 'none' : '';
       if (!missing) arrow.style.transform = 'rotate(' + deg + 'deg)';
     }
-    if (num) num.style.display = missing ? '' : 'none';
+    if (num) {
+      num.style.display = missing ? '' : 'none';
+      if (missing) num.textContent = '--';
+    }
   }
 
   private setReadout(
@@ -539,6 +561,7 @@ class SceneState implements Scene {
     if (lookChanged || trailChanged || trackChanged) this.rebuildDecor();
     if (
       !hudEq(prev.hud, next.hud) ||
+      (prev.headingFormat ?? 'arrow') !== (next.headingFormat ?? 'arrow') ||
       next.hudPills !== prev.hudPills
     ) this.rebuildHud();
     this.layoutMap();

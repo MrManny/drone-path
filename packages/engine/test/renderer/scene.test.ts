@@ -264,11 +264,61 @@ describe('createScene', () => {
     const scene = createScene(host, sceneData({ hud: { heading: true, alt: false, speed: false } }), { L });
     const chip = host.querySelector('#chip-heading');
     expect(chip?.querySelector('.label')?.textContent).toBe('HDG');
-    expect(chip?.querySelector('.chip-arrow')?.textContent).toBe('▲');
+    expect(chip?.querySelector('.chip-arrow svg path')).toBeTruthy();
 
     await applyFrame(scene, 1);
     const arrow = chip?.querySelector<HTMLElement>('.chip-arrow');
     expect(arrow?.style.transform).toBe('rotate(90deg)');
+  });
+
+  it('renders numeric degrees in the HDG pill when headingFormat is degrees', async () => {
+    const { host } = mount();
+    const { L } = fakeL(host);
+    const scene = createScene(
+      host,
+      sceneData({
+        headingDeg: [135, 359.7],
+        hud: { heading: true, alt: false, speed: false },
+        headingFormat: 'degrees',
+      }),
+      { L },
+    );
+    const chip = host.querySelector('#chip-heading');
+    expect(chip?.querySelector('.chip-arrow')).toBeNull();
+
+    await applyFrame(scene, 0);
+    expect(chip?.querySelector('.num')?.textContent).toBe('135°');
+
+    await applyFrame(scene, 1);
+    expect(chip?.querySelector('.num')?.textContent).toBe('0°');
+
+    await applyFrame(scene, 2);
+    expect(chip?.querySelector('.num')?.textContent).toBe('--');
+  });
+
+  it('switches the HDG pill between arrow and degrees on scene update', async () => {
+    const { host } = mount();
+    const { L } = fakeL(host);
+    const scene = createScene(
+      host,
+      sceneData({ headingDeg: [135, 240, 0], hud: { heading: true, alt: false, speed: false } }),
+      { L },
+    );
+    await applyFrame(scene, 0);
+    expect(host.querySelector('#chip-heading .chip-arrow svg')).toBeTruthy();
+
+    const toDegrees = scene.update(
+      sceneData({
+        headingDeg: [135, 240, 0],
+        hud: { heading: true, alt: false, speed: false },
+        headingFormat: 'degrees',
+      }),
+    );
+    flushRaf();
+    flushRaf();
+    await toDegrees;
+    expect(host.querySelector('#chip-heading .chip-arrow')).toBeNull();
+    expect(host.querySelector('#chip-heading .num')?.textContent).toBe('135°');
   });
 
   it('falls back to the dimmed placeholder when a heading sample is missing (#283)', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import type { HudLayout } from 'drone-path-engine/config';
+import type { HeadingFormat, HudLayout } from 'drone-path-engine/config';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { useSceneIsland } from '../hooks/useSceneIsland.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
@@ -15,6 +15,7 @@ interface MapAppearancePreviewProps {
   /** Without a recording the preview draws the bundled example flight. */
   isExample: boolean;
   hud: HudLayout;
+  headingFormat?: HeadingFormat;
   readouts: ChipReadouts;
   altUnavailable: boolean;
   onToggleChip: (chip: HudChipId) => void;
@@ -27,6 +28,7 @@ export function MapAppearancePreview({
   frame,
   isExample,
   hud,
+  headingFormat,
   readouts,
   altUnavailable,
   onToggleChip,
@@ -44,6 +46,7 @@ export function MapAppearancePreview({
           <HudChips
             abbreviated
             hud={hud}
+            headingFormat={headingFormat ?? data.headingFormat ?? 'arrow'}
             readouts={readouts}
             altUnavailable={altUnavailable}
             onToggle={onToggleChip}

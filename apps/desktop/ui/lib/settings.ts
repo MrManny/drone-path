@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, appearanceOf, isValidRenderConfig, normalizeDimensions 
 import type {
   AppearanceSettings,
   ConfigOverrides,
+  HeadingFormat,
   HudLayout,
   RenderConfig,
   MapStyle,
@@ -39,6 +40,13 @@ export function viewLabels(t: Translate): Record<ViewMode, string> {
   return {
     follow: t('settings.follow'),
     overview: t('settings.overview'),
+  };
+}
+
+export function headingFormatLabels(t: Translate): Record<HeadingFormat, string> {
+  return {
+    arrow: t('settings.headingArrow'),
+    degrees: t('settings.headingDegrees'),
   };
 }
 

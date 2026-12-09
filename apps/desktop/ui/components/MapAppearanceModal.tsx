@@ -4,14 +4,14 @@ import { useTranslation } from '../lib/i18n.js';
 import { useMemo } from 'react';
 
 import type { UiSession } from '../../shared/ipc.js';
-import { appearanceOf, hasAltitude } from 'drone-path-engine/config';
+import { HEADING_FORMAT_VALUES, appearanceOf, hasAltitude } from 'drone-path-engine/config';
 import type { ConfigOverrides, RenderConfig } from 'drone-path-engine/config';
 import { restyleSceneData } from 'drone-path-engine/restyle';
 import type { HudChipId } from '../lib/chipreadouts.js';
 import { chipReadoutsAt } from '../lib/chipreadouts.js';
 import { previewFrame } from '../lib/exportstate.js';
 import { getExampleFlight } from '../lib/exampleflight.js';
-import { defaultAppearance, patchConfig, setHudChip } from '../lib/settings.js';
+import { defaultAppearance, headingFormatLabels, patchConfig, setHudChip } from '../lib/settings.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import { CameraControls } from './CameraControls.js';
 import { DialogShell } from './DialogShell.js';
@@ -54,6 +54,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
   const frame = previewFrame(frames);
   const readouts = chipReadoutsAt(preview, frame);
   const altUnavailable = hasSessionScene && !hasAltitude(session.scene!.alt);
+  const formatLabels = headingFormatLabels(t);
 
   const apply = (patch: ConfigOverrides): boolean => {
     const next = patchConfig(config, patch);
@@ -79,6 +80,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
             frame={frame}
             isExample={!hasSessionScene}
             hud={config.hud}
+            headingFormat={config.headingFormat}
             readouts={readouts}
             altUnavailable={altUnavailable}
             onToggleChip={toggleChip}
@@ -110,10 +112,29 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
             <legend>{t('mapAppearanceModal.onFrameReadouts')}</legend>
             <HudChips
               hud={config.hud}
+              headingFormat={config.headingFormat}
               readouts={readouts}
               altUnavailable={altUnavailable}
               onToggle={toggleChip}
             />
+            {config.hud.heading ? (
+              <div className="heading-format-row">
+                <span className="group-label">{t('mapAppearanceModal.headingFormat')}</span>
+                <div className="segmented" role="group" aria-label={t('mapAppearanceModal.headingFormat')}>
+                  {HEADING_FORMAT_VALUES.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="segment"
+                      aria-pressed={config.headingFormat === value}
+                      onClick={() => apply({ headingFormat: value })}
+                    >
+                      {formatLabels[value]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {altUnavailable ? (
               <Notice tone="warning">
                 {t('mapAppearanceModal.altitudeUnavailable')}

@@ -1,5 +1,7 @@
 import { fixed, formatNumber, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
+import type { HeadingFormat } from 'drone-path-engine/config';
+import { formatHeadingDegrees, normalizeHeadingDegrees } from 'drone-path-engine/renderer/dom';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 
 /** The three on-frame readouts, in the order the chips appear. */
@@ -25,8 +27,16 @@ export function chipReadoutsAt(channels: ChipChannels, frame: number): ChipReado
 
 /** A missing or disabled value renders as the dimmed "--", like the map strip.
     Ungrouped like the export HUD, so the preview reads "1234" as the burned-in frame does. */
-export function formatChipValue(chip: HudChipId, readouts: ChipReadouts, locale: Locale): string {
-  if (chip === 'heading') return readouts.headingDeg === null ? '--' : '';
+export function formatChipValue(
+  chip: HudChipId,
+  readouts: ChipReadouts,
+  locale: Locale,
+  headingFormat: HeadingFormat = 'arrow',
+): string {
+  if (chip === 'heading') {
+    if (readouts.headingDeg === null) return '--';
+    return headingFormat === 'degrees' ? formatHeadingDegrees(readouts.headingDeg) : '';
+  }
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return '--';
   return chip === 'alt'
@@ -58,7 +68,7 @@ export function chipAriaLabel(chip: HudChipId, readouts: ChipReadouts, on: boole
   if (chip === 'heading') {
     return readouts.headingDeg === null
       ? name
-      : t('chipreadouts.headingValue', { name, value: Math.round(readouts.headingDeg) });
+      : t('chipreadouts.headingValue', { name, value: normalizeHeadingDegrees(readouts.headingDeg) });
   }
   const value = chip === 'alt' ? readouts.alt : readouts.speed;
   if (value === null) return name;

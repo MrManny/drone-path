@@ -164,6 +164,12 @@ const CONTROL_CASES: ControlCase[] = [
       },
       want: { hud: { heading: true, alt: false, speed: true } },
     },
+    {
+      name: 'heading format option',
+      initial: DEFAULT_CONFIG,
+      act: () => fireEvent.click(screen.getByRole('button', { name: 'Degrees' })),
+      want: { headingFormat: 'degrees' },
+    },
   ];
 
 describe('MapAppearanceModal controls', () => {
@@ -189,6 +195,7 @@ describe('MapAppearanceModal controls', () => {
         view: 'overview',
         zoom: 9,
         zoomOut: 4,
+        headingFormat: 'degrees',
         trailColor: '#41f0ff',
         outDir: '/exports',
         codec: 'h265',
@@ -203,6 +210,7 @@ describe('MapAppearanceModal controls', () => {
       view: 'follow',
       zoom: 0,
       zoomOut: 1,
+      headingFormat: 'arrow',
       trailColor: null,
       outDir: '/exports',
       codec: 'h265',
@@ -238,6 +246,30 @@ describe('MapAppearanceModal chips', () => {
     ) as HTMLButtonElement;
     expect(cardChip.getAttribute('aria-pressed')).toBe('true');
     expect(previewChip.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows the Arrow/Degrees control only when Heading is enabled and updates the preview chip', () => {
+    renderModal({
+      session: {
+        ...SESSION,
+        scene: { ...SESSION.scene, headingDeg: [135, 135, 135] },
+      },
+    });
+    const formatGroup = screen.getByRole('group', { name: 'Heading format' });
+    expect(within(formatGroup).getByRole('button', { name: 'Arrow' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(formatGroup).getByRole('button', { name: 'Degrees' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(within(formatGroup).getByRole('button', { name: 'Degrees' }));
+    expect(within(formatGroup).getByRole('button', { name: 'Degrees' }).getAttribute('aria-pressed')).toBe('true');
+    const previewHeading = chipsIn('.preview-chips').find((b) => b.textContent?.includes('HDG')) as HTMLButtonElement;
+    expect(previewHeading.querySelector('.chip-arrow')).toBeNull();
+    expect(previewHeading.querySelector('.num')?.textContent).toBe('135°');
+
+    const cardHeading = chipsIn('.map-appearance-cards').find((b) =>
+      b.getAttribute('aria-label')?.startsWith('Heading'),
+    ) as HTMLButtonElement;
+    fireEvent.click(cardHeading);
+    expect(screen.queryByRole('group', { name: 'Heading format' })).toBeNull();
   });
 
   it('keeps the ALT chip off with a text notice when the telemetry has none', () => {
