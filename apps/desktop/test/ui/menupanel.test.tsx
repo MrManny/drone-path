@@ -96,6 +96,31 @@ describe('MenuPanel', () => {
     expect(onActivateRow).toHaveBeenCalledWith(2);
   });
 
+  it('renders nested placement subitems when the Live telemetry submenu is open', () => {
+    const onHoverSubRow = vi.fn();
+    const onActivateSubRow = vi.fn();
+    renderPanel({
+      menu: menuOf('view'),
+      active: 2,
+      submenu: 2,
+      subActive: 1,
+      checkedItems: { reviewTelemetry: true, reviewTelemetryMap: true },
+      onHoverSubRow,
+      onActivateSubRow,
+    });
+    const submenu = screen.getByRole('menu', { name: 'Live telemetry placement' });
+    const subRows = [...submenu.querySelectorAll('.menu-row')];
+    expect(subRows.map((row) => row.textContent)).toEqual([
+      'Outside footage and map',
+      'On map',
+      'On footage',
+    ]);
+    fireEvent.mouseEnter(subRows[2]);
+    fireEvent.click(subRows[2]);
+    expect(onHoverSubRow).toHaveBeenCalledWith(2, 2);
+    expect(onActivateSubRow).toHaveBeenCalledWith(2, 2);
+  });
+
   it('wires every menu icon id to its intended glyph', () => {
     expect(ICONS).toEqual({
       folderOpen: FolderOpen,

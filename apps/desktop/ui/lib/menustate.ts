@@ -1,4 +1,4 @@
-import type { MenuDef, MenuFlags, MenuItemId, MenuId } from './menumodel.js';
+import type { MenuDef, MenuFlags, MenuItemDef, MenuItemId, MenuId } from './menumodel.js';
 import { MENU_BAR, itemEnabled, menuOf } from './menumodel.js';
 
 /** Which menu is open and which of its rows keyboard/hover highlights. */
@@ -6,6 +6,10 @@ export interface MenuState {
   open: MenuId | null;
   /** Index into the open menu's items, or null when nothing is highlighted. */
   active: number | null;
+  /** Index of the parent row whose submenu is open; omitted when none is open. */
+  submenu?: number;
+  /** Index into the open submenu's children, or null when hovering the parent row. */
+  subActive?: number | null;
   /** Alt went down and nothing else has been pressed since (Windows menu toggle). */
   altPending: boolean;
   /** Index of the top-level label holding the menubar's single Tab stop. */
@@ -29,6 +33,8 @@ export type MenuEvent =
   | { type: 'hoverMenu'; menu: MenuId }
   | { type: 'hoverRow'; index: number }
   | { type: 'activateRow'; index: number }
+  | { type: 'hoverSubRow'; parentIndex: number; index: number }
+  | { type: 'activateSubRow'; parentIndex: number; index: number }
   | { type: 'close' }
   | { type: 'keyDown'; key: string; altKey?: boolean; repeat?: boolean }
   | { type: 'keyUp'; key: string };
@@ -59,19 +65,42 @@ function closed(state: MenuState): MenuResult {
 }
 
 function moved(state: MenuState, active: number): MenuResult {
-  return { state: { ...state, active }, command: null };
+  return {
+    state: { open: state.open, active, altPending: state.altPending, label: state.label },
+    command: null,
+  };
 }
 
-function firstEnabledIndex(menu: MenuDef, flags: MenuFlags): number {
-  const index = menu.items.findIndex((item) => itemEnabled(item.id, flags));
+function openSubmenu(state: MenuState, parentIndex: number, subActive: number | null): MenuResult {
+  return {
+    state: {
+      open: state.open,
+      active: parentIndex,
+      submenu: parentIndex,
+      subActive,
+      altPending: false,
+      label: state.label,
+    },
+    command: null,
+  };
+}
+
+function firstEnabledIndex(items: readonly MenuItemDef[], flags: MenuFlags): number {
+  const index = items.findIndex((item) => itemEnabled(item.id, flags));
   return index === -1 ? 0 : index;
 }
 
-function lastEnabledIndex(menu: MenuDef, flags: MenuFlags): number {
-  for (let i = menu.items.length - 1; i >= 0; i -= 1) {
-    if (itemEnabled(menu.items[i].id, flags)) return i;
+function lastEnabledIndex(items: readonly MenuItemDef[], flags: MenuFlags): number {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (itemEnabled(items[i].id, flags)) return i;
   }
-  return Math.max(0, menu.items.length - 1);
+  return Math.max(0, items.length - 1);
+}
+
+function submenuItemsOf(menu: MenuDef, parentIndex: number | undefined): readonly MenuItemDef[] | null {
+  if (parentIndex === undefined) return null;
+  const children = menu.items[parentIndex]?.children;
+  return children && children.length > 0 ? children : null;
 }
 
 export function reduceMenu(
@@ -99,13 +128,31 @@ export function reduceMenu(
         return state.altPending ? { state: { ...state, altPending: false }, command: null } : { state, command: null };
       }
       return openMenu(event.menu, null, defs);
-    case 'hoverRow':
+    case 'hoverRow': {
       if (state.open === null) return { state, command: null };
+      const menu = menuOf(state.open, defs);
+      const item = menu.items[event.index];
+      if (item?.children && item.children.length > 0 && itemEnabled(item.id, flags)) {
+        return openSubmenu(state, event.index, null);
+      }
       return moved({ ...state, altPending: false }, event.index);
+    }
     case 'activateRow': {
       if (state.open === null) return { state, command: null };
       const item = menuOf(state.open, defs).items[event.index];
       return item ? activate(state, item.id, flags) : { state, command: null };
+    }
+    case 'hoverSubRow': {
+      if (state.open === null) return { state, command: null };
+      const children = submenuItemsOf(menuOf(state.open, defs), event.parentIndex);
+      if (!children || !children[event.index]) return { state, command: null };
+      return openSubmenu(state, event.parentIndex, event.index);
+    }
+    case 'activateSubRow': {
+      if (state.open === null) return { state, command: null };
+      const children = submenuItemsOf(menuOf(state.open, defs), event.parentIndex);
+      const subItem = children?.[event.index];
+      return subItem ? activate(state, subItem.id, flags) : { state, command: null };
     }
     case 'close':
       return closed(state);
@@ -166,6 +213,33 @@ function keyDown(
   }
 
   const menu = menuOf(state.open, defs);
+  const openSub = submenuItemsOf(menu, state.submenu);
+  if (openSub && state.submenu !== undefined && state.subActive !== null && state.subActive !== undefined) {
+    switch (event.key) {
+      case 'Escape':
+        return closed(state);
+      case 'ArrowLeft':
+        return moved(state, state.submenu);
+      case 'ArrowRight':
+        return openMenu(stepMenu(state.open, defs, 1), 0, defs);
+      case 'ArrowDown':
+        return openSubmenu(state, state.submenu, (state.subActive + 1) % openSub.length);
+      case 'ArrowUp':
+        return openSubmenu(state, state.submenu, (state.subActive - 1 + openSub.length) % openSub.length);
+      case 'Home':
+        return openSubmenu(state, state.submenu, firstEnabledIndex(openSub, flags));
+      case 'End':
+        return openSubmenu(state, state.submenu, lastEnabledIndex(openSub, flags));
+      case 'Enter':
+      case ' ':
+      case 'Spacebar':
+        if (event.repeat === true) return { state, command: null };
+        return activate(state, openSub[state.subActive].id, flags);
+      default:
+        return { state, command: null };
+    }
+  }
+
   const last = menu.items.length - 1;
   switch (event.key) {
     case 'Escape':
@@ -175,13 +249,20 @@ function keyDown(
     case 'ArrowUp':
       return moved(state, state.active === null ? last : (state.active - 1 + menu.items.length) % menu.items.length);
     case 'Home':
-      return moved(state, firstEnabledIndex(menu, flags));
+      return moved(state, firstEnabledIndex(menu.items, flags));
     case 'End':
-      return moved(state, lastEnabledIndex(menu, flags));
+      return moved(state, lastEnabledIndex(menu.items, flags));
     case 'ArrowLeft':
       return openMenu(stepMenu(state.open, defs, -1), 0, defs);
-    case 'ArrowRight':
+    case 'ArrowRight': {
+      if (state.active !== null) {
+        const activeItem = menu.items[state.active];
+        if (activeItem?.children && activeItem.children.length > 0 && itemEnabled(activeItem.id, flags)) {
+          return openSubmenu(state, state.active, firstEnabledIndex(activeItem.children, flags));
+        }
+      }
       return openMenu(stepMenu(state.open, defs, 1), 0, defs);
+    }
     case 'Enter':
     case ' ':
     case 'Spacebar':

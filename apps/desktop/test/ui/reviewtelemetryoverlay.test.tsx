@@ -3,12 +3,10 @@ import { createRef } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { PlayerStage } from '../../ui/components/PlayerStage.js';
-import {
-  ReviewFootageTelemetryOverlay,
-  ReviewMapTelemetryOverlay,
-} from '../../ui/components/ReviewTelemetryOverlay.js';
+import { ReviewTelemetryOverlay } from '../../ui/components/ReviewTelemetryOverlay.js';
 import type { FrameSource } from '../../ui/lib/framestore.js';
 import {
   EMPTY_HUD_TELEMETRY,
@@ -71,32 +69,42 @@ describe('liveHudTelemetryAt', () => {
   });
 });
 
-describe('ReviewTelemetryOverlay components', () => {
-  it('renders speed and altitude on footage', () => {
-    render(
-      <ReviewFootageTelemetryOverlay
-        source={TELEMETRY_SCENE}
-        frame={FRAME_ZERO}
-        enabled
-      />,
-    );
-    expect(screen.getByText('Speed: 11.2 m/s')).toBeTruthy();
-    expect(screen.getByText('Altitude: 42 m')).toBeTruthy();
-  });
+describe('ReviewTelemetryOverlay', () => {
+  it.for(['footage', 'map'] as const)(
+    'renders identical export-style HDG, ALT, and SPD chips on %s with the directional SVG arrow',
+    (placement) => {
+      const { container } = render(
+        <ReviewTelemetryOverlay
+          placement={placement}
+          source={TELEMETRY_SCENE}
+          frame={FRAME_ZERO}
+          enabled
+          style="satellite"
+          trailColor={null}
+        />,
+      );
+      expect(screen.getByLabelText('Heading, 135°')).toBeTruthy();
+      expect(screen.getByLabelText('Altitude, 42 m')).toBeTruthy();
+      expect(screen.getByLabelText('Speed, 11.2 m/s')).toBeTruthy();
+      const arrowPath = container.querySelector('.chip-arrow svg path');
+      expect(arrowPath?.getAttribute('d')).toBe(HEADING_ARROW_PATH);
+    },
+  );
 
-  it('renders export-style HDG, ALT, and SPD chips on the map', () => {
-    render(
-      <ReviewMapTelemetryOverlay
+  it('renders numeric degrees when headingFormat is degrees', () => {
+    const { container } = render(
+      <ReviewTelemetryOverlay
+        placement="map"
         source={TELEMETRY_SCENE}
         frame={FRAME_ZERO}
         enabled
         style="satellite"
         trailColor={null}
+        headingFormat="degrees"
       />,
     );
-    expect(screen.getByLabelText('Heading, 135°')).toBeTruthy();
-    expect(screen.getByLabelText('Altitude, 42 m')).toBeTruthy();
-    expect(screen.getByLabelText('Speed, 11.2 m/s')).toBeTruthy();
+    expect(screen.getByLabelText('Heading, 135°').textContent).toContain('135°');
+    expect(container.querySelector('.chip-arrow')).toBeNull();
   });
 });
 
@@ -159,7 +167,7 @@ describe('PlayerStage live telemetry placement (#689)', () => {
     },
   );
 
-  it('shows altitude on footage when a recording has altitude without GPS', () => {
+  it('shows altitude chip on footage when a recording has altitude without GPS', () => {
     render(
       <PlayerStage
         video={SESSION.video}
@@ -182,6 +190,6 @@ describe('PlayerStage live telemetry placement (#689)', () => {
         frame={FRAME_ZERO}
       />,
     );
-    expect(screen.getByText('Altitude: 42 m')).toBeTruthy();
+    expect(screen.getByLabelText('Altitude, 42 m')).toBeTruthy();
   });
 });

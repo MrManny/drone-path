@@ -32,7 +32,7 @@ export type MenuIconId =
   | 'help'
   | 'info';
 
-interface MenuItemDef {
+export interface MenuItemDef {
   id: MenuItemId;
   label: string;
   icon: MenuIconId;
@@ -40,8 +40,10 @@ interface MenuItemDef {
   hint?: string;
   role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
   separatorBefore?: boolean;
-  /** Optional non-interactive section heading rendered directly above this item. */
-  groupLabel?: string;
+  /** Nested submenu items opened on hover or ArrowRight. */
+  children?: readonly MenuItemDef[];
+  /** Accessible name for the nested submenu; falls back to `label`. */
+  submenuLabel?: string;
 }
 
 export interface MenuDef {
@@ -77,25 +79,32 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       items: [
         { id: 'settings', label: t('menumodel.mapAppearance'), icon: 'settings' },
         { id: 'swap', label: t('menumodel.pictureInPicture'), icon: 'swap', hint: 'P' },
-        { id: 'reviewTelemetry', label: t('menumodel.liveTelemetry'), icon: 'telemetry', separatorBefore: true },
         {
-          id: 'reviewTelemetryOutside',
-          label: t('menumodel.liveTelemetryOutside'),
-          icon: 'telemetryOutside',
-          role: 'menuitemradio',
-          groupLabel: t('menumodel.liveTelemetryPlacement'),
-        },
-        {
-          id: 'reviewTelemetryFootage',
-          label: t('menumodel.liveTelemetryFootage'),
-          icon: 'telemetryFootage',
-          role: 'menuitemradio',
-        },
-        {
-          id: 'reviewTelemetryMap',
-          label: t('menumodel.liveTelemetryMap'),
-          icon: 'telemetryMap',
-          role: 'menuitemradio',
+          id: 'reviewTelemetry',
+          label: t('menumodel.liveTelemetry'),
+          icon: 'telemetry',
+          separatorBefore: true,
+          submenuLabel: t('menumodel.liveTelemetryPlacement'),
+          children: [
+            {
+              id: 'reviewTelemetryOutside',
+              label: t('menumodel.liveTelemetryOutside'),
+              icon: 'telemetryOutside',
+              role: 'menuitemradio',
+            },
+            {
+              id: 'reviewTelemetryMap',
+              label: t('menumodel.liveTelemetryMap'),
+              icon: 'telemetryMap',
+              role: 'menuitemradio',
+            },
+            {
+              id: 'reviewTelemetryFootage',
+              label: t('menumodel.liveTelemetryFootage'),
+              icon: 'telemetryFootage',
+              role: 'menuitemradio',
+            },
+          ],
         },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
       ],

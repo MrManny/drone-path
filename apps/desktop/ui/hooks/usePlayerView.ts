@@ -6,7 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
-import type { TelemetrySource } from '../lib/stripreadout.js';
+import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { PipRect } from '../lib/piplayout.js';
@@ -47,7 +47,7 @@ export interface PlayerViewModel {
   stageProps: {
     video: UiSession['video'];
     sceneData: (ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false }) | null;
-    telemetrySource?: Partial<TelemetrySource> | null;
+    telemetrySource?: Partial<LiveHudSource> | null;
     layout: StageLayout;
     mapOpen: boolean;
     onSwapLayout: () => void;
@@ -106,7 +106,7 @@ export function usePlayerView({
         : null,
     [hasMap, session, settings],
   );
-  const telemetrySource = useMemo<Partial<TelemetrySource> | null>(
+  const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),
     [sceneData, session.altitude],
   );

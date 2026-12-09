@@ -21,7 +21,7 @@ import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
-import { ReviewMapTelemetryOverlay } from './ReviewTelemetryOverlay.js';
+import { ReviewTelemetryOverlay } from './ReviewTelemetryOverlay.js';
 
 export interface ReplayDisplayState {
   active3d: boolean;
@@ -245,12 +245,14 @@ export function MapCard({
           {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
           {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
         </div>
-        <ReviewMapTelemetryOverlay
+        <ReviewTelemetryOverlay
+          placement="map"
           source={data}
           frame={frame}
           enabled={showTelemetry && telemetryPlacement === 'map'}
           style={data.style}
           trailColor={data.trailColor}
+          headingFormat={data.headingFormat}
         />
       </div>
       <MapStrip

@@ -28,13 +28,13 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
-import type { TelemetrySource } from '../lib/stripreadout.js';
+import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 import type { PipLayoutControls, ReplayDisplayState } from './MapCard.js';
-import { ReviewFootageTelemetryOverlay } from './ReviewTelemetryOverlay.js';
+import { ReviewTelemetryOverlay } from './ReviewTelemetryOverlay.js';
 
 interface PipContainerBounds extends PipContainerSize {
   left: number;
@@ -80,7 +80,7 @@ function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): bo
 interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData | null;
-  telemetrySource?: Partial<TelemetrySource> | null;
+  telemetrySource?: Partial<LiveHudSource> | null;
   layout: StageLayout;
   mapOpen?: boolean;
   onSwapLayout: () => void;
@@ -327,10 +327,14 @@ export function PlayerStage({
           onEnded={() => onPlayState(false)}
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
-        <ReviewFootageTelemetryOverlay
+        <ReviewTelemetryOverlay
+          placement="footage"
           source={telemetrySource ?? sceneData}
           frame={frame}
           enabled={showTelemetry && telemetryPlacement === 'footage'}
+          style={sceneData?.style}
+          trailColor={sceneData?.trailColor}
+          headingFormat={sceneData?.headingFormat}
         />
       </div>
       {hasMap && mapOpen && effectiveLayout === 'split' ? (
