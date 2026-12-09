@@ -158,4 +158,30 @@ describe('PlayerStage live telemetry placement (#689)', () => {
       expect(container.querySelector('.review-telemetry-map')).toBeNull();
     },
   );
+
+  it('shows altitude on footage when a recording has altitude without GPS', () => {
+    render(
+      <PlayerStage
+        video={SESSION.video}
+        sceneData={null}
+        telemetrySource={{ alt: [42.4, 55.0] }}
+        layout="split"
+        mapOpen={false}
+        onSwapLayout={() => {}}
+        videoRef={createRef<HTMLVideoElement>()}
+        onScene={() => {}}
+        onReplayFrame={() => {}}
+        onPlayState={() => {}}
+        notice={null}
+        railWidth={null}
+        onRailWidthChange={() => {}}
+        pipRect={null}
+        onPipRectChange={() => {}}
+        showTelemetry
+        telemetryPlacement="footage"
+        frame={FRAME_ZERO}
+      />,
+    );
+    expect(screen.getByText('Altitude: 42 m')).toBeTruthy();
+  });
 });

@@ -28,6 +28,7 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
+import type { TelemetrySource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { BusyStatus } from './BusyStatus.js';
@@ -79,6 +80,7 @@ function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): bo
 interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData | null;
+  telemetrySource?: Partial<TelemetrySource> | null;
   layout: StageLayout;
   mapOpen?: boolean;
   onSwapLayout: () => void;
@@ -105,6 +107,7 @@ interface PlayerStageProps {
 export function PlayerStage({
   video,
   sceneData,
+  telemetrySource,
   layout,
   mapOpen = true,
   onSwapLayout,
@@ -325,7 +328,7 @@ export function PlayerStage({
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
         <ReviewFootageTelemetryOverlay
-          source={sceneData}
+          source={telemetrySource ?? sceneData}
           frame={frame}
           enabled={showTelemetry && telemetryPlacement === 'footage'}
         />
