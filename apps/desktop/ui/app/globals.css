@@ -594,7 +594,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   min-height: 0;
 }
 /* Optional compact strip along the card's bottom edge, outside the map image:
-   inline telemetry (when enabled and available) with a Map appearance cog,
+   inline telemetry (when enabled and available),
    and/or 2D zoom controls. */
 .map-card-strip {
   flex: none;
@@ -620,30 +620,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 }
 .map-strip-sep {
   color: var(--text-3);
-}
-.map-strip-settings {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--text-2);
-}
-.map-strip-settings svg {
-  width: 14px;
-  height: 14px;
-}
-.map-strip-settings:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--surface-3);
-}
-.map-strip-settings:active:not(:disabled) {
-  background: var(--surface-4);
 }
 .map-strip-zoom {
   display: inline-flex;
@@ -715,10 +691,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .map-card-overlay .map-strip-telemetry {
   font-size: 11px;
   line-height: 18px;
-}
-.map-card-overlay .map-strip-settings {
-  width: 20px;
-  height: 20px;
 }
 .map-card-overlay .map-strip-zoom .label {
   font-size: 9px;

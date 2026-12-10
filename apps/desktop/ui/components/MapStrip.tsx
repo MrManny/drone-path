@@ -1,7 +1,6 @@
 'use client';
 
 import { Fragment } from 'react';
-import { Settings } from 'lucide-react';
 
 import { fixed } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -20,20 +19,18 @@ export interface MapStripProps {
   showTelemetry?: boolean;
   /** The playhead frame the readout follows; frame 0 when omitted. */
   frame?: FrameSource;
-  onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   /** The level the map currently shows, as planned for the preview. */
   visibleZoom: number;
 }
 
 /** Optional footer strip below the map: inline live telemetry (only when
-    enabled and available) with a Map appearance cog, plus 2D zoom controls. */
+    enabled and available) plus 2D zoom controls. */
 export function MapStrip({
   layout,
   telemetrySource,
   showTelemetry = true,
   frame,
-  onOpenMapAppearance,
   zoomControls,
   visibleZoom,
 }: MapStripProps) {
@@ -56,15 +53,6 @@ export function MapStrip({
               <span>{text}</span>
             </Fragment>
           ))}
-          <button
-            type="button"
-            className="map-strip-settings"
-            aria-label={t('mapStrip.mapAppearance')}
-            title={t('mapStrip.mapAppearance')}
-            onClick={onOpenMapAppearance}
-          >
-            <Settings size={14} aria-hidden="true" />
-          </button>
         </div>
       ) : null}
       {zoomControls ? (

@@ -120,7 +120,7 @@ Use **Restore defaults** to reset the settings. Close with **Done**, **Close**, 
 
 ### Live telemetry and zoom
 
-- **Readouts:** **View → Live telemetry** shows or hides Review’s live **Speed** and **Altitude** independently of export readouts. It’s on by default, and the app remembers your choice. Only values available at the current frame appear. The gear next to them opens **Map appearance**.
+- **Readouts:** **View → Live telemetry** shows or hides Review’s live **Speed** and **Altitude** independently of export readouts. It’s on by default, and the app remembers your choice. Only values available at the current frame appear.
 - **2D zoom:** Use the `−` and `+` buttons in split view or the `-` and `+` keys in either layout. Each step pins that zoom for both Review and export. To frame automatically again, turn **Auto-fit zoom** back on. Opening a recording also resets zoom to auto-fit.
 - **3D zoom:** The `-` and `+` keys adjust the replay camera without changing the 2D or export zoom.
 

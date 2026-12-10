@@ -56,7 +56,6 @@ describe('PlayerPane', () => {
   it('renders PlayerStage, TransportBar, and TimelinePanel and registers player controls', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     const dispatch = vi.fn();
-    const onOpenMapAppearance = vi.fn();
     const { unmount } = render(
       <PlayerPane
         mapOpen
@@ -65,7 +64,6 @@ describe('PlayerPane', () => {
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
-        onOpenMapAppearance={onOpenMapAppearance}
         dispatch={dispatch}
         controlsRef={controlsRef}
       />,
@@ -101,7 +99,6 @@ describe('PlayerPane', () => {
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
-        onOpenMapAppearance={vi.fn()}
         dispatch={vi.fn()}
         controlsRef={controlsRef}
       />,
@@ -138,7 +135,6 @@ describe('PlayerPane', () => {
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
-        onOpenMapAppearance={vi.fn()}
         dispatch={vi.fn()}
         controlsRef={controlsRef}
       />,
@@ -187,7 +183,6 @@ describe('PlayerPane', () => {
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
-        onOpenMapAppearance={vi.fn()}
         dispatch={dispatch}
         controlsRef={controlsRef}
       />,

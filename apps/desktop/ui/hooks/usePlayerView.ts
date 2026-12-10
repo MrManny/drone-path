@@ -38,7 +38,6 @@ export interface UsePlayerViewOptions {
   initialSeekSec?: number;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
-  onOpenMapAppearance: () => void;
 }
 
 export interface PlayerViewModel {
@@ -63,7 +62,6 @@ export interface PlayerViewModel {
     frame: ReturnType<typeof usePlayback>['frame'];
     showTelemetry: boolean;
     telemetryPlacement: ReviewTelemetryPlacement;
-    onOpenMapAppearance: () => void;
     zoomControls: {
       zoom: number;
       style: RenderConfig['style'];
@@ -92,7 +90,6 @@ export function usePlayerView({
   initialSeekSec,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
-  onOpenMapAppearance,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
   const locale = useLocale();
@@ -236,7 +233,6 @@ export function usePlayerView({
       frame,
       showTelemetry,
       telemetryPlacement,
-      onOpenMapAppearance,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,

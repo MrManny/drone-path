@@ -229,10 +229,6 @@ export function ArchiveWorkspace({
     items[nextIndex].focus();
   }, []);
 
-  const openMapAppearance = useCallback(() => {
-    dialogs.dispatchDialog({ type: 'openMapAppearance' });
-  }, [dialogs]);
-
   const openFlightTrackExport = useCallback(
     (flightId: string) => {
       const flight = flights.find((item) => item.flightId === flightId);
@@ -640,7 +636,6 @@ export function ArchiveWorkspace({
                 showTelemetry={reviewTelemetry}
                 telemetryPlacement={reviewTelemetryPlacement}
                 notice={mainNotices}
-                onOpenMapAppearance={openMapAppearance}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}
               />

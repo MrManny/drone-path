@@ -22,7 +22,6 @@ export interface PlayerPaneProps {
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
   notice: ReactNode;
-  onOpenMapAppearance: () => void;
   dispatch: (action: HotkeyAction) => void;
   controlsRef: RefObject<PlayerViewControls | null>;
 }
@@ -37,7 +36,6 @@ export function PlayerPane({
   showTelemetry,
   telemetryPlacement,
   notice,
-  onOpenMapAppearance,
   dispatch,
   controlsRef,
 }: PlayerPaneProps) {
@@ -50,7 +48,6 @@ export function PlayerPane({
     initialSeekSec,
     showTelemetry,
     telemetryPlacement,
-    onOpenMapAppearance,
   });
 
   useLayoutEffect(() => {

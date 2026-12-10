@@ -315,7 +315,6 @@
   "mapCard.resizePipTopLeft": "Bild-im-Bild-Karte an der oberen linken Ecke skalieren",
   "mapCard.resizePipTopRight": "Bild-im-Bild-Karte an der oberen rechten Ecke skalieren",
   "mapStrip.altitudeValue": "Höhe: {value} m",
-  "mapStrip.mapAppearance": "Kartendarstellung",
   "mapStrip.speedValue": "Tempo: {value} m/s",
   "mapStrip.zoom": "Zoom",
   "mapStyleTiles.mapStyle": "Kartenstil",
