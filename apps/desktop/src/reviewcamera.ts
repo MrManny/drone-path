@@ -123,6 +123,27 @@ function collectCameraPoints(records: readonly TrackRecord[]): CameraPoint[] {
   return points;
 }
 
+function collectGpsTimes(records: readonly TrackRecord[]): number[] {
+  const times: number[] = [];
+  for (const record of records) {
+    if (!Number.isFinite(record.tSec)) continue;
+    const lat = finiteOrNull(record.lat);
+    const lng = finiteOrNull(record.lng);
+    if (lat === null || lng === null || Math.abs(lat) >= 90 || Math.abs(lng) > 180) continue;
+    times.push(record.tSec);
+  }
+  times.sort((a, b) => a - b);
+  return times;
+}
+
+function hasFreshGps(gpsTimes: readonly number[], cursor: number, t: number): boolean {
+  const left = gpsTimes[cursor];
+  const right = cursor + 1 < gpsTimes.length ? gpsTimes[cursor + 1] : null;
+  if (t <= left) return left - t <= MAX_CAMERA_GAP_SEC;
+  if (right === null) return t - left <= MAX_CAMERA_GAP_SEC;
+  return right - left <= MAX_CAMERA_GAP_SEC;
+}
+
 export function reviewCamera(
   records: readonly TrackRecord[],
   lat: readonly number[],
@@ -133,13 +154,21 @@ export function reviewCamera(
   if (frames <= 0 || !Number.isFinite(fps) || fps <= 0) return undefined;
   const points = collectCameraPoints(records);
   if (points.length === 0) return undefined;
+  const gpsTimes = collectGpsTimes(records);
+  if (gpsTimes.length === 0) return undefined;
 
   const out: (CameraViewSample | null)[] = new Array(frames).fill(null);
   let cursor = 0;
+  let gpsCursor = 0;
   let hasAny = false;
 
   for (let i = 0; i < frames; i++) {
     const t = timeAt(i, fps);
+    while (gpsCursor + 1 < gpsTimes.length && gpsTimes[gpsCursor + 1] <= t) {
+      gpsCursor++;
+    }
+    if (!hasFreshGps(gpsTimes, gpsCursor, t)) continue;
+
     while (cursor + 1 < points.length && points[cursor + 1].tSec <= t) {
       cursor++;
     }

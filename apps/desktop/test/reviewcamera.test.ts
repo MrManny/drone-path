@@ -6,6 +6,8 @@ import { reviewCamera } from '../src/reviewcamera.js';
 function rec(tSec: number, overrides: Partial<TrackRecord> = {}): TrackRecord {
   return {
     tSec,
+    lat: 46.62,
+    lng: 14.3,
     ...overrides,
   };
 }
@@ -52,6 +54,22 @@ describe('reviewCamera', () => {
     const records = [
       rec(0, { gimbalPitchDeg: -45, gimbalYawDeg: 90, altRel: 50 }),
       rec(10, { gimbalPitchDeg: -45, gimbalYawDeg: 90, altRel: 50 }),
+    ];
+    const lat = new Array(11).fill(46.62);
+    const lon = new Array(11).fill(14.3);
+    const samples = reviewCamera(records, lat, lon, 11, 1);
+    expect(samples?.[0]?.status).toBe('footprint');
+    expect(samples?.[5]).toBeNull();
+    expect(samples?.[10]?.status).toBe('footprint');
+  });
+
+  it('leaves frames null across GPS gaps longer than 3 seconds even when gimbal telemetry continues', () => {
+    const records = [
+      rec(0, { lat: 46.62, lng: 14.3, gimbalPitchDeg: -45, gimbalYawDeg: 90, altRel: 50 }),
+      rec(2, { lat: null, lng: null, gimbalPitchDeg: -45, gimbalYawDeg: 95, altRel: 50 }),
+      rec(5, { lat: null, lng: null, gimbalPitchDeg: -45, gimbalYawDeg: 100, altRel: 50 }),
+      rec(8, { lat: null, lng: null, gimbalPitchDeg: -45, gimbalYawDeg: 105, altRel: 50 }),
+      rec(10, { lat: 46.63, lng: 14.31, gimbalPitchDeg: -45, gimbalYawDeg: 110, altRel: 50 }),
     ];
     const lat = new Array(11).fill(46.62);
     const lon = new Array(11).fill(14.3);
