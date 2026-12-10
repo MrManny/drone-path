@@ -303,7 +303,6 @@
   "mapCard.resizePipTopLeft": "左上隅からPiP地図のサイズを変更",
   "mapCard.resizePipTopRight": "右上隅からPiP地図のサイズを変更",
   "mapStrip.altitudeValue": "高度: {value} m",
-  "mapStrip.mapAppearance": "地図の外観",
   "mapStrip.speedValue": "速度: {value} m/s",
   "mapStrip.zoom": "ズーム",
   "mapStyleTiles.mapStyle": "地図スタイル",

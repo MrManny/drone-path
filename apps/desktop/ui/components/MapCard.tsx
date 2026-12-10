@@ -45,7 +45,6 @@ interface MapCardProps {
   frame?: FrameSource;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
-  onOpenMapAppearance?: () => void;
   zoomControls?: ZoomControls;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
   onReplayCamera?: (camera: ReplayCameraControls | null) => void;
@@ -66,7 +65,6 @@ export function MapCard({
   frame,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
-  onOpenMapAppearance,
   zoomControls,
   onReplayFrame,
   onReplayCamera,
@@ -260,7 +258,6 @@ export function MapCard({
         telemetrySource={data}
         showTelemetry={showTelemetry && telemetryPlacement === 'outside'}
         frame={frame}
-        onOpenMapAppearance={onOpenMapAppearance}
         zoomControls={replayReady ? undefined : zoomControls}
         visibleZoom={data.zoom}
       />

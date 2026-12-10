@@ -459,7 +459,6 @@ describe('MapCard style contract (#236, #475)', () => {
     expect(cssText).toMatch(/\.map-card-strip \{[^}]*flex: none/);
     expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: flex/);
     expect(cssText).toMatch(/\.map-strip-telemetry \{[^}]*font-variant-numeric: tabular-nums/);
-    expect(cssText).toMatch(/\.map-strip-settings \{[^}]*width: 24px/);
   });
 
   it('keeps zoom stepper bare with no pill container or borders (#272)', () => {

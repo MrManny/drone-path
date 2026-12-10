@@ -32,7 +32,6 @@ function renderStrip(
     telemetrySource?: Partial<TelemetrySource>;
     showTelemetry?: boolean;
     zoomControls?: ZoomControls;
-    onOpenMapAppearance?: () => void;
     visibleZoom?: number;
   } = {},
 ) {
@@ -42,28 +41,20 @@ function renderStrip(
       telemetrySource={opts.telemetrySource}
       showTelemetry={opts.showTelemetry}
       zoomControls={opts.zoomControls}
-      onOpenMapAppearance={opts.onOpenMapAppearance}
       visibleZoom={opts.visibleZoom ?? 14}
     />,
   );
 }
 
 describe('MapStrip (#475, #570)', () => {
-  it('renders available speed and altitude by default followed by the Map appearance cog', () => {
-    const onOpenMapAppearance = vi.fn();
+  it('renders available speed and altitude without a Map appearance shortcut', () => {
     const { container } = renderStrip('split', {
       telemetrySource: source(0.4, 9),
       zoomControls: CONTROLS,
-      onOpenMapAppearance,
     });
     const row = container.querySelector('.map-strip-telemetry') as HTMLElement;
     expect(row.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
-    const cog = screen.getByRole('button', { name: 'Map appearance' });
-    expect(cog.getAttribute('title')).toBe('Map appearance');
-    expect(row.lastElementChild).toBe(cog);
-    expect(cog.querySelector('svg')).toBeTruthy();
-    fireEvent.click(cog);
-    expect(onOpenMapAppearance).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
   });
 
   it('formats the readout numbers in the app language', async () => {
@@ -84,7 +75,6 @@ describe('MapStrip (#475, #570)', () => {
     });
     expect(container.querySelector('.map-card-strip')).toBeTruthy();
     expect(container.querySelector('.map-strip-telemetry')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Zoom level' })).toBeTruthy();
   });
 
@@ -116,14 +106,13 @@ describe('MapStrip (#475, #570)', () => {
     expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 0 m');
   });
 
-  it('hides both telemetry row and cog when no telemetry is available while keeping 2D zoom controls', () => {
+  it('hides the telemetry row when no telemetry is available while keeping 2D zoom controls', () => {
     const { container } = renderStrip('split', {
       telemetrySource: source(null, null),
       zoomControls: CONTROLS,
     });
     expect(container.querySelector('.map-card-strip')).toBeTruthy();
     expect(container.querySelector('.map-strip-telemetry')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Zoom level' })).toBeTruthy();
   });
 
