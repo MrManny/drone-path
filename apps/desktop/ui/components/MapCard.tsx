@@ -223,35 +223,37 @@ export function MapCard({
             />
           </div>
         ) : null}
-        <div className="replay-toolbar">
-          <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
-            <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
-            <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
+        <div className="map-card-controls">
+          <div className="replay-toolbar">
+            <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+              <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+              <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
+            </div>
+            <button
+              type="button"
+              className="replay-layout-toggle"
+              aria-label={t('menumodel.pictureInPicture')}
+              aria-pressed={isOverlay}
+              aria-keyshortcuts="P"
+              title={t('mapCard.pictureInPictureTooltip')}
+              onClick={onSwapLayout}
+            >
+              <LayoutIcon aria-hidden="true" />
+            </button>
+            {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
+            {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
+            {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
           </div>
-          <button
-            type="button"
-            className="replay-layout-toggle"
-            aria-label={t('menumodel.pictureInPicture')}
-            aria-pressed={isOverlay}
-            aria-keyshortcuts="P"
-            title={t('mapCard.pictureInPictureTooltip')}
-            onClick={onSwapLayout}
-          >
-            <LayoutIcon aria-hidden="true" />
-          </button>
-          {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-          {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
-          {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+          <ReviewTelemetryOverlay
+            placement="map"
+            source={data}
+            frame={frame}
+            enabled={showTelemetry && telemetryPlacement === 'map'}
+            style={data.style}
+            trailColor={data.trailColor}
+            headingFormat={data.headingFormat}
+          />
         </div>
-        <ReviewTelemetryOverlay
-          placement="map"
-          source={data}
-          frame={frame}
-          enabled={showTelemetry && telemetryPlacement === 'map'}
-          style={data.style}
-          trailColor={data.trailColor}
-          headingFormat={data.headingFormat}
-        />
       </div>
       <MapStrip
         layout={layout}

@@ -190,16 +190,24 @@ describe('MapCard replay', () => {
     await act(async () => {});
   });
 
-  it('returns to 2D with a status when the replay fails', async () => {
-    renderReplay();
-    fireEvent.click(screen.getByRole('button', { name: '3D' }));
-    fireEvent.click(screen.getByText('Fail replay'));
-    expect(screen.getByText('3D map unavailable. Showing 2D.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByText('Fail replay')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
-    await act(async () => {});
-  });
+  it.for(['split', 'overlay'] as const)(
+    'returns to 2D with a status while keeping on-map telemetry in the %s layout',
+    async (layout) => {
+      const data = { ...DATA, speed: [8.2], alt: [12] };
+      render(<MapCard data={data} onScene={noop} layout={layout} telemetryPlacement="map" />);
+      const telemetry = screen.getByRole('group', { name: 'Live telemetry' });
+      expect(telemetry.textContent).toContain('8.2');
+
+      fireEvent.click(screen.getByRole('button', { name: '3D' }));
+      fireEvent.click(screen.getByText('Fail replay'));
+      expect(screen.getByText('3D map unavailable. Showing 2D.').getAttribute('role')).toBe('status');
+      expect(screen.getByRole('group', { name: 'Live telemetry' })).toBe(telemetry);
+      expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByText('Fail replay')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Buildings' })).toBeNull();
+      await act(async () => {});
+    },
+  );
 
   it('reports active 3D and buildings display state to the playback bar credits (#658)', async () => {
     const onReplayDisplayChange = vi.fn();
