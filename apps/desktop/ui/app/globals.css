@@ -1166,8 +1166,8 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 }
 .timeline-current-shot {
   font-size: var(--type-readout);
-  font-weight: 600;
-  color: var(--accent-text);
+  font-weight: 400;
+  color: var(--text-2);
   white-space: nowrap;
 }
 .ruler {
