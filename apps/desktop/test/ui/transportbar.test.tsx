@@ -256,23 +256,4 @@ describe('TransportBar disabled mode', () => {
     expect(screen.queryByRole('button', { name: 'Map credits' })).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
-
-  it('renders a Map toggle button when wired and hides it when disabled', () => {
-    const onToggle = vi.fn();
-    const { rerender } = render(
-      <TransportBar ready fps={30} durationSec={3} mapToggle={{ open: true, onToggle }} />,
-    );
-    const btn = screen.getByRole('button', { name: 'Map' });
-    expect(btn.getAttribute('aria-pressed')).toBe('true');
-    expect(btn.getAttribute('title')).toBe('Hide map');
-    fireEvent.click(btn);
-    expect(onToggle).toHaveBeenCalledTimes(1);
-
-    rerender(<TransportBar ready fps={30} durationSec={3} mapToggle={{ open: false, onToggle }} />);
-    expect(screen.getByRole('button', { name: 'Map' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Map' }).getAttribute('title')).toBe('Show map');
-
-    rerender(<TransportBar disabled mapToggle={{ open: true, onToggle }} />);
-    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
-  });
 });

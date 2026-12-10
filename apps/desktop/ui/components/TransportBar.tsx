@@ -3,17 +3,12 @@
 import { useTranslation } from '../lib/i18n.js';
 import type { RefObject } from 'react';
 
-import { PanelRight, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 import { formatTimeReadout } from '../lib/frametime.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MapCreditState } from '../lib/mapcredits.js';
 import { MapCredits } from './MapCredits.js';
-
-export interface TransportMapToggle {
-  open: boolean;
-  onToggle: () => void;
-}
 
 export interface TransportBarProps {
   dispatch?: (action: HotkeyAction) => void;
@@ -24,7 +19,6 @@ export interface TransportBarProps {
   durationSec?: number;
   timeRef?: RefObject<HTMLSpanElement | null>;
   mapCredits?: MapCreditState;
-  mapToggle?: TransportMapToggle;
 }
 
 export function TransportBar({
@@ -36,11 +30,9 @@ export function TransportBar({
   durationSec = 0,
   timeRef,
   mapCredits,
-  mapToggle,
 }: TransportBarProps) {
   const t = useTranslation();
   const showCredits = !disabled && mapCredits !== undefined;
-  const showEnd = !disabled && (mapToggle !== undefined || showCredits);
   return (
     <div className="transport">
       <span className={`readout transport-time${disabled ? ' readout-off' : ''}`} ref={timeRef}>
@@ -78,21 +70,9 @@ export function TransportBar({
           <SkipForward size={16} />
         </button>
       </div>
-      {showEnd ? (
+      {showCredits ? (
         <div className="transport-end">
-          {mapToggle ? (
-            <button
-              type="button"
-              className="transport-map-toggle"
-              aria-pressed={mapToggle.open}
-              title={mapToggle.open ? t('transportBar.hideMap') : t('transportBar.showMap')}
-              onClick={mapToggle.onToggle}
-            >
-              <PanelRight size={16} aria-hidden="true" />
-              <span>{t('transportBar.map')}</span>
-            </button>
-          ) : null}
-          {showCredits ? <MapCredits {...mapCredits} /> : null}
+          <MapCredits {...mapCredits} />
         </div>
       ) : null}
     </div>

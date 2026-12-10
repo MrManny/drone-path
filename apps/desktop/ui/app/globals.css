@@ -329,7 +329,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   flex-direction: column;
 }
 
-/* Header bar: brand and project identity. */
+/* Header bar: brand, project identity, and Review controls. */
 .workspace-header {
   flex: none;
   height: var(--header-h);
@@ -401,7 +401,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 }
 .header-back-to-map {
   flex: none;
-  margin-left: auto;
   background: transparent;
   border-color: transparent;
   color: var(--text-2);
@@ -412,6 +411,31 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   color: var(--text);
 }
 .header-back-to-map:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-4);
+}
+
+.header-map-toggle {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.header-map-toggle[aria-pressed='true'] {
+  background: var(--surface-2);
+  border-color: transparent;
+  color: var(--text);
+}
+.header-map-toggle:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.header-map-toggle:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-4);
 }
 
@@ -898,7 +922,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   grid-column: 1;
   justify-self: center;
 }
-/* Credits and map pane toggle sit at the trailing edge of the playback bar. */
+/* Map credits sit at the trailing edge of the playback bar. */
 .transport-end {
   grid-row: 1;
   grid-column: 1;
@@ -1065,30 +1089,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .transport-play:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent-press);
 }
-.transport-map-toggle {
-  flex: none;
-  min-height: 30px;
-  padding: 0 10px;
-  gap: 6px;
-  font-size: 13px;
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-2);
-}
-.transport-map-toggle[aria-pressed='true'] {
-  background: var(--surface-2);
-  border-color: transparent;
-  color: var(--text);
-}
-.transport-map-toggle:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-3);
-  border-color: transparent;
-  color: var(--text);
-}
-.transport-map-toggle:active:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-4);
-}
-
 /* Segmented controls: view and mode choices share the pill. */
 .segmented {
   display: inline-flex;

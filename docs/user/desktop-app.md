@@ -31,6 +31,8 @@ The app opens in the [Archive workspace](archive.md) and rescans any watched fol
 
 Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to Overview** returns to the Archive and restores the sidebar’s previous state.
 
+Use **Map** at the right of the Review header to hide or show the flight map.
+
 ### Choose a layout
 
 - **Split view:** Keep the video and map side by side. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.

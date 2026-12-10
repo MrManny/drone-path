@@ -31,6 +31,8 @@ export interface PlayerViewControls {
 
 export interface UsePlayerViewOptions {
   session: UiSession;
+  mapOpen: boolean;
+  onMapOpenChange: (open: boolean) => void;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
@@ -81,6 +83,8 @@ export interface PlayerViewModel {
 
 export function usePlayerView({
   session,
+  mapOpen,
+  onMapOpenChange,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -126,20 +130,16 @@ export function usePlayerView({
   } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap);
 
   const [layout, setLayout] = useState<StageLayout>('split');
-  const [mapOpen, setMapOpen] = useState(true);
   const [railWidth, setRailWidth] = useState<number | null>(null);
   const [pipRect, setPipRect] = useState<PipRect | null>(null);
   const swap = useCallback(() => {
-    setMapOpen((open) => {
-      if (!open) {
-        setLayout('overlay');
-        return true;
-      }
-      setLayout((prev) => (prev === 'split' ? 'overlay' : 'split'));
-      return true;
-    });
-  }, []);
-  const toggleMap = useCallback(() => setMapOpen((open) => !open), []);
+    if (!mapOpen) {
+      setLayout('overlay');
+      onMapOpenChange(true);
+      return;
+    }
+    setLayout((prev) => (prev === 'split' ? 'overlay' : 'split'));
+  }, [mapOpen, onMapOpenChange]);
 
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
@@ -246,7 +246,7 @@ export function usePlayerView({
       fps: video.fps,
       durationSec,
       timeRef,
-      ...(hasMap ? { mapCredits, mapToggle: { open: mapOpen, onToggle: toggleMap } } : {}),
+      ...(hasMap ? { mapCredits } : {}),
     },
     timeline: {
       fps: video.fps,

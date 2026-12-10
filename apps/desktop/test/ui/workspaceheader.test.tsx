@@ -111,7 +111,6 @@ describe('WorkspaceHeader', () => {
       <WorkspaceHeader recording={{ ...recording, durationSec: 12 }} dateFormat={dateFormat} onBackToMap={onBackToMap} />,
     );
     const backButton = screen.getByRole('button', { name: 'Back to Overview' });
-    expect(backButton.className).toBe('header-back-to-map');
     fireEvent.click(backButton);
     expect(onBackToMap).toHaveBeenCalledTimes(1);
   });

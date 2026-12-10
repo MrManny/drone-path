@@ -267,6 +267,61 @@ describe('the cold-start explorer at launch', () => {
     await harness.settle({ ok: true });
   });
 
+  it('places Review controls around the filename and toggles the map from the header (#700)', async () => {
+    const harness = installBridge();
+    openWorkspace();
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    await commitLoaded(harness);
+
+    const header = within(screen.getByRole('banner'));
+    const brand = header.getByText('drone').parentElement!;
+    const back = header.getByRole('button', { name: 'Back to Overview' });
+    const name = header.getByRole('heading', { name: SESSION.fileName });
+    const map = header.getByRole('button', { name: 'Map', pressed: true });
+    expect(brand.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(back.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(name.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Map' })).toHaveLength(1);
+    expect(map.title).toBe('Hide map');
+
+    const splitter = { name: 'Resize map pane' };
+    expect(screen.getByRole('separator', splitter)).toBeTruthy();
+    fireEvent.click(map);
+    expect(map.getAttribute('aria-pressed')).toBe('false');
+    expect(map.title).toBe('Show map');
+    expect(screen.queryByRole('separator', splitter)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Picture in picture' })).toBeNull();
+    fireEvent.click(map);
+    expect(map.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('separator', splitter)).toBeTruthy();
+
+    fireEvent.click(map);
+    clickMenuItem('Picture in picture');
+    expect(map.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Picture in picture', pressed: true })).toBeTruthy();
+
+    fireEvent.click(back);
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+  });
+
+  it('starts with the map open for each recording, including when revisiting a file (#700)', async () => {
+    const harness = installBridge();
+    openWorkspace();
+    await commitLoaded(harness);
+    fireEvent.click(screen.getByRole('button', { name: 'Map', pressed: true }));
+
+    for (const session of [
+      { ...SESSION, fileName: 'second.mp4', filePath: '/clips/second.mp4' },
+      SESSION,
+    ]) {
+      harness.bridge.getSession.mockResolvedValueOnce(session);
+      clickMenuItem('Open…');
+      await harness.settle({ ok: true });
+      expect(await screen.findByRole('heading', { name: session.fileName })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Map', pressed: true })).toBeTruthy();
+    }
+  });
+
   it('swaps the main pane to the player while keeping the sidepane mounted and returns via Back to map', async () => {
     const harness = installBridge();
     openWorkspace();
@@ -1114,6 +1169,7 @@ describe('recording switch modal safety (#392, #393)', () => {
 
     expect(document.querySelector('.map-card')).toBeNull();
     expect(screen.queryByRole('separator', { name: 'Resize map pane' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'File' }));

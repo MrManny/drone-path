@@ -14,6 +14,8 @@ import { TransportBar } from './TransportBar.js';
 
 export interface PlayerPaneProps {
   session: UiSession;
+  mapOpen: boolean;
+  onMapOpenChange: (open: boolean) => void;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
@@ -26,6 +28,8 @@ export interface PlayerPaneProps {
 
 export function PlayerPane({
   session,
+  mapOpen,
+  onMapOpenChange,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -37,6 +41,8 @@ export function PlayerPane({
 }: PlayerPaneProps) {
   const view = usePlayerView({
     session,
+    mapOpen,
+    onMapOpenChange,
     settings,
     onSettingsChange,
     initialSeekSec,
