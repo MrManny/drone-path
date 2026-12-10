@@ -315,7 +315,6 @@
   "mapCard.resizePipTopLeft": "Resize PiP map from top-left corner",
   "mapCard.resizePipTopRight": "Resize PiP map from top-right corner",
   "mapStrip.altitudeValue": "Altitude: {value} m",
-  "mapStrip.mapAppearance": "Map appearance",
   "mapStrip.speedValue": "Speed: {value} m/s",
   "mapStrip.zoom": "Zoom",
   "mapStyleTiles.mapStyle": "Map style",
