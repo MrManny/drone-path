@@ -59,6 +59,8 @@ describe('PlayerPane', () => {
     const onOpenMapAppearance = vi.fn();
     const { unmount } = render(
       <PlayerPane
+        mapOpen
+        onMapOpenChange={vi.fn()}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
@@ -93,6 +95,8 @@ describe('PlayerPane', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     render(
       <PlayerPane
+        mapOpen
+        onMapOpenChange={vi.fn()}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
@@ -128,6 +132,8 @@ describe('PlayerPane', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     render(
       <PlayerPane
+        mapOpen
+        onMapOpenChange={vi.fn()}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
@@ -175,6 +181,8 @@ describe('PlayerPane', () => {
     const dispatch = vi.fn();
     render(
       <PlayerPane
+        mapOpen
+        onMapOpenChange={vi.fn()}
         session={{ ...SESSION, scene: null, bbox: null }}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
@@ -200,37 +208,5 @@ describe('PlayerPane', () => {
       controlsRef.current?.swap();
     });
     expect(stage.classList.contains('stage-overlay')).toBe(false);
-  });
-
-  it('toggles the map pane open and closed from the transport bar and reopens in PiP on swap', () => {
-    const controlsRef = createRef<PlayerViewControls | null>();
-    const { container } = render(
-      <PlayerPane
-        session={SESSION}
-        settings={DEFAULT_CONFIG}
-        onSettingsChange={vi.fn()}
-        notice={null}
-        onOpenMapAppearance={vi.fn()}
-        dispatch={vi.fn()}
-        controlsRef={controlsRef}
-      />,
-    );
-
-    const mapBtn = screen.getByRole('button', { name: 'Map' });
-    const mapCard = container.querySelector('.map-card') as HTMLElement;
-    expect(mapBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(mapCard.hidden).toBe(false);
-
-    fireEvent.click(mapBtn);
-    expect(mapBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(mapCard.hidden).toBe(true);
-    expect(screen.queryByRole('separator')).toBeNull();
-
-    act(() => {
-      controlsRef.current?.swap();
-    });
-    expect(mapBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(mapCard.hidden).toBe(false);
-    expect((container.querySelector('.stage') as HTMLElement).classList.contains('stage-overlay')).toBe(true);
   });
 });

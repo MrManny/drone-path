@@ -105,6 +105,12 @@ export function ArchiveWorkspace({
   const sidebarId = useId();
   const [mapSidebarCollapsed, setMapSidebarCollapsed] = useState(false);
   const [expandedRecordingId, setExpandedRecordingId] = useState<number | null>(null);
+  const [closedMapRecordingId, setClosedMapRecordingId] = useState<number | null>(null);
+  const recordingId = loaded?.id ?? null;
+  const mapOpen = recordingId !== closedMapRecordingId;
+  const setMapOpen = useCallback((open: boolean) => {
+    setClosedMapRecordingId(open ? null : recordingId);
+  }, [recordingId]);
   const sidebarCollapsed = loaded ? expandedRecordingId !== loaded.id : mapSidebarCollapsed;
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [sort, setSort] = useState<ArchiveSort>('oldest');
@@ -323,6 +329,7 @@ export function ArchiveWorkspace({
         else setMapSidebarCollapsed((collapsed) => !collapsed);
       }}
       onBackToMap={loaded ? onBackToMap : undefined}
+      mapToggle={hasGps ? { open: mapOpen, onToggle: () => setMapOpen(!mapOpen) } : undefined}
       checkedItems={{
         reviewTelemetry,
         reviewTelemetryOutside: reviewTelemetryPlacement === 'outside',
@@ -625,6 +632,8 @@ export function ArchiveWorkspace({
               <PlayerPane
                 key={loaded.id}
                 session={loaded.value}
+                mapOpen={mapOpen}
+                onMapOpenChange={setMapOpen}
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

@@ -31,6 +31,7 @@ interface WorkspaceShellProps {
   sidebarId?: string;
   onToggleSidebar?: () => void;
   onBackToMap?: () => void;
+  mapToggle?: ComponentProps<typeof WorkspaceHeader>['mapToggle'];
   showFooterControls?: boolean;
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
@@ -59,6 +60,7 @@ export function WorkspaceShell({
   sidebarId,
   onToggleSidebar,
   onBackToMap,
+  mapToggle,
   showFooterControls = true,
   checkedItems,
   extraActions,
@@ -127,6 +129,7 @@ export function WorkspaceShell({
         sidebarId={sidebarId}
         onToggleSidebar={onToggleSidebar}
         onBackToMap={onBackToMap}
+        mapToggle={mapToggle}
       />
       <main className="workspace-main" style={mainStyle}>
         {typeof stage === 'function' ? stage(dispatch) : stage}
