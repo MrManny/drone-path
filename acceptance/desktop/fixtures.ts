@@ -412,9 +412,10 @@ export async function addReviewTimelineRecording(
     recording,
     route: 'Ridge pass',
     durationSec: 12,
+    // At this latitude, the half-second waypoint spacing gives a glide speed of 8.3 m/s.
     waypoints: Array.from({ length: 24 }, (_, i) => ({
       tSec: i / 2,
-      lat: 47.07 + Math.max(0, i - 10) * 0.000035,
+      lat: 47.07 + Math.max(0, i - 10) * 0.000033,
       lon: 15.44 + Math.max(0, i - 10) * 0.000025,
       altAbs: 420 + Math.min(5, i) * 2.3 + Math.max(0, i - 19) * 1.6,
     })),
