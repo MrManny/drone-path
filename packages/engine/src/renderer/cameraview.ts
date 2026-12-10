@@ -38,8 +38,14 @@ const EARTH_RADIUS_M = 6_371_000;
 const CHEVRON_BACK_ANGLE_DEG = 150;
 const CHEVRON_WING_RATIO = 0.22;
 
-function wrapLon(lon: number): number {
-  return (((lon + 180) % 360) + 360) % 360 - 180;
+function unwrapLonNear(lon: number, referenceLon: number): number {
+  const diff = lon - referenceLon;
+  if (diff >= -180 && diff <= 180) return lon;
+  return referenceLon + ((((diff % 360) + 540) % 360) - 180);
+}
+
+function unwrapPointNear(point: CameraViewLatLon, referenceLon: number): CameraViewLatLon {
+  return { lat: point.lat, lon: unwrapLonNear(point.lon, referenceLon) };
 }
 
 function isValidLatLon(point: CameraViewLatLon | null | undefined): point is CameraViewLatLon {
@@ -61,7 +67,7 @@ function offsetLatLon(origin: CameraViewLatLon, northM: number, eastM: number): 
   if (!Number.isFinite(lat) || !Number.isFinite(deltaLon) || Math.abs(lat) >= 90 || Math.abs(deltaLon) >= 90) {
     return null;
   }
-  return { lat, lon: wrapLon(origin.lon + deltaLon) };
+  return { lat, lon: origin.lon + deltaLon };
 }
 
 export function cameraViewStatusAt(
@@ -91,8 +97,13 @@ export function resolveCameraView(
     }
     return {
       status: 'footprint',
-      polygon: sample.polygon,
-      sightline: [drone, sample.target],
+      polygon: [
+        unwrapPointNear(sample.polygon[0], drone.lon),
+        unwrapPointNear(sample.polygon[1], drone.lon),
+        unwrapPointNear(sample.polygon[2], drone.lon),
+        unwrapPointNear(sample.polygon[3], drone.lon),
+      ],
+      sightline: [drone, unwrapPointNear(sample.target, drone.lon)],
     };
   }
   if (!Number.isFinite(sample.yawDeg)) {

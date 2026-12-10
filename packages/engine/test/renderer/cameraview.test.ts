@@ -58,4 +58,32 @@ describe('cameraview', () => {
       resolveCameraView(DRONE, { status: 'direction', yawDeg: Number.NaN }, 50),
     ).toEqual({ status: 'unavailable' });
   });
+
+  it('keeps polygon, sightline, and direction longitudes continuous across the antimeridian', () => {
+    const nearSeam = { lat: 46.62, lon: 179.9995 };
+    const crossingFootprint: CameraViewSample = {
+      status: 'footprint',
+      polygon: [
+        { lat: 46.6203, lon: -179.9995 },
+        { lat: 46.6197, lon: -179.9995 },
+        { lat: 46.6199, lon: 179.9998 },
+        { lat: 46.6201, lon: 179.9998 },
+      ],
+      target: { lat: 46.62, lon: -179.9997 },
+    };
+    const fp = resolveCameraView(nearSeam, crossingFootprint, 80);
+    expect(fp.status).toBe('footprint');
+    if (fp.status !== 'footprint') throw new Error('expected footprint');
+    for (const pt of [...fp.polygon, fp.sightline[1]]) {
+      expect(Math.abs(pt.lon - nearSeam.lon)).toBeLessThan(0.01);
+    }
+
+    const dir = resolveCameraView(nearSeam, { status: 'direction', yawDeg: 90 }, 150);
+    expect(dir.status).toBe('direction');
+    if (dir.status !== 'direction') throw new Error('expected direction');
+    for (const pt of [dir.sightline[1], ...dir.chevron]) {
+      expect(pt.lon).toBeGreaterThan(180);
+      expect(Math.abs(pt.lon - nearSeam.lon)).toBeLessThan(0.01);
+    }
+  });
 });
