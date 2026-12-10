@@ -404,6 +404,22 @@ export async function prepareSession(
   });
 }
 
+const SPEED_READOUT_HZ = 5;
+
+function speedReadoutFrames(speed: FrameChannels['speed'], fps: number): FrameChannels['speed'] {
+  let interval = -1;
+  let readout: number | null = null;
+  // Anchor updates to video time so seeks, playback and export agree at every frame.
+  return speed.map((value, frame) => {
+    const nextInterval = Math.floor(frame * SPEED_READOUT_HZ / fps);
+    if (nextInterval !== interval) {
+      interval = nextInterval;
+      readout = value;
+    }
+    return readout;
+  });
+}
+
 export function recordingPageOpts(
   prep: PreparedRecording,
   config: RenderConfig,
@@ -413,7 +429,7 @@ export function recordingPageOpts(
     width: prep.width,
     height: prep.height,
     config,
-    frames: prep.frames,
+    frames: { ...prep.frames, speed: speedReadoutFrames(prep.frames.speed, prep.probe.fps.value) },
     planned: {
       overview: prep.overview,
       hud: prep.hud,

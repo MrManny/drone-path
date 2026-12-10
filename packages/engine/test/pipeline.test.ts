@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { planView } from '../src/plan.js';
+import { buildPageHtml, buildSceneData } from '../src/render-page.js';
 import { serializeGpx } from 'drone-path-core/track-gpx';
 import { buildTrack } from 'drone-path-core/track';
 import {
@@ -111,6 +112,33 @@ afterEach(() => {
 });
 
 describe('prepareSession', () => {
+  it('uses the same five-Hz speed readout in the preview and export at 59.94 fps', async () => {
+    const config = testConfig({ hud: { heading: true, speed: true, alt: true } });
+    const fps = { num: 60_000, den: 1_001, value: 60_000 / 1_001, str: '60000/1001' };
+    const telemetry = telemetryFixture();
+    const frames = Array.from({ length: 1_010 }, (_, frame) => ({
+      ...telemetry.frames[0],
+      speed: frame < 12 ? 0 : frame / 10,
+      alt: frame,
+    }));
+    const deps = stubDeps({
+      probe: probeFixture({ fps, frames: frames.length }),
+      telemetry: { ...telemetry, frames },
+    });
+    const prep = await prepareSession(VIDEO, config, () => {}, { deps });
+    const opts = recordingPageOpts(prep, config);
+    const preview = buildSceneData(opts, 'app://bundle/tiles');
+    const pageData = JSON.parse(/window\.__DATA = (\{.*\});/.exec(buildPageHtml(opts))![1]);
+
+    expect(preview.speed.slice(0, 25)).toEqual([
+      ...Array(12).fill(0), ...Array(12).fill(1.2), 2.4,
+    ]);
+    // At 16.8 s, the 84th interval begins at frame 1007 rather than 1008.
+    expect(preview.speed.slice(1006, 1009)).toEqual([99.6, 100.7, 100.7]);
+    expect(preview.alt.slice(11, 14)).toEqual([11, 12, 13]);
+    expect(pageData.speed).toEqual(preview.speed);
+  });
+
   it('carries the effective canvas through and lets the planner decimate once', async () => {
     const config = testConfig({ width: 766, height: 500 });
     const prep = await prepareSession(VIDEO, config, () => {}, { deps: stubDeps() });

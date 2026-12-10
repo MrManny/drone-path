@@ -27,6 +27,38 @@ function build(samples: TelemetrySample[], frames: number, fpsValue: number) {
 }
 
 describe('computeTelemetry', () => {
+  it.for(['straight flight', 'a tight steady turn'] as const)(
+    'estimates smooth speed through a start, %s, and a stop with repeated GPS positions',
+    (flight) => {
+      const fpsValue = 60_000 / 1_001;
+      const frames = 360;
+      const degreesPerMeter = 1 / 111_195;
+      const samples = Array.from({ length: frames }, (_, frame) => {
+        // The metadata repeats each GPS fix for six video frames.
+        const step = Math.max(0, Math.min(30, Math.floor(frame / 6) - 10));
+        const turning = flight === 'a tight steady turn';
+        const north = turning ? Math.sin(step) : step;
+        const east = turning ? Math.cos(step) : 0;
+        return sample(frame / fpsValue, north * degreesPerMeter, 14 + east * degreesPerMeter);
+      });
+      const telemetry = computeTelemetry(
+        { samples, source: 'cammeta', method: 'dvtm-packets', noLock: 0 },
+        { frames, fpsValue },
+      );
+      const speed = telemetry.frames.map((frame) => frame.speed);
+      expect(speed[30]).toBe(0);
+      expect(speed[60]).toBeGreaterThan(3);
+      expect(speed[60]).toBeLessThan(7);
+      for (const value of speed.slice(90, 210)) {
+        expect(value).toBeGreaterThanOrEqual(flight === 'straight flight' ? 9.2 : 8.9);
+        expect(value).toBeLessThanOrEqual(10.8);
+      }
+      expect(speed[240]).toBeGreaterThan(3);
+      expect(speed[240]).toBeLessThan(7);
+      expect(speed[270]).toBe(0);
+    },
+  );
+
   it('builds per-frame values from the samples', () => {
     const tel = build(
       [
