@@ -58,11 +58,12 @@ type FixSample = TelemetrySample & { fix: LatLon };
 export const MIN_TELEMETRY_FIXES = 2;
 
 const MAX_INTERPOLATION_GAP_S = 3;
-const SPEED_SMOOTHING_SPAN = 5;
+const SPEED_HALF_WINDOW_S = 0.375;
 const HEADING_MIN_MOVE_M = 1.5;
 const HEADING_HALF_WINDOW_S = 0.35;
 const HEADING_MAX_BASELINE_S = 3;
 const HEADING_MIN_SPEED_MPS = 0.5;
+const HEADING_SPEED_SMOOTHING_SPAN = 5;
 const HEADING_SMOOTHING_SPAN = 4;
 
 function isFixSample(sample: TelemetrySample): sample is FixSample {
@@ -153,7 +154,7 @@ function nearestSampleIndex(samples: TelemetrySample[], t: number): number {
 
 function computeTrackStats(
   fixes: FixSample[],
-): { bbox: Bbox; trackDistanceM: number } {
+): { bbox: Bbox; trackDistanceM: number; distanceByFix: number[] } {
   const bbox: Bbox = {
     minLat: Infinity,
     maxLat: -Infinity,
@@ -161,6 +162,7 @@ function computeTrackStats(
     maxLon: -Infinity,
   };
   let trackDistanceM = 0;
+  const distanceByFix: number[] = [];
   let prev: LatLon | null = null;
   for (const { fix } of fixes) {
     bbox.minLat = Math.min(bbox.minLat, fix.lat);
@@ -170,9 +172,10 @@ function computeTrackStats(
     if (prev !== null) {
       trackDistanceM += haversineM(prev, fix);
     }
+    distanceByFix.push(trackDistanceM);
     prev = fix;
   }
-  return { bbox, trackDistanceM };
+  return { bbox, trackDistanceM, distanceByFix };
 }
 
 function mapWindow<T>(
@@ -187,7 +190,31 @@ function mapWindow<T>(
   return out;
 }
 
-function computeSpeedByFix(fixes: FixSample[]): number[] {
+function trackDistanceAt(fixes: FixSample[], distanceByFix: number[], time: number): number {
+  const last = fixes.length - 1;
+  if (time <= fixes[0].tSec) return 0;
+  if (time >= fixes[last].tSec) return distanceByFix[last];
+
+  const lo = sampleIndexBefore(fixes, time);
+  const hi = lo + 1;
+  const fraction = (time - fixes[lo].tSec) / (fixes[hi].tSec - fixes[lo].tSec);
+  return distanceByFix[lo] + (distanceByFix[hi] - distanceByFix[lo]) * fraction;
+}
+
+function horizontalSpeedAt(fixes: FixSample[], distanceByFix: number[], time: number): number {
+  const firstTime = fixes[0].tSec;
+  const lastTime = fixes[fixes.length - 1].tSec;
+  const center = Math.max(firstTime, Math.min(lastTime, time));
+  const start = Math.max(firstTime, center - SPEED_HALF_WINDOW_S);
+  const end = Math.min(lastTime, center + SPEED_HALF_WINDOW_S);
+  if (end - start <= 0.001) return 0;
+
+  // Use distance along the track so a turn within the window does not reduce the estimate.
+  const distance = trackDistanceAt(fixes, distanceByFix, end) - trackDistanceAt(fixes, distanceByFix, start);
+  return distance / (end - start);
+}
+
+function computeHeadingSpeedByFix(fixes: FixSample[]): number[] {
   if (fixes.length === 2) {
     const dt = fixes[1].tSec - fixes[0].tSec;
     const speed = dt > 0.001 ? haversineM(fixes[0].fix, fixes[1].fix) / dt : 0;
@@ -204,7 +231,7 @@ function computeSpeedByFix(fixes: FixSample[]): number[] {
   rawSpeed[0] = rawSpeed[1] ?? 0;
   rawSpeed[fixes.length - 1] = rawSpeed[fixes.length - 2] ?? 0;
 
-  return mapWindow(fixes.length, SPEED_SMOOTHING_SPAN, (lo, hi) => {
+  return mapWindow(fixes.length, HEADING_SPEED_SMOOTHING_SPAN, (lo, hi) => {
     let sum = 0;
     let count = 0;
     for (let j = lo; j <= hi; j++) {
@@ -225,7 +252,6 @@ interface HeadingResult {
 
 function computeHeadingByFix(
   fixes: FixSample[],
-  speedByFix: number[],
 ): HeadingResult {
   const hasYaw = fixes.some((fix) => fix.yawDeg !== null);
   const headingMode: HeadingMode = hasYaw ? 'yaw' : 'cog';
@@ -234,7 +260,8 @@ function computeHeadingByFix(
   if (hasYaw) {
     fillYawHeadings(fixes, rawHeading);
   } else {
-    fillCourseOverGroundHeadings(fixes, speedByFix, rawHeading);
+    // Keep the movement threshold tied to the existing short baseline for course over ground.
+    fillCourseOverGroundHeadings(fixes, computeHeadingSpeedByFix(fixes), rawHeading);
   }
   fillHeadingGaps(rawHeading);
 
@@ -308,19 +335,19 @@ function buildFrameData(
   fixes: FixSample[],
   frames: number,
   fpsValue: number,
-  speedByFix: number[],
+  distanceByFix: number[],
   headingByFix: number[],
 ): FrameData[] {
   const frameData: FrameData[] = [];
   for (let frame = 0; frame < frames; frame++) {
     const t = timeAt(frame, fpsValue);
     const pos = positionAt(samples, t);
-    // Look up the nearest valid fix so mid-flight no-lock cues do not zero speed or reset heading.
+    // Look up the nearest valid fix so mid-flight no-lock cues do not reset heading.
     const fi = nearestSampleIndex(fixes, t);
     frameData.push({
       fix: pos.fix,
       alt: pos.alt,
-      speed: Math.round(speedByFix[fi] * 10) / 10,
+      speed: Math.round(horizontalSpeedAt(fixes, distanceByFix, t) * 10) / 10,
       headingDeg: Math.round(headingByFix[fi] * 10) / 10,
     });
   }
@@ -353,16 +380,15 @@ export function computeTelemetry(
     throw new Error(`telemetry has fewer than ${MIN_TELEMETRY_FIXES} GPS fixes`);
   }
 
-  const { bbox, trackDistanceM } = computeTrackStats(fixes);
-  const speedByFix = computeSpeedByFix(fixes);
-  const { headingByFix, headingMode } = computeHeadingByFix(fixes, speedByFix);
+  const { bbox, trackDistanceM, distanceByFix } = computeTrackStats(fixes);
+  const { headingByFix, headingMode } = computeHeadingByFix(fixes);
 
   const frameData = buildFrameData(
     samples,
     fixes,
     timing.frames,
     timing.fpsValue,
-    speedByFix,
+    distanceByFix,
     headingByFix,
   );
   bridgeMissingFramePositions(frameData);
