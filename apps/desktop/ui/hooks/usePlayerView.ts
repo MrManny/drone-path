@@ -38,6 +38,8 @@ export interface UsePlayerViewOptions {
   initialSeekSec?: number;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
+  cameraViewEnabled?: boolean;
+  onToggleCameraView?: () => void;
 }
 
 export interface PlayerViewModel {
@@ -62,6 +64,8 @@ export interface PlayerViewModel {
     frame: ReturnType<typeof usePlayback>['frame'];
     showTelemetry: boolean;
     telemetryPlacement: ReviewTelemetryPlacement;
+    cameraViewEnabled: boolean;
+    onToggleCameraView?: () => void;
     zoomControls: {
       zoom: number;
       style: RenderConfig['style'];
@@ -90,6 +94,8 @@ export function usePlayerView({
   initialSeekSec,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  cameraViewEnabled = false,
+  onToggleCameraView,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
   const locale = useLocale();
@@ -103,9 +109,11 @@ export function usePlayerView({
             ...restyleSession(session, settings),
             hudPills: false as const,
             attributionOnMap: false as const,
+            ...(session.cameraView ? { cameraView: session.cameraView } : {}),
+            cameraViewEnabled,
           }
         : null,
-    [hasMap, session, settings],
+    [hasMap, session, settings, cameraViewEnabled],
   );
   const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),
@@ -233,6 +241,8 @@ export function usePlayerView({
       frame,
       showTelemetry,
       telemetryPlacement,
+      cameraViewEnabled,
+      onToggleCameraView,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,

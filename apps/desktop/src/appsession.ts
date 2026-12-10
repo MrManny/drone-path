@@ -27,6 +27,7 @@ import type { SourceSamples } from 'drone-path-core/telemetry';
 import { computeTelemetryIfFixed } from 'drone-path-core/telemetry-math';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
+import { reviewCamera } from './reviewcamera.js';
 import { buildSceneData } from 'drone-path-engine/render-page';
 import {
   prepareSession,
@@ -238,13 +239,22 @@ export const prepareUiSession: PrepareUiSessionFn = async (
           }),
       },
     });
+    const scene = buildSceneData(recordingPageOpts(prep, config), TILE_BASE);
+    const cameraView = reviewCamera(
+      prep.trackValues,
+      scene.lat,
+      scene.lon,
+      prep.probe.frames,
+      prep.probe.fps.value,
+    );
     return {
       session: {
         fileName: path.basename(videoPath),
         filePath: path.resolve(videoPath),
         recordingDate: prep.probe.creationTime,
-        scene: buildSceneData(recordingPageOpts(prep, config), TILE_BASE),
+        scene,
         replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
+        ...(cameraView ? { cameraView } : {}),
         shots: segmentFlightShots(prep.trackValues),
         video: {
           src: mediaUrlFor(videoPath),

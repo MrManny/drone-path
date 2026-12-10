@@ -21,6 +21,8 @@ export interface PlayerPaneProps {
   initialSeekSec?: number;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
+  cameraViewEnabled?: boolean;
+  onToggleCameraView?: () => void;
   notice: ReactNode;
   dispatch: (action: HotkeyAction) => void;
   controlsRef: RefObject<PlayerViewControls | null>;
@@ -35,6 +37,8 @@ export function PlayerPane({
   initialSeekSec,
   showTelemetry,
   telemetryPlacement,
+  cameraViewEnabled,
+  onToggleCameraView,
   notice,
   dispatch,
   controlsRef,
@@ -48,6 +52,8 @@ export function PlayerPane({
     initialSeekSec,
     showTelemetry,
     telemetryPlacement,
+    cameraViewEnabled,
+    onToggleCameraView,
   });
 
   useLayoutEffect(() => {

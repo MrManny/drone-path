@@ -1,10 +1,12 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { GripHorizontal, PanelRight, PictureInPicture2, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Camera, GripHorizontal, PanelRight, PictureInPicture2, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 
+import { cameraViewStatusAt } from 'drone-path-engine/renderer/cameraview';
+import type { CameraViewStatus } from 'drone-path-engine/renderer/cameraview';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ReviewTelemetryPlacement } from '../../shared/ipc.js';
@@ -45,6 +47,8 @@ interface MapCardProps {
   frame?: FrameSource;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
+  cameraViewEnabled?: boolean;
+  onToggleCameraView?: () => void;
   zoomControls?: ZoomControls;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
   onReplayCamera?: (camera: ReplayCameraControls | null) => void;
@@ -55,6 +59,32 @@ interface MapCardProps {
 }
 
 const LEVEL_FLIGHT: readonly number[] = [];
+const STILL_FRAME: FrameSource = { get: () => 0, subscribe: () => () => {} };
+
+function CameraViewStatusReadout({
+  data,
+  frame = STILL_FRAME,
+}: {
+  data: SceneData;
+  frame?: FrameSource;
+}) {
+  const t = useTranslation();
+  const getSnapshot = useCallback((): CameraViewStatus => {
+    const i = frame.get();
+    const lat = data.lat[i];
+    const lon = data.lon[i];
+    const drone = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+    return cameraViewStatusAt(drone, data.cameraView?.[i] ?? null);
+  }, [data, frame]);
+  const status = useSyncExternalStore(frame.subscribe, getSnapshot, getSnapshot);
+  const label =
+    status === 'footprint'
+      ? t('mapCard.cameraViewEstimated')
+      : status === 'direction'
+        ? t('mapCard.cameraViewDirectionOnly')
+        : t('mapCard.cameraViewUnavailable');
+  return <span role="status">{label}</span>;
+}
 
 export function MapCard({
   data,
@@ -65,6 +95,8 @@ export function MapCard({
   frame,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  cameraViewEnabled = false,
+  onToggleCameraView,
   zoomControls,
   onReplayFrame,
   onReplayCamera,
@@ -240,6 +272,21 @@ export function MapCard({
             >
               <LayoutIcon aria-hidden="true" />
             </button>
+            {!replayReady ? (
+              <>
+                <button
+                  type="button"
+                  className="replay-camera-view"
+                  aria-label={t('mapCard.cameraView')}
+                  aria-pressed={cameraViewEnabled}
+                  title={t('mapCard.cameraView')}
+                  onClick={onToggleCameraView}
+                >
+                  <Camera aria-hidden="true" />
+                </button>
+                {cameraViewEnabled ? <CameraViewStatusReadout data={data} frame={frame} /> : null}
+              </>
+            ) : null}
             {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
             {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
             {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}

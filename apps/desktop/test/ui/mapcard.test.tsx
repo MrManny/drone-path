@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { MapCard as RecordingMapCard } from '../../ui/components/MapCard.js';
+import { createFrameStore } from '../../ui/lib/framestore.js';
 import { createDeferredScene } from './harness.js';
 import { desktopStyles as cssText } from './stylesheet.js';
 
@@ -457,6 +458,69 @@ describe('MapCard wheel zoom (#616)', () => {
     const event = dispatchWheel(mapPane, -120);
     expect(onStep).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('exposes the Camera view toggle in split and PiP layouts and updates its estimate status with the playhead', () => {
+    const frame = createFrameStore(0);
+    const data = {
+      lat: [46.62, 46.621, 46.622],
+      lon: [14.3, 14.301, 14.302],
+      cameraView: [
+        {
+          status: 'footprint' as const,
+          polygon: [
+            { lat: 46.6203, lon: 14.3005 },
+            { lat: 46.6197, lon: 14.3005 },
+            { lat: 46.6199, lon: 14.3001 },
+            { lat: 46.6201, lon: 14.3001 },
+          ],
+          target: { lat: 46.62, lon: 14.3003 },
+        },
+        { status: 'direction' as const, yawDeg: 90 },
+        null,
+      ],
+    } as unknown as SceneData;
+    const onToggle = vi.fn();
+
+    const { rerender } = render(
+      <MapCard
+        data={data}
+        onScene={noop}
+        layout="split"
+        frame={frame}
+        cameraViewEnabled={false}
+        onToggleCameraView={onToggle}
+      />,
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Camera view' });
+    expect(toggle.getAttribute('title')).toBe('Camera view');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Estimated camera view')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MapCard
+        data={data}
+        onScene={noop}
+        layout="overlay"
+        frame={frame}
+        cameraViewEnabled={true}
+        onToggleCameraView={onToggle}
+      />,
+    );
+
+    const pipToggle = screen.getByRole('button', { name: 'Camera view' });
+    expect(pipToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Estimated camera view')).toBeTruthy();
+
+    act(() => frame.set(1));
+    expect(screen.getByText('Direction only (estimate)')).toBeTruthy();
+
+    act(() => frame.set(2));
+    expect(screen.getByText('Camera view unavailable')).toBeTruthy();
   });
 });
 
