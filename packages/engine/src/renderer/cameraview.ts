@@ -1,15 +1,12 @@
-export const CAMERA_VIEW_COLOR = '#7fa3c4';
+import type { LatLon } from 'drone-path-core/geo';
 
-export interface CameraViewLatLon {
-  lat: number;
-  lon: number;
-}
+export const CAMERA_VIEW_COLOR = '#7fa3c4';
 
 export type CameraViewSample =
   | {
       status: 'footprint';
-      polygon: [CameraViewLatLon, CameraViewLatLon, CameraViewLatLon, CameraViewLatLon];
-      target: CameraViewLatLon;
+      polygon: [LatLon, LatLon, LatLon, LatLon];
+      target: LatLon;
     }
   | {
       status: 'direction';
@@ -21,13 +18,13 @@ export type CameraViewStatus = 'footprint' | 'direction' | 'unavailable';
 export type ResolvedCameraView =
   | {
       status: 'footprint';
-      polygon: [CameraViewLatLon, CameraViewLatLon, CameraViewLatLon, CameraViewLatLon];
-      sightline: [CameraViewLatLon, CameraViewLatLon];
+      polygon: [LatLon, LatLon, LatLon, LatLon];
+      sightline: [LatLon, LatLon];
     }
   | {
       status: 'direction';
-      sightline: [CameraViewLatLon, CameraViewLatLon];
-      chevron: [CameraViewLatLon, CameraViewLatLon, CameraViewLatLon];
+      sightline: [LatLon, LatLon];
+      chevron: [LatLon, LatLon, LatLon];
     }
   | {
       status: 'unavailable';
@@ -44,11 +41,11 @@ function unwrapLonNear(lon: number, referenceLon: number): number {
   return referenceLon + ((((diff % 360) + 540) % 360) - 180);
 }
 
-function unwrapPointNear(point: CameraViewLatLon, referenceLon: number): CameraViewLatLon {
+function unwrapPointNear(point: LatLon, referenceLon: number): LatLon {
   return { lat: point.lat, lon: unwrapLonNear(point.lon, referenceLon) };
 }
 
-function isValidLatLon(point: CameraViewLatLon | null | undefined): point is CameraViewLatLon {
+function isValidLatLon(point: LatLon | null | undefined): point is LatLon {
   return (
     point !== null &&
     point !== undefined &&
@@ -59,7 +56,7 @@ function isValidLatLon(point: CameraViewLatLon | null | undefined): point is Cam
   );
 }
 
-function offsetLatLon(origin: CameraViewLatLon, northM: number, eastM: number): CameraViewLatLon | null {
+function offsetLatLon(origin: LatLon, northM: number, eastM: number): LatLon | null {
   const cosLat = Math.cos(origin.lat * DEG_TO_RAD);
   if (cosLat <= 1e-9) return null;
   const lat = origin.lat + northM / (EARTH_RADIUS_M * DEG_TO_RAD);
@@ -71,7 +68,7 @@ function offsetLatLon(origin: CameraViewLatLon, northM: number, eastM: number): 
 }
 
 export function cameraViewStatusAt(
-  drone: CameraViewLatLon | null | undefined,
+  drone: LatLon | null | undefined,
   sample: CameraViewSample | null | undefined,
 ): CameraViewStatus {
   if (!isValidLatLon(drone) || !sample) return 'unavailable';
@@ -84,7 +81,7 @@ export function cameraViewStatusAt(
 }
 
 export function resolveCameraView(
-  drone: CameraViewLatLon | null | undefined,
+  drone: LatLon | null | undefined,
   sample: CameraViewSample | null | undefined,
   directionRayM: number,
 ): ResolvedCameraView {
