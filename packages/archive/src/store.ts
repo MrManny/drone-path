@@ -7,7 +7,7 @@ import { codedError } from 'drone-path-core/errors';
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import { isWithinRoot } from 'drone-path-core/paths';
+import { foldPathCase, isWithinRoot } from 'drone-path-core/paths';
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import { bboxIntersects, longitudeRanges, resolveTrackBbox } from 'drone-path-core/spatial';
@@ -26,7 +26,7 @@ export const ARCHIVE_SCHEMA_VERSION = 8;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
-  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
+  return foldPathCase(filePath);
 }
 
 export interface SegmentFilter {

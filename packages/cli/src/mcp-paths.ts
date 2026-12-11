@@ -2,12 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { assertNotArchiveFiles, canonicalizePath } from 'drone-path-archive/output-guard';
+import { foldPathCase } from 'drone-path-core/paths';
 
 export { canonicalizePath };
-
-function pathKey(filePath: string): string {
-  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
-}
 
 export function resolveAllowedRoots(roots?: readonly string[]): string[] {
   if (!roots || roots.length === 0) {
@@ -34,7 +31,7 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
     if (!fs.statSync(canonical).isDirectory()) {
       throw new Error(`allowed root is not a directory: ${root}`);
     }
-    const key = pathKey(canonical);
+    const key = foldPathCase(canonical);
     if (!seen.has(key)) {
       seen.add(key);
       resolved.push(canonical);
@@ -45,7 +42,7 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
 }
 
 export function isPathWithinRoot(canonicalTarget: string, canonicalRoot: string): boolean {
-  const rel = path.relative(pathKey(canonicalRoot), pathKey(canonicalTarget));
+  const rel = path.relative(foldPathCase(canonicalRoot), foldPathCase(canonicalTarget));
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
 }
 

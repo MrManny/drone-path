@@ -5,11 +5,10 @@ import type { ReplayBuildingData } from 'drone-path-desktop/shared/ipc';
 import { isShapedRoof, replayRoofGeometry } from './replayroofgeometry.js';
 import type { RoofPoint, RoofVertex } from './replayroofgeometry.js';
 import { REPLAY_ROOFS, replayRoofLayer } from './replayrooflayer.js';
+import { ELEVATION_CHANGE_M, replayTerrainUpdates } from './replayterrainupdates.js';
 
 const MAX_SHAPED_POLYGONS = 1_000;
 const MAX_TRIANGLES = 30_000;
-const RESAMPLE_DELAY_MS = 250;
-const ELEVATION_CHANGE_M = 0.25;
 const WALL_SKIRT_M = 0.5;
 export const DEFAULT_BUILDING_COLOR = '#b4afa7';
 
@@ -171,15 +170,13 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
   if (!pieces.shaped.length) return () => {};
   const renderer = replayRoofLayer(anchor);
   const colors = document.createElement('canvas').getContext('2d');
-  let coverage: ReturnType<Map['terrain']['getCoverageIndex']> = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const terrainUpdates = replayTerrainUpdates(map, update);
   let closed = false;
 
   function clear() {
     if (closed) return;
     closed = true;
-    clearTimeout(timer);
-    map.off('render', scheduleUpdate);
+    terrainUpdates.stop();
     map.off('remove', clear);
     if (map.getLayer(REPLAY_ROOFS)) map.removeLayer(REPLAY_ROOFS);
   }
@@ -195,7 +192,7 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
     let changed = false;
     let visibilityChanged = false;
     try {
-      coverage = map.terrain?.getCoverageIndex() ?? null;
+      terrainUpdates.recordCoverage();
       for (const piece of pieces.shaped) {
         const ground = terrainRange(map, piece.samples);
         const previous = piece.mesh;
@@ -232,19 +229,9 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
     }
   }
 
-  function scheduleUpdate() {
-    // The coverage index changes when drawn DEM tiles change, including
-    // during Follow playback. Coalesce those changes outside the draw call.
-    if (closed || timer !== undefined || (map.terrain?.getCoverageIndex() ?? null) === coverage) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      update();
-    }, RESAMPLE_DELAY_MS);
-  }
-
   try {
     map.addLayer(renderer.layer, 'replay-flight');
-    map.on('render', scheduleUpdate);
+    terrainUpdates.start();
     map.on('remove', clear);
     update();
   } catch {
