@@ -9,7 +9,7 @@ import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { MapStyle } from 'drone-path-engine/config';
-import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
+import { CAMERA_VIEW_COLOR, unwrapLonNear } from 'drone-path-engine/renderer/cameraview';
 import { TILE_BASE } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
@@ -41,12 +41,6 @@ const DEFAULT_CENTER: [number, number] = [20, 0];
 const DEFAULT_ZOOM = 2;
 const FIT_OPTIONS: Leaflet.FitBoundsOptions = { padding: [32, 32], maxZoom: 16 };
 const GAZE_PREVIEW_HALO = 'rgba(10, 14, 20, 0.82)';
-
-function unwrapLonNear(lon: number, referenceLon: number): number {
-  const diff = lon - referenceLon;
-  if (diff >= -180 && diff <= 180) return lon;
-  return referenceLon + ((((diff % 360) + 540) % 360) - 180);
-}
 
 function recordedStart(item: ArchiveMapClipItem) {
   for (const segment of item.track) {

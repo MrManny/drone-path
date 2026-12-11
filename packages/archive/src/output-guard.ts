@@ -1,12 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { foldPathCase } from 'drone-path-core/paths';
+
 const MAX_SYMLINK_DEPTH = 40;
 const SQLITE_SIDECAR_SUFFIXES = ['', '-wal', '-shm', '-journal'] as const;
-
-function pathKey(filePath: string): string {
-  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
-}
 
 function isErrno(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === code;
@@ -87,7 +85,7 @@ function sameInode(a: string, b: string): boolean {
 export function isSamePath(a: string, b: string): boolean {
   const canonicalA = canonicalizePath(a);
   const canonicalB = canonicalizePath(b);
-  if (pathKey(canonicalA) === pathKey(canonicalB)) return true;
+  if (foldPathCase(canonicalA) === foldPathCase(canonicalB)) return true;
   return sameInode(canonicalA, canonicalB);
 }
 

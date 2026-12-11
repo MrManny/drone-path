@@ -3004,9 +3004,6 @@ button.archive-folders-button:hover:not(:disabled):not([aria-disabled='true']) {
   font-weight: 700;
   line-height: 1.2;
 }
-.archive-folder-actions {
-  flex-wrap: wrap;
-}
 .archive-folder-list {
   list-style: none;
   margin: 4px 0 0;

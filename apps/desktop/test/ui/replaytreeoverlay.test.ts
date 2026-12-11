@@ -52,12 +52,18 @@ it('anchors trees to terrain as DEM tiles arrive (including sea-level 0) and cle
   map.terrain.getCoverageIndex.mockReturnValue({});
   map.terrain.getDrawnElevationForLngLat.mockReturnValue(42);
   render();
+  render();
   vi.advanceTimersByTime(250);
   expect(upload).toHaveBeenCalledTimes(2);
   expect(upload.mock.calls[1][0][0]).toHaveLength(7);
   expect(upload.mock.calls[1][0][4]).toHaveLength(7);
 
+  map.terrain.getCoverageIndex.mockReturnValue({});
+  map.terrain.getDrawnElevationForLngLat.mockReturnValue(50);
+  render();
   clear();
+  vi.advanceTimersByTime(250);
+  expect(upload).toHaveBeenCalledTimes(2);
   expect(map.off).toHaveBeenCalledWith('render', render);
   expect(map.removeLayer).toHaveBeenCalledWith('replay-trees');
 });

@@ -3,9 +3,7 @@ import type { Map } from 'maplibre-gl';
 import type { ReplayTreeInstance } from 'drone-path-desktop/shared/ipc';
 import { archetypeIndex, TREE_ARCHETYPE_COUNT } from './replaytreegeometry.js';
 import { REPLAY_TREES, replayTreeLayer, TREE_INSTANCE_FLOATS } from './replaytreelayer.js';
-
-const RESAMPLE_DELAY_MS = 250;
-const ELEVATION_CHANGE_M = 0.25;
+import { ELEVATION_CHANGE_M, replayTerrainUpdates } from './replayterrainupdates.js';
 
 interface AnchoredTree {
   location: LngLat;
@@ -71,15 +69,13 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
   const anchor = MercatorCoordinate.fromLngLat(map.getCenter());
   const items = prepareTrees(trees, anchor);
   const renderer = replayTreeLayer(anchor);
-  let coverage: ReturnType<Map['terrain']['getCoverageIndex']> = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const terrainUpdates = replayTerrainUpdates(map, update);
   let closed = false;
 
   function clear() {
     if (closed) return;
     closed = true;
-    clearTimeout(timer);
-    map.off('render', scheduleUpdate);
+    terrainUpdates.stop();
     map.off('remove', clear);
     if (map.getLayer(REPLAY_TREES)) map.removeLayer(REPLAY_TREES);
   }
@@ -88,7 +84,7 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
     if (closed || !map.terrain) return;
     let changed = false;
     try {
-      coverage = map.terrain.getCoverageIndex() ?? null;
+      terrainUpdates.recordCoverage();
       for (const item of items) {
         const elevation = map.terrain.getDrawnElevationForLngLat(item.location);
         if (elevation !== undefined && Number.isFinite(elevation)) {
@@ -112,17 +108,9 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
     }
   }
 
-  function scheduleUpdate() {
-    if (closed || timer !== undefined || (map.terrain?.getCoverageIndex() ?? null) === coverage) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      update();
-    }, RESAMPLE_DELAY_MS);
-  }
-
   try {
     map.addLayer(renderer.layer, 'replay-flight');
-    map.on('render', scheduleUpdate);
+    terrainUpdates.start();
     map.on('remove', clear);
     update();
   } catch {

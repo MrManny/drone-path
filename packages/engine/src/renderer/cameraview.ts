@@ -38,7 +38,7 @@ const EARTH_RADIUS_M = 6_371_000;
 const CHEVRON_BACK_ANGLE_DEG = 150;
 const CHEVRON_WING_RATIO = 0.22;
 
-function unwrapLonNear(lon: number, referenceLon: number): number {
+export function unwrapLonNear(lon: number, referenceLon: number): number {
   const diff = lon - referenceLon;
   if (diff >= -180 && diff <= 180) return lon;
   return referenceLon + ((((diff % 360) + 540) % 360) - 180);

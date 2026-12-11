@@ -4,6 +4,7 @@ import {
   CAMERA_VIEW_COLOR,
   cameraViewStatusAt,
   resolveCameraView,
+  unwrapLonNear,
 } from '../../src/renderer/cameraview.js';
 import type { CameraViewSample } from '../../src/renderer/cameraview.js';
 
@@ -21,6 +22,16 @@ const FOOTPRINT_SAMPLE: CameraViewSample = {
 };
 
 describe('cameraview', () => {
+  it.for([
+    [-179, 179, 181],
+    [179, -179, -181],
+    [180, 0, 180],
+    [-180, 0, -180],
+    [-179, 539, 541],
+  ])('unwraps %s near %s to %s', ([lon, referenceLon, expected]) => {
+    expect(unwrapLonNear(lon, referenceLon)).toBe(expected);
+  });
+
   it('uses the approved info-blue token color', () => {
     expect(CAMERA_VIEW_COLOR).toBe('#7fa3c4');
   });

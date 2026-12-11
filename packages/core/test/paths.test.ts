@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { isWithinRoot, pathKey, samePath } from '../src/paths.js';
+import { foldPathCase, isWithinRoot, pathKey, samePath } from '../src/paths.js';
 
 describe.for(['win32', 'darwin', 'linux'] as const)('path identity on %s', (platform) => {
   const win = platform === 'win32';
+
+  it('can case-fold a path without resolving or changing its segments', () => {
+    expect(foldPathCase('Media/../Clip.mp4', platform)).toBe(win ? 'media/../clip.mp4' : 'Media/../Clip.mp4');
+  });
 
   it('matches one file spelled differently (case, separators, dots)', () => {
     const a = win ? 'C:\\media\\clip.mp4' : '/media/clip.mp4';
