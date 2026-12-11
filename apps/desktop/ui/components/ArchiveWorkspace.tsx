@@ -22,6 +22,7 @@ import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ArchiveFlightClipDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
+import type { ReviewMapMode } from '../lib/layout.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveGrouping, ArchiveSort } from '../lib/archivesidebar.js';
@@ -111,12 +112,7 @@ export function ArchiveWorkspace({
     setCameraViewEnabled((enabled) => !enabled);
   }, []);
   const [expandedRecordingId, setExpandedRecordingId] = useState<number | null>(null);
-  const [closedMapRecordingId, setClosedMapRecordingId] = useState<number | null>(null);
-  const recordingId = loaded?.id ?? null;
-  const mapOpen = recordingId !== closedMapRecordingId;
-  const setMapOpen = useCallback((open: boolean) => {
-    setClosedMapRecordingId(open ? null : recordingId);
-  }, [recordingId]);
+  const [mapMode, setMapMode] = useState<ReviewMapMode>('sidebar');
   const sidebarCollapsed = loaded ? expandedRecordingId !== loaded.id : mapSidebarCollapsed;
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [sort, setSort] = useState<ArchiveSort>('oldest');
@@ -331,8 +327,10 @@ export function ArchiveWorkspace({
         else setMapSidebarCollapsed((collapsed) => !collapsed);
       }}
       onBackToMap={loaded ? onBackToMap : undefined}
-      mapToggle={hasGps ? { open: mapOpen, onToggle: () => setMapOpen(!mapOpen) } : undefined}
       checkedItems={{
+        mapSidebar: mapMode === 'sidebar',
+        mapPip: mapMode === 'pip',
+        mapOff: mapMode === 'off',
         reviewTelemetry,
         reviewTelemetryOutside: reviewTelemetryPlacement === 'outside',
         reviewTelemetryFootage: reviewTelemetryPlacement === 'footage',
@@ -343,7 +341,9 @@ export function ArchiveWorkspace({
           ? {
               exportVideo: onExportVideo,
               exportTelemetry: onExportTelemetry,
-              swap: () => playerControlsRef.current?.swap(),
+              mapSidebar: () => setMapMode('sidebar'),
+              mapPip: () => setMapMode('pip'),
+              mapOff: () => setMapMode('off'),
             }
           : {}),
         ...(onToggleReviewTelemetry ? { reviewTelemetry: onToggleReviewTelemetry } : {}),
@@ -361,9 +361,7 @@ export function ArchiveWorkspace({
               togglePlay: () => playerControlsRef.current?.togglePlay(),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
               scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
-              swap: () => {
-                if (hasGps) playerControlsRef.current?.swap();
-              },
+              swap: hasGps ? () => setMapMode((mode) => mode === 'pip' ? 'sidebar' : 'pip') : undefined,
               zoomStep: (delta) => {
                 if (hasGps) playerControlsRef.current?.zoomStep(delta);
               },
@@ -634,8 +632,7 @@ export function ArchiveWorkspace({
               <PlayerPane
                 key={loaded.id}
                 session={loaded.value}
-                mapOpen={mapOpen}
-                onMapOpenChange={setMapOpen}
+                mapMode={mapMode}
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

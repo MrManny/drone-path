@@ -83,7 +83,6 @@ interface PlayerStageProps {
   telemetrySource?: Partial<LiveHudSource> | null;
   layout: StageLayout;
   mapOpen?: boolean;
-  onSwapLayout: () => void;
   videoRef: RefObject<HTMLVideoElement | null>;
   onScene: (scene: Scene) => void;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
@@ -111,7 +110,6 @@ export function PlayerStage({
   telemetrySource,
   layout,
   mapOpen = true,
-  onSwapLayout,
   videoRef,
   onScene,
   onReplayFrame,
@@ -369,7 +367,6 @@ export function PlayerStage({
           replayAltitude={replayAltitude}
           layout={effectiveLayout}
           hidden={!mapOpen}
-          onSwapLayout={onSwapLayout}
           frame={frame}
           showTelemetry={showTelemetry}
           telemetryPlacement={telemetryPlacement}

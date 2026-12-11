@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { Camera, GripHorizontal, PanelRight, PictureInPicture2, RotateCcw } from 'lucide-react';
+import { Camera, GripHorizontal, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 
@@ -44,7 +44,6 @@ interface MapCardProps {
   onScene: (scene: Scene) => void;
   layout: StageLayout;
   hidden?: boolean;
-  onSwapLayout: () => void;
   frame?: FrameSource;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
@@ -102,7 +101,6 @@ export function MapCard({
   onScene,
   layout,
   hidden = false,
-  onSwapLayout,
   frame,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
@@ -118,7 +116,6 @@ export function MapCard({
 }: MapCardProps) {
   const t = useTranslation();
   const isOverlay = layout === 'overlay';
-  const LayoutIcon = isOverlay ? PictureInPicture2 : PanelRight;
   const [delivery, setDelivery] = useState<{ scene: Scene } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
@@ -277,17 +274,6 @@ export function MapCard({
               <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
               <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
             </div>
-            <button
-              type="button"
-              className="replay-layout-toggle"
-              aria-label={t('menumodel.pictureInPicture')}
-              aria-pressed={isOverlay}
-              aria-keyshortcuts="P"
-              title={t('mapCard.pictureInPictureTooltip')}
-              onClick={onSwapLayout}
-            >
-              <LayoutIcon aria-hidden="true" />
-            </button>
             <button
               type="button"
               className="replay-camera-view"

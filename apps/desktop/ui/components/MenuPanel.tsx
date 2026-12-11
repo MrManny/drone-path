@@ -5,12 +5,14 @@ import { Fragment, useEffect, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowDownToLine,
-  ArrowRightLeft,
   CircleHelp,
   Film,
   FolderOpen,
   Info,
   Map,
+  MapPinOff,
+  PanelRight,
+  PictureInPicture2,
   PanelBottom,
   Power,
   Settings,
@@ -32,7 +34,9 @@ export const ICONS: Record<MenuIconId, LucideIcon> = {
   telemetryMap: Map,
   settings: Settings,
   exit: Power,
-  swap: ArrowRightLeft,
+  mapSidebar: PanelRight,
+  mapPip: PictureInPicture2,
+  mapOff: MapPinOff,
   help: CircleHelp,
   info: Info,
 };

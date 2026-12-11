@@ -9,14 +9,14 @@ import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { usePlayerView } from '../hooks/usePlayerView.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
+import type { ReviewMapMode } from '../lib/layout.js';
 import { PlayerStage } from './PlayerStage.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TransportBar } from './TransportBar.js';
 
 export interface PlayerPaneProps {
   session: UiSession;
-  mapOpen: boolean;
-  onMapOpenChange: (open: boolean) => void;
+  mapMode: ReviewMapMode;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
@@ -32,8 +32,7 @@ export interface PlayerPaneProps {
 
 export function PlayerPane({
   session,
-  mapOpen,
-  onMapOpenChange,
+  mapMode,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -48,8 +47,7 @@ export function PlayerPane({
 }: PlayerPaneProps) {
   const view = usePlayerView({
     session,
-    mapOpen,
-    onMapOpenChange,
+    mapMode,
     settings,
     onSettingsChange,
     initialSeekSec,

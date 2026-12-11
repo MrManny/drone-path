@@ -414,31 +414,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-4);
 }
 
-.header-map-toggle {
-  flex: none;
-  margin-inline-start: auto;
-  min-height: 30px;
-  padding: 0 10px;
-  gap: 6px;
-  font-size: 13px;
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-2);
-}
-.header-map-toggle[aria-pressed='true'] {
-  background: var(--surface-2);
-  border-color: transparent;
-  color: var(--text);
-}
-.header-map-toggle:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-3);
-  border-color: transparent;
-  color: var(--text);
-}
-.header-map-toggle:active:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-4);
-}
-
 /* The stage: the video pane beside the bare flight map rail (split), or with
    the map as a square corner card on the footage (overlay). The map island
    host isolates Leaflet's own z-indexes inside its own box. */
@@ -4755,7 +4730,6 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   opacity: 1;
 }
 
-button.replay-layout-toggle,
 button.replay-camera-view,
 .replay-toolbar span,
 .replay-dimensions,
@@ -4824,7 +4798,6 @@ button.replay-buildings {
   font-weight: 600;
 }
 
-button.replay-layout-toggle,
 button.replay-camera-view,
 button.replay-buildings {
   min-width: 32px;
@@ -4834,14 +4807,12 @@ button.replay-buildings {
   pointer-events: auto;
 }
 
-button.replay-layout-toggle svg,
 button.replay-camera-view svg,
 button.replay-buildings svg {
   width: 15px;
   height: 15px;
 }
 
-button.replay-layout-toggle:hover,
 button.replay-camera-view:hover,
 button.replay-buildings:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-3);
@@ -4855,8 +4826,6 @@ button.replay-camera-view[aria-pressed='true']:hover {
   color: var(--info);
 }
 
-button.replay-layout-toggle[aria-pressed='true'],
-button.replay-layout-toggle[aria-pressed='true']:hover,
 button.replay-buildings[aria-pressed='true'],
 button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-3);
@@ -4865,7 +4834,6 @@ button.replay-buildings[aria-pressed='true']:hover:not(:disabled):not([aria-disa
 }
 
 .replay-dimensions button:focus-visible,
-button.replay-layout-toggle:focus-visible,
 button.replay-camera-view:focus-visible,
 button.replay-buildings:focus-visible {
   outline: 2px solid var(--focus);

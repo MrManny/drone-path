@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 
 import type { Dialogs } from '../hooks/useDialogs.js';
-import type { PlayerActionHandlers } from '../hooks/usePlayerHotkeys.js';
+import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import { usePlayerHotkeys } from '../hooks/usePlayerHotkeys.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MenuItemId } from '../lib/menumodel.js';
@@ -31,11 +31,10 @@ interface WorkspaceShellProps {
   sidebarId?: string;
   onToggleSidebar?: () => void;
   onBackToMap?: () => void;
-  mapToggle?: ComponentProps<typeof WorkspaceHeader>['mapToggle'];
   showFooterControls?: boolean;
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
-  hotkeyHandlers?: Omit<PlayerActionHandlers, 'openRecording' | 'closeOverlay'>;
+  hotkeyHandlers?: Partial<PlaybackActionHandlers>;
   hotkeyTiming?: { fps: number; frames: number };
   mainStyle?: CSSProperties;
   stage: ReactNode | ((dispatch: (action: HotkeyAction) => void) => ReactNode);
@@ -60,7 +59,6 @@ export function WorkspaceShell({
   sidebarId,
   onToggleSidebar,
   onBackToMap,
-  mapToggle,
   showFooterControls = true,
   checkedItems,
   extraActions,
@@ -129,7 +127,6 @@ export function WorkspaceShell({
         sidebarId={sidebarId}
         onToggleSidebar={onToggleSidebar}
         onBackToMap={onBackToMap}
-        mapToggle={mapToggle}
       />
       <main className="workspace-main" style={mainStyle}>
         {typeof stage === 'function' ? stage(dispatch) : stage}

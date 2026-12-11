@@ -118,6 +118,8 @@ Grab the packaged desktop app (Windows NSIS installer or portable exe, Linux
 AppImage) from [GitHub Releases](https://github.com/MrManny/drone-path/releases),
 or run `npm run build && npm run app` from a checkout.
 
+In Review, use the **Map** menu to choose Sidebar, Picture-in-Picture, or Off.
+
 See the [Desktop app guide](docs/user/desktop-app.md) and
 [Archive workspace guide](docs/user/archive.md).
 

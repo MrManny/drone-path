@@ -55,7 +55,6 @@ function StageHarness({
       sceneData={SESSION.scene}
       layout={layout}
       mapOpen={mapOpen}
-      onSwapLayout={() => {}}
       videoRef={videoRef}
       onScene={() => {}}
       onReplayFrame={() => {}}
