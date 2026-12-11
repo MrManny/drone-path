@@ -26,7 +26,7 @@ export interface ReviewTelemetryOverlayProps {
   headingFormat?: HeadingFormat;
 }
 
-/** Live telemetry HUD chips overlaid on the Review footage or map, matching export HUD styling. */
+/** Live telemetry HUD chips overlaid on the Review footage or map. */
 export function ReviewTelemetryOverlay({
   source,
   frame,
@@ -44,20 +44,19 @@ export function ReviewTelemetryOverlay({
   if (!hasAny) return null;
 
   const chipStyle = style
-    ? ({ '--review-hud-accent': themeFor(style, trailColor).core } as CSSProperties)
+    ? ({ '--hud-readout-accent': themeFor(style, trailColor).core } as CSSProperties)
     : undefined;
 
   return (
     <div
-      className={`review-telemetry-overlay review-telemetry-hud review-telemetry-${placement}`}
+      className={`review-telemetry-overlay hud-readout-stack review-telemetry-${placement}`}
       role="group"
       aria-label={t('menumodel.liveTelemetry')}
       style={chipStyle}
     >
       {telemetry.headingDeg !== null ? (
         <div
-          className="review-hud-chip"
-          data-chip="heading"
+          className="hud-readout"
           aria-label={chipAriaLabel('heading', telemetry, true, t)}
         >
           <span className="label">{EXPORT_HUD_LABELS.heading}</span>
@@ -78,8 +77,7 @@ export function ReviewTelemetryOverlay({
       ) : null}
       {telemetry.alt !== null ? (
         <div
-          className="review-hud-chip"
-          data-chip="alt"
+          className="hud-readout"
           aria-label={chipAriaLabel('alt', telemetry, true, t)}
         >
           <span className="label">{EXPORT_HUD_LABELS.alt}</span>
@@ -89,8 +87,7 @@ export function ReviewTelemetryOverlay({
       ) : null}
       {telemetry.speed !== null ? (
         <div
-          className="review-hud-chip"
-          data-chip="speed"
+          className="hud-readout"
           aria-label={chipAriaLabel('speed', telemetry, true, t)}
         >
           <span className="label">{EXPORT_HUD_LABELS.speed}</span>

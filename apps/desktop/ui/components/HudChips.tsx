@@ -35,7 +35,11 @@ export function HudChips({
   const valueLocale = abbreviated ? DEFAULT_LOCALE : locale;
   const units = chipUnits(abbreviated ? tEnglish : t);
   return (
-    <div className="hud-chips" role="group" aria-label={t('hudChips.onFrameReadouts')}>
+    <div
+      className={abbreviated ? 'hud-readout-stack' : 'hud-chips'}
+      role="group"
+      aria-label={t('hudChips.onFrameReadouts')}
+    >
       {(['heading', 'alt', 'speed'] as const).map((chip) => {
         const disabled = chip === 'alt' && altUnavailable;
         const on = hud[chip] && !disabled;
@@ -48,7 +52,7 @@ export function HudChips({
           <button
             key={chip}
             type="button"
-            className="hud-chip"
+            className={abbreviated ? 'hud-readout' : 'hud-chip'}
             aria-label={ariaLabel}
             aria-pressed={on}
             disabled={disabled}

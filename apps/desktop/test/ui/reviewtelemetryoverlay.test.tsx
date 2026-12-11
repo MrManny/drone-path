@@ -106,6 +106,21 @@ describe('ReviewTelemetryOverlay', () => {
     expect(screen.getByLabelText('Heading, 135°').textContent).toContain('135°');
     expect(container.querySelector('.chip-arrow')).toBeNull();
   });
+
+  it('omits unavailable altitude and keeps the remaining readouts in order', () => {
+    render(
+      <ReviewTelemetryOverlay
+        placement="footage"
+        source={{ ...TELEMETRY_SCENE, alt: [] }}
+        frame={FRAME_ZERO}
+        enabled
+        headingFormat="degrees"
+      />,
+    );
+    const group = screen.getByRole('group');
+    expect(Array.from(group.children, (chip) => chip.textContent)).toEqual(['HDG135°', 'SPD11.2m/s']);
+    expect(screen.queryByLabelText(/Altitude/)).toBeNull();
+  });
 });
 
 describe('PlayerStage live telemetry placement (#689)', () => {

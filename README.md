@@ -21,8 +21,9 @@ Drone Path reads geo-coordinates from DJI's telemetry in two ways:
 It is a CLI tool first so scripts and agents can drive it, paired with a
 [desktop app](docs/user/desktop-app.md) for humans to browse a multi-clip
 [recording archive](docs/user/archive.md), review flights, and export overlays
-on a synchronized timeline. Desktop playback and the export HUD show the same
-stabilized GPS speed readout.
+on a synchronized timeline. The export HUD, Map Appearance preview, and Desktop
+Review use the same heading, altitude, and speed readout styling. Desktop
+playback and exports show the same stabilized GPS speed readout.
 
 ![Desktop app: a drone recording beside the synchronized flight map](docs/images/app-main-window.jpg)
 

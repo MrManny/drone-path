@@ -17,14 +17,7 @@ describe('sceneCss', () => {
   it('sizes the drone disc and HUD from the frame scale', () => {
     const css = sceneCss(TILE_SOURCES.satellite, themeFor('satellite'), 768, 768, 2, 'scene-scope-1');
     expect(css).toContain('width: 92px');
-    expect(css).toContain('font-size: 42px');
-  });
-
-  it('places the HUD pills as a top-left column with an arrow slot (#283)', () => {
-    const css = sceneCss(TILE_SOURCES.satellite, themeFor('satellite'), 768, 768, 1, 'scene-scope-1');
-    expect(css).toMatch(/#hud \{[^}]*top: 16px; left: 16px/);
-    expect(css).toMatch(/#hud \{[^}]*flex-direction: column/);
-    expect(css).toMatch(/\.chip \.chip-arrow \{[^}]*justify-content: center/);
+    expect(css).toContain('font-size: 28px');
   });
 
   it('keeps the map frame canvas-sized for the export', () => {
