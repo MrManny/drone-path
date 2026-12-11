@@ -45,10 +45,10 @@ function fileRows(): HTMLElement[] {
 }
 
 describe('MenuBar', () => {
-  it('shows File and View left and Help right-aligned', () => {
+  it('shows File, View, and Map left and Help right-aligned', () => {
     renderBar();
     const labels = [...document.querySelectorAll('.menu-bar-label')].map((b) => b.textContent);
-    expect(labels).toEqual(['File', 'View', 'Help']);
+    expect(labels).toEqual(['File', 'View', 'Map', 'Help']);
     const slots = [...document.querySelectorAll('.menu-bar-slot')];
     expect(slots[slots.length - 1].className).toContain('end');
   });
@@ -70,7 +70,7 @@ describe('MenuBar', () => {
     const viewNames = within(screen.getByRole('menu', { name: 'View' }))
       .getAllByRole('menuitem')
       .map((row) => row.textContent);
-    expect(viewNames).toEqual(['Map appearance…', 'Picture in pictureP', 'Live telemetry', 'Settings…']);
+    expect(viewNames).toEqual(['Live telemetry', 'Settings…']);
   });
 
   it('marks disabled rows with aria-disabled', () => {
@@ -108,11 +108,11 @@ describe('MenuBar', () => {
     openFile();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Exit' }));
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Map appearance…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings…' }));
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Picture in picture' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Picture-in-Picture' }));
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     fireEvent.click(
@@ -128,7 +128,7 @@ describe('MenuBar', () => {
       'exportTelemetry',
       'exit',
       'settings',
-      'swap',
+      'mapPip',
       'documentation',
       'about',
     ]);
@@ -142,12 +142,12 @@ describe('MenuBar', () => {
     }
     expect(screen.getByRole('menuitem', { name: 'Open…' }).getAttribute('aria-disabled')).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Exit' }).getAttribute('aria-disabled')).toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
     expect(
-      screen.getByRole('menuitem', { name: 'Map appearance…' }).getAttribute('aria-disabled'),
+      screen.getByRole('menuitem', { name: 'Settings…' }).getAttribute('aria-disabled'),
     ).toBeNull();
     expect(
-      screen.getByRole('menuitem', { name: 'Picture in picture' }).getAttribute('aria-disabled'),
+      screen.getByRole('menuitemradio', { name: 'Picture-in-Picture' }).getAttribute('aria-disabled'),
     ).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     expect(screen.getByRole('menuitem', { name: 'About' }).getAttribute('aria-disabled')).toBeNull();
@@ -211,8 +211,8 @@ describe('MenuBar', () => {
 
   it('opens menus on their Alt mnemonics', () => {
     renderBar();
-    pressKey({ key: 'h', altKey: true });
-    expect(screen.getByRole('menu', { name: 'Help' })).toBeTruthy();
+    pressKey({ key: 'm', altKey: true });
+    expect(screen.getByRole('menu', { name: 'Map' })).toBeTruthy();
   });
 
   it('reaches About with the keyboard, under its separator', () => {
@@ -254,19 +254,19 @@ describe('MenuBar APG keyboard model (#238)', () => {
   it('has an accessible name and a single Tab stop', () => {
     renderBar();
     expect(screen.getByRole('menubar', { name: 'Main menu' })).toBeTruthy();
-    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1]);
+    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1, -1]);
   });
 
   it('moves the label focus and the Tab stop with the arrows', () => {
     renderBar();
-    const [file, view, help] = labels();
+    const [file, view, , help] = labels();
     file.focus();
     fireEvent.keyDown(file, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(view);
-    expect(labels().map((label) => label.tabIndex)).toEqual([-1, 0, -1]);
+    expect(labels().map((label) => label.tabIndex)).toEqual([-1, 0, -1, -1]);
     fireEvent.keyDown(view, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(file);
-    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1]);
+    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1, -1]);
     fireEvent.keyDown(file, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(help);
   });
@@ -327,14 +327,14 @@ describe('MenuBar APG keyboard model (#238)', () => {
 
   it('moves the closed menubar focus to first/last label on Home and End (#406)', () => {
     renderBar();
-    const [file, , help] = labels();
+    const [file, , , help] = labels();
     file.focus();
     fireEvent.keyDown(file, { key: 'End' });
     expect(document.activeElement).toBe(help);
-    expect(labels().map((label) => label.tabIndex)).toEqual([-1, -1, 0]);
+    expect(labels().map((label) => label.tabIndex)).toEqual([-1, -1, -1, 0]);
     fireEvent.keyDown(help, { key: 'Home' });
     expect(document.activeElement).toBe(file);
-    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1]);
+    expect(labels().map((label) => label.tabIndex)).toEqual([0, -1, -1, -1]);
   });
 
   it('jumps to the first and last enabled item on Home and End inside an open menu (#406)', () => {

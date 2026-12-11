@@ -1,7 +1,7 @@
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 
-export type MenuId = 'file' | 'view' | 'help';
+export type MenuId = 'file' | 'view' | 'map' | 'help';
 
 export type MenuItemId =
   | 'open'
@@ -15,7 +15,9 @@ export type MenuItemId =
   | 'reviewTelemetryMap'
   | 'appSettings'
   | 'exit'
-  | 'swap'
+  | 'mapSidebar'
+  | 'mapPip'
+  | 'mapOff'
   | 'documentation'
   | 'about';
 
@@ -28,7 +30,9 @@ export type MenuIconId =
   | 'telemetryMap'
   | 'settings'
   | 'exit'
-  | 'swap'
+  | 'mapSidebar'
+  | 'mapPip'
+  | 'mapOff'
   | 'help'
   | 'info';
 
@@ -77,13 +81,10 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       mnemonic: 'v',
       align: 'start',
       items: [
-        { id: 'settings', label: t('menumodel.mapAppearance'), icon: 'settings' },
-        { id: 'swap', label: t('menumodel.pictureInPicture'), icon: 'swap', hint: 'P' },
         {
           id: 'reviewTelemetry',
           label: t('menumodel.liveTelemetry'),
           icon: 'telemetry',
-          separatorBefore: true,
           submenuLabel: t('menumodel.liveTelemetryPlacement'),
           children: [
             {
@@ -107,6 +108,18 @@ export function menuBar(t: Translate): readonly MenuDef[] {
           ],
         },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
+      ],
+    },
+    {
+      id: 'map',
+      label: t('menumodel.map'),
+      mnemonic: 'm',
+      align: 'start',
+      items: [
+        { id: 'mapSidebar', label: t('menumodel.mapSidebar'), icon: 'mapSidebar', role: 'menuitemradio' },
+        { id: 'mapPip', label: t('menumodel.pictureInPicture'), icon: 'mapPip', role: 'menuitemradio' },
+        { id: 'mapOff', label: t('menumodel.mapOff'), icon: 'mapOff', role: 'menuitemradio' },
+        { id: 'settings', label: t('menumodel.mapSettings'), icon: 'settings', separatorBefore: true },
       ],
     },
     {
@@ -139,7 +152,9 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
     case 'exportVideo':
     case 'exportTelemetry':
       return hasGps && !flags.opening;
-    case 'swap':
+    case 'mapSidebar':
+    case 'mapPip':
+    case 'mapOff':
       return hasGps;
     case 'appSettings':
     case 'reviewTelemetry':

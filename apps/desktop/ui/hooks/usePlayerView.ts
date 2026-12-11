@@ -8,8 +8,7 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
-import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
-import type { StageLayout } from '../lib/layout.js';
+import type { ReviewMapMode, StageLayout } from '../lib/layout.js';
 import type { PipRect } from '../lib/piplayout.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
@@ -26,14 +25,12 @@ export interface PlayerViewControls {
   togglePlay: () => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
-  swap: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
 
 export interface UsePlayerViewOptions {
   session: UiSession;
-  mapOpen: boolean;
-  onMapOpenChange: (open: boolean) => void;
+  mapMode: ReviewMapMode;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
@@ -55,7 +52,6 @@ export interface PlayerViewModel {
     telemetrySource?: Partial<LiveHudSource> | null;
     layout: StageLayout;
     mapOpen: boolean;
-    onSwapLayout: () => void;
     videoRef: RefObject<HTMLVideoElement | null>;
     onScene: ReturnType<typeof usePlayback>['handleScene'];
     onReplayFrame: ReturnType<typeof usePlayback>['handleReplayFrame'];
@@ -83,14 +79,12 @@ export interface PlayerViewModel {
   transport: Omit<TransportBarProps, 'dispatch'>;
   timeline: Omit<TimelinePanelProps, 'dispatch'>;
   controls: PlayerViewControls;
-  hotkeyHandlers: Omit<PlaybackActionHandlers, never>;
   hotkeyTiming: { fps: number; frames: number };
 }
 
 export function usePlayerView({
   session,
-  mapOpen,
-  onMapOpenChange,
+  mapMode,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -140,17 +134,9 @@ export function usePlayerView({
     playheadRef,
   } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap);
 
-  const [layout, setLayout] = useState<StageLayout>('split');
+  const layout: StageLayout = hasMap && mapMode === 'pip' ? 'overlay' : 'split';
   const [railWidth, setRailWidth] = useState<number | null>(null);
   const [pipRect, setPipRect] = useState<PipRect | null>(null);
-  const swap = useCallback(() => {
-    if (!mapOpen) {
-      setLayout('overlay');
-      onMapOpenChange(true);
-      return;
-    }
-    setLayout((prev) => (prev === 'split' ? 'overlay' : 'split'));
-  }, [mapOpen, onMapOpenChange]);
 
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
@@ -218,12 +204,11 @@ export function usePlayerView({
     togglePlay,
     stepBy,
     scrubTo,
-    swap: hasMap ? swap : () => {},
     zoomStep: hasMap ? stepReviewZoom : () => {},
   };
 
   return {
-    layout: hasMap ? layout : 'split',
+    layout,
     railWidth,
     setRailWidth,
     mainStyle: hasMap && railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined,
@@ -231,9 +216,8 @@ export function usePlayerView({
       video,
       sceneData,
       telemetrySource,
-      layout: hasMap ? layout : 'split',
-      mapOpen: hasMap && mapOpen,
-      onSwapLayout: swap,
+      layout,
+      mapOpen: hasMap && mapMode !== 'off',
       videoRef,
       onScene: handleScene,
       onReplayFrame: handleReplayFrame,
@@ -275,7 +259,6 @@ export function usePlayerView({
       scrubReadout,
     },
     controls,
-    hotkeyHandlers: controls,
     hotkeyTiming: { fps: video.fps, frames: video.frames },
   };
 }

@@ -9,10 +9,11 @@ Download the Windows installer or portable executable, or the Linux AppImage, fr
 | Menu | Commands |
 | --- | --- |
 | **File** | **Open…** (`Ctrl+O`), **Open folder…**, **Export map video…**, **Export telemetry…**, **Exit** |
-| **View** | **Map appearance…**, **Picture in picture** (`P`), **Live telemetry**, **Settings…** |
+| **View** | **Live telemetry**, **Settings…** |
+| **Map** | **Sidebar**, **Picture-in-Picture**, **Off**, **Settings…** |
 | **Help** | **User manual**, **About** |
 
-Both export commands and **Picture in picture** require an open recording. **Exit** asks for confirmation if an export is running. See [menu keyboard shortcuts](keyboard-shortcuts.md#menu-bar).
+Both export commands and the three map modes require an open recording with GPS. **Exit** asks for confirmation if an export is running. See [menu keyboard shortcuts](keyboard-shortcuts.md#menu-bar).
 
 ## Changing the app language
 
@@ -31,12 +32,13 @@ The app opens in the [Archive workspace](archive.md) and rescans any watched fol
 
 Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to change it; **Back to Overview** returns to the Archive and restores the sidebar’s previous state.
 
-Use **Map** at the right of the Review header to hide or show the flight map.
-
 ### Choose a layout
 
-- **Split view:** Keep the video and map side by side. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
-- **Picture in picture:** Give the video more room while keeping the map over the footage. Toggle it beside the map’s **2D/3D** switch, under **View → Picture in picture**, or with `P`. Drag the move handle at the top of the card to reposition it inside the video pane, drag any edge or corner to resize it within the minimum size and player bounds, and choose **Reset PiP layout** to restore the default position and size.
+Choose a mode from the **Map** menu. Your selection carries across recordings until you close the app.
+
+- **Sidebar** places the map beside the video. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
+- **Picture-in-Picture** places the map over the video. Drag the move handle to reposition it, drag any edge or corner to resize it, or choose **Reset PiP layout** to restore its default position and size.
+- **Off** hides the map.
 
 In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
 
@@ -122,7 +124,7 @@ Track formats use decoded GPS fixes, break the line at telemetry gaps, and repor
 
 ## Map appearance
 
-Open **View → Map appearance…** for a live 16:9 preview of the export frame. It uses the open recording or a bundled example flight. Changes apply immediately and are remembered between launches.
+Open **Map → Settings…** for a live 16:9 preview of the export frame. It uses the open recording or a bundled example flight. Changes apply immediately and are remembered between launches.
 
 - **Map look:** Choose **Satellite** or **Topographic**. Keep the style’s default trail color, pick a swatch, or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.
 - **Camera:** Use **Overview** to keep the whole route in view, or **Follow** to keep the drone centered as it moves. **Auto-fit zoom** picks a zoom level for the flight path. Increase **Frame padding** to zoom out and show more surroundings, or turn off auto-fit to pin the current level and adjust it from 2 to 19.

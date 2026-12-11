@@ -10,18 +10,6 @@ When('I press {string}', async function (this: DesktopWorld, key: string) {
   await this.driver.pressKey(key);
 });
 
-When('I toggle Picture in picture via {string}', async function (this: DesktopWorld, trigger: string) {
-  if (trigger === 'shortcut') {
-    await this.driver.pressKey('P');
-    return;
-  }
-  if (trigger === 'View menu') {
-    await this.driver.chooseFromMenu('View', 'Picture in picture');
-    return;
-  }
-  await this.driver.choose(trigger);
-});
-
 Then('Review shows the map beside the recording', async function (this: DesktopWorld) {
   await this.driver.assertReviewLayout('split');
 });
@@ -30,19 +18,13 @@ Then('Review shows the map over the recording', async function (this: DesktopWor
   await this.driver.assertReviewLayout('overlay');
 });
 
-Then(
-  /^the "([^"]+)" layout button is visible and (pressed|not pressed)$/,
-  async function (this: DesktopWorld, name: string, state: string) {
-    await this.driver.assertReviewLayoutButtonPressed(name, state === 'pressed');
-  },
-);
+Then('the Map menu has {string} selected', async function (this: DesktopWorld, mode: string) {
+  await this.driver.assertReviewMapMode(mode);
+});
 
-Then(
-  'the {string} layout button has the tooltip {string}',
-  async function (this: DesktopWorld, name: string, tooltip: string) {
-    await this.driver.assertReviewLayoutButtonTooltip(name, tooltip);
-  },
-);
+Then('Review hides the map', async function (this: DesktopWorld) {
+  await this.driver.assertReviewMapHidden();
+});
 
 Given('the playhead is at {float} second(s)', async function (this: DesktopWorld, sec: number) {
   await this.driver.setReviewPlayhead(sec);
@@ -117,7 +99,7 @@ Given('the Review layout is {string}', async function (this: DesktopWorld, layou
     return;
   }
   if (layout === 'Picture in picture') {
-    await this.driver.choose('Picture in picture');
+    await this.driver.chooseFromMenu('Map', 'Picture-in-Picture');
     await this.driver.assertReviewLayout('overlay');
     return;
   }

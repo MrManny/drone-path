@@ -176,7 +176,7 @@ describe('reduceMenu activation rules', () => {
   });
 
   it('activates About in the Help menu without a recording', () => {
-    const onAbout: MenuState = { open: 'help', active: 1, altPending: false, label: 2 };
+    const onAbout: MenuState = { open: 'help', active: 1, altPending: false, label: 3 };
     const { state, commands } = run([{ type: 'keyDown', key: 'Enter' }], EMPTY, onAbout);
     expect(state.open).toBeNull();
     expect(commands).toEqual([{ type: 'activate', item: 'about' }]);
@@ -204,6 +204,7 @@ describe('reduceMenu Alt behavior', () => {
   it.for<{ menu: MenuId; key: string }>([
     { menu: 'file', key: 'f' },
     { menu: 'view', key: 'v' },
+    { menu: 'map', key: 'm' },
     { menu: 'help', key: 'h' },
   ])('opens $menu on Alt+$key directly', ({ menu, key }) => {
     const { state } = run([
@@ -246,8 +247,9 @@ describe('reduceMenu Alt behavior', () => {
 describe('reduceMenu label navigation (single Tab stop)', () => {
   it('walks the top-level labels with the arrows and wraps', () => {
     expect(run([{ type: 'keyDown', key: 'ArrowRight' }]).state.label).toBe(1);
-    expect(run([{ type: 'keyDown', key: 'ArrowLeft' }]).state.label).toBe(2);
+    expect(run([{ type: 'keyDown', key: 'ArrowLeft' }]).state.label).toBe(3);
     const around = run([
+      { type: 'keyDown', key: 'ArrowRight' },
       { type: 'keyDown', key: 'ArrowRight' },
       { type: 'keyDown', key: 'ArrowRight' },
       { type: 'keyDown', key: 'ArrowRight' },
@@ -266,12 +268,12 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
       { type: 'toggle', menu: 'help' },
       { type: 'keyDown', key: 'Escape' },
     ]);
-    expect(state).toMatchObject({ open: null, label: 2 });
+    expect(state).toMatchObject({ open: null, label: 3 });
   });
 
   it('points the roving stop at the menu that opens', () => {
     expect(run([{ type: 'toggle', menu: 'view' }]).state.label).toBe(1);
-    expect(run([{ type: 'keyDown', key: 'h', altKey: true }]).state.label).toBe(2);
+    expect(run([{ type: 'keyDown', key: 'h', altKey: true }]).state.label).toBe(3);
     const switched = run([
       { type: 'toggle', menu: 'file' },
       { type: 'keyDown', key: 'ArrowRight' },
@@ -285,14 +287,14 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
   });
 
   it('moves to first and last labels on Home and End when closed (#406)', () => {
-    const atHelp: MenuState = { ...INITIAL_MENU_STATE, label: 2 };
+    const atHelp: MenuState = { ...INITIAL_MENU_STATE, label: 3 };
     expect(run([{ type: 'keyDown', key: 'Home' }], LOADED, atHelp).state).toMatchObject({
       open: null,
       label: 0,
     });
     expect(run([{ type: 'keyDown', key: 'End' }], LOADED, INITIAL_MENU_STATE).state).toMatchObject({
       open: null,
-      label: 2,
+      label: 3,
     });
   });
 
@@ -309,30 +311,28 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
   it('opens the focused label menu on ArrowUp with the last item active (#406)', () => {
     const atView: MenuState = { ...INITIAL_MENU_STATE, label: 1 };
     const { state, commands } = run([{ type: 'keyDown', key: 'ArrowUp' }], LOADED, atView);
-    expect(state).toMatchObject({ open: 'view', active: 3, label: 1 });
+    expect(state).toMatchObject({ open: 'view', active: 1, label: 1 });
     expect(commands).toEqual([]);
   });
 
   it('opens and activates the Live telemetry placement submenu via hover and keyboard', () => {
     const hovered = run([
       { type: 'toggle', menu: 'view' },
-      { type: 'hoverRow', index: 2 },
+      { type: 'hoverRow', index: 0 },
     ]);
-    expect(hovered.state).toMatchObject({ open: 'view', active: 2, submenu: 2, subActive: null });
+    expect(hovered.state).toMatchObject({ open: 'view', active: 0, submenu: 0, subActive: null });
 
     const activatedSub = run([
       { type: 'toggle', menu: 'view' },
-      { type: 'hoverRow', index: 2 },
-      { type: 'hoverSubRow', parentIndex: 2, index: 1 },
-      { type: 'activateSubRow', parentIndex: 2, index: 1 },
+      { type: 'hoverRow', index: 0 },
+      { type: 'hoverSubRow', parentIndex: 0, index: 1 },
+      { type: 'activateSubRow', parentIndex: 0, index: 1 },
     ]);
     expect(activatedSub.state.open).toBeNull();
     expect(activatedSub.commands).toEqual([{ type: 'activate', item: 'reviewTelemetryMap' }]);
 
     const kbActivated = run([
       { type: 'toggle', menu: 'view' },
-      { type: 'keyDown', key: 'ArrowDown' },
-      { type: 'keyDown', key: 'ArrowDown' },
       { type: 'keyDown', key: 'ArrowDown' },
       { type: 'keyDown', key: 'ArrowRight' },
       { type: 'keyDown', key: 'ArrowDown' },
@@ -344,11 +344,11 @@ describe('reduceMenu label navigation (single Tab stop)', () => {
 
     const kbBackedOut = run([
       { type: 'toggle', menu: 'view' },
-      { type: 'hoverRow', index: 2 },
+      { type: 'hoverRow', index: 0 },
       { type: 'keyDown', key: 'ArrowRight' },
       { type: 'keyDown', key: 'ArrowLeft' },
     ]);
-    expect(kbBackedOut.state).toMatchObject({ open: 'view', active: 2 });
+    expect(kbBackedOut.state).toMatchObject({ open: 'view', active: 0 });
     expect(kbBackedOut.state.submenu).toBeUndefined();
   });
 

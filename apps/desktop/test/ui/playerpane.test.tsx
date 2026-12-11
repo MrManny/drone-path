@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { PlayerPane } from '../../ui/components/PlayerPane.js';
+import type { PlayerPaneProps } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import type { FakeObserver } from './harness.js';
 import { SESSION, installRafStub, installResizeObserverStub, pointer } from './harness.js';
@@ -56,18 +57,18 @@ describe('PlayerPane', () => {
   it('renders PlayerStage, TransportBar, and TimelinePanel and registers player controls', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     const dispatch = vi.fn();
-    const { unmount } = render(
+    const player = (mapMode: PlayerPaneProps['mapMode']) => (
       <PlayerPane
-        mapOpen
-        onMapOpenChange={vi.fn()}
+        mapMode={mapMode}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
         dispatch={dispatch}
         controlsRef={controlsRef}
-      />,
+      />
     );
+    const { unmount, rerender } = render(player('sidebar'));
 
     expect(document.querySelector('.explorer-player')).not.toBeNull();
     expect(document.querySelector('.stage')).not.toBeNull();
@@ -77,9 +78,7 @@ describe('PlayerPane', () => {
 
     const stage = document.querySelector('.stage') as HTMLElement;
     expect(stage.classList.contains('stage-overlay')).toBe(false);
-    act(() => {
-      controlsRef.current?.swap();
-    });
+    rerender(player('pip'));
     expect(stage.classList.contains('stage-overlay')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
@@ -91,18 +90,18 @@ describe('PlayerPane', () => {
 
   it('keeps map credits in the playback bar across 2D, 3D, and PiP layouts (#658)', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
-    render(
+    const player = (mapMode: PlayerPaneProps['mapMode']) => (
       <PlayerPane
-        mapOpen
-        onMapOpenChange={vi.fn()}
+        mapMode={mapMode}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
         dispatch={vi.fn()}
         controlsRef={controlsRef}
-      />,
+      />
     );
+    const { rerender } = render(player('sidebar'));
 
     expect(mapIslandData.current?.attributionOnMap).toBe(false);
     const creditsBtn = screen.getByRole('button', { name: 'Map credits' });
@@ -117,35 +116,31 @@ describe('PlayerPane', () => {
     fireEvent.click(screen.getByText('Ready replay'));
     expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
 
-    act(() => {
-      controlsRef.current?.swap();
-    });
-    expect(screen.getByRole('button', { name: 'Picture in picture' }).getAttribute('aria-pressed')).toBe('true');
+    rerender(player('pip'));
+    expect(screen.getByRole('group', { name: 'Move PiP map' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Map credits' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'EOxCloudless by EOX' })).toBeTruthy();
   });
 
   it('preserves custom PiP position across split swaps and restores defaults on Reset PiP layout (#659)', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
-    render(
+    const player = (mapMode: PlayerPaneProps['mapMode']) => (
       <PlayerPane
-        mapOpen
-        onMapOpenChange={vi.fn()}
+        mapMode={mapMode}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
         dispatch={vi.fn()}
         controlsRef={controlsRef}
-      />,
+      />
     );
+    const { rerender } = render(player('sidebar'));
 
     const videoPane = document.querySelector('.pane-video') as HTMLElement;
     vi.spyOn(videoPane, 'clientWidth', 'get').mockReturnValue(1200);
     vi.spyOn(videoPane, 'clientHeight', 'get').mockReturnValue(600);
-    act(() => {
-      controlsRef.current?.swap();
-    });
+    rerender(player('pip'));
     act(() => {
       for (const observer of observers) observer.cb([] as never, {} as never);
     });
@@ -160,12 +155,8 @@ describe('PlayerPane', () => {
     const movedLeft = card.style.left;
     expect(movedLeft).not.toBe(defaultLeft);
 
-    act(() => {
-      controlsRef.current?.swap();
-    });
-    act(() => {
-      controlsRef.current?.swap();
-    });
+    rerender(player('sidebar'));
+    rerender(player('pip'));
     expect((screen.getByTestId('map-island').closest('.map-card') as HTMLElement).style.left).toBe(movedLeft);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
@@ -175,18 +166,18 @@ describe('PlayerPane', () => {
   it('plays video without a map pane, splitter, or map credits when session has no GPS (#684)', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     const dispatch = vi.fn();
-    render(
+    const player = (mapMode: PlayerPaneProps['mapMode']) => (
       <PlayerPane
-        mapOpen
-        onMapOpenChange={vi.fn()}
+        mapMode={mapMode}
         session={{ ...SESSION, scene: null, bbox: null }}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
         notice={null}
         dispatch={dispatch}
         controlsRef={controlsRef}
-      />,
+      />
     );
+    render(player('pip'));
 
     expect(document.querySelector('.pane-video video')).not.toBeNull();
     expect(document.querySelector('.map-card')).toBeNull();
@@ -199,9 +190,7 @@ describe('PlayerPane', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'togglePlay' });
 
     const stage = document.querySelector('.stage') as HTMLElement;
-    act(() => {
-      controlsRef.current?.swap();
-    });
+
     expect(stage.classList.contains('stage-overlay')).toBe(false);
   });
 });

@@ -20,7 +20,7 @@ Feature: Jump to a moment from the Review map flight path
 
   Scenario: Clicking the flight path seeks the video in picture in picture
     Given I open "harbor-pass.mp4" from the flight sidepane
-    And I choose "Picture in picture" from the View menu
+    And I choose "Picture-in-Picture" from the Map menu
     When I click the flight path on the Review map at 1 second
     Then the video is at 1 second
 

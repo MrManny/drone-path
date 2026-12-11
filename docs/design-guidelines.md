@@ -61,7 +61,7 @@ Rows are flush in one column with a 1px hairline at each seam. Menu labels, head
 
 ## Menu bar
 
-The top row of every workspace is a slim menu bar — window chrome, not a control row: 32px plus a 1px `--hairline` bottom border on `--page`, 6px bar side padding and flat 14px text labels ("File" and "View" left, "Help" right) as 24px pills (`--radius-control`, 0 10px padding). It owns the workspace commands. The header shows the brand and project identity alongside the sidebar and Review navigation controls.
+The top row of every workspace is a slim menu bar — window chrome, not a control row: 32px plus a 1px `--hairline` bottom border on `--page`, 6px bar side padding and flat 14px text labels ("File", "View", and "Map" left, "Help" right) as 24px pills (`--radius-control`, 0 10px padding). It owns the workspace commands. The header shows the brand and project identity alongside the sidebar and Review navigation controls.
 
 Dropdowns reuse the map-popover floating-panel anatomy: `--surface-1` fill, 1px `--hairline-strong` border, `--radius-panel`, `--shadow-float`, hung directly under their label. Item rows are 32px high — a deliberate deviation from the 36px `--control-h` recipe, matching Windows menu density — borderless at `--radius-control` with 8px side padding: 16px icon, 12px gap, 14px `--text` label, right-aligned 13px shortcut hint. Separators sit on the `--hairline` tier; disabled rows use the `button:disabled` look through `aria-disabled` (the row stays focusable so the keyboard highlight is announced, see [Keyboard](#keyboard)); menus open instantly, with no motion.
 

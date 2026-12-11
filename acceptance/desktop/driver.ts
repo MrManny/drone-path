@@ -687,20 +687,25 @@ export class DesktopAppDriver {
     await this.requirePage().keyboard.press(key);
   }
 
-  private reviewLayoutButton(name: string): Locator {
-    return this.requirePage().locator('.stage').getByRole('button', { name, exact: true });
+  async assertReviewMapMode(mode: string): Promise<void> {
+    const page = this.requirePage();
+    const label = page.getByRole('menubar').getByRole('menuitem', { name: 'Map', exact: true });
+    await label.click();
+    try {
+      const menu = page.getByRole('menu', { name: 'Map', exact: true });
+      const checked = menu.getByRole('menuitemradio', { checked: true });
+      await checked.and(menu.getByRole('menuitemradio', { name: mode, exact: true }))
+        .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+      if (await checked.count() !== 1) throw new Error('expected exactly one selected map mode');
+    } finally {
+      await page.keyboard.press('Escape');
+    }
   }
 
-  async assertReviewLayoutButtonPressed(name: string, pressed: boolean): Promise<void> {
-    await this.reviewLayoutButton(name)
-      .and(this.requirePage().locator(`[aria-pressed="${pressed}"]`))
-      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-  }
-
-  async assertReviewLayoutButtonTooltip(name: string, tooltip: string): Promise<void> {
-    await this.reviewLayoutButton(name)
-      .and(this.requirePage().getByTitle(tooltip, { exact: true }))
-      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  async assertReviewMapHidden(): Promise<void> {
+    const stage = this.requirePage().locator('.stage');
+    await stage.locator('.pane-video video').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await stage.locator('.map-card').waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async assertReviewLayout(layout: 'split' | 'overlay'): Promise<void> {
@@ -1448,7 +1453,9 @@ export class DesktopAppDriver {
   async chooseFromMenu(menu: string, item: string): Promise<void> {
     const page = this.requirePage();
     await page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true }).click();
-    await page.getByRole('menu', { name: menu, exact: true }).getByRole('menuitem', { name: item, exact: true }).click();
+    const dropdown = page.getByRole('menu', { name: menu, exact: true });
+    const options = { name: item, exact: true };
+    await dropdown.getByRole('menuitem', options).or(dropdown.getByRole('menuitemradio', options)).click();
   }
 
   async openFileUsingMenu(fileName: string, menuPath: string): Promise<void> {
@@ -1739,7 +1746,7 @@ export class DesktopAppDriver {
   }
 
   async openMapAppearance(): Promise<void> {
-    await this.chooseFromMenu('View', 'Map appearance…');
+    await this.chooseFromMenu('Map', 'Settings…');
     await this.dialog('Map appearance').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 

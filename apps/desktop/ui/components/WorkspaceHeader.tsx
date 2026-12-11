@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, PanelRight } from 'lucide-react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 import { zonedTimeMs } from 'drone-path-archive/camera-time';
 import type { UiSession } from '../../shared/ipc.js';
@@ -14,7 +14,6 @@ interface WorkspaceHeaderProps {
   sidebarId?: string;
   onToggleSidebar?: () => void;
   onBackToMap?: () => void;
-  mapToggle?: { open: boolean; onToggle: () => void };
 }
 
 export function WorkspaceHeader({
@@ -24,7 +23,6 @@ export function WorkspaceHeader({
   sidebarId,
   onToggleSidebar,
   onBackToMap,
-  mapToggle,
 }: WorkspaceHeaderProps) {
   const t = useTranslation();
   const recordingTime = recording?.recordingDate ? zonedTimeMs(recording.recordingDate) : NaN;
@@ -77,18 +75,6 @@ export function WorkspaceHeader({
           </small>
         )}
       </div>
-      {mapToggle ? (
-        <button
-          type="button"
-          className="header-map-toggle"
-          aria-pressed={mapToggle.open}
-          title={mapToggle.open ? t('transportBar.hideMap') : t('transportBar.showMap')}
-          onClick={mapToggle.onToggle}
-        >
-          <PanelRight size={16} aria-hidden="true" />
-          <span>{t('transportBar.map')}</span>
-        </button>
-      ) : null}
     </header>
   );
 }

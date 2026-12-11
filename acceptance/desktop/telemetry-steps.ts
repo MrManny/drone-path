@@ -26,7 +26,7 @@ Then('{string} in the {word} menu is unchecked', async function (this: DesktopWo
   await this.driver.assertMenuCheckboxState(menu, item, false);
 });
 
-When('I open Map appearance from the View menu', async function (this: DesktopWorld) {
+When('I open Map appearance from the Map menu', async function (this: DesktopWorld) {
   await this.driver.openMapAppearance();
 });
 

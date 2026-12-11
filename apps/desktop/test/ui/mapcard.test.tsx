@@ -50,11 +50,10 @@ const noop = () => {};
 
 type CardProps = ComponentProps<typeof RecordingMapCard>;
 
-type TestCardProps = Omit<CardProps, 'onReplayFrame' | 'onSwapLayout'> &
-  Partial<Pick<CardProps, 'onReplayFrame' | 'onSwapLayout'>>;
+type TestCardProps = Omit<CardProps, 'onReplayFrame'> & Partial<Pick<CardProps, 'onReplayFrame'>>;
 
 function MapCard(props: TestCardProps) {
-  return <RecordingMapCard onReplayFrame={noop} onSwapLayout={noop} {...props} />;
+  return <RecordingMapCard onReplayFrame={noop} {...props} />;
 }
 
 beforeEach(() => {

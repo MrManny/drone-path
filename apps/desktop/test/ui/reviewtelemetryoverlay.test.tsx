@@ -119,7 +119,6 @@ describe('PlayerStage live telemetry placement (#689)', () => {
         sceneData={TELEMETRY_SCENE}
         layout="split"
         mapOpen
-        onSwapLayout={() => {}}
         videoRef={createRef<HTMLVideoElement>()}
         onScene={() => {}}
         onReplayFrame={() => {}}
@@ -175,7 +174,6 @@ describe('PlayerStage live telemetry placement (#689)', () => {
         telemetrySource={{ alt: [42.4, 55.0] }}
         layout="split"
         mapOpen={false}
-        onSwapLayout={() => {}}
         videoRef={createRef<HTMLVideoElement>()}
         onScene={() => {}}
         onReplayFrame={() => {}}
