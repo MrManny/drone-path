@@ -379,6 +379,49 @@ describe('ArchiveStore clip tags', () => {
     }
   });
 
+  it('clears cached gaze footprints when migrating schema 7 so DVTM clips backfill with compass yaw', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const dvtmClip = {
+      ...sampleClip(path.join(base, 'dvtm.mp4')),
+      record: {
+        ...sampleClip(path.join(base, 'dvtm.mp4')).record,
+        status: 'ok' as const,
+        telemetry: { source: 'cammeta' as const, method: 'dvtm-packets' as const, fixCount: 1, noLock: 0, trackDistanceM: 10 },
+      },
+      gaze: [{
+        tSec: 1,
+        target: { lat: 46.601, lon: 14.261 },
+        polygon: [
+          { lat: 46.6, lon: 14.26 },
+          { lat: 46.6, lon: 14.262 },
+          { lat: 46.602, lon: 14.262 },
+          { lat: 46.602, lon: 14.26 },
+        ] as [
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+        ],
+      }],
+    };
+    const initial = new ArchiveStore(dbPath);
+    initial.commit(0, [dvtmClip], [], [], []);
+    initial.updateClipTags(dvtmClip.key, 'add', ['Pier']);
+    expect(initial.snapshot().clips[0].gazePending).toBe(false);
+    initial.close();
+
+    using legacy = new DatabaseSync(dbPath);
+    legacy.exec('PRAGMA user_version = 7');
+    const migrated = new ArchiveStore(dbPath);
+    try {
+      expect(migrated.snapshot().clips[0]).toMatchObject({ key: dvtmClip.key, gazePending: true });
+      expect(migrated.getClipByKey(dvtmClip.key)?.tags).toEqual(['Pier']);
+    } finally {
+      migrated.close();
+    }
+  });
+
   it('validates writes and filters using trimmed code-point length and rejecting controls anywhere', () => {
     const base = tmpDir();
     const clip = sampleClip(path.join(base, 'clip.mp4'));
