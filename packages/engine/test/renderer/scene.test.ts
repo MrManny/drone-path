@@ -830,4 +830,24 @@ describe('coexisting scenes', () => {
     expect(polygons[1].sets.at(-1)).toEqual([]);
     expect(cameraLines.every((line) => (line.sets.at(-1) ?? []).length === 0)).toBe(true);
   });
+
+  it('draws a searched reference pin without moving the viewport and clears it on update', async () => {
+    const { host } = mount();
+    const { L, markers, removals, map } = fakeL(host);
+    const base = sceneData();
+    const scene = createScene(host, base, { L });
+    const startCircles = markers.filter((m) => m.kind === 'circle').length;
+    const viewsBefore = map.views.length;
+
+    const point = { lat: 46.6005, lon: 14.2608 };
+    await restyle(scene, { ...base, referencePoint: point });
+    expect(map.views).toHaveLength(viewsBefore);
+    const addedCircles = markers.filter((m) => m.kind === 'circle').slice(startCircles);
+    expect(addedCircles.filter((m) => JSON.stringify(m.latlngs[0]) === JSON.stringify([point.lat, point.lon]))).toHaveLength(2);
+
+    const removalsBeforeClear = removals.count;
+    await restyle(scene, { ...base, referencePoint: null });
+    expect(map.views).toHaveLength(viewsBefore);
+    expect(removals.count).toBeGreaterThan(removalsBeforeClear);
+  });
 });

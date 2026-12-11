@@ -51,6 +51,8 @@ export interface SceneData extends FrameChannels {
   cameraView?: readonly (CameraViewSample | null)[];
   /** Whether the 2D Camera view overlay is visible. */
   cameraViewEnabled?: boolean;
+  /** Optional searched coordinate carried from Archive point search, shown as a quiet reference pin. */
+  referencePoint?: LatLon | null;
 }
 
 export interface Scene {
@@ -488,6 +490,32 @@ class SceneState implements Scene {
     };
   }
 
+  private buildReferencePointLayers(s: number): Leaflet.Layer[] {
+    const point = this.data.referencePoint;
+    if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return [];
+    const latlng: Leaflet.LatLngTuple = [point.lat, point.lon];
+    const halo = this.L.circleMarker(latlng, {
+      radius: Math.round(8.5 * s),
+      color: CAMERA_VIEW_HALO,
+      weight: Math.max(2, 2.5 * s),
+      opacity: 0.9,
+      fill: false,
+      interactive: false,
+    });
+    halo.addTo(this.map);
+    const pin = this.L.circleMarker(latlng, {
+      radius: Math.round(6.5 * s),
+      color: '#ffffff',
+      weight: Math.max(2, 2 * s),
+      opacity: 0.95,
+      fillColor: CAMERA_VIEW_COLOR,
+      fillOpacity: 0.95,
+      interactive: false,
+    });
+    pin.addTo(this.map);
+    return [halo, pin];
+  }
+
   private buildDecor(): Decor {
     const theme = themeFor(this.data.style, this.data.trailColor);
     const s = this.scale();
@@ -499,11 +527,13 @@ class SceneState implements Scene {
     const ghostLayers = this.buildGhostLayers(theme, ghostLatlngs, ghostDash);
     const cameraBuilt = this.data.cameraViewEnabled ? this.buildCameraViewLayers(s) : null;
     const trailLayers = this.buildTrailLayers(theme);
+    const referenceLayers = this.buildReferencePointLayers(s);
     const { startDot, drone } = this.buildMarker(theme, s);
 
     const decor: Decor = {
       layers: [
         ...trailLayers,
+        ...referenceLayers,
         startDot,
         drone,
         ...(cameraBuilt ? cameraBuilt.layers : []),
@@ -704,7 +734,12 @@ class SceneState implements Scene {
       next.trailLon !== prev.trailLon ||
       next.trailFrame !== prev.trailFrame;
     const cameraViewToggled = Boolean(next.cameraViewEnabled) !== Boolean(prev.cameraViewEnabled);
-    if (lookChanged || trailChanged || trackChanged || cameraViewToggled) this.rebuildDecor();
+    const referencePointChanged =
+      (next.referencePoint?.lat ?? null) !== (prev.referencePoint?.lat ?? null) ||
+      (next.referencePoint?.lon ?? null) !== (prev.referencePoint?.lon ?? null);
+    if (lookChanged || trailChanged || trackChanged || cameraViewToggled || referencePointChanged) {
+      this.rebuildDecor();
+    }
     if (
       !hudEq(prev.hud, next.hud) ||
       (prev.headingFormat ?? 'arrow') !== (next.headingFormat ?? 'arrow') ||

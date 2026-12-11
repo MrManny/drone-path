@@ -76,6 +76,8 @@ Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by def
 | **Direction only (estimate)** | Dashed sightline and direction arrow | Level dashed sightline and open corner marks (bearing only) | Gimbal yaw and GPS are available, but 2D cannot project a ground footprint (near-horizon/upward pitch or missing altitude) or 3D lacks gimbal pitch. |
 | **Camera view unavailable** | Overlay hidden | Cue hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
 
+When using [Archive point search](archive.md#point-in-view-search-what-filmed-here), hovering over or focusing a **Camera view** match previews its estimated ground footprint on the Archive map while keeping the searched point pin visible and leaving the map viewport unchanged—including cached footprints for offline recordings. Opening an online point-search result jumps Review to that timestamp, marks the searched spot with a reference pin on the 2D map for comparison, and keeps your current **Camera view** toggle state.
+
 ### 3D flight replay
 
 Choose **3D** to see how the flight relates to the terrain. The camera follows the drone as you play or scrub. Right-drag horizontally to orbit or vertically to tilt; use the mouse wheel or `+` / `-` to zoom. Switching between **2D** and **3D** preserves playback and the **Camera view** toggle; when **Camera view** is on, the direction cue stays anchored to the drone as you orbit.

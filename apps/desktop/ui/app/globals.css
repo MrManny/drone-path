@@ -4622,7 +4622,7 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
 }
-.archive-point-hit:hover:not(:disabled) {
+.archive-point-hit:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--accent);
   background: var(--surface-3);
 }

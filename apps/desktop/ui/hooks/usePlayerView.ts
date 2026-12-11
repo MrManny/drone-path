@@ -3,6 +3,7 @@
 import type { CSSProperties, RefObject } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
@@ -36,6 +37,7 @@ export interface UsePlayerViewOptions {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  referencePoint?: LatLon | null;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
   cameraViewEnabled?: boolean;
@@ -92,6 +94,7 @@ export function usePlayerView({
   settings,
   onSettingsChange,
   initialSeekSec,
+  referencePoint,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   cameraViewEnabled = false,
@@ -110,9 +113,10 @@ export function usePlayerView({
             hudPills: false as const,
             attributionOnMap: false as const,
             ...(session.cameraView ? { cameraView: session.cameraView } : {}),
+            ...(referencePoint ? { referencePoint } : {}),
           }
         : null,
-    [hasMap, session, settings],
+    [hasMap, session, settings, referencePoint],
   );
   const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),

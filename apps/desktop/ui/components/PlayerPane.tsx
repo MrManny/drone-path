@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { useLayoutEffect } from 'react';
 
+import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
@@ -19,6 +20,7 @@ export interface PlayerPaneProps {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  referencePoint?: LatLon | null;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
   cameraViewEnabled?: boolean;
@@ -35,6 +37,7 @@ export function PlayerPane({
   settings,
   onSettingsChange,
   initialSeekSec,
+  referencePoint,
   showTelemetry,
   telemetryPlacement,
   cameraViewEnabled,
@@ -50,6 +53,7 @@ export function PlayerPane({
     settings,
     onSettingsChange,
     initialSeekSec,
+    referencePoint,
     showTelemetry,
     telemetryPlacement,
     cameraViewEnabled,

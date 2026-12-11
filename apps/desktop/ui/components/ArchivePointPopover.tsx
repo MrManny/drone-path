@@ -4,8 +4,10 @@ import { useEffect, useRef } from 'react';
 import { MapPin, Navigation, Video, X } from 'lucide-react';
 
 import type { LatLon } from 'drone-path-core/geo';
+import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveNearHit } from '../../shared/ipc.js';
+import { useLatestRef } from '../hooks/useLatestRef.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -16,7 +18,8 @@ export interface ArchivePointPopoverProps {
   coord: LatLon;
   hits: readonly ArchiveNearHit[] | null;
   loading: boolean;
-  onOpenClip?: (clipPath: string, seekSec?: number) => void;
+  onOpenClip?: (clipPath: string, seekSec?: number, referencePoint?: LatLon) => void;
+  onPreviewFootprint?: (footprint: GroundFootprint | null) => void;
   onClose: () => void;
 }
 
@@ -29,10 +32,18 @@ export function ArchivePointPopover({
   hits,
   loading,
   onOpenClip,
+  onPreviewFootprint,
   onClose,
 }: ArchivePointPopoverProps) {
   const t = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onPreviewFootprintRef = useLatestRef(onPreviewFootprint);
+
+  useEffect(() => {
+    const clear = () => onPreviewFootprintRef.current?.(null);
+    clear();
+    return clear;
+  }, [coord.lat, coord.lon, hits, onPreviewFootprintRef]);
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -96,30 +107,42 @@ export function ArchivePointPopover({
           {t('archivePointPopover.empty')}
         </p>
       ) : hits !== null ? (
-        <ul className="archive-point-hit-list">
+        <ul
+          className="archive-point-hit-list"
+          onMouseLeave={() => onPreviewFootprint?.(null)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              onPreviewFootprint?.(null);
+            }
+          }}
+        >
           {hits.map((hit, index) => {
             const name = leafName(hit.clip.path);
             const timeText = formatTime(hit.tSec);
             const distanceText = formatArchiveDistance(hit.distanceM, t);
             const isOffline = hit.clip.availability === 'offline';
             const isGaze = hit.matchType === 'gaze';
+            const preview = isGaze && hit.footprint ? hit.footprint : null;
             const matchLabel = isGaze
               ? t('archivePointPopover.matchGaze')
               : t('archivePointPopover.matchTrack');
+            const cannotOpen = isOffline || !onOpenClip;
 
             return (
               <li key={`${hit.clip.path}:${hit.matchType}:${hit.tSec}:${index}`}>
                 <button
                   type="button"
                   className={`archive-point-hit${isOffline ? ' archive-point-hit-offline' : ''}`}
-                  disabled={isOffline || !onOpenClip}
+                  aria-disabled={cannotOpen ? 'true' : undefined}
                   aria-label={
                     isOffline
                       ? t('archivePointPopover.offlineHitLabel', { name, time: timeText })
                       : t('archivePointPopover.openHit', { name, time: timeText })
                   }
+                  onMouseEnter={() => onPreviewFootprint?.(preview)}
+                  onFocus={() => onPreviewFootprint?.(preview)}
                   onClick={() => {
-                    if (!isOffline) onOpenClip?.(hit.clip.path, hit.tSec);
+                    if (!cannotOpen) onOpenClip(hit.clip.path, hit.tSec, coord);
                   }}
                 >
                   <div className="archive-point-hit-top">
