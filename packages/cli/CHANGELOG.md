@@ -1,5 +1,12 @@
 # drone-path
 
+## 2.4.0
+
+- **New:** Pass `--heading-format degrees` to render map videos with numeric
+  headings such as `135°` instead of the directional arrow.
+- **Fixed:** Keep exported HUD speed consistent with playback and refresh it
+  about five times per second of video.
+
 ## 2.3.1
 
 No changes in this release.

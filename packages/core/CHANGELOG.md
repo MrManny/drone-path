@@ -1,5 +1,14 @@
 # drone-path-core
 
+## 2.4.0
+
+- **New:** Calculate where the camera was looking from supported DJI telemetry
+  for archive searches and interactive map overlays.
+- **Fixed:** Decode DJI DVTM gimbal yaw relative to compass north, so camera
+  view footprints and sightlines point in the recorded direction.
+- **Fixed:** Stabilize GPS speed and refresh it about five times per second of
+  video.
+
 ## 2.3.1
 
 No changes in this release.

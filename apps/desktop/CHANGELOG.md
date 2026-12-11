@@ -1,5 +1,26 @@
 # drone-path-desktop
 
+## 2.4.0
+
+- **New:** Show the recorded camera view in Review: a 2D footprint and
+  sightline in split and Picture-in-picture layouts, and a direction cue in 3D.
+  Archive point searches preview matching camera footprints on hover or focus
+  and open the searched point in Review.
+- **New:** Place live telemetry outside the footage and map (default), on the
+  map, or on the footage from the Review **View** menu; the choice is remembered
+  and does not change map video export HUD settings.
+- **New:** Choose **Degrees** or the clearer **Arrow** heading readout in
+  **Map appearance → On-frame readouts**.
+- **Updated:** Collect Review map display controls in a dedicated **Map** menu,
+  keep **Map appearance** available in every telemetry placement, and move
+  navigation and map toggles into the header.
+- **Updated:** Show the current maneuver in neutral, regular-weight text on the
+  Review timeline.
+- **Fixed:** Keep Review map status messages readable above live telemetry in
+  narrow map panes.
+- **Fixed:** Make GPS speed easier to read during playback, refreshing it about
+  five times per second of video.
+
 ## 2.3.1
 
 - **New:** Open recordings without GPS telemetry in Review: footage, timeline
