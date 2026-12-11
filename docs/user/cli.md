@@ -111,7 +111,7 @@ drone-path <inputs...> [options]
 | `--recurse`, `--skip-existing`, `--json`, `-q, --quiet` | Recursive input discovery, incremental skips, NDJSON summaries, quiet stderr. |
 | `--config <path>` | Load a specific `.dronepath.json` config file. |
 
-Renders use the selected camera mode throughout the recording. Remove `--intro-sec` and `--outro-sec` from existing scripts. The CLI now reports either flag as an unknown option.
+Renders use the selected camera mode throughout the recording.
 
 Run `npx drone-path --help` for the built-in overview. The complete table of options and config keys lives in [CLI and config reference](cli-reference.md); persistent settings and precedence are covered in [Config file](config-file.md).
 

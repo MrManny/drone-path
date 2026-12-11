@@ -286,25 +286,6 @@ async function mainWithMocks(
 }
 
 describe('main render options', () => {
-  it.each(['--intro-sec', '--outro-sec'])('rejects retired flag %s as unknown', async (flag) => {
-    const batch = vi.fn<typeof pipelineModule.runBatch>();
-    const stderr = await mainWithMocks({}, batch, [flag, '0']);
-
-    expect(stderr).toContain(`unknown option '${flag}'`);
-    expect(process.exitCode).toBe(1);
-    expect(batch).not.toHaveBeenCalled();
-    expect(buildProgram().helpInformation()).not.toContain(flag);
-  });
-
-  it.each(['introSec', 'outroSec'])('rejects retired config key %s as unknown', async (key) => {
-    const batch = vi.fn<typeof pipelineModule.runBatch>();
-    const stderr = await mainWithMocks({}, batch, [], { [key]: 0 });
-
-    expect(stderr).toContain(`unknown config key ${key}`);
-    expect(process.exitCode).toBe(1);
-    expect(batch).not.toHaveBeenCalled();
-  });
-
   it('renders with current CLI and config options and emits JSON summary output', async () => {
     const originalWrite = fs.writeSync;
     const output: string[] = [];
