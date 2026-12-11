@@ -4,6 +4,7 @@ import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation'
 import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } from 'drone-path-engine/config';
 import type { PrepareProgress, RecordingSummary } from 'drone-path-engine/pipeline';
 import type { CaptureProgress } from 'drone-path-engine/render';
+import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import type { StructuredError } from './errors.js';
@@ -100,6 +101,7 @@ export interface UiSession {
   scene: SceneData | null;
   altitude?: (number | null)[];
   replayAltitude?: number[];
+  cameraView?: (CameraViewSample | null)[];
   shots?: KinematicShot[];
   sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
   video: PageVideo;

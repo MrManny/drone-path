@@ -104,6 +104,10 @@ export function ArchiveWorkspace({
   const t = useTranslation();
   const sidebarId = useId();
   const [mapSidebarCollapsed, setMapSidebarCollapsed] = useState(false);
+  const [cameraViewEnabled, setCameraViewEnabled] = useState(false);
+  const toggleCameraView = useCallback(() => {
+    setCameraViewEnabled((enabled) => !enabled);
+  }, []);
   const [expandedRecordingId, setExpandedRecordingId] = useState<number | null>(null);
   const [closedMapRecordingId, setClosedMapRecordingId] = useState<number | null>(null);
   const recordingId = loaded?.id ?? null;
@@ -635,6 +639,8 @@ export function ArchiveWorkspace({
                 initialSeekSec={loaded.initialSeekSec}
                 showTelemetry={reviewTelemetry}
                 telemetryPlacement={reviewTelemetryPlacement}
+                cameraViewEnabled={cameraViewEnabled}
+                onToggleCameraView={toggleCameraView}
                 notice={mainNotices}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}

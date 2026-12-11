@@ -95,6 +95,8 @@ interface PlayerStageProps {
   frame?: FrameSource;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
+  cameraViewEnabled?: boolean;
+  onToggleCameraView?: () => void;
   zoomControls?: ZoomControls;
   railWidth?: number | null;
   onRailWidthChange?: (width: number | null) => void;
@@ -121,6 +123,8 @@ export function PlayerStage({
   frame,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  cameraViewEnabled = false,
+  onToggleCameraView,
   zoomControls,
   railWidth,
   onRailWidthChange,
@@ -369,6 +373,8 @@ export function PlayerStage({
           frame={frame}
           showTelemetry={showTelemetry}
           telemetryPlacement={telemetryPlacement}
+          cameraViewEnabled={cameraViewEnabled}
+          onToggleCameraView={onToggleCameraView}
           zoomControls={zoomControls}
           trackSeek={trackSeek}
           pipControls={pipControls}
