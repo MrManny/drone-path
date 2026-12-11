@@ -71,6 +71,7 @@ interface Meta {
   relAltMm: number;
   absAltM?: number;
   attitude?: EulerSpec;
+  faiDeciDeg?: number;
   gpsAltMm?: number;
   iso?: number;
   ct?: number;
@@ -104,6 +105,9 @@ function buildProductMeta(m: Meta): Buffer {
 
   const droneParts = [gps, rel];
   if (m.attitude) droneParts.unshift(fldBytes(3, eulerMessage(m.attitude)));
+  if (m.faiDeciDeg !== undefined) {
+    droneParts.push(fldBytes(9, m.faiDeciDeg ? fldVarint(1, m.faiDeciDeg) : Buffer.alloc(0)));
+  }
   const drone = fldBytes(4, Buffer.concat(droneParts));
 
   const camParts: Buffer[] = [];
@@ -264,6 +268,7 @@ describe('decodeProductMeta', () => {
       lat: 46.6,
       lon: 14.3,
       relAltMm: 0,
+      faiDeciDeg: 0,
       gimbal: { pitch: -122, roll: 4, yaw: 1085, device: GIMBAL_DEVICE },
     });
     const m = decodeProductMeta(buf);
@@ -273,12 +278,64 @@ describe('decodeProductMeta', () => {
     expect(m.gimbalDeviceTimestampMs).toBe(1234);
   });
 
+  it.for([
+    { name: 'positive offset without wrap', gimbalYaw: 120, faiDeciDeg: 822, expected: 94.2 },
+    { name: 'negative offset without wrap', gimbalYaw: 450, faiDeciDeg: -155, expected: 29.5 },
+    { name: 'wraps past +180 into negative range', gimbalYaw: 1085, faiDeciDeg: 822, expected: -169.3 },
+    { name: 'wraps past -180 into positive range', gimbalYaw: -1700, faiDeciDeg: -200, expected: 170.0 },
+    { name: 'keeps +180 boundary at +180', gimbalYaw: 1800, faiDeciDeg: 0, expected: 180.0 },
+    { name: 'normalizes -180 boundary to +180', gimbalYaw: -1800, faiDeciDeg: 0, expected: 180.0 },
+    { name: 'handles proto3 zero-omitted FaiDegree', gimbalYaw: -455, faiDeciDeg: 0, expected: -45.5 },
+  ])(
+    'converts ground-frame gimbal yaw to compass NED using FaiDegree ($name)',
+    ({ gimbalYaw, faiDeciDeg, expected }) => {
+      const buf = buildProductMeta({
+        lat: 46.6,
+        lon: 14.3,
+        relAltMm: 0,
+        attitude: { yaw: 0 },
+        faiDeciDeg,
+        gimbal: { pitch: -150, roll: 0, yaw: gimbalYaw, device: GIMBAL_DEVICE },
+      });
+      const m = decodeProductMeta(buf);
+      expect(m.gimbalYawDeg).toBeCloseTo(expected, 6);
+    },
+  );
+
+  it('falls back to body yaw when FaiDegree is absent', () => {
+    const buf = buildProductMeta({
+      lat: 46.6,
+      lon: 14.3,
+      relAltMm: 0,
+      attitude: { yaw: -1693 },
+      gimbal: { pitch: -122, roll: 4, yaw: 1085, device: GIMBAL_DEVICE },
+    });
+    const m = decodeProductMeta(buf);
+    expect(m.gimbalPitchDeg).toBeCloseTo(-12.2, 6);
+    expect(m.gimbalRollDeg).toBeCloseTo(0.4, 6);
+    expect(m.gimbalYawDeg).toBeCloseTo(-169.3, 6);
+  });
+
+  it('returns null gimbal yaw when both FaiDegree and body yaw are absent', () => {
+    const buf = buildProductMeta({
+      lat: 46.6,
+      lon: 14.3,
+      relAltMm: 0,
+      gimbal: { pitch: -122, roll: 4, yaw: 1085, device: GIMBAL_DEVICE },
+    });
+    const m = decodeProductMeta(buf);
+    expect(m.gimbalPitchDeg).toBeCloseTo(-12.2, 6);
+    expect(m.gimbalRollDeg).toBeCloseTo(0.4, 6);
+    expect(m.gimbalYawDeg).toBeNull();
+  });
+
   it('exports a wire-missing Euler member of a present message as 0.0', () => {
     const buf = buildProductMeta({
       lat: 46.6,
       lon: 14.3,
       relAltMm: 0,
       attitude: { yaw: 2700 },
+      faiDeciDeg: 0,
       gimbal: { pitch: -122, device: GIMBAL_DEVICE },
     });
     const m = decodeProductMeta(buf);
@@ -291,7 +348,13 @@ describe('decodeProductMeta', () => {
   });
 
   it('omits the gimbal attitude when the gimbal block is absent', () => {
-    const buf = buildProductMeta({ lat: 46.6, lon: 14.3, relAltMm: 0, attitude: { yaw: 900 } });
+    const buf = buildProductMeta({
+      lat: 46.6,
+      lon: 14.3,
+      relAltMm: 0,
+      attitude: { yaw: 900 },
+      faiDeciDeg: 105,
+    });
     const m = decodeProductMeta(buf);
     expect(m.gimbalPitchDeg).toBeNull();
     expect(m.gimbalRollDeg).toBeNull();

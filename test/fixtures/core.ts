@@ -309,6 +309,7 @@ export interface PacketMeta {
   iso?: number;
   whiteBalanceCctK?: number;
   attitude?: PacketEuler;
+  faiDeciDeg?: number;
   gimbal?: PacketEuler & {
     device?: {
       id: number;
@@ -348,6 +349,9 @@ export function productMetaPacket(
   droneParts.push(gps);
   if (meta.relAltMm !== undefined) {
     droneParts.push(fldBytes(5, fldFloat(1, meta.relAltMm)));
+  }
+  if (meta.faiDeciDeg !== undefined) {
+    droneParts.push(fldBytes(9, meta.faiDeciDeg ? fldVarint(1, meta.faiDeciDeg) : Buffer.alloc(0)));
   }
 
   const camParts: Buffer[] = [];

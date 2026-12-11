@@ -283,7 +283,7 @@ it.each([true, false])('backfills migrated DVTM once even with usable gaze = %s'
   const { db, root, file, options } = setup();
   const point = { lat: 46, lon: 14 };
   const packet = productMetaPacket(point.lat, point.lon, {
-    relAltMm: 50000, ...(withAngle ? { gimbal: { pitch: -900 } } : {}),
+    relAltMm: 50000, ...(withAngle ? { faiDeciDeg: 0, gimbal: { pitch: -900 } } : {}),
   });
   fs.writeFileSync(file, camMetaMp4('ordinary', [packet, packet, packet]).file);
   probe.mockResolvedValue(probeFixture({ camMeta: { index: 1, trackId: 3 } }));
