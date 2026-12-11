@@ -48,6 +48,34 @@ Given('the playhead is at {float} second(s)', async function (this: DesktopWorld
   await this.driver.setReviewPlayhead(sec);
 });
 
+When('the playhead moves to {float} second(s)', async function (this: DesktopWorld, sec: number) {
+  await this.driver.setReviewPlayhead(sec);
+});
+
+When('I toggle {string} on the Review map', async function (this: DesktopWorld, name: string) {
+  await this.driver.toggleReviewCameraView(name);
+});
+
+Then('the Review map shows the estimated camera view footprint', async function (this: DesktopWorld) {
+  await this.driver.assertReviewCameraFootprintVisible();
+});
+
+Then('the Review map updates the estimated camera view footprint', async function (this: DesktopWorld) {
+  await this.driver.assertReviewCameraFootprintUpdated();
+});
+
+Then('the Review map clears the camera view footprint', async function (this: DesktopWorld) {
+  await this.driver.assertReviewCameraFootprintCleared();
+});
+
+Then('the Review map reports {string}', async function (this: DesktopWorld, text: string) {
+  await this.driver.assertReviewCameraStatus(text);
+});
+
+Then('the Review map shows a reference pin for the searched point', async function (this: DesktopWorld) {
+  await this.driver.assertReviewReferencePinVisible();
+});
+
 When('I start playback', async function (this: DesktopWorld) {
   await this.driver.startPlayback();
 });

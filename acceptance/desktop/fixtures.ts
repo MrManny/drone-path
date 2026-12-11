@@ -17,7 +17,9 @@ import { MAP_STYLE_VALUES } from 'drone-path-engine/config';
 import { solidPng } from 'drone-path-engine/png';
 import { tilePaths } from 'drone-path-engine/tilecache';
 
-import { resolveRoute } from '../shared/locations.js';
+import { dvtmCameraPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
+import type { CamMetaPacketSpec } from '../shared/cammeta-mp4.js';
+import { resolveLocation, resolveRoute } from '../shared/locations.js';
 import type { RouteWaypoint } from '../shared/locations.js';
 import { buildSrtText } from '../shared/srt.js';
 
@@ -47,6 +49,8 @@ export interface RecordingSpec {
   includeAltitude?: boolean;
   /** Stamp the MP4 creation time, which dates the flight in the Archive. */
   cameraTime?: boolean;
+  /** Embed a DJI CAM meta (DVTM) track instead of writing an SRT sidecar. */
+  camMetaPackets?: readonly CamMetaPacketSpec[];
 }
 
 const ALLOWED_ENV_KEYS = new Set([
@@ -106,25 +110,21 @@ export function mergeBboxes(boxes: readonly Bbox[]): Bbox {
   };
 }
 
-function generateSampleMp4(ffmpegPath: string, outPath: string, durationSec: number): void {
-  execFileSync(
-    ffmpegPath,
-    [
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      `color=c=0x1e293b:s=320x180:r=${CLIP_FPS}:d=${durationSec}`,
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-movflags',
-      '+faststart',
-      outPath,
-    ],
-    { stdio: 'pipe' },
-  );
+function generateSampleMp4(ffmpegPath: string, outPath: string, durationSec: number, faststart = true): void {
+  const args = [
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    `color=c=0x1e293b:s=320x180:r=${CLIP_FPS}:d=${durationSec}`,
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    ...(faststart ? ['-movflags', '+faststart'] : []),
+    outPath,
+  ];
+  execFileSync(ffmpegPath, args, { stdio: 'pipe' });
 }
 
 /** Isolated app profile plus on-disk recordings and watched folders for one scenario. */
@@ -141,7 +141,7 @@ export class DesktopFixtureWorkspace {
   private readonly folders = new Map<string, string>();
   private readonly watched: string[] = [];
   private tools: FfmpegToolPaths | null = null;
-  private readonly templateMp4 = new Map<number, string>();
+  private readonly templateMp4 = new Map<string, string>();
   private language: string | null = 'en';
   private pinnedSystemLocale: string | null = null;
 
@@ -265,20 +265,29 @@ export class DesktopFixtureWorkspace {
     const waypoints = spec.waypoints ?? resolveRoute(spec.route);
     const startMs = spec.startMs ?? DEFAULT_START_MS;
     const filePath = path.join(dir, spec.recording);
-    const templateMp4 = await this.sampleMp4(spec.durationSec);
-    if (spec.cameraTime) {
-      execFileSync((await this.requireTools()).ffmpeg, [
-        '-y', '-i', templateMp4, '-c', 'copy',
-        '-metadata', `creation_time=${new Date(startMs).toISOString()}`, filePath,
-      ], { stdio: 'pipe' });
+    const durationSec = spec.durationSec ?? CLIP_DURATION_SEC;
+    if (spec.camMetaPackets) {
+      const templateMp4 = await this.sampleMp4(durationSec, false);
+      const mp4WithMeta = withCamMetaTrack(fs.readFileSync(templateMp4), spec.camMetaPackets, durationSec);
+      fs.writeFileSync(filePath, mp4WithMeta);
+      const stamp = new Date(spec.mtimeMs ?? startMs);
+      fs.utimesSync(filePath, stamp, stamp);
     } else {
-      fs.copyFileSync(templateMp4, filePath);
+      const templateMp4 = await this.sampleMp4(durationSec, true);
+      if (spec.cameraTime) {
+        execFileSync((await this.requireTools()).ffmpeg, [
+          '-y', '-i', templateMp4, '-c', 'copy',
+          '-metadata', `creation_time=${new Date(startMs).toISOString()}`, filePath,
+        ], { stdio: 'pipe' });
+      } else {
+        fs.copyFileSync(templateMp4, filePath);
+      }
+      const srtPath = filePath.replace(/\.mp4$/i, '.srt');
+      fs.writeFileSync(srtPath, buildSrtText(waypoints, startMs, spec.includeAltitude ?? true), 'utf8');
+      const stamp = new Date(spec.mtimeMs ?? startMs);
+      fs.utimesSync(filePath, stamp, stamp);
+      fs.utimesSync(srtPath, stamp, stamp);
     }
-    const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    fs.writeFileSync(srtPath, buildSrtText(waypoints, startMs, spec.includeAltitude ?? true), 'utf8');
-    const stamp = new Date(spec.mtimeMs ?? startMs);
-    fs.utimesSync(filePath, stamp, stamp);
-    fs.utimesSync(srtPath, stamp, stamp);
     const clip: DesktopClipFixture = {
       recording: spec.recording,
       route: spec.route,
@@ -394,13 +403,14 @@ export class DesktopFixtureWorkspace {
     return this.tools;
   }
 
-  private async sampleMp4(durationSec = CLIP_DURATION_SEC): Promise<string> {
-    const existing = this.templateMp4.get(durationSec);
+  private async sampleMp4(durationSec = CLIP_DURATION_SEC, faststart = true): Promise<string> {
+    const key = `${durationSec}:${faststart ? 'fs' : 'moov-end'}`;
+    const existing = this.templateMp4.get(key);
     if (existing) return existing;
     const tools = await this.requireTools();
-    const templateMp4 = path.join(this.rootDir, `_template-${durationSec}.mp4`);
-    generateSampleMp4(tools.ffmpeg, templateMp4, durationSec);
-    this.templateMp4.set(durationSec, templateMp4);
+    const templateMp4 = path.join(this.rootDir, `_template-${durationSec}-${faststart ? 'fs' : 'end'}.mp4`);
+    generateSampleMp4(tools.ffmpeg, templateMp4, durationSec, faststart);
+    this.templateMp4.set(key, templateMp4);
     return templateMp4;
   }
 }
@@ -511,5 +521,111 @@ export async function createSurveyFlightsWorkspace(
     });
   }
   await workspace.watchAndIndex(['Survey']);
+  return workspace;
+}
+
+/** Recording with embedded DVTM camera telemetry for 2D Review Camera view scenarios. */
+export async function createCameraReviewWorkspace(
+  recording: string,
+  mode: 'north-south' | 'missing-late',
+): Promise<DesktopFixtureWorkspace> {
+  const workspace = DesktopFixtureWorkspace.create();
+  const waypoints: RouteWaypoint[] = [0, 1, 2, 3, 4, 5, 6].map((tSec) => ({
+    lat: 46.61966,
+    lon: 14.2615 + (tSec / 6) * 0.004,
+    tSec,
+    altAbs: 455,
+  }));
+  const packets: CamMetaPacketSpec[] =
+    mode === 'north-south'
+      ? waypoints.map((wp) => ({
+          tSec: wp.tSec,
+          payload: dvtmCameraPacket({
+            lat: wp.lat,
+            lon: wp.lon,
+            relAltM: 50,
+            absAltM: 455,
+            faiDeg: 0,
+            gimbal: { pitchDeg: -45, yawDeg: wp.tSec <= 2 ? 0 : 180 },
+          }),
+        }))
+      : [
+          ...[0, 1, 1.5].map((tSec) => ({
+            tSec,
+            payload: dvtmCameraPacket({
+              lat: 46.61966,
+              lon: 14.2615 + (tSec / 6) * 0.004,
+              relAltM: 50,
+              absAltM: 455,
+              faiDeg: 0,
+              gimbal: { pitchDeg: -45, yawDeg: 0 },
+            }),
+          })),
+          ...[2, 3, 4, 5, 6].map((tSec) => ({
+            tSec,
+            payload: dvtmCameraPacket({
+              lat: 46.61966,
+              lon: 14.2615 + (tSec / 6) * 0.004,
+              relAltM: 50,
+              absAltM: 455,
+            }),
+          })),
+        ];
+  await workspace.addRecording('recordings', {
+    recording,
+    route: 'Harbor Promenade',
+    waypoints,
+    durationSec: 6,
+    camMetaPackets: packets,
+  });
+  await workspace.watchAndIndex(['recordings']);
+  return workspace;
+}
+
+/** Archive workspace with one DVTM clip filming a named location and one SRT track-only clip. */
+export async function createCameraPointSearchWorkspace(
+  gazeRecording: string,
+  locationName: string,
+  trackRecording: string,
+  trackRoute: string,
+): Promise<DesktopFixtureWorkspace> {
+  const target = resolveLocation(locationName);
+  const workspace = DesktopFixtureWorkspace.create();
+  // Fly ~104 m south of target at 60 m AGL, pitched -30° north (with non-zero FaiDegree to exercise compass conversion).
+  const droneLat = target.lat - 0.00094;
+  const gazeWaypoints: RouteWaypoint[] = [0, 1, 2].map((tSec) => ({
+    lat: droneLat,
+    lon: target.lon + (tSec - 1) * 0.001,
+    tSec,
+    altAbs: 460,
+  }));
+  const gazePackets: CamMetaPacketSpec[] = gazeWaypoints.map((wp) => ({
+    tSec: wp.tSec,
+    payload: dvtmCameraPacket({
+      lat: wp.lat,
+      lon: wp.lon,
+      relAltM: 60,
+      absAltM: 460,
+      faiDeg: 20,
+      // Point east at 0 s so Lakeside Pier is first filmed at 1 s when the camera points compass north (-20 + 20 = 0).
+      gimbal: { pitchDeg: -40, yawDeg: wp.tSec < 1 ? 70 : -20 },
+    }),
+  }));
+  await workspace.addRecording('recordings', {
+    recording: gazeRecording,
+    route: `${locationName} gaze`,
+    waypoints: gazeWaypoints,
+    durationSec: 2,
+    startMs: DEFAULT_START_MS,
+    mtimeMs: DEFAULT_START_MS,
+    camMetaPackets: gazePackets,
+  });
+  await workspace.addRecording('recordings', {
+    recording: trackRecording,
+    route: trackRoute,
+    startMs: DEFAULT_START_MS,
+    mtimeMs: DEFAULT_START_MS + 60_000,
+  });
+  await workspace.watchAndIndex(['recordings']);
   return workspace;
 }

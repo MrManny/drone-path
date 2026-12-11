@@ -92,3 +92,18 @@ Then('{string} is still active', async function (this: DesktopWorld, name: strin
 Then('the point marker is still at {string}', async function (this: DesktopWorld, locationName: string) {
   await this.driver.assertPointMarkerAt(locationName);
 });
+
+When(
+  'I focus the {string} match for {string} in the point search results',
+  async function (this: DesktopWorld, badge: string, recordingName: string) {
+    await this.driver.focusPointSearchMatch(recordingName, badge);
+  },
+);
+
+Then('the Archive map previews the camera footprint near {string}', async function (this: DesktopWorld, locationName: string) {
+  await this.driver.assertArchiveGazePreview(locationName, true);
+});
+
+Then('the Archive map clears the camera footprint preview near {string}', async function (this: DesktopWorld, locationName: string) {
+  await this.driver.assertArchiveGazePreview(locationName, false);
+});
