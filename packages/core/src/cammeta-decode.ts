@@ -70,6 +70,8 @@ const POSITION_COORD = 1;
 const GPS_ALTITUDE_MM = 2;
 const RELATIVE_ALTITUDE = 5;
 const EULER_ANGLE = 3;
+const FAI_DEGREE = 9;
+const FAI_G_DEG = 1;
 const GIMBAL = 5;
 const GIMBAL_DEVICE_HEADER = 1;
 const GIMBAL_EULER_ANGLE = 2;
@@ -116,6 +118,7 @@ function decodeProductMetaFields(buf: Buffer, top: ProtoFieldMap): ProductMeta {
   const absAlt = camera ? decodeAbsoluteAltitude(buf, camera) : null;
   const gps = drone ? decodeGps(buf, drone) : null;
   const euler = drone ? decodeEulerAngles(buf, drone, EULER_ANGLE) : null;
+  const faiDeciDeg = drone ? decodeFaiDegree(buf, drone) : null;
   const gimbalEuler = gimbal
     ? decodeEulerAngles(buf, gimbal, GIMBAL_EULER_ANGLE)
     : null;
@@ -133,7 +136,11 @@ function decodeProductMetaFields(buf: Buffer, top: ProtoFieldMap): ProductMeta {
     gpsAltMm: gps?.gpsAltMm ?? null,
     gimbalPitchDeg: gimbalEuler?.pitchDeg ?? null,
     gimbalRollDeg: gimbalEuler?.rollDeg ?? null,
-    gimbalYawDeg: gimbalEuler?.yawDeg ?? null,
+    gimbalYawDeg: decodeCompassGimbalYaw(
+      gimbalEuler?.yawDeciDeg ?? null,
+      faiDeciDeg,
+      euler?.yawDeg ?? null,
+    ),
     gimbalDeviceTimestampMs: gimbalHeader
       ? (firstVarintField(gimbalHeader, DEVICE_TIMESTAMP) ?? 0)
       : null,
@@ -204,6 +211,7 @@ interface EulerDecode {
   pitchDeg: number;
   rollDeg: number;
   yawDeg: number;
+  yawDeciDeg: number;
 }
 
 function decodeEulerAngles(
@@ -213,11 +221,36 @@ function decodeEulerAngles(
 ): EulerDecode | null {
   const euler = firstSubMessage(buf, fields, fieldNumber);
   if (!euler) return null;
+  const yawDeciDeg = firstVarintField(euler, YAW) ?? 0;
   return {
     pitchDeg: (firstVarintField(euler, PITCH) ?? 0) / 10,
     rollDeg: (firstVarintField(euler, ROLL) ?? 0) / 10,
-    yawDeg: (firstVarintField(euler, YAW) ?? 0) / 10,
+    yawDeg: yawDeciDeg / 10,
+    yawDeciDeg,
   };
+}
+
+function decodeFaiDegree(buf: Buffer, drone: ProtoFieldMap): number | null {
+  const fai = firstSubMessage(buf, drone, FAI_DEGREE);
+  if (!fai) return null;
+  return firstVarintField(fai, FAI_G_DEG) ?? 0;
+}
+
+function wrapSignedDeciDeg(deciDeg: number): number {
+  const wrapped = ((((deciDeg + 1800) % 3600) + 3600) % 3600) - 1800;
+  return (wrapped === -1800 ? 1800 : wrapped) / 10;
+}
+
+// DVTM gimbal yaw (5.2.3) is in DJI's local ground frame, whereas body yaw (4.3.3) is in
+// compass NED (navi). Add FaiDegree.fai_g_deg (4.9.1) when present, else fall back to body yaw.
+function decodeCompassGimbalYaw(
+  gimbalYawDeciDeg: number | null,
+  faiDeciDeg: number | null,
+  bodyYawDeg: number | null,
+): number | null {
+  if (gimbalYawDeciDeg === null) return null;
+  if (faiDeciDeg !== null) return wrapSignedDeciDeg(gimbalYawDeciDeg + faiDeciDeg);
+  return bodyYawDeg;
 }
 
 function decodeProvenanceFields(
