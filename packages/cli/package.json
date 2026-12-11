@@ -54,7 +54,7 @@
     "prepack": "node ../../scripts/clean-package-dist.mjs && tsc -b"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "~2.4.0",
+    "@modelcontextprotocol/server": "~2.5.0",
     "commander": "~15.1.0",
     "drone-path-archive": "~2.4.0",
     "drone-path-core": "~2.4.0",
