@@ -40,6 +40,7 @@ const MAIN_SCRIPT = path.join(REPO_ROOT, 'apps', 'desktop', 'app', 'main.mjs');
 const require = createRequire(import.meta.url);
 const POINT_MARKER_FILL: readonly [number, number, number] = [0xe8, 0x7f, 0x54];
 const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
+const CAMERA_VIEW_RGB: readonly [number, number, number] = [0x7f, 0xa3, 0xc4];
 const VIEW_FIT_PADDING_PX = 48;
 const VIEW_FIT_MAX_ZOOM = 16;
 
@@ -174,6 +175,7 @@ export class DesktopAppDriver {
   private sidepaneScrollBefore: number | null = null;
   private pipBoundsBefore: { x: number; y: number; width: number; height: number } | null = null;
   private pipMovedBounds: { x: number; y: number; width: number; height: number } | null = null;
+  private reviewCameraCentroidBefore: { x: number; y: number } | null = null;
   private readonly mainStderrLines: string[] = [];
   private readonly rendererLogLines: string[] = [];
 
@@ -643,6 +645,24 @@ export class DesktopAppDriver {
     });
   }
 
+  async focusPointSearchMatch(recordingName: string, badge: string): Promise<void> {
+    await this.assertPointPopoverContains(recordingName);
+    const button = this.pointHitButton(recordingName).filter({ hasText: badge });
+    await button.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await button.focus();
+  }
+
+  async assertArchiveGazePreview(locationName: string, visible: boolean): Promise<void> {
+    const location = resolveLocation(locationName);
+    await poll(`the Archive camera footprint preview to be ${visible ? 'visible' : 'cleared'}`, async () => {
+      const { page: center } = await this.pageXY(location);
+      // Sample 24 px south of the query pin: inside the footprint polygon, clear of the pin and north/south tracks.
+      const [sample] = await this.probe([{ x: center.x, y: center.y + 24 }], 0);
+      const hasBlueFill = (sample[3] ?? 0) > 10 && colorNear(sample.slice(0, 3), CAMERA_VIEW_RGB, 50);
+      return visible ? hasBlueFill : !hasBlueFill;
+    });
+  }
+
   async assertToggleButtonActive(name: string): Promise<void> {
     await this.requirePage()
       .getByRole('button', { name, exact: true })
@@ -1084,6 +1104,90 @@ export class DesktopAppDriver {
     await this.reviewMap().locator('.track-pick-time').filter({ hasText: new RegExp(`^${escapeRegExp(text)}$`) }).waitFor({
       state: 'visible',
       timeout: UI_WAIT_MS,
+    });
+  }
+
+  async toggleReviewCameraView(name: string): Promise<void> {
+    await this.requirePage()
+      .locator('.explorer-player')
+      .getByRole('button', { name, exact: true })
+      .click({ timeout: UI_WAIT_MS });
+  }
+
+  private async readReviewCameraInk(): Promise<{ count: number; x: number; y: number } | null> {
+    return this.reviewMap().evaluate((map) => {
+      const canvas = map.querySelector<HTMLCanvasElement>('.leaflet-overlay-pane canvas');
+      const marker = map.querySelector('.drone-icon')?.getBoundingClientRect();
+      if (!canvas || !marker || canvas.width === 0 || canvas.height === 0) return null;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+      const scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+      const markerCx = (marker.x + marker.width / 2 - rect.x) * scaleX;
+      const markerCy = (marker.y + marker.height / 2 - rect.y) * scaleY;
+      let count = 0;
+      let sumX = 0;
+      let sumY = 0;
+      for (let y = 0; y < height; y += 2) {
+        for (let x = 0; x < width; x += 2) {
+          const i = (y * width + x) * 4;
+          const a = data[i + 3];
+          if (a < 15) continue;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          if (Math.abs(r - 0x7f) <= 45 && Math.abs(g - 0xa3) <= 45 && Math.abs(b - 0xc4) <= 45) {
+            count += 1;
+            sumX += x - markerCx;
+            sumY += y - markerCy;
+          }
+        }
+      }
+      return count > 0 ? { count, x: sumX / count, y: sumY / count } : { count: 0, x: 0, y: 0 };
+    });
+  }
+
+  async assertReviewCameraFootprintVisible(): Promise<void> {
+    const ink = await poll('the Review camera view footprint', async () => {
+      const current = await this.readReviewCameraInk();
+      return current && current.count >= 40 ? current : null;
+    });
+    this.reviewCameraCentroidBefore = { x: ink.x, y: ink.y };
+    await this.assertReviewCameraStatus('Estimated camera view');
+  }
+
+  async assertReviewCameraFootprintUpdated(): Promise<void> {
+    const before = this.reviewCameraCentroidBefore;
+    if (!before) throw new Error('no previous Review camera view footprint was recorded');
+    const after = await poll('the Review camera view footprint to update', async () => {
+      const current = await this.readReviewCameraInk();
+      if (!current || current.count < 40) return null;
+      return Math.hypot(current.x - before.x, current.y - before.y) >= 25 ? current : null;
+    });
+    this.reviewCameraCentroidBefore = { x: after.x, y: after.y };
+  }
+
+  async assertReviewCameraFootprintCleared(): Promise<void> {
+    await poll('the Review camera view footprint to clear', async () => {
+      const current = await this.readReviewCameraInk();
+      return current !== null && current.count === 0;
+    });
+  }
+
+  async assertReviewCameraStatus(text: string): Promise<void> {
+    await this.requirePage()
+      .locator('.explorer-player')
+      .getByRole('status')
+      .filter({ hasText: new RegExp(`^${escapeRegExp(text)}$`) })
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewReferencePinVisible(): Promise<void> {
+    await poll('the Review searched-point reference pin', async () => {
+      const current = await this.readReviewCameraInk();
+      return current !== null && current.count >= 4;
     });
   }
 

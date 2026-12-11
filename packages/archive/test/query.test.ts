@@ -245,19 +245,22 @@ it('finds a gaze match outside the track radius without adding gaze to SRT clips
   dvtm.record.telemetry = {
     source: 'cammeta', method: 'dvtm-packets', fixCount: 1, noLock: 0, trackDistanceM: 0,
   };
-  dvtm.gaze = [
-    { tSec: 7, polygon: [
-      { lat: 44.999, lon: 179.999 }, { lat: 44.999, lon: -179.999 },
-      { lat: 45.001, lon: -179.999 }, { lat: 45.001, lon: 179.999 },
-    ] },
+  const polygon = [
+    { lat: 44.999, lon: 179.999 }, { lat: 44.999, lon: -179.999 },
+    { lat: 45.001, lon: -179.999 }, { lat: 45.001, lon: 179.999 },
   ];
+  dvtm.gaze = [{ tSec: 7, polygon }];
   const db = index(dvtm, clip('srt', [far]));
   expect(nearArchive(db, point, 15)).toEqual([]);
   expect(nearArchive(db, point, 15, true)).toMatchObject([
-    { clip: { path: 'dvtm', availability: 'offline' }, matchType: 'gaze', tSec: 7, distanceM: 0 },
+    { clip: { path: 'dvtm', availability: 'offline' }, matchType: 'gaze', tSec: 7, distanceM: 0, footprint: polygon },
   ]);
   expect(nearArchive(db, { lat: 45, lon: 0 }, 15, true)).toEqual([]);
-  expect(nearArchive(db, point, 500, true).map(({ matchType }) => matchType)).toEqual(['gaze', 'track', 'track']);
+  const combined = nearArchive(db, point, 500, true);
+  expect(combined.map(({ matchType }) => matchType)).toEqual(['gaze', 'track', 'track']);
+  expect(combined[0].footprint).toEqual(polygon);
+  expect(combined[1].footprint).toBeUndefined();
+  expect(combined[2].footprint).toBeUndefined();
 });
 
 function segmentedClips(): ClipUpdate[] {

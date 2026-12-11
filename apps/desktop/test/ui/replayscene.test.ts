@@ -36,6 +36,9 @@ vi.mock('maplibre-gl', () => ({
         linkProgram: vi.fn(),
         getProgramParameter: () => true,
         deleteShader: vi.fn(),
+        deleteProgram: vi.fn(),
+        deleteBuffer: vi.fn(),
+        deleteVertexArray: vi.fn(),
         createBuffer: () => ({}),
         createVertexArray: () => ({}),
         getUniformLocation: () => ({}),
@@ -59,7 +62,9 @@ vi.mock('maplibre-gl', () => ({
     triggerRepaint = map.triggerRepaint;
     remove = map.remove;
   },
-  MercatorCoordinate: { fromLngLat: () => ({ x: 0.5, y: 0.5, z: 0 }) },
+  MercatorCoordinate: {
+    fromLngLat: () => ({ x: 0.5, y: 0.5, z: 0, meterInMercatorCoordinateUnits: () => 1e-6 }),
+  },
   setMaxParallelImageRequests: vi.fn(),
   setWorkerUrl: vi.fn(),
 }));
@@ -138,7 +143,7 @@ it('enters Follow mode immediately on ready without starting-height callbacks', 
     observe() {}
     disconnect() {}
   });
-  map.createProgram.mockReturnValueOnce({});
+  map.createProgram.mockReturnValue({});
   map.setCenterClampedToGround.mockClear();
   map.jumpTo.mockClear();
   const onReady = vi.fn();
@@ -168,7 +173,16 @@ it('enters Follow mode immediately on ready without starting-height callbacks', 
       pitch: 52,
       zoom: 15,
     });
+
+    map.triggerRepaint.mockClear();
+    scene.setCameraViewEnabled(true);
+    expect(map.triggerRepaint).toHaveBeenCalledTimes(1);
+    scene.setCameraViewEnabled(true);
+    expect(map.triggerRepaint).toHaveBeenCalledTimes(1);
+    scene.setCameraViewEnabled(false);
+    expect(map.triggerRepaint).toHaveBeenCalledTimes(2);
   } finally {
+    map.createProgram.mockReturnValue(null);
     scene.dispose();
     vi.unstubAllGlobals();
     vi.useRealTimers();

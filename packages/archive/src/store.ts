@@ -22,7 +22,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 7;
+export const ARCHIVE_SCHEMA_VERSION = 8;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -484,6 +484,10 @@ export class ArchiveStore {
           ALTER TABLE archive_revision ADD COLUMN index_revision INTEGER NOT NULL DEFAULT 0;
           UPDATE archive_revision SET index_revision = revision;
         `);
+      }
+      if (version < 8) {
+        // Recompute stored DVTM footprints with compass-aligned gimbal yaw on the next scan.
+        this.db.exec('DELETE FROM clip_gaze');
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });

@@ -2,6 +2,8 @@ import { Given, When } from '@cucumber/cucumber';
 import type { DataTable } from '@cucumber/cucumber';
 
 import {
+  createCameraPointSearchWorkspace,
+  createCameraReviewWorkspace,
   createDatedFlightsWorkspace,
   createDesktopFixtureWorkspace,
   createSurveyFlightsWorkspace,
@@ -58,6 +60,38 @@ Given('{string} is outside the watched folder', { timeout: FIXTURE_TIMEOUT_MS },
 ) {
   await this.driver.requireWorkspace().addRecording(null, { recording, route: 'Harbor Promenade' });
 });
+
+Given(
+  'a watched folder with a camera-telemetry recording {string} whose camera points north at 2 seconds and south at 5 seconds',
+  { timeout: FIXTURE_TIMEOUT_MS },
+  async function (this: DesktopWorld, recording: string) {
+    this.driver.attachWorkspace(await createCameraReviewWorkspace(recording, 'north-south'));
+  },
+);
+
+Given(
+  'a watched folder with a camera-telemetry recording {string} whose camera points north at 2 seconds and has no camera orientation at 5 seconds',
+  { timeout: FIXTURE_TIMEOUT_MS },
+  async function (this: DesktopWorld, recording: string) {
+    this.driver.attachWorkspace(await createCameraReviewWorkspace(recording, 'missing-late'));
+  },
+);
+
+Given(
+  'a watched folder with a camera-view recording {string} filming {string} and a track-only recording {string} along {string}',
+  { timeout: FIXTURE_TIMEOUT_MS },
+  async function (
+    this: DesktopWorld,
+    gazeRecording: string,
+    locationName: string,
+    trackRecording: string,
+    trackRoute: string,
+  ) {
+    this.driver.attachWorkspace(
+      await createCameraPointSearchWorkspace(gazeRecording, locationName, trackRecording, trackRoute),
+    );
+  },
+);
 
 When('I launch Drone Path Desktop', async function (this: DesktopWorld) {
   await this.driver.launch();

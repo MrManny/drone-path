@@ -3,6 +3,7 @@
 import type { CSSProperties, RefObject } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
@@ -36,8 +37,11 @@ export interface UsePlayerViewOptions {
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
+  referencePoint?: LatLon | null;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
+  cameraViewEnabled?: boolean;
+  onToggleCameraView?: () => void;
 }
 
 export interface PlayerViewModel {
@@ -62,6 +66,8 @@ export interface PlayerViewModel {
     frame: ReturnType<typeof usePlayback>['frame'];
     showTelemetry: boolean;
     telemetryPlacement: ReviewTelemetryPlacement;
+    cameraViewEnabled: boolean;
+    onToggleCameraView?: () => void;
     zoomControls: {
       zoom: number;
       style: RenderConfig['style'];
@@ -88,8 +94,11 @@ export function usePlayerView({
   settings,
   onSettingsChange,
   initialSeekSec,
+  referencePoint,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  cameraViewEnabled = false,
+  onToggleCameraView,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
   const locale = useLocale();
@@ -103,9 +112,11 @@ export function usePlayerView({
             ...restyleSession(session, settings),
             hudPills: false as const,
             attributionOnMap: false as const,
+            ...(session.cameraView ? { cameraView: session.cameraView } : {}),
+            ...(referencePoint ? { referencePoint } : {}),
           }
         : null,
-    [hasMap, session, settings],
+    [hasMap, session, settings, referencePoint],
   );
   const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),
@@ -233,6 +244,8 @@ export function usePlayerView({
       frame,
       showTelemetry,
       telemetryPlacement,
+      cameraViewEnabled,
+      onToggleCameraView,
       zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,

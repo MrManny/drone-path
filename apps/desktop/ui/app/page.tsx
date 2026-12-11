@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
+import type { LatLon } from 'drone-path-core/geo';
 import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import {
@@ -150,6 +151,7 @@ export default function Page() {
     (
       openFn: (openSettings: RenderConfig) => Promise<PickResult>,
       initialSeekSec?: number,
+      referencePoint?: LatLon,
     ) => {
       if (picking.current) return;
       picking.current = true;
@@ -167,7 +169,12 @@ export default function Page() {
             (session) => {
               if (attempt !== openAttemptRef.current) return;
               nextId.current += 1;
-              setLoaded({ id: nextId.current, value: session, initialSeekSec });
+              setLoaded({
+                id: nextId.current,
+                value: session,
+                initialSeekSec,
+                ...(referencePoint ? { referencePoint } : {}),
+              });
               setSettings((prev) => resetZoom(prev));
               resetForRecording();
             },
@@ -191,7 +198,7 @@ export default function Page() {
   }, [openWith]);
 
   const handleOpenArchiveClip = useCallback(
-    (clipPath: string, seekSec?: number) => {
+    (clipPath: string, seekSec?: number, referencePoint?: LatLon) => {
       openWith(
         (openSettings) =>
           appBridge().openArchiveClip({
@@ -200,6 +207,7 @@ export default function Page() {
             ...(seekSec !== undefined ? { seekSec } : {}),
           }),
         seekSec,
+        referencePoint,
       );
     },
     [openWith],

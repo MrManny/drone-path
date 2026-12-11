@@ -1,4 +1,5 @@
 import { footprintContains } from 'drone-path-core/ground-footprint';
+import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import { nearestOnTrack, radiusBbox } from 'drone-path-core/spatial';
@@ -47,6 +48,7 @@ export interface NearHit {
   tSec: number;
   distanceM: number;
   matchType: 'track' | 'gaze';
+  footprint?: GroundFootprint;
 }
 
 export function segmentFilterOf({ segmentType, minSmoothness }: ListFilters): SegmentFilter | undefined {
@@ -188,7 +190,15 @@ export function nearArchive(
     }
     for (const { clip, samples } of gaze) {
       const match = samples.find(({ polygon }) => footprintContains(polygon, point));
-      if (match) hits.push({ clip: toClip(clip), tSec: match.tSec, distanceM: 0, matchType: 'gaze' });
+      if (match) {
+        hits.push({
+          clip: toClip(clip),
+          tSec: match.tSec,
+          distanceM: 0,
+          matchType: 'gaze',
+          footprint: match.polygon,
+        });
+      }
     }
     // Stable sorting preserves clip-key order within each match type for equal distances.
     return hits.sort((a, b) => a.distanceM - b.distanceM);

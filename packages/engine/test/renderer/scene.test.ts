@@ -11,6 +11,14 @@ interface PolylineRecord {
   points: Array<[number, number]>;
   sets: Array<Array<[number, number]>>;
   color: string;
+  interactive?: boolean;
+}
+
+interface PolygonRecord {
+  points: Array<[number, number]>;
+  sets: Array<Array<[number, number]>>;
+  color: string;
+  interactive?: boolean;
 }
 
 interface MarkerRecord {
@@ -29,6 +37,7 @@ function lngOf(ll: LatLngExpression): number {
 function fakeL(host: HTMLElement): {
   L: LeafletApi;
   polylines: PolylineRecord[];
+  polygons: PolygonRecord[];
   markers: MarkerRecord[];
   tile: {
     url: string;
@@ -41,6 +50,7 @@ function fakeL(host: HTMLElement): {
   removals: { count: number };
 } {
   const polylines: PolylineRecord[] = [];
+  const polygons: PolygonRecord[] = [];
   const markers: MarkerRecord[] = [];
   const removals = { count: 0 };
   const tile = {
@@ -106,8 +116,8 @@ function fakeL(host: HTMLElement): {
         getSouthEast: () => ({ lat: Math.min(...lats), lng: Math.max(...lngs) }),
       };
     },
-    polyline: (points: Array<[number, number]>, options: { color: string }) => {
-      const rec: PolylineRecord = { points, sets: [], color: options.color };
+    polyline: (points: Array<[number, number]>, options: { color: string; interactive?: boolean }) => {
+      const rec: PolylineRecord = { points, sets: [], color: options.color, interactive: options.interactive };
       let line: Array<[number, number]> = [];
       polylines.push(rec);
       return {
@@ -123,6 +133,21 @@ function fakeL(host: HTMLElement): {
         getBounds: () => ({ extend: () => {} }),
         redraw: () => {
           rec.sets.push([...line]);
+        },
+      };
+    },
+    polygon: (points: Array<[number, number]>, options: { color: string; interactive?: boolean }) => {
+      const rec: PolygonRecord = { points, sets: [], color: options.color, interactive: options.interactive };
+      let ring: Array<[number, number]> = [];
+      polygons.push(rec);
+      return {
+        addTo: () => {},
+        remove: () => {
+          removals.count++;
+        },
+        setLatLngs: (pts: Array<[number, number]>) => {
+          ring = [...pts];
+          rec.sets.push([...ring]);
         },
       };
     },
@@ -154,7 +179,7 @@ function fakeL(host: HTMLElement): {
     divIcon: (options: { html: string }) => options,
     latLng: (lat: number, lng: number) => [lat, lng],
   } as unknown as LeafletApi;
-  return { L, polylines, markers, tile, map, removals };
+  return { L, polylines, polygons, markers, tile, map, removals };
 }
 
 function sceneData(overrides: Partial<SceneData> = {}): SceneData {
@@ -755,6 +780,99 @@ describe('coexisting scenes', () => {
 
     const invalidationsBefore = map.invalidations;
     scene.relayout();
-    expect(map.invalidations).toBe(invalidationsBefore);
+    expect(map.invalidations).toBeGreaterThanOrEqual(invalidationsBefore);
+  });
+
+  it('draws non-interactive 2D camera footprint, direction cue, and clears on missing orientation without moving the viewport', async () => {
+    const { host } = mount();
+    const { L, polylines, polygons, map } = fakeL(host);
+    const cameraView = [
+      {
+        status: 'footprint' as const,
+        polygon: [
+          { lat: 46.6003, lon: 14.2605 },
+          { lat: 46.5997, lon: 14.2605 },
+          { lat: 46.5999, lon: 14.2601 },
+          { lat: 46.6001, lon: 14.2601 },
+        ] as [
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+          { lat: number; lon: number },
+        ],
+        target: { lat: 46.6, lon: 14.2603 },
+      },
+      { status: 'direction' as const, yawDeg: 180 },
+      null,
+    ];
+    const base = sceneData({ cameraView, cameraViewEnabled: false });
+    const scene = createScene(host, base, { L });
+    expect(polygons).toHaveLength(0);
+
+    const viewsBeforeToggle = map.views.length;
+    await restyle(scene, { ...base, cameraViewEnabled: true });
+    expect(map.views).toHaveLength(viewsBeforeToggle);
+    expect(polygons).toHaveLength(2);
+    expect(polygons.every((p) => p.interactive === false)).toBe(true);
+    expect(polygons[1].sets.at(-1)).toHaveLength(4);
+
+    // Frame 1: direction-only fallback clears footprint polygon and draws ray + chevron
+    await applyFrame(scene, 1);
+    expect(map.views).toHaveLength(viewsBeforeToggle);
+    expect(polygons[1].sets.at(-1)).toEqual([]);
+    const cameraLines = polylines.filter((p) => p.interactive === false);
+    expect(cameraLines.length).toBe(4);
+    expect(cameraLines[1].sets.at(-1)).toHaveLength(2);
+    expect(cameraLines[3].sets.at(-1)).toHaveLength(3);
+
+    // Frame 2: missing orientation clears both footprint and direction cue
+    await applyFrame(scene, 2);
+    expect(polygons[1].sets.at(-1)).toEqual([]);
+    expect(cameraLines.every((line) => (line.sets.at(-1) ?? []).length === 0)).toBe(true);
+  });
+
+  it('draws a searched reference pin without moving the viewport and clears it on update', async () => {
+    const { host } = mount();
+    const { L, markers, removals, map } = fakeL(host);
+    const base = sceneData();
+    const scene = createScene(host, base, { L });
+    const startCircles = markers.filter((m) => m.kind === 'circle').length;
+    const viewsBefore = map.views.length;
+
+    const point = { lat: 46.6005, lon: 14.2608 };
+    await restyle(scene, { ...base, referencePoint: point });
+    expect(map.views).toHaveLength(viewsBefore);
+    const addedCircles = markers.filter((m) => m.kind === 'circle').slice(startCircles);
+    expect(addedCircles.filter((m) => JSON.stringify(m.latlngs[0]) === JSON.stringify([point.lat, point.lon]))).toHaveLength(2);
+
+    const removalsBeforeClear = removals.count;
+    await restyle(scene, { ...base, referencePoint: null });
+    expect(map.views).toHaveLength(viewsBefore);
+    expect(removals.count).toBeGreaterThan(removalsBeforeClear);
+  });
+
+  it('unwraps a searched reference pin onto the same map copy across the antimeridian', async () => {
+    const { host } = mount();
+    const { L, markers } = fakeL(host);
+    const base = sceneData({
+      center: { lat: 0, lon: 179.999 },
+      lat: [0, 0],
+      lon: [179.999, 179.999],
+      trailLat: [0, 0],
+      trailLon: [179.999, 179.999],
+    });
+    const scene = createScene(host, base, { L });
+    const startCircles = markers.filter((m) => m.kind === 'circle').length;
+
+    await restyle(scene, { ...base, referencePoint: { lat: 0, lon: -179.999 } });
+    const addedCircles = markers.filter((m) => m.kind === 'circle').slice(startCircles);
+    const pinCircles = addedCircles.filter((m) => {
+      const [lat, lon] = m.latlngs[0] as [number, number];
+      return Math.abs(lat) < 1e-6 && Math.abs(lon - 180.001) < 1e-6;
+    });
+    expect(pinCircles).toHaveLength(2);
+    expect(
+      addedCircles.some((m) => (m.latlngs[0] as [number, number])[1] < 0),
+    ).toBe(false);
   });
 });

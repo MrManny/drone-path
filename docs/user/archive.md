@@ -105,7 +105,7 @@ The **Recordings at this spot** popover lists the clicked coordinates and ranked
 - **Camera view** — clips with embedded DVTM telemetry whose estimated ground camera footprint covers the spot (`0 m`).
 - **Track** — clips whose GPS track passed within the zoom-scaled search radius (between `50 m` and `500 m`), sorted by closest distance.
 
-Each match shows the filename, the clip-relative timestamp (`tSec`), its match type badge, and its distance from the clicked point. Click any online match to open that recording in Review and jump straight to that second. Press `Esc` or click **Close** to close the popover.
+Each match shows the filename, the clip-relative timestamp (`tSec`), its match type badge, and its distance from the clicked point. Hover over or focus a **Camera view** match (including offline clips with cached footprints) to preview its estimated ground footprint on the map without moving the viewport; moving focus to a **Track** match or leaving the list clears the preview. Click any online match to open that recording in Review at that second with a reference pin at the searched spot (keeping your current **Camera view** toggle). Press `Esc` or click **Close** to close the popover.
 
 ![Point-in-view search with the Recordings at this spot popover over the satellite map](../images/app-archive-point-search.jpg)
 

@@ -74,11 +74,12 @@ types: `varint` = base-128 integer, `f32`/`f64` = IEEE little-endian float.
 
 | Path | Message | Encoding | Meaning |
 |---|---|---|---|
-| `4.3` | `EulerAngle` | varint, deci-degrees | **body** attitude NED: `1` pitch, `2` roll, `3` yaw. Yaw is the drone heading, valid even while hovering; the absolute compass reference is unconfirmed |
+| `4.3` | `EulerAngle` | varint, deci-degrees | **body** attitude in compass NED (`navi`) frame: `1` pitch, `2` roll, `3` yaw (drone heading, valid even while hovering) |
 | `4.4` | `GpsBasic` | — | `1` `PositionCoord { 2 lat, 3 lon }` f64 WGS-84 (SRT `latitude`/`longitude`); `2` `gps_altitude_mm` varint. `0, 0` means no GPS lock, not a location |
 | `4.5` | `RelativeAltitude` | f32 | altitude above take-off point, **millimeters** (SRT `rel_alt`, ÷1000 → m) |
 | `4.7` | `RC_Mode` | varint | remote controller mode (semantics undecoded) |
 | `4.8` | `Barrier_Distance` | — | obstacle distance (semantics undecoded) |
+| `4.9` | `FaiDegree` | varint, deci-degrees | `1` `fai_g_deg` signed int32: heading deviation between DJI's local ground frame and compass NED (`navi`) frame (`dvtm_library.proto`) |
 | `4.11` | `GimbalAngleDeviation` | 3 × f32 | gimbal angle deviation x/y/z (absent in observed Neo 2 samples) |
 
 ### Gimbal block (frame_meta.5)
@@ -86,13 +87,20 @@ types: `varint` = base-128 integer, `f32`/`f64` = IEEE little-endian float.
 | Path | Message | Encoding | Meaning |
 |---|---|---|---|
 | `5.1` | `MetaHeaderOfDevice` | — | device header: `1` device_id, `2` device_type (`1` = physical), `3` device_sub_type (**`3` = `DEVICE_SUB_TYPE_GIMBAL`**), `4` device_name, `5` device_frequency (Hz), `6` device_timestamp (ms since power-up) |
-| `5.2` | `EulerAngle` | varint, deci-degrees | **gimbal (camera) attitude** NED: `1` **pitch**, `2` roll, `3` yaw |
+| `5.2` | `EulerAngle` | varint, deci-degrees | **gimbal (camera) attitude**: `1` **pitch**, `2` roll, `3` yaw (local **ground** frame, not compass north) |
 
 **Gimbal pitch is `frame_meta.5.2.1`** — deci-degrees, signed: `0` = horizon,
 negative = down, `-900` = straight down. It is the *stabilized* camera pitch
 (it barely moves when the body pitches) and matches DJI's photo XMP convention
-`drone-dji:GimbalPitchDegree` exactly. Together with `5.2.3` (gimbal yaw) it is
-the camera look direction.
+`drone-dji:GimbalPitchDegree` exactly.
+
+**Gimbal yaw (`frame_meta.5.2.3`)** is reported in DJI's local ground frame
+(arbitrary yaw zero per power-up / VIO init), while body yaw (`frame_meta.4.3.3`)
+is in compass NED (`navi`). Convert gimbal yaw to compass NED as
+`wrap(gimbalYaw + fai_g_deg / 10)` into `(-180°, 180°]` when `frame_meta.4.9`
+(`FaiDegree`) is present; fall back to body yaw (`4.3.3`) when `FaiDegree` is
+absent. Together with `5.2.1` (gimbal pitch), this gives the compass-aligned
+camera look direction.
 
 No other subfields were observed in the gimbal block (331 sampled frames of one
 flight).
@@ -107,12 +115,11 @@ flight).
   mean 0.0°, not "unknown".
 - `2.12 SensorTemperature` vs `2.11 AbsoluteAltitude`: both f32, easy to
   confuse — check the field number.
-- **Yaw conventions are not fully pinned down.** Gimbal yaw tracks body yaw
-  with a roughly constant offset (≈13° in one video flight, ≈31° between
-  `GimbalYawDegree` and `FlightYawDegree` in photos of the same session) —
-  pan position, mounting or calibration offset, unresolved. Body yaw
-  (`4.3.3`) is the safe heading source; treat gimbal yaw as a relative
-  refinement until calibrated.
+- **Gimbal yaw is in DJI's local ground frame, not compass north.** Using raw
+  `5.2.3` produces a constant per-flight yaw offset relative to body yaw
+  (`4.3.3`). Add `FaiDegree.fai_g_deg` (`4.9.1`, ÷10 → °) and wrap into
+  `(-180°, 180°]` to convert gimbal yaw to compass NED; when `4.9` is absent,
+  `cammeta-decode` falls back to body yaw (`4.3.3`).
 - GPS fallback when the protobuf walk fails: byte signature `22 1a 0a 12 11
   <lat f64> 19 <lon f64>` (tag `0x11` latitude, tag `0x19` longitude).
 
@@ -126,6 +133,10 @@ flight).
   body pitch swung ±27°) — the stabilization signature — while gimbal yaw
   follows body yaw (r = 0.94). Signs and range match the photo XMP of the same
   session (`GimbalPitchDegree` −12.2° / +14.6° / −4.3°).
+- `FaiDegree` ground-to-navi conversion (real Neo 2 clips): across 4,796 frames
+  of `rauth_0045` (median raw offset 10.4°), `wrap(gimbalYaw + fai_g_deg / 10)`
+  reduces median |gimbalYaw − bodyYaw| to 0.7° overall (0.9° when level); across
+  6,094 frames of `hochosterwitz`, level-flight median error is 0.6° (p95 0.7°).
 
 ## Tooling
 

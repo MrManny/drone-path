@@ -17,6 +17,8 @@ import type { Theme } from './theme.js';
 import { themeFor } from './theme.js';
 import { createTrailController } from './trail.js';
 import type { TrailController, TrailLayer } from './trail.js';
+import { CAMERA_VIEW_COLOR, resolveCameraView, unwrapPointNear } from './cameraview.js';
+import type { CameraViewSample } from './cameraview.js';
 import { TrackPicker } from './trackpicker.js';
 import type { TrackPickHandlers, TrackPickLook } from './trackpicker.js';
 
@@ -45,6 +47,12 @@ export interface SceneData extends FrameChannels {
   trailLat: number[];
   trailLon: number[];
   trailFrame: number[];
+  /** Per-frame camera orientation and relative altitude for the 2D Camera view overlay. */
+  cameraView?: readonly (CameraViewSample | null)[];
+  /** Whether the 2D Camera view overlay is visible. */
+  cameraViewEnabled?: boolean;
+  /** Optional searched coordinate carried from Archive point search, shown as a quiet reference pin. */
+  referencePoint?: LatLon | null;
 }
 
 export interface Scene {
@@ -71,13 +79,26 @@ interface Layout {
   mPerPx: number;
 }
 
+interface CameraViewLayers {
+  footprintCasing: Leaflet.Polygon;
+  footprint: Leaflet.Polygon;
+  sightlineCasing: Leaflet.Polyline;
+  sightline: Leaflet.Polyline;
+  directionHeadCasing: Leaflet.Polyline;
+  directionHead: Leaflet.Polyline;
+}
+
 interface Decor {
   layers: Leaflet.Layer[];
   trailLayers: Leaflet.Polyline[];
+  cameraView: CameraViewLayers | null;
   drone: Leaflet.Marker;
   trailCtl: TrailController;
   arrowEl: HTMLElement | null;
 }
+
+const CAMERA_VIEW_HALO = 'rgba(10,14,20,0.82)';
+const CAMERA_DIRECTION_RAY_PX = 84;
 
 function trailLayerFor(L: LeafletApi, line: Leaflet.Polyline): TrailLayer {
   return {
@@ -391,6 +412,112 @@ class SceneState implements Scene {
     return { startDot, drone };
   }
 
+  private buildCameraViewLayers(s: number): { layers: Leaflet.Layer[]; cameraView: CameraViewLayers } {
+    const sightlineDash = Math.round(6 * s) + ' ' + Math.round(6 * s);
+    const footprintCasing = this.L.polygon([], {
+      color: CAMERA_VIEW_HALO,
+      weight: Math.max(3, 4.4 * s),
+      opacity: 0.9,
+      fill: false,
+      lineJoin: 'round',
+      interactive: false,
+    });
+    footprintCasing.addTo(this.map);
+    const footprint = this.L.polygon([], {
+      color: CAMERA_VIEW_COLOR,
+      weight: Math.max(2, 2.2 * s),
+      opacity: 0.95,
+      fillColor: CAMERA_VIEW_COLOR,
+      fillOpacity: 0.22,
+      lineJoin: 'round',
+      interactive: false,
+    });
+    footprint.addTo(this.map);
+    const sightlineCasing = this.L.polyline([], {
+      color: CAMERA_VIEW_HALO,
+      weight: Math.max(3, 4.2 * s),
+      opacity: 0.85,
+      dashArray: sightlineDash,
+      lineCap: 'round',
+      interactive: false,
+    });
+    sightlineCasing.addTo(this.map);
+    const sightline = this.L.polyline([], {
+      color: CAMERA_VIEW_COLOR,
+      weight: Math.max(2, 2.2 * s),
+      opacity: 0.95,
+      dashArray: sightlineDash,
+      lineCap: 'round',
+      interactive: false,
+    });
+    sightline.addTo(this.map);
+    const directionHeadCasing = this.L.polyline([], {
+      color: CAMERA_VIEW_HALO,
+      weight: Math.max(3, 4.2 * s),
+      opacity: 0.85,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    });
+    directionHeadCasing.addTo(this.map);
+    const directionHead = this.L.polyline([], {
+      color: CAMERA_VIEW_COLOR,
+      weight: Math.max(2, 2.2 * s),
+      opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    });
+    directionHead.addTo(this.map);
+    const cameraView: CameraViewLayers = {
+      footprintCasing,
+      footprint,
+      sightlineCasing,
+      sightline,
+      directionHeadCasing,
+      directionHead,
+    };
+    return {
+      layers: [
+        footprintCasing,
+        footprint,
+        sightlineCasing,
+        sightline,
+        directionHeadCasing,
+        directionHead,
+      ],
+      cameraView,
+    };
+  }
+
+  private buildReferencePointLayers(s: number): Leaflet.Layer[] {
+    const point = this.data.referencePoint;
+    if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return [];
+    const anchorLon = this.data.view === 'follow' ? this.bb.getCenter().lng : this.data.center.lon;
+    const unwrapped = Number.isFinite(anchorLon) ? unwrapPointNear(point, anchorLon) : point;
+    const latlng: Leaflet.LatLngTuple = [unwrapped.lat, unwrapped.lon];
+    const halo = this.L.circleMarker(latlng, {
+      radius: Math.round(8.5 * s),
+      color: CAMERA_VIEW_HALO,
+      weight: Math.max(2, 2.5 * s),
+      opacity: 0.9,
+      fill: false,
+      interactive: false,
+    });
+    halo.addTo(this.map);
+    const pin = this.L.circleMarker(latlng, {
+      radius: Math.round(6.5 * s),
+      color: '#ffffff',
+      weight: Math.max(2, 2 * s),
+      opacity: 0.95,
+      fillColor: CAMERA_VIEW_COLOR,
+      fillOpacity: 0.95,
+      interactive: false,
+    });
+    pin.addTo(this.map);
+    return [halo, pin];
+  }
+
   private buildDecor(): Decor {
     const theme = themeFor(this.data.style, this.data.trailColor);
     const s = this.scale();
@@ -400,12 +527,22 @@ class SceneState implements Scene {
     const ghostDash = Math.round(7 * s) + ' ' + Math.round(9 * s);
 
     const ghostLayers = this.buildGhostLayers(theme, ghostLatlngs, ghostDash);
+    const cameraBuilt = this.data.cameraViewEnabled ? this.buildCameraViewLayers(s) : null;
     const trailLayers = this.buildTrailLayers(theme);
+    const referenceLayers = this.buildReferencePointLayers(s);
     const { startDot, drone } = this.buildMarker(theme, s);
 
     const decor: Decor = {
-      layers: [...trailLayers, startDot, drone, ...ghostLayers],
+      layers: [
+        ...trailLayers,
+        ...referenceLayers,
+        startDot,
+        drone,
+        ...(cameraBuilt ? cameraBuilt.layers : []),
+        ...ghostLayers,
+      ],
       trailLayers,
+      cameraView: cameraBuilt?.cameraView ?? null,
       drone,
       trailCtl: createTrailController(
         {
@@ -511,10 +648,50 @@ class SceneState implements Scene {
     setChipText(chip.querySelector<HTMLElement>('.num'), value, format);
   }
 
+  private updateCameraView(i: number): void {
+    const layers = this.decor.cameraView;
+    if (!layers) return;
+    const lat = this.data.lat[i];
+    const lon = this.data.lon[i];
+    const drone = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+    const sample = this.data.cameraView?.[i] ?? null;
+    const directionRayM = CAMERA_DIRECTION_RAY_PX * this.scale() * this.layout.mPerPx;
+    const resolved = resolveCameraView(drone, sample, directionRayM);
+    if (resolved.status === 'footprint') {
+      const poly: Leaflet.LatLngTuple[] = resolved.polygon.map((p) => [p.lat, p.lon]);
+      const line: Leaflet.LatLngTuple[] = resolved.sightline.map((p) => [p.lat, p.lon]);
+      layers.footprintCasing.setLatLngs(poly);
+      layers.footprint.setLatLngs(poly);
+      layers.sightlineCasing.setLatLngs(line);
+      layers.sightline.setLatLngs(line);
+      layers.directionHeadCasing.setLatLngs([]);
+      layers.directionHead.setLatLngs([]);
+      return;
+    }
+    if (resolved.status === 'direction') {
+      const line: Leaflet.LatLngTuple[] = resolved.sightline.map((p) => [p.lat, p.lon]);
+      const head: Leaflet.LatLngTuple[] = resolved.chevron.map((p) => [p.lat, p.lon]);
+      layers.footprintCasing.setLatLngs([]);
+      layers.footprint.setLatLngs([]);
+      layers.sightlineCasing.setLatLngs(line);
+      layers.sightline.setLatLngs(line);
+      layers.directionHeadCasing.setLatLngs(head);
+      layers.directionHead.setLatLngs(head);
+      return;
+    }
+    layers.footprintCasing.setLatLngs([]);
+    layers.footprint.setLatLngs([]);
+    layers.sightlineCasing.setLatLngs([]);
+    layers.sightline.setLatLngs([]);
+    layers.directionHeadCasing.setLatLngs([]);
+    layers.directionHead.setLatLngs([]);
+  }
+
   setFrame(i: number): Promise<void> {
     this.curIdx = i;
     this.decor.trailCtl.setFrame(i);
     this.decor.drone.setLatLng(this.latlngs[i]);
+    this.updateCameraView(i);
     this.updateTransform(i);
     this.updateHud(i);
     this.picker?.refresh();
@@ -558,13 +735,27 @@ class SceneState implements Scene {
       next.trailLat !== prev.trailLat ||
       next.trailLon !== prev.trailLon ||
       next.trailFrame !== prev.trailFrame;
-    if (lookChanged || trailChanged || trackChanged) this.rebuildDecor();
+    const cameraViewToggled = Boolean(next.cameraViewEnabled) !== Boolean(prev.cameraViewEnabled);
+    const referencePointChanged =
+      (next.referencePoint?.lat ?? null) !== (prev.referencePoint?.lat ?? null) ||
+      (next.referencePoint?.lon ?? null) !== (prev.referencePoint?.lon ?? null);
+    if (lookChanged || trailChanged || trackChanged || cameraViewToggled || referencePointChanged) {
+      this.rebuildDecor();
+    }
     if (
       !hudEq(prev.hud, next.hud) ||
       (prev.headingFormat ?? 'arrow') !== (next.headingFormat ?? 'arrow') ||
       next.hudPills !== prev.hudPills
     ) this.rebuildHud();
-    this.layoutMap();
+    const layoutChanged =
+      styleChanged ||
+      sizeChanged ||
+      trackChanged ||
+      next.zoom !== prev.zoom ||
+      next.view !== prev.view ||
+      next.center.lat !== prev.center.lat ||
+      next.center.lon !== prev.center.lon;
+    if (layoutChanged) this.layoutMap();
     this.curIdx = Math.max(0, Math.min(this.curIdx, this.latlngs.length - 1));
     return this.setFrame(this.curIdx);
   }

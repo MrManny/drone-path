@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ArchivePointPopover } from '../../ui/components/ArchivePointPopover.js';
 import { LanguageProvider } from '../../ui/lib/i18n.js';
@@ -86,5 +86,76 @@ describe('ArchivePointPopover readouts', () => {
     );
     expect(await screen.findByText(coord)).toBeTruthy();
     expect(container.querySelector('.archive-point-hit-distance')?.textContent).toBe(distance);
+  });
+});
+
+describe('ArchivePointPopover gaze preview', () => {
+  const FOOTPRINT = [
+    { lat: 46.604, lon: 14.204 },
+    { lat: 46.604, lon: 14.206 },
+    { lat: 46.606, lon: 14.206 },
+    { lat: 46.606, lon: 14.204 },
+  ];
+  const GAZE_HIT = {
+    clip: { path: '/clips/DJI_0001.mp4', availability: 'online' },
+    matchType: 'gaze',
+    tSec: 49,
+    distanceM: 0,
+    footprint: FOOTPRINT,
+  } as unknown as ArchiveNearHit;
+  const TRACK_HIT = {
+    clip: { path: '/clips/DJI_0002.mp4', availability: 'online' },
+    matchType: 'track',
+    tSec: 12,
+    distanceM: 18,
+  } as unknown as ArchiveNearHit;
+  const OFFLINE_GAZE_HIT = {
+    clip: { path: '/clips/DJI_0003.mp4', availability: 'offline' },
+    matchType: 'gaze',
+    tSec: 19,
+    distanceM: 0,
+    footprint: FOOTPRINT,
+  } as unknown as ArchiveNearHit;
+
+  it('previews gaze footprints on hover and focus, clears on track focus or blur, and passes coord on open', () => {
+    const onPreviewFootprint = vi.fn();
+    const onOpenClip = vi.fn();
+    render(
+      <ArchivePointPopover
+        coord={COORD}
+        hits={[GAZE_HIT, TRACK_HIT, OFFLINE_GAZE_HIT]}
+        loading={false}
+        onOpenClip={onOpenClip}
+        onPreviewFootprint={onPreviewFootprint}
+        onClose={() => {}}
+      />,
+    );
+
+    const gazeBtn = screen.getByRole('button', { name: 'Open DJI_0001.mp4 at 0:49 in Review' });
+    const trackBtn = screen.getByRole('button', { name: 'Open DJI_0002.mp4 at 0:12 in Review' });
+    const offlineBtn = screen.getByRole('button', { name: 'DJI_0003.mp4 at 0:19 (offline)' });
+
+    fireEvent.focus(gazeBtn);
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(FOOTPRINT);
+
+    fireEvent.focus(trackBtn);
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(null);
+
+    fireEvent.focus(offlineBtn);
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(FOOTPRINT);
+    expect(offlineBtn.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(offlineBtn);
+    expect(onOpenClip).not.toHaveBeenCalled();
+
+    fireEvent.blur(offlineBtn, { relatedTarget: null });
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(null);
+
+    fireEvent.mouseEnter(gazeBtn);
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(FOOTPRINT);
+    fireEvent.mouseLeave(gazeBtn.closest('ul')!);
+    expect(onPreviewFootprint).toHaveBeenLastCalledWith(null);
+
+    fireEvent.click(gazeBtn);
+    expect(onOpenClip).toHaveBeenCalledWith('/clips/DJI_0001.mp4', 49, COORD);
   });
 });

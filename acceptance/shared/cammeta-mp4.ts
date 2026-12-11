@@ -5,17 +5,29 @@ export interface CamMetaPacketSpec {
   payload: Buffer;
 }
 
+export interface DvtmCameraPacketSpec extends LatLon {
+  relAltM?: number;
+  absAltM?: number;
+  faiDeg?: number;
+  gimbal?: {
+    pitchDeg: number;
+    rollDeg?: number;
+    yawDeg: number;
+  };
+}
+
 const TIMESCALE = 1000;
 const CAM_META_TRACK_ID = 2;
 
 function varint(value: number): Buffer {
   const bytes: number[] = [];
-  let rest = value;
-  while (rest > 0x7f) {
-    bytes.push((rest & 0x7f) | 0x80);
-    rest = Math.floor(rest / 128);
-  }
-  bytes.push(rest);
+  let rest = value < 0 ? BigInt.asUintN(64, BigInt(Math.trunc(value))) : BigInt(Math.trunc(value));
+  do {
+    let byte = Number(rest & 0x7fn);
+    rest >>= 7n;
+    if (rest > 0n) byte |= 0x80;
+    bytes.push(byte);
+  } while (rest > 0n);
   return Buffer.from(bytes);
 }
 
@@ -29,11 +41,49 @@ function fieldDouble(num: number, value: number): Buffer {
   return Buffer.concat([varint((num << 3) | 1), bytes]);
 }
 
+function fieldFloat(num: number, value: number): Buffer {
+  const bytes = Buffer.alloc(4);
+  bytes.writeFloatLE(value);
+  return Buffer.concat([varint((num << 3) | 5), bytes]);
+}
+
+function fieldVarint(num: number, value: number): Buffer {
+  return Buffer.concat([varint(num << 3), varint(value)]);
+}
+
 // Minimal DJI ProductMeta packet (field map per drone-path-core cammeta-decode):
 // ProductMeta { 3 frame_meta { 4 drone { 4 GpsBasic { 1 PositionCoord { 2 lat, 3 lon } } } } }.
 export function dvtmPositionPacket({ lat, lon }: LatLon): Buffer {
   const coord = Buffer.concat([fieldDouble(2, lat), fieldDouble(3, lon)]);
   return fieldBytes(3, fieldBytes(4, fieldBytes(4, fieldBytes(1, coord))));
+}
+
+/** DJI ProductMeta packet with GPS, optional altitudes, FaiDegree, and gimbal Euler angles. */
+export function dvtmCameraPacket(spec: DvtmCameraPacketSpec): Buffer {
+  const coord = Buffer.concat([fieldDouble(2, spec.lat), fieldDouble(3, spec.lon)]);
+  const droneParts: Buffer[] = [fieldBytes(4, fieldBytes(1, coord))];
+  if (spec.relAltM !== undefined) {
+    droneParts.push(fieldBytes(5, fieldFloat(1, spec.relAltM * 1000)));
+  }
+  if (spec.faiDeg !== undefined) {
+    const faiDeci = Math.round(spec.faiDeg * 10);
+    droneParts.push(fieldBytes(9, faiDeci !== 0 ? fieldVarint(1, faiDeci) : Buffer.alloc(0)));
+  }
+
+  const frameParts: Buffer[] = [];
+  if (spec.absAltM !== undefined) {
+    frameParts.push(fieldBytes(2, fieldBytes(11, fieldFloat(1, spec.absAltM))));
+  }
+  frameParts.push(fieldBytes(4, Buffer.concat(droneParts)));
+  if (spec.gimbal) {
+    const euler = Buffer.concat([
+      fieldVarint(1, Math.round(spec.gimbal.pitchDeg * 10)),
+      fieldVarint(2, Math.round((spec.gimbal.rollDeg ?? 0) * 10)),
+      fieldVarint(3, Math.round(spec.gimbal.yawDeg * 10)),
+    ]);
+    frameParts.push(fieldBytes(5, fieldBytes(2, euler)));
+  }
+  return fieldBytes(3, Buffer.concat(frameParts));
 }
 
 function uints(...values: number[]): Buffer {

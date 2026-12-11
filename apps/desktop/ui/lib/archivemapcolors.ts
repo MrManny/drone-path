@@ -5,6 +5,7 @@ export interface ArchiveMapColors {
   marker: string;
   track: string;
   offlineTrack: string;
+  info: string;
 }
 
 // Leaflet's canvas renderer cannot resolve var(--token), so the map snapshots
@@ -16,6 +17,7 @@ const COLOR_TOKENS: Readonly<Record<keyof ArchiveMapColors, string>> = {
   marker: '--text',
   track: '--text-2',
   offlineTrack: '--text-3',
+  info: '--info',
 };
 
 export function readArchiveMapColors(
