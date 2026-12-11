@@ -12,7 +12,6 @@ const START_OFFSET_M = 3.0;
 const RAY_LENGTH_M = 48;
 const TARGET_RAY_CSS_PX = 78;
 const MIN_RAY_SCALE = 0.6;
-const MAX_RAY_SCALE = 3.6;
 const SCALE_REUPLOAD_EPSILON = 0.04;
 const DASH_COUNT = 6;
 const DASH_FILL_RATIO = 0.62;
@@ -377,7 +376,7 @@ export function replayCameraCueLayer(
       const pxPerMeter = Number.isFinite(zoom) ? 512 * Math.pow(2, zoom) * meterScale : Number.NaN;
       const cueScale =
         Number.isFinite(pxPerMeter) && pxPerMeter > 0
-          ? Math.max(MIN_RAY_SCALE, Math.min(MAX_RAY_SCALE, TARGET_RAY_CSS_PX / (RAY_LENGTH_M * pxPerMeter)))
+          ? Math.max(MIN_RAY_SCALE, TARGET_RAY_CSS_PX / (RAY_LENGTH_M * pxPerMeter))
           : 1;
 
       const scaleChanged =

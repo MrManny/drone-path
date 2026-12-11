@@ -214,4 +214,42 @@ describe('replayCameraCueLayer', () => {
     expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(gl.deleteProgram).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps scaling the cue up when zooming out so the fixed-size drone marker never hides it', () => {
+    const gl = makeMockGl();
+    const anchor = { x: (14.1 + 180) / 360, y: 0.5 - 46.5 / 180, z: 0 } as MercatorCoordinate;
+    const data = {
+      lat: [46.5],
+      lon: [14.1],
+      trailColor: null,
+      cameraView: [{ status: 'direction', yawDeg: 90, pitchDeg: 0 }],
+    } as unknown as SceneData;
+
+    // With the mock meterInMercatorCoordinateUnits = 1e-6, zoom 9 and zoom 5
+    // sit well above MIN_RAY_SCALE and beyond the old MAX_RAY_SCALE cap.
+    let zoom = 9;
+    const mockMap = { getZoom: () => zoom } as unknown as MapLibreMap;
+    const layer = replayCameraCueLayer(data, [30], anchor, 500, () => 0, () => true);
+    layer.onAdd?.(mockMap, gl as unknown as WebGL2RenderingContext);
+
+    const renderOptions = {
+      defaultProjectionData: { mainMatrix: new Float64Array(16) },
+    } as Parameters<typeof layer.render>[1];
+
+    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    const zoomedIn = new Float32Array(
+      (gl.bufferSubData.mock.calls[0] as unknown as [number, number, Float32Array])[2],
+    );
+    const spanAt9 = Math.abs(zoomedIn[3] - zoomedIn[0]);
+
+    zoom = 5;
+    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    const zoomedOut = new Float32Array(
+      (gl.bufferSubData.mock.calls[1] as unknown as [number, number, Float32Array])[2],
+    );
+    const spanAt5 = Math.abs(zoomedOut[3] - zoomedOut[0]);
+
+    // Four zoom levels out multiplies world-space cue length by 2^4 = 16x to keep screen size steady.
+    expect(spanAt5 / spanAt9).toBeCloseTo(16, 4);
+  });
 });
