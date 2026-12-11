@@ -44,7 +44,7 @@ function unwrapLonNear(lon: number, referenceLon: number): number {
   return referenceLon + ((((diff % 360) + 540) % 360) - 180);
 }
 
-function unwrapPointNear(point: LatLon, referenceLon: number): LatLon {
+export function unwrapPointNear(point: LatLon, referenceLon: number): LatLon {
   return { lat: point.lat, lon: unwrapLonNear(point.lon, referenceLon) };
 }
 

@@ -850,4 +850,29 @@ describe('coexisting scenes', () => {
     expect(map.views).toHaveLength(viewsBefore);
     expect(removals.count).toBeGreaterThan(removalsBeforeClear);
   });
+
+  it('unwraps a searched reference pin onto the same map copy across the antimeridian', async () => {
+    const { host } = mount();
+    const { L, markers } = fakeL(host);
+    const base = sceneData({
+      center: { lat: 0, lon: 179.999 },
+      lat: [0, 0],
+      lon: [179.999, 179.999],
+      trailLat: [0, 0],
+      trailLon: [179.999, 179.999],
+    });
+    const scene = createScene(host, base, { L });
+    const startCircles = markers.filter((m) => m.kind === 'circle').length;
+
+    await restyle(scene, { ...base, referencePoint: { lat: 0, lon: -179.999 } });
+    const addedCircles = markers.filter((m) => m.kind === 'circle').slice(startCircles);
+    const pinCircles = addedCircles.filter((m) => {
+      const [lat, lon] = m.latlngs[0] as [number, number];
+      return Math.abs(lat) < 1e-6 && Math.abs(lon - 180.001) < 1e-6;
+    });
+    expect(pinCircles).toHaveLength(2);
+    expect(
+      addedCircles.some((m) => (m.latlngs[0] as [number, number])[1] < 0),
+    ).toBe(false);
+  });
 });

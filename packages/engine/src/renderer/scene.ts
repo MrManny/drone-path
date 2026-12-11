@@ -17,7 +17,7 @@ import type { Theme } from './theme.js';
 import { themeFor } from './theme.js';
 import { createTrailController } from './trail.js';
 import type { TrailController, TrailLayer } from './trail.js';
-import { CAMERA_VIEW_COLOR, resolveCameraView } from './cameraview.js';
+import { CAMERA_VIEW_COLOR, resolveCameraView, unwrapPointNear } from './cameraview.js';
 import type { CameraViewSample } from './cameraview.js';
 import { TrackPicker } from './trackpicker.js';
 import type { TrackPickHandlers, TrackPickLook } from './trackpicker.js';
@@ -493,7 +493,9 @@ class SceneState implements Scene {
   private buildReferencePointLayers(s: number): Leaflet.Layer[] {
     const point = this.data.referencePoint;
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return [];
-    const latlng: Leaflet.LatLngTuple = [point.lat, point.lon];
+    const anchorLon = this.data.view === 'follow' ? this.bb.getCenter().lng : this.data.center.lon;
+    const unwrapped = Number.isFinite(anchorLon) ? unwrapPointNear(point, anchorLon) : point;
+    const latlng: Leaflet.LatLngTuple = [unwrapped.lat, unwrapped.lon];
     const halo = this.L.circleMarker(latlng, {
       radius: Math.round(8.5 * s),
       color: CAMERA_VIEW_HALO,
