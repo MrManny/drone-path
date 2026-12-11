@@ -64,6 +64,18 @@ The app estimates maneuvers from telemetry:
 | **Smooth glide** | The drone moves with little change in speed, direction, or height. |
 | **Reposition** | The movement doesn't match any of the other patterns. |
 
+### Camera view on the 2D map
+
+Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D map in split view or picture-in-picture. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
+
+> **Camera view is an estimate.** The ground footprint assumes flat ground at takeoff elevation and a typical wide-angle lens (75° × 50° FOV), so terrain slope, zoom lenses, and sensor crops shift the real coverage.
+
+| Status | Shown on the map | When it appears |
+| --- | --- | --- |
+| **Estimated camera view** | Ground footprint polygon and dashed sightline | Embedded gimbal telemetry has yaw, downward pitch, relative altitude, and a fresh GPS fix. |
+| **Direction only (estimate)** | Dashed sightline and direction arrow | Gimbal yaw and GPS are available, but the camera points near or above the horizon (or pitch/altitude is missing), so a ground footprint cannot be projected. |
+| **Camera view unavailable** | Overlay hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
+
 ### 3D flight replay
 
 Choose **3D** to see how the flight relates to the terrain. The camera follows the drone as you play or scrub. Right-drag horizontally to orbit or vertically to tilt; use the mouse wheel or `+` / `-` to zoom. Switching between **2D** and **3D** preserves playback.
