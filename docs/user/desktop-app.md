@@ -70,6 +70,8 @@ The app estimates maneuvers from telemetry:
 
 Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
 
+![Review shows the estimated camera footprint in blue on the 2D map beside the synchronized footage](../images/app-review-camera-view.jpg)
+
 > **Camera view is an estimate.** The 2D ground footprint assumes flat ground at takeoff elevation and a typical wide-angle lens (75° × 50° FOV), so terrain slope, zoom lenses, and sensor crops shift the real coverage.
 
 | Status | 2D map | 3D replay | When it appears |
