@@ -1,5 +1,12 @@
 # drone-path-engine
 
+## 2.4.0
+
+- **New:** Render camera-view footprints and sightlines on interactive maps.
+- **New:** Render headings as numeric degrees or a clearer directional arrow.
+- **Fixed:** Keep exported HUD speed consistent with playback and refresh it
+  about five times per second of video.
+
 ## 2.3.1
 
 - **Internal:** Removed the unused `TILE_CREDITS` export from

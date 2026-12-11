@@ -1,5 +1,10 @@
 # drone-path-archive
 
+## 2.4.0
+
+- **New:** Preview camera-view footprints in archive point searches and carry
+  the searched point into Review.
+
 ## 2.3.1
 
 - **Fixed:** Reset and rebuild `archive.sqlite` with one click from the archive
