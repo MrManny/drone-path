@@ -38,16 +38,20 @@ describe('reviewCamera', () => {
     expect(mid.target.lat).toBeGreaterThan(46.62);
     expect(mid.target.lon).toBeCloseTo(14.3, 4);
     expect(mid.polygon).toHaveLength(4);
+    expect(mid.yawDeg).toBeCloseTo(0, 6);
+    expect(mid.pitchDeg).toBeCloseTo(-45, 6);
   });
 
   it('falls back to direction-only when pitch is near horizon or altitude is missing', () => {
     const records = [
       rec(0, { gimbalPitchDeg: -5, gimbalYawDeg: 90, altRel: 60 }),
       rec(1, { gimbalPitchDeg: -45, gimbalYawDeg: 180 }),
+      rec(2, { gimbalYawDeg: 270 }),
     ];
-    const samples = reviewCamera(records, [46.62, 46.62], [14.3, 14.3], 2, 1);
-    expect(samples?.[0]).toEqual({ status: 'direction', yawDeg: 90 });
-    expect(samples?.[1]).toEqual({ status: 'direction', yawDeg: 180 });
+    const samples = reviewCamera(records, [46.62, 46.62, 46.62], [14.3, 14.3, 14.3], 3, 1);
+    expect(samples?.[0]).toEqual({ status: 'direction', yawDeg: 90, pitchDeg: -5 });
+    expect(samples?.[1]).toEqual({ status: 'direction', yawDeg: 180, pitchDeg: -45 });
+    expect(samples?.[2]).toEqual({ status: 'direction', yawDeg: 270 });
   });
 
   it('leaves frames null across gaps longer than 3 seconds', () => {

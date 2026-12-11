@@ -9,6 +9,7 @@ import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { flightBuildingBounds } from 'drone-path-desktop/shared/buildingbounds';
 import { replayBuildingControls } from './replaybuildings.js';
 import type { ReplayBuildingControls } from './replaybuildings.js';
+import { replayCameraCueLayer } from './replaycameracue.js';
 import { replayLayer } from './replaylayer.js';
 import { FOLLOW_ZOOM, OVERVIEW_PITCH, replayCamera } from './replaycamera.js';
 import type { ReplayCameraControls } from './replaycamera.js';
@@ -22,6 +23,7 @@ interface ReplaySceneOptions {
   host: HTMLDivElement;
   data: SceneData;
   altitude: readonly number[];
+  cameraViewEnabled?: boolean;
   onReady: (
     camera: ReplayCameraControls,
     buildings: ReplayBuildingControls,
@@ -29,7 +31,14 @@ interface ReplaySceneOptions {
   onError: (error: unknown) => void;
 }
 
-export function createReplayScene({ host, data, altitude, onReady, onError }: ReplaySceneOptions) {
+export function createReplayScene({
+  host,
+  data,
+  altitude,
+  cameraViewEnabled = false,
+  onReady,
+  onError,
+}: ReplaySceneOptions) {
   const first = data.lat.findIndex((lat, frame) =>
     Number.isFinite(lat) && Number.isFinite(data.lon[frame]),
   );
@@ -81,6 +90,7 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
   const camera = replayCamera(map, data, altitude, first);
 
   let frame = first;
+  let cameraViewOn = cameraViewEnabled;
   let ready = false;
   let failed = false;
   let imageryLoaded = false;
@@ -120,6 +130,9 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     const ground = map.queryTerrainElevation(launch);
     if (ground === null || !Number.isFinite(ground)) return;
     try {
+      map.addLayer(
+        replayCameraCueLayer(data, altitude, anchor, ground, () => frame, () => cameraViewOn),
+      );
       map.addLayer(replayLayer(data, altitude, anchor, ground, () => frame));
     } catch (error) {
       fail(error);
@@ -139,6 +152,11 @@ export function createReplayScene({ host, data, altitude, onReady, onError }: Re
     setFrame(index: number) {
       frame = index;
       camera.setFrame(index);
+      if (ready) map.triggerRepaint();
+    },
+    setCameraViewEnabled(enabled: boolean) {
+      if (cameraViewOn === enabled) return;
+      cameraViewOn = enabled;
       if (ready) map.triggerRepaint();
     },
     dispose() {

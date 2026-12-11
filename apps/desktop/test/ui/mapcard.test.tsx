@@ -522,6 +522,63 @@ describe('MapCard wheel zoom (#616)', () => {
     act(() => frame.set(2));
     expect(screen.getByText('Camera view unavailable')).toBeTruthy();
   });
+
+  it('keeps the Camera view toggle and status readout active in 3D without remounting ReplayIsland (#713)', () => {
+    const frame = createFrameStore(0);
+    const data = {
+      lat: [46.62, 46.621, 46.622],
+      lon: [14.3, 14.301, 14.302],
+      cameraView: [
+        { status: 'direction' as const, yawDeg: 90, pitchDeg: -5 },
+        { status: 'direction' as const, yawDeg: 180 },
+        null,
+      ],
+    } as unknown as SceneData;
+    const onToggle = vi.fn();
+
+    const { rerender } = render(
+      <MapCard
+        data={data}
+        onScene={noop}
+        layout="split"
+        frame={frame}
+        cameraViewEnabled={true}
+        onToggleCameraView={onToggle}
+      />,
+    );
+
+    // 2D mode shows direction-only for near-horizon pitch.
+    expect(screen.getByText('Direction only (estimate)')).toBeTruthy();
+
+    // Switch to 3D: toggle stays pressed and 3D shows full bearing+tilt estimate.
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    const initialReplayCall = replayIsland.mock.lastCall![0];
+    fireEvent.click(screen.getByText('Ready replay'));
+    const toggle3d = screen.getByRole('button', { name: 'Camera view' });
+    expect(toggle3d.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Estimated camera view')).toBeTruthy();
+
+    // Scrubbing in 3D updates status: yaw-only -> Direction only, missing -> Unavailable.
+    act(() => frame.set(1));
+    expect(screen.getByText('Direction only (estimate)')).toBeTruthy();
+    act(() => frame.set(2));
+    expect(screen.getByText('Camera view unavailable')).toBeTruthy();
+
+    // Toggling cameraViewEnabled in 3D does NOT recreate activeSource / onReady.
+    rerender(
+      <MapCard
+        data={data}
+        onScene={noop}
+        layout="split"
+        frame={frame}
+        cameraViewEnabled={false}
+        onToggleCameraView={onToggle}
+      />,
+    );
+    expect(replayIsland.mock.lastCall![0].onReady).toBe(initialReplayCall.onReady);
+    expect(screen.getByRole('button', { name: 'Camera view' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Camera view unavailable')).toBeNull();
+  });
 });
 
 describe('MapCard style contract (#236, #475)', () => {

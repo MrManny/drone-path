@@ -98,11 +98,15 @@ function toCameraViewSample(
         status: 'footprint',
         polygon: [polygon[0], polygon[1], polygon[2], polygon[3]],
         target,
+        yawDeg,
+        pitchDeg,
       };
     }
   }
 
-  return { status: 'direction', yawDeg };
+  return pitchDeg !== null
+    ? { status: 'direction', yawDeg, pitchDeg }
+    : { status: 'direction', yawDeg };
 }
 
 function collectCameraPoints(records: readonly TrackRecord[]): CameraPoint[] {
