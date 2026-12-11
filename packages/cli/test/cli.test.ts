@@ -285,8 +285,27 @@ async function mainWithMocks(
   }
 }
 
-describe('main deprecation warnings', () => {
-  it('warns on supplied legacy zoom options without writing warnings to JSON stdout', async () => {
+describe('main render options', () => {
+  it.each(['--intro-sec', '--outro-sec'])('rejects retired flag %s as unknown', async (flag) => {
+    const batch = vi.fn<typeof pipelineModule.runBatch>();
+    const stderr = await mainWithMocks({}, batch, [flag, '0']);
+
+    expect(stderr).toContain(`unknown option '${flag}'`);
+    expect(process.exitCode).toBe(1);
+    expect(batch).not.toHaveBeenCalled();
+    expect(buildProgram().helpInformation()).not.toContain(flag);
+  });
+
+  it.each(['introSec', 'outroSec'])('rejects retired config key %s as unknown', async (key) => {
+    const batch = vi.fn<typeof pipelineModule.runBatch>();
+    const stderr = await mainWithMocks({}, batch, [], { [key]: 0 });
+
+    expect(stderr).toContain(`unknown config key ${key}`);
+    expect(process.exitCode).toBe(1);
+    expect(batch).not.toHaveBeenCalled();
+  });
+
+  it('renders with current CLI and config options and emits JSON summary output', async () => {
     const originalWrite = fs.writeSync;
     const output: string[] = [];
     vi.spyOn(fs, 'writeSync').mockImplementation((fd: number, data: string | Uint8Array) => {
@@ -302,24 +321,19 @@ describe('main deprecation warnings', () => {
         return { ok: 1, skipped: 0, failed: 0 };
       },
     );
-    const stderr = await mainWithMocks(
-      {}, batch, ['--json', '--intro-sec', '0', '--outro-sec', '5'],
-      { introSec: 7, outroSec: 0 },
-    );
+    const before = process.exitCode;
+    const stderr = await mainWithMocks({}, batch, ['--json', '--zoom', '15'], { view: 'overview' });
+
     expect(batch).toHaveBeenCalledOnce();
     const effectiveConfig = batch.mock.calls[0][1];
-    expect(effectiveConfig).not.toHaveProperty('introSec');
-    expect(effectiveConfig).not.toHaveProperty('outroSec');
-    for (const option of ['--intro-sec', '--outro-sec', 'introSec', 'outroSec']) {
-      expect(stderr).toContain(`deprecated option ${option} is ignored`);
-    }
+    expect(effectiveConfig).toMatchObject({ view: 'overview', zoom: 15 });
+    expect(stderr).toContain('done: 1 ok, 0 skipped, 0 failed');
+    expect(process.exitCode).toBe(before);
     expect(output).toEqual([`${JSON.stringify(summary)}\n`]);
   });
+});
 
-  it('does not warn when legacy zoom options are omitted', async () => {
-    const stderr = await mainWithMocks({}, async () => ({ ok: 1, skipped: 0, failed: 0 }));
-    expect(stderr).not.toMatch(/opening and closing zoom/);
-  });
+describe('main deprecation warnings', () => {
   it('prints the --telemetry-json warning to stderr even with --quiet', async () => {
     const stderr = await mainWithMocks({}, async () => ({ ok: 1, skipped: 0, failed: 0 }), [
       '--quiet',

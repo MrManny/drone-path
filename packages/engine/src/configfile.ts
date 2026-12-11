@@ -38,6 +38,7 @@ interface ConfigFileLayer {
 export function loadConfigFile(
   file: string,
   onDeprecated?: (message: string) => void,
+  options?: { rejectRetiredZoom?: boolean },
 ): ConfigFileLayer {
   let text: string;
   try {
@@ -61,7 +62,7 @@ export function loadConfigFile(
   }
   const input = raw as Record<string, unknown>;
   return {
-    overrides: normalizeOverrides(input, file, onDeprecated),
+    overrides: normalizeOverrides(input, file, onDeprecated, options),
     trackOutSpelling: trackOutSpellingOf(input, file),
   };
 }
@@ -105,6 +106,7 @@ export function resolveConfig(opts: {
   cwd?: string;
   discover?: boolean;
   resolveOutDir?: boolean;
+  rejectRetiredZoom?: boolean;
   onDeprecated?: (message: string) => void;
   cliTrackOutSpelling?: TrackOutSpelling | null;
 }): ResolvedConfig {
@@ -117,7 +119,7 @@ export function resolveConfig(opts: {
         ? discoverConfigFile(cwd)
         : null;
   const fileLayer: ConfigFileLayer = configPath
-    ? loadConfigFile(configPath, opts.onDeprecated)
+    ? loadConfigFile(configPath, opts.onDeprecated, { rejectRetiredZoom: opts.rejectRetiredZoom })
     : { overrides: {}, trackOutSpelling: null };
   // The merged effective config may use only one spelling of the trackOut
   // key - across origins, not just within one of them.

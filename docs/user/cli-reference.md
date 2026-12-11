@@ -36,8 +36,6 @@ below. Run `npx drone-path --help` for terminal help.
 | `quiet` | `-q, --quiet` | off | suppress progress output |
 | — | `--config <path>` | — | config file (default: .dronepath.json discovered upward from the working directory) |
 | `telemetryJson` | `--telemetry-json <file>` | — | deprecated alias of --track-out &lt;file&gt;.json: same output, warns on use, removed in a future version |
-| `introSec` | `--intro-sec <s>` | — | Deprecated and ignored. Remove this option from your settings. |
-| `outroSec` | `--outro-sec <s>` | — | Deprecated and ignored. Remove this option from your settings. |
 
 ## `extract-frame`
 
