@@ -110,10 +110,9 @@ export function usePlayerView({
             hudPills: false as const,
             attributionOnMap: false as const,
             ...(session.cameraView ? { cameraView: session.cameraView } : {}),
-            cameraViewEnabled,
           }
         : null,
-    [hasMap, session, settings, cameraViewEnabled],
+    [hasMap, session, settings],
   );
   const telemetrySource = useMemo<Partial<LiveHudSource> | null>(
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),

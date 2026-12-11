@@ -7,10 +7,13 @@ export type CameraViewSample =
       status: 'footprint';
       polygon: [LatLon, LatLon, LatLon, LatLon];
       target: LatLon;
+      yawDeg?: number;
+      pitchDeg?: number;
     }
   | {
       status: 'direction';
       yawDeg: number;
+      pitchDeg?: number;
     };
 
 export type CameraViewStatus = 'footprint' | 'direction' | 'unavailable';

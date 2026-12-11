@@ -64,21 +64,21 @@ The app estimates maneuvers from telemetry:
 | **Smooth glide** | The drone moves with little change in speed, direction, or height. |
 | **Reposition** | The movement doesn't match any of the other patterns. |
 
-### Camera view on the 2D map
+### Camera view
 
-Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D map in split view or picture-in-picture. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
+Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
 
-> **Camera view is an estimate.** The ground footprint assumes flat ground at takeoff elevation and a typical wide-angle lens (75° × 50° FOV), so terrain slope, zoom lenses, and sensor crops shift the real coverage.
+> **Camera view is an estimate.** The 2D ground footprint assumes flat ground at takeoff elevation and a typical wide-angle lens (75° × 50° FOV), so terrain slope, zoom lenses, and sensor crops shift the real coverage.
 
-| Status | Shown on the map | When it appears |
-| --- | --- | --- |
-| **Estimated camera view** | Ground footprint polygon and dashed sightline | Embedded gimbal telemetry has yaw, downward pitch, relative altitude, and a fresh GPS fix. |
-| **Direction only (estimate)** | Dashed sightline and direction arrow | Gimbal yaw and GPS are available, but the camera points near or above the horizon (or pitch/altitude is missing), so a ground footprint cannot be projected. |
-| **Camera view unavailable** | Overlay hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
+| Status | 2D map | 3D replay | When it appears |
+| --- | --- | --- | --- |
+| **Estimated camera view** | Ground footprint polygon and dashed sightline | Dashed sightline and open corner marks anchored to the drone (bearing and tilt) | Embedded gimbal telemetry has yaw, pitch, and a fresh GPS fix (2D also needs downward pitch and relative altitude). |
+| **Direction only (estimate)** | Dashed sightline and direction arrow | Level dashed sightline and open corner marks (bearing only) | Gimbal yaw and GPS are available, but 2D cannot project a ground footprint (near-horizon/upward pitch or missing altitude) or 3D lacks gimbal pitch. |
+| **Camera view unavailable** | Overlay hidden | Cue hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
 
 ### 3D flight replay
 
-Choose **3D** to see how the flight relates to the terrain. The camera follows the drone as you play or scrub. Right-drag horizontally to orbit or vertically to tilt; use the mouse wheel or `+` / `-` to zoom. Switching between **2D** and **3D** preserves playback.
+Choose **3D** to see how the flight relates to the terrain. The camera follows the drone as you play or scrub. Right-drag horizontally to orbit or vertically to tilt; use the mouse wheel or `+` / `-` to zoom. Switching between **2D** and **3D** preserves playback and the **Camera view** toggle; when **Camera view** is on, the direction cue stays anchored to the drone as you orbit.
 
 > **Altitude is an estimate.** Replay starts near ground level at the first usable GPS position, then applies relative altitude changes from the telemetry. Don’t use it to measure terrain clearance.
 

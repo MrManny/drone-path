@@ -13,6 +13,7 @@ import type { ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import type { StageLayout } from '../lib/layout.js';
 import type { ZoomControls } from '../lib/mapzoom.js';
 import type { PipResizeHandle } from '../lib/piplayout.js';
+import { resolveReplayCameraOrientation } from '../lib/replaycameracue.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import type { FrameSource } from '../lib/framestore.js';
@@ -64,9 +65,11 @@ const STILL_FRAME: FrameSource = { get: () => 0, subscribe: () => () => {} };
 function CameraViewStatusReadout({
   data,
   frame = STILL_FRAME,
+  mode = '2d',
 }: {
   data: SceneData;
   frame?: FrameSource;
+  mode?: '2d' | '3d';
 }) {
   const t = useTranslation();
   const getSnapshot = useCallback((): CameraViewStatus => {
@@ -74,8 +77,16 @@ function CameraViewStatusReadout({
     const lat = data.lat[i];
     const lon = data.lon[i];
     const drone = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-    return cameraViewStatusAt(drone, data.cameraView?.[i] ?? null);
-  }, [data, frame]);
+    const sample = data.cameraView?.[i] ?? null;
+    const status = cameraViewStatusAt(drone, sample);
+    if (mode === '3d') {
+      if (status === 'unavailable') return 'unavailable';
+      const orientation = resolveReplayCameraOrientation(sample);
+      if (!orientation) return 'unavailable';
+      return orientation.hasTilt ? 'footprint' : 'direction';
+    }
+    return status;
+  }, [data, frame, mode]);
   const status = useSyncExternalStore(frame.subscribe, getSnapshot, getSnapshot);
   const label =
     status === 'footprint'
@@ -111,6 +122,10 @@ export function MapCard({
   const [delivery, setDelivery] = useState<{ scene: Scene } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [replay, setReplay] = useState<'2d' | 'requested' | 'failed'>('2d');
+  const mapData = useMemo(
+    () => (data.cameraViewEnabled === cameraViewEnabled ? data : { ...data, cameraViewEnabled }),
+    [data, cameraViewEnabled],
+  );
   const activeSource = useMemo(
     () => replay === 'requested'
       ? { data, altitude: replayAltitude, onFrame: onReplayFrame }
@@ -244,12 +259,13 @@ export function MapCard({
       ) : null}
       <div className="map-card-map" ref={mapPaneRef}>
         <div className="scene-host" style={{ visibility: replayReady ? 'hidden' : undefined }}>
-          <MapIsland data={data} onScene={handleScene} trackSeek={trackSeek} />
+          <MapIsland data={mapData} onScene={handleScene} trackSeek={trackSeek} />
         </div>
         {activeSource ? (
           <div className="scene-host" style={{ visibility: replayReady ? undefined : 'hidden' }}>
             <ReplayIsland
               {...activeSource}
+              cameraViewEnabled={cameraViewEnabled}
               onReady={onReplayReady}
               onFailure={onReplayFailure}
             />
@@ -272,20 +288,18 @@ export function MapCard({
             >
               <LayoutIcon aria-hidden="true" />
             </button>
-            {!replayReady ? (
-              <>
-                <button
-                  type="button"
-                  className="replay-camera-view"
-                  aria-label={t('mapCard.cameraView')}
-                  aria-pressed={cameraViewEnabled}
-                  title={t('mapCard.cameraView')}
-                  onClick={onToggleCameraView}
-                >
-                  <Camera aria-hidden="true" />
-                </button>
-                {cameraViewEnabled ? <CameraViewStatusReadout data={data} frame={frame} /> : null}
-              </>
+            <button
+              type="button"
+              className="replay-camera-view"
+              aria-label={t('mapCard.cameraView')}
+              aria-pressed={cameraViewEnabled}
+              title={t('mapCard.cameraView')}
+              onClick={onToggleCameraView}
+            >
+              <Camera aria-hidden="true" />
+            </button>
+            {cameraViewEnabled ? (
+              <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
             ) : null}
             {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
             {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
