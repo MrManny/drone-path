@@ -505,6 +505,10 @@ const OVERRIDE_SHAPE = {
   // The deprecated alias is accepted as an input spelling only; it never
   // becomes its own config key.
   [TELEMETRY_JSON_ALIAS.inputKey]: z.unknown().optional(),
+} as z.ZodRawShape;
+
+const LEGACY_OVERRIDE_SHAPE = {
+  ...OVERRIDE_SHAPE,
   ...Object.fromEntries(RETIRED_ZOOM_OPTIONS.map(({ key }) => [key, z.unknown().optional()])),
 } as z.ZodRawShape;
 
@@ -512,9 +516,10 @@ export function normalizeOverrides(
   raw: Record<string, unknown>,
   origin: string,
   onDeprecated?: (message: string) => void,
+  { rejectRetiredZoom = false }: { rejectRetiredZoom?: boolean } = {},
 ): ConfigOverrides {
   parseValue(
-    strictShape(OVERRIDE_SHAPE, {
+    strictShape(rejectRetiredZoom ? OVERRIDE_SHAPE : LEGACY_OVERRIDE_SHAPE, {
       invalid: `invalid config overrides in ${origin}`,
       unknownKey: (key) => `unknown config key ${key} in ${origin}`,
     }),

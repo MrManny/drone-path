@@ -104,6 +104,25 @@ describe('loadConfigFile', () => {
 });
 
 describe('resolveConfig', () => {
+  it('ignores retired zoom keys in a discovered file unless strict retirement is requested', () => {
+    const cwd = tmpDir();
+    const file = path.join(cwd, '.dronepath.json');
+    fs.writeFileSync(file, JSON.stringify({ introSec: 0, outroSec: 5, view: 'overview' }));
+    const warnings: string[] = [];
+
+    const { config, configPath } = resolveConfig({ cwd, onDeprecated: (message) => warnings.push(message) });
+    expect(configPath).toBe(file);
+    expect(config.view).toBe('overview');
+    expect(config).not.toHaveProperty('introSec');
+    expect(config).not.toHaveProperty('outroSec');
+    expect(warnings).toEqual([
+      expect.stringContaining('deprecated option introSec is ignored'),
+      expect.stringContaining('deprecated option outroSec is ignored'),
+    ]);
+
+    expect(() => resolveConfig({ cwd, rejectRetiredZoom: true })).toThrow(/unknown config key introSec/);
+  });
+
   it('applies precedence CLI > file > defaults and resolves paths', () => {
     const root = tmpDir();
     const file = path.join(root, '.dronepath.json');

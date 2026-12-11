@@ -9,9 +9,6 @@ import { VERSION } from './version.js';
 import {
   CONFIG_FILE_OPTION,
   CONFIG_OPTIONS,
-  RETIRED_ZOOM_HELP,
-  RETIRED_ZOOM_OPTIONS,
-  retiredZoomWarning,
   OVERRIDE_NORMALIZERS,
   TELEMETRY_JSON_ALIAS,
   cliDefaultOf,
@@ -54,9 +51,6 @@ export function buildProgram(): Command {
     if (defaultValue !== '') option.default(defaultValue);
     program.addOption(option);
   }
-  for (const { flags } of RETIRED_ZOOM_OPTIONS) {
-    program.addOption(new Option(flags, RETIRED_ZOOM_HELP));
-  }
   program.addOption(new Option(TELEMETRY_JSON_ALIAS.flags, TELEMETRY_JSON_ALIAS.help));
   program.option(CONFIG_FILE_OPTION.flags, CONFIG_FILE_OPTION.help);
   return program.addHelpText(
@@ -90,9 +84,6 @@ function collectOverrides(
     const flag = longFlagOf(row.cli.flags);
     const raw = row.cli.parse ? row.cli.parse(opts[row.key]) : opts[row.key];
     Object.assign(cli, row.normalize(raw, flag));
-  }
-  for (const { key, flags } of RETIRED_ZOOM_OPTIONS) {
-    if (givenOnCommandLine(program, key)) onDeprecated(retiredZoomWarning(longFlagOf(flags)));
   }
   const hasAlias = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.inputKey);
   const hasCanonical = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.key);
@@ -170,6 +161,7 @@ function resolveInvocation(argv: string[]): Invocation {
     cli: parsed.cli,
     configPath: parsed.configPath,
     cliTrackOutSpelling: parsed.trackOutSpelling,
+    rejectRetiredZoom: true,
     onDeprecated: (message) => deprecationWarnings.push(message),
   });
   return { inputs: parsed.inputs, config, configPath, deprecationWarnings };
