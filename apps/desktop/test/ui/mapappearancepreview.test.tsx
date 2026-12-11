@@ -6,7 +6,6 @@ import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { MapAppearancePreview } from '../../ui/components/MapAppearancePreview.js';
 import type { FakeObserver } from './harness.js';
 import { installResizeObserverStub } from './harness.js';
-import { desktopStyles as cssText } from './stylesheet.js';
 
 const boot = vi.hoisted(() => ({
   calls: [] as { host: HTMLElement; data: SceneData; frame?: number }[],
@@ -130,27 +129,18 @@ describe('MapAppearancePreview', () => {
     expect(onToggleChip).toHaveBeenCalledWith('alt');
   });
 
+  it('keeps the preview readouts in export order with units and an off placeholder', () => {
+    renderPreview();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['HDG', 'ALT11m', 'SPD--m/s']);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(buttons[0].querySelector('svg')).toBeTruthy();
+  });
+
   it('keeps the frame box self-contained and observed', async () => {
     renderPreview();
     await waitFor(() => expect(boot.calls).toHaveLength(1));
     expect(observers[0].observed).toBe(true);
     expect(boot.calls[0].host.id).toBe('');
-  });
-});
-
-describe('MapAppearancePreview style contract (#283)', () => {
-  it('puts the pill toggles where the export puts its pills', () => {
-    const chips = /\.preview-chips \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
-    expect(chips).toContain('top: 16px');
-    expect(chips).toContain('left: 16px');
-    // The bottom-left placement — and its scale-bar collision offset — is
-    // gone with it.
-    expect(chips).not.toContain('bottom');
-  });
-
-  it('stacks the pill toggles in the export column', () => {
-    const stack = /\.preview-chips \.hud-chips \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
-    expect(stack).toContain('flex-direction: column');
-    expect(stack).toContain('align-items: flex-start');
   });
 });

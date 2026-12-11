@@ -630,7 +630,7 @@ class SceneState implements Scene {
     const missing = isMissing(deg);
     const arrow = chip.querySelector<HTMLElement>('.chip-arrow');
     if (arrow) {
-      arrow.style.display = missing ? 'none' : '';
+      arrow.hidden = missing;
       if (!missing) arrow.style.transform = 'rotate(' + deg + 'deg)';
     }
     if (num) {

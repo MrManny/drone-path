@@ -49,8 +49,8 @@ function droneCss(at: string, theme: Theme, scale: number): string {
 function chipCss(at: string, theme: Theme, scale: number): string {
   return `
   ${at} #hud {
-    position: absolute; top: ${Math.round(16 * scale)}px; left: ${Math.round(16 * scale)}px;
-    display: flex; flex-direction: column; gap: ${Math.round(8 * scale)}px;
+    position: absolute; top: ${Math.round(14 * scale)}px; left: ${Math.round(14 * scale)}px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: ${Math.round(6 * scale)}px;
     font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     z-index: 1200; pointer-events: none;
   }
@@ -59,13 +59,14 @@ function chipCss(at: string, theme: Theme, scale: number): string {
     backdrop-filter: blur(${Math.round(14 * scale)}px) saturate(1.25);
     -webkit-backdrop-filter: blur(${Math.round(14 * scale)}px) saturate(1.25);
     color: #ffffff;
-    padding: ${Math.round(6 * scale)}px ${Math.round(14 * scale)}px ${Math.round(6 * scale)}px ${Math.round(13 * scale)}px;
-    border-radius: ${Math.round(13 * scale)}px;
-    font-size: ${Math.round(21 * scale)}px;
+    padding: ${Math.round(4 * scale)}px ${Math.round(11 * scale)}px ${Math.round(4 * scale)}px ${Math.round(10 * scale)}px;
+    border-radius: ${Math.round(10 * scale)}px;
+    font-size: ${Math.round(14 * scale)}px;
     font-weight: 600;
+    line-height: normal;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.3px;
-    display: inline-flex; align-items: baseline; gap: ${Math.round(7 * scale)}px;
+    letter-spacing: ${0.3 * scale}px;
+    display: inline-flex; align-items: baseline; gap: ${Math.round(5 * scale)}px;
     width: fit-content;
     border: 1px solid rgba(255,255,255,0.20);
     box-shadow:
@@ -73,19 +74,20 @@ function chipCss(at: string, theme: Theme, scale: number): string {
       0 ${Math.round(6 * scale)}px ${Math.round(18 * scale)}px rgba(0,0,0,0.30);
   }
   ${at} .chip .label {
-    font-size: 0.55em; font-weight: 700; letter-spacing: 1.2px;
+    font-size: 0.62em; font-weight: 700; letter-spacing: ${1.2 * scale}px;
     color: ${theme.core}; opacity: 0.95;
   }
-  ${at} .chip .unit { font-weight: 500; opacity: 0.72; font-size: 0.68em; }
+  ${at} .chip .unit { font-weight: 500; opacity: 0.72; font-size: 0.72em; }
   ${at} .chip .chip-arrow {
     /* The heading arrow lives in a fixed square slot like the preview chip's,
        so its ink never crowds the pill padding at any rotation angle. */
     display: inline-flex; align-items: center; justify-content: center;
     align-self: center;
-    width: ${Math.round(24 * scale)}px; height: ${Math.round(24 * scale)}px;
-    color: ${theme.core};
+    width: ${Math.round(16 * scale)}px; height: ${Math.round(16 * scale)}px;
+    color: inherit;
   }
-  ${at} #chip-heading:has(.chip-arrow) { align-items: center; }
+  ${at} #chip-heading:has(.chip-arrow:not([hidden])) { align-items: center; }
+  ${at} .chip .chip-arrow[hidden] { display: none; }
   ${at} .chip .chip-arrow svg { width: 100%; height: 100%; display: block; }`;
 }
 

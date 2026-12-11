@@ -296,6 +296,25 @@ describe('createScene', () => {
     expect(arrow?.style.transform).toBe('rotate(90deg)');
   });
 
+  it('renders heading, altitude, and speed in order with their export units', async () => {
+    const { host } = mount();
+    const { L } = fakeL(host);
+    const scene = createScene(host, sceneData({
+      hud: { heading: true, alt: true, speed: true },
+      headingFormat: 'degrees',
+      headingDeg: [135],
+      alt: [42.4],
+      speed: [11.23],
+    }), { L });
+
+    await applyFrame(scene, 0);
+    expect(Array.from(host.querySelectorAll('#hud > div'), (chip) => chip.textContent)).toEqual([
+      'HDG135°',
+      'ALT42m',
+      'SPD11.2m/s',
+    ]);
+  });
+
   it('renders numeric degrees in the HDG pill when headingFormat is degrees', async () => {
     const { host } = mount();
     const { L } = fakeL(host);
@@ -357,12 +376,15 @@ describe('createScene', () => {
     const chip = host.querySelector('#chip-heading');
 
     await applyFrame(scene, 1);
-    expect(chip?.querySelector<HTMLElement>('.chip-arrow')?.style.display).not.toBe('none');
+    expect(chip?.querySelector<HTMLElement>('.chip-arrow')?.hidden).toBe(false);
 
     await applyFrame(scene, 2);
-    expect(chip?.querySelector<HTMLElement>('.chip-arrow')?.style.display).toBe('none');
+    expect(chip?.querySelector<HTMLElement>('.chip-arrow')?.hidden).toBe(true);
     expect(chip?.querySelector<HTMLElement>('.num')?.style.display).not.toBe('none');
     expect(chip?.querySelector('.num')?.textContent).toBe('--');
+
+    await applyFrame(scene, 0);
+    expect(chip?.querySelector<HTMLElement>('.chip-arrow')?.hidden).toBe(false);
   });
 
   it('draws no pills when the caller overlays its own, keeping the marker arrow (#283)', async () => {
