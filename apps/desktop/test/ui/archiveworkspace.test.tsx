@@ -652,11 +652,13 @@ describe('Unified archive-first explorer shell', () => {
     expect(within(popover).getByText('Camera view')).toBeTruthy();
     expect(within(popover).getByText('Track')).toBeTruthy();
     expect(within(popover).getByText('Offline')).toBeTruthy();
-    expect(
-      within(popover).getByRole<HTMLButtonElement>('button', {
-        name: 'DJI_0002.MP4 at 0:04 (offline)',
-      }).disabled,
-    ).toBe(true);
+    const offlineBtn = within(popover).getByRole<HTMLButtonElement>('button', {
+      name: 'DJI_0002.MP4 at 0:04 (offline)',
+    });
+    expect(offlineBtn.getAttribute('aria-disabled')).toBe('true');
+    expect(offlineBtn.disabled).toBe(false);
+    fireEvent.click(offlineBtn);
+    expect(bridge.openArchiveClip).not.toHaveBeenCalled();
 
     fireEvent.click(
       within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' }),
@@ -667,6 +669,8 @@ describe('Unified archive-first explorer shell', () => {
       settings: expect.objectContaining({ zoom: 0 }),
       seekSec: 2,
     });
+    // Opening a point-search result respects the current Camera view toggle (off by default).
+    expect(screen.getByRole('button', { name: 'Camera view' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
 
     // Return to map and verify point-query state is preserved in memory.

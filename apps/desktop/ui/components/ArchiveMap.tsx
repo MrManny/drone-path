@@ -7,7 +7,9 @@ import 'leaflet/dist/leaflet.css';
 import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { MapStyle } from 'drone-path-engine/config';
+import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
 import { TILE_BASE } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
@@ -38,6 +40,13 @@ export const ARCHIVE_DETAIL_MIN_ZOOM = 14;
 const DEFAULT_CENTER: [number, number] = [20, 0];
 const DEFAULT_ZOOM = 2;
 const FIT_OPTIONS: Leaflet.FitBoundsOptions = { padding: [32, 32], maxZoom: 16 };
+const GAZE_PREVIEW_HALO = 'rgba(10, 14, 20, 0.82)';
+
+function unwrapLonNear(lon: number, referenceLon: number): number {
+  const diff = lon - referenceLon;
+  if (diff >= -180 && diff <= 180) return lon;
+  return referenceLon + ((((diff % 360) + 540) % 360) - 180);
+}
 
 function recordedStart(item: ArchiveMapClipItem) {
   for (const segment of item.track) {
@@ -61,7 +70,7 @@ export interface ArchiveMapProps {
   style: MapStyle;
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
-  onOpenClip?: (clipPath: string, seekSec?: number) => void;
+  onOpenClip?: (clipPath: string, seekSec?: number, referencePoint?: LatLon) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;
   onBoundsChange?: (bbox: Bbox | null) => void;
@@ -238,6 +247,7 @@ export function ArchiveMap({
   const tileLayerRef = useRef<Leaflet.TileLayer | null>(null);
   const vectorGroupRef = useRef<Leaflet.LayerGroup | null>(null);
   const queryMarkerRef = useRef<Leaflet.CircleMarker | null>(null);
+  const previewFootprintLayersRef = useRef<Leaflet.Polygon[]>([]);
   const clipLayersRef = useRef<Map<string, { item: ArchiveMapClipItem; layers: Leaflet.Path[] }>>(
     new Map(),
   );
@@ -273,6 +283,7 @@ export function ArchiveMap({
   const [hoveredClipPath, setHoveredClipPath] = useState<string | null>(null);
   const [hoveredCluster, setHoveredCluster] = useState<ArchiveMapCluster | null>(null);
   const [sharedStartId, setSharedStartId] = useState<string | null>(null);
+  const [previewFootprint, setPreviewFootprint] = useState<GroundFootprint | null>(null);
 
   const spatialItems = useMemo(() => extractClipSpatialItems(flights), [flights]);
   const spatialBounds = useMemo(() => computeItemsBounds(spatialItems), [spatialItems]);
@@ -902,6 +913,61 @@ export function ArchiveMap({
     queryMarkerRef.current = marker;
   }, [mapReady, pointQueryCoord]);
 
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    for (const layer of previewFootprintLayersRef.current) layer.remove();
+    previewFootprintLayersRef.current = [];
+    const colors = colorsRef.current;
+    if (
+      !mapReady ||
+      !L ||
+      !map ||
+      !colors ||
+      !pointQueryCoord ||
+      sharedStartId !== null ||
+      !previewFootprint ||
+      previewFootprint.length < 3 ||
+      !previewFootprint.every(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon))
+    ) {
+      return;
+    }
+
+    const vertices: Leaflet.LatLngTuple[] = previewFootprint.map(({ lat, lon }) => [
+      lat,
+      unwrapLonNear(lon, pointQueryCoord.lon),
+    ]);
+    const infoColor = colors.info || CAMERA_VIEW_COLOR;
+    const renderer = rendererRef.current ?? undefined;
+    const casing = L.polygon(vertices, {
+      renderer,
+      color: GAZE_PREVIEW_HALO,
+      weight: 4.4,
+      opacity: 0.9,
+      fill: false,
+      lineJoin: 'round',
+      interactive: false,
+    });
+    const polygon = L.polygon(vertices, {
+      renderer,
+      color: infoColor,
+      weight: 2.2,
+      opacity: 0.95,
+      fillColor: infoColor,
+      fillOpacity: 0.22,
+      lineJoin: 'round',
+      interactive: false,
+    });
+    casing.addTo(map);
+    polygon.addTo(map);
+    queryMarkerRef.current?.bringToFront?.();
+    previewFootprintLayersRef.current = [casing, polygon];
+    return () => {
+      for (const layer of previewFootprintLayersRef.current) layer.remove();
+      previewFootprintLayersRef.current = [];
+    };
+  }, [mapReady, pointQueryCoord, previewFootprint, sharedStartId]);
+
   const handleZoomIn = useCallback(() => {
     mapRef.current?.zoomIn();
   }, []);
@@ -1154,6 +1220,7 @@ export function ArchiveMap({
           hits={pointHits}
           loading={pointQueryLoading}
           onOpenClip={onOpenClip}
+          onPreviewFootprint={setPreviewFootprint}
           onClose={closePointResults}
         />
       ) : null}

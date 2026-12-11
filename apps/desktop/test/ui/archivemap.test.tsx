@@ -28,10 +28,10 @@ const leafletMock = vi.hoisted(() => {
     setLatLng: (point: [number, number]) => void;
   }
 
-  function makeLayer(kind: 'polyline' | 'circleMarker' | 'marker', options: Record<string, unknown>): FakeLayer {
+  function makeLayer(kind: 'polyline' | 'polygon' | 'circleMarker' | 'marker', options: Record<string, unknown>, points?: [number, number][]): FakeLayer {
     const handlers = new Map<string, Handler[]>();
     const layer: FakeLayer = {
-      options,
+      options: points ? { ...options, _points: points } : options,
       handlers,
       styleHistory: [options],
       on(ev, fn) {
@@ -61,6 +61,7 @@ const leafletMock = vi.hoisted(() => {
       },
     };
     if (kind === 'polyline') polylines.push(layer);
+    else if (kind === 'polygon') polygons.push(layer);
     else if (kind === 'circleMarker') circleMarkers.push(layer);
     return layer;
   }
@@ -84,6 +85,7 @@ const leafletMock = vi.hoisted(() => {
   const mapHandlers = new Map<string, Handler[]>();
   const tileLayers: FakeTileLayer[] = [];
   const polylines: FakeLayer[] = [];
+  const polygons: FakeLayer[] = [];
   const circleMarkers: FakeLayer[] = [];
   const startMarkers: { point: [number, number]; options: Record<string, unknown> }[] = [];
   const canvasInstances: Record<string, unknown>[] = [];
@@ -231,6 +233,7 @@ const leafletMock = vi.hoisted(() => {
       _northEast: { lat: ne[0], lng: ne[1] },
     })),
     polyline: vi.fn((_pts: [number, number][], opts: Record<string, unknown>) => makeLayer('polyline', opts)),
+    polygon: vi.fn((pts: [number, number][], opts: Record<string, unknown>) => makeLayer('polygon', opts, pts)),
     circleMarker: vi.fn((_pt: [number, number], opts: Record<string, unknown>) =>
       makeLayer('circleMarker', opts),
     ),
@@ -256,6 +259,7 @@ const leafletMock = vi.hoisted(() => {
     fakeMap,
     tileLayers,
     polylines,
+    polygons,
     circleMarkers,
     startMarkers,
     canvasInstances,
@@ -274,6 +278,7 @@ const leafletMock = vi.hoisted(() => {
       mapHandlers.clear();
       tileLayers.length = 0;
       polylines.length = 0;
+      polygons.length = 0;
       circleMarkers.length = 0;
       startMarkers.length = 0;
       canvasInstances.length = 0;
@@ -1189,16 +1194,19 @@ describe('ArchiveMap', () => {
 
     const gazeHitBtn = screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 1:05 in Review' });
     fireEvent.click(gazeHitBtn);
-    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4', 65);
+    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4', 65, { lat: 46.605, lon: 14.205 });
 
     const trackHitBtn = screen.getByRole('button', { name: 'Open DJI_0003.MP4 at 0:12 in Review' });
     fireEvent.click(trackHitBtn);
-    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0003.MP4', 12);
+    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0003.MP4', 12, { lat: 46.605, lon: 14.205 });
 
     const offlineBtn = screen.getByRole<HTMLButtonElement>('button', {
       name: 'DJI_0002.MP4 at 0:08 (offline)',
     });
-    expect(offlineBtn.disabled).toBe(true);
+    expect(offlineBtn.getAttribute('aria-disabled')).toBe('true');
+    expect(offlineBtn.disabled).toBe(false);
+    fireEvent.click(offlineBtn);
+    expect(onOpenClip).toHaveBeenCalledTimes(2);
     expect(offlineBtn.textContent).toContain('Offline');
     expect(offlineBtn.textContent).toContain('Offline or missing. Reconnect the drive or rescan to open.');
 
@@ -1225,6 +1233,108 @@ describe('ArchiveMap', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClearPointQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews indexed gaze footprints on hover and focus (including offline clips) without panning or zooming', async () => {
+    const onOpenClip = vi.fn();
+    const onlineFootprint = [
+      { lat: 46.604, lon: 14.204 },
+      { lat: 46.604, lon: 14.206 },
+      { lat: 46.606, lon: 14.206 },
+      { lat: 46.606, lon: 14.204 },
+    ];
+    const offlineFootprint = [
+      { lat: 46.603, lon: 14.203 },
+      { lat: 46.603, lon: 14.207 },
+      { lat: 46.607, lon: 14.207 },
+      { lat: 46.607, lon: 14.203 },
+    ];
+    const hits: ArchiveNearHit[] = [
+      {
+        clip: FLIGHTS[0].clips[0],
+        tSec: 49,
+        distanceM: 0,
+        matchType: 'gaze',
+        footprint: onlineFootprint,
+      },
+      {
+        clip: { ...FLIGHTS[0].clips[0], path: 'E:\\Flights\\DJI_0003.MP4' },
+        tSec: 12,
+        distanceM: 25,
+        matchType: 'track',
+      },
+      {
+        clip: FLIGHTS[0].clips[1],
+        tSec: 19,
+        distanceM: 0,
+        matchType: 'gaze',
+        footprint: offlineFootprint,
+      },
+    ];
+
+    render(
+      <ArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={null}
+        onSelectClip={vi.fn()}
+        onOpenClip={onOpenClip}
+        pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
+        pointHits={hits}
+        pointQueryLoading={false}
+        onClearPointQuery={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole('region', { name: 'Recordings at selected point' });
+    await waitFor(() => expect(leafletMock.circleMarkers.length).toBeGreaterThan(0));
+    const queryPin = leafletMock.circleMarkers.at(-1)!;
+    const setViewCalls = leafletMock.fakeMap.setView.mock.calls.length;
+    const fitBoundsCalls = leafletMock.fakeMap.fitBounds.mock.calls.length;
+
+    const onlineGazeBtn = screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 0:49 in Review' });
+    const trackBtn = screen.getByRole('button', { name: 'Open DJI_0003.MP4 at 0:12 in Review' });
+    const offlineGazeBtn = screen.getByRole('button', { name: 'DJI_0002.MP4 at 0:19 (offline)' });
+
+    // Keyboard focus on a Camera view match renders one non-interactive footprint (halo + fill) and keeps the pin on top.
+    fireEvent.focus(onlineGazeBtn);
+    expect(leafletMock.polygons).toHaveLength(2);
+    expect(leafletMock.polygons[0].options.interactive).toBe(false);
+    expect(leafletMock.polygons[1].options.interactive).toBe(false);
+    expect(leafletMock.polygons[1].options.color).toBe('#7fa3c4');
+    expect(queryPin.bringToFront).toHaveBeenCalled();
+    expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(setViewCalls);
+    expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(fitBoundsCalls);
+    expect(onOpenClip).not.toHaveBeenCalled();
+
+    // Focusing a track-only match clears the preview while leaving the query pin intact.
+    const firstPreview = [...leafletMock.polygons];
+    fireEvent.focus(trackBtn);
+    expect(firstPreview[0].remove).toHaveBeenCalled();
+    expect(firstPreview[1].remove).toHaveBeenCalled();
+    expect(queryPin.remove).not.toHaveBeenCalled();
+
+    // Focusing an offline Camera view match previews its cached footprint without opening playback.
+    fireEvent.focus(offlineGazeBtn);
+    expect(leafletMock.polygons).toHaveLength(4);
+    expect(leafletMock.polygons[3].options._points).toEqual([
+      [46.603, 14.203],
+      [46.603, 14.207],
+      [46.607, 14.207],
+      [46.607, 14.203],
+    ]);
+    fireEvent.click(offlineGazeBtn);
+    expect(onOpenClip).not.toHaveBeenCalled();
+
+    // Pointer hover and mouse leave also show and clear the preview.
+    const offlinePreview = leafletMock.polygons.slice(2, 4);
+    fireEvent.mouseEnter(onlineGazeBtn);
+    expect(offlinePreview[0].remove).toHaveBeenCalled();
+    expect(leafletMock.polygons).toHaveLength(6);
+    const hoverPreview = leafletMock.polygons.slice(4, 6);
+    fireEvent.mouseLeave(onlineGazeBtn.closest('ul')!);
+    expect(hoverPreview[0].remove).toHaveBeenCalled();
+    expect(hoverPreview[1].remove).toHaveBeenCalled();
   });
 
   it('shows Preparing map… while map initializes or tile layer emits loading and hides it on load', async () => {

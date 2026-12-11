@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 
+import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
@@ -45,6 +46,7 @@ export interface LoadedPlayerSession {
   id: number;
   value: UiSession;
   initialSeekSec?: number;
+  referencePoint?: LatLon;
 }
 
 interface ArchiveWorkspaceProps {
@@ -60,7 +62,7 @@ interface ArchiveWorkspaceProps {
   openState: PickState;
   onOpen: () => void;
   onOpenFolder: () => void;
-  onOpenClip: (path: string, seekSec?: number) => void;
+  onOpenClip: (path: string, seekSec?: number, referencePoint?: LatLon) => void;
   onBackToMap: () => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
@@ -637,6 +639,7 @@ export function ArchiveWorkspace({
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
+                referencePoint={loaded.referencePoint}
                 showTelemetry={reviewTelemetry}
                 telemetryPlacement={reviewTelemetryPlacement}
                 cameraViewEnabled={cameraViewEnabled}

@@ -1,4 +1,5 @@
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import type { AppearanceSettings, ExportRequest, RenderConfig, SettingsPatch } from 'drone-path-engine/config';
@@ -266,6 +267,7 @@ export interface ArchiveNearHit {
   tSec: number;
   distanceM: number;
   matchType: 'track' | 'gaze';
+  footprint?: GroundFootprint;
 }
 
 export interface ArchiveScanProgress {
