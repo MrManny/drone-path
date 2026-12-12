@@ -14,14 +14,13 @@ import {
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
-import { fingerprintsMatch, inspectClipInput } from './indexed-scan.js';
+import { clipInputChanged, fingerprintsMatch, inspectClipInput, scanClipUpdate } from './indexed-scan.js';
 import type { ClipInput } from './indexed-scan.js';
 import { assertNotArchiveFiles, assertNotProtectedPath } from './output-guard.js';
+import { toClip } from './query.js';
 import type { ArchiveAvailability, ArchiveClip } from './query.js';
-import { decimateSegments, sampleSegments } from './scan-track.js';
-import { scanRecording } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
-import type { ArchiveStore, ClipUpdate, IndexedClip, SharpnessRunRecord, TaggedIndexedClip } from './store.js';
+import type { ArchiveStore, IndexedClip, SharpnessRunRecord, TaggedIndexedClip } from './store.js';
 
 export { archiveClipKey } from './store.js';
 
@@ -238,48 +237,18 @@ async function indexSingleClip(
   assertAllowedPath?: (filePath: string) => void,
 ): Promise<TaggedIndexedClip> {
   const revision = withArchiveStore(db, (store) => store.currentIndexRevision());
-  const { sidecar, fingerprint } = input;
   // Re-check right before the scan reads the sidecar: awaiting the tools widens the swap window.
-  if (sidecar !== null) assertAllowedPath?.(sidecar);
-  let overview: ClipUpdate['overview'] = [];
-  let samples: ClipUpdate['samples'] = [];
-  let gaze: ClipUpdate['gaze'];
-  let segments: ClipUpdate['segments'];
-
-  const record = await scanRecording(resolvedPath, {
-    tools,
-    signal,
-    sidecarFor: () => sidecar,
-    onGaze: (_file, g) => {
-      gaze = g;
-    },
-    onSegments: (_file, s) => {
-      segments = s;
-    },
-    onTrack: (_file, segs) => {
-      overview = decimateSegments(segs, 60, 9);
-      samples = sampleSegments(segs);
-    },
-  });
+  if (input.sidecar !== null) assertAllowedPath?.(input.sidecar);
+  const update = await scanClipUpdate(resolvedPath, input, { tools, signal });
+  const { record } = update;
   if (record.status === 'error') {
     throw new Error(record.error ?? `failed to inspect video: ${resolvedPath}`);
   }
 
   const current = await inspectClipInput(resolvedPath, allowedSidecarLookup(assertAllowedPath));
-  if (!current || current.sidecar !== sidecar || !fingerprintsMatch(current.fingerprint, fingerprint)) {
+  if (clipInputChanged(input, current)) {
     throw recordingChanged(resolvedPath);
   }
-
-  const update: ClipUpdate = {
-    key,
-    availability: 'online',
-    fingerprint,
-    record,
-    overview,
-    samples,
-    gaze,
-    segments,
-  };
 
   return withArchiveStore(db, (store) => {
     store.commit(revision, [update], [], [], []);
@@ -363,7 +332,7 @@ export async function analyzeArchiveSharpness(
     );
     if (cachedRun) {
       return {
-        clip: { ...indexed.record, availability: indexed.availability, tags: indexed.tags },
+        clip: toClip(indexed),
         clipKey: key,
         cached: true,
         run: decodeArchiveRun(cachedRun),
@@ -401,7 +370,7 @@ export async function analyzeArchiveSharpness(
   );
 
   return {
-    clip: { ...indexed.record, availability: indexed.availability, tags: indexed.tags },
+    clip: toClip(indexed),
     clipKey: key,
     cached: false,
     run: decodeArchiveRun(saved),

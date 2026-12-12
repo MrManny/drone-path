@@ -93,7 +93,7 @@ export function matchesMetadata(
     (beforeMs === undefined || time < beforeMs);
 }
 
-function toClip({ record, availability, tags }: TaggedIndexedClip): ArchiveClip {
+export function toClip({ record, availability, tags }: TaggedIndexedClip): ArchiveClip {
   return { ...record, availability, tags };
 }
 

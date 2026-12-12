@@ -3,13 +3,14 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { probeVideo } from 'drone-path-core/ffmpeg';
 
 import { cleanupTmpDirs, probeFixture, productMetaPacket, SRT_SAMPLE, tmpDir } from '../../../test/fixtures/core.js';
 import { camMetaMp4 } from '../../../test/fixtures/mp4-cammeta.js';
-import { scanArchive } from '../src/indexed-scan.js';
+import { clipInputChanged, scanArchive } from '../src/indexed-scan.js';
+import type { ClipInput } from '../src/indexed-scan.js';
 import { listArchive, listArchiveFlights, listArchiveSegments, nearArchive, updateArchiveClipTags } from '../src/query.js';
 import { ArchiveStore } from '../src/store.js';
 
@@ -360,4 +361,25 @@ it('persists kinematic shot segments during scan and backfills migrated segments
 
   await scanArchive([root], options);
   expect(probe).toHaveBeenCalledTimes(2);
+});
+
+describe('clipInputChanged', () => {
+  const scanned: ClipInput = {
+    sidecar: '/media/flight.srt',
+    fingerprint: { size: 5, mtimeMs: 1000, srtSize: 3, srtMtimeMs: 900, schemaVersion: 1 },
+  };
+
+  it('accepts an identical re-inspection', () => {
+    expect(clipInputChanged(scanned, structuredClone(scanned))).toBe(false);
+  });
+
+  it.for<[string, ClipInput | null]>([
+    ['the recording vanished', null],
+    ['the sidecar was swapped', { ...scanned, sidecar: '/media/other.srt' }],
+    ['the sidecar appeared or went away', { ...scanned, sidecar: null }],
+    ['the video size changed', { ...scanned, fingerprint: { ...scanned.fingerprint, size: 6 } }],
+    ['the sidecar mtime changed', { ...scanned, fingerprint: { ...scanned.fingerprint, srtMtimeMs: 901 } }],
+  ])('reports a change when %s', ([, current]) => {
+    expect(clipInputChanged(scanned, current)).toBe(true);
+  });
 });
