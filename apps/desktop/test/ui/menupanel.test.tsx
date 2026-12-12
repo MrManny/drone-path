@@ -103,8 +103,8 @@ describe('MenuPanel', () => {
     const onActivateSubRow = vi.fn();
     renderPanel({
       menu: menuOf('view'),
-      active: 0,
-      submenu: 0,
+      active: 2,
+      submenu: 2,
       subActive: 1,
       checkedItems: { reviewTelemetry: true, reviewTelemetryMap: true },
       onHoverSubRow,
@@ -119,8 +119,8 @@ describe('MenuPanel', () => {
     ]);
     fireEvent.mouseEnter(subRows[2]);
     fireEvent.click(subRows[2]);
-    expect(onHoverSubRow).toHaveBeenCalledWith(0, 2);
-    expect(onActivateSubRow).toHaveBeenCalledWith(0, 2);
+    expect(onHoverSubRow).toHaveBeenCalledWith(2, 2);
+    expect(onActivateSubRow).toHaveBeenCalledWith(2, 2);
   });
 
   it('wires every menu icon id to its intended glyph', () => {
@@ -133,6 +133,7 @@ describe('MenuPanel', () => {
       telemetryMap: Map,
       settings: Settings,
       exit: Power,
+      map: Map,
       mapSidebar: PanelRight,
       mapPip: PictureInPicture2,
       mapOff: MapPinOff,

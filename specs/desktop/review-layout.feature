@@ -1,4 +1,4 @@
-Feature: Switch the Review layout from the Map menu
+Feature: Switch the Review layout from View → Map layout
 
   Background:
     Given a watched folder with these indexed recordings:
@@ -9,19 +9,19 @@ Feature: Switch the Review layout from the Map menu
 
   Scenario: Review opens with the map beside the recording
     Then Review shows the map beside the recording
-    And the Map menu has "Sidebar" selected
+    And View → Map layout has "Beside video" selected
 
-  Scenario Outline: Select a layout from the Map menu and switch with the keyboard
+  Scenario Outline: Select a layout from View → Map layout and switch with the keyboard
     Given I resize the window to <width> by <height> pixels
-    When I choose "Off" from the Map menu
+    When I choose "Hidden" from View → Map layout
     Then Review hides the map
-    And the Map menu has "Off" selected
-    When I choose "Picture-in-Picture" from the Map menu
+    And View → Map layout has "Hidden" selected
+    When I choose "Picture-in-picture" from View → Map layout
     Then Review shows the map over the recording
-    And the Map menu has "Picture-in-Picture" selected
+    And View → Map layout has "Picture-in-picture" selected
     When I press "P"
     Then Review shows the map beside the recording
-    And the Map menu has "Sidebar" selected
+    And View → Map layout has "Beside video" selected
 
     Examples:
       | width | height |

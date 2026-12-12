@@ -1524,9 +1524,11 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   flex: none;
   color: var(--text-3);
 }
-.menu-panel .menu-item-check + .menu-item-chevron {
+.menu-panel .menu-item-check + .menu-item-chevron,
+.menu-panel .menu-item-value + .menu-item-chevron {
   margin-left: 6px;
 }
+.menu-panel .menu-item-value,
 .menu-panel .menu-item-hint {
   margin-left: auto;
   font-size: 13px;
@@ -1535,6 +1537,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 }
 .menu-panel .menu-row.active .menu-item-icon,
 .menu-panel .menu-row.active .menu-item-chevron,
+.menu-panel .menu-row.active .menu-item-value,
 .menu-panel .menu-row.active .menu-item-hint {
   color: var(--accent-text);
 }

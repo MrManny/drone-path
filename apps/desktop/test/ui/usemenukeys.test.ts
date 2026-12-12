@@ -203,7 +203,7 @@ describe('useMenuKeys closed-bar label arrows (#238)', () => {
     const { bar, teardown, result } = barSetup();
     const endClosed = key('keydown', { key: 'End' }, bar);
     expect(endClosed.defaultPrevented).toBe(true);
-    expect(result.current.state).toMatchObject({ open: null, label: 3 });
+    expect(result.current.state).toMatchObject({ open: null, label: 2 });
     const homeClosed = key('keydown', { key: 'Home' }, bar);
     expect(homeClosed.defaultPrevented).toBe(true);
     expect(result.current.state).toMatchObject({ open: null, label: 0 });

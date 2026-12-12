@@ -143,27 +143,32 @@ function openSingleFileButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>('button', { name: 'Open file…' });
 }
 
+const MAP_LAYOUT_OPTIONS = ['Beside video', 'Picture-in-picture', 'Hidden'];
+
 function menuItem(name: string): HTMLButtonElement {
-  const role = ['Sidebar', 'Picture-in-Picture', 'Off'].includes(name) ? 'menuitemradio' : 'menuitem';
-  return within(screen.getByRole('menu')).getByRole<HTMLButtonElement>(role, { name });
+  if (MAP_LAYOUT_OPTIONS.includes(name)) {
+    return within(screen.getByRole('menu', { name: 'Map layout' })).getByRole('menuitemradio', { name });
+  }
+  return within(screen.getByRole('menu')).getByRole<HTMLButtonElement>('menuitem', { name });
 }
 
-const MENU_OF_ITEM: Record<string, 'File' | 'Map' | 'Help'> = {
+const MENU_OF_ITEM: Record<string, 'File' | 'View' | 'Help'> = {
   'Open…': 'File',
   'Open folder…': 'File',
   'Export map video…': 'File',
   'Export telemetry…': 'File',
-  'Settings…': 'Map',
+  'Map appearance…': 'View',
   Exit: 'File',
-  'Picture-in-Picture': 'Map',
-  Sidebar: 'Map',
-  Off: 'Map',
+  'Picture-in-picture': 'View',
+  'Beside video': 'View',
+  Hidden: 'View',
   'User manual': 'Help',
   About: 'Help',
 };
 
 function clickMenuItem(name: string): void {
   fireEvent.click(screen.getByRole('menuitem', { name: MENU_OF_ITEM[name] }));
+  if (MAP_LAYOUT_OPTIONS.includes(name)) fireEvent.click(menuItem('Map layout'));
   fireEvent.click(menuItem(name));
 }
 
@@ -210,9 +215,9 @@ describe('the cold-start explorer at launch', () => {
     expect(menuItem('Open folder…').getAttribute('aria-disabled')).toBeNull();
     expect(menuItem('Export map video…').getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
-    expect(menuItem('Settings…').getAttribute('aria-disabled')).toBeNull();
-    expect(menuItem('Picture-in-Picture').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    expect(menuItem('Map appearance…').getAttribute('aria-disabled')).toBeNull();
+    expect(menuItem('Map layout').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     expect(menuItem('User manual').getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByText('No recording loaded')).toBeNull();
@@ -223,7 +228,7 @@ describe('the cold-start explorer at launch', () => {
   it('opens the Map appearance dialog with no recording loaded (#236)', () => {
     installBridge();
     openWorkspace();
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(
@@ -275,34 +280,36 @@ describe('the cold-start explorer at launch', () => {
     openWorkspace();
     await commitLoaded(harness);
     expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Picture-in-Picture' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Picture-in-picture' })).toBeNull();
 
     const assertMode = (mode: string) => {
-      const mapMenu = screen.getByRole('menuitem', { name: 'Map' });
-      fireEvent.click(mapMenu);
+      const viewMenu = screen.getByRole('menuitem', { name: 'View' });
+      fireEvent.click(viewMenu);
+      expect(screen.getByRole('menuitem', { name: 'Map layout', description: mode })).toBeTruthy();
+      fireEvent.mouseEnter(menuItem('Map layout'));
       expect(screen.getByRole('menuitemradio', { checked: true })).toBe(menuItem(mode));
-      fireEvent.click(mapMenu);
+      fireEvent.click(viewMenu);
     };
 
     const splitter = { name: 'Resize map pane' };
-    assertMode('Sidebar');
+    assertMode('Beside video');
     expect(screen.getByRole('separator', splitter)).toBeTruthy();
 
-    clickMenuItem('Off');
-    assertMode('Off');
+    clickMenuItem('Hidden');
+    assertMode('Hidden');
     expect(screen.queryByRole('separator', splitter)).toBeNull();
     expect(screen.queryByRole('button', { name: '2D' })).toBeNull();
 
     fireEvent.keyDown(window, { key: 'p' });
-    assertMode('Picture-in-Picture');
+    assertMode('Picture-in-picture');
     expect(screen.getByRole('group', { name: 'Move PiP map' })).toBeTruthy();
 
-    clickMenuItem('Sidebar');
-    assertMode('Sidebar');
+    clickMenuItem('Beside video');
+    assertMode('Beside video');
     expect(screen.getByRole('separator', splitter)).toBeTruthy();
   });
 
-  it.for(['Off', 'Picture-in-Picture'])('keeps %s selected when opening another recording', async (mode) => {
+  it.for(['Hidden', 'Picture-in-picture'])('keeps %s selected when opening another recording', async (mode) => {
     const harness = installBridge();
     openWorkspace();
     await commitLoaded(harness);
@@ -314,9 +321,10 @@ describe('the cold-start explorer at launch', () => {
     await harness.settle({ ok: true });
     expect(await screen.findByRole('heading', { name: next.fileName })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    fireEvent.mouseEnter(menuItem('Map layout'));
     expect(screen.getByRole('menuitemradio', { checked: true })).toBe(menuItem(mode));
-    if (mode === 'Off') {
+    if (mode === 'Hidden') {
       expect(screen.queryByRole('button', { name: '2D' })).toBeNull();
     } else {
       expect(screen.getByRole('group', { name: 'Move PiP map' })).toBeTruthy();
@@ -588,7 +596,7 @@ describe('settings persistence', () => {
 
   it('seeds the Map appearance dialog from the persisted look', async () => {
     await openPlayerWith({ ...DEFAULT_CONFIG, style: 'topo', view: 'overview', zoomOut: 3 });
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     expect(screen.getByRole('button', { name: 'Topographic' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -607,7 +615,7 @@ describe('settings persistence', () => {
     harness.bridge.getSettings.mockResolvedValue({ ...DEFAULT_CONFIG, zoom: 25 });
     openWorkspace();
     await act(async () => {});
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('19');
     expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
   });
@@ -615,7 +623,7 @@ describe('settings persistence', () => {
   it('persists every Map appearance change through the backend', async () => {
     const harness = await openPlayerWith(DEFAULT_CONFIG);
     expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     fireEvent.click(screen.getByRole('button', { name: 'Topographic' }));
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -649,7 +657,7 @@ describe('map zoom reset on open (#270)', () => {
       settings: expect.objectContaining({ zoom: 0 }),
     });
     expect(screen.getByText('auto-fit')).toBeTruthy();
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     expect(
       (screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-fit zoom' })).checked,
     ).toBe(true);
@@ -662,7 +670,7 @@ describe('map zoom reset on open (#270)', () => {
     fireEvent.click(openSingleFileButton());
     await harness.settle({ ok: false, canceled: true });
 
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('12');
   });
 });
@@ -836,7 +844,7 @@ describe('update prompt', () => {
 describe('desktop language selector', () => {
   function openSettings() {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'App settings…' }));
   }
 
   it('updates the open dialog, the workspace, and the document language without a restart', async () => {
@@ -893,7 +901,7 @@ describe('initial getSettings race guard (#313)', () => {
     );
 
     openWorkspace();
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Topographic' }));
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
@@ -1028,7 +1036,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     await commitLoaded(harness);
 
     clickMenuItem('Open…');
-    clickMenuItem('Settings…');
+    clickMenuItem('Map appearance…');
     expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
 
     await harness.settle({ ok: true });
@@ -1201,7 +1209,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(screen.getByRole('menuitem', { name: 'Export map video…' }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByRole('menuitem', { name: 'Export telemetry…' }).getAttribute('aria-disabled')).toBe('true');
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Map' }));
-    expect(menuItem('Picture-in-Picture').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    expect(menuItem('Map layout').getAttribute('aria-disabled')).toBe('true');
   });
 });
