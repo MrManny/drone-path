@@ -153,6 +153,28 @@ export function readViewportInPage(): MapViewport | null {
   };
 }
 
+/** Runs in the renderer to find a drag start on the map surface, clear of interactive overlays. */
+export function findMapDragStartInPage(view: MapViewport): ScreenPoint | null {
+  const host = document.querySelector('[data-testid="archive-map-canvas"]');
+  if (!host) return null;
+
+  const x = view.left + view.width / 2;
+  const y = view.top + view.height / 2;
+  // Keep the search close enough to the center that a drag of up to one third of the pane stays inside it.
+  const offset = Math.min(view.width, view.height) / 8;
+  const points = [
+    { x, y },
+    { x: x - offset, y },
+    { x: x + offset, y },
+    { x, y: y - offset },
+    { x, y: y + offset },
+  ];
+  return points.find((point) => {
+    const hit = document.elementFromPoint(point.x, point.y);
+    return hit === host || (host.contains(hit) && hit?.matches('.leaflet-overlay-pane canvas, img.leaflet-tile'));
+  }) ?? null;
+}
+
 export interface CanvasProbe {
   x: number;
   y: number;

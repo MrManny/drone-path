@@ -22,6 +22,7 @@ import {
   computeFitBoundsZoom,
   describeViewport,
   distanceToSegmentPx,
+  findMapDragStartInPage,
   isInsideCanvas,
   probeVectorCanvasInPage,
   readViewportInPage,
@@ -43,6 +44,8 @@ const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
 const CAMERA_VIEW_RGB: readonly [number, number, number] = [0x7f, 0xa3, 0xc4];
 const VIEW_FIT_PADDING_PX = 48;
 const VIEW_FIT_MAX_ZOOM = 16;
+// Leaflet ignores mouse movement below its 3 px drag threshold. Allow for fractional coordinates.
+const PAN_CENTER_TOLERANCE_PX = 4;
 
 // Wait tiers: retune these for slow CI runners instead of the call sites.
 const UI_WAIT_MS = 10_000;
@@ -426,29 +429,32 @@ export class DesktopAppDriver {
       const target = project(center.lon, center.lat, view.zoom);
       let dx = view.centerX - target.x;
       let dy = view.centerY - target.y;
-      if (Math.hypot(dx, dy) <= 1) return;
       const maxStep = Math.min(view.width, view.height) / 3;
-      const startX = view.left + view.width / 2;
-      const startY = view.top + view.height / 2;
-      while (Math.hypot(dx, dy) > 0.5) {
-        const scale = Math.min(1, maxStep / Math.hypot(dx, dy));
+      let distance = Math.hypot(dx, dy);
+      if (distance <= PAN_CENTER_TOLERANCE_PX) return;
+      while (distance > PAN_CENTER_TOLERANCE_PX) {
+        const scale = Math.min(1, maxStep / distance);
         const stepX = dx * scale;
         const stepY = dy * scale;
-        await page.mouse.move(startX, startY);
+        // A previous drag can move a recording or cluster button under the pointer.
+        const start = await page.evaluate(findMapDragStartInPage, view);
+        if (!start) throw new Error('could not find a clear drag start on the Archive map');
+        await page.mouse.move(start.x, start.y);
         await page.mouse.down();
-        await page.mouse.move(startX + stepX, startY + stepY, { steps: 12 });
+        await page.mouse.move(start.x + stepX, start.y + stepY, { steps: 12 });
         // Holding still before release keeps Leaflet from adding inertia.
         await page.waitForTimeout(DRAG_HOLD_MS);
         await page.mouse.up();
         dx -= stepX;
         dy -= stepY;
+        distance = Math.hypot(dx, dy);
         await page.waitForTimeout(DRAG_GAP_MS);
       }
     }
     const view = await this.readViewport();
     const target = project(center.lon, center.lat, view.zoom);
-    if (Math.hypot(view.centerX - target.x, view.centerY - target.y) > 2) {
-      throw new Error(`could not pan the Archive map to ${center.lat}, ${center.lon}`);
+    if (Math.hypot(view.centerX - target.x, view.centerY - target.y) > PAN_CENTER_TOLERANCE_PX) {
+      throw new Error(`could not pan the Archive map to ${center.lat}, ${center.lon} (got ${describeViewport(view)})`);
     }
   }
 
