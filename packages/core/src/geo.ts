@@ -19,7 +19,7 @@ export const EARTH_RADIUS_M = 6371008.8;
 export const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
 export const METERS_PER_DEGREE = DEG_TO_RAD * EARTH_RADIUS_M;
-const MAX_MERCATOR_LAT = 85.05112878;
+export const MAX_MERCATOR_LAT = 85.05112878;
 
 export function clampMercatorLatitude(lat: number): number {
   return Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));

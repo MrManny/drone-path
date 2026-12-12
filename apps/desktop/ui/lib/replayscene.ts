@@ -5,6 +5,7 @@ import {
   setWorkerUrl,
 } from 'maplibre-gl';
 import type { Tile } from 'maplibre-gl';
+import { MAX_MERCATOR_LAT } from 'drone-path-core/geo';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { flightBuildingBounds } from 'drone-path-desktop/shared/buildingbounds';
 import { replayBuildingControls } from './replaybuildings.js';
@@ -16,7 +17,6 @@ import type { ReplayCameraControls } from './replaycamera.js';
 
 const TERRAIN = 'terrain';
 const IMAGERY = 'imagery';
-const MERCATOR_LIMIT = 85.0511287;
 const LOAD_TIMEOUT_MS = 20_000;
 
 interface ReplaySceneOptions {
@@ -42,7 +42,7 @@ export function createReplayScene({
   const first = data.lat.findIndex((lat, frame) =>
     Number.isFinite(lat) && Number.isFinite(data.lon[frame]),
   );
-  if (first < 0 || data.lat.some((lat) => Math.abs(lat) > MERCATOR_LIMIT)) {
+  if (first < 0 || data.lat.some((lat) => Math.abs(lat) > MAX_MERCATOR_LAT)) {
     throw new Error('flight is outside 3d map coverage');
   }
   const launch: [number, number] = [data.lon[first], data.lat[first]];
