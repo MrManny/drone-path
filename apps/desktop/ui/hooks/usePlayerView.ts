@@ -127,7 +127,6 @@ export function usePlayerView({
     videoRef,
     scrubRef,
     timeRef,
-    playheadRef,
   } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap);
 
   const layout: StageLayout = hasMap && mapMode === 'pip' ? 'overlay' : 'split';
@@ -241,7 +240,6 @@ export function usePlayerView({
       maxFrame,
       scrubTo,
       scrubRef,
-      playheadRef,
       frame,
       src: video.src,
       data,

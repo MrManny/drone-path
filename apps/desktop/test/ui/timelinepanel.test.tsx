@@ -43,7 +43,6 @@ function renderPanel({
 }: RenderOptions = {}) {
   const scrubTo = vi.fn();
   const scrubRef = createRef<HTMLInputElement>();
-  const playheadRef = createRef<HTMLDivElement>();
   render(
     <TimelinePanel
       disabled={disabled}
@@ -53,13 +52,12 @@ function renderPanel({
       maxFrame={maxFrame}
       scrubTo={scrubTo}
       scrubRef={scrubRef}
-      playheadRef={playheadRef}
       frame={frame}
       src="/video"
       data={data}
     />,
   );
-  return { scrubTo, scrubRef, playheadRef };
+  return { scrubTo, scrubRef };
 }
 
 describe('TimelinePanel header', () => {
@@ -187,6 +185,75 @@ describe('TimelinePanel track', () => {
     const slider = screen.getByRole('slider', { name: 'Playback position' });
     fireEvent.change(slider, { target: { value: '42' } });
     expect(slider.getAttribute('aria-valuetext')).toBe('0:01 / 0:03');
+  });
+});
+
+describe('TimelinePanel viewport', () => {
+  function renderLongRecording(frame = createFrameStore(300)) {
+    const { scrubTo } = renderPanel({ maxFrame: 1200, frames: 1201, durationSec: 40, frame });
+    const ruler = document.querySelector<HTMLElement>('.ruler')!;
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Playback position' });
+    const rect = new DOMRect(100, 0, 600, 20);
+    vi.spyOn(ruler, 'getBoundingClientRect').mockReturnValue(rect);
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(rect);
+    return {
+      ruler, slider, scrubTo, frame,
+      zoomIn: screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' }),
+      zoomOut: screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }),
+      fit: screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' }),
+      playhead: document.querySelector<HTMLDivElement>('.playhead')!,
+    };
+  }
+
+  it('pans by one visible range and fits from the focused scrubber without seeking', () => {
+    const { fit, zoomIn, zoomOut, slider, frame, scrubTo, playhead } = renderLongRecording(createFrameStore(600));
+    expect(zoomOut.disabled).toBe(true);
+    fireEvent.click(zoomIn);
+    fireEvent.click(zoomIn);
+    expect(playhead.style.left).toBe('50%');
+    expect(fit.disabled).toBe(false);
+    slider.focus();
+    expect(fireEvent.keyDown(slider, { key: 'PageDown' })).toBe(false);
+    expect(playhead.hidden).toBe(true);
+    // At frame 900, the panned viewport [750, 1050] puts the playhead at its center.
+    act(() => frame.set(900));
+    expect(playhead.style.left).toBe('50%');
+    fireEvent.keyDown(slider, { key: 'PageUp' });
+    expect(playhead.hidden).toBe(true);
+    fireEvent.keyDown(slider, { key: '0' });
+    expect(playhead.style.left).toBe('75%');
+    expect(fit.disabled).toBe(true);
+    expect(frame.get()).toBe(900);
+    expect(scrubTo).not.toHaveBeenCalled();
+  });
+
+  it('zooms around the pointer and pans with horizontal and Shift+wheel gestures', () => {
+    const { fit, ruler, frame, scrubTo, playhead } = renderLongRecording();
+    expect(playhead.style.left).toBe('25%');
+    expect(fireEvent.wheel(ruler, { ctrlKey: true, deltaY: -180, clientX: 250 })).toBe(false);
+    expect(playhead.style.left).toBe('25%');
+    fireEvent.wheel(ruler, { deltaX: 120 });
+    expect(playhead.style.left).toBe('5%');
+    fireEvent.wheel(ruler, { shiftKey: true, deltaY: -120 });
+    expect(playhead.style.left).toBe('25%');
+    expect(fireEvent.wheel(ruler, { deltaY: 100 })).toBe(true);
+    expect(playhead.style.left).toBe('25%');
+    expect(frame.get()).toBe(300);
+    expect(scrubTo).not.toHaveBeenCalled();
+    fireEvent.click(fit);
+    expect(fit.disabled).toBe(true);
+  });
+
+  it('maps a pointer seek to the visible range while preserving the full slider range', () => {
+    const { slider, scrubTo, zoomIn } = renderLongRecording();
+    fireEvent.click(zoomIn);
+    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 250 }));
+    expect(scrubTo).toHaveBeenCalledWith(450);
+    expect(slider.max).toBe('1200');
+    expect(slider.getAttribute('aria-valuetext')).toBe('0:15 / 0:40');
+    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100 }));
+    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 700 }));
+    expect(scrubTo.mock.calls).toEqual([[450], [300], [900]]);
   });
 });
 

@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
-import { FilmstripCache, sameFrames, thumbPlan } from '../lib/filmstrip.js';
+import { FilmstripCache, thumbPlan, visibleThumbPlan } from '../lib/filmstrip.js';
 import type { ThumbSampler } from '../lib/thumbsampler.js';
 import { createThumbSampler } from '../lib/thumbsampler.js';
+import type { TimelineViewport } from '../lib/timelineviewport.js';
 
 interface UseFilmstripOptions {
   src: string;
   frames: number;
   fps: number;
+  view?: TimelineViewport;
   sampler?: ThumbSampler;
   createSampler?: (src: string, fps: number) => ThumbSampler;
 }
@@ -26,12 +28,18 @@ export function useFilmstrip({
   src,
   frames,
   fps,
+  view,
   sampler,
   createSampler,
 }: UseFilmstripOptions): FilmstripStrip {
   const hostRef = useRef<HTMLDivElement>(null);
   const cacheRef = useRef<FilmstripCache | null>(null);
-  const [cells, setCells] = useState<readonly number[]>([]);
+  const [width, setWidth] = useState(0);
+  const firstFrame = view ? Math.ceil(view.start) : undefined;
+  const lastFrame = view ? Math.min(frames - 1, Math.floor(view.start + view.span)) : frames - 1;
+  const cells = useMemo(() => firstFrame === undefined
+    ? thumbPlan(width, lastFrame + 1).frames
+    : visibleThumbPlan(width, firstFrame, lastFrame), [firstFrame, lastFrame, width]);
   const source = useMemo(
     () => ({ src, fps, sampler, createSampler }),
     [src, fps, sampler, createSampler],
@@ -45,16 +53,13 @@ export function useFilmstrip({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const replan = (): void => {
-      const planned = thumbPlan(host.clientWidth, frames).frames;
-      setCells((prev) => (sameFrames(prev, planned) ? prev : planned));
-    };
+    const replan = () => setWidth(host.clientWidth);
     replan();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(replan);
     observer.observe(host);
     return () => observer.disconnect();
-  }, [frames]);
+  }, []);
 
   useEffect(() => {
     const owned = source.sampler === undefined;
@@ -83,7 +88,8 @@ export function useFilmstrip({
       request.cells,
       (frame, url) => {
         setBatch((prev) => {
-          const next = new Map(prev.cache === cache ? prev.thumbs : []);
+          const next = new Map(prev.cache === cache
+            ? [...prev.thumbs].filter(([index]) => request.cells.includes(index)) : []);
           next.set(frame, url);
           return { cache, source: request.source, thumbs: next };
         });

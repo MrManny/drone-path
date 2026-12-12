@@ -3,18 +3,20 @@
 import { useTranslation } from '../lib/i18n.js';
 import { useFilmstrip } from '../hooks/useFilmstrip.js';
 import type { ThumbSampler } from '../lib/thumbsampler.js';
+import type { TimelineViewport } from '../lib/timelineviewport.js';
 import { BusyStatus } from './BusyStatus.js';
 
 interface FilmstripProps {
   src: string;
   frames: number;
   fps: number;
+  view?: TimelineViewport;
   sampler?: ThumbSampler;
 }
 
-export function Filmstrip({ src, frames, fps, sampler }: FilmstripProps) {
+export function Filmstrip({ src, frames, fps, view, sampler }: FilmstripProps) {
   const t = useTranslation();
-  const { hostRef, cells, thumbs, busy } = useFilmstrip({ src, frames, fps, sampler });
+  const { hostRef, cells, thumbs, busy } = useFilmstrip({ src, frames, fps, view, sampler });
   return (
     <>
       <div className="filmstrip" ref={hostRef} aria-hidden="true">

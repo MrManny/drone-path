@@ -1,0 +1,21 @@
+.viewportControls {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+  flex: none;
+}
+
+.viewportControls button {
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: var(--type-label);
+  white-space: nowrap;
+}
+
+.zoomedScrubber {
+  touch-action: none;
+}
+
+:global(.timeline-lane) .telemetry {
+  overflow: hidden;
+}

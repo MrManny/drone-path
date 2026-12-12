@@ -55,6 +55,8 @@ In both layouts, map provider credits and the **Map credits** button sit in the 
 - **By maneuver:** Click a labeled shot segment, or focus it and press `Enter`, to jump to its start.
 - **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Archive recordings with saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines) also show a **Sharpness** lane.
 
+Use **Zoom in** or hold `Ctrl` and scroll over the timeline for a closer look. Horizontal scrolling or `Shift` and scrolling pans the visible time range while playback continues from its current position. Choose **Fit to recording** to show the full timeline again.
+
 See all [playback shortcuts](keyboard-shortcuts.md).
 
 The app estimates maneuvers from telemetry:

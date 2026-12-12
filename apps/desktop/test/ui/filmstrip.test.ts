@@ -188,13 +188,30 @@ describe('FilmstripCache', () => {
     });
     const seen: number[] = [];
     cache.load([1], (frame) => seen.push(frame));
+    cache.load([99], (frame) => seen.push(frame));
     cache.load([2], (frame) => seen.push(frame));
+    expect(resolvers).toHaveLength(1);
     resolvers[0]('late-1');
+    await settle();
+    expect(resolvers).toHaveLength(2);
     resolvers[1]('url-2');
     await settle();
     expect(seen).toEqual([2]);
     expect(cache.size).toBe(2);
     expect(released).toEqual([]);
+  });
+
+  it('evicts old thumbnails while keeping frames in the visible plan', async () => {
+    const grab = vi.fn(async (frame: number) => `url-${frame}`);
+    const { cache, released } = fakeCache(grab);
+    for (let frame = 1; frame <= 4 * TARGET_THUMBS; frame += 1) {
+      await new Promise<void>((done) => cache.load([0, frame], () => {}, done));
+    }
+    expect(cache.size).toBe(4 * TARGET_THUMBS);
+    expect(released).toEqual(['url-1']);
+    await new Promise<void>((done) => cache.load([0, 1], () => {}, done));
+    expect(grab.mock.calls.filter(([frame]) => frame === 0)).toHaveLength(1);
+    expect(grab.mock.calls.filter(([frame]) => frame === 1)).toHaveLength(2);
   });
 
   it('cancel stops the run while completed grabs stay cached', async () => {
