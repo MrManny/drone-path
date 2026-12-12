@@ -24,7 +24,7 @@ import type { LatLon } from 'drone-path-core/geo';
 import { pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
-import { codedDesktopError } from '#shared/errors.js';
+import { classifyError, codedDesktopError } from '#shared/errors.js';
 import { ARCHIVE_EXPORT_FORMATS } from '#shared/ipc.js';
 import type {
   ArchiveAvailability,
@@ -507,8 +507,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         try {
           withArchiveStoreFn(dbPath, () => {});
         } catch (error) {
-          unsupportedSchema =
-            errorMessage(error).includes('unsupported archive database schema version:');
+          unsupportedSchema = classifyError(error).code === 'ARCHIVE_SCHEMA_UNSUPPORTED';
           if (!unsupportedSchema) throw error;
         }
         if (!unsupportedSchema) {
