@@ -1,17 +1,14 @@
 # AGENTS.md
 
-Development instructions; the user manual lives in [docs/user/](docs/user/README.md),
-and [README.md](README.md) is the quick-start. Follow the
-[manual editing rules](packages/tooling/AGENTS.md#user-manual) when changing user docs.
+See the [quick-start](README.md) and [user manual](docs/user/README.md).
+Follow the [manual editing rules](packages/tooling/AGENTS.md#user-manual)
+when changing user docs.
 
 ## Setup & commands
 
 - Node.js 24 or 26, npm. Use `npm ci` at the root for the shared lockfile.
 - Run `npm run lint`, `npm test`, and `npm run build` at the root to check the
   whole repository (`npm run clean` removes build outputs and caches).
-- Run `npm run test:acceptance:archive` for the offline Node-only Archive
-  Cucumber suite (`specs/archive/`), and `npm run test:acceptance:desktop` after
-  `npm run build` for the Electron Desktop Cucumber suite (`specs/desktop/`).
 - For dependencies consumed by users of the published libraries (Core, Archive,
   and Engine), use a caret range for versions starting at 1.0.0 and a tilde range
   for 0.x versions. Use patch-level ranges (for example, `~1.2.3`) for application,
@@ -38,11 +35,10 @@ Cross-workspace imports always use package subpaths (`<package>/<module>`).
   from root `test/fixtures/` (`tmpDir()` + `afterEach(cleanupTmpDirs)`).
 - Unit tests (`npm test`) are deterministic and offline, needing nothing beyond
   Node: no network, tile downloads, ffmpeg/ffprobe, or browser.
-- Acceptance tests live in `acceptance/{archive,desktop,shared}/` and execute
-  canonical `.feature` specifications in `specs/`:
-  `npm run test:acceptance:archive` stays Node-only and offline (no Electron),
-  while `npm run test:acceptance:desktop` drives the built Electron app against
-  isolated local fixtures.
+- Cucumber tests in `acceptance/{archive,desktop,shared}/` execute canonical
+  specs in `specs/{archive,desktop}/`. Run `npm run test:acceptance:archive`
+  for offline Node-only tests. After `npm run build`, run
+  `npm run test:acceptance:desktop` against Electron with isolated local fixtures.
 - Behavior changes ship with tests: sunny and common rainy cases; a bug fix issue
   gets a regression test. Use parameterized tests (`describe.for`/`describe.each`)
   for bulk cases.
@@ -53,19 +49,18 @@ Cross-workspace imports always use package subpaths (`<package>/<module>`).
 
 - Use the [Gherkin scenarios skill](.agents/skills/gherkin-scenarios/SKILL.md)
   when drafting scenario proposals or reviewing acceptance specifications.
-- Every canonical `.feature` file (`**/*.feature`) and any companion document
-  under `specs/` (`specs/**`) is **human-owned**.
+- Only humans may add, edit, rename, or delete files matching `**/*.feature`
+  or `specs/**`. Keep draft wording in `.scratch/`.
 - Pull requests touching `specs/**/*.feature` require explicit sanction
   from a designated human maintainer.
 
 ## Conventions
 
-- Use American English, not British English.
+- Use American English.
 - TypeScript strict, ESM, NodeNext: relative imports carry `.js`, built-ins use
   `node:`, types via `import type`.
 - camelCase / PascalCase / UPPER_SNAKE_CASE; one concern per file.
-- Comments must carry value: say *why*, not *what* — and only where they add
-  something that is not clear from the code.
+- Use comments to explain reasoning that the code leaves implicit.
 - Progress/errors → stderr; `--json` output → stdout.
 - Errors: throw plain `Error` with a lowercase message; when catching and
   rethrowing, wrap the original with `{ cause }` instead of dropping it.
@@ -86,10 +81,9 @@ Temporary files and worktrees go in `.scratch` (git-ignored). Issues, branches,
 commits, PRs, and releases follow
 [`.agents/skills/github-etiquette/`](.agents/skills/github-etiquette/SKILL.md).
 
-Deterministic dev helpers in `scripts/` wrap repetitive GitHub tasks (each opens
-with a ≤10-line tl;dr comment and spawns external commands through
-`scripts/lib/exec.mjs` with hidden windows on Windows; PR assignment is
-best-effort):
+Deterministic GitHub helpers in `scripts/` begin with a ≤10-line summary comment
+and spawn commands through `scripts/lib/exec.mjs` with hidden windows on Windows.
+PR assignment is best-effort.
 
 - `node scripts/start-work.mjs <branch>`: assign the issue and create the
   branch.
