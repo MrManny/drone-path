@@ -21,8 +21,7 @@ and [README.md](README.md) is the quick-start. Follow the
 
 ## Workspaces
 
-Cross-workspace imports always use package subpaths (`<package>/<module>`), never
-relative paths across workspace boundaries.
+Cross-workspace imports always use package subpaths (`<package>/<module>`).
 
 | Workspace | Package | Internal deps | Owns & targeted commands |
 | --- | --- | --- | --- |
@@ -40,7 +39,7 @@ relative paths across workspace boundaries.
 - Unit tests (`npm test`) are deterministic and offline, needing nothing beyond
   Node: no network, tile downloads, ffmpeg/ffprobe, or browser.
 - Acceptance tests live in `acceptance/{archive,desktop,shared}/` and execute
-  canonical `.feature` specifications in `specs/` with strict Cucumber checks:
+  canonical `.feature` specifications in `specs/`:
   `npm run test:acceptance:archive` stays Node-only and offline (no Electron),
   while `npm run test:acceptance:desktop` drives the built Electron app against
   isolated local fixtures.
@@ -48,7 +47,7 @@ relative paths across workspace boundaries.
   gets a regression test. Use parameterized tests (`describe.for`/`describe.each`)
   for bulk cases.
 - Test observable behavior, not styling: never write unit tests based purely on
-  CSS classes or stylesheet text, and skip tests for purely visual CSS polish.
+  CSS classes or stylesheet text.
 
 ## Executable specifications & human ownership
 
@@ -81,15 +80,6 @@ relative paths across workspace boundaries.
 - Keep one home per concern.
 - Outputs must be deterministic and idempotent.
 
-## Definition of done
-
-- `npm run lint`, `npm test`, `npm run test:acceptance:archive`, `npm run build`,
-  and `npm run test:acceptance:desktop` green.
-  `safe-push` and `open-pr` already perform lint and test.
-- Docs updated (README: user-visible, here: commands and standards).
-- Release bookkeeping for `feat`/`fix` commits is defined in
-  [`.changeset/README.md`](.changeset/README.md).
-
 ## Agent helpers & GitHub
 
 Temporary files and worktrees go in `.scratch` (git-ignored). Issues, branches,
@@ -101,9 +91,9 @@ with a ≤10-line tl;dr comment and spawns external commands through
 `scripts/lib/exec.mjs` with hidden windows on Windows; PR assignment is
 best-effort):
 
-- `node scripts/start-work.mjs <branch>` — assign the issue and create the
+- `node scripts/start-work.mjs <branch>`: assign the issue and create the
   branch.
-- `node scripts/safe-push.mjs` — lint, test, and build, then push the current
+- `node scripts/safe-push.mjs`: lint, test, and build, then push the current
   branch; on failure the full error is on stderr.
-- `node scripts/open-pr.mjs <title> <body_path> [base]` — safe-push, then open
+- `node scripts/open-pr.mjs <title> <body_path> [base]`: safe-push, then open
   the PR (base defaults to `main`) with label and assignment bookkeeping.
