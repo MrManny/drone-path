@@ -22,8 +22,7 @@ import type { CameraViewSample } from './cameraview.js';
 import { TrackPicker } from './trackpicker.js';
 import type { TrackPickHandlers, TrackPickLook } from './trackpicker.js';
 
-// The injected seam is the real Leaflet module type; the call sites must still
-// consume only the narrow API the renderer uses today.
+// Accept the Leaflet module and keep renderer calls limited to the methods it needs.
 export type LeafletApi = typeof Leaflet;
 
 export interface SceneData extends FrameChannels {

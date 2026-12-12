@@ -137,7 +137,8 @@ function spawnEncoder(
     stderr += d.toString();
   });
 
-  // ffmpeg's process and stdin must never surface unhandled 'error' events (ENOENT on spawn, EPIPE on early exit); waiters must wake when the encoder dies.
+  // Handle errors from both the FFmpeg process (ENOENT on spawn) and stdin
+  // (EPIPE on early exit) so callers waiting on the encoder can stop.
   let procError: Error | null = null;
   const closed = new Promise<number | null>((resolve) => {
     ffmpegProcess.once('close', (code) => resolve(code));

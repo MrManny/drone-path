@@ -433,7 +433,7 @@ describe('ExportModal outcomes', () => {
   it('turns a raw Node error into a sentence and keeps the original as details', async () => {
     const { emitDone } = installBridge();
     await reachPhase('error', emitDone);
-    expect(screen.getByText(/A file named "blocked-folder" is in the way\./)).toBeTruthy();
+    expect(screen.getByText(/A file named "blocked-folder" already exists there\./)).toBeTruthy();
     expect(screen.getByText('Technical details')).toBeTruthy();
     expect(screen.getByText("EEXIST: file already exists, mkdir '/exports/blocked-folder'")).toBeTruthy();
   });
@@ -797,7 +797,7 @@ describe('ExportModal terminal outcomes return to the form (#282)', () => {
   it('keeps the failure sentence in place and retries on the next click', async () => {
     const { bridge, emitDone } = installBridge();
     await reachPhase('error', emitDone);
-    expect(screen.getByText(/A file named "blocked-folder" is in the way\./)).toBeTruthy();
+    expect(screen.getByText(/A file named "blocked-folder" already exists there\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await waitFor(() => expect(bridge.startExport).toHaveBeenCalledTimes(2));
   });

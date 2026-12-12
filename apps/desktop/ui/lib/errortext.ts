@@ -7,9 +7,7 @@ interface ErrorText {
   technical: string | null;
 }
 
-// One cancel sentence for every surface — the form notice after a canceled
-// run and the RENDER_CANCELED mapping below — so one event never reads two
-// ways (#282).
+// Use the same cancellation message in the form notice and the RENDER_CANCELED mapping (#282).
 export function canceledSentence(t: Translate): string {
   return t('errors.exportCanceled');
 }
