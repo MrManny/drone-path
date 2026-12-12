@@ -56,44 +56,46 @@ export interface RendererCspOptions {
 const REPLAY_DEM_ORIGIN = 'https://tiles.mapterhorn.com';
 const REPLAY_IMAGERY_ORIGIN = 'https://tiles.maps.eox.at';
 
+interface RendererCspExtraSources {
+  script: string[];
+  app: string[];
+  connect: string[];
+}
+
+function devCspExtraSources(devUrl: string): RendererCspExtraSources {
+  const parsed = new URL(devUrl);
+  const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+  return {
+    // Next.js dev mode uses eval/inline HMR chunks; production uses static script hashes.
+    script: ["'unsafe-inline'", "'unsafe-eval'"],
+    app: [APP_ORIGIN],
+    connect: [`${wsProtocol}//${parsed.host}`, APP_ORIGIN],
+  };
+}
+
+function packagedCspExtraSources(scriptHashes: readonly string[]): RendererCspExtraSources {
+  const hashes = [...new Set(scriptHashes)].sort();
+  return { script: hashes.map((hash) => `'${hash}'`), app: [], connect: [] };
+}
+
 /** Builds the renderer Content-Security-Policy header value for packaged or dev mode. */
 export function buildRendererCsp(options: RendererCspOptions = {}): string {
   const devUrl = options.devUrl ?? null;
-  if (devUrl) {
-    const parsed = new URL(devUrl);
-    const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsOrigin = `${wsProtocol}//${parsed.host}`;
-    return [
-      "default-src 'self'",
-      // Next.js dev mode uses eval/inline HMR chunks; production uses static script hashes.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-      "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' ${APP_ORIGIN} data: blob: ${REPLAY_IMAGERY_ORIGIN}`,
-      `media-src 'self' ${APP_ORIGIN}`,
-      "font-src 'self' data:",
-      `connect-src 'self' ${wsOrigin} ${APP_ORIGIN} ${REPLAY_DEM_ORIGIN}`,
-      "object-src 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'none'",
-    ].join('; ');
-  }
-
-  const hashes = [...new Set(options.scriptHashes ?? [])].sort();
-  const scriptSources = ["'self'", ...hashes.map((hash) => `'${hash}'`)];
-  return [
-    "default-src 'self'",
-    `script-src ${scriptSources.join(' ')}`,
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${REPLAY_IMAGERY_ORIGIN}`,
-    "media-src 'self'",
-    "font-src 'self' data:",
-    `connect-src 'self' ${REPLAY_DEM_ORIGIN}`,
-    "object-src 'none'",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'none'",
-  ].join('; ');
+  const extra = devUrl ? devCspExtraSources(devUrl) : packagedCspExtraSources(options.scriptHashes ?? []);
+  const directives: Array<[name: string, sources: string[]]> = [
+    ['default-src', ["'self'"]],
+    ['script-src', ["'self'", ...extra.script]],
+    ['style-src', ["'self'", "'unsafe-inline'"]],
+    ['img-src', ["'self'", ...extra.app, 'data:', 'blob:', REPLAY_IMAGERY_ORIGIN]],
+    ['media-src', ["'self'", ...extra.app]],
+    ['font-src', ["'self'", 'data:']],
+    ['connect-src', ["'self'", ...extra.connect, REPLAY_DEM_ORIGIN]],
+    ['object-src', ["'none'"]],
+    ['frame-ancestors', ["'none'"]],
+    ['base-uri', ["'self'"]],
+    ['form-action', ["'none'"]],
+  ];
+  return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ');
 }
 
 /** Returns true when a response URL belongs to the app bundle or active dev server origin. */
