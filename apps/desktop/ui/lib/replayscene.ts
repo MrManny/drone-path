@@ -115,7 +115,7 @@ export function createReplayScene({
       const { z, x, y } = event.coord.canonical;
       const size = 2 ** z;
       const launchX = Math.min(size - 1, Math.floor(anchor.x * size));
-      const launchY = Math.min(size - 1, Math.floor(anchor.y * size));
+      const launchY = Math.max(0, Math.min(size - 1, Math.floor(anchor.y * size)));
       launchTerrainLoaded ||= launchX === x && launchY === y;
     }
   });
