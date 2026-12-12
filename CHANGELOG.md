@@ -10,9 +10,10 @@
 
 ### Desktop
 
-- **New:** Show an **Update ready** button beside Help in Archive and Review
-  when a background download finishes. Open the update dialog when you are
-  ready to restart, or keep working and install the update when you quit.
+- **Updated:** Keep update downloads less distracting: when one is ready, an
+  **Update ready** button beside Help in Archive and Review opens the update
+  dialog when you are ready to restart, or you can keep working and install it
+  when you quit.
 - **Updated:** Choose **View → Map layout** to see the current Review layout
   and switch between Beside video, Picture-in-picture, and Hidden; **View**
   now lists Map appearance and App settings separately.
