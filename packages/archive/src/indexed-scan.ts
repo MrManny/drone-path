@@ -6,13 +6,16 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
 import { decimateSegments, sampleSegments } from './scan-track.js';
-import { discoverRecordings, scanRecordings } from './scanner.js';
+import { discoverRecordings, scanRecording, scanRecordings } from './scanner.js';
 import type { ScanOptions, ScanRecord } from './scanner.js';
 import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStoreAsync } from './store.js';
 import type { ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
 
 // Metadata reads are cheap but latency-bound on network and removable media.
 const STAT_CONCURRENCY = 16;
+// Every indexing path stores the same map-overview resolution for a clip.
+const OVERVIEW_MAX_POINTS = 60;
+const OVERVIEW_ZOOM = 9;
 
 export interface IndexedScanOptions extends Omit<ScanOptions, 'tools' | 'sidecarFor' | 'onTrack' | 'onGaze' | 'onSegments'> {
   db: string;
@@ -90,6 +93,46 @@ export async function inspectClipInput(
 export function fingerprintsMatch(a: ClipFingerprint, b: ClipFingerprint | null | undefined): boolean {
   return !!b && a.size === b.size && a.mtimeMs === b.mtimeMs && a.srtSize === b.srtSize
     && a.srtMtimeMs === b.srtMtimeMs && a.schemaVersion === b.schemaVersion;
+}
+
+/** True when a post-scan re-inspection shows the recording or its sidecar differs from what was scanned. */
+export function clipInputChanged(scanned: ClipInput, current: ClipInput | null): boolean {
+  return !current || scanned.sidecar !== current.sidecar || !fingerprintsMatch(scanned.fingerprint, current.fingerprint);
+}
+
+type ClipIndexCallbacks = Required<Pick<ScanOptions, 'onTrack' | 'onGaze' | 'onSegments'>>;
+
+/** Collect per-file overview, gaze, and segment data from scan callbacks and assemble each file's ClipUpdate. */
+function clipUpdateCollector() {
+  const tracks = new Map<string, Pick<ClipUpdate, 'overview' | 'samples'>>();
+  const gaze = new Map<string, NonNullable<ClipUpdate['gaze']>>();
+  const segmentsByFile = new Map<string, NonNullable<ClipUpdate['segments']>>();
+  const callbacks: ClipIndexCallbacks = {
+    onGaze: (file, samples) => gaze.set(file, samples),
+    onSegments: (file, shots) => segmentsByFile.set(file, shots),
+    onTrack: (file, segments) => {
+      tracks.set(file, {
+        overview: decimateSegments(segments, OVERVIEW_MAX_POINTS, OVERVIEW_ZOOM),
+        samples: sampleSegments(segments),
+      });
+    },
+  };
+  const update = (record: ScanRecord, fingerprint: ClipFingerprint): ClipUpdate => ({
+    key: archiveClipKey(record.path), availability: 'online', fingerprint, record,
+    ...tracks.get(record.path) ?? { overview: [], samples: [] },
+    gaze: gaze.get(record.path),
+    segments: segmentsByFile.get(record.path),
+  });
+  return { callbacks, update };
+}
+
+/** Scan one recording into the ClipUpdate that indexes it, using the inspected input's sidecar and fingerprint. */
+export async function scanClipUpdate(
+  file: string, { sidecar, fingerprint }: ClipInput, { tools, signal }: Pick<ScanOptions, 'tools' | 'signal'>,
+): Promise<ClipUpdate> {
+  const collector = clipUpdateCollector();
+  const record = await scanRecording(file, { tools, signal, sidecarFor: () => sidecar, ...collector.callbacks });
+  return collector.update(record, fingerprint);
 }
 
 async function scanRoots(
@@ -180,18 +223,12 @@ async function probeChanges(
   pending: ReadonlyMap<string, ClipInput>, { concurrency, signal, getTools, onRecord }: IndexedScanOptions,
 ): Promise<ClipUpdate[]> {
   if (pending.size === 0) return [];
-  const tracks = new Map<string, Pick<ClipUpdate, 'overview' | 'samples'>>();
-  const gaze = new Map<string, NonNullable<ClipUpdate['gaze']>>();
-  const segmentsByFile = new Map<string, NonNullable<ClipUpdate['segments']>>();
+  const collector = clipUpdateCollector();
   const tools = await getTools();
   const scanned = await scanRecordings([...pending.keys()], {
     tools, concurrency, signal, onRecord,
     sidecarFor: (file) => pending.get(file)?.sidecar,
-    onGaze: (file, samples) => gaze.set(file, samples),
-    onSegments: (file, shots) => segmentsByFile.set(file, shots),
-    onTrack: (file, segments) => {
-      tracks.set(file, { overview: decimateSegments(segments, 60, 9), samples: sampleSegments(segments) });
-    },
+    ...collector.callbacks,
   });
   const updates: ClipUpdate[] = [];
   const sidecarFor = createSrtSidecarLookup();
@@ -199,16 +236,10 @@ async function probeChanges(
   for (const [index, record] of scanned.entries()) {
     signal?.throwIfAborted();
     const original = pending.get(record.path)!;
-    const current = settled(rechecked[index]);
-    if (!current || original.sidecar !== current.sidecar || !fingerprintsMatch(original.fingerprint, current.fingerprint)) {
+    if (clipInputChanged(original, settled(rechecked[index]))) {
       throw new Error(`recording changed during scan, rerun the scan: ${record.path}`);
     }
-    updates.push({
-      key: archiveClipKey(record.path), availability: 'online', fingerprint: original.fingerprint, record,
-      ...tracks.get(record.path) ?? { overview: [], samples: [] },
-      gaze: gaze.get(record.path),
-      segments: segmentsByFile.get(record.path),
-    });
+    updates.push(collector.update(record, original.fingerprint));
   }
   return updates;
 }
