@@ -20,18 +20,16 @@ export interface ReviewTelemetryOverlayProps {
   source?: Partial<LiveHudSource> | null;
   frame?: FrameSource;
   enabled: boolean;
-  placement: 'footage' | 'map';
   style?: MapStyle;
   trailColor?: string | null;
   headingFormat?: HeadingFormat;
 }
 
-/** Live telemetry HUD chips overlaid on the Review footage or map. */
+/** Live telemetry HUD chips overlaid on the Review footage. */
 export function ReviewTelemetryOverlay({
   source,
   frame,
   enabled,
-  placement,
   style,
   trailColor = null,
   headingFormat = 'arrow',
@@ -49,7 +47,7 @@ export function ReviewTelemetryOverlay({
 
   return (
     <div
-      className={`review-telemetry-overlay hud-readout-stack review-telemetry-${placement}`}
+      className="review-telemetry-overlay hud-readout-stack review-telemetry-footage"
       role="group"
       aria-label={t('menumodel.liveTelemetry')}
       style={chipStyle}

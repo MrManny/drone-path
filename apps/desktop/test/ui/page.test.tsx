@@ -648,7 +648,6 @@ describe('map zoom reset on open (#270)', () => {
     expect(harness.bridge.pickRecording).toHaveBeenCalledWith({
       settings: expect.objectContaining({ zoom: 0 }),
     });
-    expect(screen.getByText('auto-fit')).toBeTruthy();
     clickMenuItem('Settings…');
     expect(
       (screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-fit zoom' })).checked,

@@ -34,7 +34,7 @@ export function sameStripTelemetry(a: StripTelemetry, b: StripTelemetry): boolea
   return a.speed === b.speed && a.alt === b.alt;
 }
 
-/** Rounded live telemetry for the on-map export-style HUD overlay. */
+/** Rounded live telemetry for Review map and footage readouts. */
 export interface LiveHudTelemetry {
   headingDeg: number | null;
   alt: number | null;

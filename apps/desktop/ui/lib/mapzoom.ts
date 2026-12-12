@@ -3,10 +3,9 @@ import { zoomLimits } from 'drone-path-engine/plan';
 
 /** What the zoom stepper needs from the settings side; the map card knows the visible level. */
 export interface ZoomControls {
-  zoom: number;
   style: MapStyle;
   onStep: (delta: 1 | -1) => void;
-  /** Announcement for a refused step at a limit; the stepper carries it to screen readers. */
+  /** Announcement for a refused step at the minimum level. */
   notice?: string;
 }
 

@@ -11,6 +11,7 @@ import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { ReviewMapMode, StageLayout } from '../lib/layout.js';
 import type { PipRect } from '../lib/piplayout.js';
 import { stepPinnedZoom } from '../lib/mapzoom.js';
+import type { ZoomControls } from '../lib/mapzoom.js';
 import type { ReplayCameraControls } from '../lib/replaycamera.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import type { TrackSeek } from '../lib/trackseek.js';
@@ -64,12 +65,7 @@ export interface PlayerViewModel {
     telemetryPlacement: ReviewTelemetryPlacement;
     cameraViewEnabled: boolean;
     onToggleCameraView?: () => void;
-    zoomControls: {
-      zoom: number;
-      style: RenderConfig['style'];
-      onStep: (delta: 1 | -1) => void;
-      notice: string;
-    };
+    zoomControls: ZoomControls;
     railWidth: number | null;
     onRailWidthChange: (width: number | null) => void;
     pipRect: PipRect | null;
@@ -97,7 +93,7 @@ export function usePlayerView({
   const t = useTranslation();
   const locale = useLocale();
   const { video, durationSec } = session;
-  const { style, zoom } = settings;
+  const { style } = settings;
   const hasMap = session.scene !== null;
   const sceneData = useMemo(
     () =>
@@ -141,17 +137,14 @@ export function usePlayerView({
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
   // never speak for a level that arrived through another entry point (#271).
-  const [zoomNotice, setZoomNotice] = useState<{ level: number; direction: 1 | -1 } | null>(null);
+  const [zoomNotice, setZoomNotice] = useState<number | null>(null);
   const currentZoom = sceneData?.zoom ?? settings.zoom;
   const stepZoom = useCallback(
     (delta: 1 | -1) => {
       if (!sceneData) return;
       const pinned = stepPinnedZoom(sceneData.zoom, delta, style);
       if (pinned === null) {
-        setZoomNotice({
-          level: sceneData.zoom,
-          direction: delta,
-        });
+        if (delta < 0) setZoomNotice(sceneData.zoom);
         return;
       }
       setZoomNotice(null);
@@ -160,11 +153,7 @@ export function usePlayerView({
     [settings, style, sceneData, onSettingsChange],
   );
   const zoomNoticeText =
-    zoomNotice !== null && zoomNotice.level === currentZoom
-      ? zoomNotice.direction > 0
-        ? t('zoomStepper.alreadyAtMaximum')
-        : t('zoomStepper.alreadyAtMinimum')
-      : '';
+    zoomNotice === currentZoom ? t('zoomStepper.alreadyAtMinimum') : '';
 
   const replayCameraRef = useRef<ReplayCameraControls | null>(null);
   const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {
@@ -230,7 +219,7 @@ export function usePlayerView({
       telemetryPlacement,
       cameraViewEnabled,
       onToggleCameraView,
-      zoomControls: { zoom, style, onStep: stepZoom, notice: zoomNoticeText },
+      zoomControls: { style, onStep: stepZoom, notice: zoomNoticeText },
       railWidth,
       onRailWidthChange: setRailWidth,
       pipRect,

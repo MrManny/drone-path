@@ -24,7 +24,8 @@ import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
 import { ReplayBuildings } from './ReplayBuildings.js';
 import { MapStrip } from './MapStrip.js';
-import { ReviewTelemetryOverlay } from './ReviewTelemetryOverlay.js';
+import { MapTelemetryRow } from './MapTelemetryRow.js';
+import { ZoomStepper } from './ZoomStepper.js';
 
 export interface ReplayDisplayState {
   active3d: boolean;
@@ -87,13 +88,14 @@ function CameraViewStatusReadout({
     return status;
   }, [data, frame, mode]);
   const status = useSyncExternalStore(frame.subscribe, getSnapshot, getSnapshot);
-  const label =
-    status === 'footprint'
-      ? t('mapCard.cameraViewEstimated')
-      : status === 'direction'
+  if (status === 'footprint') return null;
+  return (
+    <span role="status">
+      {status === 'direction'
         ? t('mapCard.cameraViewDirectionOnly')
-        : t('mapCard.cameraViewUnavailable');
-  return <span role="status">{label}</span>;
+        : t('mapCard.cameraViewUnavailable')}
+    </span>
+  );
 }
 
 export function MapCard({
@@ -268,47 +270,47 @@ export function MapCard({
             />
           </div>
         ) : null}
-        <div className="map-card-controls">
-          <div className="replay-toolbar">
-            <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
-              <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
-              <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
-            </div>
-            <button
-              type="button"
-              className="replay-camera-view"
-              aria-label={t('mapCard.cameraView')}
-              aria-pressed={cameraViewEnabled}
-              title={t('mapCard.cameraView')}
-              onClick={onToggleCameraView}
-            >
-              <Camera aria-hidden="true" />
-            </button>
-            {cameraViewEnabled ? (
-              <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
-            ) : null}
-            {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-            {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
-            {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+      </div>
+      <div className="map-card-toolbar" role="group" aria-label={t('mapCard.controls')}>
+        <div className="map-toolbar-view">
+          <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+            <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+            <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
           </div>
-          <ReviewTelemetryOverlay
-            placement="map"
-            source={data}
-            frame={frame}
-            enabled={showTelemetry && telemetryPlacement === 'map'}
-            style={data.style}
-            trailColor={data.trailColor}
-            headingFormat={data.headingFormat}
-          />
+          <button
+            type="button"
+            className="replay-camera-view"
+            aria-label={t('mapCard.cameraView')}
+            aria-pressed={cameraViewEnabled}
+            title={t('mapCard.cameraViewHint')}
+            onClick={onToggleCameraView}
+          >
+            <Camera aria-hidden="true" />
+          </button>
+          {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
+        </div>
+        {!replayReady && zoomControls ? (
+          <ZoomStepper visibleZoom={data.zoom} style={zoomControls.style} onStep={zoomControls.onStep} />
+        ) : null}
+        <div className="map-toolbar-status">
+          {cameraViewEnabled ? (
+            <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
+          ) : null}
+          {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
+          {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+          {!replayReady && zoomControls ? <span role="status">{zoomControls.notice}</span> : null}
         </div>
       </div>
+      <MapTelemetryRow
+        source={data}
+        frame={frame}
+        enabled={showTelemetry && telemetryPlacement === 'map'}
+        headingFormat={data.headingFormat}
+      />
       <MapStrip
-        layout={layout}
         telemetrySource={data}
         showTelemetry={showTelemetry && telemetryPlacement === 'outside'}
         frame={frame}
-        zoomControls={replayReady ? undefined : zoomControls}
-        visibleZoom={data.zoom}
       />
       {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
       {resizeHandles.map(({ handle, label }) => (

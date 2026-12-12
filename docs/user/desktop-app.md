@@ -40,6 +40,10 @@ Choose a mode from the **Map** menu. Your selection carries across recordings un
 - **Picture-in-Picture** places the map over the video. Drag the move handle to reposition it, drag any edge or corner to resize it, or choose **Reset PiP layout** to restore its default position and size.
 - **Off** hides the map.
 
+In both layouts, the toolbar below the map contains **2D/3D** and **Camera view**. In 2D, use **−** and **+** to zoom one level at a time. The scale bar shows the distance on the map.
+
+With **View → Live telemetry → On map**, Heading, Altitude, and Speed appear below the toolbar. A dash marks a missing reading. The row disappears when all three readings are unavailable or live telemetry is off.
+
 In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
 
 ![Recording and synchronized flight map side by side in the review workspace](../images/app-review-split.jpg)
@@ -68,13 +72,13 @@ The app estimates maneuvers from telemetry:
 
 ### Camera view
 
-Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
+Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. The pressed button shows when the overlay is enabled. Hover over it for estimation details. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
 
 ![Review shows the estimated camera footprint in blue on the 2D map beside the synchronized footage](../images/app-review-camera-view.jpg)
 
 > **Camera view is an estimate.** The 2D ground footprint assumes flat ground at takeoff elevation and a typical wide-angle lens (75° × 50° FOV), so terrain slope, zoom lenses, and sensor crops shift the real coverage.
 
-| Status | 2D map | 3D replay | When it appears |
+| Camera information | 2D map | 3D replay | When it appears |
 | --- | --- | --- | --- |
 | **Estimated camera view** | Ground footprint polygon and dashed sightline | Dashed sightline and open corner marks anchored to the drone (bearing and tilt) | Embedded gimbal telemetry has yaw, pitch, and a fresh GPS fix (2D also needs downward pitch and relative altitude). |
 | **Direction only (estimate)** | Dashed sightline and direction arrow | Level dashed sightline and open corner marks (bearing only) | Gimbal yaw and GPS are available, but 2D cannot project a ground footprint (near-horizon/upward pitch or missing altitude) or 3D lacks gimbal pitch. |

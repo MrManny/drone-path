@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -273,7 +273,7 @@ describe('MapCard chip strip (#236, #475)', () => {
   const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
 
   it.for(['split', 'overlay'] as const)(
-    'mounts the strip outside the map area when telemetry or zoom is present in the %s layout',
+    'mounts the outside telemetry strip below the toolbar in the %s layout',
     (layout) => {
       const { container } = render(
         <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
@@ -283,12 +283,12 @@ describe('MapCard chip strip (#236, #475)', () => {
       const strip = card.querySelector('.map-card-strip') as HTMLElement;
       expect(map).toBeTruthy();
       expect(strip).toBeTruthy();
-      expect(map.nextElementSibling).toBe(strip);
+      expect(map.nextElementSibling?.nextElementSibling).toBe(strip);
       expect(strip.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
     },
   );
 
-  it('renders no strip when neither telemetry nor zoom controls are present', () => {
+  it('renders no outside strip when telemetry is absent', () => {
     const { container } = render(<MapCard data={DATA} onScene={() => {}} layout="split" />);
     expect(container.querySelector('.map-card-strip')).toBeNull();
   });
@@ -300,7 +300,7 @@ describe('MapCard chip strip (#236, #475)', () => {
     expect(card.querySelector('.busy-status')?.parentElement).toBe(card);
   });
 
-  it('keeps one strip alive across layout swaps when zoom or telemetry is shown', () => {
+  it('keeps one strip alive across layout swaps when telemetry is shown', () => {
     const { container, rerender } = render(
       <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout="split" zoomControls={CONTROLS} />,
     );
@@ -312,36 +312,46 @@ describe('MapCard chip strip (#236, #475)', () => {
   });
 });
 
-describe('MapCard zoom column (#270, #272)', () => {
+describe('MapCard toolbar (#737)', () => {
   const ZOOM_DATA = { zoom: 14 } as SceneData;
-  const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
+  const CONTROLS = { style: 'satellite' as const, onStep: () => {} };
 
-  it('mounts the bare stepper inside the strip below the map in split view', () => {
+  it.for(['split', 'overlay'] as const)('shows the shared 2D controls right below the %s map', (layout) => {
     const { container } = render(
-      <MapCard data={ZOOM_DATA} onScene={() => {}} layout="split" zoomControls={CONTROLS} />,
+      <MapCard data={ZOOM_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
     );
-    const card = container.querySelector('.map-card') as HTMLElement;
-    const map = card.querySelector('.map-card-map') as HTMLElement;
-    const strip = card.querySelector('.map-card-strip') as HTMLElement;
-    expect(strip).toBeTruthy();
-    expect(map.nextElementSibling).toBe(strip);
-    expect(container.querySelector('.map-card-zoom')).toBeNull();
-    const zoomColumn = strip.querySelector('.map-strip-zoom') as HTMLElement;
-    expect(zoomColumn.querySelector('.map-zoom-stepper')).toBeTruthy();
-    expect(zoomColumn.querySelector('.label')?.textContent).toBe('Zoom');
+    const toolbar = screen.getByRole('group', { name: 'Map controls' });
+    expect(container.querySelector('.map-card-map')?.nextElementSibling).toBe(toolbar);
+    expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '3D' }).getAttribute('aria-pressed')).toBe('false');
+    const zoom = screen.getByRole('group', { name: 'Zoom level' });
+    expect(within(zoom).getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: 'Zoom out' }),
+      screen.getByRole('button', { name: 'Zoom in' }),
+    ]);
+    expect(zoom.textContent).toBe('');
+    expect(toolbar.contains(zoom)).toBe(true);
+  });
+
+  it('hides the 2D zoom controls while replay is active and restores them in 2D', () => {
+    render(<MapCard data={ZOOM_DATA} onScene={() => {}} layout="split" zoomControls={CONTROLS} />);
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByText('Ready replay'));
+    expect(screen.queryByRole('group', { name: 'Zoom level' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
     expect(screen.getByRole('group', { name: 'Zoom level' })).toBeTruthy();
   });
 
-  it('renders the zoom readout but no stepper in the compact PiP card (#287)', () => {
-    const { container } = render(
-      <MapCard data={ZOOM_DATA} onScene={() => {}} layout="overlay" zoomControls={CONTROLS} />,
+  it('announces the minimum zoom refusal through a status in the toolbar', () => {
+    render(
+      <MapCard
+        data={{ ...ZOOM_DATA, zoom: 2 }}
+        onScene={() => {}}
+        layout="overlay"
+        zoomControls={{ ...CONTROLS, notice: 'Already zoomed all the way out' }}
+      />,
     );
-    const zoomColumn = container.querySelector('.map-strip-zoom') as HTMLElement;
-    expect(zoomColumn.querySelector('.map-zoom-level')).toBeTruthy();
-    expect(zoomColumn.querySelector('.map-zoom-stepper')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Zoom level' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+    expect(screen.getByText('Already zoomed all the way out').getAttribute('role')).toBe('status');
   });
 
   it('steps through the supplied zoom controls', () => {
@@ -368,7 +378,7 @@ describe('MapCard zoom column (#270, #272)', () => {
         layout="split"
       />,
     );
-    expect(container.querySelector('.map-strip-zoom')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Zoom level' })).toBeNull();
     expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 12 m');
   });
 });
@@ -431,7 +441,7 @@ describe('MapCard wheel zoom (#616)', () => {
         zoomControls={{ ...CONTROLS, onStep }}
       />,
     );
-    const strip = container.querySelector('.map-card-strip') as HTMLElement;
+    const strip = container.querySelector('.map-card-toolbar') as HTMLElement;
     const card = container.querySelector('.map-card') as HTMLElement;
     const stripEvent = dispatchWheel(strip, -120);
     const cardEvent = dispatchWheel(card, 120);
@@ -493,7 +503,7 @@ describe('MapCard wheel zoom (#616)', () => {
     );
 
     const toggle = screen.getByRole('button', { name: 'Camera view' });
-    expect(toggle.getAttribute('title')).toBe('Camera view');
+    expect(toggle.getAttribute('title')).toContain('estimate');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByText('Estimated camera view')).toBeNull();
 
@@ -513,7 +523,7 @@ describe('MapCard wheel zoom (#616)', () => {
 
     const pipToggle = screen.getByRole('button', { name: 'Camera view' });
     expect(pipToggle.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Estimated camera view')).toBeTruthy();
+    expect(screen.queryByText('Estimated camera view')).toBeNull();
 
     act(() => frame.set(1));
     expect(screen.getByText('Direction only (estimate)')).toBeTruthy();
@@ -555,7 +565,7 @@ describe('MapCard wheel zoom (#616)', () => {
     fireEvent.click(screen.getByText('Ready replay'));
     const toggle3d = screen.getByRole('button', { name: 'Camera view' });
     expect(toggle3d.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Estimated camera view')).toBeTruthy();
+    expect(screen.queryByText('Estimated camera view')).toBeNull();
 
     // Scrubbing in 3D updates status: yaw-only -> Direction only, missing -> Unavailable.
     act(() => frame.set(1));
@@ -585,27 +595,7 @@ describe('MapCard style contract (#236, #475)', () => {
     expect(cssText).toMatch(/\.map-card \{[^}]*flex-direction: column/);
     expect(cssText).toMatch(/\.map-card-map \{[^}]*flex: 1 1 auto/);
     expect(cssText).toMatch(/\.map-card-strip \{[^}]*flex: none/);
-    expect(cssText).toMatch(/\.map-card-strip \{[^}]*display: flex/);
     expect(cssText).toMatch(/\.map-strip-telemetry \{[^}]*font-variant-numeric: tabular-nums/);
-  });
-
-  it('keeps zoom stepper bare with no pill container or borders (#272)', () => {
-    expect(cssText).not.toContain('.map-zoom-pill');
-    expect(cssText).not.toContain('.map-card-zoom');
-    const group = /\.map-zoom-stepper \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
-    expect(group).not.toContain('border');
-    expect(group).not.toContain('background');
-    const buttons = /\.map-zoom-stepper button \{([^}]*)\}/.exec(cssText)?.[1] ?? '';
-    expect(buttons).toContain('border: 0');
-    expect(buttons).toContain('background: transparent');
-  });
-
-  it('scales the compact overlay strip down in the PiP card', () => {
-    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-telemetry \{[^}]*font-size: 11px/);
-    expect(cssText).toMatch(/\.map-card-overlay \.map-strip-zoom \.label \{[^}]*font-size: 9px/);
-    expect(cssText).toMatch(
-      /\.map-card-overlay \.map-strip-zoom > \.map-zoom-level \{[^}]*font-size: 12px[^}]*line-height: 20px/,
-    );
   });
 
   it('keeps media status clear of the split and PiP map markers', () => {
@@ -616,13 +606,4 @@ describe('MapCard style contract (#236, #475)', () => {
     expect(cssText).toMatch(/\.map-card-overlay > \.busy-status \{[^}]*bottom: auto/);
   });
 
-  it('keeps replay overlay controls translucent at rest and solid opaque on hover or focus (#477, #478)', () => {
-    expect(cssText).not.toContain('.replay-altitude-reference');
-    expect(cssText).not.toContain('.replay-camera-adjustments');
-    expect(cssText).toMatch(/\.replay-toolbar \{[^}]*opacity: 0\.78/);
-    expect(cssText).toMatch(
-      /\.map-card-map:hover \.replay-toolbar,\s*\.replay-toolbar:focus-within \{[^}]*opacity: 1/,
-    );
-    expect(cssText).toMatch(/\.replay-toolbar span,\s*\.replay-dimensions,\s*button\.replay-buildings \{[^}]*background: var\(--surface-1\)/);
-  });
 });

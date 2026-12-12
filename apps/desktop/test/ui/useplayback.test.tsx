@@ -29,7 +29,7 @@ function Harness({
       <input type="range" ref={api.scrubRef} />
       <span ref={api.timeRef} />
       {telemetry ? (
-        <MapStrip layout="split" telemetrySource={telemetry} frame={api.frame} visibleZoom={14} />
+        <MapStrip telemetrySource={telemetry} frame={api.frame} />
       ) : null}
     </>
   );
