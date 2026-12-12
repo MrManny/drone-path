@@ -16,19 +16,43 @@ import { ModalHost } from '../components/ModalHost.js';
 import { useAppModals } from '../hooks/useAppModals.js';
 import { useArchiveWorkspace } from '../hooks/useArchiveWorkspace.js';
 import { useLanguageSettings } from '../hooks/useLanguageSettings.js';
+import { usePersistedPreference } from '../hooks/usePersistedPreference.js';
+import type { PersistedPreference } from '../hooks/usePersistedPreference.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import { LanguageProvider } from '../lib/i18n.js';
 import { normalizeZoom, resetZoom } from '../lib/mapzoom.js';
 import { pickRecordingFlow } from '../lib/pickflow.js';
 import { pickReducer } from '../lib/pickstate.js';
 
+const SETTINGS_PREFERENCE: PersistedPreference<RenderConfig> = {
+  initial: DEFAULT_CONFIG,
+  load: (bridge) => bridge.getSettings(),
+  // Stored settings may predate the Zoom field rule (#271).
+  accept: normalizeZoom,
+  save: (bridge, next) => bridge.saveSettings(settingsPatchOf(next)),
+};
+
+const REVIEW_TELEMETRY_PREFERENCE: PersistedPreference<boolean> = {
+  initial: true,
+  load: (bridge) => bridge.getReviewTelemetry?.(),
+  accept: (loaded) => (typeof loaded === 'boolean' ? loaded : undefined),
+  save: (bridge, next) => bridge.saveReviewTelemetry?.(next),
+};
+
+const REVIEW_TELEMETRY_PLACEMENT_PREFERENCE: PersistedPreference<ReviewTelemetryPlacement, unknown> = {
+  initial: DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  load: (bridge) => bridge.getReviewTelemetryPlacement?.(),
+  accept: (loaded) => (isReviewTelemetryPlacement(loaded) ? loaded : undefined),
+  save: (bridge, next) => bridge.saveReviewTelemetryPlacement?.(next),
+};
+
 export default function Page() {
   const [pickState, dispatch] = useReducer(pickReducer, { kind: 'idle' });
   const [loaded, setLoaded] = useState<LoadedPlayerSession | null>(null);
-  const [settings, setSettings] = useState<RenderConfig>(DEFAULT_CONFIG);
-  const [reviewTelemetry, setReviewTelemetry] = useState(true);
-  const [reviewTelemetryPlacement, setReviewTelemetryPlacement] = useState<ReviewTelemetryPlacement>(
-    DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
+  const [settings, handleSettingsChange, setSettings] = usePersistedPreference(SETTINGS_PREFERENCE);
+  const [reviewTelemetry, changeReviewTelemetry] = usePersistedPreference(REVIEW_TELEMETRY_PREFERENCE);
+  const [reviewTelemetryPlacement, handleChangeReviewTelemetryPlacement] = usePersistedPreference(
+    REVIEW_TELEMETRY_PLACEMENT_PREFERENCE,
   );
   const modals = useAppModals();
   const language = useLanguageSettings();
@@ -37,102 +61,11 @@ export default function Page() {
   const nextId = useRef(0);
   const picking = useRef(false);
   const openAttemptRef = useRef(0);
-  const settingsVersion = useRef(0);
-  const reviewTelemetryVersion = useRef(0);
-  const reviewTelemetryPlacementVersion = useRef(0);
   const archive = useArchiveWorkspace();
 
-  useEffect(() => {
-    const bridge = tryAppBridge();
-    if (!bridge) return;
-    let cancelled = false;
-    const version = settingsVersion.current;
-    void (async () => {
-      try {
-        const resolved = await bridge.getSettings();
-        // Stored settings may predate the Zoom field rule (#271).
-        if (!cancelled && settingsVersion.current === version) {
-          setSettings(normalizeZoom(resolved));
-        }
-      } catch {
-        // Keep defaults if loading settings fails.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const bridge = tryAppBridge();
-    if (!bridge?.getReviewTelemetry) return;
-    let cancelled = false;
-    const version = reviewTelemetryVersion.current;
-    void (async () => {
-      try {
-        const resolved = await bridge.getReviewTelemetry();
-        if (!cancelled && reviewTelemetryVersion.current === version && typeof resolved === 'boolean') {
-          setReviewTelemetry(resolved);
-        }
-      } catch {
-        // Keep default (true) if loading preference fails.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const bridge = tryAppBridge();
-    if (!bridge?.getReviewTelemetryPlacement) return;
-    let cancelled = false;
-    const version = reviewTelemetryPlacementVersion.current;
-    void (async () => {
-      try {
-        const resolved = await bridge.getReviewTelemetryPlacement();
-        if (
-          !cancelled &&
-          reviewTelemetryPlacementVersion.current === version &&
-          isReviewTelemetryPlacement(resolved)
-        ) {
-          setReviewTelemetryPlacement(resolved);
-        }
-      } catch {
-        // Keep default ('outside') if loading preference fails.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleSettingsChange = useCallback((next: RenderConfig) => {
-    settingsVersion.current += 1;
-    setSettings(next);
-    void tryAppBridge()
-      ?.saveSettings(settingsPatchOf(next))
-      .catch(() => {});
-  }, []);
-
   const handleToggleReviewTelemetry = useCallback(() => {
-    reviewTelemetryVersion.current += 1;
-    setReviewTelemetry((prev) => {
-      const next = !prev;
-      void tryAppBridge()
-        ?.saveReviewTelemetry?.(next)
-        .catch(() => {});
-      return next;
-    });
-  }, []);
-
-  const handleChangeReviewTelemetryPlacement = useCallback((next: ReviewTelemetryPlacement) => {
-    reviewTelemetryPlacementVersion.current += 1;
-    setReviewTelemetryPlacement(next);
-    void tryAppBridge()
-      ?.saveReviewTelemetryPlacement?.(next)
-      .catch(() => {});
-  }, []);
+    changeReviewTelemetry(!reviewTelemetry);
+  }, [changeReviewTelemetry, reviewTelemetry]);
 
   useEffect(() => {
     const bridge = tryAppBridge();
@@ -188,7 +121,7 @@ export default function Page() {
         }
       })();
     },
-    [settings, resetForRecording],
+    [settings, resetForRecording, setSettings],
   );
 
   const handlePick = useCallback(() => {
