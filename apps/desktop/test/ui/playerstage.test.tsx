@@ -147,6 +147,43 @@ describe('PlayerStage resizable map pane (#476)', () => {
     expect(sep.getAttribute('aria-valuenow')).toBe('522');
   });
 
+  it('fits to the current pane height on double-click and keeps pointer resizing available', () => {
+    const { container } = render(<StageHarness />);
+    const stage = container.querySelector<HTMLElement>('.stage')!;
+    const pane = container.querySelector<HTMLElement>('.pane-video')!;
+    const video = container.querySelector('video')!;
+    vi.spyOn(stage, 'clientWidth', 'get').mockReturnValue(1600);
+    const height = vi.spyOn(pane, 'clientHeight', 'get').mockReturnValue(576);
+    vi.spyOn(video, 'videoWidth', 'get').mockReturnValue(1920);
+    vi.spyOn(video, 'videoHeight', 'get').mockReturnValue(1080);
+    fireEvent.loadedMetadata(video);
+    act(() => {
+      observers[0].cb([] as never, {} as never);
+    });
+
+    const sep = screen.getByRole('separator', { name: 'Resize map pane' });
+    fireEvent.doubleClick(sep);
+    expect(sep.getAttribute('aria-valuenow')).toBe('528');
+    fireEvent.doubleClick(sep);
+    expect(sep.getAttribute('aria-valuenow')).toBe('528');
+
+    pointer('pointerdown', sep, { clientX: 1040, button: 0 });
+    pointer('pointermove', window, { clientX: 1000 });
+    pointer('pointerup', window);
+    expect(sep.getAttribute('aria-valuenow')).toBe('568');
+
+    height.mockReturnValue(540);
+    fireEvent.doubleClick(sep);
+    expect(sep.getAttribute('aria-valuenow')).toBe('592');
+  });
+
+  it('keeps the existing split when stage dimensions are unavailable', () => {
+    render(<StageHarness initialWidth={340} />);
+    const sep = screen.getByRole('separator', { name: 'Resize map pane' });
+    fireEvent.doubleClick(sep);
+    expect(sep.getAttribute('aria-valuenow')).toBe('340');
+  });
+
   it('re-clamps custom width when the stage shrinks on ResizeObserver', () => {
     render(<StageHarness layout="split" initialWidth={900} />);
     const stage = document.querySelector('.stage') as HTMLElement;

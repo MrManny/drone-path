@@ -515,16 +515,18 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.review-video-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--video-aspect, 1)));
+  aspect-ratio: var(--video-aspect, 1);
   overflow: hidden;
-  background: var(--frame-bg);
-  border: 0;
   border-radius: var(--radius-panel);
 }
-.pane-video:fullscreen {
-  border-radius: 0;
-  background: var(--frame-bg);
-}
-.pane-video video {
+.review-video-frame video {
   position: absolute;
   inset: 0;
   width: 100%;
