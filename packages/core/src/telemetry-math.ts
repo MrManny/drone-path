@@ -1,3 +1,4 @@
+import { codedError } from './errors.js';
 import { bearingDeg, circularMeanDeg, haversineM, wrapLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 import type { CamMetaMethod } from './cammeta-decode.js';
@@ -377,7 +378,9 @@ export function computeTelemetry(
   const { samples, source, method, noLock } = loaded;
   const fixes = samples.filter(isFixSample);
   if (fixes.length < MIN_TELEMETRY_FIXES) {
-    throw new Error(`telemetry has fewer than ${MIN_TELEMETRY_FIXES} GPS fixes`);
+    throw codedError(`telemetry has fewer than ${MIN_TELEMETRY_FIXES} GPS fixes`, {
+      code: 'NO_TELEMETRY',
+    });
   }
 
   const { bbox, trackDistanceM, distanceByFix } = computeTrackStats(fixes);
