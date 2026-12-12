@@ -4,6 +4,8 @@ import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
+import { integerInRange } from './option-parsers.js';
+
 interface ExtractFrameOptions {
   at: string;
   maxWidth?: number;
@@ -14,25 +16,13 @@ interface ExtractFrameOptions {
   json?: boolean;
 }
 
-function parseMaxWidth(text: string): number {
-  const trimmed = text.trim();
-  if (!/^\d+$/u.test(trimmed)) {
-    throw new Error('expected a positive integer for --max-width');
-  }
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw new Error('expected a positive integer for --max-width');
-  }
-  return value;
-}
-
 export async function runExtractFrame(argv: string[]): Promise<void> {
   const program = new Command('drone-path extract-frame')
     .description('Extract targeted JPEG keyframes and telemetry snapshots from a recording.')
     .exitOverride()
     .argument('<video>', 'recording video file')
     .requiredOption('--at <specs>', 'comma-separated timestamps (s) or frames (fN, frame:N)')
-    .option('--max-width <px>', 'maximum output width in pixels, preserving aspect ratio', parseMaxWidth)
+    .option('--max-width <px>', 'maximum output width in pixels, preserving aspect ratio', integerInRange(1, undefined, 'a positive integer for --max-width'))
     .option('--out-dir <dir>', 'output directory (defaults to video directory)')
     .option('--sharpness', 'analyze decoded luminance sharpness for each extracted frame')
     .option('--ffmpeg <path>', 'path to the ffmpeg executable')

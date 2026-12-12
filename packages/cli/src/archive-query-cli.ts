@@ -15,6 +15,8 @@ import type { SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
+import { decimal, integerInRange, unitInterval } from './option-parsers.js';
+
 interface QueryOptions {
   archiveDb?: string;
   json?: boolean;
@@ -32,11 +34,6 @@ interface ListOptions extends QueryOptions {
   tag?: string[];
 }
 
-function decimal(text: string): number {
-  const value = text.trim();
-  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu.test(value) ? Number(value) : NaN;
-}
-
 function meters(text: string): number {
   const value = decimal(text);
   if (!Number.isFinite(value) || value < 0) throw new Error('expected a nonnegative distance in meters');
@@ -48,39 +45,11 @@ function availability(text: string): ArchiveAvailability {
   return text;
 }
 
-function smoothnessScore(text: string): number {
-  const value = decimal(text);
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error('expected a smoothness score between 0 and 1');
-  }
-  return value;
-}
-
 function nonNegativeSeconds(text: string): number {
   const value = decimal(text);
   if (!Number.isFinite(value) || value < 0) {
     throw new Error('expected a non-negative timestamp in seconds');
   }
-  return value;
-}
-
-function boundedLimit(text: string): number {
-  const trimmed = text.trim();
-  if (!/^\d+$/u.test(trimmed)) {
-    throw new Error(`expected an integer limit between 1 and ${MAX_SHARPNESS_QUERY_LIMIT}`);
-  }
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_SHARPNESS_QUERY_LIMIT) {
-    throw new Error(`expected an integer limit between 1 and ${MAX_SHARPNESS_QUERY_LIMIT}`);
-  }
-  return value;
-}
-
-function nonNegativeInt(text: string): number {
-  const trimmed = text.trim();
-  if (!/^\d+$/u.test(trimmed)) throw new Error('expected a non-negative integer');
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error('expected a non-negative integer');
   return value;
 }
 
@@ -143,7 +112,7 @@ function listFilters(command: Command): Command {
     .option('--min-dist <m>', 'minimum track distance in meters', meters)
     .option('--status <state>', 'filter by online or offline availability', availability)
     .addOption(new Option('--segment-type <type>', 'filter by kinematic shot segment type').choices([...SHOT_TYPES]))
-    .option('--min-smoothness <score>', 'minimum segment smoothness score between 0 and 1', smoothnessScore);
+    .option('--min-smoothness <score>', 'minimum segment smoothness score between 0 and 1', unitInterval('smoothness score'));
 }
 
 interface ExportOptions extends ListOptions {
@@ -246,8 +215,8 @@ export function addArchiveQueries(program: Command): void {
     .addOption(new Option('--mode <mode>', 'filter by analysis mode').choices(['sampled', 'every-frame']))
     .option('--start-sec <sec>', 'earliest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds)
     .option('--end-sec <sec>', 'latest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds)
-    .option('--limit <n>', `maximum samples to return (1-${MAX_SHARPNESS_QUERY_LIMIT}, default ${DEFAULT_SHARPNESS_QUERY_LIMIT})`, boundedLimit)
-    .option('--offset <n>', 'sample offset for pagination', nonNegativeInt)
+    .option('--limit <n>', `maximum samples to return (1-${MAX_SHARPNESS_QUERY_LIMIT}, default ${DEFAULT_SHARPNESS_QUERY_LIMIT})`, integerInRange(1, MAX_SHARPNESS_QUERY_LIMIT, `an integer limit between 1 and ${MAX_SHARPNESS_QUERY_LIMIT}`))
+    .option('--offset <n>', 'sample offset for pagination', integerInRange(0))
     .option('--ndjson', 'write the full matching timeline as NDJSON to stdout')
     .option('--out <file>', 'write the full matching timeline as NDJSON to a file')
     .option('--overwrite', 'allow overwriting an existing --out file')

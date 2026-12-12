@@ -139,3 +139,17 @@ it('routes archive analyze-sharpness with options and writes JSON summary to std
   ]);
   expect(process.listenerCount('SIGINT')).toBe(before);
 });
+
+it.each(['', '0x1', '1.5'])('rejects --min-edge-coverage %j before analyzing', async (ratio) => {
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const priorExit = process.exitCode;
+  try {
+    process.exitCode = 0;
+    await main(['node', 'drone-path', 'archive', 'analyze-sharpness', 'clip.mp4', '--min-edge-coverage', ratio]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: expected a number between 0 and 1\n');
+    expect(analyzeArchiveSharpness).not.toHaveBeenCalled();
+  } finally {
+    process.exitCode = priorExit;
+  }
+});

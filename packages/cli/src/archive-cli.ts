@@ -11,22 +11,7 @@ import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import type { SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 
 import { addArchiveQueries, archiveCommand } from './archive-query-cli.js';
-
-function positiveInt(text: string): number {
-  const trimmed = text.trim();
-  if (!/^\d+$/u.test(trimmed)) throw new Error('expected a positive integer');
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value < 1) throw new Error('expected a positive integer');
-  return value;
-}
-
-function unitRatio(text: string): number {
-  const value = Number(text.trim());
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error('expected a number between 0 and 1');
-  }
-  return value;
-}
+import { integerInRange, unitInterval } from './option-parsers.js';
 
 export async function runArchive(argv: string[]): Promise<void> {
   const program = new Command('drone-path archive')
@@ -75,8 +60,8 @@ export async function runArchive(argv: string[]): Promise<void> {
         .choices(['sampled', 'every-frame'])
         .default('sampled'),
     )
-    .option('--analysis-width <px>', 'width in pixels for luminance analysis', positiveInt)
-    .option('--min-edge-coverage <ratio>', 'minimum edge coverage ratio in [0, 1]', unitRatio)
+    .option('--analysis-width <px>', 'width in pixels for luminance analysis', integerInRange(1))
+    .option('--min-edge-coverage <ratio>', 'minimum edge coverage ratio in [0, 1]', unitInterval('number'))
     .option('--force', 're-run analysis even if a matching cached run exists')
     .option('--ffmpeg <path>', 'path to the ffmpeg executable')
     .option('--ffprobe <path>', 'path to the ffprobe executable')
