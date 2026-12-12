@@ -80,6 +80,12 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
     if (map.getLayer(REPLAY_TREES)) map.removeLayer(REPLAY_TREES);
   }
 
+  function fail(error: unknown) {
+    if (closed) return;
+    console.warn('3d trees unavailable', error);
+    clear();
+  }
+
   function update() {
     if (closed || !map.terrain) return;
     let changed = false;
@@ -103,8 +109,8 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
         return;
       }
       map.triggerRepaint();
-    } catch {
-      clear();
+    } catch (error) {
+      fail(error);
     }
   }
 
@@ -113,8 +119,8 @@ export function showReplayTrees(map: Map, trees: readonly ReplayTreeInstance[]):
     terrainUpdates.start();
     map.on('remove', clear);
     update();
-  } catch {
-    clear();
+  } catch (error) {
+    fail(error);
   }
   return clear;
 }
