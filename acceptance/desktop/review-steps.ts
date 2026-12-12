@@ -18,7 +18,11 @@ Then('Review shows the map over the recording', async function (this: DesktopWor
   await this.driver.assertReviewLayout('overlay');
 });
 
-Then('the Map menu has {string} selected', async function (this: DesktopWorld, mode: string) {
+When('I choose {string} from View → Map layout', async function (this: DesktopWorld, mode: string) {
+  await this.driver.chooseMapLayout(mode);
+});
+
+Then('View → Map layout has {string} selected', async function (this: DesktopWorld, mode: string) {
   await this.driver.assertReviewMapMode(mode);
 });
 
@@ -99,7 +103,7 @@ Given('the Review layout is {string}', async function (this: DesktopWorld, layou
     return;
   }
   if (layout === 'Picture in picture') {
-    await this.driver.chooseFromMenu('Map', 'Picture-in-Picture');
+    await this.driver.chooseMapLayout('Picture-in-picture');
     await this.driver.assertReviewLayout('overlay');
     return;
   }

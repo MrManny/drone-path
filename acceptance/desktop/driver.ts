@@ -687,18 +687,31 @@ export class DesktopAppDriver {
     await this.requirePage().keyboard.press(key);
   }
 
+  private async openMapLayout(): Promise<Locator> {
+    const page = this.requirePage();
+    await page.getByRole('menubar').getByRole('menuitem', { name: 'View', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Map layout', exact: true }).click();
+    return page.getByRole('menu', { name: 'Map layout', exact: true });
+  }
+
+  async chooseMapLayout(mode: string): Promise<void> {
+    const menu = await this.openMapLayout();
+    await menu.getByRole('menuitemradio', { name: mode, exact: true }).click();
+  }
+
   async assertReviewMapMode(mode: string): Promise<void> {
     const page = this.requirePage();
-    const label = page.getByRole('menubar').getByRole('menuitem', { name: 'Map', exact: true });
-    await label.click();
+    const menu = await this.openMapLayout();
     try {
-      const menu = page.getByRole('menu', { name: 'Map', exact: true });
+      const trigger = page.getByRole('menuitem', { name: 'Map layout', exact: true });
+      if (!(await trigger.innerText()).includes(mode)) throw new Error('unexpected map layout summary');
       const checked = menu.getByRole('menuitemradio', { checked: true });
       await checked.and(menu.getByRole('menuitemradio', { name: mode, exact: true }))
         .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
       if (await checked.count() !== 1) throw new Error('expected exactly one selected map mode');
     } finally {
       await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
   }
 
@@ -1752,7 +1765,7 @@ export class DesktopAppDriver {
   }
 
   async openMapAppearance(): Promise<void> {
-    await this.chooseFromMenu('Map', 'Settings…');
+    await this.chooseFromMenu('View', 'Map appearance…');
     await this.dialog('Map appearance').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 

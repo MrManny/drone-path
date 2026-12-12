@@ -8,7 +8,7 @@ Launching the app always opens the archive-first workspace. When no watched fold
 
 The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens the archive workspace and runs a background rescan.
 
-Click **Folders** above the Archive list (or open **View → Settings…**) to manage the watched folders, or use the quick **Rescan** button beside **Folders** to refresh in place:
+Click **Folders** above the Archive list (or open **View → App settings…**) to manage the watched folders, or use the quick **Rescan** button beside **Folders** to refresh in place:
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
