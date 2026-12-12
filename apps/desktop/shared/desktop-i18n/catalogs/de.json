@@ -322,6 +322,7 @@
   "mapStrip.zoom": "Zoom",
   "mapStyleTiles.mapStyle": "Kartenstil",
   "menuBar.mainMenu": "Hauptmenü",
+  "menuBar.updateReady": "Update bereit",
   "menuBar.openShortcut": "Strg+O",
   "menumodel.about": "Über Drone Path",
   "menumodel.exit": "Beenden",

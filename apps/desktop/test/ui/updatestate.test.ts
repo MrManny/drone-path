@@ -19,6 +19,8 @@ const TABLE: Array<{ when: string; from: UpdateState; event: UpdateEvent; to: Up
   { when: 'prompt', from: at('idle'), event: { type: 'prompt' }, to: at('idle') },
   { when: 'prompt', from: at('prompted'), event: { type: 'prompt' }, to: at('prompted') },
   { when: 'prompt', from: at('restarting'), event: { type: 'prompt' }, to: at('restarting') },
+  { when: 'dismiss', from: at('prompted', ERR), event: { type: 'dismiss' }, to: at('ready', ERR) },
+  { when: 'dismiss', from: at('restarting'), event: { type: 'dismiss' }, to: at('restarting') },
   {
     when: 'restart',
     from: at('prompted'),

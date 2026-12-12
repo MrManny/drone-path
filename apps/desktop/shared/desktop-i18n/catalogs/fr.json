@@ -322,6 +322,7 @@
   "mapStrip.zoom": "Zoom",
   "mapStyleTiles.mapStyle": "Style de carte",
   "menuBar.mainMenu": "Menu principal",
+  "menuBar.updateReady": "Mise à jour prête",
   "menuBar.openShortcut": "Ctrl+O",
   "menumodel.about": "À propos",
   "menumodel.exit": "Quitter",

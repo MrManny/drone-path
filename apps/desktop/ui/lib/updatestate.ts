@@ -11,6 +11,7 @@ export interface UpdateState {
 export type UpdateEvent =
   | { type: 'ready' }
   | { type: 'prompt' }
+  | { type: 'dismiss' }
   | { type: 'restart' }
   | { type: 'restartFailed'; failure: StructuredError };
 
@@ -22,6 +23,8 @@ export function updateReducer(state: UpdateState, event: UpdateEvent): UpdateSta
       return state.phase === 'idle' ? { ...state, phase: 'ready' } : state;
     case 'prompt':
       return state.phase === 'ready' ? { ...state, phase: 'prompted' } : state;
+    case 'dismiss':
+      return state.phase === 'prompted' ? { ...state, phase: 'ready' } : state;
     case 'restart':
       return state.phase === 'prompted' ? { phase: 'restarting', failure: null } : state;
     case 'restartFailed':

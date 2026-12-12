@@ -38,7 +38,7 @@ describe('useDialogs', () => {
     { event: { type: 'openSettings' }, active: 'settings' },
     { event: { type: 'openExport' }, active: 'export' },
     { event: { type: 'openTrackSave' }, active: 'track-save' },
-    { event: { type: 'updateReady' }, active: 'update' },
+    { event: { type: 'openUpdate' }, active: 'update' },
   ])('opens $active on $event.type and closes back to closed', ({ event, active }) => {
     const { result, send } = mountDialogs();
     send(event);
@@ -72,16 +72,16 @@ describe('useDialogs', () => {
     expect(result.current.modalOpen).toBe(false);
   });
 
-  it('keeps the help overlay when updateReady arrives', () => {
+  it('keeps the help overlay when asked to open the update dialog', () => {
     const { result, send } = mountDialogs();
     send({ type: 'openHelp' });
-    send({ type: 'updateReady' });
+    send({ type: 'openUpdate' });
     expect(result.current.active).toBe('help');
   });
 
   it('keeps the update prompt when other dialogs ask to open', () => {
     const { result, send } = mountDialogs();
-    send({ type: 'updateReady' });
+    send({ type: 'openUpdate' });
     send({ type: 'openHelp' });
     send({ type: 'openExport' });
     expect(result.current.active).toBe('update');
