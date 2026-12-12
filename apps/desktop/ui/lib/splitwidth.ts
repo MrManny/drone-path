@@ -14,6 +14,10 @@ const MIN_RAIL_FLOOR_PX = 280;
 const DEFAULT_RAIL_CEIL_PX = 372;
 const DEFAULT_RAIL_RATIO = 0.28;
 
+function splitPaneWidth(stageWidth: number): number {
+  return Math.max(0, stageWidth - STAGE_PADDING_PX - SPLITTER_WIDTH_PX);
+}
+
 /** Computes the allowed map pane width range for the current stage width. */
 export function splitBoundsForStage(stageWidth: number): SplitBounds {
   const inner = Math.max(0, stageWidth - STAGE_PADDING_PX);
@@ -21,9 +25,9 @@ export function splitBoundsForStage(stageWidth: number): SplitBounds {
   const rawMin = Math.round(
     Math.max(MIN_RAIL_FLOOR_PX, Math.min(DEFAULT_RAIL_CEIL_PX, inner * DEFAULT_RAIL_RATIO)),
   );
-  const available = Math.max(0, inner - SPLITTER_WIDTH_PX);
+  const available = splitPaneWidth(stageWidth);
   const min = Math.min(rawMin, available);
-  const max = Math.max(min, inner - SPLITTER_WIDTH_PX - MIN_VIDEO_WIDTH_PX);
+  const max = Math.max(min, available - MIN_VIDEO_WIDTH_PX);
   return { min, max };
 }
 
@@ -33,4 +37,17 @@ export function clampSplitWidth(width: number, bounds: SplitBounds): number {
 
 export function resolveSplitWidth(customWidth: number | null, bounds: SplitBounds): number {
   return customWidth === null ? bounds.min : clampSplitWidth(customWidth, bounds);
+}
+
+/** Gives the map the width left over after fitting the footage to the pane height. */
+export function fitSplitWidth(
+  stageWidth: number,
+  videoPaneHeight: number,
+  videoAspectRatio: number,
+): number | null {
+  const available = splitPaneWidth(stageWidth);
+  const fittedVideoWidth = videoPaneHeight * videoAspectRatio;
+  if (available <= 0 || !Number.isFinite(fittedVideoWidth) || fittedVideoWidth <= 0) return null;
+  // Give any fractional pixel to the video so it can fill the pane height.
+  return clampSplitWidth(Math.floor(available - fittedVideoWidth), splitBoundsForStage(stageWidth));
 }

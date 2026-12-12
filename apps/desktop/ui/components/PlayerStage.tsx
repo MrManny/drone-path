@@ -24,6 +24,7 @@ import {
   SPLIT_LARGE_STEP_PX,
   SPLIT_STEP_PX,
   clampSplitWidth,
+  fitSplitWidth,
   resolveSplitWidth,
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
@@ -132,6 +133,7 @@ export function PlayerStage({
 }: PlayerStageProps) {
   const t = useTranslation();
   const [videoLoading, setVideoLoading] = useState(true);
+  const [mediaAspect, setMediaAspect] = useState<{ src: string; ratio: number } | null>(null);
   const [internalRailWidth, setInternalRailWidth] = useState<number | null>(null);
   const [internalPipRect, setInternalPipRect] = useState<PipRect | null>(null);
   const [bounds, setBounds] = useState<SplitBounds>(DEFAULT_SPLIT_BOUNDS);
@@ -147,6 +149,11 @@ export function PlayerStage({
   const activeRailWidth = railWidth !== undefined ? railWidth : internalRailWidth;
   const setWidth = onRailWidthChange ?? setInternalRailWidth;
   const currentWidth = resolveSplitWidth(activeRailWidth, bounds);
+  const videoAspectRatio = mediaAspect?.src === video.src ? mediaAspect.ratio : video.width / video.height;
+  const frameStyle =
+    Number.isFinite(videoAspectRatio) && videoAspectRatio > 0
+      ? ({ '--video-aspect': videoAspectRatio } as CSSProperties)
+      : undefined;
 
   const activePipRect = pipRect !== undefined ? pipRect : internalPipRect;
   const setPip = onPipRectChange ?? setInternalPipRect;
@@ -304,6 +311,14 @@ export function PlayerStage({
     }
   };
 
+  const fitVideoPane = (): void => {
+    const stage = stageRef.current;
+    const pane = videoPaneRef.current;
+    if (!stage || !pane) return;
+    const next = fitSplitWidth(stage.clientWidth, pane.clientHeight, videoAspectRatio);
+    if (next !== null) setWidth(next);
+  };
+
   const hasMap = sceneData !== null;
   const effectiveLayout = hasMap ? layout : 'split';
 
@@ -314,27 +329,34 @@ export function PlayerStage({
       data-resizable={hasMap && mapOpen && effectiveLayout === 'split' ? 'true' : undefined}
     >
       <div className="pane-video" ref={videoPaneRef}>
-        <video
-          ref={videoRef}
-          src={video.src}
-          preload="auto"
-          playsInline
-          onCanPlay={() => setVideoLoading(false)}
-          onLoadedData={() => setVideoLoading(false)}
-          onError={() => setVideoLoading(false)}
-          onPlay={() => onPlayState(true)}
-          onPause={() => onPlayState(false)}
-          onEnded={() => onPlayState(false)}
-        />
+        <div className="review-video-frame" style={frameStyle}>
+          <video
+            ref={videoRef}
+            src={video.src}
+            preload="auto"
+            playsInline
+            onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
+              if (videoWidth > 0 && videoHeight > 0) {
+                setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
+              }
+            }}
+            onCanPlay={() => setVideoLoading(false)}
+            onLoadedData={() => setVideoLoading(false)}
+            onError={() => setVideoLoading(false)}
+            onPlay={() => onPlayState(true)}
+            onPause={() => onPlayState(false)}
+            onEnded={() => onPlayState(false)}
+          />
+          <ReviewTelemetryOverlay
+            source={telemetrySource ?? sceneData}
+            frame={frame}
+            enabled={showTelemetry && telemetryPlacement === 'footage'}
+            style={sceneData?.style}
+            trailColor={sceneData?.trailColor}
+            headingFormat={sceneData?.headingFormat}
+          />
+        </div>
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
-        <ReviewTelemetryOverlay
-          source={telemetrySource ?? sceneData}
-          frame={frame}
-          enabled={showTelemetry && telemetryPlacement === 'footage'}
-          style={sceneData?.style}
-          trailColor={sceneData?.trailColor}
-          headingFormat={sceneData?.headingFormat}
-        />
       </div>
       {hasMap && mapOpen && effectiveLayout === 'split' ? (
         <div
@@ -347,6 +369,7 @@ export function PlayerStage({
           aria-valuenow={currentWidth}
           tabIndex={0}
           onPointerDown={startDrag}
+          onDoubleClick={fitVideoPane}
           onKeyDown={handleSeparatorKeyDown}
         >
           <div className="stage-splitter-thumb" aria-hidden="true">
