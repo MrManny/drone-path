@@ -94,16 +94,3 @@ describe.each<PickState>([
     expect(pickReducer(state, { type: 'dismiss' })).toBe(state);
   });
 });
-
-describe.each<PickState>([
-  { kind: 'idle' },
-  { kind: 'picking' },
-  PREPARING,
-  { kind: 'ready' },
-  { kind: 'canceled' },
-  { kind: 'error', error: { code: 'UNKNOWN', detail: 'boom' } },
-])('reset from $kind', (state) => {
-  it('returns to idle when leaving the player view', () => {
-    expect(pickReducer(state, { type: 'reset' })).toEqual({ kind: 'idle' });
-  });
-});

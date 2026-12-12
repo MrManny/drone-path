@@ -11,5 +11,3 @@ Feature: Know which recording is open in Review
     When I expand the flight sidepane
     And I open "ridge-late.mp4" from the flight sidepane
     Then the Review header shows "ridge-late.mp4" recorded on "January 10, 2026"
-    When I choose "Back to Overview"
-    Then the Review header shows "Flight workspace"

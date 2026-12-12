@@ -399,20 +399,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .header-sidebar-toggle:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-4);
 }
-.header-back-to-map {
-  flex: none;
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-2);
-}
-.header-back-to-map:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-3);
-  border-color: transparent;
-  color: var(--text);
-}
-.header-back-to-map:active:not(:disabled):not([aria-disabled='true']) {
-  background: var(--surface-4);
-}
 
 /* The stage: the video pane beside the bare flight map rail (split), or with
    the map as a square corner card on the footage (overlay). The map island

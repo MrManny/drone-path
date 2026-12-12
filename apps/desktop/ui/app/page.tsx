@@ -60,7 +60,6 @@ export default function Page() {
   const { dispatchDialog } = dialogs;
   const nextId = useRef(0);
   const picking = useRef(false);
-  const openAttemptRef = useRef(0);
   const archive = useArchiveWorkspace();
 
   const handleToggleReviewTelemetry = useCallback(() => {
@@ -88,7 +87,6 @@ export default function Page() {
     ) => {
       if (picking.current) return;
       picking.current = true;
-      const attempt = ++openAttemptRef.current;
       dispatch({ type: 'pick' });
       // A freshly opened recording always prepares and opens at auto-fit zoom (#270).
       const openSettings = { ...settings, zoom: 0 };
@@ -100,7 +98,6 @@ export default function Page() {
               getSession: () => appBridge().getSession(),
             },
             (session) => {
-              if (attempt !== openAttemptRef.current) return;
               nextId.current += 1;
               setLoaded({
                 id: nextId.current,
@@ -112,12 +109,9 @@ export default function Page() {
               resetForRecording();
             },
           );
-          if (attempt !== openAttemptRef.current) return;
           dispatch(event);
         } finally {
-          if (attempt === openAttemptRef.current) {
-            picking.current = false;
-          }
+          picking.current = false;
         }
       })();
     },
@@ -149,14 +143,6 @@ export default function Page() {
   const handleOpenFolder = useCallback(() => {
     void archive.addFolder();
   }, [archive]);
-
-  const handleBackToMap = useCallback(() => {
-    openAttemptRef.current += 1;
-    picking.current = false;
-    setLoaded(null);
-    resetForRecording();
-    dispatch({ type: 'reset' });
-  }, [resetForRecording]);
 
   const handleExportArchiveClip = useCallback(
     (clip: ArchiveClipDto) => {
@@ -194,7 +180,6 @@ export default function Page() {
         onOpen={handlePick}
         onOpenFolder={handleOpenFolder}
         onOpenClip={handleOpenArchiveClip}
-        onBackToMap={handleBackToMap}
         onExportMapVideo={handleExportArchiveClip}
         onExportVideo={() => openExport(settings)}
         onExportTelemetry={openTrackSave}

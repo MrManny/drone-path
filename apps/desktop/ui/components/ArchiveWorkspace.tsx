@@ -64,7 +64,6 @@ interface ArchiveWorkspaceProps {
   onOpen: () => void;
   onOpenFolder: () => void;
   onOpenClip: (path: string, seekSec?: number, referencePoint?: LatLon) => void;
-  onBackToMap: () => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
   onExportTelemetry: () => void;
@@ -96,7 +95,6 @@ export function ArchiveWorkspace({
   onOpen,
   onOpenFolder,
   onOpenClip,
-  onBackToMap,
   onExportMapVideo,
   onExportVideo,
   onExportTelemetry,
@@ -329,7 +327,6 @@ export function ArchiveWorkspace({
         if (loaded) setExpandedRecordingId((id) => id === loaded.id ? null : loaded.id);
         else setMapSidebarCollapsed((collapsed) => !collapsed);
       }}
-      onBackToMap={loaded ? onBackToMap : undefined}
       checkedItems={{
         mapSidebar: mapMode === 'sidebar',
         mapPip: mapMode === 'pip',

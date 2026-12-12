@@ -1,6 +1,6 @@
 Feature: Review a recording at a spot found on the Archive map
 
-  Scenario: Open a point-search match and return to the same search
+  Scenario: Open a point-search match at the matching time
     Given a watched folder with these indexed recordings:
       | recording        | route             |
       | harbor-pass.mp4  | Harbor Promenade  |
@@ -12,10 +12,6 @@ Feature: Review a recording at a spot found on the Archive map
     When I open "harbor-pass.mp4" from the point search results
     Then the main pane shows the player for "harbor-pass.mp4"
     And the Review playhead is positioned near 1 second
-    When I choose "Back to Overview"
-    Then "What filmed here?" is still active
-    And the point marker is still at "Lakeside Pier"
-    And the point search results list "harbor-pass.mp4"
 
   Scenario: Focusing a Camera view match previews its footprint and focusing a track match clears it
     Given a watched folder with a camera-view recording "harbor-gaze.mp4" filming "Lakeside Pier" and a track-only recording "harbor-pass.mp4" along "Harbor Promenade"
