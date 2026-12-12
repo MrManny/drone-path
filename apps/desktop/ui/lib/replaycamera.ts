@@ -1,5 +1,6 @@
 import type { Map, MapLibreEvent } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { unwrapLongitude } from 'drone-path-core/geo';
 
 export type ReplayCameraAxis = 'bearing' | 'pitch' | 'zoom';
 
@@ -36,7 +37,7 @@ export function replayCamera(
     }
     const target = usableFrames[Math.max(0, left - 1)];
     const lon = data.lon[target];
-    const wrappedLon = lon + 360 * Math.round((data.lon[first] - lon) / 360);
+    const wrappedLon = unwrapLongitude(lon, data.lon[first]);
     map.jumpTo({
       center: [wrappedLon, data.lat[target]],
       elevation: ground + (altitude[target] ?? 0) + 0.5,

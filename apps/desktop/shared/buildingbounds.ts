@@ -1,7 +1,6 @@
-import { DEG_TO_RAD, EARTH_RADIUS_M, wrapLongitude } from 'drone-path-core/geo';
+import { DEG_TO_RAD, METERS_PER_DEGREE, unwrapLongitude, wrapLongitude } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 
-const METERS_PER_DEGREE = DEG_TO_RAD * EARTH_RADIUS_M;
 const PADDING_M = 500;
 const MAX_SIDE_M = 12_000;
 const MAX_AREA_M2 = 36_000_000;
@@ -30,7 +29,7 @@ export function flightBuildingBounds(latitudes: readonly number[], longitudes: r
     const lat = latitudes[i];
     const lon = longitudes[i];
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const unwrapped = previous === undefined ? lon : lon + 360 * Math.round((previous - lon) / 360);
+    const unwrapped = previous === undefined ? lon : unwrapLongitude(lon, previous);
     previous = unwrapped;
     minLat = Math.min(minLat, lat);
     maxLat = Math.max(maxLat, lat);

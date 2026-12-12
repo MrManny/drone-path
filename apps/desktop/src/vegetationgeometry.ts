@@ -1,4 +1,4 @@
-import { DEG_TO_RAD, EARTH_RADIUS_M } from 'drone-path-core/geo';
+import { DEG_TO_RAD, METERS_PER_DEGREE, unwrapLongitude } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 import type { ReplayBuildingData, ReplayTreeInstance, TreeSpecies } from '#shared/ipc.js';
 import {
@@ -6,7 +6,6 @@ import {
   contains,
   decodeBuildingElements,
   isVegetationTags,
-  localLongitude,
   meters,
   OSM_RESPONSE,
   positions,
@@ -15,7 +14,6 @@ import {
 import type { OsmElement, OsmPosition, OsmRing, OsmTags } from './buildinggeometry.js';
 
 export const MAX_TREE_INSTANCES = 10_000;
-const METERS_PER_DEGREE = DEG_TO_RAD * EARTH_RADIUS_M;
 const DEFAULT_FOREST_SPACING_M = 11;
 const MIN_ROW_SPACING_M = 10;
 const FOREST_GAP_RATE = 0.08;
@@ -100,7 +98,7 @@ function ringBounds(ring: OsmRing): Bbox {
   let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
   const origin = ring[0]?.[0] ?? 0;
   for (const [lon, lat] of ring) {
-    const wrapped = localLongitude(lon, origin);
+    const wrapped = unwrapLongitude(lon, origin);
     minLat = Math.min(minLat, lat);
     maxLat = Math.max(maxLat, lat);
     minLon = Math.min(minLon, wrapped);
@@ -112,7 +110,7 @@ function ringBounds(ring: OsmRing): Bbox {
 function clipBounds(poly: Bbox, limit?: Bbox): Bbox | null {
   if (!limit) return poly;
   const origin = (poly.minLon + poly.maxLon) / 2;
-  const limitMinLon = localLongitude(limit.minLon, origin);
+  const limitMinLon = unwrapLongitude(limit.minLon, origin);
   const limitMaxLon = limitMinLon + (limit.maxLon - limit.minLon);
   const minLat = Math.max(poly.minLat, limit.minLat);
   const maxLat = Math.min(poly.maxLat, limit.maxLat);
@@ -130,9 +128,9 @@ function ringAreaM2(ring: OsmRing): number {
   for (let i = 1; i < ring.length; i++) {
     const [lonA, latA] = ring[i - 1];
     const [lonB, latB] = ring[i];
-    const xA = (localLongitude(lonA, originLon) - originLon) * lonScale;
+    const xA = (unwrapLongitude(lonA, originLon) - originLon) * lonScale;
     const yA = (latA - originLat) * METERS_PER_DEGREE;
-    const xB = (localLongitude(lonB, originLon) - originLon) * lonScale;
+    const xB = (unwrapLongitude(lonB, originLon) - originLon) * lonScale;
     const yB = (latB - originLat) * METERS_PER_DEGREE;
     sum += xA * yB - xB * yA;
   }
@@ -163,7 +161,7 @@ function sampleTreeRow(element: OsmElement, trees: ReplayTreeInstance[], limit: 
     const b = coords[i];
     const midLat = (a.lat + b.lat) / 2;
     const lonScale = metersPerDegLon(midLat);
-    const dx = (localLongitude(b.lon, a.lon) - a.lon) * lonScale;
+    const dx = (unwrapLongitude(b.lon, a.lon) - a.lon) * lonScale;
     const dy = (b.lat - a.lat) * METERS_PER_DEGREE;
     const length = Math.hypot(dx, dy);
     if (length < 0.5) continue;

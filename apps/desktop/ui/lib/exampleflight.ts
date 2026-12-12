@@ -2,6 +2,7 @@ import { TILE_BASE } from '../../shared/appurls.js';
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { DEFAULT_CONFIG, appearanceOf } from 'drone-path-engine/config';
+import { METERS_PER_DEGREE } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 import { buildSceneData, planPageOpts } from 'drone-path-engine/render-page';
 import { smoothstep } from 'drone-path-engine/renderer/framemath';
@@ -33,7 +34,6 @@ const PREVIEW_HEIGHT = 720;
 // mountain-lake launch site; the plane is projected to lat/lon at the end.
 const ORIGIN_LAT = 46.62;
 const ORIGIN_LON = 14.28;
-const METERS_PER_DEG_LAT = 111320;
 
 interface Point {
   x: number;
@@ -152,8 +152,8 @@ function movingAverage(values: number[], radius: number): number[] {
 
 function buildChannels(points: Point[]): FrameChannels {
   const dt = 1 / EXAMPLE_FPS;
-  const metersPerDegLon = METERS_PER_DEG_LAT * Math.cos((ORIGIN_LAT * Math.PI) / 180);
-  const lat = points.map((p) => ORIGIN_LAT + p.y / METERS_PER_DEG_LAT);
+  const metersPerDegLon = METERS_PER_DEGREE * Math.cos((ORIGIN_LAT * Math.PI) / 180);
+  const lat = points.map((p) => ORIGIN_LAT + p.y / METERS_PER_DEGREE);
   const lon = points.map((p) => ORIGIN_LON + p.x / metersPerDegLon);
 
   const speed: number[] = points.map((p, i) => {

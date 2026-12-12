@@ -1,4 +1,4 @@
-import { DEG_TO_RAD, EARTH_RADIUS_M } from './geo.js';
+import { DEG_TO_RAD, METERS_PER_DEGREE, normalizeLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 import { bboxIntersects } from './spatial.js';
 
@@ -15,10 +15,6 @@ export interface GroundCamera extends LatLon {
 }
 
 export type GroundFootprint = LatLon[];
-
-function wrapLon(lon: number): number {
-  return ((lon + 180) % 360 + 360) % 360 - 180;
-}
 
 export function projectGroundFootprint(
   camera: GroundCamera, fov: { horizontalDeg: number; verticalDeg: number } = DEFAULT_CAMERA_FOV,
@@ -45,11 +41,11 @@ export function projectGroundFootprint(
     const forward = Math.cos(pitch) + up * Math.sin(pitch);
     const north = depth * (forward * Math.cos(yaw) - right * Math.sin(yaw));
     const east = depth * (forward * Math.sin(yaw) + right * Math.cos(yaw));
-    const vertexLat = lat + north / (EARTH_RADIUS_M * DEG_TO_RAD);
-    const deltaLon = east / (EARTH_RADIUS_M * DEG_TO_RAD * Math.cos(lat * DEG_TO_RAD));
+    const vertexLat = lat + north / METERS_PER_DEGREE;
+    const deltaLon = east / (METERS_PER_DEGREE * Math.cos(lat * DEG_TO_RAD));
     if (Math.abs(vertexLat) >= 90 || Math.abs(deltaLon) >= 90) return null;
     offsets.push(deltaLon);
-    polygon.push({ lat: vertexLat, lon: wrapLon(lon + deltaLon) });
+    polygon.push({ lat: vertexLat, lon: normalizeLongitude(lon + deltaLon) });
   }
   return Math.max(...offsets) - Math.min(...offsets) >= 180 ? null : polygon;
 }
@@ -57,7 +53,7 @@ export function projectGroundFootprint(
 export function footprintBbox(polygon: readonly LatLon[]): Bbox {
   const reference = polygon[0].lon;
   const latitudes = polygon.map(({ lat }) => lat);
-  const longitudes = polygon.map(({ lon }) => wrapLon(lon - reference));
+  const longitudes = polygon.map(({ lon }) => normalizeLongitude(lon - reference));
   return {
     minLat: Math.min(...latitudes), maxLat: Math.max(...latitudes),
     minLon: polygon[longitudes.indexOf(Math.min(...longitudes))].lon,
@@ -70,11 +66,11 @@ export function footprintContains(polygon: GroundFootprint, point: LatLon): bool
   const lon = point.lon === 180 ? -180 : point.lon;
   if (!bboxIntersects(bbox, { minLat: point.lat, maxLat: point.lat, minLon: lon, maxLon: lon })) return false;
   const reference = polygon[0].lon;
-  const x = wrapLon(point.lon - reference);
+  const x = normalizeLongitude(point.lon - reference);
   const crosses = polygon.map((a, index) => {
     const b = polygon[(index + 1) % polygon.length];
-    const ax = wrapLon(a.lon - reference);
-    const bx = wrapLon(b.lon - reference);
+    const ax = normalizeLongitude(a.lon - reference);
+    const bx = normalizeLongitude(b.lon - reference);
     return (bx - ax) * (point.lat - a.lat) - (b.lat - a.lat) * (x - ax);
   });
   return crosses.every((value) => value >= -1e-14) || crosses.every((value) => value <= 1e-14);

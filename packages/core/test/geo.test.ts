@@ -5,8 +5,12 @@ import {
   circularMeanDeg,
   haversineM,
   isGpsFix,
+  METERS_PER_DEGREE,
+  normalizeLongitude,
+  offsetLatLon,
   project,
   unproject,
+  unwrapLongitude,
 } from '../src/geo.js';
 import { GPS_FIX_CASES } from '../../../test/fixtures/core.js';
 
@@ -53,5 +57,58 @@ describe('project/unproject', () => {
     const u = unproject(p.x, p.y, 15);
     expect(u.lat).toBeCloseTo(46.61307, 8);
     expect(u.lon).toBeCloseTo(14.262388, 8);
+  });
+});
+
+describe('METERS_PER_DEGREE', () => {
+  it('is one degree of arc on the mean Earth sphere', () => {
+    expect(METERS_PER_DEGREE).toBeCloseTo(111195.08, 2);
+  });
+});
+
+describe('normalizeLongitude', () => {
+  it.for([
+    { lon: 14.2, expected: 14.2 },
+    { lon: -180, expected: -180 },
+    { lon: 180, expected: -180 },
+    { lon: 190, expected: -170 },
+    { lon: -190, expected: 170 },
+    { lon: 900, expected: -180 },
+    { lon: -545, expected: 175 },
+  ])('$lon -> $expected', ({ lon, expected }) => {
+    expect(normalizeLongitude(lon)).toBeCloseTo(expected, 9);
+  });
+});
+
+describe('unwrapLongitude', () => {
+  it.for([
+    { lon: 14.2, reference: 14.1, expected: 14.2 },
+    { lon: -179.5, reference: 179.5, expected: 180.5 },
+    { lon: 179.5, reference: -179.5, expected: -180.5 },
+    { lon: 10, reference: 730, expected: 730 },
+  ])('$lon near $reference -> $expected', ({ lon, reference, expected }) => {
+    expect(unwrapLongitude(lon, reference)).toBeCloseTo(expected, 9);
+  });
+});
+
+describe('offsetLatLon', () => {
+  it('moves one degree north and east on the equator', () => {
+    const point = offsetLatLon({ lat: 0, lon: 0 }, METERS_PER_DEGREE, METERS_PER_DEGREE);
+    expect(point?.lat).toBeCloseTo(1, 9);
+    expect(point?.lon).toBeCloseTo(1, 9);
+  });
+
+  it('normalizes longitude across the antimeridian', () => {
+    const point = offsetLatLon({ lat: 0, lon: 179.5 }, 0, METERS_PER_DEGREE);
+    expect(point?.lon).toBeCloseTo(-179.5, 9);
+  });
+
+  it.for([
+    { name: 'at the pole', origin: { lat: 90, lon: 0 }, northM: 0, eastM: 1 },
+    { name: 'past the pole', origin: { lat: 89.9, lon: 0 }, northM: 20_000, eastM: 0 },
+    { name: 'a quarter turn east', origin: { lat: 0, lon: 0 }, northM: 0, eastM: 90 * METERS_PER_DEGREE },
+    { name: 'a non-finite offset', origin: { lat: 0, lon: 0 }, northM: Number.NaN, eastM: 0 },
+  ])('returns null $name', ({ origin, northM, eastM }) => {
+    expect(offsetLatLon(origin, northM, eastM)).toBeNull();
   });
 });
