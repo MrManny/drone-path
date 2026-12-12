@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import { runTool } from 'drone-path-core/exec-tool';
 import { ffprobeJson, firstVideoStream } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -49,16 +51,36 @@ async function probeRateFrames(ffprobe: string, file: string): Promise<string> {
   return stdout.trim();
 }
 
+// ffprobe ran but rejected the file (non-zero exit), as opposed to failing to start.
+function isFileRejected(err: unknown): boolean {
+  return typeof (err as { code?: unknown } | null)?.code === 'number';
+}
+
+async function probeOutputRateFrames(ffprobe: string, out: string): Promise<string | null> {
+  try {
+    return await probeRateFrames(ffprobe, out);
+  } catch (err) {
+    // A truncated or corrupt output from an interrupted render still means "render it again".
+    if (isFileRejected(err)) return null;
+    throw new Error(`cannot probe existing output ${out}`, { cause: err });
+  }
+}
+
 export async function outputMatchesSource(
   tools: FfmpegToolPaths,
   src: string,
   out: string,
 ): Promise<boolean> {
+  if (!fs.existsSync(out)) return false;
+  let srcProbe: string;
   try {
-    const [srcRate, srcFrames] = (await probeRateFrames(tools.ffprobe, src)).split(',');
-    const [outRate, outFrames] = (await probeRateFrames(tools.ffprobe, out)).split(',');
-    return Number(outFrames) > 0 && srcRate === outRate && srcFrames === outFrames;
-  } catch {
-    return false;
+    srcProbe = await probeRateFrames(tools.ffprobe, src);
+  } catch (err) {
+    throw new Error(`cannot probe source ${src}`, { cause: err });
   }
+  const outProbe = await probeOutputRateFrames(tools.ffprobe, out);
+  if (outProbe === null) return false;
+  const [srcRate, srcFrames] = srcProbe.split(',');
+  const [outRate, outFrames] = outProbe.split(',');
+  return Number(outFrames) > 0 && srcRate === outRate && srcFrames === outFrames;
 }
