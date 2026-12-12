@@ -1,6 +1,6 @@
 import type { CustomLayerInterface } from 'maplibre-gl';
 import type { MercatorCoordinate } from 'maplibre-gl';
-import { compileReplayShader, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
+import { createReplayProgram, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -23,36 +23,29 @@ interface RoofGraphics {
 }
 
 function prepare(gl: WebGL2RenderingContext): RoofGraphics | null {
-  const program = gl.createProgram();
   const buffer = gl.createBuffer();
   const array = gl.createVertexArray();
-  const vertex = compileReplayShader(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compileReplayShader(gl, gl.FRAGMENT_SHADER, TINT_FRAGMENT_SHADER);
+  let program: WebGLProgram | null = null;
   try {
-    if (program && buffer && array && vertex && fragment) {
-      gl.attachShader(program, vertex);
-      gl.attachShader(program, fragment);
-      gl.linkProgram(program);
-      const projection = gl.getUniformLocation(program, 'projection');
-      if (projection && gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        gl.bindVertexArray(array);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-        gl.enableVertexAttribArray(1);
-        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-        gl.bindVertexArray(null);
-        return { gl, program, buffer, array, projection, count: 0 };
-      }
+    program = createReplayProgram(gl, VERTEX, TINT_FRAGMENT_SHADER);
+    const projection = gl.getUniformLocation(program, 'projection');
+    if (buffer && array && projection) {
+      gl.bindVertexArray(array);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      gl.bindVertexArray(null);
+      return { gl, program, buffer, array, projection, count: 0 };
     }
-    gl.deleteProgram(program);
-    gl.deleteBuffer(buffer);
-    gl.deleteVertexArray(array);
-    return null;
-  } finally {
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
+  } catch {
+    // Without a usable shader program the flat building footprints stay in place.
   }
+  gl.deleteProgram(program);
+  gl.deleteBuffer(buffer);
+  gl.deleteVertexArray(array);
+  return null;
 }
 
 export const REPLAY_ROOFS = 'replay-building-roofs';

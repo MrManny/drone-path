@@ -1,6 +1,6 @@
 import type { CustomLayerInterface, MercatorCoordinate } from 'maplibre-gl';
 import { createTreeArchetypes, TREE_ARCHETYPE_COUNT } from './replaytreegeometry.js';
-import { compileReplayShader, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
+import { createReplayProgram, projectFromReplayAnchor, TINT_FRAGMENT_SHADER } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 localPos;
@@ -35,19 +35,14 @@ interface TreeGraphics {
 }
 
 function prepare(gl: WebGL2RenderingContext): TreeGraphics | null {
-  const program = gl.createProgram();
-  const vertex = compileReplayShader(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compileReplayShader(gl, gl.FRAGMENT_SHADER, TINT_FRAGMENT_SHADER);
   const archetypes = createTreeArchetypes();
   const slots: ArchetypeSlot[] = [];
+  let program: WebGLProgram | null = null;
 
   try {
-    if (!program || !vertex || !fragment) return null;
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
+    program = createReplayProgram(gl, VERTEX, TINT_FRAGMENT_SHADER);
     const projection = gl.getUniformLocation(program, 'projection');
-    if (!projection || !gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+    if (!projection) return null;
 
     for (const mesh of archetypes) {
       const vao = gl.createVertexArray();
@@ -93,9 +88,6 @@ function prepare(gl: WebGL2RenderingContext): TreeGraphics | null {
     }
     gl.deleteProgram(program);
     return null;
-  } finally {
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
   }
 }
 

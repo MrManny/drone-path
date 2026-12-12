@@ -2,7 +2,7 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import type { CustomLayerInterface, Map } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
-import { projectFromReplayAnchor } from './replaygl.js';
+import { createReplayProgram, projectFromReplayAnchor } from './replaygl.js';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -30,38 +30,6 @@ void main() {
   pixel = vec4(ink * opacity, opacity);
 }
 `;
-
-function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader {
-  const shader = gl.createShader(kind);
-  if (!shader) throw new Error('unable to create replay shader');
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-  const details = gl.getShaderInfoLog(shader);
-  gl.deleteShader(shader);
-  throw new Error(`unable to compile replay shader: ${details}`);
-}
-
-function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
-  const program = gl.createProgram();
-  if (!program) throw new Error('unable to create replay program');
-  const shaders: WebGLShader[] = [];
-  try {
-    shaders.push(compile(gl, gl.VERTEX_SHADER, VERTEX));
-    shaders.push(compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
-    for (const shader of shaders) gl.attachShader(program, shader);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error(`unable to link replay program: ${gl.getProgramInfoLog(program)}`);
-    }
-    return program;
-  } catch (error) {
-    gl.deleteProgram(program);
-    throw error;
-  } finally {
-    for (const shader of shaders) gl.deleteShader(shader);
-  }
-}
 
 function trailColor(hex: string | null): [number, number, number, number] {
   const color = /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex ?? '') && hex ? hex : TRAIL_COLOR;
@@ -123,7 +91,7 @@ export function replayLayer(
     type: 'custom',
     renderingMode: '3d',
     onAdd(_map: Map, gl: WebGL2RenderingContext) {
-      program = createProgram(gl);
+      program = createReplayProgram(gl, VERTEX, FRAGMENT);
       buffer = gl.createBuffer();
       array = gl.createVertexArray();
       if (!buffer || !array) throw new Error('unable to allocate replay geometry');
