@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, ChevronRight } from 'lucide-react';
+import { useId } from 'react';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReactNode, Ref } from 'react';
 
@@ -8,6 +9,8 @@ export interface MenuRowProps {
   label: string;
   /** Right-aligned shortcut hint, hidden from the accessible name. */
   hint?: string;
+  /** Current value of a submenu, separate from the command name. */
+  value?: string;
   title?: string;
   icon: ReactNode;
   active: boolean;
@@ -29,6 +32,7 @@ export interface MenuRowProps {
 export function MenuRow({
   label,
   hint,
+  value,
   title,
   icon,
   active,
@@ -42,6 +46,7 @@ export function MenuRow({
   buttonRef,
 }: MenuRowProps) {
   const t = useTranslation();
+  const valueId = useId();
   // aria-disabled instead of the disabled attribute: a disabled button cannot
   // hold focus, but the APG menu pattern keeps the highlight's focus on the
   // row so it is announced. Activation stays guarded in the handlers.
@@ -54,6 +59,7 @@ export function MenuRow({
       aria-haspopup={hasSubmenu ? 'menu' : undefined}
       aria-expanded={hasSubmenu ? submenuOpen : undefined}
       aria-disabled={disabled || undefined}
+      aria-describedby={value ? valueId : undefined}
       className={`menu-row${active ? ' active' : ''}`}
       tabIndex={-1}
       title={title}
@@ -65,6 +71,11 @@ export function MenuRow({
       <span className="menu-item-icon">{icon}</span>
       <span className="menu-item-label">{label}</span>
       {checked ? <Check size={14} className="menu-item-check" aria-hidden="true" /> : null}
+      {value ? (
+        <span id={valueId} className="menu-item-value" aria-hidden="true">
+          {value}
+        </span>
+      ) : null}
       {hasSubmenu ? <ChevronRight size={14} className="menu-item-chevron" aria-hidden="true" /> : null}
       {hint ? (
         <span className="menu-item-hint" aria-hidden="true">

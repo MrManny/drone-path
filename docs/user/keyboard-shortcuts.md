@@ -9,7 +9,7 @@ The review player in the desktop app is fully keyboard-operable, including the m
 | `Shift+Left` / `Shift+Right` | Jump one second |
 | `Home` / `End` | Jump to the start / end |
 | `Esc` | Close the open menu or dialog |
-| `P` | Switch between Sidebar and Picture-in-Picture, or show Picture-in-Picture when the map is off |
+| `P` | Switch between Beside video and Picture-in-picture, or show Picture-in-picture when the map is hidden |
 | `+` / `-` | Zoom the Review map in / out. In 2D, this pins the [map zoom level](desktop-app.md#map-appearance). In 3D, it adjusts only the current camera. Both character and numpad keys work. |
 | `Ctrl+O` | Open a recording — works in the empty workspace and while typing |
 
@@ -20,7 +20,7 @@ The menu bar at the top of the workspace follows the Windows menu conventions:
 | Keys | Action |
 |---|---|
 | `Alt` | Open the menu bar (File first), or close it again |
-| `Alt+F` / `Alt+V` / `Alt+M` / `Alt+H` | Open the File / View / Map / Help menu |
+| `Alt+F` / `Alt+V` / `Alt+H` | Open the File / View / Help menu |
 | `Up` / `Down` | Move through the open menu's items |
 | `Left` / `Right` | Move between the menus |
 | `Enter` / `Space` | Activate the highlighted item |

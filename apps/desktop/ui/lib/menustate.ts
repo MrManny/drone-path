@@ -139,8 +139,7 @@ export function reduceMenu(
     }
     case 'activateRow': {
       if (state.open === null) return { state, command: null };
-      const item = menuOf(state.open, defs).items[event.index];
-      return item ? activate(state, item.id, flags) : { state, command: null };
+      return activateRow(state, menuOf(state.open, defs), event.index, flags);
     }
     case 'hoverSubRow': {
       if (state.open === null) return { state, command: null };
@@ -267,10 +266,20 @@ function keyDown(
     case ' ':
     case 'Spacebar':
       if (event.repeat === true || state.active === null) return { state, command: null };
-      return activate(state, menu.items[state.active].id, flags);
+      return activateRow(state, menu, state.active, flags);
     default:
       return { state, command: null };
   }
+}
+
+function activateRow(state: MenuState, menu: MenuDef, index: number, flags: MenuFlags): MenuResult {
+  const item = menu.items[index];
+  if (!item || !itemEnabled(item.id, flags)) return { state, command: null };
+  // Live telemetry also toggles when activated. Map layout only opens its submenu.
+  if (item.id === 'mapLayout' && item.children) {
+    return openSubmenu(state, index, firstEnabledIndex(item.children, flags));
+  }
+  return activate(state, item.id, flags);
 }
 
 function activate(state: MenuState, item: MenuItemId, flags: MenuFlags): MenuResult {

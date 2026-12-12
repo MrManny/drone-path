@@ -1,7 +1,7 @@
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 
-export type MenuId = 'file' | 'view' | 'map' | 'help';
+export type MenuId = 'file' | 'view' | 'help';
 
 export type MenuItemId =
   | 'open'
@@ -15,6 +15,7 @@ export type MenuItemId =
   | 'reviewTelemetryMap'
   | 'appSettings'
   | 'exit'
+  | 'mapLayout'
   | 'mapSidebar'
   | 'mapPip'
   | 'mapOff'
@@ -30,6 +31,7 @@ export type MenuIconId =
   | 'telemetryMap'
   | 'settings'
   | 'exit'
+  | 'map'
   | 'mapSidebar'
   | 'mapPip'
   | 'mapOff'
@@ -82,6 +84,17 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       align: 'start',
       items: [
         {
+          id: 'mapLayout',
+          label: t('menumodel.mapLayout'),
+          icon: 'map',
+          children: [
+            { id: 'mapSidebar', label: t('menumodel.mapSidebar'), icon: 'mapSidebar', role: 'menuitemradio' },
+            { id: 'mapPip', label: t('menumodel.pictureInPicture'), icon: 'mapPip', role: 'menuitemradio' },
+            { id: 'mapOff', label: t('menumodel.mapOff'), icon: 'mapOff', role: 'menuitemradio' },
+          ],
+        },
+        { id: 'settings', label: t('menumodel.mapSettings'), icon: 'settings' },
+        {
           id: 'reviewTelemetry',
           label: t('menumodel.liveTelemetry'),
           icon: 'telemetry',
@@ -108,18 +121,6 @@ export function menuBar(t: Translate): readonly MenuDef[] {
           ],
         },
         { id: 'appSettings', label: t('settings.menu'), icon: 'settings', separatorBefore: true },
-      ],
-    },
-    {
-      id: 'map',
-      label: t('menumodel.map'),
-      mnemonic: 'm',
-      align: 'start',
-      items: [
-        { id: 'mapSidebar', label: t('menumodel.mapSidebar'), icon: 'mapSidebar', role: 'menuitemradio' },
-        { id: 'mapPip', label: t('menumodel.pictureInPicture'), icon: 'mapPip', role: 'menuitemradio' },
-        { id: 'mapOff', label: t('menumodel.mapOff'), icon: 'mapOff', role: 'menuitemradio' },
-        { id: 'settings', label: t('menumodel.mapSettings'), icon: 'settings', separatorBefore: true },
       ],
     },
     {
@@ -152,6 +153,7 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
     case 'exportVideo':
     case 'exportTelemetry':
       return hasGps && !flags.opening;
+    case 'mapLayout':
     case 'mapSidebar':
     case 'mapPip':
     case 'mapOff':

@@ -34,6 +34,7 @@ export const ICONS: Record<MenuIconId, LucideIcon> = {
   telemetryMap: Map,
   settings: Settings,
   exit: Power,
+  map: Map,
   mapSidebar: PanelRight,
   mapPip: PictureInPicture2,
   mapOff: MapPinOff,
@@ -95,6 +96,7 @@ export function MenuPanel({
             active={index === active}
             disabled={!itemEnabled(item.id, flags)}
             checked={checkedItems?.[item.id]}
+            value={item.id === 'mapLayout' ? children?.find((child) => checkedItems?.[child.id])?.label : undefined}
             hasSubmenu={children !== null}
             submenuOpen={submenuOpen}
             onHover={() => onHoverRow(index)}

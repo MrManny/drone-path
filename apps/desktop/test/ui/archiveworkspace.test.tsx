@@ -2341,7 +2341,7 @@ describe('Unified archive-first explorer shell', () => {
 
     // SettingsDialog shares the same watched-folder state and updates the explorer and map in place.
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Settings…' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'App settings…' }));
     const settingsDialog = screen.getByRole('dialog', { name: 'Settings' });
     expect(within(settingsDialog).getByText('E:\\Drone\\Added')).toBeTruthy();
 

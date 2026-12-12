@@ -4,11 +4,10 @@ import type { MenuItemId } from '../../ui/lib/menumodel.js';
 import { MENU_BAR, itemEnabled, menuOf } from '../../ui/lib/menumodel.js';
 
 describe('MENU_BAR', () => {
-  it('lays out File, View, Map, and Help with their mnemonics', () => {
+  it('lays out File, View, and Help with their mnemonics', () => {
     expect(MENU_BAR.map((menu) => [menu.id, menu.label, menu.mnemonic, menu.align])).toEqual([
       ['file', 'File', 'f', 'start'],
       ['view', 'View', 'v', 'start'],
-      ['map', 'Map', 'm', 'start'],
       ['help', 'Help', 'h', 'end'],
     ]);
   });
@@ -23,8 +22,19 @@ describe('MENU_BAR', () => {
     ]);
   });
 
-  it('offers Live telemetry submenu and Settings under View', () => {
+  it('offers layout, appearance, telemetry, and app settings under View', () => {
     expect(menuOf('view').items).toEqual([
+      {
+        id: 'mapLayout',
+        label: 'Map layout',
+        icon: 'map',
+        children: [
+          { id: 'mapSidebar', label: 'Beside video', icon: 'mapSidebar', role: 'menuitemradio' },
+          { id: 'mapPip', label: 'Picture-in-picture', icon: 'mapPip', role: 'menuitemradio' },
+          { id: 'mapOff', label: 'Hidden', icon: 'mapOff', role: 'menuitemradio' },
+        ],
+      },
+      { id: 'settings', label: 'Map appearance…', icon: 'settings' },
       {
         id: 'reviewTelemetry',
         label: 'Live telemetry',
@@ -51,16 +61,7 @@ describe('MENU_BAR', () => {
           },
         ],
       },
-      { id: 'appSettings', label: 'Settings…', icon: 'settings', separatorBefore: true },
-    ]);
-  });
-
-  it('lists the Map modes and settings in order', () => {
-    expect(menuOf('map').items.map(({ id, role, separatorBefore }) => [id, role, separatorBefore])).toEqual([
-      ['mapSidebar', 'menuitemradio', undefined],
-      ['mapPip', 'menuitemradio', undefined],
-      ['mapOff', 'menuitemradio', undefined],
-      ['settings', undefined, true],
+      { id: 'appSettings', label: 'App settings…', icon: 'settings', separatorBefore: true },
     ]);
   });
 
@@ -97,7 +98,7 @@ describe('itemEnabled', () => {
       flags: { hasRecording: true, opening: false },
       want: true,
     },
-    ...(['exportVideo', 'exportTelemetry', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
+    ...(['exportVideo', 'exportTelemetry', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
       (id): FlagCase => ({
         name: `${id} needs a recording`,
         id,
@@ -179,7 +180,7 @@ describe('itemEnabled', () => {
       flags: { hasRecording: false, opening: true },
       want: true,
     },
-    ...(['exportVideo', 'exportTelemetry', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
+    ...(['exportVideo', 'exportTelemetry', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
       (id): FlagCase => ({
         name: `${id} disables when recording has no GPS (#684)`,
         id,
