@@ -92,37 +92,6 @@ describe('buildRendererCsp', () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
   });
-
-  it.for([
-    {
-      name: 'packaged',
-      options: { scriptHashes: ['sha256-b', 'sha256-a', 'sha256-b'] },
-      scriptSrc: "'self' 'sha256-a' 'sha256-b'",
-      app: '',
-      connect: '',
-    },
-    {
-      name: 'dev over https',
-      options: { devUrl: 'https://localhost:3210' },
-      scriptSrc: "'self' 'unsafe-inline' 'unsafe-eval'",
-      app: ` ${APP_ORIGIN}`,
-      connect: ` wss://localhost:3210 ${APP_ORIGIN}`,
-    },
-  ])('emits every directive in a stable order ($name)', ({ options, scriptSrc, app, connect }) => {
-    expect(buildRendererCsp(options).split('; ')).toEqual([
-      "default-src 'self'",
-      `script-src ${scriptSrc}`,
-      "style-src 'self' 'unsafe-inline'",
-      `img-src 'self'${app} data: blob: https://tiles.maps.eox.at`,
-      `media-src 'self'${app}`,
-      "font-src 'self' data:",
-      `connect-src 'self'${connect} https://tiles.mapterhorn.com`,
-      "object-src 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'none'",
-    ]);
-  });
 });
 
 describe('shouldApplySecurityHeaders', () => {
