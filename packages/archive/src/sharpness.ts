@@ -5,11 +5,13 @@ import path from 'node:path';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import {
-  DEFAULT_MIN_EDGE_COVERAGE,
   SHARPNESS_ANALYSIS_WIDTH,
   SHARPNESS_ANALYZER_METHOD,
   SHARPNESS_ANALYZER_VERSION,
   analyzeClipSharpness,
+  sharpnessStride,
+  validateMinEdgeCoverage,
+  validateSharpnessMode,
 } from 'drone-path-core/sharpness';
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
@@ -130,14 +132,6 @@ function decodeArchiveRun(row: SharpnessRunRecord): ArchiveSharpnessRun {
     sampleCount: row.sampleCount,
     analyzedAtMs: row.analyzedAtMs,
   };
-}
-
-function validateMode(mode: SharpnessAnalysisMode | undefined): SharpnessAnalysisMode {
-  const resolved = mode ?? 'sampled';
-  if (resolved !== 'sampled' && resolved !== 'every-frame') {
-    throw new Error(`invalid sharpness analysis mode: ${String(resolved)}`);
-  }
-  return resolved;
 }
 
 function validateTimeRange(startSec: number | undefined, endSec: number | undefined): void {
@@ -293,15 +287,12 @@ export async function analyzeArchiveSharpness(
   videoPath: string,
   options: AnalyzeArchiveSharpnessOptions,
 ): Promise<AnalyzeArchiveSharpnessResult> {
-  const mode = validateMode(options.mode);
+  const mode = validateSharpnessMode(options.mode);
   const analysisWidth = options.analysisWidth ?? SHARPNESS_ANALYSIS_WIDTH;
   if (!Number.isInteger(analysisWidth) || analysisWidth < 1) {
     throw new Error('sharpness analysis width must be a positive integer');
   }
-  const minEdgeCoverage = options.minEdgeCoverage ?? DEFAULT_MIN_EDGE_COVERAGE;
-  if (!Number.isFinite(minEdgeCoverage) || minEdgeCoverage < 0 || minEdgeCoverage > 1) {
-    throw new Error(`invalid sharpness min-edge-coverage: ${minEdgeCoverage}`);
-  }
+  const minEdgeCoverage = validateMinEdgeCoverage(options.minEdgeCoverage);
   options.signal?.throwIfAborted();
 
   let resolvedPath: string;
@@ -347,9 +338,12 @@ export async function analyzeArchiveSharpness(
     fps = probe.fps.value;
   }
 
-  const stride = mode === 'every-frame' ? 1 : Math.max(1, Math.round(fps));
-  const settings: SharpnessSettings = { mode, stride, analysisWidth, minEdgeCoverage };
-  const settingsJson = serializeSharpnessSettings(settings);
+  const settingsJson = serializeSharpnessSettings({
+    mode,
+    stride: sharpnessStride(mode, fps),
+    analysisWidth,
+    minEdgeCoverage,
+  });
 
   if (!options.force) {
     const cachedRun = withArchiveStore(db, (store) =>
@@ -395,7 +389,13 @@ export async function analyzeArchiveSharpness(
       expectedFingerprint: { size, mtimeMs },
       method: analyzed.analyzer.method,
       version: analyzed.analyzer.version,
-      settingsJson,
+      // Persist the parameters the analyzer actually used, not the cache-key prediction.
+      settingsJson: serializeSharpnessSettings({
+        mode: analyzed.mode,
+        stride: analyzed.stride,
+        analysisWidth: analyzed.analysisWidth,
+        minEdgeCoverage: analyzed.minEdgeCoverage,
+      }),
       samples: analyzed.samples,
     }),
   );
@@ -414,7 +414,7 @@ export function getArchiveSharpness(
   videoPath: string,
   options: GetArchiveSharpnessOptions = {},
 ): ArchiveSharpnessTimeline {
-  if (options.mode !== undefined) validateMode(options.mode);
+  if (options.mode !== undefined) validateSharpnessMode(options.mode);
   validateTimeRange(options.startSec, options.endSec);
   const { limit, offset } = validatePaging(options.limit, options.offset);
 
@@ -470,7 +470,7 @@ export function exportArchiveSharpnessNdjson(
   videoPath: string,
   options: ExportArchiveSharpnessNdjsonOptions = {},
 ): ExportArchiveSharpnessNdjsonResult {
-  if (options.mode !== undefined) validateMode(options.mode);
+  if (options.mode !== undefined) validateSharpnessMode(options.mode);
   validateTimeRange(options.startSec, options.endSec);
 
   const result = withArchiveStore(db, (store) => {

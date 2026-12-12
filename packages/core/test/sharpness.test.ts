@@ -19,6 +19,9 @@ import {
   buildSharpnessFilterGraph,
   parseBlurdetectMetadata,
   scoreSharpnessSample,
+  sharpnessStride,
+  validateMinEdgeCoverage,
+  validateSharpnessMode,
 } from '../src/sharpness.js';
 
 vi.mock('../src/exec-tool.js', { spy: true });
@@ -32,6 +35,46 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanupTmpDirs();
+});
+
+describe('validateSharpnessMode', () => {
+  it('defaults to sampled and accepts known modes', () => {
+    expect(validateSharpnessMode(undefined)).toBe('sampled');
+    expect(validateSharpnessMode('sampled')).toBe('sampled');
+    expect(validateSharpnessMode('every-frame')).toBe('every-frame');
+  });
+
+  it('rejects unknown modes', () => {
+    expect(() => validateSharpnessMode('fast' as never)).toThrow('invalid sharpness analysis mode: fast');
+  });
+});
+
+describe('validateMinEdgeCoverage', () => {
+  it('defaults to DEFAULT_MIN_EDGE_COVERAGE and accepts the [0, 1] range', () => {
+    expect(validateMinEdgeCoverage(undefined)).toBe(DEFAULT_MIN_EDGE_COVERAGE);
+    expect(validateMinEdgeCoverage(0)).toBe(0);
+    expect(validateMinEdgeCoverage(1)).toBe(1);
+  });
+
+  it.for([-0.1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects %s', (value) => {
+    expect(() => validateMinEdgeCoverage(value)).toThrow('invalid sharpness min-edge-coverage');
+  });
+});
+
+describe('sharpnessStride', () => {
+  it.for([
+    { mode: 'sampled', fps: 29.97, stride: 30 },
+    { mode: 'sampled', fps: 59.94, stride: 60 },
+    { mode: 'sampled', fps: 0.2, stride: 1 },
+    { mode: 'every-frame', fps: 30, stride: 1 },
+    { mode: 'every-frame', fps: undefined, stride: 1 },
+  ] as const)('$mode at $fps fps uses stride $stride', ({ mode, fps, stride }) => {
+    expect(sharpnessStride(mode, fps)).toBe(stride);
+  });
+
+  it('requires fps in sampled mode', () => {
+    expect(() => sharpnessStride('sampled', undefined)).toThrow('sampled sharpness analysis requires the clip fps');
+  });
 });
 
 describe('buildSharpnessFilterGraph', () => {
