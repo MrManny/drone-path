@@ -25,7 +25,6 @@ export interface Playback {
   videoRef: RefObject<HTMLVideoElement | null>;
   scrubRef: RefObject<HTMLInputElement | null>;
   timeRef: RefObject<HTMLSpanElement | null>;
-  playheadRef: RefObject<HTMLDivElement | null>;
 }
 
 export function usePlayback(
@@ -42,7 +41,6 @@ export function usePlayback(
   const videoRef = useRef<HTMLVideoElement>(null);
   const scrubRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
-  const playheadRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
   const latestIndexRef = useRef(initialFrame);
@@ -83,10 +81,6 @@ export function usePlayback(
           scrubRef.current.setAttribute('aria-valuetext', readScrubPosition(i, readout));
         }
         if (timeRef.current) timeRef.current.textContent = readout;
-        if (playheadRef.current) {
-          const pct = video.frames > 1 ? (i / (video.frames - 1)) * 100 : 0;
-          playheadRef.current.style.left = `${pct}%`;
-        }
       },
     });
     driverRef.current = driver;
@@ -139,6 +133,5 @@ export function usePlayback(
     videoRef,
     scrubRef,
     timeRef,
-    playheadRef,
   };
 }

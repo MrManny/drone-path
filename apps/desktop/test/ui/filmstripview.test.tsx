@@ -90,6 +90,21 @@ describe('Filmstrip', () => {
     expect(sampler.grabbed[sampler.grabbed.length - 1]).toBe(89);
   });
 
+  it('samples at a shorter interval after zooming and only requests visible frames after panning', async () => {
+    const sampler = fakeSampler();
+    const view = render(<Filmstrip src="/video" frames={1000} fps={30} sampler={sampler} />);
+    await waitFor(() => expect(sampler.grabbed).toHaveLength(10));
+    expect(sampler.grabbed.at(-1)).toBe(999);
+
+    sampler.grabbed.length = 0;
+    view.rerender(<Filmstrip src="/video" frames={1000} fps={30} view={{ start: 200, span: 99 }} sampler={sampler} />);
+    await waitFor(() => expect(sampler.grabbed).toEqual([205, 215, 225, 235, 245, 255, 265, 275, 285, 295]));
+
+    sampler.grabbed.length = 0;
+    view.rerender(<Filmstrip src="/video" frames={1000} fps={30} view={{ start: 400, span: 99 }} sampler={sampler} />);
+    await waitFor(() => expect(sampler.grabbed).toEqual([405, 415, 425, 435, 445, 455, 465, 475, 485, 495]));
+  });
+
   it('shows a thumbnail only in its own planned cell', async () => {
     const sampler = fakeSampler();
     render(<Filmstrip src="/video" frames={90} fps={30} sampler={sampler} />);

@@ -5,6 +5,7 @@ interface ThumbPlan {
 
 const THUMB_STRIDE = 64;
 export const TARGET_THUMBS = 12;
+const CACHE_LIMIT = 4 * TARGET_THUMBS;
 
 export function thumbPlan(trackWidth: number, frames: number): ThumbPlan {
   if (frames <= 0 || trackWidth <= 0) return { count: 0, frames: [] };
@@ -16,6 +17,13 @@ export function thumbPlan(trackWidth: number, frames: number): ThumbPlan {
     picked.push(Math.round((i * (frames - 1)) / (count - 1)));
   }
   return { count, frames: picked };
+}
+
+// Sample near the middle of each visible tile, using only frames in the viewport.
+export function visibleThumbPlan(trackWidth: number, firstFrame: number, lastFrame: number): number[] {
+  const frames = lastFrame - firstFrame + 1;
+  const count = Math.min(TARGET_THUMBS, Math.floor(trackWidth / THUMB_STRIDE), frames);
+  return Array.from({ length: count }, (_, tile) => firstFrame + Math.floor((tile + 0.5) * frames / count));
 }
 
 export function sameFrames(a: readonly number[], b: readonly number[]): boolean {
@@ -43,8 +51,9 @@ export class FilmstripCache {
   readonly #grab: GrabFrame;
   readonly #release: ReleaseThumb;
   readonly #thumbs = new Map<number, string>();
-  readonly #inFlight = new Map<number, Promise<string | null>>();
+  #wanted: ReadonlySet<number> = NO_FRAMES;
   #run: FillRun | null = null;
+  #filling = false;
   #disposed = false;
 
   constructor(options: FilmstripCacheOptions) {
@@ -61,6 +70,7 @@ export class FilmstripCache {
     onThumb: (frame: number, url: string) => void,
     onSettled: () => void = () => {},
   ): void {
+    this.#wanted = new Set(frames);
     const run = this.#run;
     const missing = frames.filter((frame) => !this.#thumbs.has(frame));
     if (
@@ -79,23 +89,13 @@ export class FilmstripCache {
       onSettled();
       return;
     }
-    const active: FillRun = {
+    this.#run = {
       frames,
       listeners: new Set([onThumb]),
       pending: new Set(missing),
       onSettled: new Set([onSettled]),
     };
-    this.#run = active;
-    void (async () => {
-      for (const frame of [...active.pending]) {
-        if (this.#run !== active) return;
-        await this.#fill(active, frame);
-      }
-      if (this.#run === active) {
-        this.#run = null;
-        for (const settle of active.onSettled) settle();
-      }
-    })();
+    if (!this.#filling) void this.#fill();
   }
 
   cancel(): void {
@@ -120,29 +120,45 @@ export class FilmstripCache {
     }
   }
 
-  async #fill(run: FillRun, frame: number): Promise<void> {
-    const url = this.#thumbs.get(frame) ?? (await this.#grabOne(frame));
-    run.pending.delete(frame);
-    if (url === null || this.#run !== run) return;
-    for (const onThumb of run.listeners) onThumb(frame, url);
+  // Finish the in-flight grab before taking work from the latest viewport.
+  // Queueing even one seek per superseded plan can stall a fast pan.
+  async #fill(): Promise<void> {
+    this.#filling = true;
+    try {
+      while (this.#run !== null) {
+        const run = this.#run;
+        const frame = run.pending.values().next().value;
+        if (frame === undefined) {
+          this.#run = null;
+          for (const settle of run.onSettled) settle();
+          continue;
+        }
+        const url = this.#thumbs.get(frame) ?? await this.#grabOne(frame);
+        run.pending.delete(frame);
+        if (url === null || this.#run !== run) continue;
+        for (const onThumb of run.listeners) onThumb(frame, url);
+      }
+    } finally {
+      this.#filling = false;
+    }
   }
 
-  #grabOne(frame: number): Promise<string | null> {
-    const inFlight = this.#inFlight.get(frame);
-    if (inFlight !== undefined) return inFlight;
-    const grab = this.#grab(frame)
-      .catch(() => null)
-      .then((url) => {
-        this.#inFlight.delete(frame);
-        if (url === null) return null;
-        if (this.#disposed) {
-          this.#release(url);
-          return null;
-        }
-        this.#thumbs.set(frame, url);
-        return url;
-      });
-    this.#inFlight.set(frame, grab);
-    return grab;
+  async #grabOne(frame: number): Promise<string | null> {
+    const url = await this.#grab(frame).catch(() => null);
+    if (url === null) return null;
+    if (this.#disposed) {
+      this.#release(url);
+      return null;
+    }
+    this.#thumbs.set(frame, url);
+    if (this.#thumbs.size > CACHE_LIMIT) {
+      for (const [oldFrame, oldUrl] of this.#thumbs) {
+        if (this.#wanted.has(oldFrame)) continue;
+        this.#thumbs.delete(oldFrame);
+        this.#release(oldUrl);
+        break;
+      }
+    }
+    return url;
   }
 }
