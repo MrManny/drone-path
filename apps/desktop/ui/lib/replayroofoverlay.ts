@@ -184,7 +184,13 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
   function fallBack() {
     if (closed) return;
     clear();
-    void source.setData(data).catch(() => {});
+    void source.setData(data).catch((error: unknown) => console.warn('flat roofs unavailable', error));
+  }
+
+  function fail(error: unknown) {
+    if (closed) return;
+    console.warn('3d roofs unavailable', error);
+    fallBack();
   }
 
   function update() {
@@ -221,11 +227,11 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
         void source.setData({
           type: 'FeatureCollection',
           features: [...pieces.flat, ...pieces.shaped.filter(({ mesh }) => !mesh).map(({ footprint }) => footprint)],
-        }).catch(fallBack);
+        }).catch(fail);
       }
       map.triggerRepaint();
-    } catch {
-      fallBack();
+    } catch (error) {
+      fail(error);
     }
   }
 
@@ -234,8 +240,8 @@ export function showReplayRoofs(map: Map, sourceId: string, data: ReplayBuilding
     terrainUpdates.start();
     map.on('remove', clear);
     update();
-  } catch {
-    fallBack();
+  } catch (error) {
+    fail(error);
   }
   return clear;
 }
