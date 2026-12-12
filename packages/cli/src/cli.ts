@@ -87,8 +87,7 @@ function collectOverrides(
   }
   const hasAlias = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.inputKey);
   const hasCanonical = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.key);
-  // The deprecated alias lands on the same trackOut override key; both
-  // spellings at once is ambiguous and rejected.
+  // Both spellings set trackOut. Reject requests that use both.
   if (hasAlias) {
     if (hasCanonical) {
       throw new Error(
@@ -215,7 +214,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
       return;
     }
     const invocation = resolveInvocation(argv);
-    // Deprecation warnings are not progress output: they print even with --quiet.
+    // Print deprecation warnings even with --quiet.
     for (const warning of invocation.deprecationWarnings) {
       process.stderr.write(`[drone-path] ${warning}\n`);
     }

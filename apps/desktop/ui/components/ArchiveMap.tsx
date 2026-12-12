@@ -1007,14 +1007,14 @@ export function ArchiveMap({
     const starting = !pointQueryActive;
     onTogglePointQuery();
     if (!starting) return;
-    // A new search replaces what the map already shows, so nothing hides the reticle or swallows Escape.
+    // Close existing map results so the reticle stays visible and Escape cancels the new search.
     setSharedStartId(null);
     if (pointQueryCoord) onClearPointQuery?.();
     hostRef.current?.focus({ preventScroll: true });
   };
 
-  // Results restored after Review open with focus on the page body; keep it on the map so Escape still ends the search,
-  // but never pull focus away from a control the user moved to.
+  // Returning from Review can leave restored results with focus on the page body.
+  // Move focus from the body or closing results to the map so Escape can still end the search.
   const closePointResults = () => {
     const active = document.activeElement;
     const focusInResults = !active || active === document.body || Boolean(active.closest('.archive-point-popover'));

@@ -194,8 +194,8 @@ async function renderWithOutputCleanup(
   }
 }
 
-// cacheDir is deliberately absent from the seam: resolveDeps injects it, and
-// the warm call must not see the cache directory (pinned by the export job test).
+// resolveDeps supplies cacheDir separately. The export job test checks that
+// callers omit it from the tile-warming options.
 export type TileWarmFn = (
   options: Omit<Parameters<typeof prefetchTiles>[0], 'cacheDir'>,
 ) => ReturnType<typeof prefetchTiles>;
@@ -466,7 +466,7 @@ function buildOkSummary(ctx: RunContext, elapsedSec: number): RecordingSummary {
     introFrames: 0,
     outroFrames: 0,
     hud,
-    // Field by field, not a spread: a TelemetrySummary rename must land here visibly, not silently drop a --json key.
+    // Map telemetry fields explicitly so renaming a TelemetrySummary field preserves its --json key.
     source: telemetry.source,
     method: telemetry.method,
     headingMode: telemetry.headingMode,

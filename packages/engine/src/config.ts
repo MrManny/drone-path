@@ -206,8 +206,8 @@ type AnyConfigOption = {
   [K in keyof RenderConfig]: ConfigOption<K>;
 }[keyof RenderConfig];
 
-// Literal-first on purpose: the mapped satisfies turns a missing or extra key
-// into a compile error, so every RenderConfig key keeps exactly one normalizer.
+// The satisfies clause checks that every RenderConfig key has a normalizer
+// and rejects extra keys at compile time.
 export const OVERRIDE_NORMALIZERS = {
   outDir: (v, name) => ({ outDir: parseValue(nullableStringValue(name), v) }),
   outSuffix: (v, name) => ({ outSuffix: parseValue(stringValue(name), v) }),
@@ -623,8 +623,7 @@ export function parseSettingsPatch(raw: unknown, origin: string): SettingsPatch 
   return settings;
 }
 
-// The pick-request flavor of look settings: its error wording is the legacy
-// IPC wording, deliberately distinct from validateRenderConfig's CLI wording.
+// Pick requests use the legacy IPC error messages. validateRenderConfig uses CLI messages.
 export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
   const look = asRecord(raw);
   const { style, view, hud } = look;
@@ -689,8 +688,7 @@ export function normalizeDimensions(
   };
 }
 
-// One bounds rule for both validator wordings; the message travels with the
-// call so the CLI and IPC surfaces keep their deliberately distinct text.
+// The CLI and IPC validators share the bounds check and supply their own error messages.
 function isNonNegative(value: number): boolean {
   return value >= 0;
 }

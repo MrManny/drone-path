@@ -18,7 +18,7 @@ describe('ErrorNotice', () => {
       />,
     );
     expect(
-      screen.getByText('A file named "blocked-folder" is in the way. Choose another folder or file name.'),
+      screen.getByText('A file named "blocked-folder" already exists there. Choose another folder or file name.'),
     ).toBeTruthy();
     expect(screen.getByText('Technical details')).toBeTruthy();
     expect(screen.getByText("EEXIST: file already exists, mkdir '/exports/blocked-folder'")).toBeTruthy();

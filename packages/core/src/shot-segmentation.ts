@@ -139,7 +139,7 @@ function lowerBoundIndex(indexes: readonly number[], target: number): number {
   return lo;
 }
 
-// `before` may only sit on the first record at targetT (the lower-bound record); later records sharing that tSec are deliberately not considered.
+// Only the first record at targetT can supply `before` at that timestamp.
 function bracketValue<T>(
   records: readonly TrackRecord[],
   channel: ChannelSamples<T>,
@@ -265,7 +265,8 @@ function isWindowExposureStable(
 ): boolean {
   const firstIdx = lowerBoundTime(records, wStart);
   const slice: TrackRecord[] = [];
-  // Include the preceding sample only when no record sits on wStart so an exposure step before wStart does not bleed into the next window.
+  // Use the preceding sample only when no record falls on wStart.
+  // This keeps an earlier exposure step out of the new window.
   if (
     firstIdx > 0 &&
     (firstIdx >= records.length || records[firstIdx].tSec > wStart) &&

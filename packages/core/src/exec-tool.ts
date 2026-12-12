@@ -9,10 +9,9 @@ interface ToolOutput {
   stderr: string;
 }
 
-// One child-process seam for src/: command, argv and buffer budget pass
-// through untouched, and the spawned error propagates unwrapped so each
-// caller keeps its own { cause } wording.
-// Hide the console window on Windows so GUI callers do not flash a terminal.
+// Pass the command, arguments, and buffer limit through to execFile.
+// Callers wrap process errors with their own messages and the original cause.
+// Hide the Windows console so launching a tool from the GUI doesn't flash a window.
 export async function runTool(
   command: string,
   args: readonly string[],

@@ -8,7 +8,7 @@ describe.for([
     code: 'FS_EXISTS',
     name: 'blocked-folder',
     detail: "EEXIST: file already exists, mkdir 'E:\\exports\\blocked-folder'",
-    lead: 'A file named "blocked-folder" is in the way.',
+    lead: 'A file named "blocked-folder" already exists there.',
   },
   {
     code: 'FS_NOT_FOUND',
@@ -32,7 +32,7 @@ describe.for([
     code: 'FS_IS_DIRECTORY',
     name: 'exports',
     detail: "EISDIR: illegal operation on a directory, open 'E:\\exports'",
-    lead: '"exports" is a folder, not a file.',
+    lead: 'A folder named "exports" already exists there.',
   },
 ])('Filesystem code $code', ({ code, name, detail, lead }) => {
   it('maps the structured code to a sentence that names the file', () => {
@@ -47,7 +47,7 @@ describe.for([
 describe('Filesystem codes without a path', () => {
   it('still gives an actionable sentence', () => {
     expect(describeError({ code: 'FS_EXISTS', detail: 'EEXIST: file already exists, mkdir' })).toEqual({
-      text: 'A file is in the way. Choose another folder or file name.',
+      text: 'A file already exists at that location. Choose another folder or file name.',
       technical: 'EEXIST: file already exists, mkdir',
     });
   });
@@ -89,12 +89,12 @@ describe.for<{ error: StructuredError; text: string; technical: string | null }>
   },
   {
     error: { code: 'OUTPUT_PATH_ABSOLUTE', detail: 'output path must be absolute: E:\\exports\\out.mp4' },
-    text: 'The export needs a full path to its destination. Choose the destination again.',
+    text: 'Choose an export destination with a full path.',
     technical: 'output path must be absolute: E:\\exports\\out.mp4',
   },
   {
     error: { code: 'APP_BRIDGE_UNAVAILABLE', detail: 'app bridge unavailable' },
-    text: 'The app cannot reach its own services. Restart the app.',
+    text: 'The app can’t connect to a background service. Restart the app.',
     technical: 'app bridge unavailable',
   },
   {
@@ -138,7 +138,7 @@ describe.for<{ error: StructuredError; text: string; technical: string | null }>
   },
   {
     error: { code: 'REVEAL_FAILED' },
-    text: 'The file could not be revealed. Try again.',
+    text: 'Couldn’t show the file in its folder. Try again.',
     technical: 'REVEAL_FAILED',
   },
   {
@@ -208,8 +208,8 @@ describe('structured errors that carry params', () => {
       params: { path: 'E:\\exports\\a.partial.mp4' },
       detail,
     });
-    expect(text).toContain('The exported file is kept at E:\\exports\\a.partial.mp4.');
-    expect(text).toContain('Move it to the destination yourself.');
+    expect(text).toContain('Move the exported file from E:\\exports\\a.partial.mp4 to the destination.');
+    expect(text).toContain('the destination file could not be replaced.');
     expect(technical).toBe(detail);
   });
 });
