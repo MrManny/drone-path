@@ -71,10 +71,7 @@ export function useViewportSync({
     if (libraryBounds === null) hasAutoFittedRef.current = false;
   }, [libraryBounds]);
 
-  const spatialItemsRef = useRef(spatialItems);
-  useEffect(() => {
-    spatialItemsRef.current = spatialItems;
-  }, [spatialItems]);
+  const spatialItemsRef = useLatestRef(spatialItems);
 
   const emitBounds = useCallback((map: Leaflet.Map) => {
     if (typeof map.getBounds !== 'function') return;
@@ -175,7 +172,7 @@ export function useViewportSync({
       mapRef.current = null;
       leafletRef.current = null;
     },
-  }), [emitBounds, emitDetailViewport, emitMapView, fitMapTo, initialMapViewRef, runProgrammaticMove, scheduleViewportUpdate]);
+  }), [emitBounds, emitDetailViewport, emitMapView, fitMapTo, initialMapViewRef, runProgrammaticMove, scheduleViewportUpdate, spatialItemsRef]);
 
   useEffect(() => {
     const L = leafletRef.current;

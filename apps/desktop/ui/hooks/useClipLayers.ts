@@ -42,12 +42,8 @@ export function useClipLayers(
   const onSelectClipRef = useLatestRef(onSelectClip);
   const onPointQueryRef = useLatestRef(onPointQuery);
 
-  const selectedRef = useRef(selectedClipPath);
-  const hoveredRef = useRef(hoveredClipPath);
-  useEffect(() => {
-    selectedRef.current = selectedClipPath;
-    hoveredRef.current = hoveredClipPath;
-  }, [selectedClipPath, hoveredClipPath]);
+  const selectedRef = useLatestRef(selectedClipPath);
+  const hoveredRef = useLatestRef(hoveredClipPath);
   const styledActiveRef = useRef<{ selected: string | null; hovered: string | null }>({
     selected: null,
     hovered: null,
@@ -192,12 +188,14 @@ export function useClipLayers(
   }, [
     clusterResult,
     colorsRef,
+    hoveredRef,
     leafletRef,
     mapReady,
     mapRef,
     onPointQueryRef,
     onSelectClipRef,
     rendererRef,
+    selectedRef,
     setHoveredClipPath,
     setHoveredCluster,
     vectorGroupRef,
