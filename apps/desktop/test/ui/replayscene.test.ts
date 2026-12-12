@@ -12,6 +12,7 @@ const map = vi.hoisted(() => ({
   setCenterClampedToGround: vi.fn(),
   jumpTo: vi.fn(),
   createProgram: vi.fn<() => object | null>(() => null),
+  fromLngLat: vi.fn(() => ({ x: 0.5, y: 0.5, z: 0, meterInMercatorCoordinateUnits: () => 1e-6 })),
 }));
 
 vi.mock('maplibre-gl', () => ({
@@ -63,7 +64,7 @@ vi.mock('maplibre-gl', () => ({
     remove = map.remove;
   },
   MercatorCoordinate: {
-    fromLngLat: () => ({ x: 0.5, y: 0.5, z: 0, meterInMercatorCoordinateUnits: () => 1e-6 }),
+    fromLngLat: map.fromLngLat,
   },
   setMaxParallelImageRequests: vi.fn(),
   setWorkerUrl: vi.fn(),
@@ -181,6 +182,41 @@ it('enters Follow mode immediately on ready without starting-height callbacks', 
     expect(map.triggerRepaint).toHaveBeenCalledTimes(1);
     scene.setCameraViewEnabled(false);
     expect(map.triggerRepaint).toHaveBeenCalledTimes(2);
+  } finally {
+    map.createProgram.mockReturnValue(null);
+    scene.dispose();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('waits for the top terrain row when launching at the northern Mercator limit', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
+  map.createProgram.mockReturnValue({});
+  // The core limit rounds up past the exact projection edge, so MapLibre projects it to a slightly negative y.
+  map.fromLngLat.mockReturnValueOnce({ x: 0.5, y: -6e-12, z: 0, meterInMercatorCoordinateUnits: () => 1e-6 });
+  const onReady = vi.fn();
+  const onError = vi.fn();
+  const scene = createReplayScene({
+    host: document.createElement('div'),
+    data: { lat: [85.05112878], lon: [0], trailColor: null } as SceneData,
+    altitude: [0],
+    onReady,
+    onError,
+  });
+  try {
+    const loaded = map.listeners.get('sourcedata')!;
+    const idle = map.listeners.get('idle')!;
+    const coord = { canonical: { z: 1, x: 1, y: 0 } };
+    loaded({ sourceId: 'imagery', coord, tile: { state: 'loaded' } });
+    loaded({ sourceId: 'terrain', coord, tile: { state: 'loaded', dem: {} } });
+    idle();
+    expect(onError).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledOnce();
   } finally {
     map.createProgram.mockReturnValue(null);
     scene.dispose();

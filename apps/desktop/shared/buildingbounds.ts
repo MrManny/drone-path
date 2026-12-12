@@ -1,16 +1,15 @@
-import { DEG_TO_RAD, METERS_PER_DEGREE, unwrapLongitude, wrapLongitude } from 'drone-path-core/geo';
+import { DEG_TO_RAD, MAX_MERCATOR_LAT, METERS_PER_DEGREE, unwrapLongitude, wrapLongitude } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 
 const PADDING_M = 500;
 const MAX_SIDE_M = 12_000;
 const MAX_AREA_M2 = 36_000_000;
-const MAX_LATITUDE = 85.0511287;
 const PRECISION = 100_000;
 
 export function isBuildingBounds(bounds: Bbox): boolean {
   if (!bounds || ![bounds.minLat, bounds.maxLat, bounds.minLon, bounds.maxLon].every(Number.isFinite)) return false;
   const { minLat, maxLat, minLon, maxLon } = bounds;
-  if (minLat < -MAX_LATITUDE || maxLat > MAX_LATITUDE || minLat >= maxLat) return false;
+  if (minLat < -MAX_MERCATOR_LAT || maxLat > MAX_MERCATOR_LAT || minLat >= maxLat) return false;
   // Keep east unwrapped until the Overpass query splits at the dateline.
   if (minLon < -180 || minLon >= 180 || maxLon <= minLon || maxLon > minLon + 180) return false;
   const closestToEquator = Math.max(minLat, Math.min(0, maxLat));
@@ -46,8 +45,8 @@ export function flightBuildingBounds(latitudes: readonly number[], longitudes: r
   const west = lower(minLon - lonPadding);
   const normalizedWest = wrapLongitude(west === 180 ? -180 : west);
   const bounds = {
-    minLat: Math.max(-MAX_LATITUDE, lower(minLat - latPadding)),
-    maxLat: Math.min(MAX_LATITUDE, upper(maxLat + latPadding)),
+    minLat: Math.max(-MAX_MERCATOR_LAT, lower(minLat - latPadding)),
+    maxLat: Math.min(MAX_MERCATOR_LAT, upper(maxLat + latPadding)),
     minLon: normalizedWest,
     maxLon: upper(maxLon + lonPadding) + normalizedWest - west,
   };
