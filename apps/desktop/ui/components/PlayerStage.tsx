@@ -328,7 +328,6 @@ export function PlayerStage({
         />
         {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
         <ReviewTelemetryOverlay
-          placement="footage"
           source={telemetrySource ?? sceneData}
           frame={frame}
           enabled={showTelemetry && telemetryPlacement === 'footage'}

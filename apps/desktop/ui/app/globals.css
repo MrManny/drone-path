@@ -562,25 +562,18 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-1);
   border-radius: var(--radius-panel);
 }
-/* The map image area: the card column's growable pane above the chip strip. */
+/* The map image area: the card column's growable pane above the controls. */
 .map-card-map {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
 }
-/* Optional compact strip along the card's bottom edge, outside the map image:
-   inline telemetry (when enabled and available),
-   and/or 2D zoom controls. */
+/* Outside-footage telemetry retains its inline format below the map. */
 .map-card-strip {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
   padding: 8px 12px;
   background: var(--surface-1);
-  border-top: 0;
 }
 .map-strip-telemetry {
   display: inline-flex;
@@ -596,84 +589,31 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .map-strip-sep {
   color: var(--text-3);
 }
-.map-strip-zoom {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  margin-left: auto;
-}
-.map-strip-zoom .label {
-  font-size: var(--type-label);
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  color: var(--text-2);
-}
-.map-strip-zoom > .map-zoom-level {
-  min-width: 0;
-  margin: 0;
-  text-align: left;
-}
 .readout.readout-off {
   font-weight: 500;
   color: var(--text-3);
 }
 .map-zoom-stepper {
-  /* Plain inline flow: the buttons and the readout share one text baseline
-     without any flex baseline synthesis (#272 feedback). */
-  display: block;
-  line-height: 30px;
-  white-space: nowrap;
+  display: flex;
+  gap: 2px;
+  justify-self: end;
 }
-/* Bare step buttons: no pill container, no borders. Hover, pressed, focus and
-   the aria-disabled look come from the global button recipe. The 30px line box
-   is both the hit area and the shared value line. */
 .map-zoom-stepper button {
-  display: inline-block;
-  vertical-align: baseline;
-  min-height: 30px;
-  min-width: 32px;
-  padding: 0 8px;
-  font-size: 16px;
-  line-height: 30px;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 30px;
+  min-height: 0;
+  padding: 0;
   background: transparent;
   border: 0;
 }
-/* The minus sits flush with the Zoom label: the button box keeps its hit area
-   while the glyph aligns optically with the column's left edge. */
-.map-zoom-stepper button:first-of-type {
-  padding-left: 0;
-  text-align: left;
-}
-.map-zoom-level {
-  display: inline-block;
-  min-width: 40px;
-  margin: 0 2px;
-  text-align: center;
-  font-size: var(--type-readout-emphasis);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  white-space: nowrap;
-}
-/* The compact PiP card scales the strip's micro-labels down and keeps the
-   Zoom column down to its readout (no stepper buttons in PiP). */
 .map-card-overlay .map-card-strip {
-  gap: 4px 8px;
   padding: 4px 8px 6px;
 }
 .map-card-overlay .map-strip-telemetry {
   font-size: 11px;
   line-height: 18px;
-}
-.map-card-overlay .map-strip-zoom .label {
-  font-size: 9px;
-  letter-spacing: 0.5px;
-}
-.map-card-overlay .map-strip-zoom > .map-zoom-level {
-  font-size: 12px;
-  line-height: 20px;
 }
 /* Media status is legible over the image and leaves pointer controls usable. */
 .busy-status {
@@ -705,8 +645,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(-50%);
   z-index: 6;
 }
-/* The compact overlay card crowds its furniture: the label tucks below the
-   PiP header and replay toolbar, still clear of the center marker. */
+/* Keep the PiP loading label below the header and clear of the center marker. */
 .map-card-overlay > .busy-status {
   top: 72px;
   bottom: auto;
@@ -1588,8 +1527,52 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   z-index: 20;
 }
 .review-telemetry-map {
-  position: static;
-  margin-block-start: 8px;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-1);
+}
+.map-telemetry-cell {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  row-gap: 2px;
+  padding: 4px 2px;
+  text-align: center;
+}
+.map-telemetry-cell + .map-telemetry-cell {
+  border-inline-start: 1px solid var(--hairline);
+}
+.map-telemetry-cell .label {
+  font-size: var(--type-label);
+  font-weight: 600;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.map-telemetry-cell .num {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 17px;
+  font-size: var(--type-readout-emphasis);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.map-telemetry-cell .unit {
+  font-size: 10px;
+  color: var(--text-2);
+}
+.map-telemetry-cell svg {
+  width: 16px;
+  height: 16px;
+}
+.map-card-overlay .map-telemetry-cell .label,
+.map-card-overlay .map-telemetry-cell .unit {
+  font-size: 10px;
+}
+.map-card-overlay .map-telemetry-cell .num {
+  font-size: 12px;
 }
 /* Standard on-frame readouts shared by Review and Map Appearance. */
 .hud-readout-stack {
@@ -1650,21 +1633,6 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   height: 100%;
   display: block;
 }
-.map-card-overlay .review-telemetry-map {
-  margin-block-start: 2px;
-  gap: 4px;
-}
-.map-card-overlay .hud-readout {
-  padding: 3px 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  gap: 4px;
-}
-.map-card-overlay .hud-readout .chip-arrow {
-  width: 13px;
-  height: 13px;
-}
-
 /* Map appearance: a modal built around the live export-frame preview. */
 .settings-panel.map-appearance-panel {
   width: min(980px, 100%);
@@ -2326,11 +2294,6 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--danger-text);
-}
-.map-zoom-message {
-  flex-basis: 100%;
-  text-align: right;
-  white-space: normal;
 }
 .settings-group {
   min-width: 0;
@@ -4739,73 +4702,45 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   position: absolute;
 }
 
-/* Keep the HUD below the toolbar even when controls or status text wrap. */
-.map-card-controls {
-  position: absolute;
-  z-index: 500;
-  inset: 10px 10px auto;
-  pointer-events: none;
+.map-card-toolbar {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 4px;
+  padding: 4px 10px 6px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-1);
 }
-
-.replay-toolbar {
+.map-toolbar-view {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  pointer-events: none;
-  font-size: 12px;
-  opacity: 0.78;
-  transition: opacity var(--motion) var(--ease);
+  gap: 4px;
 }
-
-.map-card-map:hover .replay-toolbar,
-.replay-toolbar:focus-within {
-  opacity: 1;
+.map-toolbar-status {
+  grid-column: 1 / -1;
 }
-
+.map-toolbar-status span,
+.map-toolbar-view > span {
+  display: block;
+  font-size: var(--type-label);
+  color: var(--text-2);
+}
+.map-toolbar-status span:not(:empty) {
+  padding-top: 3px;
+}
 button.replay-camera-view,
-.replay-toolbar span,
 .replay-dimensions,
 button.replay-buildings {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
   background: var(--surface-1);
 }
-
-.map-card-map:hover .replay-toolbar span,
-.map-card-map:hover .replay-dimensions,
-.replay-toolbar:focus-within span,
-.replay-toolbar:focus-within .replay-dimensions {
-  background: var(--surface-1);
-}
-
-.replay-toolbar span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 8px;
-  overflow-wrap: anywhere;
-  color: var(--text);
-}
-
-.map-card-overlay .replay-toolbar {
-  top: 6px;
-  left: 6px;
-  right: 6px;
-  gap: 4px;
-}
-
-.map-card-overlay .replay-toolbar span {
-  min-height: 24px;
-  padding: 0 7px;
-  font-size: 11px;
-}
-
 .replay-dimensions {
   display: flex;
   gap: 2px;
   padding: 2px;
-  pointer-events: auto;
 }
 
 .replay-dimensions button {
@@ -4837,7 +4772,6 @@ button.replay-buildings {
   min-height: 30px;
   padding: 0;
   color: var(--text);
-  pointer-events: auto;
 }
 
 button.replay-camera-view svg,

@@ -1173,7 +1173,11 @@ export class DesktopAppDriver {
       return current && current.count >= 40 ? current : null;
     });
     this.reviewCameraCentroidBefore = { x: ink.x, y: ink.y };
-    await this.assertReviewCameraStatus('Estimated camera view');
+    const controls = this.requirePage().getByRole('group', { name: 'Map controls' });
+    await controls.getByRole('button', { name: 'Camera view', pressed: true })
+      .waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.requirePage().getByText('Estimated camera view', { exact: true })
+      .waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async assertReviewCameraFootprintUpdated(): Promise<void> {
@@ -1736,8 +1740,10 @@ export class DesktopAppDriver {
   }
 
   async assertReviewZoomControlsVisible(): Promise<void> {
-    const zoom = this.requirePage().locator('.map-card-strip').getByRole('group', { name: 'Zoom level' });
-    await zoom.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const controls = this.requirePage().getByRole('group', { name: 'Map controls' });
+    for (const name of ['Zoom out', 'Zoom in']) {
+      await controls.getByRole('button', { name, exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
   }
 
   async toggleMenuCheckbox(menu: string, item: string): Promise<void> {

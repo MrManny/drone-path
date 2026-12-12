@@ -70,47 +70,20 @@ describe('liveHudTelemetryAt', () => {
 });
 
 describe('ReviewTelemetryOverlay', () => {
-  it.for(['footage', 'map'] as const)(
-    'renders identical export-style HDG, ALT, and SPD chips on %s with the directional SVG arrow',
-    (placement) => {
-      const { container } = render(
-        <ReviewTelemetryOverlay
-          placement={placement}
-          source={TELEMETRY_SCENE}
-          frame={FRAME_ZERO}
-          enabled
-          style="satellite"
-          trailColor={null}
-        />,
-      );
-      expect(screen.getByLabelText('Heading, 135°')).toBeTruthy();
-      expect(screen.getByLabelText('Altitude, 42 m')).toBeTruthy();
-      expect(screen.getByLabelText('Speed, 11.2 m/s')).toBeTruthy();
-      const arrowPath = container.querySelector('.chip-arrow svg path');
-      expect(arrowPath?.getAttribute('d')).toBe(HEADING_ARROW_PATH);
-    },
-  );
-
-  it('renders numeric degrees when headingFormat is degrees', () => {
+  it('renders export-style HDG, ALT, and SPD chips with the directional SVG arrow', () => {
     const { container } = render(
-      <ReviewTelemetryOverlay
-        placement="map"
-        source={TELEMETRY_SCENE}
-        frame={FRAME_ZERO}
-        enabled
-        style="satellite"
-        trailColor={null}
-        headingFormat="degrees"
-      />,
+      <ReviewTelemetryOverlay source={TELEMETRY_SCENE} frame={FRAME_ZERO} enabled style="satellite" />,
     );
-    expect(screen.getByLabelText('Heading, 135°').textContent).toContain('135°');
-    expect(container.querySelector('.chip-arrow')).toBeNull();
+    expect(screen.getByLabelText('Heading, 135°')).toBeTruthy();
+    expect(screen.getByLabelText('Altitude, 42 m')).toBeTruthy();
+    expect(screen.getByLabelText('Speed, 11.2 m/s')).toBeTruthy();
+    const arrowPath = container.querySelector('.chip-arrow svg path');
+    expect(arrowPath?.getAttribute('d')).toBe(HEADING_ARROW_PATH);
   });
 
   it('omits unavailable altitude and keeps the remaining readouts in order', () => {
     render(
       <ReviewTelemetryOverlay
-        placement="footage"
         source={{ ...TELEMETRY_SCENE, alt: [] }}
         frame={FRAME_ZERO}
         enabled
@@ -168,7 +141,8 @@ describe('PlayerStage live telemetry placement (#689)', () => {
     const { container } = renderStage('map', true);
     expect(container.querySelector('.map-strip-telemetry')).toBeNull();
     expect(container.querySelector('.review-telemetry-footage')).toBeNull();
-    expect(container.querySelector('.review-telemetry-map')).not.toBeNull();
+    const toolbar = screen.getByRole('group', { name: 'Map controls' });
+    expect(toolbar.nextElementSibling).toBe(screen.getByRole('group', { name: 'Live telemetry' }));
   });
 
   it.for(['outside', 'footage', 'map'] as const)(
