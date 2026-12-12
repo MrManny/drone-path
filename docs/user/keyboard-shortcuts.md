@@ -20,7 +20,7 @@ The menu bar at the top of the workspace follows the Windows menu conventions:
 | Keys | Action |
 |---|---|
 | `Alt` | Open the menu bar (File first), or close it again |
-| `Alt+F` / `Alt+V` / `Alt+M` / `Alt+H` | Open the File / View / Map / Help menu |
+| `Alt+F` / `Alt+V` / `Alt+H` | Open the File / View / Help menu |
 | `Up` / `Down` | Move through the open menu's items |
 | `Left` / `Right` | Move between the menus |
 | `Enter` / `Space` | Activate the highlighted item |
