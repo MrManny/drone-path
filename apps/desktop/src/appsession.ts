@@ -159,9 +159,7 @@ function frameAltitudes(
 }
 
 function isNoGpsTelemetryError(error: unknown): boolean {
-  if (classifyError(error).code === 'NO_TELEMETRY') return true;
-  const message = error instanceof Error ? error.message : '';
-  return /^telemetry has fewer than \d+ GPS fixes$/.test(message);
+  return classifyError(error).code === 'NO_TELEMETRY';
 }
 
 export interface PrepareUiSessionDeps extends Partial<PipelineDeps> {
