@@ -98,6 +98,25 @@ When enabled, each keyframe includes `sharpness: { sharpnessScore, edgeCoverage,
 
 See [Extract keyframes](docs/user/cli.md#extract-keyframes) in the CLI manual for full details.
 
+### Drone Path skill for AI agents
+
+Use the [Drone Path skill](skills/drone-path/SKILL.md) to render map overlays,
+find clips in a recording archive, or extract stills from your footage. It runs
+the published CLI through `npx` and lists the runtime requirements.
+
+- **Standalone or embedded:** Save `SKILL.md` in a `drone-path` skill folder
+  where your agent looks for skills, or paste its **Drone Path CLI** section
+  into an existing skill.
+- **ChatGPT desktop:** In a terminal with the Codex CLI, run the command below.
+  Replace `RELEASE_TAG` with the first [Drone Path release tag](https://github.com/MrManny/drone-path/releases)
+  that includes the plugin, or a later tag that includes it. Open the **Drone
+  Path** source in the ChatGPT desktop **Plugins Directory**, install **Drone
+  Path**, and start a fresh Codex session.
+
+  ```sh
+  codex plugin marketplace add MrManny/drone-path --ref RELEASE_TAG
+  ```
+
 ### MCP server for AI agents (`mcp`)
 
 Expose archive search, telemetry inspection, keyframe extraction, NLE timeline
