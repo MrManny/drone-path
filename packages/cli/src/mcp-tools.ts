@@ -55,7 +55,7 @@ import {
   parseHud,
   retiredZoomWarning,
 } from 'drone-path-engine/config';
-import type { ConfigOverrides } from 'drone-path-engine/config';
+import type { ConfigOverrides, RenderConfig } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
 import type { LogFn } from 'drone-path-engine/logging';
 import { planOutputs } from 'drone-path-engine/pipeline';
@@ -164,6 +164,17 @@ function assertMcpCanOverwrite(file: string, kind: string): void {
       `refusing to overwrite existing ${kind} output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)`,
     );
   }
+}
+
+function assertOutputPath(target: string, ctx: McpToolContext): string {
+  const resolved = assertPathInAllowedRoots(target, ctx.allowedRoots);
+  assertNotArchiveDb(resolved, ctx.archiveDb);
+  return resolved;
+}
+
+function assertWritableOutput(file: string, kind: string, ctx: McpToolContext): void {
+  assertOutputPath(file, ctx);
+  assertMcpCanOverwrite(file, kind);
 }
 
 function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
@@ -392,9 +403,99 @@ function toolHandler<TArgs>(
   };
 }
 
-export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
-  const wrap = <TArgs>(handler: (args: TArgs) => Promise<Record<string, unknown>>) =>
-    toolHandler(ctx.log, handler);
+const ArchiveClipTagsSchema = z.object({
+  clipPath: z.string().min(1),
+  tags: z.array(ArchiveTagSchema).min(1),
+}).strict();
+
+const MarkerRangeInputSchema = z
+  .object({
+    clipPath: z.string().min(1),
+    startSec: z.number().finite().min(0),
+    endSec: z.number().finite().min(0),
+    label: z.string().min(1),
+    note: z.string().optional(),
+    color: z.string().optional(),
+    durationSec: z.number().finite().positive().optional(),
+    fps: FpsSchema.optional(),
+  })
+  .strict();
+
+type MarkerRangeInput = z.infer<typeof MarkerRangeInputSchema>;
+
+async function probeMarkerClipMeta(clipPath: string, ctx: McpToolContext): Promise<MarkerClipMeta> {
+  const tools = await ctx.getTools();
+  const probe = await probeVideo(tools, clipPath);
+  if (!Number.isFinite(probe.durationSec) || probe.durationSec <= 0) {
+    throw new Error(`clip ${clipPath} is missing duration metadata for marker export`);
+  }
+  return { durationSec: probe.durationSec, fps: probe.fps };
+}
+
+async function resolveMarkerRanges(
+  ranges: readonly MarkerRangeInput[],
+  ctx: McpToolContext,
+): Promise<MarkerRange[]> {
+  const archiveMeta = readMarkerArchiveMeta(
+    ctx.archiveDb,
+    ctx.allowedRoots,
+    ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
+  );
+
+  const markers: MarkerRange[] = [];
+  for (const range of ranges) {
+    const clipPath = assertPathInAllowedRoots(range.clipPath, ctx.allowedRoots);
+    let durationSec = range.durationSec;
+    let fps = range.fps !== undefined ? normalizeFps(range.fps) : undefined;
+    if (durationSec === undefined || fps === undefined) {
+      let meta = archiveMeta.get(clipPath);
+      if (!meta) {
+        meta = await probeMarkerClipMeta(clipPath, ctx);
+        archiveMeta.set(clipPath, meta);
+      }
+      durationSec ??= meta.durationSec;
+      fps ??= meta.fps;
+    }
+    markers.push({
+      clipPath,
+      fps,
+      durationSec,
+      startSec: range.startSec,
+      endSec: range.endSec,
+      label: range.label,
+      ...(range.note !== undefined ? { note: range.note } : {}),
+      ...(range.color !== undefined ? { color: range.color } : {}),
+    });
+  }
+  return markers;
+}
+
+function segmentMarkerRanges(
+  rawFilters: RawArchiveFilters | undefined,
+  outputPath: string,
+  ctx: McpToolContext,
+): MarkerRange[] {
+  const filters = rawFilters ? toListFilters(rawFilters) : {};
+  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters).filter((seg) =>
+    isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
+  );
+  // Refuse before converting so an existing file wins over missing clip timing metadata.
+  assertMcpCanOverwrite(outputPath, 'marker');
+  return allowedSegments.map(segmentToMarkerRange);
+}
+
+const HudInputSchema = z.union([
+  z.string().min(1),
+  z
+    .object({
+      heading: z.boolean(),
+      alt: z.boolean(),
+      speed: z.boolean(),
+    })
+    .strict(),
+]);
+
+function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_scan',
     {
@@ -409,7 +510,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const dirs = args.dirs.map((dir) => assertPathInAllowedRoots(dir, ctx.allowedRoots));
       const records = await scanArchive(dirs, {
         db: ctx.archiveDb,
@@ -427,7 +528,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
 
+function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_list_clips',
     {
@@ -435,7 +538,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, kinematic shot, or tag filters, paginated with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const clips = listArchiveClipOverviews(ctx.archiveDb, toListFilters(args)).filter((clip) =>
         isPathInAllowedRoots(clip.path, ctx.allowedRoots),
       );
@@ -443,7 +546,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       return { ...page, clips: items.map(withoutTrack) };
     }),
   );
+}
 
+function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_list_flights',
     {
@@ -451,7 +556,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         'List indexed recordings (without tracks) grouped into inferred flights matching optional filters, paginated by flight with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const flights = listArchiveFlightOverviews(ctx.archiveDb, toListFilters(args))
         .map((flight) => ({
           ...flight,
@@ -465,7 +570,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
 
+function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_find_at_point',
     {
@@ -480,7 +587,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const hits = nearArchive(
         ctx.archiveDb,
         { lat: args.lat, lon: args.lon },
@@ -490,7 +597,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       return { count: hits.length, hits };
     }),
   );
+}
 
+function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_list_segments',
     {
@@ -498,29 +607,29 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         'List indexed kinematic shot segments ordered by smoothness score and matching optional filters.',
       inputSchema: ArchiveFiltersSchema,
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args)).filter((seg) =>
         isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
       );
       return { count: segments.length, segments };
     }),
   );
+}
 
-  const clipTagsSchema = z.object({
-    clipPath: z.string().min(1),
-    tags: z.array(ArchiveTagSchema).min(1),
-  }).strict();
+function registerArchiveClipTagTools(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   for (const [tool, operation, description] of [
     ['archive_tag_clip', 'add', 'Add tags to an indexed recording and return its current tags.'],
     ['archive_untag_clip', 'remove', 'Remove tags from an indexed recording and return its current tags.'],
   ] as const) {
-    sdkServer.registerTool(tool, { description, inputSchema: clipTagsSchema }, wrap(async (args) => {
+    sdkServer.registerTool(tool, { description, inputSchema: ArchiveClipTagsSchema }, toolHandler(ctx.log, async (args) => {
       const clipPath = assertPathInAllowedRoots(args.clipPath, ctx.allowedRoots);
       const tags = updateArchiveClipTags(ctx.archiveDb, clipPath, operation, args.tags);
       return { clipPath, tags };
     }));
   }
+}
 
+function registerArchiveAnalyzeSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_analyze_sharpness',
     {
@@ -536,7 +645,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       assertNotArchiveDb(videoPath, ctx.archiveDb);
       const result = await analyzeArchiveSharpness(ctx.archiveDb, videoPath, {
@@ -558,7 +667,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
 
+function registerArchiveGetSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_get_sharpness',
     {
@@ -576,12 +687,11 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       assertNotArchiveDb(videoPath, ctx.archiveDb);
       if (args.outPath !== undefined) {
-        const outPath = assertPathInAllowedRoots(args.outPath, ctx.allowedRoots);
-        assertNotArchiveDb(outPath, ctx.archiveDb);
+        const outPath = assertOutputPath(args.outPath, ctx);
         if (fs.existsSync(outPath)) {
           throw new Error('refusing to overwrite existing sharpness export file');
         }
@@ -625,7 +735,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
 
+function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'clip_get_telemetry',
     {
@@ -639,7 +751,7 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       const tools = await ctx.getTools();
       const probe = await probeVideo(tools, videoPath);
@@ -705,7 +817,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
 
+function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'clip_extract_keyframes',
     {
@@ -724,13 +838,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
-      const outDir = assertPathInAllowedRoots(
-        args.outDir ?? path.dirname(videoPath),
-        ctx.allowedRoots,
-      );
-      assertNotArchiveDb(outDir, ctx.archiveDb);
+      const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
       const requests = parseAtSpec(args.at);
       const tools = await ctx.getTools();
       const keyframes = await extractKeyframes(videoPath, {
@@ -743,20 +853,9 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       return { videoPath, outDir, count: keyframes.length, keyframes };
     }),
   );
+}
 
-  const MarkerRangeInputSchema = z
-    .object({
-      clipPath: z.string().min(1),
-      startSec: z.number().finite().min(0),
-      endSec: z.number().finite().min(0),
-      label: z.string().min(1),
-      note: z.string().optional(),
-      color: z.string().optional(),
-      durationSec: z.number().finite().positive().optional(),
-      fps: FpsSchema.optional(),
-    })
-    .strict();
-
+function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'export_markers',
     {
@@ -770,186 +869,148 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         })
         .strict(),
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       if (args.ranges !== undefined && args.filters !== undefined) {
         throw new Error('specify either ranges or filters, not both');
       }
-      const outputPath = assertPathInAllowedRoots(args.outputPath, ctx.allowedRoots);
-      assertNotArchiveDb(outputPath, ctx.archiveDb);
+      const outputPath = assertOutputPath(args.outputPath, ctx);
       const format = markerFormatOf(outputPath);
-
-      let markers: MarkerRange[] = [];
-      if (args.ranges !== undefined) {
-        const archiveMeta = readMarkerArchiveMeta(
-          ctx.archiveDb,
-          ctx.allowedRoots,
-          args.ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
-        );
-
-        for (const range of args.ranges) {
-          const clipPath = assertPathInAllowedRoots(range.clipPath, ctx.allowedRoots);
-          let durationSec = range.durationSec;
-          let fps = range.fps !== undefined ? normalizeFps(range.fps) : undefined;
-          if (durationSec === undefined || fps === undefined) {
-            let meta = archiveMeta.get(clipPath);
-            if (!meta) {
-              const tools = await ctx.getTools();
-              const probe = await probeVideo(tools, clipPath);
-              if (!Number.isFinite(probe.durationSec) || probe.durationSec <= 0) {
-                throw new Error(`clip ${clipPath} is missing duration metadata for marker export`);
-              }
-              meta = { durationSec: probe.durationSec, fps: probe.fps };
-              archiveMeta.set(clipPath, meta);
-            }
-            durationSec ??= meta.durationSec;
-            fps ??= meta.fps;
-          }
-          markers.push({
-            clipPath,
-            fps,
-            durationSec,
-            startSec: range.startSec,
-            endSec: range.endSec,
-            label: range.label,
-            ...(range.note !== undefined ? { note: range.note } : {}),
-            ...(range.color !== undefined ? { color: range.color } : {}),
-          });
-        }
-      } else {
-        const filters = args.filters ? toListFilters(args.filters) : {};
-        const allowedSegments = listArchiveSegments(ctx.archiveDb, filters).filter((seg) =>
-          isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
-        );
-        // Refuse before converting so an existing file wins over missing clip timing metadata.
-        assertMcpCanOverwrite(outputPath, 'marker');
-        markers = allowedSegments.map(segmentToMarkerRange);
-      }
+      const markers = args.ranges !== undefined
+        ? await resolveMarkerRanges(args.ranges, ctx)
+        : segmentMarkerRanges(args.filters, outputPath, ctx);
       writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
       return { outputPath, format, count: markers.length };
     }),
   );
+}
 
-  const HudInputSchema = z.union([
-    z.string().min(1),
-    z
-      .object({
-        heading: z.boolean(),
-        alt: z.boolean(),
-        speed: z.boolean(),
-      })
-      .strict(),
-  ]);
+const RenderMapVideoSchema = z
+  .object({
+    inputs: z.array(z.string().min(1)).min(1).max(MAX_MCP_RENDER_VIDEOS),
+    outDir: z.string().min(1).optional(),
+    outSuffix: z.string().min(1).optional(),
+    width: z.number().int().min(1).optional(),
+    height: z.number().int().min(1).optional(),
+    style: z.enum(MAP_STYLE_VALUES).optional(),
+    view: z.enum(['follow', 'overview']).optional(),
+    camera: z.enum(['follow', 'overview']).optional(),
+    zoom: z.number().finite().min(0).optional(),
+    zoomOut: z.number().finite().min(0).optional(),
+    introSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
+    outroSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
+    trailColor: z.string().nullable().optional(),
+    hud: HudInputSchema.optional(),
+    headingFormat: z.enum(HEADING_FORMAT_VALUES).optional(),
+    codec: z.enum(CODEC_VALUES).optional(),
+    quality: z.enum(QUALITY_VALUES).optional(),
+    preset: z.enum(ENCODER_PRESET_VALUES).optional(),
+    trackOut: z.string().min(1).optional(),
+    skipExisting: z.boolean().optional(),
+    recurse: z.boolean().optional(),
+  })
+  .strict();
 
+type RenderMapVideoArgs = z.infer<typeof RenderMapVideoSchema>;
+
+function renderOverrides(
+  args: RenderMapVideoArgs,
+  outDir: string | undefined,
+  trackOut: string | undefined,
+): ConfigOverrides {
+  return {
+    quiet: true,
+    json: false,
+    ...(outDir !== undefined ? { outDir } : {}),
+    ...(args.outSuffix !== undefined ? { outSuffix: args.outSuffix } : {}),
+    ...(args.width !== undefined ? { width: args.width } : {}),
+    ...(args.height !== undefined ? { height: args.height } : {}),
+    ...(args.style !== undefined ? { style: args.style } : {}),
+    ...(args.view ?? args.camera ? { view: args.view ?? args.camera } : {}),
+    ...(args.zoom !== undefined ? { zoom: args.zoom } : {}),
+    ...(args.zoomOut !== undefined ? { zoomOut: args.zoomOut } : {}),
+    ...(args.trailColor !== undefined
+      ? { trailColor: asTrailColor(args.trailColor, 'trailColor') }
+      : {}),
+    ...(args.hud !== undefined
+      ? { hud: typeof args.hud === 'string' ? parseHud(args.hud) : args.hud }
+      : {}),
+    ...(args.headingFormat !== undefined ? { headingFormat: args.headingFormat } : {}),
+    ...(args.codec !== undefined ? { codec: args.codec } : {}),
+    ...(args.quality !== undefined ? { quality: args.quality } : {}),
+    ...(args.preset !== undefined ? { preset: args.preset } : {}),
+    ...(trackOut !== undefined ? { trackOut } : {}),
+    ...(args.skipExisting !== undefined ? { skipExisting: args.skipExisting } : {}),
+    ...(args.recurse !== undefined ? { recurse: args.recurse } : {}),
+  };
+}
+
+function resolveRenderConfig(args: RenderMapVideoArgs, ctx: McpToolContext): RenderConfig {
+  const outDir =
+    args.outDir !== undefined
+      ? assertPathInAllowedRoots(args.outDir, ctx.allowedRoots)
+      : undefined;
+  const trackOut = args.trackOut !== undefined ? assertOutputPath(args.trackOut, ctx) : undefined;
+  const { config } = resolveConfig({
+    cli: renderOverrides(args, outDir, trackOut),
+    cwd: ctx.allowedRoots[0],
+    onDeprecated: (msg) => ctx.log(sanitizeMcpErrorMessage(msg)),
+  });
+  if (config.outDir) assertOutputPath(config.outDir, ctx);
+  if (config.trackOut) assertOutputPath(config.trackOut, ctx);
+  if (/[\\/\0]/u.test(config.outSuffix)) {
+    throw new Error('outSuffix must not contain path separators');
+  }
+  return config;
+}
+
+function collectRenderVideos(
+  inputs: string[],
+  config: RenderConfig,
+  ctx: McpToolContext,
+): string[] {
+  const videos = collectRecordings(inputs, { recurse: config.recurse });
+  if (videos.length > MAX_MCP_RENDER_VIDEOS) {
+    throw new Error(
+      `refusing to render more than ${MAX_MCP_RENDER_VIDEOS} recordings in a single MCP tool call (found ${videos.length})`,
+    );
+  }
+  for (const video of videos) {
+    assertPathInAllowedRoots(video, ctx.allowedRoots);
+  }
+  return videos;
+}
+
+function assertRenderOutputsWritable(
+  videos: string[],
+  config: RenderConfig,
+  ctx: McpToolContext,
+): void {
+  if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
+  for (const plan of planOutputs(videos, config)) {
+    assertWritableOutput(plan.out, 'render', ctx);
+  }
+}
+
+function registerRenderMapVideoTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'render_map_video',
     {
       description:
         'Render flight-path map overlay videos (and optional track export) for allowed recordings or folders.',
-      inputSchema: z
-        .object({
-          inputs: z.array(z.string().min(1)).min(1).max(MAX_MCP_RENDER_VIDEOS),
-          outDir: z.string().min(1).optional(),
-          outSuffix: z.string().min(1).optional(),
-          width: z.number().int().min(1).optional(),
-          height: z.number().int().min(1).optional(),
-          style: z.enum(MAP_STYLE_VALUES).optional(),
-          view: z.enum(['follow', 'overview']).optional(),
-          camera: z.enum(['follow', 'overview']).optional(),
-          zoom: z.number().finite().min(0).optional(),
-          zoomOut: z.number().finite().min(0).optional(),
-          introSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
-          outroSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
-          trailColor: z.string().nullable().optional(),
-          hud: HudInputSchema.optional(),
-          headingFormat: z.enum(HEADING_FORMAT_VALUES).optional(),
-          codec: z.enum(CODEC_VALUES).optional(),
-          quality: z.enum(QUALITY_VALUES).optional(),
-          preset: z.enum(ENCODER_PRESET_VALUES).optional(),
-          trackOut: z.string().min(1).optional(),
-          skipExisting: z.boolean().optional(),
-          recurse: z.boolean().optional(),
-        })
-        .strict(),
+      inputSchema: RenderMapVideoSchema,
     },
-    wrap(async (args) => {
+    toolHandler(ctx.log, async (args) => {
       if (args.view !== undefined && args.camera !== undefined && args.view !== args.camera) {
         throw new Error('view and camera cannot specify conflicting modes');
       }
 
       const inputs = args.inputs.map((item) => assertPathInAllowedRoots(item, ctx.allowedRoots));
-      const outDir =
-        args.outDir !== undefined
-          ? assertPathInAllowedRoots(args.outDir, ctx.allowedRoots)
-          : undefined;
-      const trackOut =
-        args.trackOut !== undefined
-          ? assertPathInAllowedRoots(args.trackOut, ctx.allowedRoots)
-          : undefined;
-      if (trackOut !== undefined) {
-        assertNotArchiveDb(trackOut, ctx.archiveDb);
-      }
-
-      const cli: ConfigOverrides = {
-        quiet: true,
-        json: false,
-        ...(outDir !== undefined ? { outDir } : {}),
-        ...(args.outSuffix !== undefined ? { outSuffix: args.outSuffix } : {}),
-        ...(args.width !== undefined ? { width: args.width } : {}),
-        ...(args.height !== undefined ? { height: args.height } : {}),
-        ...(args.style !== undefined ? { style: args.style } : {}),
-        ...(args.view ?? args.camera ? { view: args.view ?? args.camera } : {}),
-        ...(args.zoom !== undefined ? { zoom: args.zoom } : {}),
-        ...(args.zoomOut !== undefined ? { zoomOut: args.zoomOut } : {}),
-        ...(args.trailColor !== undefined
-          ? { trailColor: asTrailColor(args.trailColor, 'trailColor') }
-          : {}),
-        ...(args.hud !== undefined
-          ? { hud: typeof args.hud === 'string' ? parseHud(args.hud) : args.hud }
-          : {}),
-        ...(args.headingFormat !== undefined ? { headingFormat: args.headingFormat } : {}),
-        ...(args.codec !== undefined ? { codec: args.codec } : {}),
-        ...(args.quality !== undefined ? { quality: args.quality } : {}),
-        ...(args.preset !== undefined ? { preset: args.preset } : {}),
-        ...(trackOut !== undefined ? { trackOut } : {}),
-        ...(args.skipExisting !== undefined ? { skipExisting: args.skipExisting } : {}),
-        ...(args.recurse !== undefined ? { recurse: args.recurse } : {}),
-      };
-
       const warnings = RETIRED_ZOOM_OPTIONS
         .filter(({ key }) => args[key] !== undefined)
         .map(({ key }) => retiredZoomWarning(key));
-      const { config } = resolveConfig({
-        cli,
-        cwd: ctx.allowedRoots[0],
-        onDeprecated: (msg) => ctx.log(sanitizeMcpErrorMessage(msg)),
-      });
-      if (config.outDir) {
-        assertPathInAllowedRoots(config.outDir, ctx.allowedRoots);
-        assertNotArchiveDb(config.outDir, ctx.archiveDb);
-      }
-      if (config.trackOut) {
-        assertPathInAllowedRoots(config.trackOut, ctx.allowedRoots);
-        assertNotArchiveDb(config.trackOut, ctx.archiveDb);
-      }
-      if (/[\\/\0]/u.test(config.outSuffix)) {
-        throw new Error('outSuffix must not contain path separators');
-      }
-
-      const videos = collectRecordings(inputs, { recurse: config.recurse });
-      if (videos.length > MAX_MCP_RENDER_VIDEOS) {
-        throw new Error(
-          `refusing to render more than ${MAX_MCP_RENDER_VIDEOS} recordings in a single MCP tool call (found ${videos.length})`,
-        );
-      }
-      for (const video of videos) {
-        assertPathInAllowedRoots(video, ctx.allowedRoots);
-      }
-      if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
-      for (const plan of planOutputs(videos, config)) {
-        assertPathInAllowedRoots(plan.out, ctx.allowedRoots);
-        assertNotArchiveDb(plan.out, ctx.archiveDb);
-        assertMcpCanOverwrite(plan.out, 'render');
-      }
+      const config = resolveRenderConfig(args, ctx);
+      const videos = collectRenderVideos(inputs, config, ctx);
+      assertRenderOutputsWritable(videos, config, ctx);
 
       const tools = await ctx.getTools();
       if (config.outDir) fs.mkdirSync(config.outDir, { recursive: true });
@@ -971,4 +1032,23 @@ export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): 
       };
     }),
   );
+}
+
+const MCP_TOOL_REGISTRATIONS = [
+  registerArchiveScanTool,
+  registerArchiveListClipsTool,
+  registerArchiveListFlightsTool,
+  registerArchiveFindAtPointTool,
+  registerArchiveListSegmentsTool,
+  registerArchiveClipTagTools,
+  registerArchiveAnalyzeSharpnessTool,
+  registerArchiveGetSharpnessTool,
+  registerClipGetTelemetryTool,
+  registerClipExtractKeyframesTool,
+  registerExportMarkersTool,
+  registerRenderMapVideoTool,
+] as const;
+
+export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+  for (const register of MCP_TOOL_REGISTRATIONS) register(sdkServer, ctx);
 }
