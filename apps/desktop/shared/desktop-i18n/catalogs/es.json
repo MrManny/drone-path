@@ -437,7 +437,6 @@
   "updatePrompt.restartProgress": "Progreso del reinicio",
   "updatePrompt.restarting": "Reiniciando…",
   "updatePrompt.update": "Actualizar",
-  "workspaceHeader.backToMap": "Volver a la vista general",
   "workspaceHeader.collapseSidebar": "Contraer panel de vuelos",
   "workspaceHeader.expandSidebar": "Expandir panel de vuelos",
   "workspaceHeader.flightWorkspace": "Espacio de vuelo",

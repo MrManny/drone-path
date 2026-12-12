@@ -331,7 +331,7 @@ describe('the cold-start explorer at launch', () => {
     }
   });
 
-  it('swaps the main pane to the player while keeping the sidepane mounted and returns via Back to map', async () => {
+  it('swaps the main pane to the player while keeping the sidepane mounted', async () => {
     const harness = installBridge();
     openWorkspace();
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
@@ -344,11 +344,6 @@ describe('the cold-start explorer at launch', () => {
     expect(document.querySelector('.timeline')).not.toBeNull();
     expect(screen.getByText('Recording · 0:03')).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
-    expect(screen.queryByText('Recording · 0:03')).toBeNull();
   });
 
   it('ignores a second Open while the first pick is still running', async () => {
@@ -392,7 +387,7 @@ describe('workspace row fitting (#234)', () => {
 });
 
 describe('keyboard before a recording loads', () => {
-  it('opens the pick flow with Ctrl+O and restores a collapsed map sidebar', async () => {
+  it('opens the pick flow with Ctrl+O and toggles the flight pane during Review', async () => {
     const harness = installBridge();
     openWorkspace();
     const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
@@ -405,7 +400,7 @@ describe('keyboard before a recording loads', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(sidebar.hidden).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     expect(sidebar.hidden).toBe(true);
   });
 
@@ -1041,38 +1036,6 @@ describe('recording switch modal safety (#392, #393)', () => {
     await harness.settle({ ok: true });
     expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
     expect(screen.getByText('Recording — the preview shows your flight')).toBeTruthy();
-  });
-
-  it('ignores stale open completion after Back to map and allows starting a new open', async () => {
-    const harness = installBridge();
-    openWorkspace();
-    await commitLoaded(harness);
-
-    clickMenuItem('Open…');
-    harness.prepare();
-    expect(screen.getByText('Reading the recording…')).toBeTruthy();
-
-    // User backs out to the map while the second recording is still preparing.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(screen.queryByText('Reading the recording…')).toBeNull();
-
-    // Starting a new open immediately is not blocked by the canceled attempt.
-    clickMenuItem('Open…');
-    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
-
-    // Resolving the stale first attempt does not reopen the player or clear the active second pick.
-    await harness.settle({ ok: true });
-    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(document.querySelector('.pane-video video')).toBeNull();
-
-    // A duplicate Open is still ignored while the second attempt is active.
-    clickMenuItem('Open…');
-    expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(3);
-
-    // Resolving the second attempt opens the player normally.
-    await harness.settle({ ok: true });
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
   });
 
   it('ignores archive map video export launches while a recording pick/prepare is in flight', async () => {

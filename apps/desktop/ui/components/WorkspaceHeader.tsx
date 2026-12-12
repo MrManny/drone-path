@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 import { zonedTimeMs } from 'drone-path-archive/camera-time';
 import type { UiSession } from '../../shared/ipc.js';
@@ -13,7 +13,6 @@ interface WorkspaceHeaderProps {
   sidebarCollapsed?: boolean;
   sidebarId?: string;
   onToggleSidebar?: () => void;
-  onBackToMap?: () => void;
 }
 
 export function WorkspaceHeader({
@@ -22,7 +21,6 @@ export function WorkspaceHeader({
   sidebarCollapsed = false,
   sidebarId,
   onToggleSidebar,
-  onBackToMap,
 }: WorkspaceHeaderProps) {
   const t = useTranslation();
   const recordingTime = recording?.recordingDate ? zonedTimeMs(recording.recordingDate) : NaN;
@@ -49,17 +47,7 @@ export function WorkspaceHeader({
         <span>drone</span>
         <span className="brand-light"> / path</span>
       </div>
-      {onBackToMap ? (
-        <button
-          type="button"
-          className="header-back-to-map"
-          onClick={onBackToMap}
-        >
-          <ArrowLeft aria-hidden="true" />
-          <span>{t('workspaceHeader.backToMap')}</span>
-        </button>
-      ) : null}
-      <div className="header-divider" />
+      {!recording && <div className="header-divider" />}
       <div className="header-project">
         <h1 className="preview-title" title={recording?.filePath}>
           {recording?.fileName ?? t('workspaceHeader.flightWorkspace')}

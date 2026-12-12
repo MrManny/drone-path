@@ -17,8 +17,7 @@ export type PickEvent =
   | { type: 'picked' }
   | { type: 'canceled' }
   | { type: 'failed'; error: StructuredError }
-  | { type: 'dismiss' }
-  | { type: 'reset' };
+  | { type: 'dismiss' };
 
 export function pickReducer(state: PickState, event: PickEvent): PickState {
   switch (event.type) {
@@ -38,7 +37,5 @@ export function pickReducer(state: PickState, event: PickEvent): PickState {
       return { kind: 'error', error: event.error };
     case 'dismiss':
       return state.kind === 'error' || state.kind === 'canceled' ? { kind: 'idle' } : state;
-    case 'reset':
-      return { kind: 'idle' };
   }
 }

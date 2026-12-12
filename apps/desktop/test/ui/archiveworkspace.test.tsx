@@ -424,7 +424,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
   });
 
-  it('swaps the main pane to PlayerStage without unmounting the sidepane and returns via Back to map', async () => {
+  it('swaps the main pane to PlayerStage without unmounting the sidepane', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
@@ -447,15 +447,8 @@ describe('Unified archive-first explorer shell', () => {
     expect(searchInput.value).toBe('DJI_0001');
     expect(document.querySelector('.transport')).not.toBeNull();
     expect(document.querySelector('.timeline')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to Overview' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
 
-    // Returning to map restores ArchiveMap without re-querying roots.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
-    expect(searchInput.value).toBe('DJI_0001');
-    expect(screen.queryByRole('button', { name: 'Back to Overview' })).toBeNull();
     expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1);
   });
 
@@ -672,13 +665,6 @@ describe('Unified archive-first explorer shell', () => {
     // Opening a point-search result respects the current Camera view toggle (off by default).
     expect(screen.getByRole('button', { name: 'Camera view' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
-
-    // Return to map and verify point-query state is preserved in memory.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
   });
 
   it('shows non-blocking empty feedback for ground clicks with no matches and dismisses cleanly', async () => {
@@ -1214,7 +1200,7 @@ describe('Unified archive-first explorer shell', () => {
     })));
   });
 
-  it('preserves map center/zoom, selected clip, filter rail state, and point-query popover across Review switches', async () => {
+  it('keeps the selected clip and filters when opening a point-search match in Review', async () => {
     const pointHits: ArchiveNearHit[] = [
       {
         clip: SAMPLE_QUERY.flights[0].clips[0],
@@ -1269,24 +1255,12 @@ describe('Unified archive-first explorer shell', () => {
       seekSec: 12,
     });
 
-    workspaceLeafletMock.fakeMap.fitBounds.mockClear();
-    workspaceLeafletMock.fakeMap.setView.mockClear();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-
-    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
-    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.609, 14.209], 16);
-    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
-
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(
       screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected'),
     ).toBe('true');
     expect(screen.getByRole('button', { name: 'Filters' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('region', { name: 'Archive filters' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
   });
 
   it('keeps folders in their own dialog and shows the collapsed flight summary', async () => {
@@ -1390,7 +1364,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(options.getAllByRole('option')).toHaveLength(1);
   });
 
-  it('collapses and expands the persistent sidepane in both map and player views and allows Back to map while collapsed', async () => {
+  it('toggles the persistent sidepane and keeps it usable after a failed open', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: ['E:\\Drone\\Flights'] });
     render(<Page />);
 
@@ -1412,23 +1386,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(sidebar.hidden).toBe(false);
     expect(searchInput.value).toBe('DJI_0001');
 
-    // Opening a clip collapses the sidebar, but the toggle still works in Review.
-    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
-    expect(sidebar.hidden).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
-    expect(sidebar.hidden).toBe(false);
-
     fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
-    expect(sidebar.hidden).toBe(true);
-    expect(document.querySelector('.pane-video video')).not.toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(sidebar.hidden).toBe(false);
-    expect(searchInput.value).toBe('DJI_0001');
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
-    expect(sidebar.hidden).toBe(true);
 
     // Triggering a failed single-file open while collapsed still surfaces the error notice over the map.
     bridge.pickRecording.mockResolvedValueOnce({
@@ -1446,6 +1404,17 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(sidebar.hidden).toBe(false);
     expect(searchInput.value).toBe('DJI_0001');
+
+    // Opening a clip collapses the sidebar, but the toggle still works in Review.
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
+    expect(sidebar.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    expect(sidebar.hidden).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
+    expect(sidebar.hidden).toBe(true);
+    expect(document.querySelector('.pane-video video')).not.toBeNull();
   });
 
   it('keeps player shortcuts working in player view including Picture in picture via P', async () => {
@@ -1856,42 +1825,6 @@ describe('Unified archive-first explorer shell', () => {
     ).toBe(detailCountAtZoom15);
   });
 
-  it('restores the initial fitted viewport across filter narrowing and player swap without re-fitting', async () => {
-    const [gpsClip, noGpsClip] = SAMPLE_QUERY.flights[0].clips;
-    const queryResult: ArchiveQueryResult = {
-      totalCount: 2,
-      offlineCount: 0,
-      flights: [
-        { flightId: 'gps-flight', clips: [gpsClip] },
-        { flightId: 'nogps-flight', clips: [{ ...noGpsClip, availability: 'online' }] },
-      ],
-    };
-    workspaceLeafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
-      workspaceLeafletMock.setViewState({ lat: 46.605, lng: 14.205 }, 14);
-      workspaceLeafletMock.triggerMap('moveend');
-    });
-    const { bridge } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT], queryResult });
-    render(<Page />);
-
-    await waitFor(() => expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
-
-    // Narrow visible flights via filters without manually panning/zooming first.
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
-    expect(bridge.openArchiveClip).toHaveBeenCalledTimes(1);
-
-    workspaceLeafletMock.fakeMap.fitBounds.mockClear();
-    workspaceLeafletMock.fakeMap.setView.mockClear();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
-    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.605, 14.205], 14);
-    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
-  });
-
   it('switches recordings directly from the sidepane while the player is open without losing scroll, search, filters, or expanded flights', async () => {
     const [first, second] = SAMPLE_QUERY.flights[0].clips;
     const secondPath = `${SAMPLE_ROOT}\\DJI_0002.MP4`;
@@ -1970,7 +1903,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Open DJI_0002.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
   });
 
-  it('opens and closes a standalone file via File -> Open… without disturbing indexed archive or map context', async () => {
+  it('opens a standalone file via File -> Open… without disturbing the flight pane', async () => {
     const pointHits: ArchiveNearHit[] = [
       {
         clip: SAMPLE_QUERY.flights[0].clips[0],
@@ -2023,22 +1956,12 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByText('Recording · 0:07')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
 
-    workspaceLeafletMock.fakeMap.fitBounds.mockClear();
-    workspaceLeafletMock.fakeMap.setView.mockClear();
-
-    // Close the standalone player and verify archive, sidepane, and map context are intact.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
-    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(2));
-    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledWith([46.615, 14.215], 16);
-    expect(workspaceLeafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
-    expect(screen.queryByText('Recording · 0:07')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     expect(screen.getByRole('button', { name: 'Folders · 1' })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' }).value).toBe('DJI_0001');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'GPS' }).value).toBe('yes');
     expect(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }).getAttribute('data-selected')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('exports a map video for the selected flight from the Export menu without opening Review or resetting explorer state (#496, #599)', async () => {
