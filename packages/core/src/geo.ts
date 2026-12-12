@@ -18,6 +18,7 @@ export interface MercatorPixel {
 export const EARTH_RADIUS_M = 6371008.8;
 export const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
+export const METERS_PER_DEGREE = DEG_TO_RAD * EARTH_RADIUS_M;
 const MAX_MERCATOR_LAT = 85.05112878;
 
 export function clampMercatorLatitude(lat: number): number {
@@ -28,6 +29,28 @@ export function wrapLongitude(lon: number): number {
   if (lon < -180) return lon + 360;
   if (lon > 180) return lon - 360;
   return lon;
+}
+
+// Maps any finite longitude into [-180, 180); +180 becomes -180.
+export function normalizeLongitude(lon: number): number {
+  return ((lon + 180) % 360 + 360) % 360 - 180;
+}
+
+// Shifts lon by whole turns to the copy nearest reference, so paths stay continuous across the antimeridian.
+export function unwrapLongitude(lon: number, reference: number): number {
+  return lon + 360 * Math.round((reference - lon) / 360);
+}
+
+// Flat-earth offset by meters north/east; null near the poles or when the offset leaves a sane range.
+export function offsetLatLon(origin: LatLon, northM: number, eastM: number): LatLon | null {
+  const cosLat = Math.cos(origin.lat * DEG_TO_RAD);
+  if (cosLat <= 1e-9) return null;
+  const lat = origin.lat + northM / METERS_PER_DEGREE;
+  const deltaLon = eastM / (METERS_PER_DEGREE * cosLat);
+  if (!Number.isFinite(lat) || !Number.isFinite(deltaLon) || Math.abs(lat) >= 90 || Math.abs(deltaLon) >= 90) {
+    return null;
+  }
+  return { lat, lon: normalizeLongitude(origin.lon + deltaLon) };
 }
 
 // (0, 0) is DJI's "no GPS lock" placeholder before the first fix, not a real fix.

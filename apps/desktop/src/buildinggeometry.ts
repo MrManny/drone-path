@@ -1,4 +1,5 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
+import { unwrapLongitude } from 'drone-path-core/geo';
 import { z } from 'zod';
 import { resolveBuildingParts } from './buildingparts.js';
 import type { BuildingFootprint } from './buildingparts.js';
@@ -87,17 +88,13 @@ function joinRings(segments: OsmRing[]): OsmRing[] {
   return rings;
 }
 
-export function localLongitude(lon: number, origin: number): number {
-  return lon + 360 * Math.round((origin - lon) / 360);
-}
-
 export function contains(ring: OsmRing, [x, y]: OsmPosition): boolean {
   let inside = false;
   for (let i = 1; i < ring.length; i++) {
     const [lonA, aY] = ring[i - 1];
     const [lonB, bY] = ring[i];
-    const aX = localLongitude(lonA, x);
-    const bX = localLongitude(lonB, x);
+    const aX = unwrapLongitude(lonA, x);
+    const bX = unwrapLongitude(lonB, x);
     if ((aY > y) !== (bY > y) && x < aX + (bX - aX) * (y - aY) / (bY - aY)) inside = !inside;
   }
   return inside;
@@ -138,7 +135,7 @@ function buildingFeature(element: OsmElement, polygons: OsmRing[][]): BuildingFo
   // Keep local rings continuous when the polygon itself straddles the dateline.
   const [[[anchor]]] = polygons;
   const coordinates = polygons.map((polygon) => polygon.map((ring) =>
-    ring.map(([lon, lat]) => [localLongitude(lon, anchor[0]), lat]),
+    ring.map(([lon, lat]) => [unwrapLongitude(lon, anchor[0]), lat]),
   ));
   const properties: BuildingFootprint['properties'] = buildingHeights(tags);
   const part = buildingPartTag(tags);

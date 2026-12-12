@@ -1,6 +1,5 @@
 import { timeAt } from 'drone-path-core/frametime';
-import { DEG_TO_RAD, EARTH_RADIUS_M } from 'drone-path-core/geo';
-import type { LatLon } from 'drone-path-core/geo';
+import { DEG_TO_RAD, offsetLatLon } from 'drone-path-core/geo';
 import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
 import type { TrackRecord } from 'drone-path-core/track';
 import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
@@ -36,21 +35,6 @@ function lerpYawNullable(a: number | null, b: number | null, frac: number): numb
   if (b === null) return normalizeDeg(a);
   const delta = ((((b - a) % 360) + 540) % 360) - 180;
   return normalizeDeg(a + delta * frac);
-}
-
-function wrapLon(lon: number): number {
-  return (((lon + 180) % 360) + 360) % 360 - 180;
-}
-
-function offsetLatLon(origin: LatLon, northM: number, eastM: number): LatLon | null {
-  const cosLat = Math.cos(origin.lat * DEG_TO_RAD);
-  if (cosLat <= 1e-9) return null;
-  const lat = origin.lat + northM / (EARTH_RADIUS_M * DEG_TO_RAD);
-  const deltaLon = eastM / (EARTH_RADIUS_M * DEG_TO_RAD * cosLat);
-  if (!Number.isFinite(lat) || !Number.isFinite(deltaLon) || Math.abs(lat) >= 90 || Math.abs(deltaLon) >= 90) {
-    return null;
-  }
-  return { lat, lon: wrapLon(origin.lon + deltaLon) };
 }
 
 function toCameraViewSample(
