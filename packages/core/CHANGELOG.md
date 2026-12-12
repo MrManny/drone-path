@@ -1,5 +1,9 @@
 # drone-path-core
 
+## 2.4.1
+
+No changes in this release.
+
 ## 2.4.0
 
 - **New:** Calculate where the camera was looking from supported DJI telemetry

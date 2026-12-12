@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.4.1
+
+- **Fixed:** Match the heading, altitude, and speed readouts in exports and
+  the Map appearance preview to the Review overlay, including their size,
+  spacing, trail-color accents, and white heading arrow.
+
 ## 2.4.0
 
 - **New:** Render camera-view footprints and sightlines on interactive maps.

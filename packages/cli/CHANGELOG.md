@@ -1,5 +1,11 @@
 # drone-path
 
+## 2.4.1
+
+- **Fixed:** Reject the retired `--intro-sec` and `--outro-sec` flags and the
+  matching `introSec` and `outroSec` JSON keys; remove these inputs from
+  scripts and render configs.
+
 ## 2.4.0
 
 - **New:** Pass `--heading-format degrees` to render map videos with numeric

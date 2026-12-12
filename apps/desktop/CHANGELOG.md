@@ -1,5 +1,20 @@
 # drone-path-desktop
 
+## 2.4.1
+
+- **New:** Show an **Update ready** button beside Help in Archive and Review
+  when a background download finishes. Open the update dialog when you are
+  ready to restart, or keep working and install the update when you quit.
+- **Updated:** Choose **View → Map layout** to see the current Review layout
+  and switch between Beside video, Picture-in-picture, and Hidden; **View**
+  now lists Map appearance and App settings separately.
+- **Updated:** Use the controls below the Review map in both split view and
+  Picture-in-picture, with heading, altitude, and speed in one aligned on-map
+  telemetry row.
+- **Fixed:** Match the heading, altitude, and speed readouts in exports and
+  the Map appearance preview to the Review overlay, including their size,
+  spacing, trail-color accents, and white heading arrow.
+
 ## 2.4.0
 
 - **New:** Show the recorded camera view in Review: a 2D footprint and

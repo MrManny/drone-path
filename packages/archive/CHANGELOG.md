@@ -1,5 +1,9 @@
 # drone-path-archive
 
+## 2.4.1
+
+No changes in this release.
+
 ## 2.4.0
 
 - **New:** Preview camera-view footprints in archive point searches and carry
