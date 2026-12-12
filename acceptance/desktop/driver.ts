@@ -297,7 +297,7 @@ export class DesktopAppDriver {
   private async waitForScanIdle(): Promise<void> {
     await this.requirePage()
       .locator('[role="status"]')
-      .filter({ hasText: /^Scanningâ€¦/ })
+      .filter({ hasText: /^Scanning…/ })
       .waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS })
       .catch(() => undefined);
   }
@@ -305,7 +305,7 @@ export class DesktopAppDriver {
   /** Waits for initial map setup and the startup scan so fitBounds and vector paths are stable. */
   private async waitForMapSettled(): Promise<void> {
     const page = this.requirePage();
-    await page.getByText('Preparing mapâ€¦').waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS }).catch(() => undefined);
+    await page.getByText('Preparing map…').waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS }).catch(() => undefined);
     await this.waitForScanIdle();
     await this.readViewport();
     await page.waitForTimeout(MAP_SETTLE_PAUSE_MS);
@@ -590,7 +590,7 @@ export class DesktopAppDriver {
 
     const popover = page.getByRole('region', { name: 'Recordings at selected point' });
     if (await popover.isVisible().catch(() => false)) {
-      await popover.getByText('Finding matching recordingsâ€¦').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+      await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
       await this.pointHitButton(recordingName).click({ timeout: UI_WAIT_MS });
     } else {
       await page.locator('.archive-map-open-btn').click({ timeout: UI_WAIT_MS });
@@ -620,7 +620,7 @@ export class DesktopAppDriver {
     this.findClip(recordingName);
     const popover = page.getByRole('region', { name: 'Recordings at selected point' });
     await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await popover.getByText('Finding matching recordingsâ€¦').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
     await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
@@ -896,7 +896,7 @@ export class DesktopAppDriver {
     if (date === undefined) {
       await details.waitFor({ state: 'detached', timeout: NAVIGATION_WAIT_MS });
     } else {
-      await details.filter({ hasText: new RegExp(`^${escapeRegExp(date)} Â· \\d+:\\d{2}$`) }).waitFor({
+      await details.filter({ hasText: new RegExp(`^${escapeRegExp(date)} · \\d+:\\d{2}$`) }).waitFor({
         state: 'visible',
         timeout: NAVIGATION_WAIT_MS,
       });
@@ -912,7 +912,7 @@ export class DesktopAppDriver {
     await page.getByRole('heading', { level: 1, name: recordingName, exact: true }).waitFor({
       timeout: NAVIGATION_WAIT_MS,
     });
-    await page.locator('.workspace-header .header-project small').filter({ hasText: / Â· \d+:\d{2}$/ }).waitFor({
+    await page.locator('.workspace-header .header-project small').filter({ hasText: / · \d+:\d{2}$/ }).waitFor({
       timeout: NAVIGATION_WAIT_MS,
     });
     await poll(`the player to load '${recordingName}'`, async () => {
@@ -1472,8 +1472,8 @@ export class DesktopAppDriver {
   }
 
   async openFileUsingMenu(fileName: string, menuPath: string): Promise<void> {
-    const [menu, item] = menuPath.split('â†’').map((part) => part.trim());
-    if (!menu || !item) throw new Error(`expected a menu path like "File â†’ Openâ€¦", got '${menuPath}'`);
+    const [menu, item] = menuPath.split('→').map((part) => part.trim());
+    if (!menu || !item) throw new Error(`expected a menu path like "File → Open…", got '${menuPath}'`);
     await this.openRecordingFile(fileName, () => this.chooseFromMenu(menu, item));
   }
 
@@ -1485,7 +1485,7 @@ export class DesktopAppDriver {
     const filePath = path.join(this.requireWorkspace().rootDir, path.basename(fileName));
     fs.writeFileSync(filePath, 'not an MP4 recording', { flag: 'wx' });
     await answerNativeDialog(this.requireApp(), 'open', filePath);
-    await this.chooseFromMenu('File', 'Openâ€¦');
+    await this.chooseFromMenu('File', 'Open…');
     await this.waitForDialogAnswersUsed('open');
   }
 
@@ -1527,7 +1527,7 @@ export class DesktopAppDriver {
 
   async removeWatchedFolder(folderName: string): Promise<void> {
     const page = this.requirePage();
-    await this.sidepane().getByRole('button', { name: /^Folders Â· \d+$/ }).click();
+    await this.sidepane().getByRole('button', { name: /^Folders · \d+$/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Watched folders', exact: true });
     await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
     await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: UI_WAIT_MS });
@@ -1639,7 +1639,7 @@ export class DesktopAppDriver {
     const dialog = this.requirePage().getByRole('dialog');
     await dialog.getByLabel('Format', { exact: true }).selectOption({ label: formatLabel });
     await answerNativeDialog(this.requireApp(), 'save', this.requireWorkspace().exportPath(fileName));
-    await dialog.getByRole('button', { name: 'Exportâ€¦', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Export…', exact: true }).click();
     await this.waitForDialogAnswersUsed('save');
   }
 
@@ -1759,7 +1759,7 @@ export class DesktopAppDriver {
   }
 
   async openMapAppearance(): Promise<void> {
-    await this.chooseFromMenu('View', 'Map appearanceâ€¦');
+    await this.chooseFromMenu('View', 'Map appearance…');
     await this.dialog('Map appearance').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
