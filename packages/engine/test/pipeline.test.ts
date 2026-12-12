@@ -488,6 +488,32 @@ describe('tool threading', () => {
     expect(result.skipped).toBe(1);
     expect(seen).toEqual([tools]);
   });
+
+  it('reports a failed skip check as an error for that recording without rendering it', async () => {
+    let renders = 0;
+    const emitted: RecordingSummary[] = [];
+    const deps = stubDeps({
+      outputMatchesSource: async () => {
+        throw new Error('cannot probe source clip.mp4');
+      },
+      renderVideo: async () => {
+        renders++;
+        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+      },
+    });
+    const result = await runBatch(
+      [VIDEO],
+      testConfig({ skipExisting: true }),
+      () => {},
+      (s) => emitted.push(s),
+      { deps },
+    );
+    expect(result).toEqual({ ok: 0, skipped: 0, failed: 1 });
+    expect(renders).toBe(0);
+    expect(emitted.map((s) => [s.status, s.error])).toEqual([
+      ['error', 'cannot probe source clip.mp4'],
+    ]);
+  });
 });
 
 describe('processRecording full-recording render', () => {

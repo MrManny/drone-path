@@ -650,13 +650,12 @@ export async function runBatch(
 
     const plan = plans[idx];
     collisionWarning(base, plan);
-    if ((await maybeSkip(video, plan)) !== null) {
-      emit({ video, out: plan.out, status: 'skipped', elapsedSec: 0 });
-      result.skipped++;
-      continue;
-    }
-
     try {
+      if ((await maybeSkip(video, plan)) !== null) {
+        emit({ video, out: plan.out, status: 'skipped', elapsedSec: 0 });
+        result.skipped++;
+        continue;
+      }
       const summary = await runOne(video, plan);
       emit(summary);
       log(`OK  ${plan.out}  (${summary.frames} frames @ ${summary.fps}, ${summary.elapsedSec} s)`);
