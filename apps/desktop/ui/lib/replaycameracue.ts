@@ -4,7 +4,7 @@ import { DEG_TO_RAD } from 'drone-path-core/geo';
 import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
 import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
-import { compileReplayShader, projectFromReplayAnchor } from './replaygl.js';
+import { createReplayProgram, projectFromReplayAnchor } from './replaygl.js';
 
 export const REPLAY_CAMERA_CUE = 'replay-camera-cue';
 
@@ -256,27 +256,17 @@ interface CueGraphics {
 }
 
 function prepare(gl: WebGL2RenderingContext): CueGraphics | null {
-  const program = gl.createProgram();
   const buffer = gl.createBuffer();
   const array = gl.createVertexArray();
-  const vertex = compileReplayShader(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compileReplayShader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+  let program: WebGLProgram | null = null;
   try {
-    if (program && buffer && array && vertex && fragment) {
-      gl.attachShader(program, vertex);
-      gl.attachShader(program, fragment);
-      gl.linkProgram(program);
+    program = createReplayProgram(gl, VERTEX, FRAGMENT);
+    if (buffer && array) {
       const projection = gl.getUniformLocation(program, 'projection');
       const viewport = gl.getUniformLocation(program, 'viewport');
       const lineWidth = gl.getUniformLocation(program, 'lineWidth');
       const color = gl.getUniformLocation(program, 'color');
-      if (
-        projection &&
-        viewport &&
-        lineWidth &&
-        color &&
-        gl.getProgramParameter(program, gl.LINK_STATUS)
-      ) {
+      if (projection && viewport && lineWidth && color) {
         const stride = FLOATS_PER_VERTEX * Float32Array.BYTES_PER_ELEMENT;
         gl.bindVertexArray(array);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -295,14 +285,13 @@ function prepare(gl: WebGL2RenderingContext): CueGraphics | null {
         return { program, buffer, array, projection, viewport, lineWidth, color };
       }
     }
-    gl.deleteProgram(program);
-    gl.deleteBuffer(buffer);
-    gl.deleteVertexArray(array);
-    return null;
-  } finally {
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
+  } catch {
+    // Without a usable shader program the replay simply omits the camera cue.
   }
+  gl.deleteProgram(program);
+  gl.deleteBuffer(buffer);
+  gl.deleteVertexArray(array);
+  return null;
 }
 
 interface DroneFrameAnchors {
