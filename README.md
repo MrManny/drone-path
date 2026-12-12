@@ -102,7 +102,7 @@ See [Extract keyframes](docs/user/cli.md#extract-keyframes) in the CLI manual fo
 
 Use the [Drone Path skill](skills/drone-path/SKILL.md) to render map overlays,
 find clips in a recording archive, or extract stills from your footage. It runs
-the published CLI through `npx` and lists the runtime requirements.
+the latest published CLI through `npx` and lists the runtime requirements.
 
 - **Standalone or embedded:** Save `SKILL.md` in a `drone-path` skill folder
   where your agent looks for skills, or paste its **Drone Path CLI** section
