@@ -76,6 +76,33 @@ function parseFiniteOrNull(raw: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/** Resolve the clip analysis mode (default `sampled`), rejecting unknown modes. */
+export function validateSharpnessMode(mode: SharpnessAnalysisMode | undefined): SharpnessAnalysisMode {
+  const resolved = mode ?? 'sampled';
+  if (resolved !== 'sampled' && resolved !== 'every-frame') {
+    throw new Error(`invalid sharpness analysis mode: ${String(resolved)}`);
+  }
+  return resolved;
+}
+
+/** Resolve the minimum edge coverage (default {@link DEFAULT_MIN_EDGE_COVERAGE}), rejecting values outside [0, 1]. */
+export function validateMinEdgeCoverage(minEdgeCoverage: number | undefined): number {
+  const resolved = minEdgeCoverage ?? DEFAULT_MIN_EDGE_COVERAGE;
+  if (!Number.isFinite(resolved) || resolved < 0 || resolved > 1) {
+    throw new Error(`invalid sharpness min-edge-coverage: ${resolved}`);
+  }
+  return resolved;
+}
+
+/** Frame stride used by clip analysis: every frame, or about one frame per second in sampled mode. */
+export function sharpnessStride(mode: SharpnessAnalysisMode, fps: number | undefined): number {
+  if (mode === 'every-frame') return 1;
+  if (fps === undefined) {
+    throw new Error('sampled sharpness analysis requires the clip fps');
+  }
+  return Math.max(1, Math.round(fps));
+}
+
 /** Build the FFmpeg filtergraph that measures edge blur width and coverage on decoded luminance. */
 export function buildSharpnessFilterGraph(options?: SharpnessFilterGraphOptions): string {
   const analysisWidth = options?.analysisWidth ?? SHARPNESS_ANALYSIS_WIDTH;
@@ -249,15 +276,9 @@ export async function analyzeClipSharpness(
   videoPath: string,
   options?: AnalyzeClipSharpnessOptions,
 ): Promise<ClipSharpnessResult> {
-  const mode: SharpnessAnalysisMode = options?.mode ?? 'sampled';
-  if (mode !== 'sampled' && mode !== 'every-frame') {
-    throw new Error(`invalid sharpness analysis mode: ${String(mode)}`);
-  }
+  const mode = validateSharpnessMode(options?.mode);
   const analysisWidth = options?.analysisWidth ?? SHARPNESS_ANALYSIS_WIDTH;
-  const minEdgeCoverage = options?.minEdgeCoverage ?? DEFAULT_MIN_EDGE_COVERAGE;
-  if (!Number.isFinite(minEdgeCoverage) || minEdgeCoverage < 0 || minEdgeCoverage > 1) {
-    throw new Error(`invalid sharpness min-edge-coverage: ${minEdgeCoverage}`);
-  }
+  const minEdgeCoverage = validateMinEdgeCoverage(options?.minEdgeCoverage);
   let fps = options?.fps;
   if (fps !== undefined && (!Number.isFinite(fps) || fps <= 0)) {
     throw new Error(`invalid clip fps: ${fps}`);
@@ -270,7 +291,7 @@ export async function analyzeClipSharpness(
     options?.signal?.throwIfAborted();
   }
 
-  const stride = mode === 'every-frame' ? 1 : Math.max(1, Math.round(fps!));
+  const stride = sharpnessStride(mode, fps);
   const filterGraph = buildSharpnessFilterGraph({ analysisWidth, stride });
 
   const samples: ClipSharpnessSample[] = [];
