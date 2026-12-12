@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useMemo } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,8 @@ import { project, unproject } from 'drone-path-core/geo';
 
 import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
 import { ArchiveMap } from '../../ui/components/ArchiveMap.js';
+import type { ArchiveMapProps } from '../../ui/components/ArchiveMap.js';
+import { computeItemsBounds, extractClipSpatialItems } from '../../ui/lib/archivecluster.js';
 import { installResizeObserverStub } from './harness.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
@@ -368,6 +371,15 @@ const FLIGHTS: ArchiveFlightDto[] = [
   },
 ];
 
+/** Renders the map with the library bounds the workspace derives from the same flights. */
+function LibraryArchiveMap(props: ArchiveMapProps) {
+  const libraryBounds = useMemo(
+    () => computeItemsBounds(extractClipSpatialItems(props.flights)),
+    [props.flights],
+  );
+  return <ArchiveMap libraryBounds={libraryBounds} {...props} />;
+}
+
 let resizeObservers: ReturnType<typeof installResizeObserverStub> = [];
 let stylesheet: HTMLStyleElement;
 
@@ -388,12 +400,12 @@ describe('ArchiveMap', () => {
     const onSelectClip = vi.fn();
     const view = { center: { lat: 46.6, lon: 14.2 }, zoom: 10 };
     const { rerender } = render(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
         onSelectClip={onSelectClip} initialMapView={view} />,
     );
     await waitFor(() => expect(leafletMock.circleMarkers[0]?.tooltip).toBe('2'));
     rerender(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
         onSelectClip={onSelectClip} initialMapView={view} hoveredFlightId="f1" />,
     );
     expect(leafletMock.L.circleMarker).toHaveBeenLastCalledWith([46.6, 14.2],
@@ -413,7 +425,7 @@ describe('ArchiveMap', () => {
     );
 
     rerender(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
         onSelectClip={onSelectClip} initialMapView={view} />,
     );
     expect(leafletMock.polylines).toHaveLength(2);
@@ -434,7 +446,7 @@ describe('ArchiveMap', () => {
       flights, style: 'satellite' as const, selectedClipPath: null, onSelectClip: vi.fn(),
       initialMapView: { center: { lat: 46.6, lon: 14.2 }, zoom: 15 },
     };
-    const { rerender } = render(<ArchiveMap {...props} hoveredFlightId="crossing" />);
+    const { rerender } = render(<LibraryArchiveMap {...props} hoveredFlightId="crossing" />);
     const hoverLayers = () => [...leafletMock.polylines, ...leafletMock.circleMarkers]
       .filter(({ options }) => options.interactive === false);
     await waitFor(() => expect(hoverLayers()).toHaveLength(2));
@@ -443,7 +455,7 @@ describe('ArchiveMap', () => {
       leafletMock.triggerMap('moveend');
     });
     expect(hoverLayers()).toHaveLength(0);
-    rerender(<ArchiveMap {...props} hoveredFlightId="no-gps" />);
+    rerender(<LibraryArchiveMap {...props} hoveredFlightId="no-gps" />);
     expect(hoverLayers()).toHaveLength(0);
     expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(1);
     expect(leafletMock.fakeMap.fitBounds).not.toHaveBeenCalled();
@@ -460,7 +472,7 @@ describe('ArchiveMap', () => {
         { ...FLIGHTS[0].clips[1], bbox: null, track },
       ],
     }];
-    render(<ArchiveMap flights={flights} style="satellite" selectedClipPath={null}
+    render(<LibraryArchiveMap flights={flights} style="satellite" selectedClipPath={null}
       onSelectClip={vi.fn()} initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }}
       hoveredFlightId="f1" />);
     await waitFor(() => expect(leafletMock.L.circleMarker).toHaveBeenCalledWith(
@@ -471,7 +483,7 @@ describe('ArchiveMap', () => {
   it('initializes Canvas-rendered Leaflet map with tile proxy and style switching', async () => {
     const onStyleChange = vi.fn();
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -501,7 +513,7 @@ describe('ArchiveMap', () => {
     expect(fitAll.textContent).toBe('');
 
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="topo"
         selectedClipPath={null}
@@ -516,7 +528,7 @@ describe('ArchiveMap', () => {
     const onSelectClip = vi.fn();
     const onPointQuery = vi.fn();
     const { rerender } = render(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
         onSelectClip={onSelectClip} onPointQuery={onPointQuery}
         initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 11 }} />,
     );
@@ -542,7 +554,7 @@ describe('ArchiveMap', () => {
     expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
     expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6, lon: 14.2 }, 50);
     rerender(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={FLIGHTS[0].clips[0].path}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={FLIGHTS[0].clips[0].path}
         onSelectClip={onSelectClip} onPointQuery={onPointQuery} />,
     );
     expect(button.getAttribute('aria-pressed')).toBe('true');
@@ -556,7 +568,7 @@ describe('ArchiveMap', () => {
     const origin = project(14.2, 46.6, 15);
     const nearby = unproject(origin.x + 15, origin.y, 15);
     const onSelectClip = vi.fn();
-    render(<ArchiveMap flights={[{ flightId: 'nearby', clips: [
+    render(<LibraryArchiveMap flights={[{ flightId: 'nearby', clips: [
       clip, { ...clip, path: 'nearby.mp4', track: [[{ ...nearby, tSec: 0 }]] },
     ] }]} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
@@ -593,7 +605,7 @@ describe('ArchiveMap', () => {
       path: `${index}.mp4`,
       track: [[{ ...unproject(origin.x + dx, origin.y, 15), tSec: 0 }]],
     }));
-    render(<ArchiveMap flights={[{ flightId: 'nearby', clips }]} style="satellite"
+    render(<LibraryArchiveMap flights={[{ flightId: 'nearby', clips }]} style="satellite"
       selectedClipPath={null} onSelectClip={vi.fn()}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
@@ -617,7 +629,7 @@ describe('ArchiveMap', () => {
 
   it('retains a focused start button when panning loads more detailed tracks', async () => {
     const onSelectClip = vi.fn();
-    const { rerender } = render(<ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
+    const { rerender } = render(<LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null}
       onSelectClip={onSelectClip} initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
     const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
@@ -625,7 +637,7 @@ describe('ArchiveMap', () => {
     const detailed = FLIGHTS.map((flight) => ({ ...flight, clips: flight.clips.map((clip) => ({
       ...clip, track: clip.track?.map((segment) => [...segment, { lat: 46.61, lon: 14.215, tSec: 12 }]),
     })) }));
-    rerender(<ArchiveMap flights={detailed} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip} />);
+    rerender(<LibraryArchiveMap flights={detailed} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip} />);
     await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
     expect(leafletMock.startMarkers).toHaveLength(2);
     expect((leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html).toBe(button);
@@ -636,7 +648,7 @@ describe('ArchiveMap', () => {
   it('keeps keyboard focus on a recording start when the track set reloads', async () => {
     const onSelectClip = vi.fn();
     const { rerender } = render(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
         initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />,
     );
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
@@ -645,7 +657,7 @@ describe('ArchiveMap', () => {
     act(() => button.focus());
     expect(leafletMock.fakeMap.panInside).toHaveBeenCalledTimes(1);
     rerender(
-      <ArchiveMap flights={FLIGHTS.map((flight) => ({ ...flight }))} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={FLIGHTS.map((flight) => ({ ...flight }))} style="satellite" selectedClipPath={null}
         onSelectClip={onSelectClip} />,
     );
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
@@ -656,7 +668,7 @@ describe('ArchiveMap', () => {
   });
 
   it('does not pan back to a focused start after a wheel-zoom view update', async () => {
-    render(<ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()}
+    render(<LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 15 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
     document.body.append(leafletMock.fakeMap.getPane('archive-start-markers')!);
@@ -671,7 +683,7 @@ describe('ArchiveMap', () => {
 
   it('uses the first valid recorded fix and never invents a start from a bounding box', async () => {
     const clip = FLIGHTS[0].clips[0];
-    render(<ArchiveMap flights={[{ flightId: 'sparse', clips: [
+    render(<LibraryArchiveMap flights={[{ flightId: 'sparse', clips: [
       { ...clip, track: [[], [{ lat: NaN, lon: 14, tSec: 0 }, { lat: 46.6, lon: 14.2, tSec: 1 }]] },
       { ...clip, path: 'bbox-only.mp4', track: [] },
       { ...clip, path: 'no-gps.mp4', track: [], bbox: null },
@@ -684,7 +696,7 @@ describe('ArchiveMap', () => {
   it.each([false, true])('keeps coincident starts reachable with point results open: %s', async (pointResultsOpen) => {
     const clip = FLIGHTS[0].clips[0];
     const onSelectClip = vi.fn();
-    render(<ArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
+    render(<LibraryArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
       style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
       pointQueryCoord={pointResultsOpen ? { lat: 46.6, lon: 14.2 } : null}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
@@ -712,7 +724,7 @@ describe('ArchiveMap', () => {
       const point = unproject(origin.x + dx, origin.y, 19);
       return { ...FLIGHTS[0].clips[0], path: `${index}.mp4`, track: [[{ ...point, tSec: 0 }]] };
     });
-    render(<ArchiveMap flights={[{ flightId: 'overlapping', clips }]} style="satellite"
+    render(<LibraryArchiveMap flights={[{ flightId: 'overlapping', clips }]} style="satellite"
       selectedClipPath={null} onSelectClip={vi.fn()}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(2));
@@ -725,7 +737,7 @@ describe('ArchiveMap', () => {
     const onSelectClip = vi.fn();
     const onOpenClip = vi.fn();
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -748,7 +760,7 @@ describe('ArchiveMap', () => {
     expect(onSelectClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4');
 
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
@@ -764,7 +776,7 @@ describe('ArchiveMap', () => {
 
   it('restyles only the clips whose hover or selection state changed', async () => {
     const { rerender } = render(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
     );
     await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
     const [first, second] = leafletMock.polylines;
@@ -781,7 +793,7 @@ describe('ArchiveMap', () => {
     expect(second.styleHistory).toHaveLength(secondStyles);
 
     rerender(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
         onSelectClip={vi.fn()} />,
     );
     expect(first.options.color).toBe('#e87f54');
@@ -800,7 +812,7 @@ describe('ArchiveMap', () => {
       clips: FLIGHTS[0].clips.map((clip) => ({ ...clip, path: clip.path.replace('DJI_', 'DJI_1') })),
     };
     render(
-      <ArchiveMap flights={[...FLIGHTS, second]} style="satellite"
+      <LibraryArchiveMap flights={[...FLIGHTS, second]} style="satellite"
         selectedClipPath={'E:\\Flights\\DJI_10001.MP4'} onSelectClip={vi.fn()} />,
     );
     await waitFor(() => expect(leafletMock.polylines).toHaveLength(4));
@@ -815,7 +827,7 @@ describe('ArchiveMap', () => {
   it('renders clusters at low zoom and zooms into cluster bounds when clicked', async () => {
     leafletMock.setZoom(8);
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -847,7 +859,7 @@ describe('ArchiveMap', () => {
       })),
     };
     render(
-      <ArchiveMap flights={[...FLIGHTS, distant]} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={[...FLIGHTS, distant]} style="satellite" selectedClipPath={null}
         onSelectClip={vi.fn()} />,
     );
 
@@ -861,7 +873,7 @@ describe('ArchiveMap', () => {
   it('exposes the point search toggle, prompt, and cancel control in keyboard order', async () => {
     const onToggle = vi.fn();
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -894,7 +906,7 @@ describe('ArchiveMap', () => {
       const onPointQuery = vi.fn();
       const onTogglePointQuery = vi.fn();
       const element = (overrides: Partial<Parameters<typeof ArchiveMap>[0]>) => (
-        <ArchiveMap
+        <LibraryArchiveMap
           flights={FLIGHTS}
           style="satellite"
           selectedClipPath={null}
@@ -1067,7 +1079,7 @@ describe('ArchiveMap', () => {
     const onPointQuery = vi.fn();
     const onTogglePointQuery = vi.fn();
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1101,7 +1113,7 @@ describe('ArchiveMap', () => {
     expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
 
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1128,7 +1140,7 @@ describe('ArchiveMap', () => {
     expect(onPointQuery).toHaveBeenLastCalledWith({ lat: 46.608, lon: 14.208 }, expect.any(Number));
 
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1171,7 +1183,7 @@ describe('ArchiveMap', () => {
     ];
 
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1216,7 +1228,7 @@ describe('ArchiveMap', () => {
 
     // Empty hits show non-blocking feedback without clearing map polylines.
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1273,7 +1285,7 @@ describe('ArchiveMap', () => {
     ];
 
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1339,7 +1351,7 @@ describe('ArchiveMap', () => {
 
   it('shows Preparing map… while map initializes or tile layer emits loading and hides it on load', async () => {
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1370,7 +1382,7 @@ describe('ArchiveMap', () => {
     expect(screen.getByText('Preparing map…')).toBeTruthy();
 
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="topo"
         selectedClipPath={null}
@@ -1394,7 +1406,7 @@ describe('ArchiveMap', () => {
 
   it('restores initialMapView via setView without calling fitBounds', async () => {
     const { rerender } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1409,7 +1421,7 @@ describe('ArchiveMap', () => {
 
     // Updating flights later must not override the restored camera with auto-fit.
     rerender(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={[
           {
             flightId: 'f2',
@@ -1432,7 +1444,7 @@ describe('ArchiveMap', () => {
     it('reports detail tracks for the fitted view once the fit settles', async () => {
       const onDetailViewportChange = vi.fn();
       render(
-        <ArchiveMap
+        <LibraryArchiveMap
           flights={FLIGHTS}
           style="satellite"
           selectedClipPath={null}
@@ -1471,7 +1483,7 @@ describe('ArchiveMap', () => {
   it('reports onMapViewChange on moveend, zoomend, and Fit all', async () => {
     const onMapViewChange = vi.fn();
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1515,7 +1527,7 @@ describe('ArchiveMap', () => {
     const onDetailViewportChange = vi.fn();
     leafletMock.setZoom(12);
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1559,7 +1571,7 @@ describe('ArchiveMap', () => {
   it('captures the auto-fitted view on initial load and preserves the map center on resize', async () => {
     const onMapViewChange = vi.fn();
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1589,7 +1601,7 @@ describe('ArchiveMap', () => {
     const onDetailViewportChange = vi.fn();
     leafletMock.setZoom(14);
     const { unmount } = render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
@@ -1617,7 +1629,7 @@ describe('ArchiveMap', () => {
     const onExportMapVideo = vi.fn();
     const onExportFlightTrack = vi.fn();
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={FLIGHTS[0].clips[0].path}
@@ -1647,7 +1659,7 @@ describe('ArchiveMap', () => {
     const [first, second] = FLIGHTS[0].clips;
     const online = { ...second, availability: 'online' as const };
     render(
-      <ArchiveMap
+      <LibraryArchiveMap
         flights={[{ ...FLIGHTS[0], clips: [first] }]}
         exportFlights={[{ ...FLIGHTS[0], clips: [first, online] }]}
         style="satellite"
@@ -1667,7 +1679,7 @@ describe('ArchiveMap', () => {
 
   it('keeps unchanged clip layers across zoom, pan, and rerenders and rebuilds only changed tracks', async () => {
     const { rerender } = render(
-      <ArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+      <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
     );
     await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
     const [first, second] = leafletMock.polylines;
@@ -1678,7 +1690,7 @@ describe('ArchiveMap', () => {
       leafletMock.triggerMap('moveend');
     });
     rerender(
-      <ArchiveMap flights={[{ ...FLIGHTS[0] }]} style="satellite" selectedClipPath={null}
+      <LibraryArchiveMap flights={[{ ...FLIGHTS[0] }]} style="satellite" selectedClipPath={null}
         onSelectClip={vi.fn()} />,
     );
     expect(leafletMock.L.polyline).toHaveBeenCalledTimes(2);
@@ -1694,7 +1706,7 @@ describe('ArchiveMap', () => {
       clips: [FLIGHTS[0].clips[0], { ...FLIGHTS[0].clips[1], track: detailTrack }],
     }];
     rerender(
-      <ArchiveMap flights={withDetail} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
+      <LibraryArchiveMap flights={withDetail} style="satellite" selectedClipPath={null} onSelectClip={vi.fn()} />,
     );
     expect(leafletMock.L.polyline).toHaveBeenCalledTimes(3);
     expect(leafletMock.L.polyline).toHaveBeenLastCalledWith(
@@ -1706,7 +1718,7 @@ describe('ArchiveMap', () => {
     expect(leafletMock.polylines).not.toContain(second);
 
     rerender(
-      <ArchiveMap flights={[{ ...FLIGHTS[0], clips: [FLIGHTS[0].clips[0]] }]} style="satellite"
+      <LibraryArchiveMap flights={[{ ...FLIGHTS[0], clips: [FLIGHTS[0].clips[0]] }]} style="satellite"
         selectedClipPath={null} onSelectClip={vi.fn()} />,
     );
     expect(leafletMock.L.polyline).toHaveBeenCalledTimes(3);
