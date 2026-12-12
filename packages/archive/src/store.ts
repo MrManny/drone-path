@@ -34,6 +34,21 @@ export interface SegmentFilter {
   minSmoothness?: number;
 }
 
+/** Clip filters shared by the archive's clip queries. */
+interface ClipFilter {
+  bbox?: Bbox;
+  availability?: IndexedClip['availability'];
+  segmentFilter?: SegmentFilter;
+  tags?: readonly string[];
+}
+
+interface ClipQuery extends ClipFilter {
+  /** Widen the bbox match to clips whose great-circle arcs may cross it. */
+  includeArcs?: boolean;
+  /** Select overview records (decimated track) instead of full tracks. */
+  overviewOnly?: boolean;
+}
+
 export interface ClipFingerprint {
   size: number;
   mtimeMs: number;
@@ -553,8 +568,7 @@ export class ArchiveStore {
     segmentFilter?: SegmentFilter,
     tags?: readonly string[],
   ): IndexedFlightClip[] {
-    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter, false, tags);
-    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, false, tags));
+    return this.listMatchingClips({ bbox, availability, segmentFilter, tags });
   }
 
   listClipOverviews(
@@ -563,8 +577,12 @@ export class ArchiveStore {
     segmentFilter?: SegmentFilter,
     tags?: readonly string[],
   ): IndexedFlightClip[] {
-    if (bbox === undefined) return this.selectClips(undefined, availability, false, segmentFilter, true, tags);
-    return this.transaction('BEGIN', () => this.selectClipViewport(bbox, availability, segmentFilter, true, tags));
+    return this.listMatchingClips({ bbox, availability, segmentFilter, tags, overviewOnly: true });
+  }
+
+  private listMatchingClips(query: Omit<ClipQuery, 'includeArcs'>): IndexedFlightClip[] {
+    if (query.bbox === undefined) return this.selectClips(query);
+    return this.transaction('BEGIN', () => this.selectClipViewport(query));
   }
 
   private viewportMatcher(
@@ -590,16 +608,10 @@ export class ArchiveStore {
     ]));
   }
 
-  private selectClipViewport(
-    bbox?: Bbox,
-    availability?: IndexedClip['availability'],
-    segmentFilter?: SegmentFilter,
-    overviewOnly = false,
-    tags?: readonly string[],
-  ): IndexedFlightClip[] {
-    const clips = this.selectClips(bbox, availability, false, segmentFilter, overviewOnly, tags);
-    if (bbox === undefined) return clips;
-    return clips.filter(this.viewportMatcher(bbox, clips, overviewOnly));
+  private selectClipViewport(query: Omit<ClipQuery, 'includeArcs'>): IndexedFlightClip[] {
+    const clips = this.selectClips(query);
+    if (query.bbox === undefined) return clips;
+    return clips.filter(this.viewportMatcher(query.bbox, clips, query.overviewOnly));
   }
 
   readExportCandidates(
@@ -609,7 +621,7 @@ export class ArchiveStore {
     tags?: readonly string[],
   ) {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClipViewport(bbox, availability, segmentFilter, false, tags).filter(matches);
+      const clips = this.selectClipViewport({ bbox, availability, segmentFilter, tags }).filter(matches);
       const endpoints = options.redact ? this.readLaunchEndpoints(new Set(clips.map(({ flight }) => flight.flightId))) : [];
       const gaze = options.includeGaze ? this.db.prepare('SELECT samples_json FROM clip_gaze WHERE clip_key = ?') : undefined;
       return {
@@ -643,7 +655,7 @@ export class ArchiveStore {
 
   readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]) {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClips(bbox, undefined, true, undefined, false, tags);
+      const clips = this.selectClips({ bbox, tags, includeArcs: true });
       const samples = this.readSamplesByClip(clips.map(({ key }) => key));
       return {
         tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
@@ -914,15 +926,12 @@ export class ArchiveStore {
     return rows.map(decodeSharpnessSample);
   }
 
-  listSegments(filters: {
-    bbox?: Bbox;
-    availability?: IndexedClip['availability'];
-    segmentType?: ShotType;
-    minSmoothness?: number;
-    tags?: readonly string[];
-  } = {}): { clip: TaggedIndexedClip; segment: KinematicShot }[] {
+  listSegments(
+    filters: Omit<ClipFilter, 'segmentFilter'> & SegmentFilter = {},
+  ): { clip: TaggedIndexedClip; segment: KinematicShot }[] {
     return this.transaction('BEGIN', () => {
-      const { clauses, values } = this.clipFilterClauses(filters.bbox, filters.availability, false, undefined, filters.tags);
+      const { bbox, availability, tags } = filters;
+      const { clauses, values } = this.clipFilterClauses({ bbox, availability, tags });
       const segment = segmentFilterClauses(filters);
       clauses.push(...segment.clauses);
       values.push(...segment.values);
@@ -935,9 +944,9 @@ export class ArchiveStore {
       `).all(...values) as unknown as (TaggedClipRow & SegmentRow)[];
 
       const decoded = rows.map((row) => ({ row, clip: decodeTaggedClip(row) }));
-      const matchesViewport = filters.bbox === undefined
+      const matchesViewport = bbox === undefined
         ? undefined
-        : this.viewportMatcher(filters.bbox, decoded.map(({ clip }) => clip));
+        : this.viewportMatcher(bbox, decoded.map(({ clip }) => clip));
       const viewportCache = new Map<string, boolean>();
       const results: { clip: TaggedIndexedClip; segment: KinematicShot }[] = [];
       for (const { row, clip } of decoded) {
@@ -1010,11 +1019,7 @@ export class ArchiveStore {
   }
 
   private clipFilterClauses(
-    bbox: Bbox | undefined,
-    availability: IndexedClip['availability'] | undefined,
-    includeArcs: boolean,
-    segmentFilter?: SegmentFilter,
-    tags?: readonly string[],
+    { bbox, availability, segmentFilter, tags, includeArcs = false }: Omit<ClipQuery, 'overviewOnly'>,
   ): { clauses: string[]; values: SQLInputValue[] } {
     const clauses: string[] = [];
     const values: SQLInputValue[] = [];
@@ -1054,11 +1059,8 @@ export class ArchiveStore {
     return { clauses, values };
   }
 
-  private selectClips(
-    bbox: Bbox | undefined, availability: IndexedClip['availability'] | undefined, includeArcs: boolean,
-    segmentFilter?: SegmentFilter, overviewOnly = false, tags?: readonly string[],
-  ): IndexedFlightClip[] {
-    const { clauses, values } = this.clipFilterClauses(bbox, availability, includeArcs, segmentFilter, tags);
+  private selectClips({ overviewOnly = false, ...filter }: ClipQuery): IndexedFlightClip[] {
+    const { clauses, values } = this.clipFilterClauses(filter);
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const columns = overviewOnly
       ? `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
