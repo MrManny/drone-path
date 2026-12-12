@@ -235,6 +235,7 @@ export default function Page() {
 
   const dismissOpen = useCallback(() => dispatch({ type: 'dismiss' }), []);
   const openHelp = useCallback(() => dispatchDialog({ type: 'openHelp' }), [dispatchDialog]);
+  const openUpdate = useCallback(() => dispatchDialog({ type: 'openUpdate' }), [dispatchDialog]);
 
   // Exit closes the window through the app shell's close path, so a running
   // export still gets its confirmation prompt.
@@ -265,6 +266,7 @@ export default function Page() {
         onExportVideo={() => openExport(settings)}
         onExportTelemetry={openTrackSave}
         onHelp={openHelp}
+        onOpenUpdate={modals.update.phase === 'idle' ? undefined : openUpdate}
         onExit={handleExit}
         onDismissOpenState={dismissOpen}
         dialogs={dialogs}

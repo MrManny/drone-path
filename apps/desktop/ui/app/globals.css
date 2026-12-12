@@ -1383,7 +1383,9 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 .menu-bar {
   position: relative;
   flex: none;
-  display: flex;
+  display: grid;
+  /* File, View, and Map share a row with the optional update action and Help. */
+  grid-template-columns: repeat(3, max-content) 1fr auto max-content;
   align-items: center;
   gap: 2px;
   height: var(--menu-h);
@@ -1392,6 +1394,13 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   background: var(--page);
   border-bottom: 1px solid var(--hairline);
 }
+.menu-bar-menus {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-items: center;
+}
 .menu-bar-slot {
   position: relative;
   height: 32px;
@@ -1399,7 +1408,24 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   align-items: center;
 }
 .menu-bar-slot.end {
-  margin-left: auto;
+  grid-column: -2;
+}
+.menu-bar .menu-bar-update {
+  grid-column: -3;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent-text);
+}
+.menu-bar .menu-bar-update:hover:not([aria-disabled='true']) {
+  background: var(--menu-active-tint);
 }
 .menu-bar .menu-bar-label {
   height: 24px;

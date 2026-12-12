@@ -69,6 +69,7 @@ interface ArchiveWorkspaceProps {
   onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
+  onOpenUpdate?: () => void;
   onExit: () => void;
   onDismissOpenState?: () => void;
   dialogs: Dialogs;
@@ -100,6 +101,7 @@ export function ArchiveWorkspace({
   onExportVideo,
   onExportTelemetry,
   onHelp,
+  onOpenUpdate,
   onExit,
   onDismissOpenState,
   dialogs,
@@ -319,6 +321,7 @@ export function ArchiveWorkspace({
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
       onHelp={onHelp}
+      onOpenUpdate={onOpenUpdate}
       onExit={onExit}
       sidebarCollapsed={sidebarCollapsed}
       sidebarId={sidebarId}

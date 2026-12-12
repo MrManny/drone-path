@@ -21,7 +21,7 @@ const EVENTS: DialogEvent[] = [
   { type: 'openSettings' },
   { type: 'openExport' },
   { type: 'openTrackSave' },
-  { type: 'updateReady' },
+  { type: 'openUpdate' },
   { type: 'close' },
   { type: 'resetPlayerDialogs' },
 ];
@@ -41,7 +41,7 @@ function expected(state: DialogId, event: DialogEvent, busy: boolean): DialogId 
       return pinned ? state : 'export';
     case 'openTrackSave':
       return pinned ? state : 'track-save';
-    case 'updateReady':
+    case 'openUpdate':
       return state === 'closed' ? 'update' : state;
     case 'close':
       return busy ? state : 'closed';
@@ -100,10 +100,10 @@ describe('dialog round trips', () => {
 
   it('keeps the update prompt pinned against other open requests while allowing close when idle', () => {
     let state: DialogId = 'help';
-    state = dialogReducer(state, { type: 'updateReady' }, false);
+    state = dialogReducer(state, { type: 'openUpdate' }, false);
     expect(state).toBe('help');
     state = dialogReducer(state, { type: 'close' }, false);
-    state = dialogReducer(state, { type: 'updateReady' }, false);
+    state = dialogReducer(state, { type: 'openUpdate' }, false);
     expect(state).toBe('update');
     expect(dialogReducer(state, { type: 'openMapAppearance' }, false)).toBe('update');
     expect(dialogReducer(state, { type: 'close' }, true)).toBe('update');

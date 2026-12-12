@@ -77,14 +77,9 @@ export function useAppModals(): AppModals {
     return true;
   }, []);
 
-  const promptReadyUpdate = useCallback((): void => {
-    if (transitionUpdate({ type: 'prompt' })) rawDispatchDialog({ type: 'updateReady' });
-  }, [transitionUpdate, rawDispatchDialog]);
-
   const notifyUpdateReady = useCallback((): void => {
-    if (!transitionUpdate({ type: 'ready' })) return;
-    if (activeRef.current === 'closed') promptReadyUpdate();
-  }, [transitionUpdate, promptReadyUpdate]);
+    transitionUpdate({ type: 'ready' });
+  }, [transitionUpdate]);
 
   const handleRestartFailed = useCallback(
     (failure: StructuredError): void => {
@@ -128,16 +123,19 @@ export function useAppModals(): AppModals {
       const busy = isBusyRef.current(active);
       if (event.type === 'close') {
         if (busy) return;
+        if (active === 'update') transitionUpdate({ type: 'dismiss' });
         if (active === 'export') exportClose();
         if (active === 'track-save') trackSaveReset();
         rawDispatchDialog(event);
-        if (active !== 'update') promptReadyUpdate();
         return;
       }
       if (event.type === 'resetPlayerDialogs') {
         if (!isPlayerDialog(active)) return;
         rawDispatchDialog(event);
-        promptReadyUpdate();
+        return;
+      }
+      if (event.type === 'openUpdate') {
+        if (active === 'closed' && transitionUpdate({ type: 'prompt' })) rawDispatchDialog(event);
         return;
       }
       if (busy || active === 'update') return;
@@ -145,7 +143,7 @@ export function useAppModals(): AppModals {
       if (active === 'track-save' && event.type !== 'openTrackSave') trackSaveReset();
       rawDispatchDialog(event);
     },
-    [rawDispatchDialog, exportClose, trackSaveReset, promptReadyUpdate, isBusyRef],
+    [rawDispatchDialog, exportClose, trackSaveReset, transitionUpdate, isBusyRef],
   );
 
   const openExport = useCallback(
@@ -166,7 +164,7 @@ export function useAppModals(): AppModals {
   }, [trackSaveSave, isBusyRef]);
 
   const restartUpdate = useCallback((): void => {
-    transitionUpdate({ type: 'restart' });
+    if (!transitionUpdate({ type: 'restart' })) return;
     try {
       void appBridge()
         .restartToUpdate()

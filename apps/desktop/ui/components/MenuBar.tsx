@@ -1,5 +1,6 @@
 'use client';
 
+import { RotateCw } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { useMenuKeys } from '../hooks/useMenuKeys.js';
@@ -14,6 +15,7 @@ export interface MenuBarProps {
   opening: boolean;
   /** Menu keys are inert while a modal dialog holds the workspace. */
   modalOpen: boolean;
+  onOpenUpdate?: () => void;
   /** Checked state for toggleable menu items. */
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   onActivate: (item: MenuItemId) => void;
@@ -25,11 +27,13 @@ export function MenuBar({
   hasGps,
   opening,
   modalOpen,
+  onOpenUpdate,
   checkedItems,
   onActivate,
   onMenuOpenChange,
 }: MenuBarProps) {
   const t = useTranslation();
+  const updateLabel = t('menuBar.updateReady');
   const menus = useMemo(() => menuBar(t), [t]);
   const flags = useMemo<MenuFlags>(
     () => ({ hasRecording, ...(hasGps !== undefined ? { hasGps } : {}), opening }),
@@ -86,9 +90,9 @@ export function MenuBar({
     labelRefs.current[previous]?.focus();
   }, [state.open]);
 
-  return (
+  const menu = (
     <div
-      className="menu-bar"
+      className="menu-bar-menus"
       role="menubar"
       aria-label={t('menuBar.mainMenu')}
       ref={rootRef}
@@ -153,6 +157,30 @@ export function MenuBar({
           </div>
         );
       })}
+    </div>
+  );
+
+  return (
+    <div className="menu-bar">
+      {menu}
+      {onOpenUpdate ? (
+        <button
+          type="button"
+          className="menu-bar-update"
+          aria-label={updateLabel}
+          aria-haspopup="dialog"
+          aria-disabled={modalOpen || undefined}
+          title={updateLabel}
+          onClick={(event) => {
+            if (modalOpen) return;
+            // The dialog captures the focused opener and restores it on dismissal.
+            event.currentTarget.focus();
+            onOpenUpdate();
+          }}
+        >
+          <RotateCw size={18} aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }

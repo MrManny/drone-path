@@ -310,6 +310,7 @@
   "mapStrip.zoom": "ズーム",
   "mapStyleTiles.mapStyle": "地図スタイル",
   "menuBar.mainMenu": "メインメニュー",
+  "menuBar.updateReady": "アップデートの準備完了",
   "menuBar.openShortcut": "Ctrl+O",
   "menumodel.about": "このアプリについて",
   "menumodel.exit": "終了",

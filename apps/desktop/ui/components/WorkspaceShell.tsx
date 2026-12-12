@@ -26,6 +26,7 @@ interface WorkspaceShellProps {
   onOpen: () => void;
   onOpenFolder?: () => void;
   onHelp: () => void;
+  onOpenUpdate?: () => void;
   onExit: () => void;
   sidebarCollapsed?: boolean;
   sidebarId?: string;
@@ -54,6 +55,7 @@ export function WorkspaceShell({
   onOpen,
   onOpenFolder,
   onHelp,
+  onOpenUpdate,
   onExit,
   sidebarCollapsed,
   sidebarId,
@@ -116,6 +118,7 @@ export function WorkspaceShell({
         hasGps={hasGps}
         opening={opening}
         modalOpen={modalOpen}
+        onOpenUpdate={onOpenUpdate}
         checkedItems={checkedItems}
         onActivate={(item) => menuActions[item]?.()}
         onMenuOpenChange={setMenuOpen}

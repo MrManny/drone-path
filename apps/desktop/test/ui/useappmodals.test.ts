@@ -70,7 +70,7 @@ function installBridge() {
 }
 
 describe('useAppModals', () => {
-  it('promotes a waiting update prompt when a blocking dialog closes without effect lag', () => {
+  it('records readiness while Help is open and opens the update dialog only on request', () => {
     const { emitUpdateReady } = installBridge();
     const { result } = renderHook(() => useAppModals());
 
@@ -82,7 +82,18 @@ describe('useAppModals', () => {
     expect(result.current.update.phase).toBe('ready');
 
     act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
+    });
+    expect(result.current.dialogs.active).toBe('help');
+    expect(result.current.update.phase).toBe('ready');
+
+    act(() => {
       result.current.dialogs.dispatchDialog({ type: 'close' });
+    });
+    expect(result.current.dialogs.active).toBe('closed');
+
+    act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
     });
     expect(result.current.dialogs.active).toBe('update');
     expect(result.current.update.phase).toBe('prompted');
@@ -92,6 +103,7 @@ describe('useAppModals', () => {
     });
     expect(result.current.dialogs.active).toBe('closed');
     expect(result.current.dialogs.modalOpen).toBe(false);
+    expect(result.current.update.phase).toBe('ready');
   });
 
   it('derives update busy state directly from update.phase without runStarted/runFinished', async () => {
@@ -100,6 +112,9 @@ describe('useAppModals', () => {
     const { result } = renderHook(() => useAppModals());
 
     emitUpdateReady();
+    act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
+    });
     expect(result.current.dialogs.active).toBe('update');
     expect(result.current.dialogs.dismissible).toBe(true);
 
@@ -132,12 +147,15 @@ describe('useAppModals', () => {
       notify();
       notify();
     });
-    expect(result.current.dialogs.active).toBe('update');
-    expect(result.current.update.phase).toBe('prompted');
+    expect(result.current.dialogs.active).toBe('closed');
+    expect(result.current.update.phase).toBe('ready');
 
     emitRestartFailed({ code: 'UPDATE_RESTART_FAILED', detail: 'stale' });
-    expect(result.current.update).toEqual({ phase: 'prompted', failure: null });
+    expect(result.current.update).toEqual({ phase: 'ready', failure: null });
 
+    act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
+    });
     act(() => {
       result.current.dialogs.dispatchDialog({ type: 'close' });
     });
@@ -145,7 +163,7 @@ describe('useAppModals', () => {
       notify();
     });
     expect(result.current.dialogs.active).toBe('closed');
-    expect(result.current.update.phase).toBe('prompted');
+    expect(result.current.update.phase).toBe('ready');
   });
 
   it('resets player-owned export and track-save state on recording switch (#392)', async () => {
@@ -193,7 +211,7 @@ describe('useAppModals', () => {
     expect(result.current.exportFlow.state).toBeNull();
   });
 
-  it('promotes a queued update prompt on resetForRecording while preserving non-player dialogs', () => {
+  it('keeps update readiness passive when resetting player dialogs and preserves non-player dialogs', () => {
     const { emitUpdateReady } = installBridge();
     const { result } = renderHook(() => useAppModals());
 
@@ -207,11 +225,14 @@ describe('useAppModals', () => {
     act(() => {
       result.current.resetForRecording();
     });
-    expect(result.current.dialogs.active).toBe('update');
-    expect(result.current.update.phase).toBe('prompted');
+    expect(result.current.dialogs.active).toBe('closed');
+    expect(result.current.update.phase).toBe('ready');
     expect(result.current.exportFlow.state).toBeNull();
 
     // Opening player modals is blocked while the update prompt is active.
+    act(() => {
+      result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
+    });
     act(() => {
       result.current.openExport(DEFAULT_CONFIG);
       result.current.openTrackSave();

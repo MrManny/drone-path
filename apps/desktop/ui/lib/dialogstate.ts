@@ -15,7 +15,7 @@ export type DialogEvent =
   | { type: 'openSettings' }
   | { type: 'openExport' }
   | { type: 'openTrackSave' }
-  | { type: 'updateReady' }
+  | { type: 'openUpdate' }
   | { type: 'close' }
   | { type: 'resetPlayerDialogs' };
 
@@ -45,7 +45,7 @@ export function dialogReducer(
       return pinned(state, busy) ? state : 'export';
     case 'openTrackSave':
       return pinned(state, busy) ? state : 'track-save';
-    case 'updateReady':
+    case 'openUpdate':
       return state === 'closed' ? 'update' : state;
     case 'close':
       return busy ? state : 'closed';

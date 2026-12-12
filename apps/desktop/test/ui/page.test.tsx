@@ -668,15 +668,29 @@ describe('map zoom reset on open (#270)', () => {
 });
 
 describe('update prompt', () => {
-  it('prompts over the empty workspace once the background download finishes', async () => {
+  function updateButton(): HTMLButtonElement {
+    return screen.getByRole('button', { name: 'Update ready' });
+  }
+
+  it.each(['Archive', 'Review'])('shows readiness without interrupting %s', async (workspace) => {
     const harness = installBridge();
-    openWorkspace();
+    const openFile = openWorkspace();
+    if (workspace === 'Review') await commitLoaded(harness);
+    const focused = workspace === 'Archive' ? openFile : screen.getByRole('menuitem', { name: 'File' });
+    act(() => focused.focus());
+
+    expect(screen.queryByRole('button', { name: 'Update ready' })).toBeNull();
     harness.updateReady();
-    expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
+    expect(updateButton().title).toBe('Update ready');
+    expect(document.activeElement).toBe(focused);
+    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
+
+    fireEvent.click(updateButton());
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Update' }));
     expect(screen.getByText('An update is ready').closest('[role="status"]')).toBeTruthy();
   });
 
-  it('waits out another dialog and then prompts exactly once', async () => {
+  it('keeps Help open on arrival and leaves the update dialog closed after Help closes', async () => {
     const harness = installBridge();
     openWorkspace();
     await commitLoaded(harness);
@@ -688,20 +702,15 @@ describe('update prompt', () => {
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Help' })).getAllByRole('button', { name: 'Close' })[0],
     );
-    expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
-
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Update' })).getByRole('button', { name: 'Close' }),
-    );
     expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
-    harness.updateReady();
-    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
+    expect(updateButton()).toBeTruthy();
   });
 
   it('restarts into the update on request', async () => {
     const harness = installBridge();
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     expect(harness.bridge.restartToUpdate).toHaveBeenCalledTimes(1);
   });
@@ -711,6 +720,7 @@ describe('update prompt', () => {
     harness.bridge.restartToUpdate.mockRejectedValueOnce(new Error('shell gone'));
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Restart now' })).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toContain(
@@ -719,13 +729,21 @@ describe('update prompt', () => {
     expect(screen.getByText('BACKEND_ERROR: shell gone')).toBeTruthy();
   });
 
-  it('dismisses the prompt with Escape', async () => {
+  it.each(['Later', 'Close', 'Escape'])('returns focus and allows reopening after %s', (action) => {
     const harness = installBridge();
     openWorkspace();
     harness.updateReady();
-    expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
+    const button = updateButton();
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Update' });
+    if (action === 'Escape') fireEvent.keyDown(dialog, { key: 'Escape' });
+    else fireEvent.click(within(dialog).getByRole('button', { name: action }));
+
+    expect(document.activeElement).toBe(button);
+    harness.updateReady();
     expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
   });
 
   it('locks even Escape while the restart runs', async () => {
@@ -733,6 +751,7 @@ describe('update prompt', () => {
     harness.bridge.restartToUpdate.mockReturnValueOnce(new Promise<IpcAck>(() => {}));
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     expect(screen.getByText('Restarting…').getAttribute('role')).toBe('status');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Restart now' }).disabled).toBe(true);
@@ -749,6 +768,7 @@ describe('update prompt', () => {
     });
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Restart now' })).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toContain(
@@ -762,6 +782,7 @@ describe('update prompt', () => {
     harness.bridge.restartToUpdate.mockReturnValueOnce(new Promise<IpcAck>(() => {}));
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     harness.restartFailed();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Restart now' })).toBeTruthy());
@@ -782,6 +803,7 @@ describe('update prompt', () => {
     );
     openWorkspace();
     harness.updateReady();
+    fireEvent.click(updateButton());
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
     harness.restartFailed();
     await act(async () => {
@@ -805,7 +827,8 @@ describe('update prompt', () => {
     const harness = installBridge();
     harness.bridge.getUpdateState.mockResolvedValueOnce({ ready: true });
     openWorkspace();
-    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy());
+    await screen.findByRole('button', { name: 'Update ready' });
+    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
   });
 });
 
@@ -981,7 +1004,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     ).toBe(String(DEFAULT_CONFIG.width));
   });
 
-  it('promotes a queued update prompt when a recording switch closes ExportModal', async () => {
+  it('leaves the update dialog closed when a recording switch closes ExportModal', async () => {
     const harness = installBridge();
     openWorkspace();
     await commitLoaded(harness);
@@ -995,7 +1018,8 @@ describe('recording switch modal safety (#392, #393)', () => {
 
     await harness.settle({ ok: true });
     expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Update' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Update ready' })).toBeTruthy();
   });
 
   it('keeps Map appearance open when a recording switch commits', async () => {

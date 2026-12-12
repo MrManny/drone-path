@@ -147,7 +147,7 @@ Use **Restore defaults** to reset the settings. Close with **Done**, **Close**, 
 
 ## Updates
 
-The installed Windows app and Linux AppImage download [updates](https://github.com/MrManny/drone-path/releases) in the background. Choose **Restart now** to install the update, or **Later** to install it when you quit. If the restart fails, the update still installs when you quit. Download new versions of the Windows portable executable from GitHub Releases.
+The installed Windows app and Linux AppImage download [updates](https://github.com/MrManny/drone-path/releases) in the background. When a download finishes, the orange **Update ready** button appears beside **Help** in Archive and Review. Select it to open the Update dialog, then choose **Restart now** to install the update or **Later** to keep working. You can reopen the dialog from the same button. The update also installs when you quit normally, including after a failed restart. Download new versions of the Windows portable executable from GitHub Releases.
 
 ## Help
 
