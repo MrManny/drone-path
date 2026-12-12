@@ -1,9 +1,8 @@
 import { Command } from 'commander';
 
-import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
-import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
+import { requiredTools, withInterrupt } from './long-running.js';
 import { integerInRange } from './option-parsers.js';
 
 interface ExtractFrameOptions {
@@ -34,23 +33,15 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
   const opts = program.opts<ExtractFrameOptions>();
   const requests = parseKeyframeSpecs(opts.at);
 
-  const tools = resolveFfmpegTools({
-    ffmpeg: opts.ffmpeg ?? null,
-    ffprobe: opts.ffprobe ?? null,
-  });
-
-  const controller = new AbortController();
-  const interrupt = () => controller.abort(new Error('keyframe extraction canceled'));
-  process.on('SIGINT', interrupt);
-  try {
-    await requireFfmpegTools(tools, controller.signal);
+  await withInterrupt('keyframe extraction canceled', async (signal) => {
+    const tools = await requiredTools({ ffmpeg: opts.ffmpeg ?? null, ffprobe: opts.ffprobe ?? null }, signal);
     const keyframes = await extractKeyframes(video, {
       at: requests,
       maxWidth: opts.maxWidth,
       outDir: opts.outDir,
       sharpness: opts.sharpness,
       tools,
-      signal: controller.signal,
+      signal,
     });
     if (opts.json) {
       process.stdout.write(JSON.stringify(keyframes) + '\n');
@@ -65,10 +56,5 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
       );
     }
     process.stderr.write(`[drone-path] extracted ${keyframes.length} keyframe(s)\n`);
-  } catch (error) {
-    controller.signal.throwIfAborted();
-    throw error;
-  } finally {
-    process.off('SIGINT', interrupt);
-  }
+  });
 }
