@@ -372,8 +372,7 @@ const TAGS_SCHEMA = `
   CREATE INDEX clip_tags_by_tag ON clip_tags(tag_key);
 `;
 
-const CLIP_TAG_IDENTITY = `file_name = clip_basename(json_extract(clips.record_json, '$.path'))
-  AND clip_tags.size = clips.size`;
+const CLIP_TAG_IDENTITY = 'clip_tags.file_name = clips.file_name AND clip_tags.size = clips.size';
 const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag_key) FROM clip_tags
   WHERE ${CLIP_TAG_IDENTITY}) AS tags_json`;
 
@@ -436,6 +435,7 @@ export class ArchiveStore {
         typeof file === 'string' ? path.basename(file) : null);
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
       this.ensureFlightIndexes();
+      this.ensureListingColumns();
     } catch (error) {
       this.db.close();
       throw error;
@@ -452,6 +452,36 @@ export class ArchiveStore {
     for (const [name, definition] of Object.entries(indexes)) {
       if (!present.get(name)) this.db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${definition}`);
     }
+  }
+
+  private ensureListingColumns(): void {
+    // Listing queries read these instead of re-parsing the track-heavy record_json per clip.
+    // Triggers keep them current for every writer, including older readers of this schema
+    // version that do not know the columns.
+    const present = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'trigger' AND name = 'clips_listing_update'");
+    if (present.get()) return;
+    this.transaction('BEGIN IMMEDIATE', () => {
+      if (present.get()) return;
+      const derived = `
+        file_name = clip_basename(json_extract(record_json, '$.path')),
+        trackless_record_json = json_set(record_json, '$.track', json('[]'))`;
+      const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+      if (!columns.some((col) => col.name === 'file_name')) {
+        this.db.exec("ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
+      }
+      if (!columns.some((col) => col.name === 'trackless_record_json')) {
+        this.db.exec("ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}'");
+      }
+      this.db.exec(`
+        UPDATE clips SET ${derived};
+        CREATE TRIGGER IF NOT EXISTS clips_listing_insert AFTER INSERT ON clips BEGIN
+          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+        END;
+        CREATE TRIGGER clips_listing_update AFTER UPDATE OF record_json ON clips BEGIN
+          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+        END;
+      `);
+    });
   }
 
   private schemaVersion() {
@@ -730,7 +760,7 @@ export class ArchiveStore {
     const values = parseArchiveTags(tags);
     return this.transaction('BEGIN IMMEDIATE', () => {
       const clip = this.statement(`
-        SELECT clip_basename(json_extract(record_json, '$.path')) AS file_name, size FROM clips WHERE clip_key = ?
+        SELECT file_name, size FROM clips WHERE clip_key = ?
       `).get(key) as { file_name: string; size: number } | undefined;
       if (!clip) throw new Error(`clip is not indexed: ${key}`);
       const { file_name: fileName, size } = clip;
@@ -1064,7 +1094,7 @@ export class ArchiveStore {
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const columns = overviewOnly
       ? `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
-         clips.schema_version, json_set(clips.record_json, '$.track', json('[]')) AS record_json,
+         clips.schema_version, clips.trackless_record_json AS record_json,
          clips.overview_json, clip_flights.flight_id, clip_flights.flight_order, clip_flights.split_from_key`
       : '*';
     const rows = this.db.prepare(`

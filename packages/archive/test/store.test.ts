@@ -422,6 +422,46 @@ describe('ArchiveStore clip tags', () => {
     }
   });
 
+  it('backfills listing columns on an archive without them and keeps them current for writers that omit them', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const sample = sampleClip(path.join(base, 'DJI_0042.MP4'));
+    const clip = {
+      ...sample,
+      record: { ...sample.record, track: [[{ lat: 46.6, lon: 14.26, tSec: 0 }, { lat: 46.61, lon: 14.27, tSec: 1 }]] },
+      overview: [[{ lat: 46.6, lon: 14.26, tSec: 0 }]],
+    };
+    const initial = new ArchiveStore(dbPath);
+    initial.commit(0, [clip], [], [], []);
+    initial.updateClipTags(clip.key, 'add', ['Castle']);
+    const expected = initial.listClipOverviews(undefined, undefined, undefined, ['Castle']);
+    initial.close();
+
+    using legacy = new DatabaseSync(dbPath);
+    legacy.exec(`
+      DROP TRIGGER clips_listing_insert;
+      DROP TRIGGER clips_listing_update;
+      ALTER TABLE clips DROP COLUMN file_name;
+      ALTER TABLE clips DROP COLUMN trackless_record_json;
+    `);
+    const migrated = new ArchiveStore(dbPath);
+    try {
+      expect(expected).toHaveLength(1);
+      expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
+      expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual(expected);
+      expect(migrated.listClips(undefined, undefined, undefined, ['Castle'])[0].record).toEqual(clip.record);
+
+      // Older archive readers register the same function the triggers call.
+      legacy.function('clip_basename', (file) => (typeof file === 'string' ? path.basename(file) : null));
+      const renamed = { ...clip.record, path: path.join(base, 'DJI_0043.MP4') };
+      legacy.prepare('UPDATE clips SET record_json = ? WHERE clip_key = ?').run(JSON.stringify(renamed), clip.key);
+      expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual([]);
+      expect(migrated.listClipOverviews()[0].record).toEqual({ ...renamed, track: clip.overview });
+    } finally {
+      migrated.close();
+    }
+  });
+
   it('validates writes and filters using trimmed code-point length and rejecting controls anywhere', () => {
     const base = tmpDir();
     const clip = sampleClip(path.join(base, 'clip.mp4'));
