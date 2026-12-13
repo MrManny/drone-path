@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.4.2
+
+- **Fixed:** Report `ffprobe` and source probe failures immediately during
+  `--skip-existing` checks instead of starting a doomed render; batch runs
+  record the error and continue with remaining recordings.
+
 ## 2.4.1
 
 - **Fixed:** Match the heading, altitude, and speed readouts in exports and

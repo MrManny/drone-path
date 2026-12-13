@@ -1,5 +1,46 @@
 # drone-path
 
+## 2.4.2
+
+### Core libraries
+
+- **New:** Export `validateSharpnessMode`, `validateMinEdgeCoverage`, and
+  `sharpnessStride` from `drone-path-core/sharpness`, plus `scanClipUpdate`,
+  `clipInputChanged`, and `toClip` from `drone-path-archive` for shared
+  sharpness validation and clip-update assembly.
+- **Fixed:** Report `ffprobe` and source probe failures immediately during
+  `--skip-existing` checks instead of starting a doomed render; batch runs
+  record the error and continue with remaining recordings.
+- **Fixed:** Classify recordings with too few GPS fixes as `NO_TELEMETRY`,
+  matching other missing-telemetry errors.
+
+### CLI
+
+- **New:** Publish Official MCP Registry metadata (`mcpName` and `server.json`)
+  and declare explicit read-only, destructive, idempotent, and open-world
+  annotations on all 13 MCP server tools.
+- **Fixed:** Keep MCP responses compact by omitting full GPS tracks from
+  `archive_list_segments` and `archive_find_at_point` (use
+  `clip_get_telemetry` for track samples) and paginating
+  `archive_list_segments` (`limit` default 100, up to 1000, `offset`).
+
+### Desktop
+
+- **New:** Zoom and pan the Review timeline to inspect shorter sections of a
+  recording; the filmstrip, shot segments, and telemetry follow the visible
+  range while playback stays in place.
+- **Updated:** Show Review footage at its native aspect ratio inside a rounded
+  frame, and double-click the video/map divider to fit the video pane to the
+  frame and give the remaining width to the map.
+- **Updated:** Remove **Back to Overview** from the Review header; use the
+  flight pane toggle to browse flights and switch recordings while Review
+  stays open.
+- **Fixed:** Keep Review timeline lane and filmstrip heights fixed while
+  zooming, fill the filmstrip dynamically with aspect-ratio-preserving stills,
+  and use icon-only zoom controls with tooltips.
+- **Fixed:** Show a localized no-telemetry notice instead of a generic backend
+  error when a recording has too few GPS fixes.
+
 ## 2.4.1
 
 ### CLI

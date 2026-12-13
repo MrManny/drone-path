@@ -1,5 +1,12 @@
 # drone-path-archive
 
+## 2.4.2
+
+- **New:** Export `scanClipUpdate` and `clipInputChanged` from
+  `drone-path-archive/indexed-scan` and `toClip` from
+  `drone-path-archive/query` so callers assemble clip updates and detect
+  recording changes with the same logic as folder scans.
+
 ## 2.4.1
 
 No changes in this release.

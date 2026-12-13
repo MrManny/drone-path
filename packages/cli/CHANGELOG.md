@@ -1,5 +1,15 @@
 # drone-path
 
+## 2.4.2
+
+- **New:** Publish Official MCP Registry metadata (`mcpName` and `server.json`)
+  and declare explicit read-only, destructive, idempotent, and open-world
+  annotations on all 13 MCP server tools.
+- **Fixed:** Keep MCP responses compact by omitting full GPS tracks from
+  `archive_list_segments` and `archive_find_at_point` (use
+  `clip_get_telemetry` for track samples) and paginating
+  `archive_list_segments` (`limit` default 100, up to 1000, `offset`).
+
 ## 2.4.1
 
 - **Fixed:** Reject the retired `--intro-sec` and `--outro-sec` flags and the
