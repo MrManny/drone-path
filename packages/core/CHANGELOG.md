@@ -1,5 +1,13 @@
 # drone-path-core
 
+## 2.4.2
+
+- **New:** Export `validateSharpnessMode`, `validateMinEdgeCoverage`, and
+  `sharpnessStride` from `drone-path-core/sharpness` so callers share sharpness
+  option validation and frame-sampling stride rules.
+- **Fixed:** Classify the too-few-GPS-fixes error from `computeTelemetry` as
+  `NO_TELEMETRY`, matching other missing-telemetry errors.
+
 ## 2.4.1
 
 No changes in this release.

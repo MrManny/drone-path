@@ -1,5 +1,22 @@
 # drone-path-desktop
 
+## 2.4.2
+
+- **New:** Zoom and pan the Review timeline to inspect shorter sections of a
+  recording; the filmstrip, shot segments, and telemetry follow the visible
+  range while playback stays in place.
+- **Updated:** Show Review footage at its native aspect ratio inside a rounded
+  frame, and double-click the video/map divider to fit the video pane to the
+  frame and give the remaining width to the map.
+- **Updated:** Remove **Back to Overview** from the Review header; use the
+  flight pane toggle to browse flights and switch recordings while Review
+  stays open.
+- **Fixed:** Keep Review timeline lane and filmstrip heights fixed while
+  zooming, fill the filmstrip dynamically with aspect-ratio-preserving stills,
+  and use icon-only zoom controls with tooltips.
+- **Fixed:** Show a localized no-telemetry notice instead of a generic backend
+  error when a recording has too few GPS fixes.
+
 ## 2.4.1
 
 - **Updated:** Keep update downloads less distracting: when one is ready, an
