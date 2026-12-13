@@ -16,12 +16,12 @@ export function buildingCache(directory: string, now = Date.now) {
   }
 
   return {
-    async read(key: string): Promise<string | null> {
+    async read(key: string): Promise<{ body: string; expires: number } | null> {
       const file = entry(key);
       try {
         const info = await stat(file);
         if (!info.isFile() || info.size > MAX_BUILDING_BYTES || now() - info.mtimeMs >= BUILDING_CACHE_TTL_MS) return null;
-        return await readFile(file, 'utf8');
+        return { body: await readFile(file, 'utf8'), expires: info.mtimeMs + BUILDING_CACHE_TTL_MS };
       } catch {
         return null;
       }

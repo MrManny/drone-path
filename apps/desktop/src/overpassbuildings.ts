@@ -127,7 +127,8 @@ export function createBuildingLookup(
         const cached = await abortable(cache.read(key), signal);
         if (cached !== null) {
           try {
-            const { buildings, trees } = decodeSurroundings(JSON.parse(cached), bounds);
+            const { buildings, trees } = decodeSurroundings(JSON.parse(cached.body), bounds);
+            recent = { key, data: buildings, trees, expires: cached.expires };
             return { ok: true, data: buildings, trees };
           } catch { /* Read the current provider result if an on-disk entry is damaged. */ }
         }

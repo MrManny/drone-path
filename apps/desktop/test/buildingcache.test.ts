@@ -11,7 +11,7 @@ it('reuses fresh persisted data and evicts expired and excess entries', async ()
   const cache = buildingCache(root);
   const key = '0'.repeat(64);
   await cache.write(key, 'first');
-  expect(await buildingCache(root).read(key)).toBe('first');
+  expect(await buildingCache(root).read(key)).toMatchObject({ body: 'first' });
   const previous = new Date(Date.now() - 25 * 60 * 60 * 1000);
   await utimes(path.join(root, `${key}.json`), previous, previous);
   expect(await cache.read(key)).toBeNull();
@@ -31,7 +31,7 @@ it('writes after a restart even with recent abandoned temp files and cleans old 
   await utimes(path.join(root, orphan), old, old);
   const key = '1'.repeat(64);
   await buildingCache(root).write(key, 'fresh');
-  expect(await buildingCache(root).read(key)).toBe('fresh');
+  expect(await buildingCache(root).read(key)).toMatchObject({ body: 'fresh' });
   expect(await readdir(root)).toEqual(expect.arrayContaining([legacy, active, `${key}.json`]));
   expect(await readdir(root)).not.toContain(orphan);
 });
