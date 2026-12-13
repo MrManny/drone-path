@@ -244,6 +244,20 @@ describe('TimelinePanel viewport', () => {
     expect(fit.disabled).toBe(true);
   });
 
+  it('renders icon-only viewport controls with accessible labels and tooltips', () => {
+    const { zoomIn, zoomOut, fit } = renderLongRecording();
+    for (const [button, label] of [
+      [zoomIn, 'Zoom in'],
+      [zoomOut, 'Zoom out'],
+      [fit, 'Fit to recording'],
+    ] as const) {
+      expect(button.textContent).toBe('');
+      expect(button.getAttribute('aria-label')).toBe(label);
+      expect(button.getAttribute('title')).toBe(label);
+      expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
+  });
+
   it('maps a pointer seek to the visible range while preserving the full slider range', () => {
     const { slider, scrubTo, zoomIn } = renderLongRecording();
     fireEvent.click(zoomIn);

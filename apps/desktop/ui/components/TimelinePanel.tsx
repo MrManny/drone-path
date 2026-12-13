@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PointerEvent, RefObject } from 'react';
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { timelinePointerFraction, useTimelineViewport } from '../hooks/useTimelineViewport.js';
 import type { FrameSource } from '../lib/framestore.js';
@@ -150,14 +151,32 @@ export function TimelinePanel({
           <span className="timeline-current-shot">{shotLabel(activeShot.type, t)}</span>
         ) : null}
         <div className={styles.viewportControls}>
-          <button type="button" disabled={!canZoomIn} onClick={() => zoomBy(0.5)}>
-            {t('timelinePanel.zoomIn')}
+          <button
+            type="button"
+            aria-label={t('timelinePanel.zoomIn')}
+            title={t('timelinePanel.zoomIn')}
+            disabled={!canZoomIn}
+            onClick={() => zoomBy(0.5)}
+          >
+            <ZoomIn size={15} aria-hidden="true" />
           </button>
-          <button type="button" disabled={!canZoom || fitted} onClick={() => zoomBy(2)}>
-            {t('timelinePanel.zoomOut')}
+          <button
+            type="button"
+            aria-label={t('timelinePanel.zoomOut')}
+            title={t('timelinePanel.zoomOut')}
+            disabled={!canZoom || fitted}
+            onClick={() => zoomBy(2)}
+          >
+            <ZoomOut size={15} aria-hidden="true" />
           </button>
-          <button type="button" disabled={!canZoom || fitted} onClick={fit}>
-            {t('timelinePanel.fitRecording')}
+          <button
+            type="button"
+            aria-label={t('timelinePanel.fitRecording')}
+            title={t('timelinePanel.fitRecording')}
+            disabled={!canZoom || fitted}
+            onClick={fit}
+          >
+            <Maximize2 size={15} aria-hidden="true" />
           </button>
         </div>
       </div>

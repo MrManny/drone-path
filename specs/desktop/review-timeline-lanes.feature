@@ -25,6 +25,10 @@ Feature: Inspect flight data on the Review timeline
       When I click the "Smooth glide" band on the Review timeline
       Then the Review playhead is positioned near 5 second
 
+    Scenario: Zooming the timeline keeps all lanes and filmstrip at fixed heights
+      When I zoom in on the Review timeline twice
+      Then the Review timeline keeps every lane and the filmstrip at its original height and position
+
   Rule: Hiding unavailable lanes
 
     Scenario: Hide missing data on an indexed recording

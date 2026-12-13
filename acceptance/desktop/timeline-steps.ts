@@ -52,3 +52,14 @@ Then('the Review timeline tooltip shows:', async function (this: DesktopWorld, t
 When('I click the {string} band on the Review timeline', async function (this: DesktopWorld, label: string) {
   await this.driver.clickReviewShot(label);
 });
+
+When('I zoom in on the Review timeline twice', async function (this: DesktopWorld) {
+  await this.driver.zoomInReviewTimeline(2);
+});
+
+Then(
+  'the Review timeline keeps every lane and the filmstrip at its original height and position',
+  async function (this: DesktopWorld) {
+    await this.driver.assertReviewTimelineGeometryUnchanged();
+  },
+);

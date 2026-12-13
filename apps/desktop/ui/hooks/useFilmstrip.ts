@@ -34,12 +34,12 @@ export function useFilmstrip({
 }: UseFilmstripOptions): FilmstripStrip {
   const hostRef = useRef<HTMLDivElement>(null);
   const cacheRef = useRef<FilmstripCache | null>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const firstFrame = view ? Math.ceil(view.start) : undefined;
   const lastFrame = view ? Math.min(frames - 1, Math.floor(view.start + view.span)) : frames - 1;
   const cells = useMemo(() => firstFrame === undefined
-    ? thumbPlan(width, lastFrame + 1).frames
-    : visibleThumbPlan(width, firstFrame, lastFrame), [firstFrame, lastFrame, width]);
+    ? thumbPlan(size.width, lastFrame + 1, size.height).frames
+    : visibleThumbPlan(size.width, firstFrame, lastFrame, size.height), [firstFrame, lastFrame, size.height, size.width]);
   const source = useMemo(
     () => ({ src, fps, sampler, createSampler }),
     [src, fps, sampler, createSampler],
@@ -53,7 +53,11 @@ export function useFilmstrip({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const replan = () => setWidth(host.clientWidth);
+    const replan = () => setSize((prev) => (
+      prev.width === host.clientWidth && prev.height === host.clientHeight
+        ? prev
+        : { width: host.clientWidth, height: host.clientHeight }
+    ));
     replan();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(replan);

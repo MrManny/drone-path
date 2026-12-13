@@ -64,24 +64,22 @@ export function createThumbSampler(src: string, fps: number, doc: Document = doc
 
   async function grabFrame(frameIndex: number): Promise<string | null> {
     await ready;
-    let side = Math.min(video.videoWidth, video.videoHeight);
-    if (disposed || ctx === null || !(fps > 0) || video.readyState < 2 || !(side > 0)) return null;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+    if (disposed || ctx === null || !(fps > 0) || video.readyState < 2 || !(width > 0) || !(height > 0)) return null;
     const seeked = await seekTo((frameIndex + 0.5) / fps);
     if (!seeked || disposed) return null;
-    side = Math.min(video.videoWidth, video.videoHeight);
-    if (!(side > 0)) return null;
+    width = video.videoWidth;
+    height = video.videoHeight;
+    if (!(width > 0) || !(height > 0)) return null;
+    const targetWidth = Math.max(
+      Math.round(THUMB_SIZE / 2),
+      Math.min(THUMB_SIZE * 3, Math.round(THUMB_SIZE * (width / height))),
+    );
+    if (canvas.width !== targetWidth) canvas.width = targetWidth;
+    if (canvas.height !== THUMB_SIZE) canvas.height = THUMB_SIZE;
     try {
-      ctx.drawImage(
-        video,
-        (video.videoWidth - side) / 2,
-        (video.videoHeight - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        THUMB_SIZE,
-        THUMB_SIZE,
-      );
+      ctx.drawImage(video, 0, 0, width, height, 0, 0, targetWidth, THUMB_SIZE);
       return await new Promise<string | null>((resolve) => {
         canvas.toBlob((blob) => {
           resolve(blob === null || disposed ? null : URL.createObjectURL(blob));
