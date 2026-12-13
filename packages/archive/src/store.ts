@@ -22,7 +22,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 9;
+export const ARCHIVE_SCHEMA_VERSION = 8;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -435,6 +435,7 @@ export class ArchiveStore {
         typeof file === 'string' ? path.basename(file) : null);
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
       this.ensureFlightIndexes();
+      this.ensureListingColumns();
     } catch (error) {
       this.db.close();
       throw error;
@@ -451,6 +452,36 @@ export class ArchiveStore {
     for (const [name, definition] of Object.entries(indexes)) {
       if (!present.get(name)) this.db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${definition}`);
     }
+  }
+
+  private ensureListingColumns(): void {
+    // Listing queries read these instead of re-parsing the track-heavy record_json per clip.
+    // Triggers keep them current for every writer, including older readers of this schema
+    // version that do not know the columns.
+    const present = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'trigger' AND name = 'clips_listing_update'");
+    if (present.get()) return;
+    this.transaction('BEGIN IMMEDIATE', () => {
+      if (present.get()) return;
+      const derived = `
+        file_name = clip_basename(json_extract(record_json, '$.path')),
+        trackless_record_json = json_set(record_json, '$.track', json('[]'))`;
+      const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+      if (!columns.some((col) => col.name === 'file_name')) {
+        this.db.exec("ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
+      }
+      if (!columns.some((col) => col.name === 'trackless_record_json')) {
+        this.db.exec("ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}'");
+      }
+      this.db.exec(`
+        UPDATE clips SET ${derived};
+        CREATE TRIGGER IF NOT EXISTS clips_listing_insert AFTER INSERT ON clips BEGIN
+          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+        END;
+        CREATE TRIGGER clips_listing_update AFTER UPDATE OF record_json ON clips BEGIN
+          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+        END;
+      `);
+    });
   }
 
   private schemaVersion() {
@@ -502,21 +533,6 @@ export class ArchiveStore {
       if (version < 8) {
         // Recompute stored DVTM footprints with compass-aligned gimbal yaw on the next scan.
         this.db.exec('DELETE FROM clip_gaze');
-      }
-      if (version < 9) {
-        // Listing queries read these instead of re-parsing the track-heavy record_json per clip.
-        const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
-        if (!columns.some((col) => col.name === 'file_name')) {
-          this.db.exec(`
-            ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT '';
-            ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}';
-          `);
-        }
-        this.db.exec(`
-          UPDATE clips SET
-            file_name = clip_basename(json_extract(record_json, '$.path')),
-            trackless_record_json = json_set(record_json, '$.track', json('[]'));
-        `);
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
@@ -1181,9 +1197,8 @@ export class ArchiveStore {
     this.statement(`
       INSERT INTO clips (
         clip_key, availability, size, mtime_ms, srt_size, srt_mtime_ms, schema_version,
-        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed,
-        file_name, trackless_record_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (clip_key) DO UPDATE SET
         availability = excluded.availability,
         size = excluded.size, mtime_ms = excluded.mtime_ms,
@@ -1192,13 +1207,11 @@ export class ArchiveStore {
         min_lat = excluded.min_lat, min_lon = excluded.min_lon,
         max_lat = excluded.max_lat, max_lon = excluded.max_lon,
         record_json = excluded.record_json, overview_json = excluded.overview_json,
-        segments_indexed = excluded.segments_indexed,
-        file_name = excluded.file_name, trackless_record_json = excluded.trackless_record_json
+        segments_indexed = excluded.segments_indexed
     `).run(
       key, availability, size, mtimeMs, srtSize, srtMtimeMs, schemaVersion,
       bbox?.minLat ?? null, bbox?.minLon ?? null, bbox?.maxLat ?? null, bbox?.maxLon ?? null,
       JSON.stringify(record), JSON.stringify(overview), segmentsIndexed,
-      path.basename(record.path), JSON.stringify({ ...record, track: [] }),
     );
     this.statement('DELETE FROM clip_samples WHERE clip_key = ?').run(key);
     this.writeGaze(key, gaze);
