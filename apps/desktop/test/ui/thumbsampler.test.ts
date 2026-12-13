@@ -325,14 +325,17 @@ describe('createThumbSampler', () => {
     videoWidth: number;
     videoHeight: number;
     targetWidth: number;
+    targetHeight: number;
   }>([
-    { name: 'a wide frame', videoWidth: 640, videoHeight: 360, targetWidth: 135 },
-    { name: 'a tall frame', videoWidth: 360, videoHeight: 640, targetWidth: 43 },
-    { name: 'a square frame', videoWidth: 480, videoHeight: 480, targetWidth: THUMB_SIZE },
-    { name: 'an odd wide frame', videoWidth: 641, videoHeight: 360, targetWidth: 135 },
-    { name: 'a one-pixel frame', videoWidth: 1, videoHeight: 1, targetWidth: THUMB_SIZE },
-    { name: 'an odd tall frame', videoWidth: 3, videoHeight: 4, targetWidth: 57 },
-  ])('preserves aspect ratio for $name on the thumbnail canvas', async ({ videoWidth, videoHeight, targetWidth }) => {
+    { name: 'a wide frame', videoWidth: 640, videoHeight: 360, targetWidth: 135, targetHeight: THUMB_SIZE },
+    { name: 'a tall frame', videoWidth: 360, videoHeight: 640, targetWidth: 43, targetHeight: THUMB_SIZE },
+    { name: 'a narrow 9:20 frame', videoWidth: 900, videoHeight: 2000, targetWidth: 34, targetHeight: THUMB_SIZE },
+    { name: 'an ultra-wide 4:1 frame', videoWidth: 4000, videoHeight: 1000, targetWidth: THUMB_SIZE * 3, targetHeight: 57 },
+    { name: 'a square frame', videoWidth: 480, videoHeight: 480, targetWidth: THUMB_SIZE, targetHeight: THUMB_SIZE },
+    { name: 'an odd wide frame', videoWidth: 641, videoHeight: 360, targetWidth: 135, targetHeight: THUMB_SIZE },
+    { name: 'a one-pixel frame', videoWidth: 1, videoHeight: 1, targetWidth: THUMB_SIZE, targetHeight: THUMB_SIZE },
+    { name: 'an odd tall frame', videoWidth: 3, videoHeight: 4, targetWidth: 57, targetHeight: THUMB_SIZE },
+  ])('preserves aspect ratio for $name on the thumbnail canvas', async ({ videoWidth, videoHeight, targetWidth, targetHeight }) => {
     const media = fakeMedia({ videoWidth, videoHeight });
     media.video.readyState = 2;
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:thumb');
@@ -350,7 +353,7 @@ describe('createThumbSampler', () => {
       0,
       0,
       targetWidth,
-      THUMB_SIZE,
+      targetHeight,
     );
     sampler.dispose();
     createObjectURL.mockRestore();

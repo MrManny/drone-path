@@ -72,14 +72,13 @@ export function createThumbSampler(src: string, fps: number, doc: Document = doc
     width = video.videoWidth;
     height = video.videoHeight;
     if (!(width > 0) || !(height > 0)) return null;
-    const targetWidth = Math.max(
-      Math.round(THUMB_SIZE / 2),
-      Math.min(THUMB_SIZE * 3, Math.round(THUMB_SIZE * (width / height))),
-    );
+    const scale = Math.min(THUMB_SIZE / height, (THUMB_SIZE * 3) / width);
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
     if (canvas.width !== targetWidth) canvas.width = targetWidth;
-    if (canvas.height !== THUMB_SIZE) canvas.height = THUMB_SIZE;
+    if (canvas.height !== targetHeight) canvas.height = targetHeight;
     try {
-      ctx.drawImage(video, 0, 0, width, height, 0, 0, targetWidth, THUMB_SIZE);
+      ctx.drawImage(video, 0, 0, width, height, 0, 0, targetWidth, targetHeight);
       return await new Promise<string | null>((resolve) => {
         canvas.toBlob((blob) => {
           resolve(blob === null || disposed ? null : URL.createObjectURL(blob));
