@@ -3,7 +3,6 @@ import type { Bbox } from 'drone-path-core/geo';
 import type { ReplayBuildingData, ReplayTreeInstance, TreeSpecies } from '#shared/ipc.js';
 import {
   closed,
-  contains,
   decodeBuildingElements,
   isVegetationTags,
   meters,
@@ -11,7 +10,7 @@ import {
   positions,
   relationPolygons,
 } from './buildinggeometry.js';
-import type { OsmElement, OsmPosition, OsmRing, OsmTags } from './buildinggeometry.js';
+import type { OsmElement, OsmRing, OsmTags } from './buildinggeometry.js';
 
 export const MAX_TREE_INSTANCES = 10_000;
 const DEFAULT_FOREST_SPACING_M = 11;
@@ -137,10 +136,57 @@ function ringAreaM2(ring: OsmRing): number {
   return Math.abs(sum) / 2;
 }
 
-function insidePolygon(rings: OsmRing[], point: OsmPosition): boolean {
-  if (!contains(rings[0], point)) return false;
+// Edge indices of one ring bucketed by scatter row (CSR layout): row r lists every edge whose
+// latitude span reaches within one row of r, so a cell only tests the edges that can cross its latitude.
+interface RowEdges {
+  ring: OsmRing;
+  offsets: Int32Array;
+  edges: Int32Array;
+}
+
+function rowSpan(aY: number, bY: number, minLat: number, dLat: number, rows: number): [number, number] | null {
+  if (aY === bY) return null;
+  const lo = Math.max(0, Math.floor((Math.min(aY, bY) - minLat) / dLat) - 1);
+  const hi = Math.min(rows - 1, Math.floor((Math.max(aY, bY) - minLat) / dLat) + 1);
+  return lo <= hi ? [lo, hi] : null;
+}
+
+function indexRowEdges(ring: OsmRing, minLat: number, dLat: number, rows: number): RowEdges {
+  const offsets = new Int32Array(rows + 1);
+  for (let i = 1; i < ring.length; i++) {
+    const span = rowSpan(ring[i - 1][1], ring[i][1], minLat, dLat, rows);
+    if (!span) continue;
+    for (let r = span[0]; r <= span[1]; r++) offsets[r + 1]++;
+  }
+  for (let r = 0; r < rows; r++) offsets[r + 1] += offsets[r];
+  const edges = new Int32Array(offsets[rows]);
+  const fill = offsets.slice(0, rows);
+  for (let i = 1; i < ring.length; i++) {
+    const span = rowSpan(ring[i - 1][1], ring[i][1], minLat, dLat, rows);
+    if (!span) continue;
+    for (let r = span[0]; r <= span[1]; r++) edges[fill[r]++] = i;
+  }
+  return { ring, offsets, edges };
+}
+
+// Same even-odd edge test as `contains`, restricted to the edges that can cross the cell's latitude.
+function containsInRow({ ring, offsets, edges }: RowEdges, row: number, x: number, y: number): boolean {
+  let inside = false;
+  for (let k = offsets[row]; k < offsets[row + 1]; k++) {
+    const i = edges[k];
+    const [lonA, aY] = ring[i - 1];
+    const [lonB, bY] = ring[i];
+    const aX = unwrapLongitude(lonA, x);
+    const bX = unwrapLongitude(lonB, x);
+    if ((aY > y) !== (bY > y) && x < aX + (bX - aX) * (y - aY) / (bY - aY)) inside = !inside;
+  }
+  return inside;
+}
+
+function insidePolygon(rings: RowEdges[], row: number, x: number, y: number): boolean {
+  if (!containsInRow(rings[0], row, x, y)) return false;
   for (let i = 1; i < rings.length; i++) {
-    if (contains(rings[i], point)) return false;
+    if (containsInRow(rings[i], row, x, y)) return false;
   }
   return true;
 }
@@ -239,6 +285,8 @@ function scatterForest(
   const dLon = spacingM / lonScale;
   const cols = Math.ceil((maxLon - minLon) / dLon);
   const rows = Math.ceil((maxLat - minLat) / dLat);
+  if (!(rows > 0 && cols > 0)) return;
+  const rings = forest.rings.map((ring) => indexRowEdges(ring, minLat, dLat, rows));
 
   for (let row = 0; row < rows && trees.length < limit; row++) {
     for (let col = 0; col < cols && trees.length < limit; col++) {
@@ -249,7 +297,7 @@ function scatterForest(
       const lon = minLon + (col + 0.5 + jx) * dLon;
       const lat = minLat + (row + 0.5 + jy) * dLat;
       if (lon < minLon || lon > maxLon || lat < minLat || lat > maxLat) continue;
-      if (!insidePolygon(forest.rings, [lon, lat])) continue;
+      if (!insidePolygon(rings, row, lon, lat)) continue;
       trees.push(makeInstance(lon, lat, forest.tags, forest.id, cellSeed + 1, true));
     }
   }
