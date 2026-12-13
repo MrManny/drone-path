@@ -24,7 +24,7 @@
     "docs:reference": "tsc -b packages/tooling && node packages/tooling/dist/manual/reference.js",
     "docs:schema": "tsc -b packages/tooling && node packages/tooling/dist/telemetry-json-schema.js",
     "changeset": "changeset",
-    "changeset:version": "changeset version && npm install --package-lock-only",
+    "changeset:version": "changeset version && node scripts/release-npm.mjs sync-server-json && npm install --package-lock-only",
     "test": "node scripts/build.mjs prep && tsc --noEmit -p tsconfig.tests.json && vitest run",
     "test:acceptance:archive": "node scripts/run-acceptance.mjs archive",
     "test:acceptance:desktop": "node scripts/run-acceptance.mjs desktop",

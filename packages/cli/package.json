@@ -1,6 +1,7 @@
 {
   "name": "drone-path",
   "version": "2.4.1",
+  "mcpName": "io.github.MrManny/drone-path",
   "description": "Render flight-path map overlay videos (exactly the source frame rate and frame count) from DJI drone recordings - telemetry from the embedded CAM-meta (DVTM) stream or the .SRT sidecar.",
   "type": "module",
   "exports": {

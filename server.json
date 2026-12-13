@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.MrManny/drone-path",
+  "title": "Drone Path",
+  "description": "Search DJI drone recording archives, inspect telemetry, extract keyframes, and render map overlays.",
+  "websiteUrl": "https://dronepath.dev",
+  "repository": {
+    "url": "https://github.com/MrManny/drone-path",
+    "source": "github",
+    "subfolder": "packages/cli"
+  },
+  "version": "2.4.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "drone-path",
+      "version": "2.4.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--allow-root",
+          "description": "Directory that file and folder tools are allowed to access",
+          "format": "filepath",
+          "isRequired": true,
+          "isRepeated": true
+        },
+        {
+          "type": "named",
+          "name": "--archive-db",
+          "description": "Override the per-user SQLite archive database path",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
