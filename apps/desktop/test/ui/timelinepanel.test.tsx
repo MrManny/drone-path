@@ -7,6 +7,7 @@ import { TimelinePanel } from '../../ui/components/TimelinePanel.js';
 import { createFrameStore } from '../../ui/lib/framestore.js';
 import type { FrameSource } from '../../ui/lib/framestore.js';
 import type { TimelineData } from '../../ui/lib/timelinedata.js';
+import { pointer } from './harness.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../ui/components/Filmstrip.js', () => ({
@@ -261,12 +262,12 @@ describe('TimelinePanel viewport', () => {
   it('maps a pointer seek to the visible range while preserving the full slider range', () => {
     const { slider, scrubTo, zoomIn } = renderLongRecording();
     fireEvent.click(zoomIn);
-    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 250 }));
+    pointer('pointerdown', slider, { clientX: 250 });
     expect(scrubTo).toHaveBeenCalledWith(450);
     expect(slider.max).toBe('1200');
     expect(slider.getAttribute('aria-valuetext')).toBe('0:15 / 0:40');
-    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100 }));
-    fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 700 }));
+    pointer('pointerdown', slider, { clientX: 100 });
+    pointer('pointerdown', slider, { clientX: 700 });
     expect(scrubTo.mock.calls).toEqual([[450], [300], [900]]);
   });
 });
