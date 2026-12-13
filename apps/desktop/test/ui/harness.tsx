@@ -140,8 +140,17 @@ export function stubExportPreviewMock(): { ExportPreview: () => ReactElement } {
   return { ExportPreview: () => <div data-testid="export-preview" /> };
 }
 
-export function pointer(type: string, target: EventTarget, init: MouseEventInit = {}): void {
+export function pointer(
+  type: string,
+  target: EventTarget,
+  { pointerId = 1, ...init }: PointerEventInit = {},
+): void {
   act(() => {
-    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+    // jsdom lacks PointerEvent, so synthesize pointerId for Element.setPointerCapture (mouse id = 1).
+    const event = Object.assign(
+      new MouseEvent(type, { bubbles: true, cancelable: true, ...init }),
+      { pointerId },
+    );
+    target.dispatchEvent(event);
   });
 }
