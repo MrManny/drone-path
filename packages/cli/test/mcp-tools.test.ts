@@ -352,6 +352,10 @@ describe('archive list MCP tools', () => {
         telemetry: { source: 'srt', method: 'srt-cues', fixCount: 400, noLock: 0, trackDistanceM: 50 },
         bbox: { minLat: 46.6, minLon: 14.2, maxLat: 46.604, maxLon: 14.2 }, track: [track], error: null,
       },
+      segments: [0, 1].map((i) => ({
+        type: 'hover', startSec: i * 5, endSec: i * 5 + 4, durationSec: 4, smoothness: day / 10 + i / 100,
+        exposureStable: true, meanSpeedMps: 0.5, meanYawRateDegPerSec: 0,
+      })),
     };
   }
 
@@ -404,7 +408,41 @@ describe('archive list MCP tools', () => {
     for (const clip of flights.flatMap((flight) => flight.clips)) expect(clip).not.toHaveProperty('track');
   });
 
-  it.for(['archive_scan', 'archive_list_clips', 'archive_list_flights'])(
+  it('pages archive_list_segments over allowed clips and omits clip tracks', async () => {
+    const { root, tools } = seededRegistry();
+    const listSegments = tools.get('archive_list_segments')!;
+
+    const all = await listSegments.handler({});
+    expect(all.structuredContent).toMatchObject({ total: 6, count: 6, limit: 100, offset: 0, truncated: false });
+
+    const page = await listSegments.handler({ limit: 2, offset: 1 });
+    expect(page.structuredContent).toMatchObject({ total: 6, count: 2, limit: 2, offset: 1, truncated: true });
+    const segments = page.structuredContent?.['segments'] as Array<{ startSec: number; clip: Record<string, unknown> }>;
+    expect(segments.map((seg) => [seg.clip['path'], seg.startSec])).toEqual([
+      [path.join(root, 'c.mp4'), 0],
+      [path.join(root, 'b.mp4'), 5],
+    ]);
+    for (const seg of segments) {
+      expect(seg.clip).not.toHaveProperty('track');
+      expect(seg.clip).toMatchObject({ availability: 'online', tags: [], bbox: { minLat: 46.6 } });
+    }
+  });
+
+  it('omits clip tracks from archive_find_at_point hits', async () => {
+    const { root, tools } = seededRegistry();
+    const result = await tools.get('archive_find_at_point')!.handler({ lat: 46.601, lon: 14.2, radiusM: 25 });
+
+    expect(result.structuredContent).toMatchObject({ count: 3 });
+    const hits = result.structuredContent?.['hits'] as Array<{ matchType: string; clip: Record<string, unknown> }>;
+    expect(hits.map((hit) => hit.clip['path']).sort()).toEqual(['a.mp4', 'b.mp4', 'c.mp4'].map((f) => path.join(root, f)));
+    for (const hit of hits) {
+      expect(hit.matchType).toBe('track');
+      expect(hit.clip).not.toHaveProperty('track');
+      expect(hit.clip).toMatchObject({ availability: 'online', tags: [] });
+    }
+  });
+
+  it.for(['archive_scan', 'archive_list_clips', 'archive_list_flights', 'archive_list_segments'])(
     'bounds limit and offset in the %s input schema',
     (name) => {
       const { inputSchema } = createToolRegistry(tmpDir()).get(name)!.config;
