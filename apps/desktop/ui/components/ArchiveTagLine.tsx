@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, useLayoutEffect, useRef, useState } from 'react';
+import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { useTranslation } from '../lib/i18n.js';
@@ -11,6 +11,12 @@ export function ArchiveTagLine({ children, label }: { children: ReactNode; label
   const measureToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [hiddenCount, setHiddenCount] = useState(0);
+  // Parents rebuild the chip array on every render; keying the layout effect on
+  // the chip keys keeps it from re-measuring and rebuilding the observer when the
+  // tag set is unchanged. The observer already catches chip size changes.
+  const chipKeys = Children.toArray(children)
+    .map((chip, index) => (isValidElement(chip) ? String(chip.key) : String(index)))
+    .join('\u0000');
 
   useLayoutEffect(() => {
     const row = list.current;
@@ -40,7 +46,7 @@ export function ArchiveTagLine({ children, label }: { children: ReactNode; label
     observer.observe(row);
     items.forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [children, t]);
+  }, [chipKeys, t]);
 
   const visibleCount = Children.count(children) - hiddenCount;
   return (

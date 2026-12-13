@@ -65,4 +65,15 @@ describe('ArchiveTagLine', () => {
     expect(screen.getAllByRole('button')).toHaveLength(3);
     expect(screen.queryByRole('button', { expanded: false })).toBeNull();
   });
+
+  it('re-measures only when the tag set changes, not on every parent render', () => {
+    const chips = (names: string[]) => names.map((name) => <button key={name} data-width="40">{name}</button>);
+    const { rerender } = render(<ArchiveTagLine label="Tags">{chips(['Castle', 'Lake'])}</ArchiveTagLine>);
+    rerender(<ArchiveTagLine label="Tags">{chips(['Castle', 'Lake'])}</ArchiveTagLine>);
+    expect(observers).toHaveLength(1);
+    expect(observers[0].disconnected).toBe(false);
+    rerender(<ArchiveTagLine label="Tags">{chips(['Castle', 'Lake', 'Sunset'])}</ArchiveTagLine>);
+    expect(observers).toHaveLength(2);
+    expect(observers[0].disconnected).toBe(true);
+  });
 });
