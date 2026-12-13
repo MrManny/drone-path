@@ -111,13 +111,13 @@ describe('createThumbSampler', () => {
     expect(media.video.currentTime).toBeCloseTo(5.5 / 30);
     expect(media.ctx.drawImage).toHaveBeenCalledWith(
       media.video,
-      140,
       0,
+      0,
+      640,
       360,
-      360,
       0,
       0,
-      THUMB_SIZE,
+      135,
       THUMB_SIZE,
     );
     expect(createObjectURL).toHaveBeenCalledWith(media.blob);
@@ -324,15 +324,18 @@ describe('createThumbSampler', () => {
     name: string;
     videoWidth: number;
     videoHeight: number;
-    crop: [number, number, number, number];
+    targetWidth: number;
+    targetHeight: number;
   }>([
-    { name: 'a wide frame', videoWidth: 640, videoHeight: 360, crop: [140, 0, 360, 360] },
-    { name: 'a tall frame', videoWidth: 360, videoHeight: 640, crop: [0, 140, 360, 360] },
-    { name: 'a square frame', videoWidth: 480, videoHeight: 480, crop: [0, 0, 480, 480] },
-    { name: 'an odd wide frame', videoWidth: 641, videoHeight: 360, crop: [140.5, 0, 360, 360] },
-    { name: 'a one-pixel frame', videoWidth: 1, videoHeight: 1, crop: [0, 0, 1, 1] },
-    { name: 'an odd tall frame', videoWidth: 3, videoHeight: 4, crop: [0, 0.5, 3, 3] },
-  ])('center-crops $name into the square canvas', async ({ videoWidth, videoHeight, crop }) => {
+    { name: 'a wide frame', videoWidth: 640, videoHeight: 360, targetWidth: 135, targetHeight: THUMB_SIZE },
+    { name: 'a tall frame', videoWidth: 360, videoHeight: 640, targetWidth: 43, targetHeight: THUMB_SIZE },
+    { name: 'a narrow 9:20 frame', videoWidth: 900, videoHeight: 2000, targetWidth: 34, targetHeight: THUMB_SIZE },
+    { name: 'an ultra-wide 4:1 frame', videoWidth: 4000, videoHeight: 1000, targetWidth: THUMB_SIZE * 3, targetHeight: 57 },
+    { name: 'a square frame', videoWidth: 480, videoHeight: 480, targetWidth: THUMB_SIZE, targetHeight: THUMB_SIZE },
+    { name: 'an odd wide frame', videoWidth: 641, videoHeight: 360, targetWidth: 135, targetHeight: THUMB_SIZE },
+    { name: 'a one-pixel frame', videoWidth: 1, videoHeight: 1, targetWidth: THUMB_SIZE, targetHeight: THUMB_SIZE },
+    { name: 'an odd tall frame', videoWidth: 3, videoHeight: 4, targetWidth: 57, targetHeight: THUMB_SIZE },
+  ])('preserves aspect ratio for $name on the thumbnail canvas', async ({ videoWidth, videoHeight, targetWidth, targetHeight }) => {
     const media = fakeMedia({ videoWidth, videoHeight });
     media.video.readyState = 2;
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:thumb');
@@ -343,11 +346,14 @@ describe('createThumbSampler', () => {
     await expect(pending).resolves.toBe('blob:thumb');
     expect(media.ctx.drawImage).toHaveBeenCalledWith(
       media.video,
-      ...crop,
       0,
       0,
-      THUMB_SIZE,
-      THUMB_SIZE,
+      videoWidth,
+      videoHeight,
+      0,
+      0,
+      targetWidth,
+      targetHeight,
     );
     sampler.dispose();
     createObjectURL.mockRestore();

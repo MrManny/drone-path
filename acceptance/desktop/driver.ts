@@ -1256,6 +1256,88 @@ export class DesktopAppDriver {
     }
   }
 
+  private reviewTimelineBaseline: {
+    track: { top: number; height: number };
+    lanes: readonly { label: string; top: number; height: number }[];
+  } | null = null;
+
+  private async readReviewTimelineGeometry(): Promise<{
+    track: { top: number; height: number };
+    lanes: readonly { label: string; top: number; height: number }[];
+    loadedThumbs: number;
+    cellCount: number;
+  }> {
+    return this.reviewTimeline().evaluate((section) => {
+      const track = section.querySelector('.track');
+      const trackRect = track?.getBoundingClientRect();
+      const lanes = [...section.querySelectorAll('.timeline-lane')].map((lane) => {
+        const rect = lane.getBoundingClientRect();
+        return {
+          label: lane.querySelector('.timeline-lane-label')?.textContent?.trim() ?? '',
+          top: Math.round(rect.top * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+        };
+      });
+      const cells = [...section.querySelectorAll('.film-cell')];
+      const loadedThumbs = cells.filter((cell) => {
+        const img = cell.querySelector('img');
+        return img !== null && img.getBoundingClientRect().width > 0;
+      }).length;
+      return {
+        track: {
+          top: trackRect ? Math.round(trackRect.top * 10) / 10 : 0,
+          height: trackRect ? Math.round(trackRect.height * 10) / 10 : 0,
+        },
+        lanes,
+        loadedThumbs,
+        cellCount: cells.length,
+      };
+    });
+  }
+
+  async zoomInReviewTimeline(times: number): Promise<void> {
+    const timeline = this.reviewTimeline();
+    await timeline.locator('.timeline-lane').first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const baseline = await this.readReviewTimelineGeometry();
+    this.reviewTimelineBaseline = { track: baseline.track, lanes: baseline.lanes };
+    const zoomIn = timeline.getByRole('button', { name: 'Zoom in', exact: true });
+    for (let i = 0; i < times; i += 1) {
+      await zoomIn.click({ timeout: UI_WAIT_MS });
+    }
+    await poll('zoomed filmstrip thumbnails to load', async () => {
+      const current = await this.readReviewTimelineGeometry();
+      return current.cellCount > 0 && current.loadedThumbs === current.cellCount;
+    }, UI_WAIT_MS);
+  }
+
+  async assertReviewTimelineGeometryUnchanged(): Promise<void> {
+    const baseline = this.reviewTimelineBaseline;
+    if (!baseline) {
+      throw new Error('no Review timeline geometry baseline was recorded before zooming');
+    }
+    const current = await this.readReviewTimelineGeometry();
+    if (baseline.track.height <= 0 || current.track.height !== baseline.track.height || current.track.top !== baseline.track.top) {
+      throw new Error(
+        `expected filmstrip track to stay at top=${baseline.track.top}, height=${baseline.track.height}; got top=${current.track.top}, height=${current.track.height}`,
+      );
+    }
+    if (current.lanes.length !== baseline.lanes.length) {
+      throw new Error(`expected ${baseline.lanes.length} timeline lanes, got ${current.lanes.length}`);
+    }
+    for (let i = 0; i < baseline.lanes.length; i += 1) {
+      const before = baseline.lanes[i];
+      const after = current.lanes[i];
+      if (after.top !== before.top || after.height !== before.height) {
+        throw new Error(
+          `expected lane "${before.label}" to stay at top=${before.top}, height=${before.height}; got top=${after.top}, height=${after.height}`,
+        );
+      }
+    }
+    if (current.cellCount === 0 || current.loadedThumbs !== current.cellCount) {
+      throw new Error(`expected all ${current.cellCount} filmstrip thumbnails to load when zoomed, got ${current.loadedThumbs}`);
+    }
+  }
+
   async clickReviewShot(label: string): Promise<void> {
     const band = this.reviewTimeline().getByRole('button', { name: new RegExp(`^Seek to ${escapeRegExp(label)} at `) });
     await band.click({ timeout: UI_WAIT_MS });

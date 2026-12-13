@@ -4,12 +4,25 @@ interface ThumbPlan {
 }
 
 const THUMB_STRIDE = 64;
+const THUMB_GAP = 2;
+const CELL_VERTICAL_PADDING = 4;
+const DEFAULT_ASPECT = 16 / 9;
 export const TARGET_THUMBS = 12;
-const CACHE_LIMIT = 4 * TARGET_THUMBS;
+const MAX_DYNAMIC_THUMBS = 32;
+export const CACHE_LIMIT = 4 * MAX_DYNAMIC_THUMBS;
 
-export function thumbPlan(trackWidth: number, frames: number): ThumbPlan {
-  if (frames <= 0 || trackWidth <= 0) return { count: 0, frames: [] };
-  const count = Math.min(TARGET_THUMBS, Math.floor(trackWidth / THUMB_STRIDE), frames);
+function plannedThumbCount(trackWidth: number, frames: number, trackHeight = 0): number {
+  if (frames <= 0 || trackWidth <= 0) return 0;
+  if (trackHeight > 0) {
+    const innerHeight = Math.max(1, trackHeight - CELL_VERTICAL_PADDING);
+    const tileStride = Math.max(THUMB_STRIDE, innerHeight * DEFAULT_ASPECT + THUMB_GAP);
+    return Math.min(MAX_DYNAMIC_THUMBS, Math.max(1, Math.round(trackWidth / tileStride)), frames);
+  }
+  return Math.min(TARGET_THUMBS, Math.floor(trackWidth / THUMB_STRIDE), frames);
+}
+
+export function thumbPlan(trackWidth: number, frames: number, trackHeight = 0): ThumbPlan {
+  const count = plannedThumbCount(trackWidth, frames, trackHeight);
   if (count === 0) return { count: 0, frames: [] };
   if (count === 1) return { count: 1, frames: [0] };
   const picked: number[] = [];
@@ -20,9 +33,14 @@ export function thumbPlan(trackWidth: number, frames: number): ThumbPlan {
 }
 
 // Sample near the middle of each visible tile, using only frames in the viewport.
-export function visibleThumbPlan(trackWidth: number, firstFrame: number, lastFrame: number): number[] {
+export function visibleThumbPlan(
+  trackWidth: number,
+  firstFrame: number,
+  lastFrame: number,
+  trackHeight = 0,
+): number[] {
   const frames = lastFrame - firstFrame + 1;
-  const count = Math.min(TARGET_THUMBS, Math.floor(trackWidth / THUMB_STRIDE), frames);
+  const count = plannedThumbCount(trackWidth, frames, trackHeight);
   return Array.from({ length: count }, (_, tile) => firstFrame + Math.floor((tile + 0.5) * frames / count));
 }
 

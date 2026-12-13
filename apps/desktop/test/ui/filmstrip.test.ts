@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  CACHE_LIMIT,
   FilmstripCache,
   sameFrames,
   TARGET_THUMBS,
   thumbPlan,
+  visibleThumbPlan,
 } from '../../ui/lib/filmstrip.js';
 
 describe('thumbPlan', () => {
@@ -47,6 +49,16 @@ describe('thumbPlan', () => {
     { name: 'an hour of frames costs the same as a minute', trackWidth: 640, frames: 108000, want: 10 },
   ])('$name', ({ trackWidth, frames, want }) => {
     expect(thumbPlan(trackWidth, frames).count).toBe(want);
+  });
+
+  it.for([
+    { name: 'a standard track fills edge to edge', trackWidth: 1136, trackHeight: 53, frames: 360, want: 13 },
+    { name: 'a wide track scales beyond TARGET_THUMBS to stay continuous', trackWidth: 1776, trackHeight: 53, frames: 360, want: 20 },
+    { name: 'a compact track increases tile density for shorter stills', trackWidth: 1136, trackHeight: 35, frames: 360, want: 18 },
+    { name: 'an ultrawide track caps at the dynamic budget', trackWidth: 10000, trackHeight: 53, frames: 360, want: 32 },
+  ])('$name when track height is known', ({ trackWidth, trackHeight, frames, want }) => {
+    expect(thumbPlan(trackWidth, frames, trackHeight).count).toBe(want);
+    expect(visibleThumbPlan(trackWidth, 60, 179, trackHeight)).toHaveLength(want);
   });
 });
 
@@ -204,10 +216,10 @@ describe('FilmstripCache', () => {
   it('evicts old thumbnails while keeping frames in the visible plan', async () => {
     const grab = vi.fn(async (frame: number) => `url-${frame}`);
     const { cache, released } = fakeCache(grab);
-    for (let frame = 1; frame <= 4 * TARGET_THUMBS; frame += 1) {
+    for (let frame = 1; frame <= CACHE_LIMIT; frame += 1) {
       await new Promise<void>((done) => cache.load([0, frame], () => {}, done));
     }
-    expect(cache.size).toBe(4 * TARGET_THUMBS);
+    expect(cache.size).toBe(CACHE_LIMIT);
     expect(released).toEqual(['url-1']);
     await new Promise<void>((done) => cache.load([0, 1], () => {}, done));
     expect(grab.mock.calls.filter(([frame]) => frame === 0)).toHaveLength(1);
