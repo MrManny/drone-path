@@ -17,7 +17,7 @@ import {
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
-import { archiveClipKey, withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/store';
+import { ArchiveStore, archiveClipKey, withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/store';
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { LatLon } from 'drone-path-core/geo';
@@ -57,6 +57,7 @@ export interface ArchiveServiceDeps {
   exportArchiveTracks?: typeof defaultExportArchiveTracks;
   exportArchiveMap?: typeof defaultExportArchiveMap;
   withArchiveStore?: typeof defaultWithArchiveStore;
+  openArchiveStore?: (dbPath: string) => ArchiveStore;
   registerPoster?: (clip: PosterRegistration) => string;
 }
 
@@ -241,6 +242,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
   const exportArchiveTracksFn = deps.exportArchiveTracks ?? defaultExportArchiveTracks;
   const exportArchiveMapFn = deps.exportArchiveMap ?? defaultExportArchiveMap;
   const withArchiveStoreFn = deps.withArchiveStore ?? defaultWithArchiveStore;
+  const openArchiveStoreFn = deps.openArchiveStore ?? ((file: string) => new ArchiveStore(file));
   const registerPoster = deps.registerPoster;
   const onScanProgress = options.onScanProgress ?? ((): void => {});
   const log = options.log ?? ((): void => {});
@@ -251,6 +253,25 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     });
 
   let activeScan: AbortController | null = null;
+  // The renderer polls tagState every few seconds; reuse one connection instead of
+  // reopening and re-validating the archive on every tick.
+  let tagReader: ArchiveStore | null = null;
+
+  const closeTagReader = (): void => {
+    const reader = tagReader;
+    tagReader = null;
+    reader?.close();
+  };
+
+  const readTagState = <T>(read: (store: ArchiveStore) => T): T => {
+    tagReader ??= openArchiveStoreFn(dbPath);
+    try {
+      return read(tagReader);
+    } catch (error) {
+      closeTagReader();
+      throw error;
+    }
+  };
 
   return {
     listRoots(): string[] {
@@ -431,7 +452,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
 
     tagState(knownRevision?: unknown) {
       const known = parseValue(z.number().int().nonnegative().optional(), knownRevision);
-      return withArchiveStoreFn(dbPath, (store) => {
+      return readTagState((store) => {
         const revision = store.currentRevision();
         return revision === known ? { revision } : { revision, suggestions: store.listTags() };
       });
@@ -502,6 +523,8 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       if (activeScan !== null) {
         throw codedDesktopError('ARCHIVE_SCAN_RUNNING', 'an archive scan is already running');
       }
+      // The reset replaces the database file, so the cached reader must not keep the old one open.
+      closeTagReader();
       if (fs.existsSync(dbPath)) {
         let unsupportedSchema = false;
         try {
