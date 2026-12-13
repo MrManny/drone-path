@@ -577,7 +577,7 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     'archive_find_at_point',
     {
       description:
-        'Find indexed clips whose GPS track passes within a radius of a coordinate, optionally including estimated camera gaze footprints.',
+        'Find indexed clips (without tracks) whose GPS track passes within a radius of a coordinate, optionally including estimated camera gaze footprints.',
       inputSchema: z
         .object({
           lat: z.number().finite().min(-90).max(90),
@@ -593,7 +593,9 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
         { lat: args.lat, lon: args.lon },
         args.radiusM ?? DEFAULT_RADIUS_M,
         args.includeGaze ?? false,
-      ).filter((hit) => isPathInAllowedRoots(hit.clip.path, ctx.allowedRoots));
+      )
+        .filter((hit) => isPathInAllowedRoots(hit.clip.path, ctx.allowedRoots))
+        .map((hit) => ({ ...hit, clip: withoutTrack(hit.clip) }));
       return { count: hits.length, hits };
     }),
   );
@@ -604,14 +606,15 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
     'archive_list_segments',
     {
       description:
-        'List indexed kinematic shot segments ordered by smoothness score and matching optional filters.',
-      inputSchema: ArchiveFiltersSchema,
+        'List indexed kinematic shot segments (clips without tracks) ordered by smoothness score and matching optional filters, paginated with limit and offset.',
+      inputSchema: PagedArchiveFiltersSchema,
     },
     toolHandler(ctx.log, async (args) => {
       const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args)).filter((seg) =>
         isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
       );
-      return { count: segments.length, segments };
+      const { items, ...page } = pageOf(segments, args);
+      return { ...page, segments: items.map((seg) => ({ ...seg, clip: withoutTrack(seg.clip) })) };
     }),
   );
 }
