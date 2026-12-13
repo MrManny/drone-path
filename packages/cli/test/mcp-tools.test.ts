@@ -42,7 +42,11 @@ afterEach(() => {
 });
 
 type RegisteredTool = {
-  config: { description: string; inputSchema: { parse: (val: unknown) => unknown } };
+  config: {
+    description: string;
+    inputSchema: { parse: (val: unknown) => unknown };
+    annotations?: Record<string, unknown>;
+  };
   handler: (args: Record<string, unknown>) => Promise<{
     content: Array<{ type: string; text: string }>;
     structuredContent?: Record<string, unknown>;
@@ -643,5 +647,96 @@ describe('render_map_video MCP tool', () => {
     expect(legacyConfig).toEqual(normalConfig);
     expect(legacyConfig).not.toHaveProperty('introSec');
     expect(legacyConfig).not.toHaveProperty('outroSec');
+  });
+});
+
+describe('MCP tool annotations', () => {
+  const EXPECTED_ANNOTATIONS = {
+    archive_scan: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_list_clips: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_list_flights: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_find_at_point: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_list_segments: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_tag_clip: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_untag_clip: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_analyze_sharpness: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_get_sharpness: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    clip_get_telemetry: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    clip_extract_keyframes: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    export_markers: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    render_map_video: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  } as const;
+
+  it('declares all four explicit boolean hints on every registered MCP tool', () => {
+    const tools = createToolRegistry(tmpDir());
+    const actual = Object.fromEntries(
+      [...tools.entries()].map(([name, tool]) => [name, tool.config.annotations]),
+    );
+    expect(actual).toEqual(EXPECTED_ANNOTATIONS);
   });
 });

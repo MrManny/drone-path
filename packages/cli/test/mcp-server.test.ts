@@ -262,7 +262,12 @@ describe('MCP stdio protocol', () => {
 
     const list = await h.request('tools/list');
     const toolsResult = list.result as {
-      tools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }>;
+      tools: Array<{
+        name: string;
+        description: string;
+        inputSchema: Record<string, unknown>;
+        annotations?: Record<string, unknown>;
+      }>;
     };
     expect(toolsResult.tools.map((t) => t.name)).toEqual([
       'archive_scan',
@@ -283,6 +288,12 @@ describe('MCP stdio protocol', () => {
       expect(tool.description.length).toBeGreaterThan(10);
       expect(tool.inputSchema.type).toBe('object');
       expect(tool.inputSchema.additionalProperties).toBe(false);
+      expect(tool.annotations).toEqual({
+        readOnlyHint: expect.any(Boolean),
+        destructiveHint: expect.any(Boolean),
+        idempotentHint: expect.any(Boolean),
+        openWorldHint: expect.any(Boolean),
+      });
     }
 
     const unknownMethod = await h.request('unknown/method');

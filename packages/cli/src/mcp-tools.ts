@@ -509,6 +509,12 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           ...PageSchema,
         })
         .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const dirs = args.dirs.map((dir) => assertPathInAllowedRoots(dir, ctx.allowedRoots));
@@ -537,6 +543,12 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: McpToolConte
       description:
         'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, kinematic shot, or tag filters, paginated with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const clips = listArchiveClipOverviews(ctx.archiveDb, toListFilters(args)).filter((clip) =>
@@ -555,6 +567,12 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolCon
       description:
         'List indexed recordings (without tracks) grouped into inferred flights matching optional filters, paginated by flight with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const flights = listArchiveFlightOverviews(ctx.archiveDb, toListFilters(args))
@@ -586,6 +604,12 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
           includeGaze: z.boolean().optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const hits = nearArchive(
@@ -608,6 +632,12 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
       description:
         'List indexed kinematic shot segments (clips without tracks) ordered by smoothness score and matching optional filters, paginated with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args)).filter((seg) =>
@@ -620,15 +650,39 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
 }
 
 function registerArchiveClipTagTools(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
-  for (const [tool, operation, description] of [
-    ['archive_tag_clip', 'add', 'Add tags to an indexed recording and return its current tags.'],
-    ['archive_untag_clip', 'remove', 'Remove tags from an indexed recording and return its current tags.'],
+  for (const [tool, operation, description, annotations] of [
+    [
+      'archive_tag_clip',
+      'add',
+      'Add tags to an indexed recording and return its current tags.',
+      {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    ],
+    [
+      'archive_untag_clip',
+      'remove',
+      'Remove tags from an indexed recording and return its current tags.',
+      {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    ],
   ] as const) {
-    sdkServer.registerTool(tool, { description, inputSchema: ArchiveClipTagsSchema }, toolHandler(ctx.log, async (args) => {
-      const clipPath = assertPathInAllowedRoots(args.clipPath, ctx.allowedRoots);
-      const tags = updateArchiveClipTags(ctx.archiveDb, clipPath, operation, args.tags);
-      return { clipPath, tags };
-    }));
+    sdkServer.registerTool(
+      tool,
+      { description, inputSchema: ArchiveClipTagsSchema, annotations },
+      toolHandler(ctx.log, async (args) => {
+        const clipPath = assertPathInAllowedRoots(args.clipPath, ctx.allowedRoots);
+        const tags = updateArchiveClipTags(ctx.archiveDb, clipPath, operation, args.tags);
+        return { clipPath, tags };
+      }),
+    );
   }
 }
 
@@ -647,6 +701,12 @@ function registerArchiveAnalyzeSharpnessTool(sdkServer: SdkMcpServer, ctx: McpTo
           force: z.boolean().optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
@@ -689,6 +749,12 @@ function registerArchiveGetSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolCo
           outPath: z.string().min(1).optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
@@ -753,6 +819,12 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
           maxSamples: z.number().int().min(1).max(2000).optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
@@ -840,6 +912,12 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
           sharpness: z.boolean().optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
@@ -871,6 +949,12 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
           filters: ArchiveFiltersSchema.optional(),
         })
         .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       if (args.ranges !== undefined && args.filters !== undefined) {
@@ -1001,6 +1085,12 @@ function registerRenderMapVideoTool(sdkServer: SdkMcpServer, ctx: McpToolContext
       description:
         'Render flight-path map overlay videos (and optional track export) for allowed recordings or folders.',
       inputSchema: RenderMapVideoSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
     },
     toolHandler(ctx.log, async (args) => {
       if (args.view !== undefined && args.camera !== undefined && args.view !== args.camera) {
