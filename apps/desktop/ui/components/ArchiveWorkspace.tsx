@@ -19,7 +19,7 @@ import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
-import type { ArchiveFlightClipDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
+import type { ArchiveFlightClipDto, ArchiveFlightDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { ReviewMapMode } from '../lib/layout.js';
@@ -80,6 +80,12 @@ type ArchiveExportTarget = {
   clipPaths?: string[];
   label?: string;
 };
+
+// Passes a shared path to a card only when it names one of that card's clips,
+// so memoized cards skip re-rendering when the path moves between other cards.
+function ownClipPath(flight: ArchiveFlightDto, path: string | null): string | null {
+  return path !== null && flight.clips.some((clip) => clip.path === path) ? path : null;
+}
 
 export function ArchiveWorkspace({
   archive,
@@ -230,6 +236,21 @@ export function ArchiveWorkspace({
     const nextIndex = (currentIndex + delta + items.length) % items.length;
     items[nextIndex].focus();
   }, []);
+
+  const toggleFlight = useCallback((flightId: string) => {
+    setExpandedFlights((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(flightId)) next.add(flightId);
+      return next;
+    });
+  }, []);
+
+  const revealClipPath = useCallback((path: string) => void revealClip(path), [revealClip]);
+
+  const toggleClipTagEditor = useCallback((path: string) => {
+    setSelectedClipPath(path);
+    setTagEditorPath((previous) => previous === path ? null : path);
+  }, [setSelectedClipPath]);
 
   const openFlightTrackExport = useCallback(
     (flightId: string) => {
@@ -578,21 +599,14 @@ export function ArchiveWorkspace({
                           onHover={setHoveredFlightId}
                           matches={matches}
                           expanded={expandedFlights.has(flight.flightId)}
-                          onToggle={() => setExpandedFlights((previous) => {
-                            const next = new Set(previous);
-                            if (!next.delete(flight.flightId)) next.add(flight.flightId);
-                            return next;
-                          })}
+                          onToggle={toggleFlight}
                           opening={opening}
-                          selectedClipPath={selectedClipPath}
+                          selectedClipPath={ownClipPath(flight, selectedClipPath)}
                           onSelectClip={setSelectedClipPath}
                           onOpenClip={onOpenClip}
-                          onRevealClip={(path) => void revealClip(path)}
-                          onEditTags={(path) => {
-                            setSelectedClipPath(path);
-                            setTagEditorPath((previous) => previous === path ? null : path);
-                          }}
-                          tagEditorPath={tagEditorPath}
+                          onRevealClip={revealClipPath}
+                          onEditTags={toggleClipTagEditor}
+                          tagEditorPath={ownClipPath(flight, tagEditorPath)}
                           exactTags={exactTags}
                           onFilterTag={addExactTag}
                         />

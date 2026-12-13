@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
 
 import { archiveTagKey } from 'drone-path-archive/tags';
@@ -134,13 +134,15 @@ interface ArchiveFlightCardProps extends ClipActions {
   showDate?: boolean;
   matches: ReadonlySet<string> | null;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (flightId: string) => void;
   onHover: (flightId: string | null) => void;
   onFilterTag: (tag: string) => void;
   exactTags: readonly string[];
 }
 
-export function ArchiveFlightCard({
+// Memoized so hover, clip-focus, and scan-progress updates in the workspace
+// re-render only the cards whose props actually change.
+export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   flight, recordingDate, showDate = true, matches, expanded, onToggle, onHover, onFilterTag, exactTags, ...actions
 }: ArchiveFlightCardProps) {
   const t = useTranslation();
@@ -200,7 +202,7 @@ export function ArchiveFlightCard({
             type: 'button' as const,
             'aria-label': t('archiveWorkspace.flightClips', { flight: name }),
             'aria-expanded': expanded,
-            onClick: onToggle,
+            onClick: () => onToggle(flight.flightId),
           } : clipButton(representative, actions, t))} aria-describedby={descriptionIds}>
           <ArchivePreviewThumbnail posterId={posterId && !failedPosters.has(posterId) ? posterId : undefined}
             onPosterError={() => posterId && setFailedPosters((previous) => new Set([...previous, posterId]))}
@@ -269,4 +271,4 @@ export function ArchiveFlightCard({
       ) : null}
     </li>
   );
-}
+});
