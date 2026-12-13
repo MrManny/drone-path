@@ -22,7 +22,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 8;
+export const ARCHIVE_SCHEMA_VERSION = 9;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -372,8 +372,7 @@ const TAGS_SCHEMA = `
   CREATE INDEX clip_tags_by_tag ON clip_tags(tag_key);
 `;
 
-const CLIP_TAG_IDENTITY = `file_name = clip_basename(json_extract(clips.record_json, '$.path'))
-  AND clip_tags.size = clips.size`;
+const CLIP_TAG_IDENTITY = 'clip_tags.file_name = clips.file_name AND clip_tags.size = clips.size';
 const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag_key) FROM clip_tags
   WHERE ${CLIP_TAG_IDENTITY}) AS tags_json`;
 
@@ -503,6 +502,21 @@ export class ArchiveStore {
       if (version < 8) {
         // Recompute stored DVTM footprints with compass-aligned gimbal yaw on the next scan.
         this.db.exec('DELETE FROM clip_gaze');
+      }
+      if (version < 9) {
+        // Listing queries read these instead of re-parsing the track-heavy record_json per clip.
+        const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+        if (!columns.some((col) => col.name === 'file_name')) {
+          this.db.exec(`
+            ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT '';
+            ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}';
+          `);
+        }
+        this.db.exec(`
+          UPDATE clips SET
+            file_name = clip_basename(json_extract(record_json, '$.path')),
+            trackless_record_json = json_set(record_json, '$.track', json('[]'));
+        `);
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
@@ -730,7 +744,7 @@ export class ArchiveStore {
     const values = parseArchiveTags(tags);
     return this.transaction('BEGIN IMMEDIATE', () => {
       const clip = this.statement(`
-        SELECT clip_basename(json_extract(record_json, '$.path')) AS file_name, size FROM clips WHERE clip_key = ?
+        SELECT file_name, size FROM clips WHERE clip_key = ?
       `).get(key) as { file_name: string; size: number } | undefined;
       if (!clip) throw new Error(`clip is not indexed: ${key}`);
       const { file_name: fileName, size } = clip;
@@ -1064,7 +1078,7 @@ export class ArchiveStore {
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const columns = overviewOnly
       ? `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
-         clips.schema_version, json_set(clips.record_json, '$.track', json('[]')) AS record_json,
+         clips.schema_version, clips.trackless_record_json AS record_json,
          clips.overview_json, clip_flights.flight_id, clip_flights.flight_order, clip_flights.split_from_key`
       : '*';
     const rows = this.db.prepare(`
@@ -1167,8 +1181,9 @@ export class ArchiveStore {
     this.statement(`
       INSERT INTO clips (
         clip_key, availability, size, mtime_ms, srt_size, srt_mtime_ms, schema_version,
-        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed,
+        file_name, trackless_record_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (clip_key) DO UPDATE SET
         availability = excluded.availability,
         size = excluded.size, mtime_ms = excluded.mtime_ms,
@@ -1177,11 +1192,13 @@ export class ArchiveStore {
         min_lat = excluded.min_lat, min_lon = excluded.min_lon,
         max_lat = excluded.max_lat, max_lon = excluded.max_lon,
         record_json = excluded.record_json, overview_json = excluded.overview_json,
-        segments_indexed = excluded.segments_indexed
+        segments_indexed = excluded.segments_indexed,
+        file_name = excluded.file_name, trackless_record_json = excluded.trackless_record_json
     `).run(
       key, availability, size, mtimeMs, srtSize, srtMtimeMs, schemaVersion,
       bbox?.minLat ?? null, bbox?.minLon ?? null, bbox?.maxLat ?? null, bbox?.maxLon ?? null,
       JSON.stringify(record), JSON.stringify(overview), segmentsIndexed,
+      path.basename(record.path), JSON.stringify({ ...record, track: [] }),
     );
     this.statement('DELETE FROM clip_samples WHERE clip_key = ?').run(key);
     this.writeGaze(key, gaze);
