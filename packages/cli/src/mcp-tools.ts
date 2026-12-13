@@ -703,8 +703,8 @@ function registerArchiveAnalyzeSharpnessTool(sdkServer: SdkMcpServer, ctx: McpTo
         .strict(),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
+        destructiveHint: true,
+        idempotentHint: false,
         openWorldHint: false,
       },
     },

@@ -696,8 +696,8 @@ describe('MCP tool annotations', () => {
     },
     archive_analyze_sharpness: {
       readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
     archive_get_sharpness: {
