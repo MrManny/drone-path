@@ -11,9 +11,6 @@ export function ArchiveTagLine({ children, label }: { children: ReactNode; label
   const measureToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [hiddenCount, setHiddenCount] = useState(0);
-  // Parents rebuild the chip array on every render; keying the layout effect on
-  // the chip keys keeps it from re-measuring and rebuilding the observer when the
-  // tag set is unchanged. The observer already catches chip size changes.
   const chipKeys = Children.toArray(children)
     .map((chip, index) => (isValidElement(chip) ? String(chip.key) : String(index)))
     .join('\u0000');
