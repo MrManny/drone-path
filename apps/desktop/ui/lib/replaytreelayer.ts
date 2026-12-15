@@ -80,7 +80,8 @@ function prepare(gl: WebGL2RenderingContext): TreeGraphics | null {
       });
     }
     return { gl, program, projection, slots };
-  } catch {
+  } catch (error) {
+    console.warn('3d trees unavailable', error);
     for (const slot of slots) {
       gl.deleteVertexArray(slot.vao);
       gl.deleteBuffer(slot.vertexBuffer);
