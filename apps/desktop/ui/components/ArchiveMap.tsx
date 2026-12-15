@@ -8,7 +8,12 @@ import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
 import { leafName } from '../../shared/errors.js';
-import type { ArchiveFlightClipDto, ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
+import type {
+  ArchiveFlightClipDto,
+  ArchiveFlightDto,
+  ArchiveNearHit,
+  ArchivePointShotMatch,
+} from '../../shared/ipc.js';
 import {
   ARCHIVE_CLUSTER_MAX_ZOOM,
   clusterArchiveClips,
@@ -27,9 +32,11 @@ import { useLeafletMap } from '../hooks/useLeafletMap.js';
 import { usePointQueryOverlays } from '../hooks/usePointQueryOverlays.js';
 import { useStartMarkers } from '../hooks/useStartMarkers.js';
 import { useViewportSync } from '../hooks/useViewportSync.js';
+import type { PointShotFilterState } from '../lib/pointshots.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
+import type { ShotHighlightRange } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
 export interface ArchiveMapProps {
@@ -41,7 +48,12 @@ export interface ArchiveMapProps {
   style: MapStyle;
   selectedClipPath: string | null;
   onSelectClip: (clipPath: string) => void;
-  onOpenClip?: (clipPath: string, seekSec?: number, referencePoint?: LatLon) => void;
+  onOpenClip?: (
+    clipPath: string,
+    seekSec?: number,
+    referencePoint?: LatLon,
+    highlightRange?: ShotHighlightRange,
+  ) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;
   onBoundsChange?: (bbox: Bbox | null) => void;
@@ -53,7 +65,12 @@ export interface ArchiveMapProps {
   onTogglePointQuery?: () => void;
   pointQueryCoord?: LatLon | null;
   pointHits?: readonly ArchiveNearHit[] | null;
+  pointShots?: readonly ArchivePointShotMatch[] | null;
   pointQueryLoading?: boolean;
+  pointShotsLoading?: boolean;
+  pointShotFilters?: PointShotFilterState;
+  onPointShotFiltersChange?: (next: PointShotFilterState) => void;
+  onClearPointShotFilters?: () => void;
   onPointQuery?: (point: LatLon, radiusM: number) => void;
   onClearPointQuery?: () => void;
 }
@@ -78,7 +95,12 @@ export function ArchiveMap({
   onTogglePointQuery,
   pointQueryCoord = null,
   pointHits = null,
+  pointShots,
   pointQueryLoading = false,
+  pointShotsLoading = false,
+  pointShotFilters,
+  onPointShotFiltersChange,
+  onClearPointShotFilters,
   onPointQuery,
   onClearPointQuery,
 }: ArchiveMapProps) {
@@ -143,7 +165,7 @@ export function ArchiveMap({
     onPointQuery,
   });
   useFlightHoverOverlay(leaflet, spatialItems, hoveredFlightId);
-  const { setPreviewFootprint } = usePointQueryOverlays(leaflet, {
+  const { setPreviewFootprint, setPreviewTrackSection } = usePointQueryOverlays(leaflet, {
     pointQueryActive,
     pointQueryCoord,
     sharedStartId,
@@ -219,166 +241,174 @@ export function ArchiveMap({
   return (
     <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region"
       aria-label={t('archiveMap.regionLabel')} onKeyDown={handleContainerKeyDown}>
-      <div
-        ref={hostRef}
-        className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
-        data-testid="archive-map-canvas"
-        tabIndex={0}
-        aria-describedby={pointQueryActive ? pointPromptId : undefined}
-        onKeyDown={handleCanvasKeyDown}
-        onFocus={(event) => {
-          if (event.target === event.currentTarget) setKeyboardPointing(event.currentTarget.matches(':focus-visible'));
-        }}
-        onBlur={(event) => {
-          if (event.target === event.currentTarget) setKeyboardPointing(false);
-        }}
-      />
-      {pointQueryActive && keyboardPointing && !pointQueryCoord ? (
-        <span className="archive-map-reticle" aria-hidden="true" />
-      ) : null}
-
-      {sharedStart ? (
-        <section className="archive-point-popover archive-start-chooser" aria-label={t('archiveMap.sharedStart')}
-          onKeyDown={(event) => { if (event.key === 'Escape') setSharedStartId(null); }}>
-          <header>
-            <strong>{t('archiveMap.sharedStart')}</strong>
-            <button type="button" onClick={() => setSharedStartId(null)}>{t('archivePointPopover.close')}</button>
-          </header>
-          {sharedStart.clipPaths.map((path) => {
-            const item = itemByPath.get(path);
-            return item ? <button key={path} type="button" aria-pressed={selectedClipPath === path}
-              onClick={() => selectStart(item)}>{leafName(path)}</button> : null;
-          })}
-        </section>
-      ) : null}
-
-      <div className="archive-map-toolbar">
-        {onStyleChange ? (
-          <ArchiveMapStyleMenu style={style} onStyleChange={onStyleChange} />
+      <div className="archive-map-stage">
+        <div
+          ref={hostRef}
+          className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
+          data-testid="archive-map-canvas"
+          tabIndex={0}
+          aria-describedby={pointQueryActive ? pointPromptId : undefined}
+          onKeyDown={handleCanvasKeyDown}
+          onFocus={(event) => {
+            if (event.target === event.currentTarget) setKeyboardPointing(event.currentTarget.matches(':focus-visible'));
+          }}
+          onBlur={(event) => {
+            if (event.target === event.currentTarget) setKeyboardPointing(false);
+          }}
+        />
+        {pointQueryActive && keyboardPointing && !pointQueryCoord ? (
+          <span className="archive-map-reticle" aria-hidden="true" />
         ) : null}
 
-          {onTogglePointQuery ? (
+        {sharedStart ? (
+          <section className="archive-point-popover archive-start-chooser" aria-label={t('archiveMap.sharedStart')}
+            onKeyDown={(event) => { if (event.key === 'Escape') setSharedStartId(null); }}>
+            <header>
+              <strong>{t('archiveMap.sharedStart')}</strong>
+              <button type="button" onClick={() => setSharedStartId(null)}>{t('archivePointPopover.close')}</button>
+            </header>
+            {sharedStart.clipPaths.map((path) => {
+              const item = itemByPath.get(path);
+              return item ? <button key={path} type="button" aria-pressed={selectedClipPath === path}
+                onClick={() => selectStart(item)}>{leafName(path)}</button> : null;
+            })}
+          </section>
+        ) : null}
+
+        <div className="archive-map-toolbar">
+          {onStyleChange ? (
+            <ArchiveMapStyleMenu style={style} onStyleChange={onStyleChange} />
+          ) : null}
+
+            {onTogglePointQuery ? (
+              <button
+                type="button"
+                ref={pointToggleRef}
+                className="archive-map-btn archive-map-point-toggle"
+                aria-pressed={Boolean(pointQueryActive)}
+                title={t('archiveMap.whatFilmedHereHint')}
+                onClick={togglePointQuery}
+              >
+                <Crosshair aria-hidden="true" />
+                <span>{t('archiveMap.whatFilmedHere')}</span>
+              </button>
+            ) : null}
+          {pointQueryActive && onTogglePointQuery ? (
+            <div className="archive-map-point-prompt">
+              <span role="status" id={pointPromptId}>
+                {keyboardPointing ? t('archiveMap.selectPointKeyboard') : t('archiveMap.selectPoint')}
+              </span>
+              <button type="button" className="archive-map-btn" onClick={cancelPointQuery}>{t('native.cancel')}</button>
+            </div>
+          ) : null}
+        </div>
+        <div className="archive-map-bottom">
+          <div className="archive-map-nav" role="group" aria-label={t('archiveMap.controls')}>
             <button
               type="button"
-              ref={pointToggleRef}
-              className="archive-map-btn archive-map-point-toggle"
-              aria-pressed={Boolean(pointQueryActive)}
-              title={t('archiveMap.whatFilmedHereHint')}
-              onClick={togglePointQuery}
+              className="archive-map-icon-btn"
+              aria-label={t('zoomStepper.zoomIn')}
+              title={t('zoomStepper.zoomIn')}
+              onClick={handleZoomIn}
             >
-              <Crosshair aria-hidden="true" />
-              <span>{t('archiveMap.whatFilmedHere')}</span>
+              <Plus aria-hidden="true" />
             </button>
-          ) : null}
-        {pointQueryActive && onTogglePointQuery ? (
-          <div className="archive-map-point-prompt">
-            <span role="status" id={pointPromptId}>
-              {keyboardPointing ? t('archiveMap.selectPointKeyboard') : t('archiveMap.selectPoint')}
-            </span>
-            <button type="button" className="archive-map-btn" onClick={cancelPointQuery}>{t('native.cancel')}</button>
+            <button
+              type="button"
+              className="archive-map-icon-btn"
+              aria-label={t('zoomStepper.zoomOut')}
+              title={t('zoomStepper.zoomOut')}
+              onClick={handleZoomOut}
+            >
+              <Minus aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="archive-map-icon-btn"
+              aria-label={t('archiveMap.fitAll')}
+              title={t('archiveMap.fitAll')}
+              disabled={!canFitAll}
+              onClick={handleFitAll}
+            >
+              <LocateFixed aria-hidden="true" />
+            </button>
           </div>
-        ) : null}
-      </div>
-      <div className="archive-map-bottom">
-        <div className="archive-map-nav" role="group" aria-label={t('archiveMap.controls')}>
-          <button
-            type="button"
-            className="archive-map-icon-btn"
-            aria-label={t('zoomStepper.zoomIn')}
-            title={t('zoomStepper.zoomIn')}
-            onClick={handleZoomIn}
-          >
-            <Plus aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="archive-map-icon-btn"
-            aria-label={t('zoomStepper.zoomOut')}
-            title={t('zoomStepper.zoomOut')}
-            onClick={handleZoomOut}
-          >
-            <Minus aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="archive-map-icon-btn"
-            aria-label={t('archiveMap.fitAll')}
-            title={t('archiveMap.fitAll')}
-            disabled={!canFitAll}
-            onClick={handleFitAll}
-          >
-            <LocateFixed aria-hidden="true" />
-          </button>
-        </div>
-        {!pointQueryCoord && hoveredCluster ? (
-          <div className="archive-map-readout" role="status" aria-live="polite">
-            <span className="archive-map-readout-title">
-              {t('archiveWorkspace.recordingCount', { count: hoveredCluster.count })}
-            </span>
-            <span className="hint">{hoveredStart && !startClusterCanExpand(hoveredStart, zoom)
-              ? t('archiveMap.chooseRecordingHint') : t('archiveMap.clusterZoomHint')}</span>
-          </div>
-        ) : !pointQueryCoord && activeClipItem ? (
-          <div className="archive-map-readout" role="status" aria-live="polite">
-            <div className="archive-map-readout-info">
+          {!pointQueryCoord && hoveredCluster ? (
+            <div className="archive-map-readout" role="status" aria-live="polite">
               <span className="archive-map-readout-title">
-                {leafName(activeClipItem.clip.path)}
+                {t('archiveWorkspace.recordingCount', { count: hoveredCluster.count })}
               </span>
-              <span className="archive-map-readout-meta readout">
-                {t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
-                {' · '}
-                {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
-                {' · '}
-                {activeClipItem.clip.video?.durationSec !== null &&
-                activeClipItem.clip.video?.durationSec !== undefined
-                  ? formatTime(activeClipItem.clip.video.durationSec)
-                  : '--'}
-              </span>
-              {activeClipItem.clip.availability === 'offline' ? (
-                <span className="archive-badge archive-badge-offline">
-                  {t('archiveWorkspace.offlineBadge')}
-                </span>
-              ) : null}
+              <span className="hint">{hoveredStart && !startClusterCanExpand(hoveredStart, zoom)
+                ? t('archiveMap.chooseRecordingHint') : t('archiveMap.clusterZoomHint')}</span>
             </div>
-            {selectedClipPath === activeClipItem.clip.path &&
-            (activeFlight ||
-              (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
-              <div className="archive-map-readout-actions">
-                {activeFlight ? (
-                  <ArchiveExportMenu
-                    flight={activeFlight}
-                    onExportFlightTrack={onExportFlightTrack}
-                    onExportMapVideo={onExportMapVideo}
-                  />
-                ) : null}
-                {onOpenClip && activeClipItem.clip.availability !== 'offline' ? (
-                  <button
-                    type="button"
-                    className="archive-map-open-btn"
-                    onClick={() => onOpenClip(activeClipItem.clip.path)}
-                  >
-                    {t('archiveMap.openSelected')}
-                  </button>
+          ) : !pointQueryCoord && activeClipItem ? (
+            <div className="archive-map-readout" role="status" aria-live="polite">
+              <div className="archive-map-readout-info">
+                <span className="archive-map-readout-title">
+                  {leafName(activeClipItem.clip.path)}
+                </span>
+                <span className="archive-map-readout-meta readout">
+                  {t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
+                  {' · '}
+                  {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
+                  {' · '}
+                  {activeClipItem.clip.video?.durationSec !== null &&
+                  activeClipItem.clip.video?.durationSec !== undefined
+                    ? formatTime(activeClipItem.clip.video.durationSec)
+                    : '--'}
+                </span>
+                {activeClipItem.clip.availability === 'offline' ? (
+                  <span className="archive-badge archive-badge-offline">
+                    {t('archiveWorkspace.offlineBadge')}
+                  </span>
                 ) : null}
               </div>
-            ) : null}
-          </div>
-        ) : !pointQueryCoord && flights.length > 0 && spatialItems.length === 0 ? (
-          <div className="archive-map-readout" role="status">
-            <span className="hint">{t('archiveMap.noGpsInView')}</span>
-          </div>
-        ) : null}
-      </div>
+              {selectedClipPath === activeClipItem.clip.path &&
+              (activeFlight ||
+                (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
+                <div className="archive-map-readout-actions">
+                  {activeFlight ? (
+                    <ArchiveExportMenu
+                      flight={activeFlight}
+                      onExportFlightTrack={onExportFlightTrack}
+                      onExportMapVideo={onExportMapVideo}
+                    />
+                  ) : null}
+                  {onOpenClip && activeClipItem.clip.availability !== 'offline' ? (
+                    <button
+                      type="button"
+                      className="archive-map-open-btn"
+                      onClick={() => onOpenClip(activeClipItem.clip.path)}
+                    >
+                      {t('archiveMap.openSelected')}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : !pointQueryCoord && flights.length > 0 && spatialItems.length === 0 ? (
+            <div className="archive-map-readout" role="status">
+              <span className="hint">{t('archiveMap.noGpsInView')}</span>
+            </div>
+          ) : null}
+        </div>
 
-      {!mapReady || tilesLoading ? <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus> : null}
+        {!mapReady || tilesLoading ? <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus> : null}
+      </div>
 
       {pointQueryCoord && !sharedStart ? (
         <ArchivePointPopover
           coord={pointQueryCoord}
           hits={pointHits}
           loading={pointQueryLoading}
+          shots={pointShots}
+          shotsLoading={pointShotsLoading}
+          shotFilters={pointShotFilters}
+          onShotFiltersChange={onPointShotFiltersChange}
+          onClearShotFilters={onClearPointShotFilters}
           onOpenClip={onOpenClip}
           onPreviewFootprint={setPreviewFootprint}
+          onPreviewTrackSection={setPreviewTrackSection}
           onClose={closePointResults}
         />
       ) : null}

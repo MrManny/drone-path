@@ -1,14 +1,18 @@
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
-import type { UiSession } from '../../shared/ipc.js';
-import { decimalSeparator, formatNumber } from '../../shared/desktop-i18n/loader.js';
+import type { ArchivePointFramingSample, UiSession } from '../../shared/ipc.js';
+import { decimalSeparator, fixed, formatNumber } from '../../shared/desktop-i18n/loader.js';
 import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
 import { formatTime, formatTimeReadout } from './frametime.js';
 
-type Metric = 'altitude' | 'speed' | 'sharpness';
+export type Metric = 'altitude' | 'speed' | 'sharpness' | 'centerDistance';
 
-interface Point {
+const MAX_FRAMING_CONTINUITY_GAP_SEC = 1.5;
+
+export interface Point {
   time: number;
   value: number | null;
+  x?: number;
+  y?: number;
 }
 
 export interface TimelineLane {
@@ -21,11 +25,40 @@ export interface TimelineData {
   shots: KinematicShot[];
 }
 
-function finiteValue(value: number | null): number | null {
-  return value !== null && Number.isFinite(value) ? value : null;
+function finiteValue(value: number | null | undefined): number | null {
+  return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
 }
 
-export function timelineData({ scene, altitude, video, sharpness, shots }: UiSession): TimelineData {
+function framingLanePoints(samples: readonly ArchivePointFramingSample[]): Point[] {
+  const sorted = samples
+    .filter(({ tSec }) => Number.isFinite(tSec) && tSec >= 0)
+    .sort((a, b) => a.tSec - b.tSec);
+  const points: Point[] = [];
+  let lastValidTime: number | null = null;
+  let gapInserted = false;
+  for (const sample of sorted) {
+    const distance = sample.inFrame ? finiteValue(sample.centerDistancePct) : null;
+    const x = sample.inFrame ? finiteValue(sample.x) : null;
+    const y = sample.inFrame ? finiteValue(sample.y) : null;
+    if (distance !== null && x !== null && y !== null) {
+      if (lastValidTime !== null && !gapInserted && sample.tSec - lastValidTime > MAX_FRAMING_CONTINUITY_GAP_SEC) {
+        points.push({ time: (lastValidTime + sample.tSec) / 2, value: null });
+      }
+      points.push({ time: sample.tSec, value: distance, x, y });
+      lastValidTime = sample.tSec;
+      gapInserted = false;
+    } else {
+      points.push({ time: sample.tSec, value: null });
+      gapInserted = true;
+    }
+  }
+  return points;
+}
+
+export function timelineData(
+  { scene, altitude, video, sharpness, shots }: UiSession,
+  pointFraming?: readonly ArchivePointFramingSample[],
+): TimelineData {
   const lanes: TimelineLane[] = [];
   const addTelemetry = (metric: Metric, values: readonly (number | null)[]) => {
     if (video.fps > 0 && values.some((value) => finiteValue(value) !== null)) {
@@ -43,6 +76,12 @@ export function timelineData({ scene, altitude, video, sharpness, shots }: UiSes
       points: sharpness.filter(({ tSec }) => Number.isFinite(tSec) && tSec >= 0)
         .map(({ tSec, sharpnessScore }) => ({ time: tSec, value: finiteValue(sharpnessScore) }))
         .sort((a, b) => a.time - b.time),
+    });
+  }
+  if (pointFraming !== undefined && pointFraming.length > 0) {
+    lanes.push({
+      metric: 'centerDistance',
+      points: framingLanePoints(pointFraming),
     });
   }
   return { lanes, shots: shots ?? [] };
@@ -69,6 +108,43 @@ export function valueAt(points: readonly Point[], time: number): number | null {
   return previous.value + fraction * (next.value - previous.value);
 }
 
+export function framingSampleAt(
+  points: readonly Point[],
+  time: number,
+): { distance: number; x: number; y: number } | null {
+  const index = firstPointAfter(points, time);
+  const previous = points[index - 1];
+  if (
+    previous?.time === time &&
+    previous.value !== null &&
+    previous.x !== undefined &&
+    previous.y !== undefined
+  ) {
+    return { distance: previous.value, x: previous.x, y: previous.y };
+  }
+  const next = points[index];
+  if (
+    previous === undefined ||
+    next === undefined ||
+    previous.value === null ||
+    next.value === null ||
+    previous.x === undefined ||
+    previous.y === undefined ||
+    next.x === undefined ||
+    next.y === undefined
+  ) {
+    return null;
+  }
+  const span = next.time - previous.time;
+  if (!(span > 0)) return { distance: previous.value, x: previous.x, y: previous.y };
+  const fraction = (time - previous.time) / span;
+  return {
+    distance: previous.value + fraction * (next.value - previous.value),
+    x: previous.x + fraction * (next.x - previous.x),
+    y: previous.y + fraction * (next.y - previous.y),
+  };
+}
+
 function nearestValueAt(points: readonly Point[], time: number, maxDistance: number): number | null {
   const index = firstPointAfter(points, time);
   const previous = points[index - 1];
@@ -93,6 +169,7 @@ export function laneLabel(metric: Metric, t: Translate): string {
     case 'altitude': return t('chipreadouts.altitude');
     case 'speed': return t('chipreadouts.speed');
     case 'sharpness': return t('timelinePanel.sharpness');
+    case 'centerDistance': return t('timelinePanel.centerDistance');
   }
 }
 
@@ -108,12 +185,36 @@ export function shotLabel(type: ShotType, t: Translate): string {
   }
 }
 
+export function shotMetadataReadouts(shot: KinematicShot, t: Translate, locale: Locale) {
+  const type = shotLabel(shot.type, t);
+  const range = t('timelinePanel.shotRange', {
+    start: timelineTime(shot.startSec, locale),
+    end: timelineTime(shot.endSec, locale),
+  });
+  const smoothness = formatNumber(locale, shot.smoothness, { fractionDigits: 2 });
+  const exposure = shot.exposureStable
+    ? t('timelinePanel.exposureStable')
+    : t('timelinePanel.exposureVariable');
+  return { type, range, smoothness, exposure };
+}
+
 export function timelineReadouts(
   data: TimelineData, time: number, t: Translate, locale: Locale, halfFrameSec?: number,
 ) {
   const shot = shotAt(data.shots, time);
   return [
     ...data.lanes.map(({ metric, points }) => {
+      if (metric === 'centerDistance') {
+        const sample = framingSampleAt(points, time);
+        const reading = sample
+          ? t('timelinePanel.centerDistanceReading', {
+              distance: formatNumber(locale, sample.distance, { maxFractionDigits: 1 }),
+              x: fixed(sample.x, 2),
+              y: fixed(sample.y, 2),
+            })
+          : t('timelinePanel.unavailable');
+        return { label: laneLabel(metric, t), reading };
+      }
       const value = metric === 'sharpness' && halfFrameSec !== undefined
         ? nearestValueAt(points, time, halfFrameSec)
         : valueAt(points, time);
@@ -138,8 +239,8 @@ export function timelineScrubReadout(
 
 // Keep endpoints and extrema per horizontal bucket, without joining across a telemetry gap.
 export function lanePlot(lane: TimelineLane, endSec: number): string {
-  let min = lane.metric === 'sharpness' ? 0 : Infinity;
-  let max = lane.metric === 'sharpness' ? 100 : -Infinity;
+  let min = lane.metric === 'sharpness' || lane.metric === 'centerDistance' ? 0 : Infinity;
+  let max = lane.metric === 'sharpness' || lane.metric === 'centerDistance' ? 100 : -Infinity;
   for (const { value } of lane.points) {
     if (value === null) continue;
     min = Math.min(min, value);

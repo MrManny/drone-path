@@ -1,12 +1,19 @@
 'use client';
 
 import type { CSSProperties, RefObject } from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
-import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
+import type {
+  ArchivePointFramingSample,
+  ReviewTelemetryPlacement,
+  UiSession,
+} from '../../shared/ipc.js';
+import { tryBridgeMethod } from '../lib/backend.js';
+import { createRequestSequence } from '../lib/requestsequence.js';
+import type { TimelineInitialRange } from './useTimelineViewport.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { ReviewMapMode, StageLayout } from '../lib/layout.js';
 import type { PipRect } from '../lib/piplayout.js';
@@ -36,6 +43,7 @@ export interface UsePlayerViewOptions {
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
   referencePoint?: LatLon | null;
+  highlightRange?: TimelineInitialRange | null;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
   cameraViewEnabled?: boolean;
@@ -85,6 +93,7 @@ export function usePlayerView({
   onSettingsChange,
   initialSeekSec,
   referencePoint,
+  highlightRange = null,
   showTelemetry = true,
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   cameraViewEnabled = false,
@@ -112,7 +121,47 @@ export function usePlayerView({
     () => sceneData ?? (session.altitude ? { alt: session.altitude } : null),
     [sceneData, session.altitude],
   );
-  const data = useMemo(() => timelineData(session), [session]);
+  const [framingState, setFramingState] = useState<{
+    key: string;
+    samples: ArchivePointFramingSample[];
+  } | null>(null);
+  const [framingSequence] = useState(createRequestSequence);
+  const refLat = referencePoint?.lat;
+  const refLon = referencePoint?.lon;
+  const framingKey =
+    refLat !== undefined && refLon !== undefined
+      ? `${session.filePath}|${refLat}|${refLon}`
+      : null;
+
+  useEffect(() => {
+    if (framingKey === null || refLat === undefined || refLon === undefined) {
+      framingSequence.invalidate();
+      return;
+    }
+    const readFraming = tryBridgeMethod('readArchivePointFraming');
+    if (!readFraming) return;
+    const isLatest = framingSequence.next();
+    let cancelled = false;
+    void readFraming(session.filePath, { lat: refLat, lon: refLon })
+      .then((samples) => {
+        if (cancelled || !isLatest()) return;
+        setFramingState({ key: framingKey, samples });
+      })
+      .catch(() => {
+        if (cancelled || !isLatest()) return;
+        setFramingState({ key: framingKey, samples: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [framingKey, framingSequence, refLat, refLon, session.filePath]);
+
+  const activePointFraming =
+    framingKey !== null && framingState?.key === framingKey ? framingState.samples : undefined;
+  const data = useMemo(
+    () => timelineData(session, activePointFraming),
+    [activePointFraming, session],
+  );
   const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t, locale);
   const {
     ready,
@@ -243,6 +292,7 @@ export function usePlayerView({
       frame,
       src: video.src,
       data,
+      highlightRange,
       scrubReadout,
     },
     controls,

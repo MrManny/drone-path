@@ -20,8 +20,12 @@ import {
 import type {
   ArchiveExportFormat,
   ArchiveNearHit,
+  ArchivePointFramingOptions,
+  ArchivePointFramingSample,
+  ArchivePointShotMatch,
   ArchiveQueryFilters,
   ArchiveQueryResult,
+  ArchiveShotsAtPointOptions,
   IpcAck,
   ReviewTelemetryPlacement,
 } from '#shared/ipc.js';
@@ -140,6 +144,8 @@ export interface IpcController {
   archiveTagState(knownRevision?: unknown): ReturnType<ArchiveService['tagState']>;
   editArchiveTag(raw: unknown): void;
   findArchiveAtPoint(point: unknown, radiusM?: unknown, includeGaze?: unknown): ArchiveNearHit[];
+  findArchiveShotsAtPoint(point: unknown, options?: unknown): ArchivePointShotMatch[];
+  readArchivePointFraming(clipPath: unknown, point: unknown, options?: unknown): ArchivePointFramingSample[];
   openArchiveClip(raw: unknown): Promise<PickResult>;
   previewArchiveClip(raw: unknown): Promise<UiSession | null>;
   resolveArchiveClipForReveal(clipPath: unknown): string;
@@ -452,6 +458,26 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         point as LatLon,
         radiusM as number | undefined,
         includeGaze as boolean | undefined,
+      );
+    },
+    findArchiveShotsAtPoint(
+      point: unknown,
+      queryOptions?: unknown,
+    ): ArchivePointShotMatch[] {
+      return requireArchiveService().findShotsAtPoint(
+        point as LatLon,
+        queryOptions as ArchiveShotsAtPointOptions | undefined,
+      );
+    },
+    readArchivePointFraming(
+      clipPath: unknown,
+      point: unknown,
+      framingOptions?: unknown,
+    ): ArchivePointFramingSample[] {
+      return requireArchiveService().readPointFraming(
+        clipPath as string,
+        point as LatLon,
+        framingOptions as ArchivePointFramingOptions | undefined,
       );
     },
     async openArchiveClip(raw: unknown): Promise<PickResult> {

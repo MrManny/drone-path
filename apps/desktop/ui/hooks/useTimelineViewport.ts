@@ -3,24 +3,63 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
-import { fitTimeline, minimumTimelineSpan, panTimeline, zoomTimeline } from '../lib/timelineviewport.js';
+import {
+  fitTimeline,
+  minimumTimelineSpan,
+  panTimeline,
+  zoomTimeline,
+  zoomTimelineToRange,
+} from '../lib/timelineviewport.js';
+
+export interface TimelineInitialRange {
+  startSec: number;
+  endSec: number;
+}
 
 export function timelinePointerFraction(target: HTMLElement, clientX: number): number {
   const { left, width } = target.getBoundingClientRect();
   return width > 0 ? Math.max(0, Math.min(1, (clientX - left) / width)) : 0;
 }
 
-export function useTimelineViewport(src: string, lastFrame: number, fps: number, disabled: boolean) {
+function initialViewportFor(
+  lastFrame: number,
+  fps: number,
+  minSpan: number,
+  canZoom: boolean,
+  initialRange?: TimelineInitialRange | null,
+) {
+  if (canZoom && initialRange) {
+    return zoomTimelineToRange(lastFrame, fps, minSpan, initialRange.startSec, initialRange.endSec);
+  }
+  return fitTimeline(lastFrame);
+}
+
+export function useTimelineViewport(
+  src: string,
+  lastFrame: number,
+  fps: number,
+  disabled: boolean,
+  initialRange?: TimelineInitialRange | null,
+) {
   const hostRef = useRef<HTMLElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
   const minSpan = minimumTimelineSpan(lastFrame, fps);
   const canZoom = !disabled && lastFrame > minSpan;
-  const [recording, setRecording] = useState({ src, lastFrame });
-  const [view, setView] = useState(() => fitTimeline(lastFrame));
+  const rangeStart = initialRange?.startSec;
+  const rangeEnd = initialRange?.endSec;
+  const [recording, setRecording] = useState({ src, lastFrame, rangeStart, rangeEnd });
+  const [view, setView] = useState(() =>
+    initialViewportFor(lastFrame, fps, minSpan, canZoom, initialRange),
+  );
 
-  if (recording.src !== src || recording.lastFrame !== lastFrame) {
-    setRecording({ src, lastFrame });
-    setView(fitTimeline(lastFrame));
+  if (
+    recording.src !== src ||
+    recording.lastFrame !== lastFrame ||
+    recording.rangeStart !== rangeStart ||
+    recording.rangeEnd !== rangeEnd
+  ) {
+    setRecording({ src, lastFrame, rangeStart, rangeEnd });
+    setView(initialViewportFor(lastFrame, fps, minSpan, canZoom, initialRange));
   }
 
   const fitted = view.span === lastFrame;

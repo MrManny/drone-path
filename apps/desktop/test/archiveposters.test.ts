@@ -22,6 +22,9 @@ describe('posterIdFor', () => {
     expect(id1).toBe(id2);
     expect(posterIdFor(canonical, 1001, 2048)).not.toBe(id1);
     expect(posterIdFor(canonical, 1000, 4096)).not.toBe(id1);
+    expect(posterIdFor(canonical, 1000, 2048, 0)).not.toBe(id1);
+    expect(posterIdFor(canonical, 1000, 2048, 12.5)).not.toBe(posterIdFor(canonical, 1000, 2048, 0));
+    expect(posterIdFor(canonical, 1000, 2048, null)).toBe(id1);
   });
 });
 
@@ -309,5 +312,46 @@ describe('createArchivePosters', () => {
     expect(vf).toContain('scale=480:270:force_original_aspect_ratio=increase,crop=480:270,setsar=1');
     expect(vf).toContain(filter);
     expect(vf).toContain('tile=8x1');
+  });
+
+  it('extracts shot thumbnails at closestSampleTimeSec without colliding with mid-clip posters', async () => {
+    const root = tmpDir();
+    const cacheDir = path.join(root, 'posters');
+    const videoPath = path.join(root, 'DJI_0002.MP4');
+    fs.writeFileSync(videoPath, 'video-bytes');
+
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      fs.writeFileSync(args.at(-1)!, 'jpeg-bytes');
+    });
+    const posters = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
+    const midId = posters.register({
+      path: videoPath,
+      mtimeMs: 1000,
+      size: 2000,
+      durationSec: 20,
+      availability: 'online',
+    });
+    const shotId = posters.register({
+      path: videoPath,
+      mtimeMs: 1000,
+      size: 2000,
+      durationSec: 20,
+      availability: 'online',
+      seekSec: 14.5,
+    });
+    expect(shotId).not.toBe(midId);
+
+    await expect(posters.resolvePoster(midId)).resolves.toBe(path.join(cacheDir, `${midId}.jpg`));
+    await expect(posters.resolvePoster(shotId)).resolves.toBe(path.join(cacheDir, `${shotId}.jpg`));
+    expect(runFfmpeg).toHaveBeenNthCalledWith(
+      1,
+      TOOLS.ffmpeg,
+      expect.arrayContaining(['-ss', '10.000', '-i', videoPath]),
+    );
+    expect(runFfmpeg).toHaveBeenNthCalledWith(
+      2,
+      TOOLS.ffmpeg,
+      expect.arrayContaining(['-ss', '14.500', '-i', videoPath]),
+    );
   });
 });
