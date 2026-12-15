@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { IpcAck } from '../../shared/ipc.js';
 import { usePersistedPreference } from '../../ui/hooks/usePersistedPreference.js';
 import type { PersistedPreference } from '../../ui/hooks/usePersistedPreference.js';
 
@@ -13,7 +14,7 @@ afterEach(() => {
 
 function installBridge(
   getValue: () => Promise<number>,
-  saveValue = vi.fn(async (_value: number) => {}),
+  saveValue: (value: number) => Promise<IpcAck | void> = vi.fn(async (_value: number) => {}),
 ) {
   const bridge = { getValue: vi.fn(getValue), saveValue };
   (window as { dronepath?: unknown }).dronepath = bridge;
@@ -81,5 +82,30 @@ describe('usePersistedPreference', () => {
     act(() => result.current[2]((prev) => prev + 1));
     expect(result.current[0]).toBe(5);
     expect(saveValue).toHaveBeenCalledTimes(1);
+  });
+  describe.for([
+    {
+      name: 'a rejected save',
+      save: async (): Promise<IpcAck> => {
+        throw new Error('disk gone');
+      },
+      code: 'BACKEND_ERROR',
+    },
+    {
+      name: 'a failed ack',
+      save: async (): Promise<IpcAck> => ({ ok: false, code: 'FS_DISK_FULL', detail: 'no space' }),
+      code: 'FS_DISK_FULL',
+    },
+  ])('reports $name', ({ save, code }) => {
+    it('warns and keeps the new value', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      installBridge(async () => 1, save);
+      const { result } = renderHook(() => usePersistedPreference(PREFERENCE));
+
+      act(() => result.current[1](6));
+      await act(async () => {});
+      expect(result.current[0]).toBe(6);
+      expect(warn).toHaveBeenCalledWith('preference save failed', expect.objectContaining({ code }));
+    });
   });
 });
