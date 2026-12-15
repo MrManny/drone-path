@@ -8,13 +8,6 @@ import type { MapStyle } from 'drone-path-engine/config';
 import { readArchiveMapColors } from '../lib/archivemapcolors.js';
 import type { ArchiveMapColors } from '../lib/archivemapcolors.js';
 import { tileOptionsFor, tileUrlFor } from '../lib/archivemapstyle.js';
-import { useLatestRef } from './useLatestRef.js';
-
-/** Map-wide steps that must run when the map is created, before any layer draws, and before it is removed. */
-export interface LeafletMapLifecycle {
-  onCreate: (map: Leaflet.Map, L: typeof Leaflet) => void;
-  onRemove: (map: Leaflet.Map) => void;
-}
 
 export interface LeafletMapHandles {
   leafletRef: RefObject<typeof Leaflet | null>;
@@ -30,14 +23,12 @@ export interface LeafletMapHandles {
 export function useLeafletMap(
   hostRef: RefObject<HTMLDivElement | null>,
   style: MapStyle,
-  lifecycle: LeafletMapLifecycle,
 ): LeafletMapHandles {
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const colorsRef = useRef<ArchiveMapColors | null>(null);
   const rendererRef = useRef<Leaflet.Canvas | null>(null);
   const vectorGroupRef = useRef<Leaflet.LayerGroup | null>(null);
-  const lifecycleRef = useLatestRef(lifecycle);
   const [mapReady, setMapReady] = useState(false);
   const [tilesLoading, setTilesLoading] = useState(false);
 
@@ -45,7 +36,6 @@ export function useLeafletMap(
     const host = hostRef.current;
     if (!host) return;
     let cancelled = false;
-    let removeMap: (() => void) | null = null;
 
     const resizeObserver = new ResizeObserver(() => {
       mapRef.current?.invalidateSize({ animate: false, pan: true });
@@ -72,22 +62,19 @@ export function useLeafletMap(
       mapRef.current = map;
 
       vectorGroupRef.current = L.layerGroup().addTo(map);
-      removeMap = () => lifecycleRef.current.onRemove(map);
-      lifecycleRef.current.onCreate(map, L);
       setMapReady(true);
     })();
 
     return () => {
       cancelled = true;
       resizeObserver.disconnect();
-      removeMap?.();
       mapRef.current?.remove();
       mapRef.current = null;
       leafletRef.current = null;
       rendererRef.current = null;
       vectorGroupRef.current = null;
     };
-  }, [hostRef, lifecycleRef]);
+  }, [hostRef]);
 
   useEffect(() => {
     const L = leafletRef.current;

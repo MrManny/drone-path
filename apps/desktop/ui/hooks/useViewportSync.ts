@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type * as Leaflet from 'leaflet';
 
 import type { Bbox } from 'drone-path-core/geo';
@@ -8,7 +8,7 @@ import { computeItemsBounds } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem } from '../lib/archivecluster.js';
 import { boundsToBbox, latLonOf, toLeafletBounds } from '../lib/archivemapgeometry.js';
 import type { ArchiveMapView } from './useArchiveWorkspace.js';
-import type { LeafletMapLifecycle } from './useLeafletMap.js';
+import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
 const VIEWPORT_DEBOUNCE_MS = 180;
@@ -29,8 +29,6 @@ export interface ViewportSyncOptions {
 
 export interface ViewportSync {
   zoom: number;
-  /** Sets the first view and follows map moves; pass to useLeafletMap. */
-  lifecycle: LeafletMapLifecycle;
   canFitAll: boolean;
   handleFitAll: () => void;
 }
@@ -39,18 +37,18 @@ export interface ViewportSync {
  * Restores or auto-fits the first view, fits all on request, and reports the
  * view, bounds and debounced detail viewport to the caller.
  */
-export function useViewportSync({
-  spatialItems,
-  spatialBounds,
-  libraryBounds,
-  initialMapView,
-  onBoundsChange,
-  onDetailViewportChange,
-  onMapViewChange,
-}: ViewportSyncOptions): ViewportSync {
-  const leafletRef = useRef<typeof Leaflet | null>(null);
-  const mapRef = useRef<Leaflet.Map | null>(null);
-  const [mapReady, setMapReady] = useState(false);
+export function useViewportSync(
+  { leafletRef, mapRef, mapReady }: LeafletMapHandles,
+  {
+    spatialItems,
+    spatialBounds,
+    libraryBounds,
+    initialMapView,
+    onBoundsChange,
+    onDetailViewportChange,
+    onMapViewChange,
+  }: ViewportSyncOptions,
+): ViewportSync {
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
@@ -133,46 +131,48 @@ export function useViewportSync({
     [emitBounds, emitMapView, runProgrammaticMove],
   );
 
-  const lifecycle = useMemo<LeafletMapLifecycle>(() => ({
-    onCreate: (map, L) => {
-      leafletRef.current = L;
-      mapRef.current = map;
-      const initialBounds = computeItemsBounds(spatialItemsRef.current);
-      const savedView = initialMapViewRef.current;
-      if (!savedView && initialBounds) {
-        hasAutoFittedRef.current = true;
-        fitMapTo(map, L, initialBounds);
-      } else {
-        // Restoring a saved view marks auto-fit done so spatialBounds updates do not override it.
-        if (savedView) hasAutoFittedRef.current = true;
-        runProgrammaticMove(map, () => {
-          if (savedView) map.setView([savedView.center.lat, savedView.center.lon], savedView.zoom);
-          else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-        });
-        setZoom(map.getZoom());
-        emitBounds(map);
-      }
+  // A layout effect sets the first view before the tile and layer effects draw, and its
+  // cleanup flushes a pending detail viewport before useLeafletMap removes the map.
+  useLayoutEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!mapReady || !L || !map) return;
 
-      const handleMoveOrZoom = () => {
-        setZoom(map.getZoom());
-        scheduleViewportUpdate(map);
-        emitBounds(map);
-        emitMapView(map);
-      };
-      map.on('zoomend', handleMoveOrZoom);
-      map.on('moveend', handleMoveOrZoom);
-      setMapReady(true);
-    },
-    onRemove: (map) => {
+    const initialBounds = computeItemsBounds(spatialItemsRef.current);
+    const savedView = initialMapViewRef.current;
+    if (!savedView && initialBounds) {
+      hasAutoFittedRef.current = true;
+      fitMapTo(map, L, initialBounds);
+    } else {
+      // Restoring a saved view marks auto-fit done so spatialBounds updates do not override it.
+      if (savedView) hasAutoFittedRef.current = true;
+      runProgrammaticMove(map, () => {
+        if (savedView) map.setView([savedView.center.lat, savedView.center.lon], savedView.zoom);
+        else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+      });
+      setZoom(map.getZoom());
+      emitBounds(map);
+    }
+
+    const handleMoveOrZoom = () => {
+      setZoom(map.getZoom());
+      scheduleViewportUpdate(map);
+      emitBounds(map);
+      emitMapView(map);
+    };
+    map.on('zoomend', handleMoveOrZoom);
+    map.on('moveend', handleMoveOrZoom);
+
+    return () => {
+      map.off('zoomend', handleMoveOrZoom);
+      map.off('moveend', handleMoveOrZoom);
       if (viewportTimerRef.current) {
         clearTimeout(viewportTimerRef.current);
         viewportTimerRef.current = null;
         emitDetailViewport(map);
       }
-      mapRef.current = null;
-      leafletRef.current = null;
-    },
-  }), [emitBounds, emitDetailViewport, emitMapView, fitMapTo, initialMapViewRef, runProgrammaticMove, scheduleViewportUpdate, spatialItemsRef]);
+    };
+  }, [emitBounds, emitDetailViewport, emitMapView, fitMapTo, initialMapViewRef, leafletRef, mapReady, mapRef, runProgrammaticMove, scheduleViewportUpdate, spatialItemsRef]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -184,7 +184,7 @@ export function useViewportSync({
       pendingFitAllRef.current = false;
       fitMapTo(map, L, fitTarget);
     }
-  }, [fitMapTo, fitTarget, mapReady]);
+  }, [fitMapTo, fitTarget, leafletRef, mapReady, mapRef]);
 
   const handleFitAll = useCallback(() => {
     if (viewportTimerRef.current) {
@@ -202,7 +202,7 @@ export function useViewportSync({
       lastDetailActiveRef.current = false;
       onDetailViewportChangeRef.current?.(null);
     }
-  }, [fitMapTo, fitTarget, onDetailViewportChangeRef]);
+  }, [fitMapTo, fitTarget, leafletRef, mapRef, onDetailViewportChangeRef]);
 
-  return { zoom, lifecycle, canFitAll: Boolean(fitTarget), handleFitAll };
+  return { zoom, canFitAll: Boolean(fitTarget), handleFitAll };
 }
