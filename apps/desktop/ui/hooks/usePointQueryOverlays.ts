@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Leaflet from 'leaflet';
 
+import { unwrapLongitude } from 'drone-path-core/geo';
 import type { LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
-import { CAMERA_VIEW_COLOR, unwrapLonNear } from 'drone-path-engine/renderer/cameraview';
+import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
 import { latLonOf, queryRadiusForZoom } from '../lib/archivemapgeometry.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
@@ -99,7 +100,7 @@ export function usePointQueryOverlays(
 
     const vertices: Leaflet.LatLngTuple[] = previewFootprint.map(({ lat, lon }) => [
       lat,
-      unwrapLonNear(lon, pointQueryCoord.lon),
+      unwrapLongitude(lon, pointQueryCoord.lon),
     ]);
     const infoColor = colors.info || CAMERA_VIEW_COLOR;
     const renderer = rendererRef.current ?? undefined;

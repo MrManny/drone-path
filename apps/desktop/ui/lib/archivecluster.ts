@@ -1,4 +1,4 @@
-import { clampMercatorLatitude, project } from 'drone-path-core/geo';
+import { clampMercatorLatitude, project, wrapLongitudeAnyTurn } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 
 import type {
@@ -39,13 +39,6 @@ export interface ArchiveClusterResult {
   items: ArchiveMapClipItem[];
 }
 
-export function wrapLon(lon: number): number {
-  if (!Number.isFinite(lon)) return 0;
-  if (lon >= -180 && lon <= 180) return lon;
-  const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
-  return wrapped === -180 && lon > 0 ? 180 : wrapped;
-}
-
 export function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
   if (clip.bbox) return clip.bbox;
   let minLat = Infinity;
@@ -71,12 +64,12 @@ export function clipBounds(clip: ArchiveFlightClipDto): Bbox | null {
 function centroidOfClip(bounds: Bbox, track: readonly (readonly ArchiveTrackPoint[])[]): { lat: number; lon: number } {
   const lat = clampMercatorLatitude((bounds.minLat + bounds.maxLat) / 2);
   if (bounds.minLon <= bounds.maxLon) {
-    return { lat, lon: wrapLon((bounds.minLon + bounds.maxLon) / 2) };
+    return { lat, lon: wrapLongitudeAnyTurn((bounds.minLon + bounds.maxLon) / 2) };
   }
   const firstPoint = track.find((seg) => seg.length > 0)?.[0];
   return {
     lat: firstPoint ? clampMercatorLatitude(firstPoint.lat) : lat,
-    lon: firstPoint ? wrapLon(firstPoint.lon) : wrapLon(bounds.minLon),
+    lon: firstPoint ? wrapLongitudeAnyTurn(firstPoint.lon) : wrapLongitudeAnyTurn(bounds.minLon),
   };
 }
 
