@@ -3,9 +3,15 @@ import type { Bbox, LatLon } from './geo.js';
 import { bboxIntersects } from './spatial.js';
 
 const MIN_DOWN = Math.sin(5 * DEG_TO_RAD);
+const EDGE_EPSILON = 1e-9;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
 
 export const DEFAULT_CAMERA_FOV = { horizontalDeg: 75, verticalDeg: 50 } as const;
+
+export interface CameraFov {
+  horizontalDeg: number;
+  verticalDeg: number;
+}
 
 export interface GroundCamera extends LatLon {
   altitudeM: number;
@@ -16,9 +22,33 @@ export interface GroundCamera extends LatLon {
 
 export type GroundFootprint = LatLon[];
 
-export function projectGroundFootprint(
-  camera: GroundCamera, fov: { horizontalDeg: number; verticalDeg: number } = DEFAULT_CAMERA_FOV,
-): GroundFootprint | null {
+export interface FrameProjection {
+  /** Normalized horizontal coordinate in the frame (-1 = left edge, 0 = center, +1 = right edge). */
+  x: number;
+  /** Normalized vertical coordinate in the frame (-1 = bottom edge, 0 = center, +1 = top edge). */
+  y: number;
+  /** Distance from frame center as a percentage of the distance to the frame edge in the same direction (0 = center, 100 = edge). */
+  centerDistancePct: number;
+  /** True when the point lies inside or on the boundary of the camera frame. */
+  inFrame: boolean;
+}
+
+interface ParsedCameraModel {
+  lat: number;
+  lon: number;
+  altitudeM: number;
+  cosLat: number;
+  sinPitch: number;
+  cosPitch: number;
+  sinYaw: number;
+  cosYaw: number;
+  sinRoll: number;
+  cosRoll: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+
+function parseCameraModel(camera: GroundCamera, fov: CameraFov): ParsedCameraModel | null {
   const { lat, lon, altitudeM, pitchDeg, yawDeg, rollDeg = 0 } = camera;
   const { horizontalDeg, verticalDeg } = fov;
   if (![lat, lon, altitudeM, pitchDeg, yawDeg, rollDeg, horizontalDeg, verticalDeg].every(Number.isFinite)
@@ -28,26 +58,89 @@ export function projectGroundFootprint(
   const pitch = -pitchDeg * DEG_TO_RAD;
   const yaw = yawDeg * DEG_TO_RAD;
   const roll = rollDeg * DEG_TO_RAD;
-  const halfWidth = Math.tan(horizontalDeg * DEG_TO_RAD / 2);
-  const halfHeight = Math.tan(verticalDeg * DEG_TO_RAD / 2);
+  return {
+    lat,
+    lon,
+    altitudeM,
+    cosLat: Math.cos(lat * DEG_TO_RAD),
+    sinPitch: pitchDeg === -90 ? 1 : Math.sin(pitch),
+    cosPitch: pitchDeg === -90 ? 0 : Math.cos(pitch),
+    sinYaw: Math.sin(yaw),
+    cosYaw: Math.cos(yaw),
+    sinRoll: Math.sin(roll),
+    cosRoll: Math.cos(roll),
+    halfWidth: Math.tan(horizontalDeg * DEG_TO_RAD / 2),
+    halfHeight: Math.tan(verticalDeg * DEG_TO_RAD / 2),
+  };
+}
+
+export function projectGroundFootprint(
+  camera: GroundCamera, fov: CameraFov = DEFAULT_CAMERA_FOV,
+): GroundFootprint | null {
+  const model = parseCameraModel(camera, fov);
+  if (!model) return null;
+  const {
+    lat, lon, altitudeM, cosLat, sinPitch, cosPitch, sinYaw, cosYaw, sinRoll, cosRoll, halfWidth, halfHeight,
+  } = model;
   const polygon: GroundFootprint = [];
   const offsets: number[] = [];
   for (const [x, y] of CORNERS) {
-    const right = x * halfWidth * Math.cos(roll) - y * halfHeight * Math.sin(roll);
-    const up = x * halfWidth * Math.sin(roll) + y * halfHeight * Math.cos(roll);
-    const down = Math.sin(pitch) - up * Math.cos(pitch);
+    const right = x * halfWidth * cosRoll - y * halfHeight * sinRoll;
+    const up = x * halfWidth * sinRoll + y * halfHeight * cosRoll;
+    const down = sinPitch - up * cosPitch;
     if (down < MIN_DOWN * Math.hypot(1, right, up)) return null;
     const depth = altitudeM / down;
-    const forward = Math.cos(pitch) + up * Math.sin(pitch);
-    const north = depth * (forward * Math.cos(yaw) - right * Math.sin(yaw));
-    const east = depth * (forward * Math.sin(yaw) + right * Math.cos(yaw));
+    const forward = cosPitch + up * sinPitch;
+    const north = depth * (forward * cosYaw - right * sinYaw);
+    const east = depth * (forward * sinYaw + right * cosYaw);
     const vertexLat = lat + north / METERS_PER_DEGREE;
-    const deltaLon = east / (METERS_PER_DEGREE * Math.cos(lat * DEG_TO_RAD));
+    const deltaLon = east / (METERS_PER_DEGREE * cosLat);
     if (Math.abs(vertexLat) >= 90 || Math.abs(deltaLon) >= 90) return null;
     offsets.push(deltaLon);
     polygon.push({ lat: vertexLat, lon: normalizeLongitude(lon + deltaLon) });
   }
   return Math.max(...offsets) - Math.min(...offsets) >= 180 ? null : polygon;
+}
+
+/**
+ * Projects a ground point into normalized 2D camera frame coordinates using the pinhole perspective model.
+ * Returns `null` when the camera parameters are invalid, the point is outside the flat-earth hemisphere,
+ * or the point lies on or behind the camera image plane.
+ */
+export function projectPointToFrame(
+  camera: GroundCamera, point: LatLon, fov: CameraFov = DEFAULT_CAMERA_FOV,
+): FrameProjection | null {
+  const model = parseCameraModel(camera, fov);
+  if (!model) return null;
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)
+    || Math.abs(point.lat) >= 90 || Math.abs(point.lon) > 180) return null;
+
+  const deltaLon = normalizeLongitude(point.lon - model.lon);
+  if (Math.abs(deltaLon) >= 90) return null;
+
+  const north = (point.lat - model.lat) * METERS_PER_DEGREE;
+  const east = deltaLon * METERS_PER_DEGREE * model.cosLat;
+  const hForward = north * model.cosYaw + east * model.sinYaw;
+  const hRight = -north * model.sinYaw + east * model.cosYaw;
+  const hDown = model.altitudeM;
+
+  const depthCam = hForward * model.cosPitch + hDown * model.sinPitch;
+  if (depthCam <= 0) return null;
+  const depthUp = hForward * model.sinPitch - hDown * model.cosPitch;
+
+  const rightNorm = hRight / depthCam;
+  const upNorm = depthUp / depthCam;
+  const rawX = (rightNorm * model.cosRoll + upNorm * model.sinRoll) / model.halfWidth;
+  const rawY = (-rightNorm * model.sinRoll + upNorm * model.cosRoll) / model.halfHeight;
+
+  const maxAbs = Math.max(Math.abs(rawX), Math.abs(rawY));
+  const inFrame = maxAbs <= 1 + EDGE_EPSILON;
+  const clampEdge = (value: number) => (inFrame && Math.abs(value) > 1 ? Math.sign(value) : value === 0 ? 0 : value);
+  const x = clampEdge(rawX);
+  const y = clampEdge(rawY);
+  const centerDistancePct = (inFrame && maxAbs > 1 ? 1 : maxAbs) * 100;
+
+  return { x, y, centerDistancePct, inFrame };
 }
 
 export function footprintBbox(polygon: readonly LatLon[]): Bbox {
