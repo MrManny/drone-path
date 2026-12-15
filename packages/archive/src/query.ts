@@ -182,14 +182,13 @@ export function nearArchive(
   includeTrack = true,
 ): NearHit[] {
   return withArchiveStore(db, (store) => {
-    let hits: { key: string; hit: NearHit }[] = [];
-    const { fullTracks } = store.readNearCandidates(radiusBbox(point, radiusM), includeGaze ? point : undefined, tags, {
-      trackless: true,
-      tracksFor: (candidates) => {
-        hits = matchNearCandidates(point, radiusM, candidates);
-        return includeTrack ? [...new Set(hits.map(({ key }) => key))] : [];
+    const { selection: hits, fullTracks } = store.readNearSelection(
+      radiusBbox(point, radiusM), includeGaze ? point : undefined, tags,
+      (candidates) => {
+        const matches = matchNearCandidates(point, radiusM, candidates);
+        return { selection: matches, trackKeys: includeTrack ? [...new Set(matches.map(({ key }) => key))] : [] };
       },
-    });
+    );
     if (includeTrack) for (const { key, hit } of hits) hit.clip.track = fullTracks.get(key) ?? [];
     // Stable sorting preserves clip-key order within each match type for equal distances.
     return hits.map(({ hit }) => hit).sort((a, b) => a.distanceM - b.distanceM);
@@ -197,7 +196,7 @@ export function nearArchive(
 }
 
 function matchNearCandidates(
-  point: LatLon, radiusM: number, { tracks, gaze }: Omit<NearCandidates, 'fullTracks'>,
+  point: LatLon, radiusM: number, { tracks, gaze }: NearCandidates,
 ): { key: string; hit: NearHit }[] {
   const hits: { key: string; hit: NearHit }[] = [];
   for (const { clip, samples } of tracks) {
