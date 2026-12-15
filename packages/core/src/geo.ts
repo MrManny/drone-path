@@ -25,6 +25,10 @@ export function clampMercatorLatitude(lat: number): number {
   return Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));
 }
 
+export function clampLatitude(lat: number): number {
+  return Math.max(-90, Math.min(90, lat));
+}
+
 export function wrapLongitude(lon: number): number {
   if (lon < -180) return lon + 360;
   if (lon > 180) return lon - 360;
@@ -34,6 +38,15 @@ export function wrapLongitude(lon: number): number {
 // Maps any finite longitude into [-180, 180); +180 becomes -180.
 export function normalizeLongitude(lon: number): number {
   return ((lon + 180) % 360 + 360) % 360 - 180;
+}
+
+// Wraps map coordinates (e.g. Leaflet) that may lie any number of turns away into [-180, 180]:
+// in-range values keep ±180, eastward half turns become +180, and non-finite input becomes 0.
+export function wrapLongitudeAnyTurn(lon: number): number {
+  if (!Number.isFinite(lon)) return 0;
+  if (lon >= -180 && lon <= 180) return lon;
+  const wrapped = normalizeLongitude(lon);
+  return wrapped === -180 && lon > 0 ? 180 : wrapped;
 }
 
 // Shifts lon by whole turns to the copy nearest reference, so paths stay continuous across the antimeridian.

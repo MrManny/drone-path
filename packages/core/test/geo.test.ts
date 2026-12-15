@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bearingDeg,
   circularMeanDeg,
+  clampLatitude,
   haversineM,
   isGpsFix,
   METERS_PER_DEGREE,
@@ -11,6 +12,7 @@ import {
   project,
   unproject,
   unwrapLongitude,
+  wrapLongitudeAnyTurn,
 } from '../src/geo.js';
 import { GPS_FIX_CASES } from '../../../test/fixtures/core.js';
 
@@ -77,6 +79,34 @@ describe('normalizeLongitude', () => {
     { lon: -545, expected: 175 },
   ])('$lon -> $expected', ({ lon, expected }) => {
     expect(normalizeLongitude(lon)).toBeCloseTo(expected, 9);
+  });
+});
+
+describe('wrapLongitudeAnyTurn', () => {
+  it.for([
+    [0, 0],
+    [180, 180],
+    [-180, -180],
+    [190, -170],
+    [-190, 170],
+    [540, 180],
+    [-540, -180],
+    [725, 5],
+    [Number.NaN, 0],
+    [Number.POSITIVE_INFINITY, 0],
+  ])('wraps %s to %s', ([lon, expected]) => {
+    expect(wrapLongitudeAnyTurn(lon)).toBe(expected);
+  });
+});
+
+describe('clampLatitude', () => {
+  it.for([
+    [45, 45],
+    [90, 90],
+    [91, 90],
+    [-95, -90],
+  ])('clamps %s to %s', ([lat, expected]) => {
+    expect(clampLatitude(lat)).toBe(expected);
   });
 });
 

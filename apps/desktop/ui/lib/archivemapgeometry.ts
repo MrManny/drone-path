@@ -1,16 +1,12 @@
 import type * as Leaflet from 'leaflet';
 
+import { clampLatitude, wrapLongitudeAnyTurn } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import { wrapLon } from './archivecluster.js';
 import type { ArchiveMapClipItem, ArchiveMapCluster } from './archivecluster.js';
-
-export function clampLat(lat: number): number {
-  return Math.max(-90, Math.min(90, lat));
-}
 
 /** Normalizes a Leaflet coordinate, which may lie outside ±90/±180, to the app's LatLon. */
 export function latLonOf(latlng: Pick<Leaflet.LatLng, 'lat' | 'lng'>): LatLon {
-  return { lat: clampLat(latlng.lat), lon: wrapLon(latlng.lng) };
+  return { lat: clampLatitude(latlng.lat), lon: wrapLongitudeAnyTurn(latlng.lng) };
 }
 
 export function boundsToBbox(bounds: Leaflet.LatLngBounds): Bbox {
@@ -18,10 +14,10 @@ export function boundsToBbox(bounds: Leaflet.LatLngBounds): Bbox {
   const ne = bounds.getNorthEast();
   const span = ne.lng - sw.lng;
   return {
-    minLat: clampLat(sw.lat),
-    maxLat: clampLat(ne.lat),
-    minLon: span >= 360 ? -180 : wrapLon(sw.lng),
-    maxLon: span >= 360 ? 180 : wrapLon(ne.lng),
+    minLat: clampLatitude(sw.lat),
+    maxLat: clampLatitude(ne.lat),
+    minLon: span >= 360 ? -180 : wrapLongitudeAnyTurn(sw.lng),
+    maxLon: span >= 360 ? 180 : wrapLongitudeAnyTurn(ne.lng),
   };
 }
 
