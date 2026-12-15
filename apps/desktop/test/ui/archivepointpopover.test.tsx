@@ -356,4 +356,45 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(onClearShotFilters).toHaveBeenCalledTimes(1);
   });
+
+  it('supports controlled activeTab and onTabChange callbacks', () => {
+    const onTabChange = vi.fn();
+    const { rerender } = render(
+      <ArchivePointPopover
+        coord={COORD}
+        hits={[]}
+        loading={false}
+        shots={null}
+        shotsLoading={false}
+        activeTab="recordings"
+        onTabChange={onTabChange}
+        onShotFiltersChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    const recordingsTab = screen.getByRole('tab', { name: 'Recordings · 0' });
+    const shotsTab = screen.getByRole('tab', { name: 'Shots' });
+    expect(recordingsTab.getAttribute('aria-selected')).toBe('true');
+    expect(shotsTab.getAttribute('aria-selected')).toBe('false');
+
+    fireEvent.click(shotsTab);
+    expect(onTabChange).toHaveBeenCalledWith('shots');
+
+    rerender(
+      <ArchivePointPopover
+        coord={COORD}
+        hits={[]}
+        loading={false}
+        shots={null}
+        shotsLoading={true}
+        activeTab="shots"
+        onTabChange={onTabChange}
+        onShotFiltersChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(shotsTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Finding matching shots…')).toBeTruthy();
+  });
 });

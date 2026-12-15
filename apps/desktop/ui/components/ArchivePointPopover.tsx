@@ -25,10 +25,10 @@ import {
   countActivePointShotFilters,
   DEFAULT_POINT_SHOT_FILTERS,
 } from '../lib/pointshots.js';
-import type { PointShotFilterState, PreviewTrackSection } from '../lib/pointshots.js';
+import type { PointShotFilterState, PointTrayTab, PreviewTrackSection } from '../lib/pointshots.js';
 import { shotLabel } from '../lib/timelinedata.js';
 
-export type PointTrayTab = 'recordings' | 'shots';
+export type { PointTrayTab };
 
 export interface ShotHighlightRange {
   startSec: number;
@@ -41,6 +41,8 @@ export interface ArchivePointPopoverProps {
   loading: boolean;
   shots?: readonly ArchivePointShotMatch[] | null;
   shotsLoading?: boolean;
+  activeTab?: PointTrayTab;
+  onTabChange?: (tab: PointTrayTab) => void;
   shotFilters?: PointShotFilterState;
   onShotFiltersChange?: (next: PointShotFilterState) => void;
   onClearShotFilters?: () => void;
@@ -88,6 +90,8 @@ export function ArchivePointPopover({
   loading,
   shots,
   shotsLoading = false,
+  activeTab,
+  onTabChange,
   shotFilters = DEFAULT_POINT_SHOT_FILTERS,
   onShotFiltersChange,
   onClearShotFilters,
@@ -100,8 +104,8 @@ export function ArchivePointPopover({
   const locale = useLocale();
   const hasShotsTab =
     shots !== undefined || shotsLoading || onShotFiltersChange !== undefined;
-  const [activeTab, setActiveTab] = useState<PointTrayTab>('recordings');
-  const currentTab: PointTrayTab = hasShotsTab ? activeTab : 'recordings';
+  const [uncontrolledTab, setUncontrolledTab] = useState<PointTrayTab>('recordings');
+  const currentTab: PointTrayTab = hasShotsTab ? (activeTab ?? uncontrolledTab) : 'recordings';
   const panelRef = useRef<HTMLDivElement>(null);
   const recordingsTabRef = useRef<HTMLButtonElement>(null);
   const shotsTabRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +159,8 @@ export function ArchivePointPopover({
   const switchTab = (next: PointTrayTab) => {
     onPreviewFootprint?.(null);
     onPreviewTrackSection?.(null);
-    setActiveTab(next);
+    if (activeTab === undefined) setUncontrolledTab(next);
+    onTabChange?.(next);
   };
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {

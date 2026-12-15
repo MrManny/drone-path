@@ -1,10 +1,13 @@
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
 import type {
+  ArchivePointShotMatch,
   ArchiveShotsAtPointOptions,
   ArchiveShotsAtPointSort,
   ArchiveTrackPoint,
 } from '../../shared/ipc.js';
+
+export type PointTrayTab = 'recordings' | 'shots';
 
 export interface PointShotFilterState {
   minDurationSec: number;
@@ -44,6 +47,55 @@ export function toShotsAtPointOptions(filters: PointShotFilterState): ArchiveSho
     sortBy: filters.sortBy,
     includeTrack: true,
   };
+}
+
+function compareClipAndTime(a: ArchivePointShotMatch, b: ArchivePointShotMatch): number {
+  if (a.clipKey !== b.clipKey) return a.clipKey < b.clipKey ? -1 : 1;
+  if (a.startSec !== b.startSec) return a.startSec - b.startSec;
+  return a.endSec - b.endSec;
+}
+
+/** Matches `packages/archive/src/query.ts` `comparePointShots` ordering and tie-breakers. */
+export function comparePointShots(
+  a: ArchivePointShotMatch,
+  b: ArchivePointShotMatch,
+  sortBy: ArchiveShotsAtPointSort,
+): number {
+  let primary = 0;
+  if (sortBy === 'duration') {
+    primary = b.durationSec - a.durationSec;
+  } else if (sortBy === 'smoothness') {
+    primary = b.smoothness - a.smoothness;
+  } else {
+    if (a.meanCenterDistancePct === null && b.meanCenterDistancePct !== null) primary = 1;
+    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct === null) primary = -1;
+    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct !== null) {
+      primary = a.meanCenterDistancePct - b.meanCenterDistancePct;
+    }
+  }
+  return primary !== 0 ? primary : compareClipAndTime(a, b);
+}
+
+export function matchesPointShotFilters(
+  shot: ArchivePointShotMatch,
+  filters: PointShotFilterState,
+): boolean {
+  if (filters.minDurationSec > 0 && shot.durationSec < filters.minDurationSec) return false;
+  if (filters.segmentType !== '' && shot.motionType !== filters.segmentType) return false;
+  if (filters.minSmoothness !== null && filters.minSmoothness > 0 && shot.smoothness < filters.minSmoothness) {
+    return false;
+  }
+  return true;
+}
+
+/** Derives filtered and sorted point shots client-side from the cached unfiltered archive response. */
+export function filterAndSortPointShots(
+  shots: readonly ArchivePointShotMatch[],
+  filters: PointShotFilterState,
+): ArchivePointShotMatch[] {
+  return shots
+    .filter((shot) => matchesPointShotFilters(shot, filters))
+    .sort((a, b) => comparePointShots(a, b, filters.sortBy));
 }
 
 function interpolatePoint(a: ArchiveTrackPoint, b: ArchiveTrackPoint, targetSec: number): ArchiveTrackPoint {
