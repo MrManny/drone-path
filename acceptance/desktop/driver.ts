@@ -669,6 +669,113 @@ export class DesktopAppDriver {
     });
   }
 
+  private pointTray(): Locator {
+    return this.requirePage().getByRole('region', { name: 'Recordings at selected point', exact: true });
+  }
+
+  private async waitForPointShotsSettled(): Promise<void> {
+    const tray = this.pointTray();
+    await tray.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await tray.getByText('Finding matching shots…', { exact: true }).waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    await poll('the Shots tab results to settle', async () => {
+      return (await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) === 0;
+    });
+  }
+
+  async openPointShotsTab(): Promise<void> {
+    const tray = this.pointTray();
+    await tray.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const shotsTab = tray.getByRole('tab', { name: /^Shots(?:\s*·\s*\d+)?$/ });
+    await shotsTab.click({ timeout: UI_WAIT_MS });
+    await poll('the Shots tab to become active', async () => (await shotsTab.getAttribute('aria-selected')) === 'true');
+    await this.waitForPointShotsSettled();
+  }
+
+  async setPointShotsMinDuration(seconds: number): Promise<void> {
+    const tray = this.pointTray();
+    const input = tray.getByRole('spinbutton', { name: 'Min duration', exact: true });
+    await input.fill(String(seconds));
+    await this.waitForPointShotsSettled();
+  }
+
+  async sortPointShotsBy(optionLabel: string): Promise<void> {
+    const tray = this.pointTray();
+    const select = tray.getByRole('combobox', { name: 'Sort shots', exact: true });
+    await select.selectOption({ label: optionLabel });
+    await this.waitForPointShotsSettled();
+  }
+
+  async assertPointShots(
+    expected: ReadonlyArray<{ recording: string; range: string; centerPctApprox?: number; offline?: boolean }>,
+    forbiddenRecordings: readonly string[] = [],
+  ): Promise<void> {
+    const tray = this.pointTray();
+    const cards = tray.locator('.archive-point-shot-list .archive-point-shot-card');
+    let actual: Array<{
+      recording: string;
+      range: string;
+      metrics: string;
+      badge: string;
+      offline: boolean;
+      disabled: boolean;
+    }> = [];
+    try {
+      await poll('the expected point shots in the Archive tray', async () => {
+        if ((await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) > 0) return false;
+        actual = await cards.evaluateAll((buttons) =>
+          buttons.map((button) => ({
+            recording: button.querySelector('.archive-point-hit-name')?.textContent?.trim() ?? '',
+            range: button.querySelector('.archive-point-hit-time')?.textContent?.trim() ?? '',
+            metrics: button.querySelector('.archive-point-shot-metrics')?.textContent?.trim() ?? '',
+            badge: button.querySelector('.archive-point-match-badge')?.textContent?.trim() ?? '',
+            offline: button.querySelector('.archive-badge-offline')?.textContent?.trim() === 'Offline',
+            disabled: button.getAttribute('aria-disabled') === 'true',
+          })),
+        );
+        if (actual.length !== expected.length) return false;
+        if (actual.some((card) => forbiddenRecordings.includes(card.recording))) return false;
+        return expected.every((row, index) => {
+          const card = actual[index];
+          if (card.recording !== row.recording || card.range !== row.range) return false;
+          if (!card.metrics.includes('Smooth glide')) return false;
+          if (row.centerPctApprox !== undefined) {
+            const match = /^Center (\d+(?:\.\d+)?)%$/u.exec(card.badge);
+            if (!match || Math.abs(Number(match[1]) - row.centerPctApprox) > 5) return false;
+          }
+          if (row.offline !== undefined && (card.offline !== row.offline || card.disabled !== row.offline)) {
+            return false;
+          }
+          return true;
+        });
+      });
+    } catch (cause) {
+      throw new Error(`expected shots ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`, { cause });
+    }
+  }
+
+  async assertNoPointShots(expectedMessage?: string): Promise<void> {
+    const tray = this.pointTray();
+    await poll('empty shot results in the Archive tray', async () => {
+      if ((await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) > 0) return false;
+      const count = await tray.locator('.archive-point-shot-list .archive-point-shot-card').count();
+      if (count !== 0) return false;
+      if (!expectedMessage) return true;
+      const statusText = (await tray.getByRole('status').textContent()) ?? '';
+      return statusText.includes(expectedMessage);
+    });
+  }
+
+  async openShotFromPointTray(recordingName: string, rangeLabel: string): Promise<void> {
+    const tray = this.pointTray();
+    await this.rememberExplorerContext();
+    const button = tray.getByRole('button', {
+      name: `Open ${recordingName} (${rangeLabel}) in Review`,
+      exact: true,
+    });
+    await button.click({ timeout: UI_WAIT_MS });
+    this.selectedRecording = recordingName;
+  }
+
   async assertToggleButtonActive(name: string): Promise<void> {
     await this.requirePage()
       .getByRole('button', { name, exact: true })
@@ -1020,6 +1127,19 @@ export class DesktopAppDriver {
     );
   }
 
+  async assertReviewPausedAt(expectedSec: number, toleranceSec = 0.5): Promise<void> {
+    const page = this.requirePage();
+    await page.waitForFunction(
+      ({ target, tolerance }: { target: number; tolerance: number }) => {
+        const video = document.querySelector('video');
+        return video !== null && video.readyState >= 1 && video.paused && Math.abs(video.currentTime - target) <= tolerance;
+      },
+      { target: expectedSec, tolerance: toleranceSec },
+      { timeout: SLOW_UI_WAIT_MS },
+    );
+    await page.getByRole('button', { name: 'Play', exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
   async setReviewPlayhead(sec: number): Promise<void> {
     const slider = this.requirePage().getByRole('slider', { name: 'Playback position', exact: true });
     await slider.focus();
@@ -1221,6 +1341,57 @@ export class DesktopAppDriver {
   async assertReviewLane(label: string, shown: boolean): Promise<void> {
     const lane = this.reviewTimeline().locator('.timeline-lane-label').filter({ hasText: new RegExp(`^${escapeRegExp(label)}$`) });
     await lane.waitFor({ state: shown ? 'visible' : 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewTimelineHighlightRange(startSec: number, endSec: number): Promise<void> {
+    const timeline = this.reviewTimeline();
+    const highlight = timeline.locator('.timeline-range-highlight[data-highlighted="true"]');
+    await highlight.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const formatTick = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
+    const startLabel = formatTick(startSec);
+    const endLabel = formatTick(endSec);
+    await poll(`the Review timeline to highlight ${startLabel}–${endLabel}`, async () => {
+      return timeline.evaluate((section, { startTick, endTick }) => {
+        const band = section.querySelector<HTMLElement>('.timeline-range-highlight[data-highlighted="true"]');
+        if (!band) return false;
+        const leftPct = Number.parseFloat(band.style.left);
+        const widthPct = Number.parseFloat(band.style.width);
+        if (!(widthPct > 0)) return false;
+        const ticks = [...section.querySelectorAll<HTMLElement>('.ruler-tick')];
+        const first = ticks.find((tick) => tick.textContent?.trim() === startTick);
+        const last = ticks.find((tick) => tick.textContent?.trim() === endTick);
+        if (!first || !last) return true;
+        const firstPct = Number.parseFloat(first.style.left);
+        const lastPct = Number.parseFloat(last.style.left);
+        return Math.abs(leftPct - firstPct) <= 2 && Math.abs(leftPct + widthPct - lastPct) <= 2;
+      }, { startTick: startLabel, endTick: endLabel });
+    });
+  }
+
+  async assertReviewTimelineShowsSmoothGlideAndCenterDistance(rangeText: string): Promise<void> {
+    await this.assertReviewLane('Shot segments', true);
+    await this.assertReviewLane('Distance from frame center', true);
+    const timeline = this.reviewTimeline();
+    const centerLane = timeline.getByRole('group', { name: 'Distance from frame center', exact: true });
+    await centerLane.focus();
+    const tooltip = timeline.getByRole('tooltip');
+    await tooltip.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const terms = await tooltip.evaluate((element) =>
+      Object.fromEntries([...element.querySelectorAll('dt')].map((dt) => [
+        dt.textContent?.trim() ?? '',
+        dt.nextElementSibling?.textContent?.trim() ?? '',
+      ])),
+    );
+    if (terms['Shot segments'] !== 'Smooth glide') {
+      throw new Error(`expected Shot segments 'Smooth glide', got ${JSON.stringify(terms['Shot segments'])}`);
+    }
+    if (terms['Range'] !== rangeText) {
+      throw new Error(`expected Range '${rangeText}', got ${JSON.stringify(terms['Range'])}`);
+    }
+    const distance = terms['Distance from frame center'] ?? '';
+    if (!/^\d+(?:\.\d+)?% \(x -?\d+\.\d{2}, y -?\d+\.\d{2}\)$/u.test(distance)) {
+      throw new Error(`expected estimated Distance from frame center reading, got ${JSON.stringify(distance)}`);
+    }
   }
 
   async hoverReviewTimeline(timeSec: number): Promise<void> {
