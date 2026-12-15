@@ -9,7 +9,7 @@ import { groupFlightMembers } from './flight-members.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
-import type { ArchiveStore, IndexedClip, SegmentFilter, TaggedIndexedClip } from './store.js';
+import type { ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
 
 export { parseDateBound } from './camera-time.js';
 
@@ -176,33 +176,52 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}): Arch
   );
 }
 
+/** With `includeTrack` off, each hit's `clip.track` is empty. */
 export function nearArchive(
   db: string, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
+  includeTrack = true,
 ): NearHit[] {
   return withArchiveStore(db, (store) => {
-    const hits: NearHit[] = [];
-    const { tracks, gaze } = store.readNearCandidates(radiusBbox(point, radiusM), includeGaze ? point : undefined, tags);
-    for (const { clip, samples } of tracks) {
-      const match = nearestOnTrack(point, groupSamples(samples));
-      if (match !== null && match.distanceM <= radiusM) {
-        hits.push({ clip: toClip(clip), ...match, matchType: 'track' });
-      }
+    let hits: { key: string; hit: NearHit }[] = [];
+    const { fullTracks } = store.readNearCandidates(radiusBbox(point, radiusM), includeGaze ? point : undefined, tags, {
+      trackless: true,
+      tracksFor: (candidates) => {
+        hits = matchNearCandidates(point, radiusM, candidates);
+        return includeTrack ? [...new Set(hits.map(({ key }) => key))] : [];
+      },
+    });
+    if (includeTrack) for (const { key, hit } of hits) hit.clip.track = fullTracks.get(key) ?? [];
+    // Stable sorting preserves clip-key order within each match type for equal distances.
+    return hits.map(({ hit }) => hit).sort((a, b) => a.distanceM - b.distanceM);
+  });
+}
+
+function matchNearCandidates(
+  point: LatLon, radiusM: number, { tracks, gaze }: Omit<NearCandidates, 'fullTracks'>,
+): { key: string; hit: NearHit }[] {
+  const hits: { key: string; hit: NearHit }[] = [];
+  for (const { clip, samples } of tracks) {
+    const match = nearestOnTrack(point, groupSamples(samples));
+    if (match !== null && match.distanceM <= radiusM) {
+      hits.push({ key: clip.key, hit: { clip: toClip(clip), ...match, matchType: 'track' } });
     }
-    for (const { clip, samples } of gaze) {
-      const match = samples.find(({ polygon }) => footprintContains(polygon, point));
-      if (match) {
-        hits.push({
+  }
+  for (const { clip, samples } of gaze) {
+    const match = samples.find(({ polygon }) => footprintContains(polygon, point));
+    if (match) {
+      hits.push({
+        key: clip.key,
+        hit: {
           clip: toClip(clip),
           tSec: match.tSec,
           distanceM: 0,
           matchType: 'gaze',
           footprint: match.polygon,
-        });
-      }
+        },
+      });
     }
-    // Stable sorting preserves clip-key order within each match type for equal distances.
-    return hits.sort((a, b) => a.distanceM - b.distanceM);
-  });
+  }
+  return hits;
 }
 
 export function readArchiveClipTags(db: string, indexedPaths: readonly string[]): Map<string, string[]> {

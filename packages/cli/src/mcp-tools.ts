@@ -618,6 +618,8 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
         { lat: args.lat, lon: args.lon },
         args.radiusM ?? DEFAULT_RADIUS_M,
         args.includeGaze ?? false,
+        undefined,
+        false,
       )
         .filter((hit) => isPathInAllowedRoots(hit.clip.path, ctx.allowedRoots))
         .map((hit) => ({ ...hit, clip: withoutTrack(hit.clip) }));
