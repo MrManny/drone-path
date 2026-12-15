@@ -42,6 +42,12 @@ interface ClipFilter {
   tags?: readonly string[];
 }
 
+export interface NearCandidates {
+  tracks: { clip: IndexedFlightClip; samples: SparseSample[] }[];
+  gaze: { clip: TaggedIndexedClip; samples: GazeSample[] }[];
+  fullTracks: Map<string, ScanPoint[][]>;
+}
+
 interface ClipQuery extends ClipFilter {
   /** Widen the bbox match to clips whose great-circle arcs may cross it. */
   includeArcs?: boolean;
@@ -689,15 +695,25 @@ export class ArchiveStore {
     return endpoints;
   }
 
-  /** With `trackless`, candidate records carry an empty track; read full tracks with {@link readClipTracks}. */
-  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[], { trackless = false } = {}) {
+  /**
+   * With `trackless`, candidate records carry an empty track. `tracksFor` picks the clip keys
+   * whose full tracks are returned in `fullTracks`, read in the same transaction as the candidates.
+   */
+  readNearCandidates(
+    bbox: Bbox, point?: LatLon, tags?: readonly string[],
+    { trackless = false, tracksFor }: {
+      trackless?: boolean;
+      tracksFor?: (candidates: Omit<NearCandidates, 'fullTracks'>) => readonly string[];
+    } = {},
+  ): NearCandidates {
     return this.transaction('BEGIN', () => {
       const clips = this.selectClips({ bbox, tags, includeArcs: true, tracklessOnly: trackless });
       const samples = this.readSamplesByClip(clips.map(({ key }) => key));
-      return {
+      const candidates = {
         tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
         gaze: point ? this.selectGazeCandidates(point, tags, trackless) : [],
       };
+      return { ...candidates, fullTracks: this.readClipTracks(tracksFor?.(candidates) ?? []) };
     });
   }
 
