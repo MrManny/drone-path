@@ -553,15 +553,20 @@ export class ArchiveStore {
     this.db.close();
   }
 
-  snapshot(): { revision: number; clips: (IndexedClip & { gazePending: boolean; segmentsPending: boolean })[] } {
+  /** Every indexed clip with its scan state; `tracks: false` returns records with `track: []`. */
+  snapshot({ tracks = true }: { tracks?: boolean } = {}): {
+    revision: number; clips: (IndexedClip & { gazePending: boolean; segmentsPending: boolean })[];
+  } {
+    const record = tracks ? 'clips.record_json' : 'clips.trackless_record_json AS record_json';
     return this.transaction('BEGIN', () => ({
       revision: this.currentIndexRevision(),
       clips: (this.db.prepare(`
-        SELECT clips.*,
+        SELECT clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
+          clips.schema_version, ${record},
           clip_gaze.clip_key IS NULL AND
-            json_extract(record_json, '$.telemetry.method') IS 'dvtm-packets' AS gaze_pending,
+            json_extract(trackless_record_json, '$.telemetry.method') IS 'dvtm-packets' AS gaze_pending,
           segments_indexed = 0 AND
-            json_extract(record_json, '$.status') IS 'ok' AS segments_pending
+            json_extract(trackless_record_json, '$.status') IS 'ok' AS segments_pending
         FROM clips LEFT JOIN clip_gaze USING (clip_key) ORDER BY clip_key
       `).all() as unknown as (ClipRow & { gaze_pending: number; segments_pending: number })[]).map((row) => ({
         ...decodeClip(row),
@@ -636,6 +641,15 @@ export class ArchiveStore {
     return ({ key, record }) => clipMatchesViewport(
       bbox, record.bbox, tracks ? tracks.get(key) ?? [] : record.track, samples.get(key) ?? [],
     );
+  }
+
+  private readTaggedClipsByKey(keys: readonly string[]): Map<string, TaggedIndexedClip> {
+    if (keys.length === 0) return new Map();
+    const rows = this.db.prepare(`
+      SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips
+      WHERE clip_key IN (SELECT value FROM json_each(?))
+    `).all(JSON.stringify(keys)) as unknown as TaggedClipRow[];
+    return new Map(rows.map((row) => [row.clip_key, decodeTaggedClip(row)]));
   }
 
   /** Reads the full `record.track` of each clip in `keys`. */
@@ -991,19 +1005,21 @@ export class ArchiveStore {
       values.push(...segment.values);
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const rows = this.db.prepare(`
-        SELECT clips.*, ${CLIP_TAGS_COLUMN}, ${SEGMENT_COLUMNS}
+        SELECT segments.clip_key, ${SEGMENT_COLUMNS}
         FROM segments JOIN clips USING (clip_key)
         ${where}
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
-      `).all(...values) as unknown as (TaggedClipRow & SegmentRow)[];
+      `).all(...values) as unknown as (SegmentRow & { clip_key: string })[];
 
-      const decoded = rows.map((row) => ({ row, clip: decodeTaggedClip(row) }));
+      const clips = this.readTaggedClipsByKey([...new Set(rows.map(({ clip_key }) => clip_key))]);
       const matchesViewport = bbox === undefined
         ? undefined
-        : this.viewportMatcher(bbox, decoded.map(({ clip }) => clip));
+        : this.viewportMatcher(bbox, [...clips.values()]);
       const viewportCache = new Map<string, boolean>();
       const results: { clip: TaggedIndexedClip; segment: KinematicShot }[] = [];
-      for (const { row, clip } of decoded) {
+      for (const row of rows) {
+        const clip = clips.get(row.clip_key);
+        if (clip === undefined) continue;
         if (matchesViewport !== undefined) {
           let matches = viewportCache.get(clip.key);
           if (matches === undefined) {

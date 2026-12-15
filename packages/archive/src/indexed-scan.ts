@@ -21,6 +21,8 @@ export interface IndexedScanOptions extends Omit<ScanOptions, 'tools' | 'sidecar
   db: string;
   prune?: boolean;
   getTools: () => Promise<FfmpegToolPaths>;
+  /** Return and report records with `track: []` so rescans skip loading every stored track. */
+  omitTracks?: boolean;
 }
 
 function isMissing(error: unknown): boolean {
@@ -157,13 +159,17 @@ async function scanRoots(
   return { roots, present };
 }
 
+function trackless(record: ScanRecord): ScanRecord {
+  return { ...record, track: [] };
+}
+
 export async function scanArchive(dirs: readonly string[], options: IndexedScanOptions): Promise<ScanRecord[]> {
   return withArchiveStoreAsync(options.db, (store) => indexFolders(store, dirs, options));
 }
 
 async function indexFolders(store: ArchiveStore, dirs: readonly string[], options: IndexedScanOptions): Promise<ScanRecord[]> {
-  const { signal, recurse, prune, onRecord } = options;
-  const { revision, clips } = store.snapshot();
+  const { signal, recurse, prune, onRecord, omitTracks } = options;
+  const { revision, clips } = store.snapshot({ tracks: !omitTracks });
   const previous = new Map(clips.map((clip) => [clip.key, clip]));
   const { roots, present } = await scanRoots(dirs, clips.map(({ record }) => record.path), options);
   const files = await discoverRecordings(present, { recurse, signal });
@@ -199,7 +205,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
   }
 
   const updates = await probeChanges(pending, options);
-  for (const update of updates) records.set(update.record.path, update.record);
+  for (const { record } of updates) records.set(record.path, omitTracks ? trackless(record) : record);
 
   const offline: string[] = [];
   const removed: string[] = [];
@@ -220,13 +226,14 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
 }
 
 async function probeChanges(
-  pending: ReadonlyMap<string, ClipInput>, { concurrency, signal, getTools, onRecord }: IndexedScanOptions,
+  pending: ReadonlyMap<string, ClipInput>, { concurrency, signal, getTools, onRecord, omitTracks }: IndexedScanOptions,
 ): Promise<ClipUpdate[]> {
   if (pending.size === 0) return [];
   const collector = clipUpdateCollector();
   const tools = await getTools();
   const scanned = await scanRecordings([...pending.keys()], {
-    tools, concurrency, signal, onRecord,
+    tools, concurrency, signal,
+    onRecord: onRecord && omitTracks ? (record) => onRecord(trackless(record)) : onRecord,
     sidecarFor: (file) => pending.get(file)?.sidecar,
     ...collector.callbacks,
   });

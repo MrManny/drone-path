@@ -7,3 +7,11 @@ export function isRegularFile(filePath: string): boolean {
     return false;
   }
 }
+
+export async function isRegularFileAsync(filePath: string): Promise<boolean> {
+  try {
+    return (await fs.promises.stat(filePath)).isFile();
+  } catch {
+    return false;
+  }
+}

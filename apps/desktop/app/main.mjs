@@ -367,8 +367,12 @@ export async function handleRequest(controller, tileTraffic, request, csp, root 
       const file = await (plan.kind === 'poster'
         ? controller.resolveArchivePoster(plan.id)
         : controller.resolveArchivePreview(plan.id));
-      if (!file || !fs.existsSync(file)) return notFound(csp, root);
-      return fileResponse(file, 'image/jpeg', 200, csp);
+      if (!file) return notFound(csp, root);
+      try {
+        return await fileResponse(file, 'image/jpeg', 200, csp);
+      } catch {
+        return notFound(csp, root);
+      }
     }
     case 'tile': {
       // Always through the tile traffic: it serves cached tiles immediately,

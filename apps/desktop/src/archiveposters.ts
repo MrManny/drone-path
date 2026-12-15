@@ -8,7 +8,7 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { pathKey } from 'drone-path-core/paths';
 import type { ArchiveAvailability } from '#shared/ipc.js';
 
-import { isRegularFile } from './file-status.js';
+import { isRegularFileAsync } from './file-status.js';
 
 export const POSTER_ID_RE = /^[a-f0-9]{16,64}$/;
 const DEFAULT_MAX_CONCURRENCY = 2;
@@ -34,7 +34,7 @@ export interface ArchivePostersOptions {
   cacheDir: string;
   getTools: () => Promise<FfmpegToolPaths>;
   runFfmpeg?: (ffmpegPath: string, args: readonly string[]) => Promise<void>;
-  isFile?: (filePath: string) => boolean;
+  isFile?: (filePath: string) => Promise<boolean>;
   maxConcurrency?: number;
   log?: (message: string) => void;
 }
@@ -94,7 +94,7 @@ function seekPreviewArgs(videoPath: string, duration: number): string[] {
 export function createArchivePosters(options: ArchivePostersOptions): ArchivePosters {
   const cacheDir = path.resolve(options.cacheDir);
   const previewDir = path.join(path.dirname(cacheDir), 'previews');
-  const isFile = options.isFile ?? isRegularFile;
+  const isFile = options.isFile ?? isRegularFileAsync;
   const runFfmpeg = options.runFfmpeg ?? defaultRunFfmpeg;
   const maxConcurrency = Math.max(1, Math.floor(options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY));
   const log = options.log ?? ((): void => {});
@@ -122,43 +122,42 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
   async function extractImage(
     kind: ArchiveImage, posterId: string, entry: PosterEntry, cacheFile: string,
   ): Promise<string | null> {
-    if (isFile(cacheFile)) return cacheFile;
-    if (entry.availability === 'offline' || !isFile(entry.videoPath)) return null;
+    if (await isFile(cacheFile)) return cacheFile;
 
     const directory = path.dirname(cacheFile);
     const tmpFile = path.join(directory, `${posterId}.${process.pid}.${Date.now()}.tmp.jpg`);
     try {
-      fs.mkdirSync(directory, { recursive: true });
+      await fs.promises.mkdir(directory, { recursive: true });
       const tools = await options.getTools();
       const runImage = (imageArgs: string[]) => runFfmpeg(tools.ffmpeg, [
         '-hide_banner', '-loglevel', 'error', '-y', ...imageArgs, '-frames:v', '1', '-q:v', '5', tmpFile,
       ]);
       if (kind === 'poster') {
         await runImage(posterArgs(entry));
+        if (!(await isFile(tmpFile))) return null;
       } else {
         const duration = positiveDuration(entry.durationSec);
-        const hasOutput = () => (fs.statSync(tmpFile, { throwIfNoEntry: false })?.size ?? 0) > 0;
+        const hasOutput = async () => ((await fs.promises.stat(tmpFile).catch(() => null))?.size ?? 0) > 0;
         if (duration >= 2) {
           try {
             await runImage(seekPreviewArgs(entry.videoPath, duration));
           } catch {
-            fs.rmSync(tmpFile, { force: true });
+            await fs.promises.rm(tmpFile, { force: true });
           }
         }
-        if (!hasOutput()) {
+        if (!(await hasOutput())) {
           await runImage(paddedPreviewArgs(entry.videoPath, duration));
-          if (!hasOutput()) return null;
+          if (!(await hasOutput())) return null;
         }
       }
-      if (!isFile(tmpFile)) return null;
-      fs.renameSync(tmpFile, cacheFile);
+      await fs.promises.rename(tmpFile, cacheFile);
       return cacheFile;
     } catch (error) {
       log(`${kind} extraction failed for ${posterId}: ${errorMessage(error)}`);
       return null;
     } finally {
       try {
-        fs.rmSync(tmpFile, { force: true });
+        await fs.promises.rm(tmpFile, { force: true });
       } catch {
         // Best-effort cleanup of the temporary image.
       }
@@ -168,10 +167,10 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
   async function resolveImage(kind: ArchiveImage, posterId: string): Promise<string | null> {
     if (!POSTER_ID_RE.test(posterId)) return null;
     const cacheFile = path.join(kind === 'poster' ? cacheDir : previewDir, `${posterId}.jpg`);
-    if (isFile(cacheFile)) return cacheFile;
+    if (await isFile(cacheFile)) return cacheFile;
 
     const entry = registry.get(posterId);
-    if (!entry || entry.availability === 'offline' || !isFile(entry.videoPath)) return null;
+    if (!entry || entry.availability === 'offline' || !(await isFile(entry.videoPath))) return null;
 
     const key = `${kind}:${posterId}`;
     const existing = inFlight.get(key);

@@ -523,6 +523,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
         recurse: args.recurse,
         prune: args.prune,
         getTools: ctx.getTools,
+        omitTracks: true,
         onRecord: (record) =>
           ctx.log(`archive_scan ${record.status}: ${path.basename(record.path)}`),
       });
