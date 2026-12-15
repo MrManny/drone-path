@@ -274,6 +274,7 @@ describe('MCP stdio protocol', () => {
       'archive_list_clips',
       'archive_list_flights',
       'archive_find_at_point',
+      'archive_find_shots_at_point',
       'archive_list_segments',
       'archive_tag_clip',
       'archive_untag_clip',
@@ -309,6 +310,9 @@ describe('MCP stdio protocol', () => {
 
     const invalidArgs = await h.callTool('archive_find_at_point', { lat: 999, lon: 0 });
     expect(invalidArgs.envelope.isError).toBe(true);
+
+    const invalidShotsArgs = await h.callTool('archive_find_shots_at_point', { lat: 999, lon: 0 });
+    expect(invalidShotsArgs.envelope.isError).toBe(true);
 
     await h.shutdown();
     expect(h.logs).toEqual([]);

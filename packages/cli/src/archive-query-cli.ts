@@ -2,8 +2,16 @@ import { Option } from 'commander';
 import type { Command } from 'commander';
 import { exportArchiveMap, exportArchiveMarkers, exportArchiveTracks } from 'drone-path-archive/export';
 import { archiveDbPath } from 'drone-path-archive/paths';
-import { DEFAULT_RADIUS_M, listArchive, listArchiveFlights, listArchiveSegments, nearArchive, parseDateBound } from 'drone-path-archive/query';
-import type { ArchiveAvailability, ListFilters } from 'drone-path-archive/query';
+import {
+  DEFAULT_RADIUS_M,
+  findShotsAtPoint,
+  listArchive,
+  listArchiveFlights,
+  listArchiveSegments,
+  nearArchive,
+  parseDateBound,
+} from 'drone-path-archive/query';
+import type { ArchiveAvailability, ListFilters, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/query';
 import {
   DEFAULT_SHARPNESS_QUERY_LIMIT,
   MAX_SHARPNESS_QUERY_LIMIT,
@@ -45,13 +53,17 @@ function availability(text: string): ArchiveAvailability {
   return text;
 }
 
-function nonNegativeSeconds(text: string): number {
-  const value = decimal(text);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error('expected a non-negative timestamp in seconds');
-  }
-  return value;
+function nonNegativeSeconds(label = 'timestamp'): (text: string) => number {
+  return (text) => {
+    const value = decimal(text);
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(`expected a non-negative ${label} in seconds`);
+    }
+    return value;
+  };
 }
+
+export const SHOTS_AT_POINT_SORTS = ['duration', 'smoothness', 'closest-to-center'] as const satisfies readonly ShotsAtPointSort[];
 
 function point(text: string): LatLon {
   const [lat, lon, extra] = text.split(',').map(decimal);
@@ -105,14 +117,29 @@ function queryOptions(command: Command): Command {
     ]);
 }
 
-function listFilters(command: Command): Command {
-  return command.option('--in-bbox <s,w,n,e>', 'filter clips by a viewport bounding box', bbox)
-    .option('--after <date>', 'earliest camera date or timestamp, inclusive', parseDateBound)
-    .option('--before <date>', 'latest camera date or timestamp, exclusive', parseDateBound)
-    .option('--min-dist <m>', 'minimum track distance in meters', meters)
+function shotFilters(command: Command): Command {
+  return command
     .option('--status <state>', 'filter by online or offline availability', availability)
     .addOption(new Option('--segment-type <type>', 'filter by kinematic shot segment type').choices([...SHOT_TYPES]))
     .option('--min-smoothness <score>', 'minimum segment smoothness score between 0 and 1', unitInterval('smoothness score'));
+}
+
+function listFilters(command: Command): Command {
+  return shotFilters(
+    command.option('--in-bbox <s,w,n,e>', 'filter clips by a viewport bounding box', bbox)
+      .option('--after <date>', 'earliest camera date or timestamp, inclusive', parseDateBound)
+      .option('--before <date>', 'latest camera date or timestamp, exclusive', parseDateBound)
+      .option('--min-dist <m>', 'minimum track distance in meters', meters),
+  );
+}
+
+interface ShotsAtOptions extends QueryOptions {
+  minDuration?: number;
+  status?: ArchiveAvailability;
+  segmentType?: ShotType;
+  minSmoothness?: number;
+  sort: ShotsAtPointSort;
+  tag?: string[];
 }
 
 interface ExportOptions extends ListOptions {
@@ -179,6 +206,51 @@ export function addArchiveQueries(program: Command): void {
       }
     });
 
+  shotFilters(queryOptions(program.command('shots-at')))
+    .description('Find continuous camera-view shot ranges covering a location.')
+    // Commander treats a negative coordinate pair as an option, but the
+    // required argument parser still rejects anything besides a coordinate.
+    .allowUnknownOption()
+    .argument('<lat,lon>', 'query latitude and longitude', point)
+    .option('--min-duration <sec>', 'minimum continuous shot duration in seconds', nonNegativeSeconds('duration'))
+    .addOption(
+      new Option('--sort <order>', 'sort order for matching shots')
+        .choices([...SHOTS_AT_POINT_SORTS])
+        .default('duration'),
+    )
+    .action((location: LatLon, options: ShotsAtOptions) => {
+      const queryOpts: ShotsAtPointOptions = {
+        sortBy: options.sort,
+        ...(options.minDuration !== undefined ? { minDurationSec: options.minDuration } : {}),
+        ...(options.segmentType !== undefined ? { segmentType: options.segmentType } : {}),
+        ...(options.minSmoothness !== undefined ? { minSmoothness: options.minSmoothness } : {}),
+        ...(options.status !== undefined ? { availability: options.status } : {}),
+        ...(options.tag !== undefined ? { tags: options.tag } : {}),
+      };
+      const matches = findShotsAtPoint(archiveDbPath(options.archiveDb), location, queryOpts);
+      if (options.json) {
+        writeJson(matches);
+        return;
+      }
+      for (const match of matches) {
+        const center = match.meanCenterDistancePct === null
+          ? 'n/a'
+          : `${match.meanCenterDistancePct.toFixed(1)}%`;
+        const stability = match.framingStability === null
+          ? 'n/a'
+          : match.framingStability.toFixed(3);
+        const closest = match.closestSampleTimeSec === null
+          ? 'n/a'
+          : `${match.closestSampleTimeSec}s`;
+        process.stdout.write(
+          `${match.motionType} ${match.startSec.toFixed(1)}s-${match.endSec.toFixed(1)}s ` +
+          `(${match.durationSec.toFixed(1)}s, smoothness ${match.smoothness.toFixed(3)}, ` +
+          `center ${center}, stability ${stability}, closest ${closest}) ` +
+          `[${match.clip.availability}] ${match.clip.path}\n`,
+        );
+      }
+    });
+
   exportOptions(program.command('export-map'))
     .description('Write a standalone HTML map of matching flights.')
     .argument('<out.html>', 'output HTML file')
@@ -213,8 +285,8 @@ export function addArchiveQueries(program: Command): void {
     .description('Query stored sharpness timelines for an indexed recording (works offline).')
     .argument('<video>', 'recording video file path')
     .addOption(new Option('--mode <mode>', 'filter by analysis mode').choices(['sampled', 'every-frame']))
-    .option('--start-sec <sec>', 'earliest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds)
-    .option('--end-sec <sec>', 'latest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds)
+    .option('--start-sec <sec>', 'earliest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds())
+    .option('--end-sec <sec>', 'latest clip-relative timestamp in seconds, inclusive', nonNegativeSeconds())
     .option('--limit <n>', `maximum samples to return (1-${MAX_SHARPNESS_QUERY_LIMIT}, default ${DEFAULT_SHARPNESS_QUERY_LIMIT})`, integerInRange(1, MAX_SHARPNESS_QUERY_LIMIT, `an integer limit between 1 and ${MAX_SHARPNESS_QUERY_LIMIT}`))
     .option('--offset <n>', 'sample offset for pagination', integerInRange(0))
     .option('--ndjson', 'write the full matching timeline as NDJSON to stdout')
