@@ -45,6 +45,11 @@ interface ClipFilter {
 export interface NearCandidates {
   tracks: { clip: IndexedFlightClip; samples: SparseSample[] }[];
   gaze: { clip: TaggedIndexedClip; samples: GazeSample[] }[];
+}
+
+export interface NearSelection<T> {
+  selection: T;
+  /** Full `record.track` of each selected clip key. */
   fullTracks: Map<string, ScanPoint[][]>;
 }
 
@@ -709,26 +714,33 @@ export class ArchiveStore {
     return endpoints;
   }
 
+  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]): NearCandidates {
+    return this.transaction('BEGIN', () => this.selectNearCandidates(bbox, point, tags, false));
+  }
+
   /**
-   * With `trackless`, candidate records carry an empty track. `tracksFor` picks the clip keys
-   * whose full tracks are returned in `fullTracks`, read in the same transaction as the candidates.
+   * Reads near candidates with empty tracks, passes them to `select`, and reads the full tracks
+   * of the clip keys it returns, all in one read transaction.
    */
-  readNearCandidates(
-    bbox: Bbox, point?: LatLon, tags?: readonly string[],
-    { trackless = false, tracksFor }: {
-      trackless?: boolean;
-      tracksFor?: (candidates: Omit<NearCandidates, 'fullTracks'>) => readonly string[];
-    } = {},
-  ): NearCandidates {
+  readNearSelection<T>(
+    bbox: Bbox, point: LatLon | undefined, tags: readonly string[] | undefined,
+    select: (candidates: NearCandidates) => { selection: T; trackKeys: readonly string[] },
+  ): NearSelection<T> {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClips({ bbox, tags, includeArcs: true, tracklessOnly: trackless });
-      const samples = this.readSamplesByClip(clips.map(({ key }) => key));
-      const candidates = {
-        tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
-        gaze: point ? this.selectGazeCandidates(point, tags, trackless) : [],
-      };
-      return { ...candidates, fullTracks: this.readClipTracks(tracksFor?.(candidates) ?? []) };
+      const { selection, trackKeys } = select(this.selectNearCandidates(bbox, point, tags, true));
+      return { selection, fullTracks: this.readClipTracks(trackKeys) };
     });
+  }
+
+  private selectNearCandidates(
+    bbox: Bbox, point: LatLon | undefined, tags: readonly string[] | undefined, trackless: boolean,
+  ): NearCandidates {
+    const clips = this.selectClips({ bbox, tags, includeArcs: true, tracklessOnly: trackless });
+    const samples = this.readSamplesByClip(clips.map(({ key }) => key));
+    return {
+      tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
+      gaze: point ? this.selectGazeCandidates(point, tags, trackless) : [],
+    };
   }
 
   private selectGazeCandidates({ lat, lon }: LatLon, tags?: readonly string[], trackless = false) {
