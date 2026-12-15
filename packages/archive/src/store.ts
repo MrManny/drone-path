@@ -14,7 +14,7 @@ import { bboxIntersects, longitudeRanges, resolveTrackBbox } from 'drone-path-co
 
 import { zonedTimeMs } from './camera-time.js';
 import { gazeBbox } from './gaze.js';
-import type { GazeSample } from './gaze.js';
+import type { GazeSample, TrackSegmentBounds } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
@@ -22,7 +22,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 8;
+export const ARCHIVE_SCHEMA_VERSION = 9;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -51,6 +51,13 @@ export interface NearSelection<T> {
   selection: T;
   /** Full `record.track` of each selected clip key. */
   fullTracks: Map<string, ScanPoint[][]>;
+}
+
+export interface PointShotCandidate {
+  clip: TaggedIndexedClip;
+  gaze: GazeSample[];
+  segments: KinematicShot[];
+  trackSegments: TrackSegmentBounds[];
 }
 
 interface ClipQuery extends ClipFilter {
@@ -328,7 +335,8 @@ const GAZE_SCHEMA = `
     max_lat REAL,
     min_lon REAL,
     max_lon REAL,
-    samples_json TEXT NOT NULL
+    samples_json TEXT NOT NULL,
+    camera_indexed INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   CREATE INDEX clip_gaze_bbox ON clip_gaze (min_lat, max_lat, min_lon, max_lon);
 `;
@@ -550,6 +558,13 @@ export class ArchiveStore {
         // Recompute stored DVTM footprints with compass-aligned gimbal yaw on the next scan.
         this.db.exec('DELETE FROM clip_gaze');
       }
+      if (version < 9) {
+        // Keep existing polygons for older offline records while flagging missing camera pose for rescan backfill.
+        const columns = this.db.prepare('PRAGMA table_info(clip_gaze)').all() as { name: string }[];
+        if (!columns.some((col) => col.name === 'camera_indexed')) {
+          this.db.exec('ALTER TABLE clip_gaze ADD COLUMN camera_indexed INTEGER NOT NULL DEFAULT 0');
+        }
+      }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
   }
@@ -568,7 +583,7 @@ export class ArchiveStore {
       clips: (this.db.prepare(`
         SELECT clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
           clips.schema_version, ${record},
-          clip_gaze.clip_key IS NULL AND
+          (clip_gaze.clip_key IS NULL OR clip_gaze.camera_indexed = 0) AND
             json_extract(trackless_record_json, '$.telemetry.method') IS 'dvtm-packets' AS gaze_pending,
           segments_indexed = 0 AND
             json_extract(trackless_record_json, '$.status') IS 'ok' AS segments_pending
@@ -730,6 +745,93 @@ export class ArchiveStore {
       const { selection, trackKeys } = select(this.selectNearCandidates(bbox, point, tags, true));
       return { selection, fullTracks: this.readClipTracks(trackKeys) };
     });
+  }
+
+  /**
+   * Reads gaze/segment/track-break candidates covering `point` without full tracks, passes them to `select`,
+   * and reads the full tracks of selected clips inside the same read transaction.
+   */
+  readPointShotSelection<T>(
+    point: LatLon,
+    filter: Pick<ClipFilter, 'availability' | 'tags'> & { includeTrack?: boolean },
+    select: (candidates: PointShotCandidate[]) => { selection: T; trackKeys: readonly string[] },
+  ): NearSelection<T> {
+    return this.transaction('BEGIN', () => {
+      const candidates = this.selectPointShotCandidates(point, filter);
+      const { selection, trackKeys } = select(candidates);
+      const fullTracks = filter.includeTrack === false ? new Map<string, ScanPoint[][]>() : this.readClipTracks(trackKeys);
+      return { selection, fullTracks };
+    });
+  }
+
+  readClipGaze(key: string): GazeSample[] {
+    const row = this.statement('SELECT samples_json FROM clip_gaze WHERE clip_key = ?').get(key) as
+      { samples_json: string } | undefined;
+    return row ? JSON.parse(row.samples_json) as GazeSample[] : [];
+  }
+
+  private selectPointShotCandidates(
+    { lat, lon }: LatLon,
+    { availability, tags }: Pick<ClipFilter, 'availability' | 'tags'>,
+  ): PointShotCandidate[] {
+    const longitude = lon === 180 ? -180 : lon;
+    const clauses = [
+      'clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?',
+      'clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?',
+      'EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key)',
+    ];
+    const values: SQLInputValue[] = [lat, lat, longitude, longitude];
+    if (availability !== undefined) {
+      clauses.push('clips.availability = ?');
+      values.push(availability);
+    }
+    const tagFilter = clipTagFilter(tags);
+    if (tagFilter.clause) {
+      clauses.push(tagFilter.clause);
+      values.push(...tagFilter.values);
+    }
+    const rows = this.db.prepare(`
+      SELECT ${TRACKLESS_CLIP_COLUMNS}, clip_gaze.samples_json, ${CLIP_TAGS_COLUMN}
+      FROM clips JOIN clip_gaze USING (clip_key)
+      WHERE ${clauses.join(' AND ')}
+      ORDER BY clips.clip_key
+    `).all(...values) as unknown as (TaggedClipRow & { samples_json: string })[];
+    if (rows.length === 0) return [];
+
+    const keysJson = JSON.stringify(rows.map((row) => row.clip_key));
+    const segmentRows = this.db.prepare(`
+      SELECT clip_key, ${SEGMENT_COLUMNS}
+      FROM segments
+      WHERE clip_key IN (SELECT value FROM json_each(?))
+      ORDER BY clip_key ASC, segment_index ASC
+    `).all(keysJson) as unknown as (SegmentRow & { clip_key: string })[];
+    const segmentsByClip = new Map<string, KinematicShot[]>();
+    for (const row of segmentRows) {
+      const list = segmentsByClip.get(row.clip_key) ?? [];
+      list.push(decodeSegment(row));
+      segmentsByClip.set(row.clip_key, list);
+    }
+
+    const boundRows = this.db.prepare(`
+      SELECT clip_key, MIN(t_sec) AS min_t_sec, MAX(t_sec) AS max_t_sec
+      FROM clip_samples
+      WHERE clip_key IN (SELECT value FROM json_each(?))
+      GROUP BY clip_key, segment
+      ORDER BY clip_key ASC, segment ASC
+    `).all(keysJson) as unknown as { clip_key: string; min_t_sec: number; max_t_sec: number }[];
+    const boundsByClip = new Map<string, TrackSegmentBounds[]>();
+    for (const row of boundRows) {
+      const list = boundsByClip.get(row.clip_key) ?? [];
+      list.push({ minTSec: row.min_t_sec, maxTSec: row.max_t_sec });
+      boundsByClip.set(row.clip_key, list);
+    }
+
+    return rows.map((row) => ({
+      clip: decodeTaggedClip(row),
+      gaze: JSON.parse(row.samples_json) as GazeSample[],
+      segments: segmentsByClip.get(row.clip_key) ?? [],
+      trackSegments: boundsByClip.get(row.clip_key) ?? [],
+    }));
   }
 
   private selectNearCandidates(
@@ -1277,9 +1379,11 @@ export class ArchiveStore {
     this.statement('DELETE FROM clip_gaze WHERE clip_key = ?').run(key);
     if (!gaze) return;
     const bbox = gazeBbox(gaze);
-    this.statement('INSERT INTO clip_gaze VALUES (?, ?, ?, ?, ?, ?)').run(
+    this.statement(
+      'INSERT INTO clip_gaze (clip_key, min_lat, max_lat, min_lon, max_lon, samples_json, camera_indexed) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ).run(
       key, bbox?.minLat ?? null, bbox?.maxLat ?? null, bbox?.minLon ?? null, bbox?.maxLon ?? null,
-      JSON.stringify(gaze),
+      JSON.stringify(gaze), 1,
     );
   }
 
