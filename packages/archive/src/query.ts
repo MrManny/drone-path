@@ -159,7 +159,8 @@ export function listArchiveFlightOverviews(db: string, filters: ListFilters = {}
   return listArchiveFlights(db, filters, { overview: true });
 }
 
-export function listArchiveSegments(db: string, filters: ListFilters = {}): ArchiveSegment[] {
+/** With `includeTrack` off, each segment's `clip.track` is empty. */
+export function listArchiveSegments(db: string, filters: ListFilters = {}, includeTrack = true): ArchiveSegment[] {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   return withArchiveStore(db, (store) =>
@@ -169,6 +170,7 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}): Arch
       segmentType: segmentFilter?.segmentType,
       minSmoothness: segmentFilter?.minSmoothness,
       tags: filters.tags,
+      tracklessOnly: !includeTrack,
     }).flatMap(({ clip: indexed, segment }) => {
       const clip = toClip(indexed);
       return matchesMetadata(clip, filters) ? [{ clip, ...segment }] : [];

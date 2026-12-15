@@ -637,21 +637,21 @@ export class ArchiveStore {
   }
 
   private viewportMatcher(
-    bbox: Bbox, clips: readonly IndexedClip[], overviewOnly = false,
+    bbox: Bbox, clips: readonly IndexedClip[], reducedTracks = false,
   ): (clip: IndexedClip) => boolean {
     const wide = [...new Set(clips.filter(({ record }) => spansAntimeridian(record.bbox)).map(({ key }) => key))];
     const samples = this.readSamplesByClip(wide);
-    // An overview record carries the decimated track, which can drop the fixes that reach the viewport.
-    const tracks = overviewOnly ? this.readClipTracks(wide) : undefined;
+    // Overview and trackless records lack fixes that can reach the viewport.
+    const tracks = reducedTracks ? this.readClipTracks(wide) : undefined;
     return ({ key, record }) => clipMatchesViewport(
       bbox, record.bbox, tracks ? tracks.get(key) ?? [] : record.track, samples.get(key) ?? [],
     );
   }
 
-  private readTaggedClipsByKey(keys: readonly string[]): Map<string, TaggedIndexedClip> {
+  private readTaggedClipsByKey(keys: readonly string[], trackless = false): Map<string, TaggedIndexedClip> {
     if (keys.length === 0) return new Map();
     const rows = this.db.prepare(`
-      SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips
+      SELECT ${trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*'}, ${CLIP_TAGS_COLUMN} FROM clips
       WHERE clip_key IN (SELECT value FROM json_each(?))
     `).all(JSON.stringify(keys)) as unknown as TaggedClipRow[];
     return new Map(rows.map((row) => [row.clip_key, decodeTaggedClip(row)]));
@@ -1006,11 +1006,12 @@ export class ArchiveStore {
     return rows.map(decodeSharpnessSample);
   }
 
+  /** With `tracklessOnly`, each result's `clip.record.track` is empty. */
   listSegments(
-    filters: Omit<ClipFilter, 'segmentFilter'> & SegmentFilter = {},
+    filters: Omit<ClipFilter, 'segmentFilter'> & SegmentFilter & Pick<ClipQuery, 'tracklessOnly'> = {},
   ): { clip: TaggedIndexedClip; segment: KinematicShot }[] {
     return this.transaction('BEGIN', () => {
-      const { bbox, availability, tags } = filters;
+      const { bbox, availability, tags, tracklessOnly = false } = filters;
       const { clauses, values } = this.clipFilterClauses({ bbox, availability, tags });
       const segment = segmentFilterClauses(filters);
       clauses.push(...segment.clauses);
@@ -1023,10 +1024,10 @@ export class ArchiveStore {
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
       `).all(...values) as unknown as (SegmentRow & { clip_key: string })[];
 
-      const clips = this.readTaggedClipsByKey([...new Set(rows.map(({ clip_key }) => clip_key))]);
+      const clips = this.readTaggedClipsByKey([...new Set(rows.map(({ clip_key }) => clip_key))], tracklessOnly);
       const matchesViewport = bbox === undefined
         ? undefined
-        : this.viewportMatcher(bbox, [...clips.values()]);
+        : this.viewportMatcher(bbox, [...clips.values()], tracklessOnly);
       const viewportCache = new Map<string, boolean>();
       const results: { clip: TaggedIndexedClip; segment: KinematicShot }[] = [];
       for (const row of rows) {

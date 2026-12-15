@@ -476,7 +476,7 @@ function segmentMarkerRanges(
   ctx: McpToolContext,
 ): MarkerRange[] {
   const filters = rawFilters ? toListFilters(rawFilters) : {};
-  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters).filter((seg) =>
+  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters, false).filter((seg) =>
     isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
   );
   // Refuse before converting so an existing file wins over missing clip timing metadata.
@@ -643,7 +643,7 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
       },
     },
     toolHandler(ctx.log, async (args) => {
-      const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args)).filter((seg) =>
+      const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args), false).filter((seg) =>
         isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
       );
       const { items, ...page } = pageOf(segments, args);
