@@ -65,6 +65,8 @@ export function usePlayback(
   useEffect(() => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
+    if (!videoEl.paused) videoEl.pause();
+    setPlaying(false);
     const driver = createFrameDriver({
       video: videoEl,
       meta: video,

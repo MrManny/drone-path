@@ -8,7 +8,7 @@ import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { IndexedScanOptions } from 'drone-path-archive/indexed-scan';
 import { updateArchiveClipTags } from 'drone-path-archive/query';
-import type { ArchiveFlight, NearHit } from 'drone-path-archive/query';
+import type { ArchiveFlight, NearHit, PointFramingSample, PointShotMatch } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
 import { ARCHIVE_SCHEMA_VERSION, archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
@@ -119,6 +119,8 @@ function makeHarness(overrides: {
   listArchiveFlights?: () => ArchiveFlight[];
   listArchiveFlightOverviews?: () => ArchiveFlight[];
   nearArchive?: () => NearHit[];
+  findShotsAtPoint?: () => PointShotMatch[];
+  readArchivePointFraming?: () => PointFramingSample[];
   exportArchiveTracks?: () => void;
   exportArchiveMap?: () => void;
   registerPoster?: (clip: PosterRegistration) => string;
@@ -149,6 +151,8 @@ function makeHarness(overrides: {
     ? vi.fn(overrides.listArchiveFlightOverviews)
     : undefined;
   const nearArchive = vi.fn(overrides.nearArchive ?? (() => []));
+  const findShotsAtPoint = vi.fn(overrides.findShotsAtPoint ?? (() => []));
+  const readArchivePointFraming = vi.fn(overrides.readArchivePointFraming ?? (() => []));
   const exportArchiveTracks = vi.fn(overrides.exportArchiveTracks ?? (() => {}));
   const exportArchiveMap = vi.fn(overrides.exportArchiveMap ?? (() => {}));
   const registerPoster = overrides.registerPoster ? vi.fn(overrides.registerPoster) : undefined;
@@ -173,6 +177,8 @@ function makeHarness(overrides: {
       listArchiveFlights,
       ...(listArchiveFlightOverviews ? { listArchiveFlightOverviews } : {}),
       nearArchive,
+      findShotsAtPoint,
+      readArchivePointFraming,
       exportArchiveTracks,
       exportArchiveMap,
       ...(registerPoster ? { registerPoster } : {}),
@@ -190,6 +196,8 @@ function makeHarness(overrides: {
     listArchiveFlights,
     listArchiveFlightOverviews,
     nearArchive,
+    findShotsAtPoint,
+    readArchivePointFraming,
     exportArchiveTracks,
     exportArchiveMap,
     registerPoster,
@@ -770,5 +778,81 @@ describe('createArchiveService', () => {
     expect(() => service.resetIndex()).toThrow('an archive scan is already running');
     releaseScan();
     await pending;
+  });
+
+  it('registers closest-sample posters for findShotsAtPoint and delegates readPointFraming', () => {
+    const clip = {
+      ...makeScanRecord('/flights/pier.mp4'),
+      availability: 'online' as const,
+      tags: [],
+    };
+    const legacyClip = {
+      ...makeScanRecord('/flights/legacy.mp4'),
+      availability: 'offline' as const,
+      tags: [],
+    };
+    const shots: PointShotMatch[] = [
+      {
+        clip,
+        clipKey: 'k1',
+        availability: 'online',
+        startSec: 10,
+        endSec: 16,
+        durationSec: 6,
+        motionType: 'smooth-glide',
+        smoothness: 0.9,
+        meanCenterDistancePct: 12,
+        framingStability: 0.95,
+        closestSampleTimeSec: 13.5,
+      },
+      {
+        clip: legacyClip,
+        clipKey: 'k2',
+        availability: 'offline',
+        startSec: 2,
+        endSec: 5,
+        durationSec: 3,
+        motionType: 'orbit',
+        smoothness: 0.8,
+        meanCenterDistancePct: null,
+        framingStability: null,
+        closestSampleTimeSec: null,
+      },
+    ];
+    const framing: PointFramingSample[] = [
+      { tSec: 10, inFrame: true, x: 0.1, y: -0.2, centerDistancePct: 20 },
+    ];
+    const registerPoster = vi.fn(
+      (reg: PosterRegistration) => `poster:${path.basename(reg.path)}:${reg.seekSec ?? 'mid'}`,
+    );
+    const { service, findShotsAtPoint, readArchivePointFraming } = makeHarness({
+      findShotsAtPoint: () => shots,
+      readArchivePointFraming: () => framing,
+      registerPoster,
+    });
+
+    const matches = service.findShotsAtPoint(
+      { lat: 46.6, lon: 14.2 },
+      { minDurationSec: 3, sortBy: 'closest-to-center' },
+    );
+    expect(findShotsAtPoint).toHaveBeenCalledWith(
+      expect.any(String),
+      { lat: 46.6, lon: 14.2 },
+      { minDurationSec: 3, sortBy: 'closest-to-center' },
+    );
+    expect(matches[0].posterId).toBe('poster:pier.mp4:13.5');
+    expect(matches[0].clip.posterId).toBe('poster:pier.mp4:mid');
+    expect(matches[1].posterId).toBe('poster:legacy.mp4:mid');
+
+    expect(
+      service.readPointFraming('/flights/pier.mp4', { lat: 46.6, lon: 14.2 }, { startSec: 10, endSec: 16 }),
+    ).toEqual(framing);
+    expect(readArchivePointFraming).toHaveBeenCalledWith(
+      expect.any(String),
+      '/flights/pier.mp4',
+      { lat: 46.6, lon: 14.2 },
+      { startSec: 10, endSec: 16 },
+    );
+    expect(() => service.readPointFraming('   ', { lat: 46.6, lon: 14.2 })).toThrow('clip path must not be empty');
   });
 });

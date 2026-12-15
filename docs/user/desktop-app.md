@@ -52,8 +52,8 @@ In both layouts, map provider credits and the **Map credits** button sit in the 
 ### Find a moment in the recording
 
 - **By location:** On the 2D map, hover over the trail for the playback time or click to jump there. At a crossing, the app picks the pass closest in time to the playhead. This works in either layout, paused or playing.
-- **By maneuver:** Click a labeled shot segment, or focus it and press `Enter`, to jump to its start.
-- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Archive recordings with saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines) also show a **Sharpness** lane.
+- **By maneuver:** Hover over or focus a labeled shot segment to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start.
+- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Archive recordings with saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines) also show a **Sharpness** lane. When opened from a **What filmed here?** search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
 
 Use **Zoom in** or hold `Ctrl` and scroll over the timeline for a closer look. Horizontal scrolling or `Shift` and scrolling pans the visible time range while playback continues from its current position. Choose **Fit to recording** to show the full timeline again.
 
@@ -85,7 +85,7 @@ Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by def
 | **Direction only (estimate)** | Dashed sightline and direction arrow | Level dashed sightline and open corner marks (bearing only) | Gimbal yaw and GPS are available, but 2D cannot project a ground footprint (near-horizon/upward pitch or missing altitude) or 3D lacks gimbal pitch. |
 | **Camera view unavailable** | Overlay hidden | Cue hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
 
-When using [Archive point search](archive.md#point-in-view-search-what-filmed-here), hovering over or focusing a **Camera view** match previews its estimated ground footprint on the Archive map while keeping the searched point pin visible and leaving the map viewport unchanged—including cached footprints for offline recordings. Opening an online point-search result jumps Review to that timestamp, marks the searched spot with a reference pin on the 2D map for comparison, and keeps your current **Camera view** toggle state.
+When using [Archive point search](archive.md#point-in-view-search-what-filmed-here), hovering over or focusing a shot highlights its matching track section on the Archive map (and hovering or focusing a **Camera view** recording previews its estimated ground footprint) while keeping the searched point pin visible and leaving the map viewport unchanged—including cached data for offline recordings. Opening an online shot jumps Review paused to the start of that pass, highlights the pass range on a zoomed timeline with surrounding context, marks the searched spot with a reference pin on the 2D map, and keeps your current **Camera view** toggle state.
 
 ### 3D flight replay
 

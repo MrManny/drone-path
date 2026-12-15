@@ -7,6 +7,8 @@ import type { Scene } from 'drone-path-engine/renderer/scene';
 import type {
   ArchiveNearHit,
   ArchivePickFolderResult,
+  ArchivePointFramingSample,
+  ArchivePointShotMatch,
   ArchivePruneOfflineResult,
   ArchiveQueryFilters,
   ArchiveQueryResult,
@@ -259,6 +261,8 @@ function installArchiveBridge(options: {
   scanResult?: ArchiveScanResult;
   pruneResult?: ArchivePruneOfflineResult;
   pointHits?: ArchiveNearHit[];
+  pointShots?: ArchivePointShotMatch[];
+  pointFraming?: ArchivePointFramingSample[];
 } = {}) {
   let roots = [...(options.initialRoots ?? [])];
   let progressListener: ((progress: ArchiveScanProgress) => void) | undefined;
@@ -309,6 +313,8 @@ function installArchiveBridge(options: {
     cancelArchiveScan: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
     queryArchive: vi.fn(async (_filters?: ArchiveQueryFilters) => options.queryResult ?? SAMPLE_QUERY),
     findArchiveAtPoint: vi.fn(async (): Promise<ArchiveNearHit[]> => options.pointHits ?? []),
+    findArchiveShotsAtPoint: vi.fn(async (): Promise<ArchivePointShotMatch[]> => options.pointShots ?? []),
+    readArchivePointFraming: vi.fn(async (): Promise<ArchivePointFramingSample[]> => options.pointFraming ?? []),
     openArchiveClip: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
     revealArchiveClip: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
     pickArchiveExportOutput: vi.fn(
@@ -642,6 +648,7 @@ describe('Unified archive-first explorer shell', () => {
     );
 
     const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
+    fireEvent.click(within(popover).getByRole('tab', { name: /Recordings/ }));
     expect(within(popover).getByText('Camera view')).toBeTruthy();
     expect(within(popover).getByText('Track')).toBeTruthy();
     expect(within(popover).getByText('Offline')).toBeTruthy();
@@ -683,6 +690,8 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     await waitFor(() => expect(bridge.findArchiveAtPoint).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('No shots filmed this spot.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Recordings/ }));
     expect(await screen.findByText('No recordings passed near or filmed this spot.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -1244,6 +1253,7 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
+    fireEvent.click(within(popover).getByRole('tab', { name: /Recordings/ }));
     expect(within(popover).getByText('Track')).toBeTruthy();
     fireEvent.click(
       within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:12 in Review' }),
@@ -2329,5 +2339,123 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Open many-segments.mp4 in Review' })).toBeNull(),
     );
+  });
+
+  it('compares shots in the bottom tray, ignores stale point responses, and opens Review paused with framing lane', async () => {
+    const [baseClip] = SAMPLE_QUERY.flights[0].clips;
+    const pierClip = {
+      ...baseClip,
+      path: `${SAMPLE_ROOT}\\pier.mp4`,
+      track: [[
+        { lat: 46.601, lon: 14.201, tSec: 0 },
+        { lat: 46.605, lon: 14.205, tSec: 10 },
+        { lat: 46.608, lon: 14.208, tSec: 20 },
+      ]],
+      video: { ...baseClip.video!, frames: 900, durationSec: 30 },
+    };
+    const shot1: ArchivePointShotMatch = {
+      clip: pierClip,
+      clipKey: 'k1',
+      availability: 'online',
+      posterId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      startSec: 10,
+      endSec: 16,
+      durationSec: 6,
+      motionType: 'smooth-glide',
+      smoothness: 0.91,
+      meanCenterDistancePct: 12,
+      framingStability: 0.94,
+      closestSampleTimeSec: 13,
+    };
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        flights: [{ flightId: 'flight-pier', clips: [pierClip] }],
+        totalCount: 1,
+        offlineCount: 0,
+      },
+      pointFraming: [
+        { tSec: 10, inFrame: true, x: 0.1, y: -0.1, centerDistancePct: 14 },
+        { tSec: 13, inFrame: true, x: 0.05, y: 0.02, centerDistancePct: 5 },
+        { tSec: 16, inFrame: true, x: -0.08, y: 0.04, centerDistancePct: 8 },
+      ],
+    });
+    const pierSession = {
+      ...SESSION,
+      fileName: 'pier.mp4',
+      filePath: pierClip.path,
+      durationSec: 30,
+      shots: [{
+        type: 'smooth-glide' as const,
+        startSec: 10,
+        endSec: 16,
+        durationSec: 6,
+        smoothness: 0.91,
+        exposureStable: true,
+        meanSpeedMps: 4,
+        meanYawRateDegPerSec: 1,
+      }],
+      video: { ...SESSION.video, src: '/pier-video', frames: 900 },
+    };
+    bridge.getSession.mockResolvedValueOnce(pierSession);
+
+    let resolvePointA!: (shots: ArchivePointShotMatch[]) => void;
+    let resolvePointB!: (shots: ArchivePointShotMatch[]) => void;
+    bridge.findArchiveShotsAtPoint
+      .mockImplementationOnce(() => new Promise((r) => { resolvePointA = r; }))
+      .mockImplementationOnce(() => new Promise((r) => { resolvePointB = r; }));
+
+    render(<Page />);
+    await screen.findByRole('button', { name: 'Open pier.mp4 in Review' });
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+    act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.601, lng: 14.201 } }));
+    // Sidebar remains visible alongside the docked bottom tray.
+    expect(document.querySelector('.archive-sidebar')?.hasAttribute('hidden')).toBe(false);
+
+    // Change point while point A is still in-flight: stale results from point A must be ignored.
+    act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.605, lng: 14.205 } }));
+    await act(async () => {
+      resolvePointA([{ ...shot1, startSec: 1, endSec: 3, durationSec: 2 }]);
+    });
+    expect(screen.queryByRole('button', { name: /0:01–0:03/ })).toBeNull();
+
+    await act(async () => {
+      resolvePointB([shot1]);
+    });
+
+    const tray = await screen.findByRole('region', { name: 'Recordings at selected point' });
+    expect(tray.classList.contains('archive-point-tray')).toBe(true);
+    const shotCard = within(tray).getByRole('button', { name: 'Open pier.mp4 (0:10–0:16) in Review' });
+
+    // Hover/focus highlights track section without moving the viewport.
+    const fitsBefore = workspaceLeafletMock.fakeMap.fitBounds.mock.calls.length;
+    const setViewBefore = workspaceLeafletMock.fakeMap.setView.mock.calls.length;
+    const polylinesBefore = workspaceLeafletMock.L.polyline.mock.calls.length;
+    fireEvent.focus(shotCard);
+    expect(workspaceLeafletMock.L.polyline.mock.calls.length).toBeGreaterThan(polylinesBefore);
+    expect(workspaceLeafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(fitsBefore);
+    expect(workspaceLeafletMock.fakeMap.setView).toHaveBeenCalledTimes(setViewBefore);
+
+    // Opening the shot opens Review paused at 10s with highlighted range, zoomed timeline, and Distance from frame center lane.
+    fireEvent.click(shotCard);
+    await waitFor(() => expect(document.querySelector<HTMLVideoElement>('.pane-video video')).not.toBeNull());
+    const video = document.querySelector<HTMLVideoElement>('.pane-video video')!;
+    expect(video.paused).toBe(true);
+    expect(bridge.openArchiveClip).toHaveBeenCalledWith({
+      path: pierClip.path,
+      settings: expect.objectContaining({ zoom: 0 }),
+      seekSec: 10,
+    });
+    await waitFor(() =>
+      expect(bridge.readArchivePointFraming).toHaveBeenCalledWith(
+        pierClip.path,
+        { lat: 46.605, lon: 14.205 },
+      ),
+    );
+    expect(await screen.findByRole('group', { name: 'Distance from frame center' })).toBeTruthy();
+    expect(document.querySelector('.timeline-range-highlight')?.getAttribute('data-highlighted')).toBe('true');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' }).disabled).toBe(false);
   });
 });

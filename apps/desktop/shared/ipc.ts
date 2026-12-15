@@ -55,6 +55,8 @@ export const IPC_INVOKE_CHANNELS = {
   archiveTagState: 'dronepath:archive:tag-state',
   editArchiveTag: 'dronepath:archive:edit-tag',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
+  findArchiveShotsAtPoint: 'dronepath:archive:find-shots-at-point',
+  readArchivePointFraming: 'dronepath:archive:point-framing',
   openArchiveClip: 'dronepath:archive:open-clip',
   previewArchiveClip: 'dronepath:archive:preview-clip',
   revealArchiveClip: 'dronepath:archive:reveal-clip',
@@ -270,6 +272,47 @@ export interface ArchiveNearHit {
   footprint?: GroundFootprint;
 }
 
+export const ARCHIVE_SHOTS_SORT_VALUES = ['duration', 'smoothness', 'closest-to-center'] as const;
+export type ArchiveShotsAtPointSort = (typeof ARCHIVE_SHOTS_SORT_VALUES)[number];
+
+export interface ArchiveShotsAtPointOptions {
+  minDurationSec?: number;
+  segmentType?: ShotType;
+  minSmoothness?: number;
+  sortBy?: ArchiveShotsAtPointSort;
+  availability?: ArchiveAvailability;
+  tags?: readonly string[];
+  includeTrack?: boolean;
+}
+
+export interface ArchivePointShotMatch {
+  clip: ArchiveClipDto;
+  clipKey: string;
+  availability: ArchiveAvailability;
+  posterId?: string;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  motionType: ShotType;
+  smoothness: number;
+  meanCenterDistancePct: number | null;
+  framingStability: number | null;
+  closestSampleTimeSec: number | null;
+}
+
+export interface ArchivePointFramingOptions {
+  startSec?: number;
+  endSec?: number;
+}
+
+export interface ArchivePointFramingSample {
+  tSec: number;
+  inFrame: boolean;
+  x: number | null;
+  y: number | null;
+  centerDistancePct: number | null;
+}
+
 export interface ArchiveScanProgress {
   phase: 'scanning' | 'done' | 'canceled' | 'error';
   scanned: number;
@@ -425,6 +468,14 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.findArchiveAtPoint]: {
     args: [point: LatLon, radiusM?: number, includeGaze?: boolean];
     result: ArchiveNearHit[];
+  };
+  [IPC_INVOKE_CHANNELS.findArchiveShotsAtPoint]: {
+    args: [point: LatLon, options?: ArchiveShotsAtPointOptions];
+    result: ArchivePointShotMatch[];
+  };
+  [IPC_INVOKE_CHANNELS.readArchivePointFraming]: {
+    args: [clipPath: string, point: LatLon, options?: ArchivePointFramingOptions];
+    result: ArchivePointFramingSample[];
   };
   [IPC_INVOKE_CHANNELS.openArchiveClip]: {
     args: [request: OpenArchiveClipRequest];

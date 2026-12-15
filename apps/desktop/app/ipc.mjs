@@ -309,6 +309,12 @@ function registerArchiveHandlers(controller, devUrl, log) {
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.findArchiveAtPoint, (point, radiusM, includeGaze) =>
     controller.findArchiveAtPoint(point, radiusM, includeGaze),
   );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.findArchiveShotsAtPoint, (point, options) =>
+    controller.findArchiveShotsAtPoint(point, options),
+  );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.readArchivePointFraming, (clipPath, point, options) =>
+    controller.readArchivePointFraming(clipPath, point, options),
+  );
   handle(devUrl, IPC_INVOKE_CHANNELS.openArchiveClip, (raw) => controller.openArchiveClip(raw));
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.previewArchiveClip, (raw) =>
     controller.previewArchiveClip(raw),

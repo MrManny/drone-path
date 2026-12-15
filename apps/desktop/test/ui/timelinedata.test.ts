@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { tEnglish } from '../../shared/desktop-i18n/loader.js';
-import { lanePlot, timelineData, timelineReadouts, timelineScrubReadout, timelineTime, valueAt } from '../../ui/lib/timelinedata.js';
+import { translator } from '../../shared/desktop-i18n/messages.js';
+import {
+  lanePlot,
+  shotMetadataReadouts,
+  timelineData,
+  timelineReadouts,
+  timelineScrubReadout,
+  timelineTime,
+  valueAt,
+} from '../../ui/lib/timelinedata.js';
+import { zoomTimelineToRange } from '../../ui/lib/timelineviewport.js';
 import { SESSION } from './harness.js';
 
 describe('timelineData', () => {
@@ -117,5 +127,65 @@ describe('timelineTime', () => {
     { locale: 'fr', time: 61.96, want: '1:02,0' },
   ] as const)('shows $time s as $want for $locale', ({ locale, time, want }) => {
     expect(timelineTime(time, locale)).toBe(want);
+  });
+});
+
+describe('centerDistance framing lane and zoomTimelineToRange', () => {
+  it('plots Distance from frame center with gaps when outside frame or missing samples, and reports 2D position', () => {
+    const data = timelineData(SESSION, [
+      { tSec: 0, inFrame: true, x: 0.1, y: -0.2, centerDistancePct: 20 },
+      { tSec: 1, inFrame: true, x: 0.0, y: 0.0, centerDistancePct: 0 },
+      { tSec: 2, inFrame: false, x: 1.4, y: 0.1, centerDistancePct: 140 },
+      { tSec: 5, inFrame: true, x: -0.3, y: 0.4, centerDistancePct: 40 },
+      { tSec: 8, inFrame: true, x: -0.1, y: 0.1, centerDistancePct: 10 },
+    ]);
+    const lane = data.lanes.find(({ metric }) => metric === 'centerDistance')!;
+    expect(lane).toBeDefined();
+    expect(timelineReadouts(data, 0.5, tEnglish, 'en')).toContainEqual({
+      label: 'Distance from frame center',
+      reading: '10% (x 0.05, y -0.10)',
+    });
+    // Out-of-frame sample at t=2 and >1.5s gap between t=5 and t=8 must produce Unavailable and break the SVG path.
+    expect(timelineReadouts(data, 2, tEnglish, 'en')).toContainEqual({
+      label: 'Distance from frame center',
+      reading: 'Unavailable',
+    });
+    expect(timelineReadouts(data, 6.5, tEnglish, 'en')).toContainEqual({
+      label: 'Distance from frame center',
+      reading: 'Unavailable',
+    });
+    const plot = lanePlot(lane, 8);
+    expect(plot.split('M').length - 1).toBe(3);
+  });
+
+  it('formats shot range, smoothness, and exposure stability metadata', () => {
+    const meta = shotMetadataReadouts(
+      {
+        type: 'smooth-glide',
+        startSec: 10,
+        endSec: 16,
+        durationSec: 6,
+        smoothness: 0.914,
+        exposureStable: false,
+        meanSpeedMps: 4,
+        meanYawRateDegPerSec: 1,
+      },
+      translator('de'),
+      'de',
+    );
+    expect(meta).toEqual({
+      type: 'Gleitflug',
+      range: '0:10,0–0:16,0',
+      smoothness: '0,91',
+      exposure: 'Wechselnd',
+    });
+  });
+
+  it('zooms the timeline to a shot range with surrounding context', () => {
+    const view = zoomTimelineToRange(1800, 30, 30, 30, 36);
+    expect(view.start).toBeGreaterThan(0);
+    expect(view.start).toBeLessThan(30 * 30);
+    expect(view.start + view.span).toBeGreaterThan(36 * 30);
+    expect(view.start + view.span).toBeLessThan(1800);
   });
 });

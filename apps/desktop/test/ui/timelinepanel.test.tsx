@@ -32,6 +32,7 @@ interface RenderOptions {
   durationSec?: number;
   data?: TimelineData;
   frame?: FrameSource;
+  highlightRange?: { startSec: number; endSec: number } | null;
 }
 
 function renderPanel({
@@ -41,6 +42,7 @@ function renderPanel({
   durationSec = 3,
   data,
   frame,
+  highlightRange = null,
 }: RenderOptions = {}) {
   const scrubTo = vi.fn();
   const scrubRef = createRef<HTMLInputElement>();
@@ -56,6 +58,7 @@ function renderPanel({
       frame={frame}
       src="/video"
       data={data}
+      highlightRange={highlightRange}
     />,
   );
   return { scrubTo, scrubRef };
@@ -143,6 +146,67 @@ describe('TimelinePanel data lanes', () => {
     // End frame remains inside the final shot.
     act(() => frame.set(90));
     expect(orbitBtn.getAttribute('data-active')).toBe('true');
+  });
+
+  it('exposes shot range, type, smoothness, and exposure stability on hover and focus, and Distance from frame center on hover and focus', () => {
+    const frame = createFrameStore(30);
+    renderPanel({
+      maxFrame: 1200,
+      frames: 1201,
+      durationSec: 40,
+      frame,
+      highlightRange: { startSec: 10, endSec: 16 },
+      data: {
+        lanes: [
+          {
+            metric: 'centerDistance',
+            points: [
+              { time: 1, value: 12, x: 0.12, y: -0.04 },
+              { time: 10, value: 8, x: 0.05, y: 0.06 },
+              { time: 16, value: 14, x: -0.1, y: 0.08 },
+            ],
+          },
+        ],
+        shots: [
+          {
+            type: 'smooth-glide',
+            startSec: 10,
+            endSec: 16,
+            durationSec: 6,
+            smoothness: 0.91,
+            exposureStable: true,
+            meanSpeedMps: 4,
+            meanYawRateDegPerSec: 1,
+          },
+        ],
+      },
+    });
+
+    // Highlighted range band is rendered and timeline is zoomed with context.
+    const highlight = document.querySelector<HTMLElement>('.timeline-range-highlight');
+    expect(highlight?.getAttribute('data-highlighted')).toBe('true');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' }).disabled).toBe(false);
+
+    // Focusing a shot exposes range, type, smoothness, and exposure stability in accessible details and tooltip.
+    const shotBtn = screen.getByRole('button', { name: 'Seek to Smooth glide at 0:10.0' });
+    const desc = document.getElementById(shotBtn.getAttribute('aria-describedby')!);
+    expect(desc?.textContent).toBe('Smooth glide, 0:10.0–0:16.0, Smoothness 0.91, Exposure Stable');
+
+    fireEvent.focus(shotBtn);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.textContent).toContain('Smooth glide · 0:10.0–0:16.0');
+    expect(tooltip.textContent).toContain('0.91');
+    expect(tooltip.textContent).toContain('Stable');
+
+    fireEvent.blur(shotBtn);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    // Focusing the Distance from frame center lane shows estimated 2D position and distance.
+    const framingLane = screen.getByRole('group', { name: 'Distance from frame center' });
+    fireEvent.focus(framingLane);
+    const framingTooltip = screen.getByRole('tooltip');
+    expect(framingTooltip.textContent).toContain('Distance from frame center');
+    expect(framingTooltip.textContent).toContain('12% (x 0.12, y -0.04)');
   });
 });
 

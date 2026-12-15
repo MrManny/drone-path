@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import type { ArchivePointFramingSample } from '../../shared/ipc.js';
 import { PlayerPane } from '../../ui/components/PlayerPane.js';
 import type { PlayerPaneProps } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
@@ -192,5 +193,72 @@ describe('PlayerPane', () => {
     const stage = document.querySelector('.stage') as HTMLElement;
 
     expect(stage.classList.contains('stage-overlay')).toBe(false);
+  });
+
+  it('preserves referencePoint, drops stale readArchivePointFraming responses, and stays paused when switching shots', async () => {
+    const controlsRef = createRef<PlayerViewControls | null>();
+    let resolveFirst!: (samples: ArchivePointFramingSample[]) => void;
+    let resolveSecond!: (samples: ArchivePointFramingSample[]) => void;
+    const readArchivePointFraming = vi.fn()
+      .mockImplementationOnce(() => new Promise<ArchivePointFramingSample[]>((r) => { resolveFirst = r; }))
+      .mockImplementationOnce(() => new Promise<ArchivePointFramingSample[]>((r) => { resolveSecond = r; }));
+    (window as { dronepath?: unknown }).dronepath = { readArchivePointFraming };
+
+    try {
+      const { rerender } = render(
+        <PlayerPane
+          key={1}
+          mapMode="sidebar"
+          session={SESSION}
+          settings={DEFAULT_CONFIG}
+          onSettingsChange={vi.fn()}
+          initialSeekSec={1}
+          referencePoint={{ lat: 46.61, lon: 14.26 }}
+          highlightRange={{ startSec: 1, endSec: 2 }}
+          notice={null}
+          dispatch={vi.fn()}
+          controlsRef={controlsRef}
+        />,
+      );
+      expect(mapIslandData.current?.referencePoint).toEqual({ lat: 46.61, lon: 14.26 });
+
+      // Simulate playback running before opening a different shot.
+      const video1 = document.querySelector<HTMLVideoElement>('.pane-video video')!;
+      fireEvent.play(video1);
+      expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+
+      rerender(
+        <PlayerPane
+          key={2}
+          mapMode="sidebar"
+          session={{ ...SESSION, filePath: '/clips/second.mp4', video: { ...SESSION.video, src: '/video-2' } }}
+          settings={DEFAULT_CONFIG}
+          onSettingsChange={vi.fn()}
+          initialSeekSec={2}
+          referencePoint={{ lat: 46.62, lon: 14.27 }}
+          highlightRange={{ startSec: 1.5, endSec: 2.5 }}
+          notice={null}
+          dispatch={vi.fn()}
+          controlsRef={controlsRef}
+        />,
+      );
+
+      // Opening a new shot resets playback to paused.
+      expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+      expect(mapIslandData.current?.referencePoint).toEqual({ lat: 46.62, lon: 14.27 });
+
+      // Stale framing response from the first point must be ignored.
+      await act(async () => {
+        resolveFirst([{ tSec: 0, inFrame: true, x: 0.9, y: 0.9, centerDistancePct: 90 }]);
+      });
+      expect(screen.queryByRole('group', { name: 'Distance from frame center' })).toBeNull();
+
+      await act(async () => {
+        resolveSecond([{ tSec: 1.5, inFrame: true, x: 0.1, y: -0.1, centerDistancePct: 12 }]);
+      });
+      expect(await screen.findByRole('group', { name: 'Distance from frame center' })).toBeTruthy();
+    } finally {
+      delete (window as { dronepath?: unknown }).dronepath;
+    }
   });
 });

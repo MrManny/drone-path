@@ -33,6 +33,7 @@ import type { ArchiveExportScope } from './ArchiveExportModal.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
+import type { ShotHighlightRange } from './ArchivePointPopover.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { DialogShell } from './DialogShell.js';
@@ -48,6 +49,7 @@ export interface LoadedPlayerSession {
   value: UiSession;
   initialSeekSec?: number;
   referencePoint?: LatLon;
+  highlightRange?: ShotHighlightRange;
 }
 
 interface ArchiveWorkspaceProps {
@@ -63,7 +65,12 @@ interface ArchiveWorkspaceProps {
   openState: PickState;
   onOpen: () => void;
   onOpenFolder: () => void;
-  onOpenClip: (path: string, seekSec?: number, referencePoint?: LatLon) => void;
+  onOpenClip: (
+    path: string,
+    seekSec?: number,
+    referencePoint?: LatLon,
+    highlightRange?: ShotHighlightRange,
+  ) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
   onExportTelemetry: () => void;
@@ -151,9 +158,12 @@ export function ArchiveWorkspace({
     selectedClipPath,
     filtersOpen,
     pointHits,
+    pointShots,
     pointQueryCoord,
     pointQueryLoading,
+    pointShotsLoading,
     pointQueryActive,
+    pointShotFilters,
     search,
     exactTags,
     tagSuggestions,
@@ -168,6 +178,8 @@ export function ArchiveWorkspace({
     setFiltersOpen,
     togglePointQuery,
     queryAtPoint,
+    setPointShotFilters,
+    clearPointShotFilters,
     clearPointQuery,
     setSearch,
     addExactTag,
@@ -651,6 +663,7 @@ export function ArchiveWorkspace({
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
                 referencePoint={loaded.referencePoint}
+                highlightRange={loaded.highlightRange}
                 showTelemetry={reviewTelemetry}
                 telemetryPlacement={reviewTelemetryPlacement}
                 cameraViewEnabled={cameraViewEnabled}
@@ -681,7 +694,12 @@ export function ArchiveWorkspace({
                   onTogglePointQuery={togglePointQuery}
                   pointQueryCoord={pointQueryCoord}
                   pointHits={pointHits}
+                  pointShots={pointShots}
                   pointQueryLoading={pointQueryLoading}
+                  pointShotsLoading={pointShotsLoading}
+                  pointShotFilters={pointShotFilters}
+                  onPointShotFiltersChange={setPointShotFilters}
+                  onClearPointShotFilters={clearPointShotFilters}
                   onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
                   onClearPointQuery={clearPointQuery}
                 />
