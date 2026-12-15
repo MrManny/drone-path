@@ -46,6 +46,9 @@ drone-path archive list --group-by flight
 # find clips passing within 250 m of a coordinate or seeing it in camera view
 drone-path archive near 46.62,14.31 --radius 250 --include-gaze
 
+# find continuous camera-view shot ranges at a point, sorted closest to frame center
+drone-path archive shots-at 46.7554,14.4532 --min-duration 4 --min-smoothness 0.8 --sort closest-to-center --json
+
 # opt in to clip-wide sharpness timeline analysis (1 sample/sec by default)
 drone-path archive analyze-sharpness "flight.mp4" --json
 
@@ -202,6 +205,7 @@ Drone Path skips non-MP4 files and generated `*_map.mp4` overlays; progress goes
 ```sh
 drone-path archive list [options]
 drone-path archive near <lat,lon> [options]
+drone-path archive shots-at <lat,lon> [options]
 ```
 
 Options for `drone-path archive list`:
@@ -230,10 +234,39 @@ Options for `drone-path archive near <lat,lon>`:
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
 
+Options for `drone-path archive shots-at <lat,lon>`:
+
+| Option | Description |
+| --- | --- |
+| `--min-duration <sec>` | Minimum continuous shot duration in seconds. |
+| `--status <state>` | Availability filter: `online` or `offline`. |
+| `--segment-type <type>` | Match kinematic shot type (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal`, or `reposition`). |
+| `--min-smoothness <score>` | Match shot segments with smoothness score at or above `<score>` (`0` to `1`). |
+| `--sort <order>` | Sort order: `duration` (default, longest first), `smoothness` (highest first), or `closest-to-center` (lowest `meanCenterDistancePct` first). |
+| `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
+| `--archive-db <path>` | Override the per-user SQLite database path. |
+| `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
+
 - **Date bounds:** `--after` and `--before` accept `YYYY-MM-DD` at midnight UTC or an ISO timestamp with an explicit time zone. They compare `cameraCreationTime` only when the tag includes a time zone; file modification times and untagged local camera timestamps do not participate.
 - **Flight grouping:** `--group-by flight` infers flights from consecutive DJI clip numbers in the same folder, zoned camera tags, and nearby GPS endpoints (gaps over 45 seconds start a new flight; clips near the 4 GB split limit link when time and position are continuous). Grouped JSON returns `{ flightId, clips }` entries where each clip includes `splitFromKey` (the predecessor's canonical archive path key, lowercase on Windows, or `null`).
 - **Kinematic shot segments:** Without `--group-by flight`, passing `--segment-type` or `--min-smoothness` switches `archive list` from whole clips to ranked shot segments ordered by smoothness score (`0` to `1`), reporting shot type, `startSec`–`endSec`, smoothness, and exposure stability.
 - **Spatial proximity & camera footprints:** `archive near` accepts negative coordinates such as `-33.86,151.21`, includes offline clips, and sorts hits by closest distance. Track matches report `matchType: "track"` with `tSec` interpolated within the same continuous GPS segment. With `--include-gaze`, clips whose estimated DVTM ground footprint contains the point return `matchType: "gaze"` with `distanceM: 0` and the first matching sampled frame's `tSec` (~1 footprint/second, 75° horizontal × 50° vertical FOV over flat ground using NED gimbal yaw; terrain, zoom, and lens crop are not modeled, and SRT-only clips return track matches only). Rescan previously indexed DVTM clips with source files available to populate footprints and shot segments.
+- **Continuous shots of a location (`archive shots-at`):** Finds every continuous camera-view pass covering `<lat,lon>`, splitting runs at out-of-frame samples, missing-sample gaps over `1.5 s`, telemetry breaks, and motion segment boundaries. Negative coordinates such as `-33.86,151.21` are supported. Each match reports:
+  - `startSec`, `endSec`, `durationSec` — clip-relative range boundaries and duration in seconds (`s`).
+  - `motionType`, `smoothness` — kinematic shot class and segment smoothness score (`0` to `1`).
+  - `meanCenterDistancePct` (`number | null`) — mean percentage distance from frame center (`0` = center, `100` = frame edge), or `null` when camera parameters are unavailable.
+  - `framingStability` (`number | null`) — consistency score in `(0, 1]` derived from 2D normalized frame-position variance (`1` = steady framing), or `null` when camera parameters are unavailable.
+  - `closestSampleTimeSec` (`number | null`) — clip-relative timestamp (`s`) of the in-frame sample closest to frame center; pass it directly to `drone-path extract-frame <video> --at <closestSampleTimeSec>` when the clip is online.
+  - `clip`, `clipKey`, `availability` — indexed clip metadata and `online` / `offline` status.
+- **Estimate limitations & offline behavior:** Framing metrics use the ~1 Hz DVTM pinhole perspective estimate (`75° × 50°` FOV over flat ground relative to takeoff altitude `altRel`, NED gimbal attitude); terrain or obstacle occlusion, optical/digital zoom, lens crop, and sub-second motion between 1 Hz samples are not modeled. `.SRT`-only clips produce no matches, and older indexed DVTM records without stored camera parameters still match footprints with `null` for `meanCenterDistancePct`, `framingStability`, and `closestSampleTimeSec` (placed last when sorting by `closest-to-center`). Queries run completely offline from SQLite, and offline clips remain searchable with `availability: "offline"`.
+
+```sh
+# CLI worked example: compare smooth passes lasting at least 4 seconds, closest to center first
+drone-path archive shots-at 46.7554,14.4532 --min-duration 4 --min-smoothness 0.8 --sort closest-to-center --json
+
+# extract a keyframe at the returned closestSampleTimeSec (requires the clip to be online)
+drone-path extract-frame "/footage/pier.mp4" --at 30 --json
+```
 
 ### Tag recordings
 
@@ -333,6 +366,7 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `archive_list_clips` | List a page of matching indexed clips | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `segmentType?`, `minSmoothness?`, `tags?`, `limit?` (1–1000, default 100), `offset?` |
 | `archive_list_flights` | List a page of matching clips grouped into inferred flights | Same filter fields as `archive_list_clips`, `limit?` (flights, 1–1000, default 100), `offset?` |
 | `archive_find_at_point` | Find clips passing near or viewing a coordinate | `lat`, `lon`, `radiusM?`, `includeGaze?` |
+| `archive_find_shots_at_point` | Find continuous camera-view shot ranges covering a coordinate | `lat`, `lon`, `minDurationSec?`, `segmentType?`, `minSmoothness?`, `sortBy?` (`duration` \| `smoothness` \| `closest-to-center`), `availability?`, `tags?`, `limit?` (1–1000, default 100), `offset?` |
 | `archive_list_segments` | List a page of matching kinematic shot segments ordered by smoothness | Same filter fields as `archive_list_clips`, `limit?` (segments, 1–1000, default 100), `offset?` |
 | `archive_tag_clip` | Add tags to an indexed recording | `clipPath`, `tags` (nonempty string array) |
 | `archive_untag_clip` | Remove tags from an indexed recording | `clipPath`, `tags` (nonempty string array) |
@@ -343,7 +377,8 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters | `outputPath`, `ranges?` or `filters?` |
 | `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 
-- **Results:** Every successful tool call returns its full result as `structuredContent`; the text content is a short one-line summary that lists scalar fields and array lengths, not a JSON copy. `archive_scan`, `archive_list_clips`, `archive_list_flights`, `archive_find_at_point`, and `archive_list_segments` omit clip `track` geometry (use `clip_get_telemetry` for a clip's track samples). All but `archive_find_at_point` return `total` (all matches), `count` (items on this page), `limit`, `offset`, and `truncated` (more items follow the page). `archive_scan` also reports `statuses` with the number of scanned records per status (`ok`, `no-telemetry`, `no-gps`, `error`).
-- **Recording tags:** The archive list tools match every string in `tags` by exact label, ignoring case. Indexed clips in results include their `tags` array. The tag tools return the current `{ clipPath, tags }` after editing.
+- **Results:** Every successful tool call returns its full result as `structuredContent`; the text content is a short one-line summary that lists scalar fields and array lengths, not a JSON copy. `archive_scan`, `archive_list_clips`, `archive_list_flights`, `archive_find_at_point`, `archive_find_shots_at_point`, and `archive_list_segments` omit clip `track` geometry (use `clip_get_telemetry` for a clip's track samples). All but `archive_find_at_point` return `total` (all matches), `count` (items on this page), `limit`, `offset`, and `truncated` (more items follow the page). `archive_scan` also reports `statuses` with the number of scanned records per status (`ok`, `no-telemetry`, `no-gps`, `error`).
+- **Recording tags:** The archive list tools and `archive_find_shots_at_point` match every string in `tags` by exact label, ignoring case. Indexed clips in results include their `tags` array. The tag tools return the current `{ clipPath, tags }` after editing.
+- **Finding shots of a point (`archive_find_shots_at_point`):** Applies `--allow-root` checks before counting and slicing `limit`/`offset` pages—including for offline clips inside an allowed root—so clips outside allowed roots never leak into `total`, `count`, or `truncated`. Each item in `shots` shares the same range fields and units as [`drone-path archive shots-at`](#query-the-recording-library) (`startSec`, `endSec`, `durationSec`, `motionType`, `smoothness`, `meanCenterDistancePct`, `framingStability`, `closestSampleTimeSec`, `availability`, `clipKey`, and `clip` without `track`), along with the same 1 Hz pinhole estimate limitations and offline behavior. For example, call `archive_find_shots_at_point` with `{ "lat": 46.7554, "lon": 14.4532, "minDurationSec": 4, "minSmoothness": 0.8, "sortBy": "closest-to-center", "limit": 10, "offset": 0 }`, then pass an online match's `clip.path` and `closestSampleTimeSec` to `clip_extract_keyframes` (`at: [30]`) to inspect that frame.
 
 The `render_map_video` tool temporarily accepts and ignores `introSec` and `outroSec`. When supplied, the successful result includes a `warnings` array naming each ignored argument. Omit both arguments to avoid these deprecation warnings. They will be removed entirely in a future release, when supplying them will be an error.
