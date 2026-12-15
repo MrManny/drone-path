@@ -32,7 +32,7 @@ import { useLeafletMap } from '../hooks/useLeafletMap.js';
 import { usePointQueryOverlays } from '../hooks/usePointQueryOverlays.js';
 import { useStartMarkers } from '../hooks/useStartMarkers.js';
 import { useViewportSync } from '../hooks/useViewportSync.js';
-import type { PointShotFilterState } from '../lib/pointshots.js';
+import type { PointShotFilterState, PointTrayTab } from '../lib/pointshots.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
@@ -68,6 +68,8 @@ export interface ArchiveMapProps {
   pointShots?: readonly ArchivePointShotMatch[] | null;
   pointQueryLoading?: boolean;
   pointShotsLoading?: boolean;
+  pointTrayTab?: PointTrayTab;
+  onPointTrayTabChange?: (tab: PointTrayTab) => void;
   pointShotFilters?: PointShotFilterState;
   onPointShotFiltersChange?: (next: PointShotFilterState) => void;
   onClearPointShotFilters?: () => void;
@@ -98,6 +100,8 @@ export function ArchiveMap({
   pointShots,
   pointQueryLoading = false,
   pointShotsLoading = false,
+  pointTrayTab,
+  onPointTrayTabChange,
   pointShotFilters,
   onPointShotFiltersChange,
   onClearPointShotFilters,
@@ -403,6 +407,8 @@ export function ArchiveMap({
           loading={pointQueryLoading}
           shots={pointShots}
           shotsLoading={pointShotsLoading}
+          activeTab={pointTrayTab}
+          onTabChange={onPointTrayTabChange}
           shotFilters={pointShotFilters}
           onShotFiltersChange={onPointShotFiltersChange}
           onClearShotFilters={onClearPointShotFilters}

@@ -163,6 +163,7 @@ export function ArchiveWorkspace({
     pointQueryLoading,
     pointShotsLoading,
     pointQueryActive,
+    pointTrayTab,
     pointShotFilters,
     search,
     exactTags,
@@ -177,6 +178,7 @@ export function ArchiveWorkspace({
     setSelectedClipPath,
     setFiltersOpen,
     togglePointQuery,
+    setPointTrayTab,
     queryAtPoint,
     setPointShotFilters,
     clearPointShotFilters,
@@ -697,6 +699,8 @@ export function ArchiveWorkspace({
                   pointShots={pointShots}
                   pointQueryLoading={pointQueryLoading}
                   pointShotsLoading={pointShotsLoading}
+                  pointTrayTab={pointTrayTab}
+                  onPointTrayTabChange={setPointTrayTab}
                   pointShotFilters={pointShotFilters}
                   onPointShotFiltersChange={setPointShotFilters}
                   onClearPointShotFilters={clearPointShotFilters}

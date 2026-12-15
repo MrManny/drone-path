@@ -2407,11 +2407,23 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
     act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.601, lng: 14.201 } }));
-    // Sidebar remains visible alongside the docked bottom tray.
+    // Sidebar remains visible alongside the docked bottom tray; clicking on Recordings tab does not call findArchiveShotsAtPoint.
     expect(document.querySelector('.archive-sidebar')?.hasAttribute('hidden')).toBe(false);
+    const tray = await screen.findByRole('region', { name: 'Recordings at selected point' });
+    expect(tray.classList.contains('archive-point-tray')).toBe(true);
+    expect(bridge.findArchiveShotsAtPoint).not.toHaveBeenCalled();
 
-    // Change point while point A is still in-flight: stale results from point A must be ignored.
+    // Switching to Shots triggers one unfiltered findArchiveShotsAtPoint call for point A.
+    fireEvent.click(within(tray).getByRole('tab', { name: 'Shots' }));
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenLastCalledWith(
+      { lat: 46.601, lon: 14.201 },
+      { sortBy: 'duration', includeTrack: true },
+    );
+
+    // Change point while point A is still in-flight on Shots tab: stale results from point A must be ignored.
     act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.605, lng: 14.205 } }));
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(2);
     await act(async () => {
       resolvePointA([{ ...shot1, startSec: 1, endSec: 3, durationSec: 2 }]);
     });
@@ -2421,9 +2433,6 @@ describe('Unified archive-first explorer shell', () => {
       resolvePointB([shot1]);
     });
 
-    const tray = await screen.findByRole('region', { name: 'Recordings at selected point' });
-    expect(tray.classList.contains('archive-point-tray')).toBe(true);
-    fireEvent.click(within(tray).getByRole('tab', { name: /Shots/ }));
     const shotCard = within(tray).getByRole('button', { name: 'Open pier.mp4 (0:10–0:16) in Review' });
 
     // Hover/focus highlights track section without moving the viewport.
@@ -2454,5 +2463,124 @@ describe('Unified archive-first explorer shell', () => {
     expect(await screen.findByRole('group', { name: 'Distance from frame center' })).toBeTruthy();
     expect(document.querySelector('.timeline-range-highlight')?.getAttribute('data-highlighted')).toBe('true');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' }).disabled).toBe(false);
+  });
+
+  it('filters and sorts cached shots client-side without extra IPC calls and clears cached shots when clicking a new point on Recordings', async () => {
+    const [baseClip] = SAMPLE_QUERY.flights[0].clips;
+    const pierClip = {
+      ...baseClip,
+      path: `${SAMPLE_ROOT}\\pier.mp4`,
+      track: [[
+        { lat: 46.601, lon: 14.201, tSec: 0 },
+        { lat: 46.608, lon: 14.208, tSec: 40 },
+      ]],
+    };
+    const shotLong: ArchivePointShotMatch = {
+      clip: pierClip,
+      clipKey: 'k-b',
+      availability: 'online',
+      startSec: 20,
+      endSec: 26,
+      durationSec: 6,
+      motionType: 'smooth-glide',
+      smoothness: 0.72,
+      meanCenterDistancePct: 28,
+      framingStability: 0.85,
+      closestSampleTimeSec: 23,
+    };
+    const shotShortClose: ArchivePointShotMatch = {
+      clip: pierClip,
+      clipKey: 'k-a',
+      availability: 'online',
+      startSec: 10,
+      endSec: 13,
+      durationSec: 3,
+      motionType: 'orbit',
+      smoothness: 0.94,
+      meanCenterDistancePct: 6,
+      framingStability: 0.96,
+      closestSampleTimeSec: 11,
+    };
+    const shotMissingCamera: ArchivePointShotMatch = {
+      clip: pierClip,
+      clipKey: 'k-c',
+      availability: 'online',
+      startSec: 2,
+      endSec: 8,
+      durationSec: 6,
+      motionType: 'smooth-glide',
+      smoothness: 0.85,
+      meanCenterDistancePct: null,
+      framingStability: null,
+      closestSampleTimeSec: null,
+    };
+
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: {
+        flights: [{ flightId: 'flight-pier', clips: [pierClip] }],
+        totalCount: 1,
+        offlineCount: 0,
+      },
+      pointShots: [shotShortClose, shotLong, shotMissingCamera],
+    });
+
+    render(<Page />);
+    await screen.findByRole('button', { name: 'Open pier.mp4 in Review' });
+    await waitFor(() => expect(workspaceLeafletMock.L.map).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
+    act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.601, lng: 14.201 } }));
+
+    const tray = await screen.findByRole('region', { name: 'Recordings at selected point' });
+    expect(bridge.findArchiveShotsAtPoint).not.toHaveBeenCalled();
+
+    fireEvent.click(within(tray).getByRole('tab', { name: 'Shots' }));
+    await within(tray).findByRole('tab', { name: 'Shots · 3' });
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+
+    const cardTimes = () =>
+      Array.from(tray.querySelectorAll('.archive-point-shot-card .archive-point-hit-time')).map(
+        (el) => el.textContent,
+      );
+
+    // Default sort by duration desc, tie-breaker clipKey asc: k-b (0:20-0:26), k-c (0:02-0:08), k-a (0:10-0:13).
+    expect(cardTimes()).toEqual(['0:20–0:26', '0:02–0:08', '0:10–0:13']);
+
+    // Sort by closest-to-center: null sorts after non-null.
+    fireEvent.change(within(tray).getByLabelText('Sort shots'), { target: { value: 'closest-to-center' } });
+    expect(cardTimes()).toEqual(['0:10–0:13', '0:20–0:26', '0:02–0:08']);
+
+    // Filter by smoothness >= 0.8 and motion = orbit.
+    fireEvent.change(within(tray).getByLabelText('Smoothness'), { target: { value: '0.8' } });
+    expect(cardTimes()).toEqual(['0:10–0:13', '0:02–0:08']);
+    fireEvent.change(within(tray).getByLabelText('Motion'), { target: { value: 'orbit' } });
+    expect(cardTimes()).toEqual(['0:10–0:13']);
+
+    // Min duration 5 excludes the 3s orbit -> filtered empty state with Clear all.
+    fireEvent.change(within(tray).getByLabelText('Min duration'), { target: { value: '5' } });
+    expect(within(tray).getByText('No shots match your filters.')).toBeTruthy();
+    fireEvent.click(within(tray).getByRole('button', { name: 'Clear all' }));
+    expect(cardTimes()).toEqual(['0:10–0:13', '0:20–0:26', '0:02–0:08']);
+
+    // Zero additional IPC calls across all filter and sort interactions.
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+
+    // Switch back to Recordings, click a new point: clears previous cached shots without eagerly fetching.
+    fireEvent.click(within(tray).getByRole('tab', { name: /Recordings/ }));
+    bridge.findArchiveShotsAtPoint.mockResolvedValueOnce([shotLong]);
+    act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.605, lng: 14.205 } }));
+    await waitFor(() => expect(bridge.findArchiveAtPoint).toHaveBeenCalledTimes(2));
+    expect(within(tray).getByRole('tab', { name: 'Shots' })).toBeTruthy();
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+
+    // Switching to Shots for the new point fetches once (unfiltered).
+    fireEvent.click(within(tray).getByRole('tab', { name: 'Shots' }));
+    await within(tray).findByRole('tab', { name: 'Shots · 1' });
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenCalledTimes(2);
+    expect(bridge.findArchiveShotsAtPoint).toHaveBeenLastCalledWith(
+      { lat: 46.605, lon: 14.205 },
+      { sortBy: 'duration', includeTrack: true },
+    );
   });
 });
