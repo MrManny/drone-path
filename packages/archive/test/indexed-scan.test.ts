@@ -109,6 +109,20 @@ it('reuses unchanged clips and reprobes after video and sidecar changes', async 
   expect(probe).toHaveBeenCalledTimes(5);
 });
 
+it('omits tracks from reused and reprobed records when requested', async () => {
+  const { db, root, file, options } = setup();
+  fs.writeFileSync(path.join(root, 'flight.SRT'), SRT_SAMPLE);
+  const [first] = await scanArchive([root], options);
+  expect(first?.track.length).toBeGreaterThan(0);
+  const onRecord = vi.fn();
+  await expect(scanArchive([root], { ...options, omitTracks: true, onRecord })).resolves.toEqual([{ ...first, track: [] }]);
+  fs.appendFileSync(file, ' update');
+  const [reprobed] = await scanArchive([root], { ...options, omitTracks: true, onRecord });
+  expect(reprobed).toMatchObject({ status: 'ok', size: 12, track: [] });
+  expect(onRecord.mock.calls.map(([record]) => record.track)).toEqual([[], []]);
+  expect(inspect(db)[0]?.record.track).toEqual(first?.track);
+});
+
 it('backfills flight memberships on query without invalidating existing media fingerprints or samples', async () => {
   const { db, root, file, options } = setup();
   fs.writeFileSync(path.join(root, 'flight.SRT'), SRT_SAMPLE);

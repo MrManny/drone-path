@@ -28,7 +28,7 @@ export async function runArchive(argv: string[]): Promise<void> {
       }>();
       await withInterrupt('archive scan canceled', async (signal) => {
         const records = await scanArchive(dirs, {
-          db: archiveDbPath(archiveDb), recurse, prune, signal,
+          db: archiveDbPath(archiveDb), recurse, prune, signal, omitTracks: !json,
           getTools: () => requiredTools({ ffmpeg: null, ffprobe: null }, signal),
           onRecord: (record) => {
             process.stderr.write(`[drone-path] ${record.status}: ${record.path}\n`);

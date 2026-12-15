@@ -542,15 +542,20 @@ export class ArchiveStore {
     this.db.close();
   }
 
-  snapshot(): { revision: number; clips: (IndexedClip & { gazePending: boolean; segmentsPending: boolean })[] } {
+  /** Every indexed clip with its scan state; `tracks: false` returns records with `track: []`. */
+  snapshot({ tracks = true }: { tracks?: boolean } = {}): {
+    revision: number; clips: (IndexedClip & { gazePending: boolean; segmentsPending: boolean })[];
+  } {
+    const record = tracks ? 'clips.record_json' : 'clips.trackless_record_json AS record_json';
     return this.transaction('BEGIN', () => ({
       revision: this.currentIndexRevision(),
       clips: (this.db.prepare(`
-        SELECT clips.*,
+        SELECT clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
+          clips.schema_version, ${record},
           clip_gaze.clip_key IS NULL AND
-            json_extract(record_json, '$.telemetry.method') IS 'dvtm-packets' AS gaze_pending,
+            json_extract(trackless_record_json, '$.telemetry.method') IS 'dvtm-packets' AS gaze_pending,
           segments_indexed = 0 AND
-            json_extract(record_json, '$.status') IS 'ok' AS segments_pending
+            json_extract(trackless_record_json, '$.status') IS 'ok' AS segments_pending
         FROM clips LEFT JOIN clip_gaze USING (clip_key) ORDER BY clip_key
       `).all() as unknown as (ClipRow & { gaze_pending: number; segments_pending: number })[]).map((row) => ({
         ...decodeClip(row),
