@@ -1,5 +1,7 @@
 import { timeAt } from 'drone-path-core/frametime';
 
+import type { TimelineViewport } from './timelineviewport.js';
+
 // requestVideoFrameCallback quantizes mediaTime to the microsecond, so the
 // product can land just under frame i's integer; the slack covers that error
 // in frame units but stays below half a frame.
@@ -28,14 +30,31 @@ export function formatTimeReadout(frame: number, fps: number, durationSec: numbe
   return `${formatTime(timeAt(frame, fps))} / ${formatTime(durationSec)}`;
 }
 
-const TICK_STEPS_SEC = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600];
+const TICK_STEPS_SEC = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600];
+const MAX_TICKS = 6;
+
+function tickStep(spanSec: number, minStepSec: number): number {
+  return TICK_STEPS_SEC.find((step) => step >= minStepSec && spanSec / step <= MAX_TICKS)
+    ?? TICK_STEPS_SEC[TICK_STEPS_SEC.length - 1];
+}
 
 export function timelineTicks(durationSec: number): number[] {
   if (!(durationSec > 0)) return [];
-  const step = TICK_STEPS_SEC.find((s) => durationSec / s <= 6) ?? 600;
+  const step = tickStep(durationSec, 1);
   const ticks: number[] = [];
   for (let t = 0; t < durationSec; t += step) ticks.push(t);
   const last = Math.round(durationSec);
   if (ticks[ticks.length - 1] !== last) ticks.push(last);
+  return ticks;
+}
+
+export function timelineViewportTicks(view: TimelineViewport, fps: number): number[] {
+  const start = view.start / fps;
+  const end = (view.start + view.span) / fps;
+  const step = tickStep(end - start, 0);
+  const ticks: number[] = [];
+  for (let index = Math.ceil(start / step); index * step <= end; index += 1) {
+    ticks.push(Math.round(index * step * 10) / 10);
+  }
   return ticks;
 }

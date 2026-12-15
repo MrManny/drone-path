@@ -6,7 +6,7 @@ import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { timelinePointerFraction, useTimelineViewport } from '../hooks/useTimelineViewport.js';
 import type { FrameSource } from '../lib/framestore.js';
-import { formatTime, formatTimeReadout, timelineTicks } from '../lib/frametime.js';
+import { formatTime, formatTimeReadout, timelineTicks, timelineViewportTicks } from '../lib/frametime.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 import { laneLabel, lanePlot, shotLabel, timelineReadouts, timelineTime } from '../lib/timelinedata.js';
 import type { TimelineData } from '../lib/timelinedata.js';
@@ -248,18 +248,6 @@ export function TimelinePanel({
       ) : <>{ruler}{track}</>}
     </section>
   );
-}
-
-function timelineViewportTicks(view: TimelineViewport, fps: number): number[] {
-  const start = view.start / fps;
-  const end = (view.start + view.span) / fps;
-  const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600];
-  const step = steps.find((candidate) => (end - start) / candidate <= 6) ?? 600;
-  const ticks: number[] = [];
-  for (let index = Math.ceil(start / step); index * step <= end; index += 1) {
-    ticks.push(Math.round(index * step * 10) / 10);
-  }
-  return ticks;
 }
 
 function TimelinePlayhead({ frame, view }: { frame?: FrameSource; view: TimelineViewport }) {
