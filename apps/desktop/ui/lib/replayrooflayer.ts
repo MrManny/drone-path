@@ -39,8 +39,9 @@ function prepare(gl: WebGL2RenderingContext): RoofGraphics | null {
       gl.bindVertexArray(null);
       return { gl, program, buffer, array, projection, count: 0 };
     }
-  } catch {
+  } catch (error) {
     // Without a usable shader program the flat building footprints stay in place.
+    console.warn('3d roofs unavailable', error);
   }
   gl.deleteProgram(program);
   gl.deleteBuffer(buffer);
