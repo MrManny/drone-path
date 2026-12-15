@@ -100,7 +100,7 @@ export function ArchivePointPopover({
   const locale = useLocale();
   const hasShotsTab =
     shots !== undefined || shotsLoading || onShotFiltersChange !== undefined;
-  const [activeTab, setActiveTab] = useState<PointTrayTab>(hasShotsTab ? 'shots' : 'recordings');
+  const [activeTab, setActiveTab] = useState<PointTrayTab>('recordings');
   const currentTab: PointTrayTab = hasShotsTab ? activeTab : 'recordings';
   const panelRef = useRef<HTMLDivElement>(null);
   const recordingsTabRef = useRef<HTMLButtonElement>(null);

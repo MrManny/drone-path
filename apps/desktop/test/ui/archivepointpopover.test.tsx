@@ -213,7 +213,7 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
     closestSampleTimeSec: null,
   };
 
-  it('defaults to Shots tab, renders shot metadata, framing stability details, and closest-sample thumbnail', () => {
+  it('defaults to Recordings tab, switches to Shots tab, renders shot metadata, framing stability details, and closest-sample thumbnail', () => {
     const onPreviewTrackSection = vi.fn();
     const onOpenClip = vi.fn();
     const onShotFiltersChange = vi.fn();
@@ -234,6 +234,11 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
 
     const shotsTab = screen.getByRole('tab', { name: 'Shots · 2' });
     const recordingsTab = screen.getByRole('tab', { name: 'Recordings · 0' });
+    expect(recordingsTab.getAttribute('aria-selected')).toBe('true');
+    expect(shotsTab.getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByText('No recordings passed near or filmed this spot.')).toBeTruthy();
+
+    fireEvent.click(shotsTab);
     expect(shotsTab.getAttribute('aria-selected')).toBe('true');
     expect(recordingsTab.getAttribute('aria-selected')).toBe('false');
 
@@ -314,6 +319,7 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
         onClose={() => {}}
       />,
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'Shots · 0' }));
     expect(screen.getByText('No shots filmed this spot.')).toBeTruthy();
 
     rerender(

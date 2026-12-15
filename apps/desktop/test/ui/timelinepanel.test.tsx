@@ -194,9 +194,13 @@ describe('TimelinePanel data lanes', () => {
 
     fireEvent.focus(shotBtn);
     const tooltip = screen.getByRole('tooltip');
-    expect(tooltip.textContent).toContain('Smooth glide · 0:10.0–0:16.0');
-    expect(tooltip.textContent).toContain('0.91');
-    expect(tooltip.textContent).toContain('Stable');
+    const terms = Object.fromEntries(
+      [...tooltip.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]),
+    );
+    expect(terms['Shot segments']).toBe('Smooth glide');
+    expect(terms['Range']).toBe('0:10.0–0:16.0');
+    expect(terms['Smoothness']).toBe('0.91');
+    expect(terms['Exposure']).toBe('Stable');
 
     fireEvent.blur(shotBtn);
     expect(screen.queryByRole('tooltip')).toBeNull();

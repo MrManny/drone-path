@@ -648,7 +648,6 @@ describe('Unified archive-first explorer shell', () => {
     );
 
     const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
-    fireEvent.click(within(popover).getByRole('tab', { name: /Recordings/ }));
     expect(within(popover).getByText('Camera view')).toBeTruthy();
     expect(within(popover).getByText('Track')).toBeTruthy();
     expect(within(popover).getByText('Offline')).toBeTruthy();
@@ -690,8 +689,6 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     await waitFor(() => expect(bridge.findArchiveAtPoint).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('No shots filmed this spot.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /Recordings/ }));
     expect(await screen.findByText('No recordings passed near or filmed this spot.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -1253,7 +1250,6 @@ describe('Unified archive-first explorer shell', () => {
     });
 
     const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
-    fireEvent.click(within(popover).getByRole('tab', { name: /Recordings/ }));
     expect(within(popover).getByText('Track')).toBeTruthy();
     fireEvent.click(
       within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:12 in Review' }),
@@ -2427,6 +2423,7 @@ describe('Unified archive-first explorer shell', () => {
 
     const tray = await screen.findByRole('region', { name: 'Recordings at selected point' });
     expect(tray.classList.contains('archive-point-tray')).toBe(true);
+    fireEvent.click(within(tray).getByRole('tab', { name: /Shots/ }));
     const shotCard = within(tray).getByRole('button', { name: 'Open pier.mp4 (0:10–0:16) in Review' });
 
     // Hover/focus highlights track section without moving the viewport.

@@ -352,7 +352,11 @@ export function TimelinePanel({
                     <>
                       <div>
                         <dt>{t('timelinePanel.shots')}</dt>
-                        <dd>{t('timelinePanel.shotTypeAndRange', { type: tooltipShotMeta.type, range: tooltipShotMeta.range })}</dd>
+                        <dd>{tooltipShotMeta.type}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('timelinePanel.range')}</dt>
+                        <dd>{tooltipShotMeta.range}</dd>
                       </div>
                       <div>
                         <dt>{t('timelinePanel.smoothness')}</dt>

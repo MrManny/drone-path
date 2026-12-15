@@ -99,10 +99,10 @@ From the keyboard, press `Enter` on **What filmed here?** to start the search an
 
 Clicking a flight track also searches that location.
 
-The **What filmed here?** tray docks along the bottom of the map (leaving the Archive sidebar visible) and presents **Recordings** and **Shots** tabs for the clicked coordinates:
+The **What filmed here?** tray docks along the bottom of the map (leaving the Archive sidebar visible) and presents **Recordings** (open first) and **Shots** tabs for the clicked coordinates:
 
-- **Shots** — continuous camera-view passes covering the spot, displayed as a horizontal row of thumbnail cards (using the closest-to-center frame when available) with filename, time range, duration, motion type, smoothness, estimated mean distance from frame center, and framing stability in accessible details. Filter by minimum **Min duration**, **Motion**, and **Smoothness**, and sort by **Duration**, **Smoothness**, or **Closest to center**. Shots missing camera projection data (such as older offline records) report **Missing camera data**, and **Offline** shots remain focusable for map preview while explaining why playback is unavailable.
 - **Recordings** — recording-level **Camera view** (`0 m`) and **Track** proximity matches (within the zoom-scaled search radius of `50 m` to `500 m`), sorted by closest distance.
+- **Shots** — continuous camera-view passes covering the spot, displayed as a horizontal row of thumbnail cards (using the closest-to-center frame when available) with filename, time range, duration, motion type, smoothness, estimated mean distance from frame center, and framing stability in accessible details. Filter by minimum **Min duration**, **Motion**, and **Smoothness**, and sort by **Duration**, **Smoothness**, or **Closest to center**. Shots missing camera projection data (such as older offline records) report **Missing camera data**, and **Offline** shots remain focusable for map preview while explaining why playback is unavailable.
 
 Hover over or focus a shot card to highlight the matching track section on the map without moving the viewport; in **Recordings**, hovering or focusing a **Camera view** match previews its estimated ground footprint. Click any online shot (or activate it from the keyboard) to open its recording in Review paused at the start of that pass, with the pass range highlighted on a zoomed timeline and the reference pin preserved on the map. Press `Esc` or click **Close** to close the tray.
 
