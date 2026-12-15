@@ -357,6 +357,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             prune: true,
             signal: controller.signal,
             getTools,
+            omitTracks: true,
             onRecord,
           });
           totalScanned += onlineRecords.length;
@@ -370,6 +371,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             prune: false,
             signal: controller.signal,
             getTools,
+            omitTracks: true,
             onRecord,
           });
           totalScanned += offlineRecords.length;
