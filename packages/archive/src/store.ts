@@ -627,6 +627,15 @@ export class ArchiveStore {
     );
   }
 
+  private readTaggedClipsByKey(keys: readonly string[]): Map<string, TaggedIndexedClip> {
+    if (keys.length === 0) return new Map();
+    const rows = this.db.prepare(`
+      SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips
+      WHERE clip_key IN (SELECT value FROM json_each(?))
+    `).all(JSON.stringify(keys)) as unknown as TaggedClipRow[];
+    return new Map(rows.map((row) => [row.clip_key, decodeTaggedClip(row)]));
+  }
+
   private readRecordTracksByClip(keys: readonly string[]): Map<string, ScanPoint[][]> {
     if (keys.length === 0) return new Map();
     const rows = this.db.prepare(`
@@ -967,19 +976,21 @@ export class ArchiveStore {
       values.push(...segment.values);
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const rows = this.db.prepare(`
-        SELECT clips.*, ${CLIP_TAGS_COLUMN}, ${SEGMENT_COLUMNS}
+        SELECT segments.clip_key, ${SEGMENT_COLUMNS}
         FROM segments JOIN clips USING (clip_key)
         ${where}
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
-      `).all(...values) as unknown as (TaggedClipRow & SegmentRow)[];
+      `).all(...values) as unknown as (SegmentRow & { clip_key: string })[];
 
-      const decoded = rows.map((row) => ({ row, clip: decodeTaggedClip(row) }));
+      const clips = this.readTaggedClipsByKey([...new Set(rows.map(({ clip_key }) => clip_key))]);
       const matchesViewport = bbox === undefined
         ? undefined
-        : this.viewportMatcher(bbox, decoded.map(({ clip }) => clip));
+        : this.viewportMatcher(bbox, [...clips.values()]);
       const viewportCache = new Map<string, boolean>();
       const results: { clip: TaggedIndexedClip; segment: KinematicShot }[] = [];
-      for (const { row, clip } of decoded) {
+      for (const row of rows) {
+        const clip = clips.get(row.clip_key);
+        if (clip === undefined) continue;
         if (matchesViewport !== undefined) {
           let matches = viewportCache.get(clip.key);
           if (matches === undefined) {
