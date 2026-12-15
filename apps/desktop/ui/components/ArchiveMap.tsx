@@ -98,7 +98,9 @@ export function ArchiveMap({
     return byPath;
   }, [spatialItems]);
 
-  const { zoom, lifecycle, canFitAll, handleFitAll } = useViewportSync({
+  const leaflet = useLeafletMap(hostRef, style);
+  const { mapRef, mapReady, tilesLoading } = leaflet;
+  const { zoom, canFitAll, handleFitAll } = useViewportSync(leaflet, {
     spatialItems,
     spatialBounds,
     libraryBounds,
@@ -107,8 +109,6 @@ export function ArchiveMap({
     onDetailViewportChange,
     onMapViewChange,
   });
-  const leaflet = useLeafletMap(hostRef, style, lifecycle);
-  const { mapRef, mapReady, tilesLoading } = leaflet;
 
   // Above the cluster threshold every zoom level yields the same flat item list.
   const clusterZoom = zoom > ARCHIVE_CLUSTER_MAX_ZOOM ? 'flat' : zoom;
