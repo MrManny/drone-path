@@ -6,6 +6,7 @@ import {
   formatTimeReadout,
   frameFromMediaTime,
   timelineTicks,
+  timelineViewportTicks,
 } from '../../ui/lib/frametime.js';
 
 describe('frameFromMediaTime', () => {
@@ -105,5 +106,15 @@ describe('timelineTicks', () => {
       expect(ticks[0]).toBe(0);
       expect(ticks[ticks.length - 1]).toBe(Math.round(duration));
     }
+  });
+});
+
+describe('timelineViewportTicks', () => {
+  it.for([
+    { name: 'a sub-second zoom', view: { start: 30, span: 15 }, fps: 30, want: [1, 1.1, 1.2, 1.3, 1.4, 1.5] },
+    { name: 'a few seconds in view', view: { start: 45, span: 120 }, fps: 30, want: [2, 3, 4, 5] },
+    { name: 'a minute in view', view: { start: 0, span: 1500 }, fps: 25, want: [0, 10, 20, 30, 40, 50, 60] },
+  ])('$name', ({ view, fps, want }) => {
+    expect(timelineViewportTicks(view, fps)).toEqual(want);
   });
 });
