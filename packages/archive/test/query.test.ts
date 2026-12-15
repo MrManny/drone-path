@@ -109,6 +109,15 @@ it('ranks near clips, includes offline data, and does not interpolate over gaps'
   expect(nearArchive(db, { lat: -30, lon: 0 }, 100)).toEqual([]);
 });
 
+it('attaches full tracks to near hits only when includeTrack is on', () => {
+  const samples = [{ lat: 1, lon: 1, tSec: 0, segment: 0 }];
+  const track = [[{ lat: 1, lon: 1, tSec: 0 }, { lat: 1.0001, lon: 1, tSec: 1 }]];
+  const entry = clip('tracked', samples);
+  const db = index({ ...entry, record: { ...entry.record, track } });
+  expect(nearArchive(db, { lat: 1, lon: 1 }, 10).map((hit) => hit.clip.track)).toEqual([track]);
+  expect(nearArchive(db, { lat: 1, lon: 1 }, 10, false, undefined, false).map((hit) => hit.clip.track)).toEqual([[]]);
+});
+
 it('finds a match in segment 31 via indexed spatial samples even when the 60-point overview drops it', () => {
   const segments = Array.from({ length: 31 }, (_, seg) => {
     const baseLat = seg === 30 ? 46.6 : 10.0 + seg * 0.01;

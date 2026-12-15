@@ -47,6 +47,8 @@ interface ClipQuery extends ClipFilter {
   includeArcs?: boolean;
   /** Select overview records (decimated track) instead of full tracks. */
   overviewOnly?: boolean;
+  /** Select records with an empty track instead of full tracks. */
+  tracklessOnly?: boolean;
 }
 
 export interface ClipFingerprint {
@@ -200,6 +202,9 @@ function decodeClipOverview(row: FlightClipOverviewRow): IndexedFlightClip {
     record: { ...clip.record, track: JSON.parse(row.overview_json) as ScanPoint[][] },
   };
 }
+
+const TRACKLESS_CLIP_COLUMNS = `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size,
+  clips.srt_mtime_ms, clips.schema_version, clips.trackless_record_json AS record_json`;
 
 const SEGMENT_COLUMNS = `segments.segment_type, segments.start_sec, segments.end_sec,
   segments.duration_sec, segments.smoothness, segments.exposure_stable,
@@ -621,13 +626,14 @@ export class ArchiveStore {
     const wide = [...new Set(clips.filter(({ record }) => spansAntimeridian(record.bbox)).map(({ key }) => key))];
     const samples = this.readSamplesByClip(wide);
     // An overview record carries the decimated track, which can drop the fixes that reach the viewport.
-    const tracks = overviewOnly ? this.readRecordTracksByClip(wide) : undefined;
+    const tracks = overviewOnly ? this.readClipTracks(wide) : undefined;
     return ({ key, record }) => clipMatchesViewport(
       bbox, record.bbox, tracks ? tracks.get(key) ?? [] : record.track, samples.get(key) ?? [],
     );
   }
 
-  private readRecordTracksByClip(keys: readonly string[]): Map<string, ScanPoint[][]> {
+  /** Reads the full `record.track` of each clip in `keys`. */
+  readClipTracks(keys: readonly string[]): Map<string, ScanPoint[][]> {
     if (keys.length === 0) return new Map();
     const rows = this.db.prepare(`
       SELECT clip_key, json_extract(record_json, '$.track') AS track_json FROM clips
@@ -683,22 +689,24 @@ export class ArchiveStore {
     return endpoints;
   }
 
-  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]) {
+  /** With `trackless`, candidate records carry an empty track; read full tracks with {@link readClipTracks}. */
+  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[], { trackless = false } = {}) {
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClips({ bbox, tags, includeArcs: true });
+      const clips = this.selectClips({ bbox, tags, includeArcs: true, tracklessOnly: trackless });
       const samples = this.readSamplesByClip(clips.map(({ key }) => key));
       return {
         tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
-        gaze: point ? this.selectGazeCandidates(point, tags) : [],
+        gaze: point ? this.selectGazeCandidates(point, tags, trackless) : [],
       };
     });
   }
 
-  private selectGazeCandidates({ lat, lon }: LatLon, tags?: readonly string[]) {
+  private selectGazeCandidates({ lat, lon }: LatLon, tags?: readonly string[], trackless = false) {
     const longitude = lon === 180 ? -180 : lon;
     const filter = clipTagFilter(tags);
+    const columns = trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*';
     const rows = this.db.prepare(`
-      SELECT clips.*, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
+      SELECT ${columns}, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
       WHERE clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?
         AND clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?
         ${filter.clause ? `AND ${filter.clause}` : ''}
@@ -1049,7 +1057,7 @@ export class ArchiveStore {
   }
 
   private clipFilterClauses(
-    { bbox, availability, segmentFilter, tags, includeArcs = false }: Omit<ClipQuery, 'overviewOnly'>,
+    { bbox, availability, segmentFilter, tags, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
   ): { clauses: string[]; values: SQLInputValue[] } {
     const clauses: string[] = [];
     const values: SQLInputValue[] = [];
@@ -1089,14 +1097,13 @@ export class ArchiveStore {
     return { clauses, values };
   }
 
-  private selectClips({ overviewOnly = false, ...filter }: ClipQuery): IndexedFlightClip[] {
+  private selectClips({ overviewOnly = false, tracklessOnly = false, ...filter }: ClipQuery): IndexedFlightClip[] {
     const { clauses, values } = this.clipFilterClauses(filter);
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const flightColumns = 'clip_flights.flight_id, clip_flights.flight_order, clip_flights.split_from_key';
     const columns = overviewOnly
-      ? `clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
-         clips.schema_version, clips.trackless_record_json AS record_json,
-         clips.overview_json, clip_flights.flight_id, clip_flights.flight_order, clip_flights.split_from_key`
-      : '*';
+      ? `${TRACKLESS_CLIP_COLUMNS}, clips.overview_json, ${flightColumns}`
+      : tracklessOnly ? `${TRACKLESS_CLIP_COLUMNS}, ${flightColumns}` : '*';
     const rows = this.db.prepare(`
       SELECT ${columns}, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_flights USING (clip_key) ${where} ORDER BY clip_key
     `).all(...values);
