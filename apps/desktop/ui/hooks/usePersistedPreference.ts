@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
+import { classifyError, fromIpcFailure } from '../../shared/errors.js';
+import type { IpcAck } from '../../shared/ipc.js';
 import type { AppBridge } from '../lib/backend.js';
 import { tryAppBridge } from '../lib/backend.js';
 
@@ -17,15 +19,24 @@ export interface PersistedPreference<T, Loaded = T> {
   /** Maps a stored value to state, or undefined to keep the current value. */
   accept: (loaded: Loaded) => T | undefined;
   /** Returns undefined when the bridge lacks this preference. */
-  save: (bridge: AppBridge, value: T) => Promise<unknown> | undefined;
+  save: (bridge: AppBridge, value: T) => Promise<IpcAck | void> | undefined;
 }
 
 /**
  * Holds a bridge-persisted preference: loads it once on mount and saves every
  * change. A load that resolves after the user already changed the value is
- * ignored. Load and save failures keep the in-memory value. The third element
- * sets state without saving.
+ * ignored. Load and save failures keep the in-memory value; save failures are
+ * reported as warnings. The third element sets state without saving.
  */
+async function reportSaveFailure(pending: Promise<IpcAck | void>): Promise<void> {
+  try {
+    const ack = await pending;
+    if (ack && !ack.ok) console.warn('preference save failed', fromIpcFailure(ack));
+  } catch (error) {
+    console.warn('preference save failed', classifyError(error));
+  }
+}
+
 export function usePersistedPreference<T, Loaded = T>(
   preference: PersistedPreference<T, Loaded>,
 ): [T, (next: T) => void, Dispatch<SetStateAction<T>>] {
@@ -60,7 +71,8 @@ export function usePersistedPreference<T, Loaded = T>(
       setValue(next);
       const bridge = tryAppBridge();
       if (!bridge) return;
-      void preference.save(bridge, next)?.catch(() => {});
+      const pending = preference.save(bridge, next);
+      if (pending) void reportSaveFailure(pending);
     },
     [preference],
   );
