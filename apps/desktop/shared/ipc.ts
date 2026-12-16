@@ -1,3 +1,5 @@
+import type { PointFramingSample } from 'drone-path-archive/gaze';
+import type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/point-shots';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
@@ -272,18 +274,11 @@ export interface ArchiveNearHit {
   footprint?: GroundFootprint;
 }
 
-export const ARCHIVE_SHOTS_SORT_VALUES = ['duration', 'smoothness', 'closest-to-center'] as const;
-export type ArchiveShotsAtPointSort = (typeof ARCHIVE_SHOTS_SORT_VALUES)[number];
-
-export interface ArchiveShotsAtPointOptions {
-  minDurationSec?: number;
-  segmentType?: ShotType;
-  minSmoothness?: number;
-  sortBy?: ArchiveShotsAtPointSort;
-  availability?: ArchiveAvailability;
-  tags?: readonly string[];
-  includeTrack?: boolean;
-}
+export const ARCHIVE_SHOTS_SORT_VALUES = [
+  'duration', 'smoothness', 'closest-to-center',
+] as const satisfies readonly ArchiveShotsAtPointSort[];
+export type ArchiveShotsAtPointSort = ShotsAtPointSort;
+export type ArchiveShotsAtPointOptions = ShotsAtPointOptions;
 
 export interface ArchivePointShotMatch {
   clip: ArchiveClipDto;
@@ -300,18 +295,8 @@ export interface ArchivePointShotMatch {
   closestSampleTimeSec: number | null;
 }
 
-export interface ArchivePointFramingOptions {
-  startSec?: number;
-  endSec?: number;
-}
-
-export interface ArchivePointFramingSample {
-  tSec: number;
-  inFrame: boolean;
-  x: number | null;
-  y: number | null;
-  centerDistancePct: number | null;
-}
+export type ArchivePointFramingOptions = PointFramingOptions;
+export type ArchivePointFramingSample = PointFramingSample;
 
 export interface ArchiveScanProgress {
   phase: 'scanning' | 'done' | 'canceled' | 'error';

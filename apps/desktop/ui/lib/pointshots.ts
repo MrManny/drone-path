@@ -1,3 +1,4 @@
+import { comparePointShots } from 'drone-path-archive/point-shots';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
 import type {
@@ -47,33 +48,6 @@ export function toShotsAtPointOptions(filters: PointShotFilterState): ArchiveSho
     sortBy: filters.sortBy,
     includeTrack: true,
   };
-}
-
-function compareClipAndTime(a: ArchivePointShotMatch, b: ArchivePointShotMatch): number {
-  if (a.clipKey !== b.clipKey) return a.clipKey < b.clipKey ? -1 : 1;
-  if (a.startSec !== b.startSec) return a.startSec - b.startSec;
-  return a.endSec - b.endSec;
-}
-
-/** Matches `packages/archive/src/query.ts` `comparePointShots` ordering and tie-breakers. */
-export function comparePointShots(
-  a: ArchivePointShotMatch,
-  b: ArchivePointShotMatch,
-  sortBy: ArchiveShotsAtPointSort,
-): number {
-  let primary = 0;
-  if (sortBy === 'duration') {
-    primary = b.durationSec - a.durationSec;
-  } else if (sortBy === 'smoothness') {
-    primary = b.smoothness - a.smoothness;
-  } else {
-    if (a.meanCenterDistancePct === null && b.meanCenterDistancePct !== null) primary = 1;
-    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct === null) primary = -1;
-    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct !== null) {
-      primary = a.meanCenterDistancePct - b.meanCenterDistancePct;
-    }
-  }
-  return primary !== 0 ? primary : compareClipAndTime(a, b);
 }
 
 export function matchesPointShotFilters(
