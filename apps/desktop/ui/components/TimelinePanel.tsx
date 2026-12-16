@@ -68,19 +68,23 @@ export function TimelinePanel({
     (onStoreChange: () => void) => (frame ? frame.subscribe(onStoreChange) : () => {}),
     [frame],
   );
+  const activeShotIndex = useSyncExternalStore(
+    subscribe,
+    () => {
+      if (!hasData || !data || data.shots.length === 0 || !(fps > 0) || !frame) return -1;
+      const tSec = frame.get() / fps;
+      return data.shots.findIndex(
+        ({ startSec, endSec: shotEnd }, index) =>
+          tSec >= startSec && (tSec < shotEnd || (index === data.shots.length - 1 && tSec <= shotEnd)),
+      );
+    },
+    () => -1,
+  );
   const currentFrame = useSyncExternalStore(
     subscribe,
-    () => frame?.get() ?? 0,
+    () => (focusedMetric === 'centerDistance' ? frame?.get() ?? 0 : 0),
     () => 0,
   );
-  const activeShotIndex = useMemo(() => {
-    if (!hasData || !data || data.shots.length === 0 || !(fps > 0) || !frame) return -1;
-    const tSec = currentFrame / fps;
-    return data.shots.findIndex(
-      ({ startSec, endSec: shotEnd }, index) =>
-        tSec >= startSec && (tSec < shotEnd || (index === data.shots.length - 1 && tSec <= shotEnd)),
-    );
-  }, [currentFrame, data, fps, frame, hasData]);
   const activeShot = activeShotIndex >= 0 ? data?.shots[activeShotIndex] : undefined;
   const endSec = fps > 0 ? maxFrame / fps : 0;
   const percentAt = (valueTime: number) => Math.max(0, Math.min(100, timelinePercent(view, valueTime * fps)));
