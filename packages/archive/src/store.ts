@@ -485,27 +485,30 @@ export class ArchiveStore {
     const present = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'trigger' AND name = 'clips_listing_update'");
     if (present.get()) return;
     this.transaction('BEGIN IMMEDIATE', () => {
-      if (present.get()) return;
-      const derived = `
-        file_name = clip_basename(json_extract(record_json, '$.path')),
-        trackless_record_json = json_set(record_json, '$.track', json('[]'))`;
-      const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
-      if (!columns.some((col) => col.name === 'file_name')) {
-        this.db.exec("ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
-      }
-      if (!columns.some((col) => col.name === 'trackless_record_json')) {
-        this.db.exec("ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}'");
-      }
-      this.db.exec(`
-        UPDATE clips SET ${derived};
-        CREATE TRIGGER IF NOT EXISTS clips_listing_insert AFTER INSERT ON clips BEGIN
-          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
-        END;
-        CREATE TRIGGER clips_listing_update AFTER UPDATE OF record_json ON clips BEGIN
-          UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
-        END;
-      `);
+      if (!present.get()) this.addListingColumns();
     });
+  }
+
+  private addListingColumns(): void {
+    const derived = `
+      file_name = clip_basename(json_extract(record_json, '$.path')),
+      trackless_record_json = json_set(record_json, '$.track', json('[]'))`;
+    const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+    if (!columns.some((col) => col.name === 'file_name')) {
+      this.db.exec("ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
+    }
+    if (!columns.some((col) => col.name === 'trackless_record_json')) {
+      this.db.exec("ALTER TABLE clips ADD COLUMN trackless_record_json TEXT NOT NULL DEFAULT '{}'");
+    }
+    this.db.exec(`
+      UPDATE clips SET ${derived};
+      CREATE TRIGGER IF NOT EXISTS clips_listing_insert AFTER INSERT ON clips BEGIN
+        UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS clips_listing_update AFTER UPDATE OF record_json ON clips BEGIN
+        UPDATE clips SET ${derived} WHERE clip_key = NEW.clip_key;
+      END;
+    `);
   }
 
   private schemaVersion() {
@@ -530,7 +533,10 @@ export class ArchiveStore {
       }
       if (version < 2) {
         this.db.exec(FLIGHT_SCHEMA);
-        if (version === 1) this.refreshFlights();
+        if (version === 1) {
+          this.addListingColumns();
+          this.refreshFlights();
+        }
       }
       if (version < 3) {
         this.db.exec(GAZE_SCHEMA);
@@ -612,15 +618,15 @@ export class ArchiveStore {
 
   indexedPaths(): string[] {
     const rows = this.db.prepare(`
-      SELECT json_extract(record_json, '$.path') AS clip_path FROM clips ORDER BY clip_key
+      SELECT json_extract(trackless_record_json, '$.path') AS clip_path FROM clips ORDER BY clip_key
     `).all() as { clip_path: string | null }[];
     return rows.flatMap(({ clip_path }) => (typeof clip_path === 'string' ? [clip_path] : []));
   }
 
   indexedVideos(): { path: string; video: ScanRecord['video'] }[] {
     const rows = this.db.prepare(`
-      SELECT json_extract(record_json, '$.path') AS clip_path,
-        json_extract(record_json, '$.video') AS video_json
+      SELECT json_extract(trackless_record_json, '$.path') AS clip_path,
+        json_extract(trackless_record_json, '$.video') AS video_json
       FROM clips ORDER BY clip_key
     `).all() as { clip_path: string | null; video_json: string | null }[];
     return rows.flatMap(({ clip_path, video_json }) => (typeof clip_path === 'string'
@@ -936,7 +942,7 @@ export class ArchiveStore {
   readClipVideos(keys: readonly string[]): Map<string, ArchiveVideo> {
     if (keys.length === 0) return new Map();
     const rows = this.db.prepare(`
-      SELECT clip_key, json_extract(record_json, '$.video') AS video_json
+      SELECT clip_key, json_extract(trackless_record_json, '$.video') AS video_json
       FROM clips JOIN clip_flights USING (clip_key)
       WHERE clip_key IN (SELECT value FROM json_each(?)) AND video_json IS NOT NULL
     `).all(JSON.stringify(keys)) as unknown as { clip_key: string; video_json: string }[];
@@ -1173,7 +1179,7 @@ export class ArchiveStore {
   removeClipsUnder(root: string): number {
     return this.transaction('BEGIN IMMEDIATE', () => {
       const rows = this.db.prepare(`
-        SELECT clip_key, json_extract(record_json, '$.path') AS clip_path FROM clips
+        SELECT clip_key, json_extract(trackless_record_json, '$.path') AS clip_path FROM clips
       `).all() as { clip_key: string; clip_path: string | null }[];
       const matched = rows
         .filter((row) => typeof row.clip_path === 'string' && isWithinRoot(root, row.clip_path))
@@ -1262,7 +1268,7 @@ export class ArchiveStore {
   readFlightStartTimes(flightIds: readonly string[]): Map<string, string | null> {
     if (flightIds.length === 0) return new Map();
     const rows = this.db.prepare(`
-      SELECT flight_id, json_extract(record_json, '$.cameraCreationTime') AS camera_time
+      SELECT flight_id, json_extract(trackless_record_json, '$.cameraCreationTime') AS camera_time
       FROM clip_flights JOIN clips USING (clip_key)
       WHERE flight_order = 0 AND flight_id IN (SELECT value FROM json_each(?))
     `).all(JSON.stringify(flightIds)) as { flight_id: string; camera_time: string | null }[];
@@ -1281,8 +1287,8 @@ export class ArchiveStore {
         last_fix.lat AS last_lat, last_fix.lon AS last_lon, last_fix.t_sec AS last_t_sec
       FROM (
         SELECT clip_key, size,
-          json_extract(record_json, '$.cameraCreationTime') AS camera_time,
-          json_extract(record_json, '$.video.durationSec') AS duration_sec,
+          json_extract(trackless_record_json, '$.cameraCreationTime') AS camera_time,
+          json_extract(trackless_record_json, '$.video.durationSec') AS duration_sec,
           (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
             ORDER BY segment, sample_index LIMIT 1) AS first_id,
           (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
