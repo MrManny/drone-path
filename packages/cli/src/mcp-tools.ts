@@ -5,6 +5,7 @@ import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/export';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
+import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import {
   DEFAULT_RADIUS_M,
   findShotsAtPoint,
@@ -63,7 +64,6 @@ import { planOutputs } from 'drone-path-engine/pipeline';
 import type { RecordingSummary, runBatch } from 'drone-path-engine/pipeline';
 import { collectRecordings } from 'drone-path-engine/recordings';
 
-import { SHOTS_AT_POINT_SORTS } from './archive-query-cli.js';
 import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,

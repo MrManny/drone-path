@@ -1,4 +1,5 @@
 import type { PointFramingSample } from 'drone-path-archive/gaze';
+import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/point-shots';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
@@ -274,9 +275,7 @@ export interface ArchiveNearHit {
   footprint?: GroundFootprint;
 }
 
-export const ARCHIVE_SHOTS_SORT_VALUES = [
-  'duration', 'smoothness', 'closest-to-center',
-] as const satisfies readonly ArchiveShotsAtPointSort[];
+export const ARCHIVE_SHOTS_SORT_VALUES = SHOTS_AT_POINT_SORTS;
 export type ArchiveShotsAtPointSort = ShotsAtPointSort;
 export type ArchiveShotsAtPointOptions = ShotsAtPointOptions;
 

@@ -9,7 +9,7 @@ import { zonedTimeMs } from './camera-time.js';
 import { groupFlightMembers } from './flight-members.js';
 import { MAX_GAZE_CONTINUITY_GAP_SEC, measureContinuousPointShots, projectGazeSample } from './gaze.js';
 import type { PointFramingSample, PointShotRange } from './gaze.js';
-import { comparePointShots } from './point-shots.js';
+import { SHOTS_AT_POINT_SORTS, comparePointShots } from './point-shots.js';
 import type { PointFramingOptions, ShotsAtPointOptions } from './point-shots.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
@@ -275,7 +275,7 @@ export function findShotsAtPoint(
   validateDurationBounds({ minDurationSec: options.minDurationSec });
   segmentFilterOf({ segmentType: options.segmentType, minSmoothness: options.minSmoothness });
   const sortBy = options.sortBy ?? 'duration';
-  if (sortBy !== 'duration' && sortBy !== 'smoothness' && sortBy !== 'closest-to-center') {
+  if (!(SHOTS_AT_POINT_SORTS as readonly string[]).includes(sortBy)) {
     throw new Error(`unsupported sort order: ${String(sortBy)}`);
   }
 
