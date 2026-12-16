@@ -107,6 +107,10 @@ function isPathUnderRoot(root: string, filePath: string): boolean {
   return next === '/' || next === '\\';
 }
 
+function clearFinishedScan(prev: ArchiveScanProgress | null): ArchiveScanProgress | null {
+  return prev?.phase === 'scanning' ? prev : null;
+}
+
 function computeOfflineRoots(
   roots: readonly string[],
   flights: readonly ArchiveFlightDto[],
@@ -342,7 +346,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
             setMapBoundsState(null);
             setScanProgress(null);
           } else {
-            setScanProgress((prev) => (prev?.phase === 'scanning' ? prev : null));
+            setScanProgress(clearFinishedScan);
           }
           clearPointQuery();
           await refreshQuery(result.roots);
@@ -385,10 +389,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     return removed ?? null;
   }, [bridgeCalls, clearPointQuery, refreshQuery]);
 
-  const dismissScanStatus = useCallback(
-    () => setScanProgress((prev) => (prev?.phase === 'scanning' ? prev : null)),
-    [],
-  );
+  const dismissScanStatus = useCallback(() => setScanProgress(clearFinishedScan), []);
   const dismissPruneStatus = useCallback(() => setLastPrunedCount(null), []);
   const dismissError = useCallback(() => setError(null), []);
 

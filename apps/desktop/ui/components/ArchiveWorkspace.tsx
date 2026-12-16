@@ -330,10 +330,7 @@ export function ArchiveWorkspace({
       divider={!sidebarCollapsed}
       className="archive-scan-status"
       label={scanDisplay.label}
-      action={dismissScanStatus ? {
-        ariaLabel: t('notice.dismiss'),
-        onClick: dismissScanStatus,
-      } : undefined}
+      action={{ ariaLabel: t('notice.dismiss'), onClick: dismissScanStatus }}
     />
   ) : null;
   const pruneNotice = lastPrunedCount !== null && lastPrunedCount > 0 && !foldersPanelVisible ? (
