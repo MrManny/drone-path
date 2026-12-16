@@ -12,7 +12,7 @@ import type { BridgeCalls } from './useBridgeCall.js';
 export interface DetailTracksState {
   detailTracksByPath: ReadonlyMap<string, ArchiveTrackPoint[][]>;
   setDetailViewportBbox: (bbox: Bbox | null) => void;
-  /** Drops loaded detail tracks and refetches them for the current viewport, if any. */
+  /** Refetches detail tracks for the current viewport, or drops them when there is none. */
   reloadDetailTracks: () => void;
 }
 
@@ -58,10 +58,11 @@ export function useDetailTracks(bridgeCalls: BridgeCalls): DetailTracksState {
   );
 
   const reloadDetailTracks = useCallback(() => {
-    setDetailTracksByPath((prev) => (prev.size > 0 ? new Map() : prev));
-    if (detailBboxRef.current !== null) {
-      void fetchDetailTracks(detailBboxRef.current);
+    if (detailBboxRef.current === null) {
+      setDetailTracksByPath((prev) => (prev.size > 0 ? new Map() : prev));
+      return;
     }
+    void fetchDetailTracks(detailBboxRef.current);
   }, [fetchDetailTracks]);
 
   return { detailTracksByPath, setDetailViewportBbox, reloadDetailTracks };
