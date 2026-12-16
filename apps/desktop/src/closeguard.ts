@@ -1,5 +1,5 @@
 import { errorMessage } from 'drone-path-core/errors';
-import type { ExportOutcome } from './exportjob.js';
+import type { ExportOutcome } from '#shared/ipc.js';
 
 export interface CloseGuardDeps {
   isExportRunning(): boolean;
