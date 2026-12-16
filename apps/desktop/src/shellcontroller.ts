@@ -26,6 +26,7 @@ import type {
   ArchiveQueryFilters,
   ArchiveQueryResult,
   ArchiveShotsAtPointOptions,
+  ExportOutcome,
   IpcAck,
   ReviewTelemetryPlacement,
 } from '#shared/ipc.js';
@@ -50,7 +51,6 @@ import { createCloseGuard } from './closeguard.js';
 import type { CloseGuard } from './closeguard.js';
 import { isLocale, resolveLocale, translator } from '#shared/desktop-i18n/messages.js';
 import type { LanguageSettings, Locale, Translate } from '#shared/desktop-i18n/messages.js';
-import type { ExportOutcome } from './exportjob.js';
 import { createOutputGuard } from './outputguard.js';
 
 export interface ShellWindow {

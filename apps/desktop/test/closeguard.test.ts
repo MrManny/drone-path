@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createCloseGuard } from '../src/closeguard.js';
-import type { ExportOutcome } from '../src/exportjob.js';
+import type { ExportOutcome } from '../shared/ipc.js';
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();

@@ -10,8 +10,6 @@ import { processRecording } from 'drone-path-engine/pipeline';
 import type { LogFn } from 'drone-path-engine/logging';
 import type { PipelineDeps, RecordingSummary } from 'drone-path-engine/pipeline';
 
-export type { ExportOutcome };
-
 export type RunExportJobFn = (
   videoPath: string,
   request: ExportRequest,
