@@ -1,5 +1,5 @@
 import { timeAt } from 'drone-path-core/frametime';
-import { DEG_TO_RAD, offsetLatLon } from 'drone-path-core/geo';
+import { DEG_TO_RAD, isValidLatLon, offsetLatLon } from 'drone-path-core/geo';
 import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
 import type { TrackRecord } from 'drone-path-core/track';
 import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
@@ -49,10 +49,7 @@ function toCameraViewSample(
     yawDeg === null ||
     typeof lat !== 'number' ||
     typeof lon !== 'number' ||
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lon) ||
-    Math.abs(lat) >= 90 ||
-    Math.abs(lon) > 180
+    !isValidLatLon({ lat, lon })
   ) {
     return null;
   }
@@ -117,7 +114,7 @@ function collectGpsTimes(records: readonly TrackRecord[]): number[] {
     if (!Number.isFinite(record.tSec)) continue;
     const lat = finiteOrNull(record.lat);
     const lng = finiteOrNull(record.lng);
-    if (lat === null || lng === null || Math.abs(lat) >= 90 || Math.abs(lng) > 180) continue;
+    if (lat === null || lng === null || !isValidLatLon({ lat, lon: lng })) continue;
     times.push(record.tSec);
   }
   times.sort((a, b) => a - b);
