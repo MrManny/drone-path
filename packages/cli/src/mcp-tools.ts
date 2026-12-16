@@ -283,14 +283,14 @@ function toListFilters(raw: RawArchiveFilters): ListFilters {
     throw new Error('expected after at or before before');
   }
   return {
-    ...(raw.bbox !== undefined ? { bbox: raw.bbox } : {}),
-    ...(afterMs !== undefined ? { afterMs } : {}),
-    ...(beforeMs !== undefined ? { beforeMs } : {}),
-    ...(raw.minDistanceM !== undefined ? { minDistanceM: raw.minDistanceM } : {}),
-    ...(raw.availability !== undefined ? { availability: raw.availability } : {}),
-    ...(raw.segmentType !== undefined ? { segmentType: raw.segmentType } : {}),
-    ...(raw.minSmoothness !== undefined ? { minSmoothness: raw.minSmoothness } : {}),
-    ...(raw.tags !== undefined ? { tags: raw.tags } : {}),
+    bbox: raw.bbox,
+    afterMs,
+    beforeMs,
+    minDistanceM: raw.minDistanceM,
+    availability: raw.availability,
+    segmentType: raw.segmentType,
+    minSmoothness: raw.minSmoothness,
+    tags: raw.tags,
   };
 }
 
@@ -465,8 +465,8 @@ async function resolveMarkerRanges(
       startSec: range.startSec,
       endSec: range.endSec,
       label: range.label,
-      ...(range.note !== undefined ? { note: range.note } : {}),
-      ...(range.color !== undefined ? { color: range.color } : {}),
+      note: range.note,
+      color: range.color,
     });
   }
   return markers;
@@ -668,12 +668,12 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
         ctx.archiveDb,
         { lat: args.lat, lon: args.lon },
         {
-          ...(args.minDurationSec !== undefined ? { minDurationSec: args.minDurationSec } : {}),
-          ...(args.segmentType !== undefined ? { segmentType: args.segmentType } : {}),
-          ...(args.minSmoothness !== undefined ? { minSmoothness: args.minSmoothness } : {}),
-          ...(args.sortBy !== undefined ? { sortBy: args.sortBy } : {}),
-          ...(args.availability !== undefined ? { availability: args.availability } : {}),
-          ...(args.tags !== undefined ? { tags: args.tags } : {}),
+          minDurationSec: args.minDurationSec,
+          segmentType: args.segmentType,
+          minSmoothness: args.minSmoothness,
+          sortBy: args.sortBy,
+          availability: args.availability,
+          tags: args.tags,
           includeTrack: false,
         },
       ).filter((shot) => isAllowed(shot.clip.path));
