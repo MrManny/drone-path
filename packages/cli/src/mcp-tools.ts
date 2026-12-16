@@ -68,7 +68,7 @@ import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
   canonicalizePath,
-  isPathInAllowedRoots,
+  createAllowedRootsFilter,
   isPathWithinRoot,
 } from './mcp-paths.js';
 
@@ -478,8 +478,9 @@ function segmentMarkerRanges(
   ctx: McpToolContext,
 ): MarkerRange[] {
   const filters = rawFilters ? toListFilters(rawFilters) : {};
+  const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
   const allowedSegments = listArchiveSegments(ctx.archiveDb, filters, false).filter((seg) =>
-    isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
+    isAllowed(seg.clip.path),
   );
   // Refuse before converting so an existing file wins over missing clip timing metadata.
   assertMcpCanOverwrite(outputPath, 'marker');
@@ -554,8 +555,9 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: McpToolConte
       },
     },
     toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const clips = listArchiveClipOverviews(ctx.archiveDb, toListFilters(args)).filter((clip) =>
-        isPathInAllowedRoots(clip.path, ctx.allowedRoots),
+        isAllowed(clip.path),
       );
       const { items, ...page } = pageOf(clips, args);
       return { ...page, clips: items.map(withoutTrack) };
@@ -578,10 +580,11 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolCon
       },
     },
     toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const flights = listArchiveFlightOverviews(ctx.archiveDb, toListFilters(args))
         .map((flight) => ({
           ...flight,
-          clips: flight.clips.filter((clip) => isPathInAllowedRoots(clip.path, ctx.allowedRoots)),
+          clips: flight.clips.filter((clip) => isAllowed(clip.path)),
         }))
         .filter((flight) => flight.clips.length > 0);
       const { items, ...page } = pageOf(flights, args);
@@ -615,6 +618,7 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
       },
     },
     toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const hits = nearArchive(
         ctx.archiveDb,
         { lat: args.lat, lon: args.lon },
@@ -623,7 +627,7 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
         undefined,
         false,
       )
-        .filter((hit) => isPathInAllowedRoots(hit.clip.path, ctx.allowedRoots))
+        .filter((hit) => isAllowed(hit.clip.path))
         .map((hit) => ({ ...hit, clip: withoutTrack(hit.clip) }));
       return { count: hits.length, hits };
     }),
@@ -659,6 +663,7 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
       },
     },
     toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const allowed = findShotsAtPoint(
         ctx.archiveDb,
         { lat: args.lat, lon: args.lon },
@@ -671,7 +676,7 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
           ...(args.tags !== undefined ? { tags: args.tags } : {}),
           includeTrack: false,
         },
-      ).filter((shot) => isPathInAllowedRoots(shot.clip.path, ctx.allowedRoots));
+      ).filter((shot) => isAllowed(shot.clip.path));
       const { items, ...page } = pageOf(allowed, args);
       return {
         ...page,
@@ -696,8 +701,9 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
       },
     },
     toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args), false).filter((seg) =>
-        isPathInAllowedRoots(seg.clip.path, ctx.allowedRoots),
+        isAllowed(seg.clip.path),
       );
       const { items, ...page } = pageOf(segments, args);
       return { ...page, segments: items.map((seg) => ({ ...seg, clip: withoutTrack(seg.clip) })) };
