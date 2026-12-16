@@ -4575,6 +4575,10 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
 }
+/* Leave room for a full shot even when the filters wrap on short windows. */
+.archive-point-tray:has(.archive-point-shot-list) {
+  max-height: none;
+}
 .archive-point-tray-bar {
   display: flex;
   flex-wrap: wrap;
@@ -4591,10 +4595,7 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   min-width: 0;
 }
 .archive-point-shot-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: contents;
 }
 .archive-point-filter-field {
   display: inline-flex;
@@ -4662,16 +4663,19 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   scrollbar-color: var(--surface-4) transparent;
 }
 .archive-point-shot-item {
-  flex: 0 0 224px;
+  flex: 0 0 420px;
+  min-width: 0;
   display: flex;
 }
 .archive-point-shot-card {
   width: 100%;
+  min-width: 0;
   min-height: auto;
   padding: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  white-space: normal;
+  align-items: center;
   gap: 8px;
   text-align: left;
   background: var(--surface-2);
@@ -4688,6 +4692,7 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
 }
 .archive-point-shot-thumb {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
   aspect-ratio: 16 / 9;

@@ -751,6 +751,12 @@ export class DesktopAppDriver {
     } catch (cause) {
       throw new Error(`expected shots ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`, { cause });
     }
+    for (const [width, height] of [[1586, 943], [1024, 600]] as const) {
+      await this.resizeWindow(width, height);
+      const panel = tray.getByRole('tabpanel');
+      const overflow = await panel.evaluate((element) => element.scrollHeight - element.clientHeight);
+      if (overflow > 0) throw new Error(`shot details require ${overflow}px of vertical scrolling`);
+    }
   }
 
   async assertNoPointShots(expectedMessage?: string): Promise<void> {
