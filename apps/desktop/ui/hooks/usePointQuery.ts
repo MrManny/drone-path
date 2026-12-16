@@ -77,19 +77,23 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
     [bridgeCalls, shotsSequence],
   );
 
+  const resetShots = useCallback(() => {
+    shotsSequence.invalidate();
+    shotsStatusRef.current = 'idle';
+    setRawPointShots(null);
+    setPointShotsLoading(false);
+  }, [shotsSequence]);
+
   const clearPointQuery = useCallback(() => {
     hitsSequence.invalidate();
-    shotsSequence.invalidate();
+    resetShots();
     coordRef.current = null;
-    shotsStatusRef.current = 'idle';
     pointTrayTabRef.current = 'recordings';
     setPointTrayTabState('recordings');
     setPointQueryCoord(null);
     setPointHits(null);
-    setRawPointShots(null);
     setPointQueryLoading(false);
-    setPointShotsLoading(false);
-  }, [hitsSequence, shotsSequence]);
+  }, [hitsSequence, resetShots]);
 
   const togglePointQuery = useCallback(() => {
     if (pointQueryActive) clearPointQuery();
@@ -111,12 +115,7 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
     async (point: LatLon, radiusM: number = DEFAULT_POINT_QUERY_RADIUS_M): Promise<void> => {
       coordRef.current = point;
       const shouldFetchShots = pointTrayTabRef.current === 'shots';
-      if (!shouldFetchShots) {
-        shotsSequence.invalidate();
-        shotsStatusRef.current = 'idle';
-        setRawPointShots(null);
-        setPointShotsLoading(false);
-      }
+      if (!shouldFetchShots) resetShots();
       const hitsPromise = bridgeCalls.run('findArchiveAtPoint', [point, radiusM, true], {
         clearError: true,
         isLatest: hitsSequence.next(),
@@ -127,23 +126,13 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
           setPointQueryLoading(true);
         },
         onValue: setPointHits,
-        onThrow: () => {
-          shotsSequence.invalidate();
-          shotsStatusRef.current = 'idle';
-          coordRef.current = null;
-          pointTrayTabRef.current = 'recordings';
-          setPointTrayTabState('recordings');
-          setPointQueryCoord(null);
-          setPointHits(null);
-          setRawPointShots(null);
-          setPointShotsLoading(false);
-        },
+        onThrow: clearPointQuery,
         onSettled: () => setPointQueryLoading(false),
       });
       const shotsPromise = shouldFetchShots ? runShotsQuery(point) : Promise.resolve();
       await Promise.all([hitsPromise, shotsPromise]);
     },
-    [bridgeCalls, hitsSequence, runShotsQuery, shotsSequence],
+    [bridgeCalls, clearPointQuery, hitsSequence, resetShots, runShotsQuery],
   );
 
   const setPointShotFilters = useCallback((next: PointShotFilterState) => {
