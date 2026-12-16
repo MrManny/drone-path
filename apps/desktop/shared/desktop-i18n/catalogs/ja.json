@@ -136,7 +136,6 @@
   "archiveWorkspace.gpsTrack": "GPS トラック",
   "archiveWorkspace.groupByDate": "日付別",
   "archiveWorkspace.groupFlights": "フライトのグループ化",
-  "archiveWorkspace.indexingRecordings": "撮影動画をインデックス作成中…",
   "archiveWorkspace.newestFirst": "新しい順",
   "archiveWorkspace.noFilenameMatches": "検索に一致するファイル名はありません。",
   "archiveWorkspace.noGrouping": "グループなし",
@@ -197,8 +196,10 @@
   "archiveWorkspace.scanDone": {
     "other": "{count} 件の撮影動画をインデックス化しました。"
   },
-  "archiveWorkspace.scanning": "スキャン中… {count}",
-  "archiveWorkspace.scanningFile": "スキャン中… {count} · {name}",
+  "archiveWorkspace.scanFiles": {
+    "other": "{count} 件のファイル"
+  },
+  "archiveWorkspace.scanning": "スキャン中…",
   "archiveWorkspace.title": "アーカイブ",
   "archiveWorkspace.watchedFolders": "監視中のフォルダー",
   "cameraControls.autoFitOnly": "自動調整のみ",

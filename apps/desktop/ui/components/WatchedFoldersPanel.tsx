@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Folder, RefreshCw, X } from 'lucide-react';
+import { Folder, RefreshCw } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
@@ -10,27 +10,42 @@ import type { ArchiveScanProgress } from '../../shared/ipc.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
 import { ErrorNotice } from './ErrorNotice.js';
+import { InlineStatus } from './InlineStatus.js';
 import { Notice } from './Notice.js';
 import type { NoticeAction } from './Notice.js';
 
-export function formatArchiveScanStatus(
+export interface ArchiveScanDisplay {
+  kind: 'scanning' | 'done' | 'canceled';
+  label: string;
+  count?: string;
+  detail?: string;
+}
+
+export function describeArchiveScan(
   scanning: boolean,
   scanProgress: ArchiveScanProgress | null,
   t: Translate,
-): string | null {
+): ArchiveScanDisplay | null {
   if (scanning) {
-    return scanProgress?.currentPath
-      ? t('archiveWorkspace.scanningFile', {
-          count: scanProgress.scanned,
-          name: leafName(scanProgress.currentPath),
-        })
-      : t('archiveWorkspace.scanning', { count: scanProgress?.scanned ?? 0 });
+    const active = scanProgress?.phase === 'scanning' ? scanProgress : null;
+    return {
+      kind: 'scanning',
+      label: t('archiveWorkspace.scanning'),
+      count: active ? t('archiveWorkspace.scanFiles', { count: active.scanned }) : undefined,
+      detail: active?.currentPath ? leafName(active.currentPath) : undefined,
+    };
   }
   if (scanProgress?.phase === 'done') {
-    return t('archiveWorkspace.scanDone', { count: scanProgress.scanned });
+    return {
+      kind: 'done',
+      label: t('archiveWorkspace.scanDone', { count: scanProgress.scanned }),
+    };
   }
   if (scanProgress?.phase === 'canceled') {
-    return t('archiveWorkspace.scanCanceled');
+    return {
+      kind: 'canceled',
+      label: t('archiveWorkspace.scanCanceled'),
+    };
   }
   return null;
 }
@@ -86,7 +101,7 @@ export function WatchedFoldersPanel({
   const [internalConfirmPrune, setInternalConfirmPrune] = useState(false);
   const confirmPruneOpen = controlledConfirmPrune ?? internalConfirmPrune;
   const setConfirmPruneOpen = onConfirmPruneChange ?? setInternalConfirmPrune;
-  const scanStatusText = formatArchiveScanStatus(scanning, scanProgress, t);
+  const scanDisplay = describeArchiveScan(scanning, scanProgress, t);
 
   if (confirmPruneOpen) {
     return (
@@ -164,7 +179,26 @@ export function WatchedFoldersPanel({
           })}
         </ul>
       )}
-      {scanStatusText ? <p className="hint" role="status">{scanStatusText}</p> : null}
+      {scanDisplay?.kind === 'scanning' ? (
+        <InlineStatus
+          divider
+          className="archive-folder-scan-status"
+          label={scanDisplay.label}
+          count={scanDisplay.count}
+          detail={scanDisplay.detail}
+          action={{
+            label: t('archiveWorkspace.cancelScan'),
+            onClick: onCancelScan,
+          }}
+        />
+      ) : scanDisplay ? (
+        <InlineStatus
+          busy={false}
+          divider
+          className="archive-folder-scan-status"
+          label={scanDisplay.label}
+        />
+      ) : null}
       {roots.length > 0 ? (
         <div className="archive-folder-utility">
           <button
@@ -179,10 +213,11 @@ export function WatchedFoldersPanel({
           <button
             type="button"
             className="dialog-ghost archive-folder-rescan"
-            onClick={() => (scanning ? onCancelScan() : onRescan())}
+            disabled={scanning}
+            onClick={onRescan}
           >
-            {scanning ? <X aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-            {scanning ? t('archiveWorkspace.cancelScan') : t('archiveWorkspace.rescan')}
+            <RefreshCw aria-hidden="true" />
+            {t('archiveWorkspace.rescan')}
           </button>
         </div>
       ) : null}

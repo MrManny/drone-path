@@ -12,7 +12,7 @@ Click **Folders** above the Archive list (or open **View → App settings…**) 
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
-- While a scan runs, **Cancel scan** in the inline scan status banner or the **Folders** dialog stops it and keeps clips that are already indexed.
+- While a scan runs, **Cancel scan** in the inline scan status or the **Folders** dialog stops it and keeps clips that are already indexed.
 - **Remove** stops watching a folder and deletes its records from the archive index. Your video files stay on disk.
 
 The Archive sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
