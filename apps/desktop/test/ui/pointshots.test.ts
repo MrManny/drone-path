@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { ArchivePointShotMatch } from '../../shared/ipc.js';
 import {
   DEFAULT_POINT_SHOT_FILTERS,
-  comparePointShots,
   countActivePointShotFilters,
   filterAndSortPointShots,
   sliceTrackSection,
@@ -203,8 +202,5 @@ describe('pointshots helpers', () => {
         (s) => `${s.clipKey}:${s.startSec}-${s.endSec}`,
       ),
     ).toEqual(['clip-b:1-7', 'clip-a:2-5', 'clip-a:2-6', 'clip-a:10-14', 'clip-c:0-4']);
-
-    expect(comparePointShots(aEarly, cNull, 'closest-to-center')).toBeLessThan(0);
-    expect(comparePointShots(cNull, aEarly, 'closest-to-center')).toBeGreaterThan(0);
   });
 });

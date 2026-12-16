@@ -8,6 +8,8 @@ import { zonedTimeMs } from './camera-time.js';
 import { groupFlightMembers } from './flight-members.js';
 import { MAX_GAZE_CONTINUITY_GAP_SEC, measureContinuousPointShots, projectGazeSample } from './gaze.js';
 import type { PointFramingSample, PointShotRange } from './gaze.js';
+import { comparePointShots } from './point-shots.js';
+import type { PointFramingOptions, ShotsAtPointOptions } from './point-shots.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
@@ -16,6 +18,7 @@ import type { ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIn
 export { parseDateBound } from './camera-time.js';
 export { MAX_GAZE_CONTINUITY_GAP_SEC };
 export type { PointFramingSample };
+export type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from './point-shots.js';
 
 export const DEFAULT_RADIUS_M = 100;
 export type ArchiveAvailability = IndexedClip['availability'];
@@ -55,27 +58,10 @@ export interface NearHit {
   footprint?: GroundFootprint;
 }
 
-export type ShotsAtPointSort = 'duration' | 'smoothness' | 'closest-to-center';
-
-export interface ShotsAtPointOptions {
-  minDurationSec?: number;
-  segmentType?: ShotType;
-  minSmoothness?: number;
-  sortBy?: ShotsAtPointSort;
-  availability?: ArchiveAvailability;
-  tags?: readonly string[];
-  includeTrack?: boolean;
-}
-
 export interface PointShotMatch extends PointShotRange {
   clip: ArchiveClip;
   clipKey: string;
   availability: ArchiveAvailability;
-}
-
-export interface PointFramingOptions {
-  startSec?: number;
-  endSec?: number;
 }
 
 export function segmentFilterOf({ segmentType, minSmoothness }: ListFilters): SegmentFilter | undefined {
@@ -273,28 +259,6 @@ export function updateArchiveClipTags(
 
 export function pruneArchiveOffline(db: string): number {
   return withArchiveStore(db, (store) => store.pruneOffline());
-}
-
-function compareClipAndTime(a: PointShotMatch, b: PointShotMatch): number {
-  if (a.clipKey !== b.clipKey) return a.clipKey < b.clipKey ? -1 : 1;
-  if (a.startSec !== b.startSec) return a.startSec - b.startSec;
-  return a.endSec - b.endSec;
-}
-
-function comparePointShots(a: PointShotMatch, b: PointShotMatch, sortBy: ShotsAtPointSort): number {
-  let primary = 0;
-  if (sortBy === 'duration') {
-    primary = b.durationSec - a.durationSec;
-  } else if (sortBy === 'smoothness') {
-    primary = b.smoothness - a.smoothness;
-  } else {
-    if (a.meanCenterDistancePct === null && b.meanCenterDistancePct !== null) primary = 1;
-    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct === null) primary = -1;
-    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct !== null) {
-      primary = a.meanCenterDistancePct - b.meanCenterDistancePct;
-    }
-  }
-  return primary !== 0 ? primary : compareClipAndTime(a, b);
 }
 
 /**
