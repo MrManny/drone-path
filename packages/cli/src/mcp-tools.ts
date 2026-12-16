@@ -7,6 +7,7 @@ import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/expor
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import {
   DEFAULT_RADIUS_M,
+  findShotsAtPoint,
   listArchiveClipOverviews,
   listArchiveFlightOverviews,
   listArchiveSegments,
@@ -62,6 +63,7 @@ import { planOutputs } from 'drone-path-engine/pipeline';
 import type { RecordingSummary, runBatch } from 'drone-path-engine/pipeline';
 import { collectRecordings } from 'drone-path-engine/recordings';
 
+import { SHOTS_AT_POINT_SORTS } from './archive-query-cli.js';
 import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
@@ -477,7 +479,7 @@ function segmentMarkerRanges(
 ): MarkerRange[] {
   const filters = rawFilters ? toListFilters(rawFilters) : {};
   const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters).filter((seg) =>
+  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters, false).filter((seg) =>
     isAllowed(seg.clip.path),
   );
   // Refuse before converting so an existing file wins over missing clip timing metadata.
@@ -632,6 +634,58 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
   );
 }
 
+const ArchiveFindShotsAtPointSchema = z
+  .object({
+    lat: z.number().finite().min(-90).max(90),
+    lon: z.number().finite().min(-180).max(180),
+    minDurationSec: z.number().finite().min(0).optional(),
+    segmentType: z.enum(SHOT_TYPES).optional(),
+    minSmoothness: z.number().finite().min(0).max(1).optional(),
+    sortBy: z.enum(SHOTS_AT_POINT_SORTS).optional(),
+    availability: z.enum(['online', 'offline']).optional(),
+    tags: z.array(ArchiveTagSchema).optional(),
+    ...PageSchema,
+  })
+  .strict();
+
+function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+  sdkServer.registerTool(
+    'archive_find_shots_at_point',
+    {
+      description:
+        'Find continuous camera-view shot ranges (clips without tracks) containing a coordinate, with motion, smoothness, and framing metrics, paginated with limit and offset.',
+      inputSchema: ArchiveFindShotsAtPointSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    toolHandler(ctx.log, async (args) => {
+      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
+      const allowed = findShotsAtPoint(
+        ctx.archiveDb,
+        { lat: args.lat, lon: args.lon },
+        {
+          ...(args.minDurationSec !== undefined ? { minDurationSec: args.minDurationSec } : {}),
+          ...(args.segmentType !== undefined ? { segmentType: args.segmentType } : {}),
+          ...(args.minSmoothness !== undefined ? { minSmoothness: args.minSmoothness } : {}),
+          ...(args.sortBy !== undefined ? { sortBy: args.sortBy } : {}),
+          ...(args.availability !== undefined ? { availability: args.availability } : {}),
+          ...(args.tags !== undefined ? { tags: args.tags } : {}),
+          includeTrack: false,
+        },
+      ).filter((shot) => isAllowed(shot.clip.path));
+      const { items, ...page } = pageOf(allowed, args);
+      return {
+        ...page,
+        shots: items.map((shot) => ({ ...shot, clip: withoutTrack(shot.clip) })),
+      };
+    }),
+  );
+}
+
 function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'archive_list_segments',
@@ -648,7 +702,7 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
     },
     toolHandler(ctx.log, async (args) => {
       const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-      const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args)).filter((seg) =>
+      const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args), false).filter((seg) =>
         isAllowed(seg.clip.path),
       );
       const { items, ...page } = pageOf(segments, args);
@@ -1140,6 +1194,7 @@ const MCP_TOOL_REGISTRATIONS = [
   registerArchiveListClipsTool,
   registerArchiveListFlightsTool,
   registerArchiveFindAtPointTool,
+  registerArchiveFindShotsAtPointTool,
   registerArchiveListSegmentsTool,
   registerArchiveClipTagTools,
   registerArchiveAnalyzeSharpnessTool,

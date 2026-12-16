@@ -10,9 +10,11 @@ import {
 import { scanArchive as defaultScanArchive } from 'drone-path-archive/indexed-scan';
 import { archiveDbPath } from 'drone-path-archive/paths';
 import {
+  findShotsAtPoint as defaultFindShotsAtPoint,
   listArchiveFlightOverviews as defaultListArchiveFlightOverviews,
   listArchiveFlights as defaultListArchiveFlights,
   nearArchive as defaultNearArchive,
+  readArchivePointFraming as defaultReadArchivePointFraming,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
@@ -25,15 +27,19 @@ import { pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
-import { ARCHIVE_EXPORT_FORMATS } from '#shared/ipc.js';
+import { ARCHIVE_EXPORT_FORMATS, ARCHIVE_SHOTS_SORT_VALUES } from '#shared/ipc.js';
 import type {
   ArchiveAvailability,
   ArchiveExportRequest,
   ArchiveFlightDto,
   ArchiveNearHit,
+  ArchivePointFramingOptions,
+  ArchivePointFramingSample,
+  ArchivePointShotMatch,
   ArchiveQueryFilters,
   ArchiveQueryResult,
   ArchiveScanProgress,
+  ArchiveShotsAtPointOptions,
   UiSession,
 } from '#shared/ipc.js';
 import { isRegularFile } from './file-status.js';
@@ -54,6 +60,8 @@ export interface ArchiveServiceDeps {
   listArchiveFlights?: typeof defaultListArchiveFlights;
   listArchiveFlightOverviews?: typeof defaultListArchiveFlightOverviews;
   nearArchive?: typeof defaultNearArchive;
+  findShotsAtPoint?: typeof defaultFindShotsAtPoint;
+  readArchivePointFraming?: typeof defaultReadArchivePointFraming;
   exportArchiveTracks?: typeof defaultExportArchiveTracks;
   exportArchiveMap?: typeof defaultExportArchiveMap;
   withArchiveStore?: typeof defaultWithArchiveStore;
@@ -80,6 +88,12 @@ export interface ArchiveService {
   tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
   editTag(raw: unknown): void;
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
+  findShotsAtPoint(point: LatLon, options?: ArchiveShotsAtPointOptions): ArchivePointShotMatch[];
+  readPointFraming(
+    clipPath: string,
+    point: LatLon,
+    options?: ArchivePointFramingOptions,
+  ): ArchivePointFramingSample[];
   exportArchive(request: ArchiveExportRequest): void;
   pruneOffline(): number;
   resetIndex(): void;
@@ -174,6 +188,33 @@ const POINT_SCHEMA = strictShape(
   },
 );
 
+const SHOTS_AT_POINT_OPTIONS_SCHEMA = strictShape(
+  {
+    minDurationSec: z.number().finite().min(0).optional(),
+    segmentType: z.enum(SHOT_TYPES).optional(),
+    minSmoothness: z.number().finite().min(0).max(1).optional(),
+    sortBy: z.enum(ARCHIVE_SHOTS_SORT_VALUES).optional(),
+    availability: z.enum(['online', 'offline']).optional(),
+    tags: z.array(z.string()).optional(),
+    includeTrack: z.boolean().optional(),
+  },
+  {
+    invalid: 'invalid shots-at-point options',
+    unknownKey: (key) => `unknown shots-at-point option key ${key}`,
+  },
+);
+
+const POINT_FRAMING_OPTIONS_SCHEMA = strictShape(
+  {
+    startSec: z.number().finite().optional(),
+    endSec: z.number().finite().optional(),
+  },
+  {
+    invalid: 'invalid point framing options',
+    unknownKey: (key) => `unknown point framing option key ${key}`,
+  },
+);
+
 function defaultIsDir(dirPath: string): boolean {
   try {
     return fs.statSync(dirPath).isDirectory();
@@ -239,6 +280,8 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     deps.listArchiveFlights ??
     defaultListArchiveFlightOverviews;
   const nearArchiveFn = deps.nearArchive ?? defaultNearArchive;
+  const findShotsAtPointFn = deps.findShotsAtPoint ?? defaultFindShotsAtPoint;
+  const readArchivePointFramingFn = deps.readArchivePointFraming ?? defaultReadArchivePointFraming;
   const exportArchiveTracksFn = deps.exportArchiveTracks ?? defaultExportArchiveTracks;
   const exportArchiveMapFn = deps.exportArchiveMap ?? defaultExportArchiveMap;
   const withArchiveStoreFn = deps.withArchiveStore ?? defaultWithArchiveStore;
@@ -481,6 +524,63 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           : parseValue(z.number().finite().positive(), radiusM);
       const parsedGaze = parseValue(z.boolean(), includeGaze);
       return nearArchiveFn(dbPath, parsedPoint, parsedRadius, parsedGaze);
+    },
+
+    findShotsAtPoint(
+      point: LatLon,
+      queryOptions?: ArchiveShotsAtPointOptions,
+    ): ArchivePointShotMatch[] {
+      const parsedPoint = parseValue(POINT_SCHEMA, point);
+      const parsedOptions =
+        queryOptions === undefined ? undefined : parseValue(SHOTS_AT_POINT_OPTIONS_SCHEMA, queryOptions);
+      const matches = findShotsAtPointFn(dbPath, parsedPoint, parsedOptions);
+      return matches.map((match) => {
+        const baseRegistration: PosterRegistration = {
+          path: match.clip.path,
+          mtimeMs: match.clip.mtimeMs,
+          size: match.clip.size,
+          durationSec: match.clip.video?.durationSec ?? null,
+          availability: match.availability,
+        };
+        const clipPosterId = registerPoster
+          ? registerPoster(baseRegistration)
+          : posterIdFor(match.clip.path, match.clip.mtimeMs, match.clip.size);
+        const shotPosterId =
+          match.closestSampleTimeSec !== null
+            ? (registerPoster
+                ? registerPoster({ ...baseRegistration, seekSec: match.closestSampleTimeSec })
+                : posterIdFor(
+                    match.clip.path,
+                    match.clip.mtimeMs,
+                    match.clip.size,
+                    match.closestSampleTimeSec,
+                  ))
+            : clipPosterId;
+        return {
+          ...match,
+          posterId: shotPosterId,
+          clip: { ...match.clip, posterId: clipPosterId },
+        };
+      });
+    },
+
+    readPointFraming(
+      clipPath: string,
+      point: LatLon,
+      framingOptions?: ArchivePointFramingOptions,
+    ): ArchivePointFramingSample[] {
+      const parsedClipPath = parseValue(
+        z.string().refine((value) => value.trim().length > 0, {
+          error: () => 'clip path must not be empty',
+        }),
+        clipPath,
+      );
+      const parsedPoint = parseValue(POINT_SCHEMA, point);
+      const parsedOptions =
+        framingOptions === undefined
+          ? undefined
+          : parseValue(POINT_FRAMING_OPTIONS_SCHEMA, framingOptions);
+      return readArchivePointFramingFn(dbPath, parsedClipPath, parsedPoint, parsedOptions);
     },
 
     exportArchive(request: ArchiveExportRequest): void {

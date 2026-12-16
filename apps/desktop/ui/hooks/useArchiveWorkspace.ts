@@ -164,7 +164,17 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     setMapBoundsState((prev) => (bboxEqual(prev, bbox) ? prev : bbox));
   }, []);
 
-  const refreshQuery = useCallback(
+  const syncTagState = useCallback(async () => {
+    await bridgeCalls.run('archiveTagState', [tagRevision.current], {
+      isLatest: tagSequence.next(),
+      onValue: ({ revision, suggestions }) => {
+        if (suggestions !== undefined) setKnownTags(suggestions);
+        tagRevision.current = revision;
+      },
+    });
+  }, [bridgeCalls, tagSequence]);
+
+  const loadArchive = useCallback(
     async (nextRoots?: readonly string[]) => {
       await bridgeCalls.run('queryArchive', [], {
         isLatest: querySequence.next(),
@@ -185,6 +195,14 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [bridgeCalls, querySequence, reloadDetailTracks],
   );
 
+  const refreshQuery = useCallback(
+    async (nextRoots?: readonly string[]) => {
+      await syncTagState();
+      await loadArchive(nextRoots);
+    },
+    [loadArchive, syncTagState],
+  );
+
   const addExactTag = useCallback((tag: string) => {
     setSearch('');
     const key = archiveTagKey(tag);
@@ -203,10 +221,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         if (suggestions !== undefined) setKnownTags(suggestions);
         if (revision === tagRevision.current) return;
         tagRevision.current = revision;
-        await refreshQuery();
+        await loadArchive();
       },
     });
-  }, [bridgeCalls, refreshQuery, tagSequence]);
+  }, [bridgeCalls, loadArchive, tagSequence]);
 
   useEffect(() => {
     if (

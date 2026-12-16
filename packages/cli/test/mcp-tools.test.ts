@@ -8,8 +8,11 @@ import { ArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey } from 'drone-pa
 import type { ClipUpdate } from 'drone-path-archive/store';
 import { analyzeArchiveSharpness, exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
 import type * as archiveSharpnessModule from 'drone-path-archive/sharpness';
+import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
+import type { GroundCamera } from 'drone-path-core/ground-footprint';
+import { DEG_TO_RAD, METERS_PER_DEGREE, normalizeLongitude } from 'drone-path-core/geo';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
-import { extractKeyframes } from 'drone-path-core/keyframes';
+import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 import type { ExtractedKeyframe } from 'drone-path-core/keyframes';
 import type * as keyframesModule from 'drone-path-core/keyframes';
 import { runBatch } from 'drone-path-engine/pipeline';
@@ -446,11 +449,15 @@ describe('archive list MCP tools', () => {
     }
   });
 
-  it.for(['archive_scan', 'archive_list_clips', 'archive_list_flights', 'archive_list_segments'])(
+  it.for(['archive_scan', 'archive_list_clips', 'archive_list_flights', 'archive_find_shots_at_point', 'archive_list_segments'])(
     'bounds limit and offset in the %s input schema',
     (name) => {
       const { inputSchema } = createToolRegistry(tmpDir()).get(name)!.config;
-      const base = name === 'archive_scan' ? { dirs: ['footage'] } : {};
+      const base = name === 'archive_scan'
+        ? { dirs: ['footage'] }
+        : name === 'archive_find_shots_at_point'
+          ? { lat: 46.7, lon: 14.4 }
+          : {};
       expect(() => inputSchema.parse({ ...base, limit: MAX_MCP_PAGE_LIMIT, offset: 0 })).not.toThrow();
       expect(() => inputSchema.parse({ ...base, limit: 0 })).toThrow();
       expect(() => inputSchema.parse({ ...base, limit: MAX_MCP_PAGE_LIMIT + 1 })).toThrow();
@@ -458,6 +465,267 @@ describe('archive list MCP tools', () => {
       expect(() => inputSchema.parse({ ...base, page: 1 })).toThrow();
     },
   );
+});
+
+describe('archive_find_shots_at_point MCP tool', () => {
+  const pier = { lat: 46.7554, lon: 14.4532 };
+
+  function cameraForTarget(x: number, y: number, altitudeM = 100): GroundCamera {
+    const halfW = Math.tan((DEFAULT_CAMERA_FOV.horizontalDeg * DEG_TO_RAD) / 2);
+    const halfH = Math.tan((DEFAULT_CAMERA_FOV.verticalDeg * DEG_TO_RAD) / 2);
+    const eastM = -x * halfW * altitudeM;
+    const northM = -y * halfH * altitudeM;
+    return {
+      lat: pier.lat + northM / METERS_PER_DEGREE,
+      lon: normalizeLongitude(pier.lon + eastM / (METERS_PER_DEGREE * Math.cos(pier.lat * DEG_TO_RAD))),
+      altitudeM,
+      pitchDeg: -90,
+      yawDeg: 0,
+      rollDeg: 0,
+    };
+  }
+
+  function gazeSample(tSec: number, x: number, y = 0) {
+    const camera = cameraForTarget(x, y);
+    return { tSec, polygon: projectGroundFootprint(camera)!, camera };
+  }
+
+  function shotClip(
+    clipPath: string,
+    availability: 'online' | 'offline',
+    gaze: ReturnType<typeof gazeSample>[],
+    segment: { type: 'smooth-glide' | 'orbit'; startSec: number; endSec: number; smoothness: number },
+  ): ClipUpdate {
+    return {
+      key: archiveClipKey(clipPath),
+      availability,
+      samples: [
+        { lat: pier.lat, lon: pier.lon, tSec: segment.startSec, segment: 0 },
+        { lat: pier.lat, lon: pier.lon, tSec: segment.endSec, segment: 0 },
+      ],
+      overview: [[{ lat: pier.lat, lon: pier.lon, tSec: segment.startSec }]],
+      fingerprint: { size: 3, mtimeMs: 1, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+      record: {
+        path: clipPath,
+        size: 3,
+        mtimeMs: 1,
+        status: 'ok',
+        video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 1200, width: 3840, height: 2160, durationSec: 40 },
+        cameraCreationTime: '2026-05-25T09:00:00Z',
+        telemetry: { source: 'cammeta', method: 'dvtm-packets', fixCount: 2, noLock: 0, trackDistanceM: 100 },
+        bbox: { minLat: pier.lat - 0.001, minLon: pier.lon - 0.001, maxLat: pier.lat + 0.001, maxLon: pier.lon + 0.001 },
+        track: [[{ lat: pier.lat, lon: pier.lon, tSec: segment.startSec }, { lat: pier.lat, lon: pier.lon, tSec: segment.endSec }]],
+        error: null,
+      },
+      segments: [{
+        type: segment.type,
+        startSec: segment.startSec,
+        endSec: segment.endSec,
+        durationSec: segment.endSec - segment.startSec,
+        smoothness: segment.smoothness,
+        exposureStable: true,
+        meanSpeedMps: 4,
+        meanYawRateDegPerSec: segment.type === 'orbit' ? 12 : 0.2,
+      }],
+      gaze,
+    };
+  }
+
+  function seedShotArchive() {
+    const root = fs.realpathSync(tmpDir());
+    const outside = fs.realpathSync(tmpDir());
+    const escapeLink = path.join(root, 'escape-link');
+    fs.symlinkSync(outside, escapeLink, process.platform === 'win32' ? 'junction' : 'dir');
+
+    const onlineClip = path.join(root, 'orbit.mp4');
+    const offlineInRoot = path.join(root, 'missing-drive', 'pier.mp4');
+    const outsideOnline = path.join(outside, 'outside-online.mp4');
+    const outsideOffline = path.join(outside, 'outside-offline.mp4');
+    const escapedOffline = path.join(escapeLink, 'escaped-offline.mp4');
+
+    fs.writeFileSync(onlineClip, 'mp4');
+    fs.writeFileSync(outsideOnline, 'mp4');
+
+    const store = new ArchiveStore(path.join(root, 'archive.sqlite'));
+    try {
+      store.commit(0, [
+        shotClip(
+          offlineInRoot,
+          'offline',
+          [
+            ...[10, 11, 12, 13].map((t) => gazeSample(t, 0.4)),
+            gazeSample(20, 2.5),
+            ...[30, 31, 32, 33, 34, 35, 36].map((t) => gazeSample(t, -0.1)),
+          ],
+          { type: 'smooth-glide', startSec: 0, endSec: 40, smoothness: 0.92 },
+        ),
+        shotClip(
+          onlineClip,
+          'online',
+          [0, 1, 2, 3, 4].map((t) => gazeSample(t, 0.2)),
+          { type: 'orbit', startSec: 0, endSec: 12, smoothness: 0.97 },
+        ),
+        // Out-of-root clips have longer duration, higher smoothness, and 0% center distance
+        // so any failure to enforce --allow-root before counting/paging would show up immediately.
+        shotClip(
+          outsideOnline,
+          'online',
+          [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => gazeSample(t, 0)),
+          { type: 'smooth-glide', startSec: 0, endSec: 15, smoothness: 0.99 },
+        ),
+        shotClip(
+          outsideOffline,
+          'offline',
+          [0, 1, 2, 3, 4, 5, 6, 7, 8].map((t) => gazeSample(t, 0)),
+          { type: 'orbit', startSec: 0, endSec: 12, smoothness: 0.99 },
+        ),
+        shotClip(
+          escapedOffline,
+          'offline',
+          [0, 1, 2, 3, 4, 5, 6, 7].map((t) => gazeSample(t, 0)),
+          { type: 'orbit', startSec: 0, endSec: 12, smoothness: 0.99 },
+        ),
+      ], [], [], []);
+      store.updateClipTags(archiveClipKey(offlineInRoot), 'add', ['Pier', 'Golden hour']);
+      store.updateClipTags(archiveClipKey(onlineClip), 'add', ['Pier']);
+      store.updateClipTags(archiveClipKey(outsideOnline), 'add', ['Pier']);
+      store.updateClipTags(archiveClipKey(outsideOffline), 'add', ['Pier']);
+      store.updateClipTags(archiveClipKey(escapedOffline), 'add', ['Pier']);
+    } finally {
+      store.close();
+    }
+
+    return { root, onlineClip, offlineInRoot, tools: createToolRegistry(root) };
+  }
+
+  it('enforces --allow-root for online and offline clips before counting and pagination, and omits tracks', async () => {
+    const { offlineInRoot, onlineClip, tools } = seedShotArchive();
+    const tool = tools.get('archive_find_shots_at_point')!;
+
+    const empty = await tool.handler({ lat: 0, lon: 0 });
+    expect(empty.isError).toBeUndefined();
+    expect(empty.structuredContent).toEqual({
+      total: 0, count: 0, limit: 100, offset: 0, truncated: false, shots: [],
+    });
+
+    const page1 = await tool.handler({
+      lat: pier.lat,
+      lon: pier.lon,
+      sortBy: 'closest-to-center',
+      limit: 2,
+      offset: 0,
+    });
+    expect(page1.isError).toBeUndefined();
+    expect(page1.structuredContent).toMatchObject({
+      total: 3, count: 2, limit: 2, offset: 0, truncated: true,
+    });
+    const shots1 = page1.structuredContent?.['shots'] as Array<Record<string, unknown>>;
+    expect(shots1.map((s) => ({
+      path: (s['clip'] as Record<string, unknown>)['path'],
+      availability: s['availability'],
+      startSec: s['startSec'],
+      endSec: s['endSec'],
+      durationSec: s['durationSec'],
+      motionType: s['motionType'],
+      meanCenterDistancePct: s['meanCenterDistancePct'],
+      closestSampleTimeSec: s['closestSampleTimeSec'],
+    }))).toEqual([
+      {
+        path: offlineInRoot,
+        availability: 'offline',
+        startSec: 30,
+        endSec: 36,
+        durationSec: 6,
+        motionType: 'smooth-glide',
+        meanCenterDistancePct: 10,
+        closestSampleTimeSec: 30,
+      },
+      {
+        path: onlineClip,
+        availability: 'online',
+        startSec: 0,
+        endSec: 4,
+        durationSec: 4,
+        motionType: 'orbit',
+        meanCenterDistancePct: 20,
+        closestSampleTimeSec: 0,
+      },
+    ]);
+    for (const shot of shots1) {
+      expect(shot['clip']).not.toHaveProperty('track');
+      expect(parseKeyframeSpecs(String(shot['closestSampleTimeSec']))).toEqual([
+        { kind: 'time', tSec: shot['closestSampleTimeSec'] as number },
+      ]);
+    }
+
+    const page2 = await tool.handler({
+      lat: pier.lat,
+      lon: pier.lon,
+      sortBy: 'closest-to-center',
+      limit: 2,
+      offset: 2,
+    });
+    expect(page2.structuredContent).toMatchObject({
+      total: 3, count: 1, limit: 2, offset: 2, truncated: false,
+    });
+    const shots2 = page2.structuredContent?.['shots'] as Array<Record<string, unknown>>;
+    expect(shots2.map((s) => [(s['clip'] as Record<string, unknown>)['path'], s['startSec']])).toEqual([
+      [offlineInRoot, 10],
+    ]);
+
+    const pastEnd = await tool.handler({ lat: pier.lat, lon: pier.lon, offset: 10 });
+    expect(pastEnd.structuredContent).toMatchObject({
+      total: 3, count: 0, limit: 100, offset: 10, truncated: false, shots: [],
+    });
+  });
+
+  it('supports shared filters and sort orders across allowed records', async () => {
+    const { offlineInRoot, onlineClip, tools } = seedShotArchive();
+    const tool = tools.get('archive_find_shots_at_point')!;
+
+    const bySmoothness = await tool.handler({ lat: pier.lat, lon: pier.lon, sortBy: 'smoothness' });
+    const smoothShots = bySmoothness.structuredContent?.['shots'] as Array<Record<string, unknown>>;
+    expect(smoothShots.map((s) => [(s['clip'] as Record<string, unknown>)['path'], s['startSec']])).toEqual([
+      [onlineClip, 0],
+      [offlineInRoot, 10],
+      [offlineInRoot, 30],
+    ]);
+
+    const filtered = await tool.handler({
+      lat: pier.lat,
+      lon: pier.lon,
+      minDurationSec: 5,
+      segmentType: 'smooth-glide',
+      minSmoothness: 0.9,
+      availability: 'offline',
+      tags: ['golden hour'],
+    });
+    expect(filtered.structuredContent).toMatchObject({ total: 1, count: 1, truncated: false });
+    const filteredShots = filtered.structuredContent?.['shots'] as Array<Record<string, unknown>>;
+    expect(filteredShots.map((s) => [(s['clip'] as Record<string, unknown>)['path'], s['durationSec']])).toEqual([
+      [offlineInRoot, 6],
+    ]);
+
+    const onlineOnly = await tool.handler({ lat: pier.lat, lon: pier.lon, availability: 'online' });
+    const onlineShots = onlineOnly.structuredContent?.['shots'] as Array<Record<string, unknown>>;
+    expect(onlineShots.map((s) => (s['clip'] as Record<string, unknown>)['path'])).toEqual([onlineClip]);
+  });
+
+  it('validates input arguments cleanly', async () => {
+    const { tools } = seedShotArchive();
+    const tool = tools.get('archive_find_shots_at_point')!;
+    const { inputSchema } = tool.config;
+
+    expect(() => inputSchema.parse({ lat: 46.7, lon: 14.4, minDurationSec: -1 })).toThrow();
+    expect(() => inputSchema.parse({ lat: 46.7, lon: 14.4, minSmoothness: 1.5 })).toThrow();
+    expect(() => inputSchema.parse({ lat: 46.7, lon: 14.4, sortBy: 'fastest' })).toThrow();
+    expect(() => inputSchema.parse({ lat: 46.7, lon: 14.4, segmentType: 'pan' })).toThrow();
+    expect(() => inputSchema.parse({ lat: 46.7, lon: 14.4, availability: 'deleted' })).toThrow();
+
+    const poleResult = await tool.handler({ lat: 90, lon: 0 });
+    expect(poleResult.isError).toBe(true);
+    expect(poleResult.content[0]?.text).toContain('expected valid latitude and longitude');
+  });
 });
 
 describe('summarizeToolResult', () => {
@@ -671,6 +939,12 @@ describe('MCP tool annotations', () => {
       openWorldHint: false,
     },
     archive_find_at_point: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    archive_find_shots_at_point: {
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

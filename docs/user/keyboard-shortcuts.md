@@ -42,14 +42,15 @@ The menu bar at the top of the workspace follows the Windows menu conventions:
 
 ## Archive workspace
 
-The [Archive workspace](archive.md) supports keyboard navigation in the duration filter, recording list, point-in-view search, and point-query popover:
+The [Archive workspace](archive.md) supports keyboard navigation in the duration filter, recording list, point-in-view search, and **What filmed here?** bottom tray:
 
 | Keys | Action |
 | --- | --- |
 | Arrow keys | Adjust the focused handle of the flight duration slider |
 | `Home` / `End` | Move the focused duration handle to its lowest or highest allowed value |
 | `Up` / `Down` | Move focus and selection through recordings in the Archive clip list |
-| `Enter` / `Space` | Open the focused recording in Review (when online) or activate the focused control |
+| `Left` / `Right` | Switch between **Recordings** and **Shots** tabs in the **What filmed here?** tray |
+| `Enter` / `Space` | Open the focused recording or online shot in Review, or activate the focused control |
 | Arrow keys / `+` / `-` | Pan / zoom the focused Archive map; during **What filmed here?**, aim the center reticle |
 | `Enter` / `Space` | During **What filmed here?**, search the spot under the center reticle |
-| `Esc` | Close the **Recordings at this spot** point-query popover or an open dialog; before a spot is searched, leave **What filmed here?** |
+| `Esc` | Close the **What filmed here?** tray or an open dialog; before a spot is searched, leave **What filmed here?** |

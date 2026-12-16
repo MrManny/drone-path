@@ -6,6 +6,7 @@ import type {
   ArchiveExportOutcome,
   ArchiveScanOutcome,
   ArchiveSearchOutcome,
+  ArchiveShotsAtOutcome,
   CliOutcome,
   RenderOutcome,
 } from './driver.js';
@@ -15,6 +16,7 @@ import type { McpToolOutcome } from './mcp-driver.js';
 export class ArchiveWorld extends World {
   readonly driver = new ArchiveCliDriver();
   lastSearch: ArchiveSearchOutcome | null = null;
+  lastShotsAt: ArchiveShotsAtOutcome | null = null;
   lastExport: ArchiveExportOutcome | null = null;
   lastScan: ArchiveScanOutcome | null = null;
   lastRender: RenderOutcome | null = null;

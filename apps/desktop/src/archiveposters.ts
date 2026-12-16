@@ -22,12 +22,14 @@ export interface PosterRegistration {
   size: number | null;
   durationSec: number | null;
   availability: ArchiveAvailability;
+  seekSec?: number | null;
 }
 
 export interface PosterEntry {
   videoPath: string;
   durationSec: number | null;
   availability: ArchiveAvailability;
+  seekSec?: number;
 }
 
 export interface ArchivePostersOptions {
@@ -45,13 +47,22 @@ export interface ArchivePosters {
   resolvePreview(posterId: string): Promise<string | null>;
 }
 
-/** Computes a deterministic hex cache key for a clip path and file stats. */
+function normalizeSeekSec(seekSec: number | null | undefined): number | undefined {
+  return seekSec !== undefined && seekSec !== null && Number.isFinite(seekSec) && seekSec >= 0
+    ? seekSec
+    : undefined;
+}
+
+/** Computes a deterministic hex cache key for a clip path, file stats, and optional seek timestamp. */
 export function posterIdFor(
   clipPath: string,
   mtimeMs: number | null,
   size: number | null,
+  seekSec?: number | null,
 ): string {
-  const identity = `${pathKey(clipPath)}|${mtimeMs ?? ''}|${size ?? ''}`;
+  const normalizedSeek = normalizeSeekSec(seekSec);
+  const seekSuffix = normalizedSeek === undefined ? '' : `|seek=${normalizedSeek.toFixed(3)}`;
+  const identity = `${pathKey(clipPath)}|${mtimeMs ?? ''}|${size ?? ''}${seekSuffix}`;
   return crypto.createHash('sha256').update(identity, 'utf8').digest('hex').slice(0, 32);
 }
 
@@ -63,10 +74,10 @@ function positiveDuration(durationSec: number | null): number {
   return durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
 }
 
-function posterArgs({ videoPath, durationSec }: PosterEntry): string[] {
-  const seekSec = positiveDuration(durationSec) / 2;
+function posterArgs({ videoPath, durationSec, seekSec }: PosterEntry): string[] {
+  const targetSeek = seekSec ?? positiveDuration(durationSec) / 2;
   return [
-    ...(seekSec > 0 ? ['-ss', seekSec.toFixed(3)] : []),
+    ...(targetSeek > 0 ? ['-ss', targetSeek.toFixed(3)] : []),
     '-i', videoPath, '-vf', 'scale=320:-2',
   ];
 }
@@ -185,11 +196,13 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
 
   return {
     register(clip: PosterRegistration): string {
-      const id = posterIdFor(clip.path, clip.mtimeMs, clip.size);
+      const seekSec = normalizeSeekSec(clip.seekSec);
+      const id = posterIdFor(clip.path, clip.mtimeMs, clip.size, seekSec);
       registry.set(id, {
         videoPath: path.resolve(clip.path),
         durationSec: clip.durationSec,
         availability: clip.availability,
+        ...(seekSec !== undefined ? { seekSec } : {}),
       });
       return id;
     },

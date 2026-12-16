@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { NearHit } from 'drone-path-archive/query';
+import { sampleGaze } from 'drone-path-archive/gaze';
+import type { ArchiveAvailability, NearHit, PointShotMatch, ShotsAtPointSort } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
@@ -19,6 +20,7 @@ import {
 import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
+import type { TrackRecord } from 'drone-path-core/track';
 
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
@@ -47,6 +49,10 @@ export interface CliOutcome {
 
 export interface ArchiveSearchOutcome extends CliOutcome {
   hits: NearHit[];
+}
+
+export interface ArchiveShotsAtOutcome extends CliOutcome {
+  shots: PointShotMatch[];
 }
 
 export interface ArchiveExportOutcome extends CliOutcome {
@@ -160,6 +166,83 @@ export class ArchiveCliDriver {
     }
   }
 
+  seedCameraTrackRecording(
+    recording: string,
+    trackRecords: readonly TrackRecord[],
+    availability: ArchiveAvailability = 'online',
+    cameraTimeOffsetIndex = this.seeded.size,
+  ): void {
+    const { dbPath, recordingsDir } = this.ensureInitialized();
+    const filePath = path.join(recordingsDir, recording);
+    const segments: ScanPoint[][] = [];
+    const summary = summarizeTrack(trackRecords, (rawSegments) => {
+      segments.push(...rawSegments);
+    });
+    const durationSec = trackRecords.at(-1)?.tSec ?? 0;
+    const cameraTimeMs = Date.parse('2026-06-15T10:00:00Z') + cameraTimeOffsetIndex * 60_000;
+    const key = archiveClipKey(filePath);
+    const update: ClipUpdate = {
+      key,
+      availability,
+      samples: sampleSegments(segments),
+      overview: decimateSegments(segments, 60, 9),
+      gaze: sampleGaze(trackRecords),
+      segments: segmentFlightShots(trackRecords),
+      fingerprint: {
+        size: SEEDED_FILE_SIZE,
+        mtimeMs: cameraTimeMs,
+        srtSize: null,
+        srtMtimeMs: null,
+        schemaVersion: CLIP_FINGERPRINT_VERSION,
+      },
+      record: {
+        path: filePath,
+        size: SEEDED_FILE_SIZE,
+        mtimeMs: cameraTimeMs,
+        status: summary.fixCount > 0 ? 'ok' : 'no-gps',
+        video: {
+          fps: { num: 30, den: 1, value: 30, str: '30' },
+          frames: Math.max(1, Math.round(durationSec * 30)),
+          width: 1920,
+          height: 1080,
+          durationSec,
+        },
+        cameraCreationTime: new Date(cameraTimeMs).toISOString(),
+        telemetry: {
+          source: 'cammeta',
+          method: 'dvtm-packets',
+          fixCount: summary.fixCount,
+          noLock: 0,
+          trackDistanceM: summary.trackDistanceM,
+        },
+        bbox: summary.bbox,
+        track: summary.track,
+        error: null,
+      },
+    };
+    withArchiveStore(dbPath, (store) => {
+      store.commit(store.snapshot().revision, [update], [], [], []);
+    });
+    this.seeded.set(recording, update);
+  }
+
+  setSeededAvailability(availability: ArchiveAvailability): void {
+    const { dbPath } = this.ensureInitialized();
+    const keys = [...this.seeded.values()].map((clip) => clip.key);
+    withArchiveStore(dbPath, (store) => {
+      store.commit(
+        store.snapshot().revision,
+        [],
+        availability === 'online' ? keys : [],
+        availability === 'offline' ? keys : [],
+        [],
+      );
+    });
+    for (const [name, clip] of this.seeded) {
+      this.seeded.set(name, { ...clip, availability });
+    }
+  }
+
   seedShotSegments(recording: string, segments: readonly KinematicShot[]): void {
     const { dbPath } = this.ensureInitialized();
     const update: ClipUpdate = { ...this.seededClip(recording), segments: [...segments] };
@@ -246,6 +329,25 @@ export class ArchiveCliDriver {
     ]);
     const hits = outcome.exitCode === 0 ? (JSON.parse(outcome.stdout) as NearHit[]) : [];
     return { ...outcome, hits };
+  }
+
+  shotsAt(
+    locationName: string,
+    options: { minDurationSec?: number; sortBy?: ShotsAtPointSort } = {},
+  ): ArchiveShotsAtOutcome {
+    const { dbPath } = this.ensureInitialized();
+    const { lat, lon } = resolveLocation(locationName);
+    const args = ['archive', 'shots-at', `${lat},${lon}`];
+    if (options.minDurationSec !== undefined) {
+      args.push('--min-duration', String(options.minDurationSec));
+    }
+    if (options.sortBy !== undefined) {
+      args.push('--sort', options.sortBy);
+    }
+    args.push('--archive-db', dbPath, '--json');
+    const outcome = this.runCli('archive shots-at', args);
+    const shots = outcome.exitCode === 0 ? (JSON.parse(outcome.stdout) as PointShotMatch[]) : [];
+    return { ...outcome, shots };
   }
 
   exportTracks(outputFileName: string): ArchiveExportOutcome {

@@ -21,6 +21,14 @@ import { dvtmCameraPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
 import type { CamMetaPacketSpec } from '../shared/cammeta-mp4.js';
 import { resolveLocation, resolveRoute } from '../shared/locations.js';
 import type { RouteWaypoint } from '../shared/locations.js';
+import {
+  buildFlybySamples,
+  buildPierSamples,
+  FLYBY_CLIP_DURATION_SEC,
+  PIER_CLIP_DURATION_SEC,
+  samplesToCamMetaPackets,
+  samplesToWaypoints,
+} from '../shared/pier-shots.js';
 import { buildSrtText } from '../shared/srt.js';
 
 const DEFAULT_START_MS = Date.parse('2026-06-15T10:00:00Z');
@@ -338,6 +346,11 @@ export class DesktopFixtureWorkspace {
     }
   }
 
+  /** Removes a watched folder from disk while keeping it watched so startup scan marks its indexed clips offline. */
+  disconnectFolder(folderName: string): void {
+    fs.rmSync(this.folderDir(folderName), { recursive: true, force: true });
+  }
+
   /** Records that the app indexed every recording under the watched folders. */
   markIndexed(): void {
     for (const clip of this.clips) {
@@ -627,5 +640,43 @@ export async function createCameraPointSearchWorkspace(
     mtimeMs: DEFAULT_START_MS + 60_000,
   });
   await workspace.watchAndIndex(['recordings']);
+  return workspace;
+}
+
+/**
+ * Archive workspace with a DVTM clip (`pier.mp4`) having two smooth-glide passes over `locationName`
+ * (10–13 s at ~40%, 30–36 s at ~10%) and a `flyby.mp4` passing over with camera facing away.
+ */
+export async function createPierShotsWorkspace(
+  locationName: string,
+  options: { missingCameraAtSec?: readonly number[]; disconnected?: boolean } = {},
+): Promise<DesktopFixtureWorkspace> {
+  const target = resolveLocation(locationName);
+  const workspace = DesktopFixtureWorkspace.create();
+  const pierSamples = buildPierSamples(target, { missingCameraAtSec: options.missingCameraAtSec });
+  const flybySamples = buildFlybySamples(target);
+
+  await workspace.addRecording('drive', {
+    recording: 'pier.mp4',
+    route: `${locationName} passes`,
+    waypoints: samplesToWaypoints(pierSamples),
+    durationSec: PIER_CLIP_DURATION_SEC,
+    startMs: DEFAULT_START_MS,
+    mtimeMs: DEFAULT_START_MS,
+    camMetaPackets: samplesToCamMetaPackets(pierSamples),
+  });
+  await workspace.addRecording('recordings', {
+    recording: 'flyby.mp4',
+    route: `${locationName} flyby`,
+    waypoints: samplesToWaypoints(flybySamples),
+    durationSec: FLYBY_CLIP_DURATION_SEC,
+    startMs: DEFAULT_START_MS,
+    mtimeMs: DEFAULT_START_MS + 60_000,
+    camMetaPackets: samplesToCamMetaPackets(flybySamples),
+  });
+  await workspace.watchAndIndex(['drive', 'recordings']);
+  if (options.disconnected) {
+    workspace.disconnectFolder('drive');
+  }
   return workspace;
 }
