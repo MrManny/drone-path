@@ -80,6 +80,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   revealClip: (clipPath: string) => Promise<void>;
   pruneOffline: () => Promise<number | null>;
   resetIndex: () => Promise<void>;
+  dismissScanStatus: () => void;
   dismissPruneStatus: () => void;
   dismissError: () => void;
 }
@@ -266,6 +267,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         clearError: true,
         onStart: () => {
           setScanning(true);
+          setScanProgress(null);
           setLastPrunedCount(null);
         },
         isExpectedFailure: (failure) => failure.code === 'ARCHIVE_SCAN_CANCELED',
@@ -339,6 +341,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
             setMapView(null);
             setMapBoundsState(null);
             setScanProgress(null);
+          } else {
+            setScanProgress((prev) => (prev?.phase === 'scanning' ? prev : null));
           }
           clearPointQuery();
           await refreshQuery(result.roots);
@@ -381,6 +385,10 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     return removed ?? null;
   }, [bridgeCalls, clearPointQuery, refreshQuery]);
 
+  const dismissScanStatus = useCallback(
+    () => setScanProgress((prev) => (prev?.phase === 'scanning' ? prev : null)),
+    [],
+  );
   const dismissPruneStatus = useCallback(() => setLastPrunedCount(null), []);
   const dismissError = useCallback(() => setError(null), []);
 
@@ -520,6 +528,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     revealClip,
     pruneOffline,
     resetIndex,
+    dismissScanStatus,
     dismissPruneStatus,
     dismissError,
   };

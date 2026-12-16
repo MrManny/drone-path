@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { StatusSpinner } from './InlineStatus.js';
+
 interface BusyStatusProps {
   children: ReactNode;
 }
@@ -7,7 +9,10 @@ interface BusyStatusProps {
 export function BusyStatus({ children }: BusyStatusProps) {
   return (
     <div className="busy-status" role="status">
-      <span>{children}</span>
+      <span>
+        <StatusSpinner />
+        {children}
+      </span>
     </div>
   );
 }

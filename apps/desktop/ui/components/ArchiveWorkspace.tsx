@@ -38,10 +38,11 @@ import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
+import { InlineStatus } from './InlineStatus.js';
 import { Notice } from './Notice.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerPane } from './PlayerPane.js';
-import { formatArchiveScanStatus, WatchedFoldersPanel } from './WatchedFoldersPanel.js';
+import { describeArchiveScan, WatchedFoldersPanel } from './WatchedFoldersPanel.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
 export interface LoadedPlayerSession {
@@ -195,6 +196,7 @@ export function ArchiveWorkspace({
     revealClip,
     pruneOffline,
     resetIndex,
+    dismissScanStatus,
     dismissPruneStatus,
     dismissError,
   } = archive;
@@ -289,7 +291,8 @@ export function ArchiveWorkspace({
     if (!exportModalBusy) setExportTarget(null);
   }
 
-  const scanStatusText = formatArchiveScanStatus(scanning, scanProgress, t);
+  const foldersPanelVisible = foldersOpen || dialogs.active === 'settings';
+  const scanDisplay = describeArchiveScan(scanning, scanProgress, t);
 
   const openNotice =
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
@@ -306,23 +309,45 @@ export function ArchiveWorkspace({
         }
       : undefined;
   const archiveErrorNotice =
-    error && !foldersOpen ? (
+    error && !foldersPanelVisible ? (
       <ErrorNotice error={error} action={errorAction} onDismiss={dismissError} />
     ) : null;
-  const scanNotice = scanning && !foldersOpen && scanStatusText ? (
-    <div className="archive-scan-banner" role="status">
-      <span className="hint">{scanStatusText}</span>
-      <button type="button" className="archive-scan-cancel" onClick={() => void cancelScan()}>
-        {t('archiveWorkspace.cancelScan')}
-      </button>
-    </div>
+  const scanNotice = !foldersPanelVisible && scanDisplay?.kind === 'scanning' ? (
+    <InlineStatus
+      divider={!sidebarCollapsed}
+      className="archive-scan-status"
+      label={scanDisplay.label}
+      count={scanDisplay.count}
+      detail={scanDisplay.detail}
+      action={{
+        label: t('archiveWorkspace.cancelScan'),
+        onClick: () => void cancelScan(),
+      }}
+    />
+  ) : !foldersPanelVisible && scanDisplay?.kind === 'canceled' ? (
+    <InlineStatus
+      busy={false}
+      divider={!sidebarCollapsed}
+      className="archive-scan-status"
+      label={scanDisplay.label}
+      action={dismissScanStatus ? {
+        ariaLabel: t('notice.dismiss'),
+        onClick: dismissScanStatus,
+      } : undefined}
+    />
   ) : null;
-  const pruneNotice = lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
+  const pruneNotice = lastPrunedCount !== null && lastPrunedCount > 0 && !foldersPanelVisible ? (
     <Notice tone="info" onDismiss={dismissPruneStatus}>
       {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
     </Notice>
   ) : null;
-  const archiveNotices = archiveErrorNotice || scanNotice || pruneNotice ? (
+  const sidebarNotices = archiveErrorNotice || pruneNotice ? (
+    <>
+      {archiveErrorNotice}
+      {pruneNotice}
+    </>
+  ) : null;
+  const collapsedArchiveNotices = archiveErrorNotice || scanNotice || pruneNotice ? (
     <>
       {archiveErrorNotice}
       {scanNotice}
@@ -330,7 +355,7 @@ export function ArchiveWorkspace({
     </>
   ) : null;
   const mainOpenNotice = loaded || sidebarCollapsed ? openNotice : null;
-  const mainArchiveNotices = sidebarCollapsed ? archiveNotices : null;
+  const mainArchiveNotices = sidebarCollapsed ? collapsedArchiveNotices : null;
   const mainNotices =
     mainOpenNotice || mainArchiveNotices ? (
       <>
@@ -536,67 +561,68 @@ export function ArchiveWorkspace({
                   onClear={clearFilters}
                 />
               ) : null}
+              {!sidebarCollapsed ? scanNotice : null}
               <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
                 {!loaded && !sidebarCollapsed ? openNotice : null}
-                {!sidebarCollapsed ? archiveNotices : null}
+                {!sidebarCollapsed ? sidebarNotices : null}
                 {tagEditorClip ? (
                   <ArchiveTagEditor key={tagEditorClip.path} clip={tagEditorClip} suggestions={tagSuggestions}
                     onEdit={editTag} onClose={() => setTagEditorPath(null)} />
                 ) : null}
                 {dates.length === 0 ? (
-                  <div className="archive-empty">
-                    {roots.length === 0 ? (
-                      <div className="archive-onboarding">
-                        <h3 className="archive-onboarding-title">
-                          {t('archiveWorkspace.emptyOnboardingTitle')}
-                        </h3>
-                        <p>{t('archiveWorkspace.emptyPrompt')}</p>
-                        <div className="archive-onboarding-actions">
-                          <button
-                            type="button"
-                            className="primary"
-                            onClick={onOpenFolder}
-                            disabled={opening}
-                          >
-                            <FolderPlus aria-hidden="true" />
-                            {t('archiveWorkspace.addFolder')}
-                          </button>
-                          <p className="hint">{t('archiveWorkspace.emptyOpenPrompt')}</p>
-                          <button type="button" onClick={onOpen} disabled={opening}>
-                            <Film aria-hidden="true" />
-                            {opening ? t('archiveWorkspace.preparing') : t('archiveWorkspace.openSingleFile')}
-                          </button>
+                  roots.length > 0 && !hasSearch && activeFilterCount === 0 && scanning ? null : (
+                    <div className="archive-empty">
+                      {roots.length === 0 ? (
+                        <div className="archive-onboarding">
+                          <h3 className="archive-onboarding-title">
+                            {t('archiveWorkspace.emptyOnboardingTitle')}
+                          </h3>
+                          <p>{t('archiveWorkspace.emptyPrompt')}</p>
+                          <div className="archive-onboarding-actions">
+                            <button
+                              type="button"
+                              className="primary"
+                              onClick={onOpenFolder}
+                              disabled={opening}
+                            >
+                              <FolderPlus aria-hidden="true" />
+                              {t('archiveWorkspace.addFolder')}
+                            </button>
+                            <p className="hint">{t('archiveWorkspace.emptyOpenPrompt')}</p>
+                            <button type="button" onClick={onOpen} disabled={opening}>
+                              <Film aria-hidden="true" />
+                              {opening ? t('archiveWorkspace.preparing') : t('archiveWorkspace.openSingleFile')}
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : hasSearch ? (
-                      <p className="hint">{exactTags.length > 0 || tagSuggestions.length > 0
-                        ? t('archiveTags.noMatches')
-                        : t('archiveWorkspace.noFilenameMatches')}</p>
-                    ) : activeFilterCount > 0 ? (
-                      <p className="hint">{t('archiveFilters.noMatches')}</p>
-                    ) : scanning ? (
-                      <p className="hint" aria-busy="true">{t('archiveWorkspace.indexingRecordings')}</p>
-                    ) : (
-                      <div className="archive-onboarding">
-                        <p>{t('archiveWorkspace.noRecordings')}</p>
-                        <div className="archive-onboarding-actions">
-                          <button
-                            type="button"
-                            className="primary"
-                            onClick={onOpenFolder}
-                            disabled={opening}
-                          >
-                            <FolderPlus aria-hidden="true" />
-                            {t('archiveWorkspace.addFolder')}
-                          </button>
-                          <button type="button" onClick={() => void rescan()}>
-                            <RefreshCw aria-hidden="true" />
-                            {t('archiveWorkspace.rescan')}
-                          </button>
+                      ) : hasSearch ? (
+                        <p className="hint">{exactTags.length > 0 || tagSuggestions.length > 0
+                          ? t('archiveTags.noMatches')
+                          : t('archiveWorkspace.noFilenameMatches')}</p>
+                      ) : activeFilterCount > 0 ? (
+                        <p className="hint">{t('archiveFilters.noMatches')}</p>
+                      ) : (
+                        <div className="archive-onboarding">
+                          <p>{t('archiveWorkspace.noRecordings')}</p>
+                          <div className="archive-onboarding-actions">
+                            <button
+                              type="button"
+                              className="primary"
+                              onClick={onOpenFolder}
+                              disabled={opening}
+                            >
+                              <FolderPlus aria-hidden="true" />
+                              {t('archiveWorkspace.addFolder')}
+                            </button>
+                            <button type="button" onClick={() => void rescan()}>
+                              <RefreshCw aria-hidden="true" />
+                              {t('archiveWorkspace.rescan')}
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )
                 ) : (
                   <div className="archive-flights">
                     {(() => {

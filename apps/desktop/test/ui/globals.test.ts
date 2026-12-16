@@ -187,4 +187,18 @@ describe('selection-state style contract (#285)', () => {
     expect(cssText).toMatch(rulePattern('.archive-tag-form .archive-tag-combobox input', 'border-color: transparent'));
     expect(cssText).toMatch(rulePattern('.archive-tag-form .archive-tag-combobox input', 'background: var(--surface-2)'));
   });
+
+  it('gives the coral inline-status spinner >= 3:1 non-text contrast and disables spin under prefers-reduced-motion (#808)', () => {
+    expect(cssText).toMatch(rulePattern('.inline-status-spinner-arc', 'stroke: var(--accent)'));
+    const reducedMotion = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(cssText)?.[1] ?? '';
+    expect(reducedMotion).toMatch(/\.inline-status-spinner\s*\{[^}]*animation:\s*none/);
+
+    const accent = parseColor(tokenValue('--accent')).slice(0, 3) as [number, number, number];
+    for (const surfaceToken of ['--page', '--surface-1', '--surface-2']) {
+      const surface = parseColor(tokenValue(surfaceToken)).slice(0, 3) as [number, number, number];
+      expect(contrastRatio(accent, surface)).toBeGreaterThanOrEqual(3);
+    }
+    const barOverWhite = composite(parseColor(tokenValue('--bar')), [255, 255, 255]);
+    expect(contrastRatio(accent, barOverWhite)).toBeGreaterThanOrEqual(3);
+  });
 });

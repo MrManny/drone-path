@@ -67,9 +67,36 @@ describe('WatchedFoldersPanel', () => {
       />,
     );
 
-    expect(screen.getByRole('status').textContent).toBe('Scanning… 2 · DJI_0002.MP4');
+    expect(screen.getByRole('status').textContent).toBe('Scanning… 2 files');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.focus(screen.getByRole('status').parentElement!);
+    expect(screen.getByRole('tooltip').textContent).toBe('DJI_0002.MP4');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rescan' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
     expect(onCancelScan).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WatchedFoldersPanel
+        roots={['E:\\Drone\\Flights']}
+        offlineRoots={new Set()}
+        offlineCount={0}
+        scanning={false}
+        pruning={false}
+        lastPrunedCount={null}
+        scanProgress={{ phase: 'done', scanned: 2, status: 'done' }}
+        error={null}
+        onAddFolder={onAddFolder}
+        onRemoveFolder={onRemoveFolder}
+        onRescan={onRescan}
+        onCancelScan={onCancelScan}
+        onPruneOffline={onPruneOffline}
+        onDismissPruneStatus={vi.fn()}
+        onDismissError={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe('Indexed 2 recordings.');
+    expect(screen.queryByRole('button', { name: 'Cancel scan' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rescan' }).disabled).toBe(false);
   });
 
   it('moves dialog focus when toggling prune confirmation inside SettingsDialog (#501)', () => {

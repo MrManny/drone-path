@@ -137,7 +137,6 @@
   "archiveWorkspace.gpsTrack": "Trace GPS",
   "archiveWorkspace.groupByDate": "Par date",
   "archiveWorkspace.groupFlights": "Grouper les vols",
-  "archiveWorkspace.indexingRecordings": "Indexation de tes enregistrements…",
   "archiveWorkspace.newestFirst": "Plus récents d’abord",
   "archiveWorkspace.noFilenameMatches": "Aucun nom de fichier ne correspond à ta recherche.",
   "archiveWorkspace.noGrouping": "Aucun groupement",
@@ -205,8 +204,11 @@
     "one": "{count} enregistrement indexé.",
     "other": "{count} enregistrements indexés."
   },
-  "archiveWorkspace.scanning": "Analyse… {count}",
-  "archiveWorkspace.scanningFile": "Analyse… {count} · {name}",
+  "archiveWorkspace.scanFiles": {
+    "one": "{count} fichier",
+    "other": "{count} fichiers"
+  },
+  "archiveWorkspace.scanning": "Analyse…",
   "archiveWorkspace.title": "Archive",
   "archiveWorkspace.watchedFolders": "Dossiers surveillés",
   "cameraControls.autoFitOnly": "ajustement automatique uniquement",

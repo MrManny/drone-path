@@ -480,8 +480,12 @@ describe('Unified archive-first explorer shell', () => {
       status: 'running',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Folders · 1' }));
-    const status = within(screen.getByRole('dialog', { name: 'Watched folders' })).getByRole('status');
-    expect(status.textContent).toBe('Scanning… 1 · DJI_0010.MP4');
+    const foldersDialog = screen.getByRole('dialog', { name: 'Watched folders' });
+    const status = within(foldersDialog).getByRole('status');
+    expect(status.textContent).toBe('Scanning… 1 file');
+    fireEvent.mouseEnter(status.parentElement!);
+    expect(within(foldersDialog).getByRole('tooltip').textContent).toBe('DJI_0010.MP4');
+    expect(screen.getAllByRole('button', { name: 'Cancel scan' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
     expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
 
@@ -1526,7 +1530,11 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.queryByRole('alert')).toBeNull();
 
     emitProgress({ phase: 'scanning', scanned: 1, currentPath: SAMPLE_CLIP_PATH, status: 'running' });
-    expect(screen.getByText('Scanning… 1 · DJI_0001.MP4').closest('.player-notices')).not.toBeNull();
+    const playerScanLabel = screen.getByText('Scanning…');
+    expect(playerScanLabel.closest('.player-notices')).not.toBeNull();
+    expect(playerScanLabel.parentElement?.textContent).toBe('Scanning… 1 file');
+    fireEvent.focus(playerScanLabel.closest('[tabindex="0"]')!);
+    expect(screen.getByRole('tooltip').textContent).toBe('DJI_0001.MP4');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
     expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
 
@@ -1576,7 +1584,7 @@ describe('Unified archive-first explorer shell', () => {
     await waitFor(() => expect(bridge.scanArchive).toHaveBeenCalledTimes(scansBefore + 1));
   });
 
-  it('shows a busy empty state instead of "no recordings" while the first scan runs', async () => {
+  it('shows the single inline scan status instead of "no recordings" while the first scan runs', async () => {
     let finishScan: (result: ArchiveScanResult) => void = () => {};
     const { bridge } = installArchiveBridge({
       initialRoots: ['E:\\Drone\\Flights'],
@@ -1587,10 +1595,10 @@ describe('Unified archive-first explorer shell', () => {
     );
     render(<Page />);
 
-    expect(await screen.findByText('Indexing your recordings…')).toBeTruthy();
+    expect(await screen.findByText('Scanning…')).toBeTruthy();
+    expect(screen.getAllByText('Scanning…')).toHaveLength(1);
     expect(screen.queryByText(/No drone recordings found/)).toBeNull();
-    const emptyState = document.querySelector('.archive-empty') as HTMLElement;
-    expect(within(emptyState).queryByRole('button')).toBeNull();
+    expect(document.querySelector('.archive-empty')).toBeNull();
 
     await act(async () => {
       finishScan({ ok: true, scanned: 0 });
@@ -1598,7 +1606,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(
       await screen.findByText('No drone recordings found in your watched folders. Add another folder or rescan.'),
     ).toBeTruthy();
-    expect(screen.queryByText('Indexing your recordings…')).toBeNull();
+    expect(screen.queryByText('Scanning…')).toBeNull();
   });
 
   it('shows a known zero duration as 0:00', async () => {
@@ -2253,14 +2261,17 @@ describe('Unified archive-first explorer shell', () => {
     await screen.findByRole('button', { name: 'Open DJI_0010.MP4 in Review' });
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(1));
 
-    // In-place scan status banner and quick Rescan/Cancel controls work without opening the dialog.
+    // In-place inline scan status and quick Rescan/Cancel controls work without opening the dialog.
     emitProgress({
       phase: 'scanning',
       scanned: 1,
       currentPath: 'E:\\Drone\\Added\\DJI_0010.MP4',
       status: 'running',
     });
-    expect(screen.getByText('Scanning… 1 · DJI_0010.MP4')).toBeTruthy();
+    const inlineLabel = screen.getByText('Scanning…');
+    expect(inlineLabel.parentElement?.textContent).toBe('Scanning… 1 file');
+    fireEvent.mouseEnter(inlineLabel.closest('[tabindex="0"]')!);
+    expect(screen.getByRole('tooltip').textContent).toBe('DJI_0010.MP4');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
     expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
     emitProgress({ phase: 'done', scanned: 1, total: 1, status: 'done' });
@@ -2582,5 +2593,59 @@ describe('Unified archive-first explorer shell', () => {
       { lat: 46.605, lon: 14.205 },
       { sortBy: 'duration', includeTrack: true },
     );
+  });
+
+  it('shows a single active scan status during empty initial indexing, deduplicates across Settings, and surfaces cancellation (#808)', async () => {
+    let finishScan!: (result: ArchiveScanResult) => void;
+    const { bridge, emitProgress } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: { flights: [], totalCount: 0, offlineCount: 0 },
+    });
+    bridge.scanArchive.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        finishScan = resolve;
+      }),
+    );
+
+    render(<Page />);
+    await screen.findByRole('button', { name: 'Folders · 1' });
+
+    // Empty initial indexing shows only the single inline scan status (no duplicate empty-list busy hint).
+    expect(screen.getAllByText('Scanning…')).toHaveLength(1);
+    expect(screen.queryByText(/No drone recordings found/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Cancel scan' })).toHaveLength(1);
+
+    emitProgress({
+      phase: 'scanning',
+      scanned: 231,
+      currentPath: 'E:\\Drone\\Flights\\DJI_20260615_104218_0042_Harbor_Promenade_North_Breakwater.MP4',
+      status: 'running',
+    });
+    expect(screen.getByText('Scanning…').parentElement?.textContent).toBe('Scanning… 231 files');
+
+    // Opening App settings moves the active scan status exclusively into SettingsDialog's WatchedFoldersPanel.
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'App settings…' }));
+    const settingsDialog = screen.getByRole('dialog', { name: 'Settings' });
+    expect(within(settingsDialog).getByRole('status').textContent).toBe('Scanning… 231 files');
+    expect(screen.getAllByText('Scanning…')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel scan' })).toHaveLength(1);
+
+    fireEvent.keyDown(settingsDialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+    expect(screen.getAllByText('Scanning…')).toHaveLength(1);
+
+    // Canceling from the sidebar replaces the spinner row with dismissible cancellation text and empty state.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
+    expect(bridge.cancelArchiveScan).toHaveBeenCalledTimes(1);
+    emitProgress({ phase: 'canceled', scanned: 231, status: 'canceled' });
+    await act(async () => finishScan({ ok: false, code: 'ARCHIVE_SCAN_CANCELED', detail: 'canceled' }));
+
+    expect(screen.queryByText('Scanning…')).toBeNull();
+    expect(screen.getByText('Scan canceled.')).toBeTruthy();
+    expect(screen.getByText(/No drone recordings found/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Scan canceled.')).toBeNull();
   });
 });

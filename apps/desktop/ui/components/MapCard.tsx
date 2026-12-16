@@ -19,6 +19,7 @@ import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
 import type { FrameSource } from '../lib/framestore.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { BusyStatus } from './BusyStatus.js';
+import { InlineStatus } from './InlineStatus.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { MapIsland } from './MapIsland.js';
 import { ReplayIsland } from './ReplayIsland.js';
@@ -296,7 +297,7 @@ export function MapCard({
           {cameraViewEnabled ? (
             <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
           ) : null}
-          {activeSource && !replayReady ? <span role="status">{t('replay.loading')}</span> : null}
+          {activeSource && !replayReady ? <InlineStatus label={t('replay.loading')} /> : null}
           {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
           {!replayReady && zoomControls ? <span role="status">{zoomControls.notice}</span> : null}
         </div>

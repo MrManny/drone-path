@@ -395,6 +395,25 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
       />,
     );
     expect(shotsTab.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByText('Finding matching shots…')).toBeTruthy();
+    const shotsStatus = screen.getByRole('status');
+    expect(shotsStatus.textContent).toBe('Finding matching shots…');
+    expect(shotsStatus.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+
+    rerender(
+      <ArchivePointPopover
+        coord={COORD}
+        hits={null}
+        loading={true}
+        shots={null}
+        shotsLoading={false}
+        activeTab="recordings"
+        onTabChange={onTabChange}
+        onShotFiltersChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const recordingsStatus = screen.getByRole('status');
+    expect(recordingsStatus.textContent).toBe('Finding matching recordings…');
+    expect(recordingsStatus.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });

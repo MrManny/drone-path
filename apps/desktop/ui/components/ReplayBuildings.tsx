@@ -5,6 +5,7 @@ import { House } from 'lucide-react';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReplayBuildingControls } from '../lib/replaybuildings.js';
+import { InlineStatus } from './InlineStatus.js';
 
 type BuildingStatus = 'off' | 'loading' | 'visible' | 'empty' | 'area' | 'unavailable';
 
@@ -69,7 +70,7 @@ export function ReplayBuildings({ controls, onCredit }: {
       >
         <House size={15} aria-hidden="true" />
       </button>
-      {status === 'loading' ? <span role="status">{t('replay.buildingsLoading')}</span> : null}
+      {status === 'loading' ? <InlineStatus label={t('replay.buildingsLoading')} /> : null}
       {status === 'empty' ? <span role="status">{t('replay.buildingsEmpty')}</span> : null}
       {status === 'area' ? <span role="status">{t('replay.buildingsArea')}</span> : null}
       {status === 'unavailable' ? <span role="status">{t('replay.buildingsUnavailable')}</span> : null}

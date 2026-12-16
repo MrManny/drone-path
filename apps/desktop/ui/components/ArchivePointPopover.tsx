@@ -28,6 +28,7 @@ import {
 } from '../lib/pointshots.js';
 import type { PointShotFilterState, PointTrayTab, PreviewTrackSection } from '../lib/pointshots.js';
 import { shotLabel } from '../lib/timelinedata.js';
+import { InlineStatus } from './InlineStatus.js';
 
 export interface ArchivePointPopoverProps {
   coord: LatLon;
@@ -333,9 +334,10 @@ export function ArchivePointPopover({
           className="archive-point-tray-panel"
         >
           {shotsLoading && (shots === null || shots === undefined) ? (
-            <p className="hint archive-point-popover-status" role="status">
-              {t('archivePointTray.searchingShots')}
-            </p>
+            <InlineStatus
+              className="archive-point-popover-status"
+              label={t('archivePointTray.searchingShots')}
+            />
           ) : shots !== null && shots !== undefined && shots.length === 0 ? (
             <div className="archive-point-empty-row" role="status">
               <p className="hint archive-point-popover-status">
@@ -473,9 +475,10 @@ export function ArchivePointPopover({
           className="archive-point-tray-panel"
         >
           {loading ? (
-            <p className="hint archive-point-popover-status" role="status">
-              {t('archivePointPopover.searching')}
-            </p>
+            <InlineStatus
+              className="archive-point-popover-status"
+              label={t('archivePointPopover.searching')}
+            />
           ) : hits !== null && hits.length === 0 ? (
             <p className="hint archive-point-popover-status" role="status">
               {t('archivePointPopover.empty')}
