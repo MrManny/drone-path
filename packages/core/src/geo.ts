@@ -66,6 +66,15 @@ export function offsetLatLon(origin: LatLon, northM: number, eastM: number): Lat
   return { lat, lon: normalizeLongitude(origin.lon + deltaLon) };
 }
 
+export function isValidLatLon(point: LatLon): boolean {
+  return (
+    Number.isFinite(point.lat) &&
+    Number.isFinite(point.lon) &&
+    Math.abs(point.lat) < 90 &&
+    Math.abs(point.lon) <= 180
+  );
+}
+
 // (0, 0) is DJI's "no GPS lock" placeholder before the first fix, not a real fix.
 export function isGpsFix(lat: number, lon: number): boolean {
   return (

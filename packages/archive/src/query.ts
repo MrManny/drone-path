@@ -1,5 +1,6 @@
 import { footprintContains } from 'drone-path-core/ground-footprint';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
+import { isValidLatLon } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 import { nearestOnTrack, radiusBbox } from 'drone-path-core/spatial';
@@ -82,7 +83,7 @@ function validateDurationBounds({ minDurationSec, maxDurationSec }: ListFilters)
 }
 
 function assertValidPoint(point: LatLon): void {
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon) || Math.abs(point.lat) >= 90 || Math.abs(point.lon) > 180) {
+  if (!isValidLatLon(point)) {
     throw new Error('expected valid latitude and longitude');
   }
 }

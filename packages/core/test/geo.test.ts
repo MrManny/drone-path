@@ -6,6 +6,7 @@ import {
   clampLatitude,
   haversineM,
   isGpsFix,
+  isValidLatLon,
   METERS_PER_DEGREE,
   normalizeLongitude,
   offsetLatLon,
@@ -19,6 +20,23 @@ import { GPS_FIX_CASES } from '../../../test/fixtures/core.js';
 describe('isGpsFix', () => {
   it.for(GPS_FIX_CASES)('$name -> $fix', ({ coords: [lat, lon], fix }) => {
     expect(isGpsFix(lat, lon)).toBe(fix);
+  });
+});
+
+describe('isValidLatLon', () => {
+  it.for([
+    { point: { lat: 46.6, lon: 14.2 }, valid: true },
+    { point: { lat: 0, lon: 0 }, valid: true },
+    { point: { lat: -89.9, lon: 180 }, valid: true },
+    { point: { lat: 89.9, lon: -180 }, valid: true },
+    { point: { lat: 90, lon: 0 }, valid: false },
+    { point: { lat: -90, lon: 0 }, valid: false },
+    { point: { lat: 0, lon: 180.1 }, valid: false },
+    { point: { lat: 0, lon: -180.1 }, valid: false },
+    { point: { lat: Number.NaN, lon: 0 }, valid: false },
+    { point: { lat: 0, lon: Number.POSITIVE_INFINITY }, valid: false },
+  ])('$point.lat, $point.lon -> $valid', ({ point, valid }) => {
+    expect(isValidLatLon(point)).toBe(valid);
   });
 });
 
