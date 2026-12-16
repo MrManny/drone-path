@@ -286,7 +286,9 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
   const exportArchiveMapFn = deps.exportArchiveMap ?? defaultExportArchiveMap;
   const withArchiveStoreFn = deps.withArchiveStore ?? defaultWithArchiveStore;
   const openArchiveStoreFn = deps.openArchiveStore ?? ((file: string) => new ArchiveStore(file));
-  const registerPoster = deps.registerPoster;
+  const registerPoster =
+    deps.registerPoster ??
+    ((clip: PosterRegistration): string => posterIdFor(clip.path, clip.mtimeMs, clip.size, clip.seekSec));
   const onScanProgress = options.onScanProgress ?? ((): void => {});
   const log = options.log ?? ((): void => {});
   const getTools =
@@ -478,9 +480,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             durationSec: clip.video?.durationSec ?? null,
             availability: clip.availability,
           };
-          const posterId = registerPoster
-            ? registerPoster(registration)
-            : posterIdFor(clip.path, clip.mtimeMs, clip.size);
+          const posterId = registerPoster(registration);
           return { ...clip, posterId };
         });
         flights.push({
@@ -542,19 +542,10 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           durationSec: match.clip.video?.durationSec ?? null,
           availability: match.availability,
         };
-        const clipPosterId = registerPoster
-          ? registerPoster(baseRegistration)
-          : posterIdFor(match.clip.path, match.clip.mtimeMs, match.clip.size);
+        const clipPosterId = registerPoster(baseRegistration);
         const shotPosterId =
           match.closestSampleTimeSec !== null
-            ? (registerPoster
-                ? registerPoster({ ...baseRegistration, seekSec: match.closestSampleTimeSec })
-                : posterIdFor(
-                    match.clip.path,
-                    match.clip.mtimeMs,
-                    match.clip.size,
-                    match.closestSampleTimeSec,
-                  ))
+            ? registerPoster({ ...baseRegistration, seekSec: match.closestSampleTimeSec })
             : clipPosterId;
         return {
           ...match,
