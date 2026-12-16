@@ -31,12 +31,12 @@ import { useFlightHoverOverlay } from '../hooks/useFlightHoverOverlay.js';
 import { useLeafletMap } from '../hooks/useLeafletMap.js';
 import { usePointQueryOverlays } from '../hooks/usePointQueryOverlays.js';
 import { useStartMarkers } from '../hooks/useStartMarkers.js';
+import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { useViewportSync } from '../hooks/useViewportSync.js';
 import type { PointShotFilterState, PointTrayTab } from '../lib/pointshots.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
 import { ArchivePointPopover } from './ArchivePointPopover.js';
-import type { ShotHighlightRange } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
 export interface ArchiveMapProps {
@@ -52,7 +52,7 @@ export interface ArchiveMapProps {
     clipPath: string,
     seekSec?: number,
     referencePoint?: LatLon,
-    highlightRange?: ShotHighlightRange,
+    highlightRange?: TimelineInitialRange,
   ) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportFlightTrack?: (flightId: string) => void;

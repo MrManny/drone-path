@@ -12,13 +12,13 @@ import {
 import type { ArchiveClipDto, PickResult, ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
 import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
-import type { ShotHighlightRange } from '../components/ArchivePointPopover.js';
 import { ModalHost } from '../components/ModalHost.js';
 import { useAppModals } from '../hooks/useAppModals.js';
 import { useArchiveWorkspace } from '../hooks/useArchiveWorkspace.js';
 import { useLanguageSettings } from '../hooks/useLanguageSettings.js';
 import { usePersistedPreference } from '../hooks/usePersistedPreference.js';
 import type { PersistedPreference } from '../hooks/usePersistedPreference.js';
+import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import { LanguageProvider } from '../lib/i18n.js';
 import { normalizeZoom, resetZoom } from '../lib/mapzoom.js';
@@ -85,7 +85,7 @@ export default function Page() {
       openFn: (openSettings: RenderConfig) => Promise<PickResult>,
       initialSeekSec?: number,
       referencePoint?: LatLon,
-      highlightRange?: ShotHighlightRange,
+      highlightRange?: TimelineInitialRange,
     ) => {
       if (picking.current) return;
       picking.current = true;
@@ -132,7 +132,7 @@ export default function Page() {
       clipPath: string,
       seekSec?: number,
       referencePoint?: LatLon,
-      highlightRange?: ShotHighlightRange,
+      highlightRange?: TimelineInitialRange,
     ) => {
       openWith(
         (openSettings) =>

@@ -18,6 +18,7 @@ import type {
 import { fixed, formatNumber } from '../../shared/desktop-i18n/loader.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
+import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
@@ -27,13 +28,6 @@ import {
 } from '../lib/pointshots.js';
 import type { PointShotFilterState, PointTrayTab, PreviewTrackSection } from '../lib/pointshots.js';
 import { shotLabel } from '../lib/timelinedata.js';
-
-export type { PointTrayTab };
-
-export interface ShotHighlightRange {
-  startSec: number;
-  endSec: number;
-}
 
 export interface ArchivePointPopoverProps {
   coord: LatLon;
@@ -50,7 +44,7 @@ export interface ArchivePointPopoverProps {
     clipPath: string,
     seekSec?: number,
     referencePoint?: LatLon,
-    highlightRange?: ShotHighlightRange,
+    highlightRange?: TimelineInitialRange,
   ) => void;
   onPreviewFootprint?: (footprint: GroundFootprint | null) => void;
   onPreviewTrackSection?: (section: PreviewTrackSection | null) => void;

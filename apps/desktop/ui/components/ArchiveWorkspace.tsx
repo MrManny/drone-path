@@ -24,6 +24,7 @@ import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { ReviewMapMode } from '../lib/layout.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
+import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveGrouping, ArchiveSort } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -33,7 +34,6 @@ import type { ArchiveExportScope } from './ArchiveExportModal.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
-import type { ShotHighlightRange } from './ArchivePointPopover.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { DialogShell } from './DialogShell.js';
@@ -49,7 +49,7 @@ export interface LoadedPlayerSession {
   value: UiSession;
   initialSeekSec?: number;
   referencePoint?: LatLon;
-  highlightRange?: ShotHighlightRange;
+  highlightRange?: TimelineInitialRange;
 }
 
 interface ArchiveWorkspaceProps {
@@ -69,7 +69,7 @@ interface ArchiveWorkspaceProps {
     path: string,
     seekSec?: number,
     referencePoint?: LatLon,
-    highlightRange?: ShotHighlightRange,
+    highlightRange?: TimelineInitialRange,
   ) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
   onExportVideo: () => void;
