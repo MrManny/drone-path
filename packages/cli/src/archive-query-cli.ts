@@ -2,6 +2,7 @@ import { Option } from 'commander';
 import type { Command } from 'commander';
 import { exportArchiveMap, exportArchiveMarkers, exportArchiveTracks } from 'drone-path-archive/export';
 import { archiveDbPath } from 'drone-path-archive/paths';
+import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import {
   DEFAULT_RADIUS_M,
   findShotsAtPoint,
@@ -62,8 +63,6 @@ function nonNegativeSeconds(label = 'timestamp'): (text: string) => number {
     return value;
   };
 }
-
-export const SHOTS_AT_POINT_SORTS = ['duration', 'smoothness', 'closest-to-center'] as const satisfies readonly ShotsAtPointSort[];
 
 function point(text: string): LatLon {
   const [lat, lon, extra] = text.split(',').map(decimal);

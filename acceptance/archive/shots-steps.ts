@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { DataTable } from '@cucumber/cucumber';
 
+import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import type { PointShotMatch, ShotsAtPointSort } from 'drone-path-archive/query';
 
 import { resolveLocation } from '../shared/locations.js';
@@ -33,7 +34,7 @@ function parseApproxPct(raw: string): { value: number; tolerance: number } {
 }
 
 function parseSort(raw: string): ShotsAtPointSort {
-  if (raw === 'duration' || raw === 'smoothness' || raw === 'closest-to-center') return raw;
+  if ((SHOTS_AT_POINT_SORTS as readonly string[]).includes(raw)) return raw as ShotsAtPointSort;
   throw new Error(`unexpected sort order '${raw}'`);
 }
 
