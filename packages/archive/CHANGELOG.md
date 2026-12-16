@@ -1,5 +1,14 @@
 # drone-path-archive
 
+## 2.5.0
+
+- **New:** Add continuous camera-view shot search (`findShotsAtPoint`) and
+  per-sample framing timelines (`readArchivePointFraming`) with duration,
+  motion, smoothness, and framing filters and sorting.
+- **Updated:** Speed up archive rescans, `listSegments`, and `nearArchive` by
+  decoding each clip once per query and skipping stored GPS tracks when callers
+  do not need them.
+
 ## 2.4.2
 
 - **New:** Export `scanClipUpdate` and `clipInputChanged` from

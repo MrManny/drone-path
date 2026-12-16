@@ -1,5 +1,14 @@
 # drone-path-core
 
+## 2.5.0
+
+- **New:** Add perspective frame-relative point projection
+  (`projectPointToFrame`) for estimating where a map location appears inside the
+  camera frame.
+- **New:** Export `clampLatitude` and `wrapLongitudeAnyTurn` from
+  `drone-path-core/geo` for shared latitude clamping and multi-turn longitude
+  wrapping.
+
 ## 2.4.2
 
 - **New:** Export `validateSharpnessMode`, `validateMinEdgeCoverage`, and
