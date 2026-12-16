@@ -1,5 +1,9 @@
 # drone-path-engine
 
+## 2.5.0
+
+No changes in this release.
+
 ## 2.4.2
 
 - **Fixed:** Report `ffprobe` and source probe failures immediately during

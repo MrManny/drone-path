@@ -1,5 +1,23 @@
 # drone-path-desktop
 
+## 2.5.0
+
+- **New:** Dock **What filmed here?** along the bottom of the Archive map with
+  **Recordings** and **Shots** tabs, shot filters and sorting (duration,
+  smoothness, closest to center), closest-sample thumbnails, and track-section
+  previews on hover or keyboard focus. Opening an online shot jumps Review
+  paused to the start of the pass on a zoomed timeline with the reference pin
+  preserved.
+- **New:** Inspect shot segment details on hover or focus in the Review
+  timeline, and follow target framing across the recording in the new
+  **Distance from frame center** lane when opening from **What filmed here?**.
+- **Updated:** Use a consistent inline loading status across Archive scans,
+  Watched folders, **What filmed here?** searches, 3D replay, and media or map
+  preparation, showing the current scanned filename on hover or keyboard focus
+  without duplicating initial-indexing feedback.
+- **Updated:** Move Archive thumbnail and preview file checks off the main
+  thread so browsing libraries on slower or external volumes stays responsive.
+
 ## 2.4.2
 
 - **New:** Zoom and pan the Review timeline to inspect shorter sections of a

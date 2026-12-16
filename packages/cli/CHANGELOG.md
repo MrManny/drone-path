@@ -1,5 +1,14 @@
 # drone-path
 
+## 2.5.0
+
+- **New:** Add the `drone-path archive shots-at <lat,lon>` CLI subcommand and
+  the `archive_find_shots_at_point` MCP tool to find, filter, and rank
+  continuous camera-view passes covering a map location, including
+  `closestSampleTimeSec` for keyframe extraction.
+- **Updated:** Skip unused track decoding during archive rescans and MCP
+  `archive_find_at_point` queries for faster responses.
+
 ## 2.4.2
 
 - **New:** Publish Official MCP Registry metadata (`mcpName` and `server.json`)
