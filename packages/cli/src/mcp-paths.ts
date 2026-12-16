@@ -58,6 +58,65 @@ export function isPathInAllowedRoots(
   }
 }
 
+/**
+ * Returns an `isPathInAllowedRoots` predicate for one batch of paths that caches decisions per
+ * path and canonical directories per parent, so rows sharing a clip or folder resolve it once.
+ */
+export function createAllowedRootsFilter(
+  allowedRoots: readonly string[],
+): (targetPath: string) => boolean {
+  const decisions = new Map<string, boolean>();
+  const directories = new Map<string, string | null>();
+
+  const canonicalDirectory = (dir: string): string | null => {
+    let canonical = directories.get(dir);
+    if (canonical === undefined) {
+      try {
+        canonical = canonicalizePath(dir);
+      } catch {
+        canonical = null;
+      }
+      directories.set(dir, canonical);
+    }
+    return canonical;
+  };
+
+  const decide = (targetPath: string): boolean => {
+    const base = path.basename(targetPath);
+    if (
+      !path.isAbsolute(targetPath) ||
+      targetPath.includes('\0') ||
+      base === '' ||
+      base === '.' ||
+      base === '..'
+    ) {
+      return isPathInAllowedRoots(targetPath, allowedRoots);
+    }
+    const dir = canonicalDirectory(path.dirname(targetPath));
+    if (dir === null) return false;
+    const leaf = path.join(dir, base);
+    let canonical: string;
+    try {
+      const stat = fs.lstatSync(leaf);
+      if (stat.isSymbolicLink()) return isPathInAllowedRoots(targetPath, allowedRoots);
+      canonical = fs.realpathSync(leaf);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') return false;
+      canonical = leaf;
+    }
+    return allowedRoots.some((root) => isPathWithinRoot(canonical, root));
+  };
+
+  return (targetPath) => {
+    let allowed = decisions.get(targetPath);
+    if (allowed === undefined) {
+      allowed = decide(targetPath);
+      decisions.set(targetPath, allowed);
+    }
+    return allowed;
+  };
+}
+
 export function assertPathInAllowedRoots(
   targetPath: string,
   allowedRoots: readonly string[],

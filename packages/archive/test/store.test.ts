@@ -288,12 +288,14 @@ describe('ArchiveStore clip tags', () => {
 
     using legacy = new DatabaseSync(dbPath);
     legacy.exec('DROP TABLE clip_tags; ALTER TABLE archive_revision DROP COLUMN index_revision; PRAGMA user_version = 5');
-    const originalSchema = legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name != 'archive_revision' ORDER BY name").all();
+    const originalSchema = legacy.prepare(
+      "SELECT name, sql FROM sqlite_schema WHERE tbl_name NOT IN ('archive_revision', 'clip_gaze') ORDER BY name",
+    ).all();
 
     const migrated = new ArchiveStore(dbPath);
     try {
       expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
-      expect(legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name NOT IN ('archive_revision', 'clip_tags') ORDER BY name")
+      expect(legacy.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name NOT IN ('archive_revision', 'clip_tags', 'clip_gaze') ORDER BY name")
         .all()).toEqual(originalSchema);
       expect(legacy.prepare("SELECT name FROM sqlite_schema WHERE name = 'clip_tags_by_tag'").get())
         .toEqual({ name: 'clip_tags_by_tag' });
@@ -417,6 +419,41 @@ describe('ArchiveStore clip tags', () => {
     try {
       expect(migrated.snapshot().clips[0]).toMatchObject({ key: dvtmClip.key, gazePending: true });
       expect(migrated.getClipByKey(dvtmClip.key)?.tags).toEqual(['Pier']);
+    } finally {
+      migrated.close();
+    }
+  });
+
+  it('preserves cached gaze polygons for offline records when migrating schema 8 while marking them pending camera backfill', () => {
+    const base = tmpDir();
+    const dbPath = path.join(base, 'archive.sqlite');
+    const polygon = [
+      { lat: 46.6, lon: 14.26 },
+      { lat: 46.6, lon: 14.262 },
+      { lat: 46.602, lon: 14.262 },
+      { lat: 46.602, lon: 14.26 },
+    ];
+    const offlineDvtm = {
+      ...sampleClip(path.join(base, 'offline-dvtm.mp4')),
+      availability: 'offline' as const,
+      record: {
+        ...sampleClip(path.join(base, 'offline-dvtm.mp4')).record,
+        status: 'ok' as const,
+        telemetry: { source: 'cammeta' as const, method: 'dvtm-packets' as const, fixCount: 1, noLock: 0, trackDistanceM: 10 },
+      },
+      gaze: [{ tSec: 1, polygon }],
+    };
+    const initial = new ArchiveStore(dbPath);
+    initial.commit(0, [offlineDvtm], [], [], []);
+    initial.close();
+
+    using legacy = new DatabaseSync(dbPath);
+    legacy.exec('ALTER TABLE clip_gaze DROP COLUMN camera_indexed; PRAGMA user_version = 8');
+    const migrated = new ArchiveStore(dbPath);
+    try {
+      expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
+      expect(migrated.snapshot().clips[0]).toMatchObject({ key: offlineDvtm.key, availability: 'offline', gazePending: true });
+      expect(migrated.readClipGaze(offlineDvtm.key)).toEqual([{ tSec: 1, polygon }]);
     } finally {
       migrated.close();
     }

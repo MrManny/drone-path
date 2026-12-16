@@ -12,6 +12,7 @@ import {
 import type { ArchiveClipDto, PickResult, ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
 import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
+import type { ShotHighlightRange } from '../components/ArchivePointPopover.js';
 import { ModalHost } from '../components/ModalHost.js';
 import { useAppModals } from '../hooks/useAppModals.js';
 import { useArchiveWorkspace } from '../hooks/useArchiveWorkspace.js';
@@ -84,6 +85,7 @@ export default function Page() {
       openFn: (openSettings: RenderConfig) => Promise<PickResult>,
       initialSeekSec?: number,
       referencePoint?: LatLon,
+      highlightRange?: ShotHighlightRange,
     ) => {
       if (picking.current) return;
       picking.current = true;
@@ -104,6 +106,7 @@ export default function Page() {
                 value: session,
                 initialSeekSec,
                 ...(referencePoint ? { referencePoint } : {}),
+                ...(highlightRange ? { highlightRange } : {}),
               });
               setSettings((prev) => resetZoom(prev));
               resetForRecording();
@@ -125,7 +128,12 @@ export default function Page() {
   }, [openWith]);
 
   const handleOpenArchiveClip = useCallback(
-    (clipPath: string, seekSec?: number, referencePoint?: LatLon) => {
+    (
+      clipPath: string,
+      seekSec?: number,
+      referencePoint?: LatLon,
+      highlightRange?: ShotHighlightRange,
+    ) => {
       openWith(
         (openSettings) =>
           appBridge().openArchiveClip({
@@ -135,6 +143,7 @@ export default function Page() {
           }),
         seekSec,
         referencePoint,
+        highlightRange,
       );
     },
     [openWith],

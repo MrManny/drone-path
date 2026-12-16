@@ -609,7 +609,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(48);
+    expect(new Set(allChannels).size).toBe(50);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -901,6 +901,8 @@ describe('archive IPC handlers (#326)', () => {
     const cancelScan = vi.fn();
     const query = vi.fn(() => ({ flights: [], totalCount: 0, offlineCount: 0 }));
     const findAtPoint = vi.fn(() => []);
+    const findShotsAtPoint = vi.fn(() => []);
+    const readPointFraming = vi.fn(() => []);
     let fileExists = true;
     let availability: 'online' | 'offline' | null = 'online';
     const pruneOffline = vi.fn(() => 2);
@@ -921,6 +923,8 @@ describe('archive IPC handlers (#326)', () => {
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       findAtPoint,
+      findShotsAtPoint,
+      readPointFraming,
       exportArchive,
       pruneOffline,
       resetIndex: () => {},
@@ -959,6 +963,32 @@ describe('archive IPC handlers (#326)', () => {
 
     expect(await invoke(IPC_INVOKE_CHANNELS.findArchiveAtPoint, { lat: 46.6, lon: 14.2 }, 50, false)).toEqual([]);
     expect(findAtPoint).toHaveBeenCalledWith({ lat: 46.6, lon: 14.2 }, 50, false);
+
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.findArchiveShotsAtPoint,
+        { lat: 46.6, lon: 14.2 },
+        { minDurationSec: 4, sortBy: 'closest-to-center' },
+      ),
+    ).toEqual([]);
+    expect(findShotsAtPoint).toHaveBeenCalledWith(
+      { lat: 46.6, lon: 14.2 },
+      { minDurationSec: 4, sortBy: 'closest-to-center' },
+    );
+
+    expect(
+      await invoke(
+        IPC_INVOKE_CHANNELS.readArchivePointFraming,
+        path.join(dir, 'clip.mp4'),
+        { lat: 46.6, lon: 14.2 },
+        { startSec: 10, endSec: 20 },
+      ),
+    ).toEqual([]);
+    expect(readPointFraming).toHaveBeenCalledWith(
+      path.join(dir, 'clip.mp4'),
+      { lat: 46.6, lon: 14.2 },
+      { startSec: 10, endSec: 20 },
+    );
 
     const clipPath = path.join(dir, 'clip.mp4');
     expect(
@@ -1061,6 +1091,8 @@ describe('archive IPC handlers (#326)', () => {
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       findAtPoint: () => [],
+      findShotsAtPoint: () => [],
+      readPointFraming: () => [],
       exportArchive: vi.fn(),
       pruneOffline: () => 0,
       resetIndex: () => {},
@@ -1183,6 +1215,8 @@ describe('archive IPC handlers (#326)', () => {
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       findAtPoint: () => [],
+      findShotsAtPoint: () => [],
+      readPointFraming: () => [],
       exportArchive: vi.fn(),
       pruneOffline: () => 0,
       resetIndex: () => {},

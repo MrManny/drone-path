@@ -136,7 +136,7 @@ export function exportArchiveMarkers(
   options: { filters?: ListFilters } = {},
 ): void {
   const format = markerFormatOf(output);
-  const segments = listArchiveSegments(db, options.filters);
+  const segments = listArchiveSegments(db, options.filters, false);
   const markers = segments.map(segmentToMarkerRange);
   writeExport(db, output, serializeMarkers(format, markers));
 }

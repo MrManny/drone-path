@@ -6,15 +6,24 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { probeVideo } from 'drone-path-core/ffmpeg';
+import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 
 import { cleanupTmpDirs, probeFixture, productMetaPacket, SRT_SAMPLE, tmpDir } from '../../../test/fixtures/core.js';
 import { camMetaMp4 } from '../../../test/fixtures/mp4-cammeta.js';
 import { clipInputChanged, scanArchive } from '../src/indexed-scan.js';
 import type { ClipInput } from '../src/indexed-scan.js';
-import { listArchive, listArchiveFlights, listArchiveSegments, nearArchive, updateArchiveClipTags } from '../src/query.js';
+import {
+  findShotsAtPoint,
+  listArchive,
+  listArchiveFlights,
+  listArchiveSegments,
+  nearArchive,
+  updateArchiveClipTags,
+} from '../src/query.js';
 import { ArchiveStore } from '../src/store.js';
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
+vi.mock('drone-path-core/telemetry', { spy: true });
 vi.mock('node:fs/promises', { spy: true });
 
 const probe = vi.mocked(probeVideo);
@@ -333,6 +342,90 @@ it.each([true, false])('backfills migrated DVTM once even with usable gaze = %s'
 
   await scanArchive([root], options);
   expect(probe).toHaveBeenCalledTimes(3);
+});
+
+it('keeps schema 8 polygons usable while offline and backfills camera pose once on rescan', async () => {
+  const { db, root, file, options } = setup();
+  const point = { lat: 46, lon: 14 };
+  fs.writeFileSync(file, 'dvtm-video');
+  probe.mockResolvedValue(probeFixture({
+    camMeta: { index: 1, trackId: 3 },
+    fps: { num: 30, den: 1, value: 30, str: '30' },
+    frames: 90,
+    durationSec: 3,
+  }));
+  const trackValues = [0, 1, 2].map((tSec) => ({
+    tSec,
+    lat: point.lat,
+    lng: point.lon,
+    altRel: 50,
+    gimbalPitchDeg: -90,
+    gimbalYawDeg: 0,
+    gimbalRollDeg: 0,
+  }));
+  const loadSpy = vi.mocked(loadTelemetrySamples).mockResolvedValue({
+    samples: [],
+    source: 'cammeta',
+    method: 'dvtm-packets',
+    noLock: 0,
+    frameValues: [],
+    trackValues,
+    protoFile: null,
+    gimbalDevice: null,
+  });
+  try {
+    await scanArchive([root], options);
+    expect(findShotsAtPoint(db, point)).toMatchObject([{
+      startSec: 0,
+      endSec: 2,
+      meanCenterDistancePct: 0,
+      framingStability: 1,
+      closestSampleTimeSec: 0,
+    }]);
+
+    // Downgrade to schema 8 and strip `camera` from stored gaze samples, simulating a pre-v9 index.
+    const legacy = new DatabaseSync(db);
+    try {
+      const row = legacy.prepare('SELECT samples_json FROM clip_gaze').get() as { samples_json: string };
+      const withoutCamera = (JSON.parse(row.samples_json) as { tSec: number; polygon: unknown }[])
+        .map(({ tSec, polygon }) => ({ tSec, polygon }));
+      legacy.prepare('UPDATE clip_gaze SET samples_json = ?').run(JSON.stringify(withoutCamera));
+      legacy.exec('ALTER TABLE clip_gaze DROP COLUMN camera_indexed; PRAGMA user_version = 8');
+    } finally {
+      legacy.close();
+    }
+
+    // While drive is disconnected, the clip goes offline and still reports the range without framing estimates.
+    const disconnected = root + '-disconnected';
+    fs.renameSync(root, disconnected);
+    await scanArchive([root], options);
+    expect(findShotsAtPoint(db, point)).toMatchObject([{
+      availability: 'offline',
+      startSec: 0,
+      endSec: 2,
+      meanCenterDistancePct: null,
+      framingStability: null,
+      closestSampleTimeSec: null,
+    }]);
+    expect(probe).toHaveBeenCalledTimes(1);
+
+    // Reconnecting and rescanning backfills camera poses once, then reuses the cache.
+    fs.renameSync(disconnected, root);
+    await scanArchive([root], options);
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(findShotsAtPoint(db, point)).toMatchObject([{
+      availability: 'online',
+      startSec: 0,
+      endSec: 2,
+      meanCenterDistancePct: 0,
+      framingStability: 1,
+      closestSampleTimeSec: 0,
+    }]);
+    await scanArchive([root], options);
+    expect(probe).toHaveBeenCalledTimes(2);
+  } finally {
+    loadSpy.mockRestore();
+  }
 });
 
 it('persists kinematic shot segments during scan and backfills migrated segments once', async () => {

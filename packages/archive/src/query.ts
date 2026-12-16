@@ -6,12 +6,16 @@ import { nearestOnTrack, radiusBbox } from 'drone-path-core/spatial';
 
 import { zonedTimeMs } from './camera-time.js';
 import { groupFlightMembers } from './flight-members.js';
+import { MAX_GAZE_CONTINUITY_GAP_SEC, measureContinuousPointShots, projectGazeSample } from './gaze.js';
+import type { PointFramingSample, PointShotRange } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveStore } from './store.js';
 import type { ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
 
 export { parseDateBound } from './camera-time.js';
+export { MAX_GAZE_CONTINUITY_GAP_SEC };
+export type { PointFramingSample };
 
 export const DEFAULT_RADIUS_M = 100;
 export type ArchiveAvailability = IndexedClip['availability'];
@@ -51,6 +55,29 @@ export interface NearHit {
   footprint?: GroundFootprint;
 }
 
+export type ShotsAtPointSort = 'duration' | 'smoothness' | 'closest-to-center';
+
+export interface ShotsAtPointOptions {
+  minDurationSec?: number;
+  segmentType?: ShotType;
+  minSmoothness?: number;
+  sortBy?: ShotsAtPointSort;
+  availability?: ArchiveAvailability;
+  tags?: readonly string[];
+  includeTrack?: boolean;
+}
+
+export interface PointShotMatch extends PointShotRange {
+  clip: ArchiveClip;
+  clipKey: string;
+  availability: ArchiveAvailability;
+}
+
+export interface PointFramingOptions {
+  startSec?: number;
+  endSec?: number;
+}
+
 export function segmentFilterOf({ segmentType, minSmoothness }: ListFilters): SegmentFilter | undefined {
   if (minSmoothness !== undefined && (!Number.isFinite(minSmoothness) || minSmoothness < 0 || minSmoothness > 1)) {
     throw new Error('expected a smoothness score between 0 and 1');
@@ -65,6 +92,12 @@ function validateDurationBounds({ minDurationSec, maxDurationSec }: ListFilters)
   }
   if (maxDurationSec !== undefined && (!Number.isFinite(maxDurationSec) || maxDurationSec < 0)) {
     throw new Error('expected a nonnegative maximum duration in seconds');
+  }
+}
+
+function assertValidPoint(point: LatLon): void {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon) || Math.abs(point.lat) >= 90 || Math.abs(point.lon) > 180) {
+    throw new Error('expected valid latitude and longitude');
   }
 }
 
@@ -159,7 +192,8 @@ export function listArchiveFlightOverviews(db: string, filters: ListFilters = {}
   return listArchiveFlights(db, filters, { overview: true });
 }
 
-export function listArchiveSegments(db: string, filters: ListFilters = {}): ArchiveSegment[] {
+/** With `includeTrack` off, each segment's `clip.track` is empty. */
+export function listArchiveSegments(db: string, filters: ListFilters = {}, includeTrack = true): ArchiveSegment[] {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   return withArchiveStore(db, (store) =>
@@ -169,6 +203,7 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}): Arch
       segmentType: segmentFilter?.segmentType,
       minSmoothness: segmentFilter?.minSmoothness,
       tags: filters.tags,
+      tracklessOnly: !includeTrack,
     }).flatMap(({ clip: indexed, segment }) => {
       const clip = toClip(indexed);
       return matchesMetadata(clip, filters) ? [{ clip, ...segment }] : [];
@@ -238,4 +273,103 @@ export function updateArchiveClipTags(
 
 export function pruneArchiveOffline(db: string): number {
   return withArchiveStore(db, (store) => store.pruneOffline());
+}
+
+function compareClipAndTime(a: PointShotMatch, b: PointShotMatch): number {
+  if (a.clipKey !== b.clipKey) return a.clipKey < b.clipKey ? -1 : 1;
+  if (a.startSec !== b.startSec) return a.startSec - b.startSec;
+  return a.endSec - b.endSec;
+}
+
+function comparePointShots(a: PointShotMatch, b: PointShotMatch, sortBy: ShotsAtPointSort): number {
+  let primary = 0;
+  if (sortBy === 'duration') {
+    primary = b.durationSec - a.durationSec;
+  } else if (sortBy === 'smoothness') {
+    primary = b.smoothness - a.smoothness;
+  } else {
+    if (a.meanCenterDistancePct === null && b.meanCenterDistancePct !== null) primary = 1;
+    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct === null) primary = -1;
+    else if (a.meanCenterDistancePct !== null && b.meanCenterDistancePct !== null) {
+      primary = a.meanCenterDistancePct - b.meanCenterDistancePct;
+    }
+  }
+  return primary !== 0 ? primary : compareClipAndTime(a, b);
+}
+
+/**
+ * Finds continuous camera-view shot ranges containing `point`, split at out-of-frame samples,
+ * missing gaze samples (> {@link MAX_GAZE_CONTINUITY_GAP_SEC}), telemetry breaks, and motion segment boundaries.
+ */
+export function findShotsAtPoint(
+  db: string,
+  point: LatLon,
+  options: ShotsAtPointOptions = {},
+): PointShotMatch[] {
+  assertValidPoint(point);
+  validateDurationBounds({ minDurationSec: options.minDurationSec });
+  segmentFilterOf({ segmentType: options.segmentType, minSmoothness: options.minSmoothness });
+  const sortBy = options.sortBy ?? 'duration';
+  if (sortBy !== 'duration' && sortBy !== 'smoothness' && sortBy !== 'closest-to-center') {
+    throw new Error(`unsupported sort order: ${String(sortBy)}`);
+  }
+
+  return withArchiveStore(db, (store) => {
+    const includeTrack = options.includeTrack !== false;
+    const { selection: matches, fullTracks } = store.readPointShotSelection(
+      point,
+      { availability: options.availability, tags: options.tags, includeTrack },
+      (candidates) => {
+        const selected: PointShotMatch[] = [];
+        const trackKeys = new Set<string>();
+        for (const { clip, gaze, segments, trackSegments } of candidates) {
+          const ranges = measureContinuousPointShots(gaze, segments, trackSegments, point);
+          for (const range of ranges) {
+            if (options.minDurationSec !== undefined && range.durationSec < options.minDurationSec) continue;
+            if (options.segmentType !== undefined && range.motionType !== options.segmentType) continue;
+            if (options.minSmoothness !== undefined && range.smoothness < options.minSmoothness) continue;
+            selected.push({
+              clip: toClip(clip),
+              clipKey: clip.key,
+              availability: clip.availability,
+              ...range,
+            });
+            trackKeys.add(clip.key);
+          }
+        }
+        return { selection: selected, trackKeys: includeTrack ? [...trackKeys] : [] };
+      },
+    );
+    if (includeTrack) {
+      for (const match of matches) match.clip.track = fullTracks.get(match.clipKey) ?? [];
+    }
+    return matches.sort((a, b) => comparePointShots(a, b, sortBy));
+  });
+}
+
+/**
+ * Returns per-sample 2D frame-relative coordinates and center distances for an indexed clip against `point`.
+ */
+export function readArchivePointFraming(
+  db: string,
+  clipPath: string,
+  point: LatLon,
+  options: PointFramingOptions = {},
+): PointFramingSample[] {
+  assertValidPoint(point);
+  if (
+    (options.startSec !== undefined && !Number.isFinite(options.startSec))
+    || (options.endSec !== undefined && !Number.isFinite(options.endSec))
+  ) {
+    throw new Error('expected finite framing time bounds');
+  }
+  const key = archiveClipKey(clipPath);
+  const samples = withArchiveStore(db, (store) => store.readClipGaze(key));
+  return [...samples]
+    .sort((a, b) => a.tSec - b.tSec)
+    .filter((sample) =>
+      (options.startSec === undefined || sample.tSec >= options.startSec)
+      && (options.endSec === undefined || sample.tSec <= options.endSec),
+    )
+    .map((sample) => projectGazeSample(sample, point));
 }

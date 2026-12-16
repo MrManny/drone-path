@@ -8,6 +8,7 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import type { ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { usePlayerView } from '../hooks/usePlayerView.js';
+import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { ReviewMapMode } from '../lib/layout.js';
 import { PlayerStage } from './PlayerStage.js';
@@ -21,6 +22,7 @@ export interface PlayerPaneProps {
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
   referencePoint?: LatLon | null;
+  highlightRange?: TimelineInitialRange | null;
   showTelemetry?: boolean;
   telemetryPlacement?: ReviewTelemetryPlacement;
   cameraViewEnabled?: boolean;
@@ -37,6 +39,7 @@ export function PlayerPane({
   onSettingsChange,
   initialSeekSec,
   referencePoint,
+  highlightRange,
   showTelemetry,
   telemetryPlacement,
   cameraViewEnabled,
@@ -52,6 +55,7 @@ export function PlayerPane({
     onSettingsChange,
     initialSeekSec,
     referencePoint,
+    highlightRange,
     showTelemetry,
     telemetryPlacement,
     cameraViewEnabled,

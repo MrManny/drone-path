@@ -2,9 +2,15 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DEG_TO_RAD, METERS_PER_DEGREE, normalizeLongitude } from 'drone-path-core/geo';
+import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
+import type { GroundCamera } from 'drone-path-core/ground-footprint';
+
 import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/core.js';
 import { dateRangeToBounds } from '../src/camera-time.js';
+import type { GazeSample } from '../src/gaze.js';
 import {
+  findShotsAtPoint,
   listArchive,
   listArchiveClipOverviews,
   listArchiveFlightOverviews,
@@ -14,6 +20,7 @@ import {
   nearArchive,
   parseDateBound,
   pruneArchiveOffline,
+  readArchivePointFraming,
   readArchiveVideos,
   updateArchiveClipTags,
 } from '../src/query.js';
@@ -446,4 +453,217 @@ it('lists indexed clip paths with their video metadata', () => {
   const points = [{ lat: 30, lon: 10, tSec: 1, segment: 0 }];
   const db = index(clip('b', points), clip('a', [], 'offline'));
   expect(listArchiveVideos(db)).toEqual(listArchive(db).map(({ path: clipPath, video }) => ({ path: clipPath, video })));
+});
+
+function cameraForTarget(target: { lat: number; lon: number }, x: number, y: number, altitudeM = 100): GroundCamera {
+  const halfW = Math.tan(DEFAULT_CAMERA_FOV.horizontalDeg * DEG_TO_RAD / 2);
+  const halfH = Math.tan(DEFAULT_CAMERA_FOV.verticalDeg * DEG_TO_RAD / 2);
+  const eastM = -x * halfW * altitudeM;
+  const northM = -y * halfH * altitudeM;
+  return {
+    lat: target.lat + northM / METERS_PER_DEGREE,
+    lon: normalizeLongitude(target.lon + eastM / (METERS_PER_DEGREE * Math.cos(target.lat * DEG_TO_RAD))),
+    altitudeM,
+    pitchDeg: -90,
+    yawDeg: 0,
+    rollDeg: 0,
+  };
+}
+
+function gazeAt(tSec: number, camera: GroundCamera): GazeSample {
+  return { tSec, polygon: projectGroundFootprint(camera)!, camera };
+}
+
+describe('findShotsAtPoint and readArchivePointFraming', () => {
+  const pier = { lat: 46.7554, lon: 14.4532 };
+
+  it('finds repeated passes, excludes track-only flybys, and supports filters and sort orders', () => {
+    const pass1Cam = cameraForTarget(pier, 0.4, 0);
+    const pass2Cam = cameraForTarget(pier, -0.1, 0);
+    const orbitCam = cameraForTarget(pier, 0.2, 0);
+    const awayCam: GroundCamera = { lat: pier.lat, lon: pier.lon, altitudeM: 50, pitchDeg: -45, yawDeg: 180, rollDeg: 0 };
+
+    const pierClip = clip('pier.mp4', [
+      { lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 },
+      { lat: pier.lat, lon: pier.lon, tSec: 40, segment: 0 },
+    ], 'offline');
+    pierClip.record.telemetry = { source: 'cammeta', method: 'dvtm-packets', fixCount: 2, noLock: 0, trackDistanceM: 100 };
+    pierClip.record.track = [[{ lat: pier.lat, lon: pier.lon, tSec: 0 }, { lat: pier.lat, lon: pier.lon, tSec: 40 }]];
+    pierClip.segments = [
+      {
+        type: 'smooth-glide', startSec: 0, endSec: 40, durationSec: 40,
+        smoothness: 0.92, exposureStable: true, meanSpeedMps: 5, meanYawRateDegPerSec: 0.2,
+      },
+    ];
+    pierClip.gaze = [
+      ...[10, 11, 12, 13].map((t) => gazeAt(t, pass1Cam)),
+      gazeAt(20, cameraForTarget(pier, 2.5, 0)),
+      ...[30, 31, 32, 33, 34, 35, 36].map((t) => gazeAt(t, pass2Cam)),
+    ];
+
+    const orbitClip = clip('orbit.mp4', [{ lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 }], 'online');
+    orbitClip.record.telemetry = { source: 'cammeta', method: 'dvtm-packets', fixCount: 1, noLock: 0, trackDistanceM: 50 };
+    orbitClip.segments = [
+      {
+        type: 'orbit', startSec: 0, endSec: 12, durationSec: 12,
+        smoothness: 0.97, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 12,
+      },
+    ];
+    orbitClip.gaze = [0, 1, 2, 3, 4].map((t) => gazeAt(t, orbitCam));
+
+    const flybyDvtm = clip('flyby.mp4', [{ lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 }], 'online');
+    flybyDvtm.record.telemetry = { source: 'cammeta', method: 'dvtm-packets', fixCount: 1, noLock: 0, trackDistanceM: 50 };
+    flybyDvtm.segments = pierClip.segments;
+    flybyDvtm.gaze = [0, 1, 2, 3, 4].map((t) => gazeAt(t, awayCam));
+
+    const srtOverPier = clip('srt.mp4', [
+      { lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 },
+      { lat: pier.lat, lon: pier.lon, tSec: 10, segment: 0 },
+    ], 'online');
+    srtOverPier.segments = pierClip.segments;
+
+    const db = index(pierClip, orbitClip, flybyDvtm, srtOverPier);
+
+    // Closest-to-center puts pier 30..36 (10%) first, then orbit 0..4 (20%), then pier 10..13 (40%).
+    const byCenter = findShotsAtPoint(db, pier, { sortBy: 'closest-to-center' });
+    expect(byCenter.map((s) => ({
+      path: s.clip.path, availability: s.availability, startSec: s.startSec, endSec: s.endSec,
+      durationSec: s.durationSec, motionType: s.motionType, meanCenterDistancePct: s.meanCenterDistancePct,
+      framingStability: s.framingStability, closestSampleTimeSec: s.closestSampleTimeSec,
+    }))).toEqual([
+      {
+        path: 'pier.mp4', availability: 'offline', startSec: 30, endSec: 36, durationSec: 6,
+        motionType: 'smooth-glide', meanCenterDistancePct: 10, framingStability: 1, closestSampleTimeSec: 30,
+      },
+      {
+        path: 'orbit.mp4', availability: 'online', startSec: 0, endSec: 4, durationSec: 4,
+        motionType: 'orbit', meanCenterDistancePct: 20, framingStability: 1, closestSampleTimeSec: 0,
+      },
+      {
+        path: 'pier.mp4', availability: 'offline', startSec: 10, endSec: 13, durationSec: 3,
+        motionType: 'smooth-glide', meanCenterDistancePct: 40, framingStability: 1, closestSampleTimeSec: 10,
+      },
+    ]);
+    expect(byCenter[0].clip.track).toEqual(pierClip.record.track);
+
+    // Duration descending (default) and smoothness descending.
+    expect(findShotsAtPoint(db, pier).map((s) => [s.clip.path, s.startSec])).toEqual([
+      ['pier.mp4', 30],
+      ['orbit.mp4', 0],
+      ['pier.mp4', 10],
+    ]);
+    expect(findShotsAtPoint(db, pier, { sortBy: 'smoothness', includeTrack: false }).map((s) => [
+      s.clip.path, s.clip.track.length,
+    ])).toEqual([
+      ['orbit.mp4', 0],
+      ['pier.mp4', 0],
+      ['pier.mp4', 0],
+    ]);
+
+    // Filters: minDurationSec, segmentType, minSmoothness.
+    expect(findShotsAtPoint(db, pier, { minDurationSec: 5 }).map((s) => [s.clip.path, s.availability])).toEqual([
+      ['pier.mp4', 'offline'],
+    ]);
+    expect(findShotsAtPoint(db, pier, { segmentType: 'orbit' }).map((s) => s.clip.path)).toEqual(['orbit.mp4']);
+    expect(findShotsAtPoint(db, pier, { minSmoothness: 0.95 }).map((s) => s.clip.path)).toEqual(['orbit.mp4']);
+
+    // Per-sample framing timeline for Review on demand.
+    expect(readArchivePointFraming(db, 'pier.mp4', pier, { startSec: 10, endSec: 25 })).toEqual([
+      { tSec: 10, inFrame: true, x: 0.4, y: 0, centerDistancePct: 40 },
+      { tSec: 11, inFrame: true, x: 0.4, y: 0, centerDistancePct: 40 },
+      { tSec: 12, inFrame: true, x: 0.4, y: 0, centerDistancePct: 40 },
+      { tSec: 13, inFrame: true, x: 0.4, y: 0, centerDistancePct: 40 },
+      { tSec: 20, inFrame: false, x: 2.5, y: 0, centerDistancePct: 250 },
+    ]);
+    expect(readArchivePointFraming(db, 'missing.mp4', pier)).toEqual([]);
+  });
+
+  it('intersects with motion segment bounds before filtering duration and splits on telemetry breaks', () => {
+    const cam = cameraForTarget(pier, 0, 0);
+    const straddling = clip('straddle.mp4', [
+      { lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 },
+      { lat: pier.lat, lon: pier.lon, tSec: 10, segment: 0 },
+    ]);
+    straddling.segments = [
+      {
+        type: 'smooth-glide', startSec: 0, endSec: 5, durationSec: 5,
+        smoothness: 0.9, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 0,
+      },
+      {
+        type: 'smooth-glide', startSec: 5, endSec: 10, durationSec: 5,
+        smoothness: 0.9, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 0,
+      },
+    ];
+    // Continuous 6s in gaze (2..8), but split at segment boundary 5 -> two 3s ranges.
+    straddling.gaze = [2, 3, 4, 5, 6, 7, 8].map((t) => gazeAt(t, cam));
+
+    const broken = clip('broken.mp4', [
+      { lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 },
+      { lat: pier.lat, lon: pier.lon, tSec: 2, segment: 0 },
+      { lat: pier.lat, lon: pier.lon, tSec: 2.5, segment: 1 },
+      { lat: pier.lat, lon: pier.lon, tSec: 5, segment: 1 },
+    ]);
+    broken.segments = [
+      {
+        type: 'smooth-glide', startSec: 0, endSec: 6, durationSec: 6,
+        smoothness: 0.9, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 0,
+      },
+    ];
+    broken.gaze = [0, 1, 2, 3, 4, 5].map((t) => gazeAt(t, cam));
+
+    const db = index(straddling, broken);
+    expect(findShotsAtPoint(db, pier, { minDurationSec: 4 })).toEqual([]);
+    expect(findShotsAtPoint(db, pier).map((s) => [s.clip.path, s.startSec, s.endSec])).toEqual([
+      ['straddle.mp4', 2, 5],
+      ['straddle.mp4', 5, 8],
+      ['broken.mp4', 0, 2],
+      ['broken.mp4', 3, 5],
+    ]);
+  });
+
+  it('uses deterministic clipKey and time tie-breakers and handles older offline records without camera pose', () => {
+    const cam = cameraForTarget(pier, 0.25, 0);
+    const poly = projectGroundFootprint(cam)!;
+    const legacyOffline = clip('b-legacy.mp4', [{ lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 }], 'offline');
+    legacyOffline.segments = [
+      {
+        type: 'smooth-glide', startSec: 0, endSec: 10, durationSec: 10,
+        smoothness: 0.9, exposureStable: true, meanSpeedMps: 4, meanYawRateDegPerSec: 0,
+      },
+    ];
+    legacyOffline.gaze = [0, 1, 2, 3].map((t) => ({ tSec: t, polygon: poly }));
+
+    const onlineA = clip('a-online.mp4', [{ lat: pier.lat, lon: pier.lon, tSec: 0, segment: 0 }], 'online');
+    onlineA.segments = legacyOffline.segments;
+    onlineA.gaze = [
+      ...[0, 1, 2, 3].map((t) => gazeAt(t, cam)),
+      ...[5, 6, 7, 8].map((t) => gazeAt(t, cam)),
+    ];
+
+    const db = index(legacyOffline, onlineA);
+    // Duration ties at 3s -> clipKey ascending ('a-online.mp4' < 'b-legacy.mp4'), then startSec ascending.
+    expect(findShotsAtPoint(db, pier, { sortBy: 'duration' }).map((s) => [s.clip.path, s.startSec, s.meanCenterDistancePct])).toEqual([
+      ['a-online.mp4', 0, 25],
+      ['a-online.mp4', 5, 25],
+      ['b-legacy.mp4', 0, null],
+    ]);
+    // Closest-to-center places unavailable (null) framing estimates after quantified shots.
+    expect(findShotsAtPoint(db, pier, { sortBy: 'closest-to-center' }).map((s) => [
+      s.clip.path, s.meanCenterDistancePct, s.framingStability, s.closestSampleTimeSec,
+    ])).toEqual([
+      ['a-online.mp4', 25, 1, 0],
+      ['a-online.mp4', 25, 1, 5],
+      ['b-legacy.mp4', null, null, null],
+    ]);
+    expect(readArchivePointFraming(db, 'b-legacy.mp4', pier)).toEqual([
+      { tSec: 0, inFrame: true, x: null, y: null, centerDistancePct: null },
+      { tSec: 1, inFrame: true, x: null, y: null, centerDistancePct: null },
+      { tSec: 2, inFrame: true, x: null, y: null, centerDistancePct: null },
+      { tSec: 3, inFrame: true, x: null, y: null, centerDistancePct: null },
+    ]);
+
+    expect(() => findShotsAtPoint(db, { lat: 90, lon: 0 })).toThrow('expected valid latitude and longitude');
+    expect(() => findShotsAtPoint(db, pier, { minDurationSec: -1 })).toThrow('expected a nonnegative minimum duration in seconds');
+    expect(() => findShotsAtPoint(db, pier, { minSmoothness: 2 })).toThrow('expected a smoothness score between 0 and 1');
+  });
 });

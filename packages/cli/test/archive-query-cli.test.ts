@@ -3,9 +3,17 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { exportArchiveMap, exportArchiveMarkers, exportArchiveTracks } from 'drone-path-archive/export';
-import { listArchive, listArchiveFlights, listArchiveSegments, nearArchive, parseDateBound } from 'drone-path-archive/query';
-import type { ArchiveClip, ArchiveSegment } from 'drone-path-archive/query';
+import {
+  findShotsAtPoint,
+  listArchive,
+  listArchiveFlights,
+  listArchiveSegments,
+  nearArchive,
+  parseDateBound,
+} from 'drone-path-archive/query';
+import type { ArchiveClip, ArchiveSegment, PointShotMatch } from 'drone-path-archive/query';
 import { exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
+import { parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
 import { main } from '../src/cli.js';
 
@@ -81,6 +89,105 @@ it('collects each repeatable --tag for list and near', async () => {
   expect(output.mock.calls).toEqual([['[]\n'], ['[]\n']]);
 });
 
+it('routes shots-at filters, sort order, and repeatable tags as JSON', async () => {
+  const match: PointShotMatch = {
+    clip: { ...clip, path: 'pier.mp4', availability: 'offline' },
+    clipKey: 'pier.mp4',
+    availability: 'offline',
+    startSec: 30,
+    endSec: 36,
+    durationSec: 6,
+    motionType: 'smooth-glide',
+    smoothness: 0.92,
+    meanCenterDistancePct: 10,
+    framingStability: 0.98,
+    closestSampleTimeSec: 32,
+  };
+  vi.mocked(findShotsAtPoint).mockReturnValue([match]);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main([
+    'node', 'drone-path', 'archive', 'shots-at', '46.7554,14.4532',
+    '--min-duration', '4',
+    '--status', 'offline',
+    '--segment-type', 'smooth-glide',
+    '--min-smoothness', '0.8',
+    '--sort', 'closest-to-center',
+    '--tag', 'Pier',
+    '--tag', 'Golden hour',
+    '--archive-db', 'query.sqlite',
+    '--json',
+  ]);
+
+  expect(findShotsAtPoint).toHaveBeenCalledWith(
+    path.resolve('query.sqlite'),
+    { lat: 46.7554, lon: 14.4532 },
+    {
+      minDurationSec: 4,
+      availability: 'offline',
+      segmentType: 'smooth-glide',
+      minSmoothness: 0.8,
+      sortBy: 'closest-to-center',
+      tags: ['Pier', 'Golden hour'],
+    },
+  );
+  expect(output.mock.calls).toEqual([[JSON.stringify([match]) + '\n']]);
+  expect(parseKeyframeSpecs(String(match.closestSampleTimeSec))).toEqual([{ kind: 'time', tSec: 32 }]);
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('supports negative shots-at coordinates, empty JSON arrays, and readable output', async () => {
+  vi.mocked(findShotsAtPoint).mockReturnValueOnce([]);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main(['node', 'drone-path', 'archive', 'shots-at', '-33.86,151.21', '--json']);
+  expect(findShotsAtPoint).toHaveBeenLastCalledWith(
+    expect.any(String),
+    { lat: -33.86, lon: 151.21 },
+    { sortBy: 'duration' },
+  );
+  expect(output.mock.calls).toEqual([['[]\n']]);
+
+  output.mockClear();
+  vi.mocked(findShotsAtPoint).mockReturnValueOnce([
+    {
+      clip: { ...clip, path: 'pier.mp4', availability: 'online' },
+      clipKey: 'pier.mp4',
+      availability: 'online',
+      startSec: 10,
+      endSec: 16,
+      durationSec: 6,
+      motionType: 'smooth-glide',
+      smoothness: 0.912,
+      meanCenterDistancePct: 12.34,
+      framingStability: 0.95,
+      closestSampleTimeSec: 13.5,
+    },
+    {
+      clip: { ...clip, path: 'legacy.mp4', availability: 'offline' },
+      clipKey: 'legacy.mp4',
+      availability: 'offline',
+      startSec: 1,
+      endSec: 5,
+      durationSec: 4,
+      motionType: 'orbit',
+      smoothness: 0.85,
+      meanCenterDistancePct: null,
+      framingStability: null,
+      closestSampleTimeSec: null,
+    },
+  ]);
+
+  await main(['node', 'drone-path', 'archive', 'shots-at', '46.7554,14.4532']);
+  expect(output.mock.calls).toEqual([
+    ['smooth-glide 10.0s-16.0s (6.0s, smoothness 0.912, center 12.3%, stability 0.950, closest 13.5s) [online] pier.mp4\n'],
+    ['orbit 1.0s-5.0s (4.0s, smoothness 0.850, center n/a, stability n/a, closest n/a) [offline] legacy.mp4\n'],
+  ]);
+  expect(error).not.toHaveBeenCalled();
+});
+
 it.each([
   [['near', '91,20'], 'expected a latitude,longitude pair'],
   [['near', '--unknown'], 'expected a latitude,longitude pair'],
@@ -90,6 +197,12 @@ it.each([
   [['list', '--after', '2025-02-01', '--before', '2025-01-01'], 'expected --after at or before --before'],
   [['list', '--min-smoothness', '1.5'], 'expected a smoothness score between 0 and 1'],
   [['list', '--min-smoothness', '-0.1'], 'expected a smoothness score between 0 and 1'],
+  [['shots-at', '91,20'], 'expected a latitude,longitude pair'],
+  [['shots-at', '--unknown'], 'expected a latitude,longitude pair'],
+  [['shots-at', '46,14', '--min-duration', '-1'], 'expected a non-negative duration in seconds'],
+  [['shots-at', '46,14', '--status', 'ok'], 'expected online or offline'],
+  [['shots-at', '46,14', '--min-smoothness', '1.5'], 'expected a smoothness score between 0 and 1'],
+  [['shots-at', '46,14', '--min-smoothness', '-0.1'], 'expected a smoothness score between 0 and 1'],
 ])('rejects invalid query arguments %j', async (args, message) => {
   const previous = process.exitCode;
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -104,12 +217,16 @@ it.each([
   }
 });
 
-it('rejects invalid --segment-type choices via Commander', async () => {
+it.each([
+  [['list', '--segment-type', 'invalid-shot']],
+  [['shots-at', '46,14', '--segment-type', 'invalid-shot']],
+  [['shots-at', '46,14', '--sort', 'invalid-sort']],
+])('rejects invalid choices via Commander %j', async (args) => {
   const previous = process.exitCode;
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   try {
-    await main(['node', 'drone-path', 'archive', 'list', '--segment-type', 'invalid-shot']);
+    await main(['node', 'drone-path', 'archive', ...args]);
     expect(process.exitCode).toBe(1);
     expect(error.mock.calls).toEqual([[expect.stringContaining('Allowed choices are')]]);
     expect(output).not.toHaveBeenCalled();
