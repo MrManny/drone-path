@@ -48,9 +48,7 @@ export interface ArchivePosters {
 }
 
 function normalizeSeekSec(seekSec: number | null | undefined): number | undefined {
-  return seekSec !== undefined && seekSec !== null && Number.isFinite(seekSec) && seekSec >= 0
-    ? seekSec
-    : undefined;
+  return typeof seekSec === 'number' && Number.isFinite(seekSec) && seekSec >= 0 ? seekSec : undefined;
 }
 
 /** Computes a deterministic hex cache key for a clip path, file stats, and optional seek timestamp. */
@@ -196,8 +194,8 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
 
   return {
     register(clip: PosterRegistration): string {
+      const id = posterIdFor(clip.path, clip.mtimeMs, clip.size, clip.seekSec);
       const seekSec = normalizeSeekSec(clip.seekSec);
-      const id = posterIdFor(clip.path, clip.mtimeMs, clip.size, seekSec);
       registry.set(id, {
         videoPath: path.resolve(clip.path),
         durationSec: clip.durationSec,
