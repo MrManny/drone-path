@@ -23,9 +23,9 @@ export function useLanguageSettings() {
     void tryAppBridge()
       ?.getLanguage?.()
       .then(async (resolved) => {
-        if (cancelled || !mountedRef.current || editedRef.current) return;
+        if (cancelled || editedRef.current) return;
         await loadTranslator(resolved.locale).catch(() => {});
-        if (!cancelled && mountedRef.current && !editedRef.current) {
+        if (!cancelled && !editedRef.current) {
           setLanguage(resolved);
         }
       })
@@ -33,7 +33,7 @@ export function useLanguageSettings() {
     return () => {
       cancelled = true;
     };
-  }, [mountedRef]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

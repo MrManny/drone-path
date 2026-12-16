@@ -7,7 +7,6 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import { tryAppBridge } from '../lib/backend.js';
 import { useLatestRef } from './useLatestRef.js';
-import { useMountedRef } from './useMountedRef.js';
 
 interface ClipPreviewEntry {
   path: string;
@@ -20,7 +19,6 @@ export function useArchiveClipPreview(
   config: RenderConfig,
   enabled = true,
 ): UiSession | null {
-  const mountedRef = useMountedRef();
   const [loaded, setLoaded] = useState<ClipPreviewEntry | null>(null);
   const configRef = useLatestRef(config);
 
@@ -37,7 +35,7 @@ export function useArchiveClipPreview(
         settings: settingsPatchOf(configRef.current),
       })
       .then((session) => {
-        if (!cancelled && mountedRef.current && session) {
+        if (!cancelled && session) {
           setLoaded({ path: clipPath, session });
         }
       })
@@ -45,7 +43,7 @@ export function useArchiveClipPreview(
     return () => {
       cancelled = true;
     };
-  }, [clipPath, configRef, mountedRef]);
+  }, [clipPath, configRef]);
 
   return clipPath && loaded?.path === clipPath ? loaded.session : null;
 }
