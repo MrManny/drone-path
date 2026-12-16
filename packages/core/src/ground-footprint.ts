@@ -1,4 +1,4 @@
-import { DEG_TO_RAD, METERS_PER_DEGREE, normalizeLongitude } from './geo.js';
+import { DEG_TO_RAD, isValidLatLon, METERS_PER_DEGREE, normalizeLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 import { bboxIntersects } from './spatial.js';
 
@@ -51,8 +51,9 @@ interface ParsedCameraModel {
 function parseCameraModel(camera: GroundCamera, fov: CameraFov): ParsedCameraModel | null {
   const { lat, lon, altitudeM, pitchDeg, yawDeg, rollDeg = 0 } = camera;
   const { horizontalDeg, verticalDeg } = fov;
-  if (![lat, lon, altitudeM, pitchDeg, yawDeg, rollDeg, horizontalDeg, verticalDeg].every(Number.isFinite)
-    || Math.abs(lat) >= 90 || Math.abs(lon) > 180 || altitudeM <= 0 || pitchDeg >= 0 || pitchDeg < -90
+  if (!isValidLatLon({ lat, lon })
+    || ![altitudeM, pitchDeg, yawDeg, rollDeg, horizontalDeg, verticalDeg].every(Number.isFinite)
+    || altitudeM <= 0 || pitchDeg >= 0 || pitchDeg < -90
     || horizontalDeg <= 0 || horizontalDeg >= 180 || verticalDeg <= 0 || verticalDeg >= 180) return null;
 
   const pitch = -pitchDeg * DEG_TO_RAD;
@@ -112,8 +113,7 @@ export function projectPointToFrame(
 ): FrameProjection | null {
   const model = parseCameraModel(camera, fov);
   if (!model) return null;
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)
-    || Math.abs(point.lat) >= 90 || Math.abs(point.lon) > 180) return null;
+  if (!isValidLatLon(point)) return null;
 
   const deltaLon = normalizeLongitude(point.lon - model.lon);
   if (Math.abs(deltaLon) >= 90) return null;
