@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { archiveTagKey } from 'drone-path-archive/tags';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
@@ -155,10 +155,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
 
   const [querySequence] = useState(createRequestSequence);
   const [tagSequence] = useState(createRequestSequence);
-  const rootsRef = useRef(roots);
-  useLayoutEffect(() => {
-    rootsRef.current = roots;
-  }, [roots]);
+  const rootsRef = useLatestRef(roots);
   const onInitialRootsRef = useLatestRef(onInitialRoots);
 
   const setMapBounds = useCallback((bbox: Bbox | null) => {
@@ -193,7 +190,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         },
       });
     },
-    [bridgeCalls, querySequence, reloadDetailTracks],
+    [bridgeCalls, querySequence, reloadDetailTracks, rootsRef],
   );
 
   const refreshQuery = useCallback(
@@ -286,11 +283,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     const offProgress = tryAppBridge()?.onArchiveScanProgress?.((progress) => {
       if (!mounted.current) return;
       setScanProgress(progress);
-      if (progress.phase === 'scanning') {
-        setScanning(true);
-      } else {
-        setScanning(false);
-      }
+      setScanning(progress.phase === 'scanning');
     });
 
     void bridgeCalls.run('listArchiveRoots', [], {
@@ -312,7 +305,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       cancelled = true;
       offProgress?.();
     };
-  }, [bridgeCalls, mounted, onInitialRootsRef, refreshQuery, runScan]);
+  }, [bridgeCalls, mounted, onInitialRootsRef, refreshQuery, rootsRef, runScan]);
 
   const addFolder = useCallback(async (): Promise<boolean> => {
     const added = await bridgeCalls.runAck('pickArchiveFolder', [], {
@@ -325,7 +318,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       },
     });
     return added ?? false;
-  }, [bridgeCalls, runScan]);
+  }, [bridgeCalls, rootsRef, runScan]);
 
   const removeFolder = useCallback(
     async (dir: string): Promise<void> => {
@@ -349,7 +342,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         },
       });
     },
-    [bridgeCalls, clearPointQuery, refreshQuery],
+    [bridgeCalls, clearPointQuery, refreshQuery, rootsRef],
   );
 
   const rescan = useCallback(async (): Promise<void> => {
@@ -414,7 +407,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
       },
       onSettled: () => setResettingIndex(false),
     });
-  }, [bridgeCalls, clearPointQuery, refreshQuery, runScan]);
+  }, [bridgeCalls, clearPointQuery, refreshQuery, rootsRef, runScan]);
 
   const libraryBounds = useMemo(
     () => computeItemsBounds(extractClipSpatialItems(flights)),
