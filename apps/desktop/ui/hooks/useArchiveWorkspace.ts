@@ -301,7 +301,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         if (initialRoots.length > 0) {
           onInitialRootsRef.current?.();
           await refreshQuery(initialRoots);
-          if (!cancelled && mounted.current) {
+          if (!cancelled) {
             void runScan();
           }
         }
