@@ -22,3 +22,92 @@
 :global(.timeline-lane) .telemetry {
   overflow: hidden;
 }
+
+:global(.timeline-header) .timelineTitle {
+  flex: none;
+}
+
+:global(.timeline-header) .currentShot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.timeline-header) .currentShot[data-inspected='true'] {
+  color: var(--text);
+}
+
+.currentShotText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Override .timeline-lane svg (globals.css) so motion icons stay inline 12px glyphs. */
+:global(.timeline-lane) .motionIcon,
+.motionIcon {
+  position: static;
+  inset: auto;
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:global(.timeline-shot).shotButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: flex-start;
+  line-height: 1;
+  text-overflow: clip;
+}
+
+:global(.timeline-shot).shotFull {
+  padding: 0 6px;
+}
+
+:global(.timeline-shot).shotIcon {
+  justify-content: center;
+  padding-inline: 0;
+  gap: 0;
+}
+
+:global(.timeline-shot).shotCompact {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.shotLabel {
+  white-space: nowrap;
+}
+
+:global(.timeline-shot).shotButton:focus-visible {
+  z-index: 2;
+  background: var(--surface-4);
+  color: var(--text);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:global(.timeline-shot).shotButton[data-active='true']:focus-visible {
+  z-index: 2;
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-1));
+  box-shadow: inset 0 4px 0 var(--accent);
+  color: var(--text);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
