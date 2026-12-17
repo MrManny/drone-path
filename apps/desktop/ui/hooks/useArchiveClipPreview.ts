@@ -17,12 +17,11 @@ interface ClipPreviewEntry {
 export function useArchiveClipPreview(
   clip: ArchiveClipDto | null | undefined,
   config: RenderConfig,
-  enabled = true,
 ): UiSession | null {
   const [loaded, setLoaded] = useState<ClipPreviewEntry | null>(null);
   const configRef = useLatestRef(config);
 
-  const clipPath = enabled && clip ? clip.path : null;
+  const clipPath = clip ? clip.path : null;
 
   useEffect(() => {
     if (!clipPath) return;

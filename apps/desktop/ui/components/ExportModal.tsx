@@ -106,7 +106,7 @@ export function ExportModal({
         <div className="export-body">
           <ExportPreview
             session={session}
-            previewSession={clip ? previewSession : undefined}
+            previewSession={previewSession}
             clip={clip}
             config={previewConfig}
             size={{ width: form.width, height: form.height }}
