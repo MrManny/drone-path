@@ -3,15 +3,12 @@
 import type { CSSProperties } from 'react';
 
 import type { HeadingFormat, MapStyle } from 'drone-path-engine/config';
-import {
-  EXPORT_HUD_LABELS,
-  HEADING_ARROW_PATH,
-  formatHeadingDegrees,
-} from 'drone-path-engine/renderer/dom';
+import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
 import { themeFor } from 'drone-path-engine/renderer/theme';
-import { DEFAULT_LOCALE, formatNumber } from '../../shared/desktop-i18n/loader.js';
+import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import { useLiveHudTelemetry } from '../hooks/useStripTelemetry.js';
-import { chipAriaLabel } from '../lib/chipreadouts.js';
+import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
+import { chipAriaLabel, chipUnits, formatChipValue } from '../lib/chipreadouts.js';
 import type { FrameSource } from '../lib/framestore.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
@@ -24,6 +21,14 @@ export interface ReviewTelemetryOverlayProps {
   trailColor?: string | null;
   headingFormat?: HeadingFormat;
 }
+
+function readingOf(chip: HudChipId, readouts: ChipReadouts): number | null {
+  if (chip === 'heading') return readouts.headingDeg;
+  return chip === 'alt' ? readouts.alt : readouts.speed;
+}
+
+// The units mirror the English export HUD, like the abbreviated Map Appearance preview.
+const UNITS = chipUnits(tEnglish);
 
 /** Live telemetry HUD chips overlaid on the Review footage. */
 export function ReviewTelemetryOverlay({
@@ -52,49 +57,27 @@ export function ReviewTelemetryOverlay({
       aria-label={t('menumodel.liveTelemetry')}
       style={chipStyle}
     >
-      {telemetry.headingDeg !== null ? (
-        <div
-          className="hud-readout"
-          aria-label={chipAriaLabel('heading', telemetry, true, t)}
-        >
-          <span className="label">{EXPORT_HUD_LABELS.heading}</span>
-          {headingFormat === 'degrees' ? (
-            <span className="num">{formatHeadingDegrees(telemetry.headingDeg)}</span>
-          ) : (
-            <span
-              className="chip-arrow"
-              aria-hidden="true"
-              style={{ transform: `rotate(${telemetry.headingDeg}deg)` }}
-            >
-              <svg viewBox="0 0 24 24">
-                <path d={HEADING_ARROW_PATH} fill="currentColor" />
-              </svg>
-            </span>
-          )}
-        </div>
-      ) : null}
-      {telemetry.alt !== null ? (
-        <div
-          className="hud-readout"
-          aria-label={chipAriaLabel('alt', telemetry, true, t)}
-        >
-          <span className="label">{EXPORT_HUD_LABELS.alt}</span>
-          <span className="num">{formatNumber(DEFAULT_LOCALE, telemetry.alt, { grouping: false })}</span>
-          <span className="unit">m</span>
-        </div>
-      ) : null}
-      {telemetry.speed !== null ? (
-        <div
-          className="hud-readout"
-          aria-label={chipAriaLabel('speed', telemetry, true, t)}
-        >
-          <span className="label">{EXPORT_HUD_LABELS.speed}</span>
-          <span className="num">
-            {formatNumber(DEFAULT_LOCALE, telemetry.speed, { fractionDigits: 1, grouping: false })}
-          </span>
-          <span className="unit">m/s</span>
-        </div>
-      ) : null}
+      {(['heading', 'alt', 'speed'] as const).map((chip) =>
+        readingOf(chip, telemetry) === null ? null : (
+          <div key={chip} className="hud-readout" aria-label={chipAriaLabel(chip, telemetry, true, t)}>
+            <span className="label">{EXPORT_HUD_LABELS[chip]}</span>
+            {chip === 'heading' && headingFormat === 'arrow' ? (
+              <span
+                className="chip-arrow"
+                aria-hidden="true"
+                style={{ transform: `rotate(${telemetry.headingDeg}deg)` }}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d={HEADING_ARROW_PATH} fill="currentColor" />
+                </svg>
+              </span>
+            ) : (
+              <span className="num">{formatChipValue(chip, telemetry, DEFAULT_LOCALE, headingFormat)}</span>
+            )}
+            {UNITS[chip] ? <span className="unit">{UNITS[chip]}</span> : null}
+          </div>
+        ),
+      )}
     </div>
   );
 }
