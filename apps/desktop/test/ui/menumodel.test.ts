@@ -14,10 +14,10 @@ describe('MENU_BAR', () => {
 
   it('lists the File items in acceptance order with separators', () => {
     expect(menuOf('file').items).toEqual([
-      { id: 'open', label: 'Open…', icon: 'folderOpen', hint: 'Ctrl+O' },
+      { id: 'open', label: 'Open…', icon: 'openFile', hint: 'Ctrl+O' },
       { id: 'openFolder', label: 'Open folder…', icon: 'folderOpen' },
       { id: 'exportVideo', label: 'Export map video…', icon: 'export' },
-      { id: 'exportTelemetry', label: 'Export telemetry…', icon: 'telemetry' },
+      { id: 'exportTelemetry', label: 'Export telemetry…', icon: 'exportTelemetry' },
       { id: 'exit', label: 'Exit', icon: 'exit', separatorBefore: true },
     ]);
   });
@@ -34,7 +34,7 @@ describe('MENU_BAR', () => {
           { id: 'mapOff', label: 'Hidden', icon: 'mapOff', role: 'menuitemradio' },
         ],
       },
-      { id: 'settings', label: 'Map appearance…', icon: 'settings' },
+      { id: 'settings', label: 'Map appearance…', icon: 'mapAppearance' },
       {
         id: 'reviewTelemetry',
         label: 'Live telemetry',

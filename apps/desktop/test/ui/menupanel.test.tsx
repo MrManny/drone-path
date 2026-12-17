@@ -5,11 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ArrowDownToLine,
   CircleHelp,
+  FileDown,
+  FileVideoCamera,
   Film,
   FolderOpen,
   Info,
   Map,
   MapPinOff,
+  Palette,
   PanelRight,
   PictureInPicture2,
   PanelBottom,
@@ -125,12 +128,15 @@ describe('MenuPanel', () => {
 
   it('wires every menu icon id to its intended glyph', () => {
     expect(ICONS).toEqual({
+      openFile: FileVideoCamera,
       folderOpen: FolderOpen,
       export: ArrowDownToLine,
+      exportTelemetry: FileDown,
       telemetry: SquareActivity,
       telemetryOutside: PanelBottom,
       telemetryFootage: Film,
       telemetryMap: Map,
+      mapAppearance: Palette,
       settings: Settings,
       exit: Power,
       map: Map,
