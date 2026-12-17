@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { archiveTagKey } from 'drone-path-archive/tags';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import { absolutePathPlatform, containsPath } from 'drone-path-core/path-containment';
 import type { StructuredError } from '../../shared/errors.js';
 import type { ArchiveFlightDto, ArchiveScanProgress, ArchiveTagEdit } from '../../shared/ipc.js';
 import { computeItemsBounds, extractClipSpatialItems } from '../lib/archivecluster.js';
@@ -85,28 +86,6 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   dismissError: () => void;
 }
 
-function normalizeForCompare(target: string): string {
-  const trimmed = target.replace(/[\\/]+$/, '');
-  if (trimmed === '') return target;
-  return /^[a-zA-Z]:/.test(trimmed) || trimmed.startsWith('\\\\')
-    ? trimmed.toLowerCase()
-    : trimmed;
-}
-
-function isPathUnderRoot(root: string, filePath: string): boolean {
-  const normRoot = normalizeForCompare(root);
-  const normFile =
-    /^[a-zA-Z]:/.test(filePath) || filePath.startsWith('\\\\')
-      ? filePath.toLowerCase()
-      : filePath;
-  if (normRoot === '/' || normRoot === '\\') {
-    return normFile.startsWith(normRoot) && normFile.length > 1;
-  }
-  if (!normFile.startsWith(normRoot)) return false;
-  const next = normFile.charAt(normRoot.length);
-  return next === '/' || next === '\\';
-}
-
 function clearFinishedScan(prev: ArchiveScanProgress | null): ArchiveScanProgress | null {
   return prev?.phase === 'scanning' ? prev : null;
 }
@@ -120,7 +99,7 @@ function computeOfflineRoots(
   const clips = flights.flatMap((flight) => flight.clips);
   for (const root of roots) {
     if (offline.has(root)) continue;
-    const underRoot = clips.filter((clip) => isPathUnderRoot(root, clip.path));
+    const underRoot = clips.filter((clip) => containsPath(root, clip.path, { platform: absolutePathPlatform(root) }));
     if (underRoot.length > 0 && underRoot.every((clip) => clip.availability === 'offline')) {
       offline.add(root);
     }
@@ -332,7 +311,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
           rootsRef.current = result.roots;
           setRoots(result.roots);
           setSelectedClipPath((prev) =>
-            prev !== null && isPathUnderRoot(dir, prev) ? null : prev,
+            prev !== null && containsPath(dir, prev, { platform: absolutePathPlatform(dir) }) ? null : prev,
           );
           if (result.roots.length === 0) {
             setMapView(null);

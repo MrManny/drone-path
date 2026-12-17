@@ -23,7 +23,7 @@ import { ArchiveStore, archiveClipKey, withArchiveStore as defaultWithArchiveSto
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { LatLon } from 'drone-path-core/geo';
-import { pathKey } from 'drone-path-core/paths';
+import { isWithinRoot, pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
@@ -243,11 +243,6 @@ function nextBackupPath(dbPath: string): string {
   return candidate;
 }
 
-function isWithinScanRoot(root: string, filePath: string): boolean {
-  const rel = path.relative(path.resolve(root), filePath);
-  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-}
-
 function requireArchiveRootPath(raw: unknown): string {
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     throw codedDesktopError('ARCHIVE_ROOT_INVALID', 'archive folder path must not be empty');
@@ -380,7 +375,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             : withArchiveStoreFn(dbPath, (store) => {
                 const indexedPaths = store.indexedPaths();
                 return offlineRoots.filter((root) =>
-                  indexedPaths.some((filePath) => isWithinScanRoot(root, filePath)),
+                  indexedPaths.some((filePath) => isWithinRoot(root, filePath)),
                 );
               });
 
@@ -466,7 +461,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       for (const flight of rawFlights) {
         if (parsed.flightId !== undefined && flight.flightId !== parsed.flightId) continue;
         const matchedClips = folderRoot
-          ? flight.clips.filter((clip) => isWithinScanRoot(folderRoot, clip.path))
+          ? flight.clips.filter((clip) => isWithinRoot(folderRoot, clip.path))
           : flight.clips;
         if (matchedClips.length === 0) continue;
 

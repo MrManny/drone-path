@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { assertNotArchiveFiles, canonicalizePath } from 'drone-path-archive/output-guard';
+import { containsPath } from 'drone-path-core/path-containment';
 import { foldPathCase } from 'drone-path-core/paths';
 
 export { canonicalizePath };
@@ -41,9 +42,14 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
   return resolved;
 }
 
-export function isPathWithinRoot(canonicalTarget: string, canonicalRoot: string): boolean {
-  const rel = path.relative(foldPathCase(canonicalRoot), foldPathCase(canonicalTarget));
-  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+/** The allowed root that contains `canonicalTarget` or is the target itself, if any. */
+export function findAllowedRoot(
+  canonicalTarget: string,
+  allowedRoots: readonly string[],
+): string | undefined {
+  return allowedRoots.find((root) =>
+    containsPath(root, canonicalTarget, { platform: process.platform, includeRoot: true }),
+  );
 }
 
 export function isPathInAllowedRoots(
@@ -52,7 +58,7 @@ export function isPathInAllowedRoots(
 ): boolean {
   try {
     const canonical = canonicalizePath(targetPath);
-    return allowedRoots.some((root) => isPathWithinRoot(canonical, root));
+    return findAllowedRoot(canonical, allowedRoots) !== undefined;
   } catch {
     return false;
   }
@@ -104,7 +110,7 @@ export function createAllowedRootsFilter(
       if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') return false;
       canonical = leaf;
     }
-    return allowedRoots.some((root) => isPathWithinRoot(canonical, root));
+    return findAllowedRoot(canonical, allowedRoots) !== undefined;
   };
 
   return (targetPath) => {
@@ -122,7 +128,7 @@ export function assertPathInAllowedRoots(
   allowedRoots: readonly string[],
 ): string {
   const canonical = canonicalizePath(targetPath);
-  if (!allowedRoots.some((root) => isPathWithinRoot(canonical, root))) {
+  if (findAllowedRoot(canonical, allowedRoots) === undefined) {
     throw new Error(`path is outside allowed roots: ${targetPath}`);
   }
   return canonical;
