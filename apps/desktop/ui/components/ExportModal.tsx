@@ -20,7 +20,7 @@ import { formatTime } from '../lib/frametime.js';
 import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 import { archivePreviewFrames } from '../lib/restylemeta.js';
-import { ConfirmDialog } from './ConfirmDialog.js';
+import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { DialogShell } from './DialogShell.js';
 import { ExportDone } from './ExportDone.js';
 import { ExportDoneActions } from './ExportDoneActions.js';
@@ -183,16 +183,7 @@ export function ExportModal({
         </div>
       </DialogShell>
       {replacePromptPath && onAnswerReplace ? (
-        <ConfirmDialog
-          title={t('confirmReplace.title')}
-          message={t('confirmReplace.message')}
-          detailPath={replacePromptPath}
-          confirmLabel={t('confirmReplace.action')}
-          cancelLabel={t('exportModal.cancel')}
-          confirmTone="danger"
-          onConfirm={() => onAnswerReplace(true)}
-          onCancel={() => onAnswerReplace(false)}
-        />
+        <ConfirmReplaceDialog path={replacePromptPath} onAnswer={onAnswerReplace} />
       ) : null}
     </>
   );

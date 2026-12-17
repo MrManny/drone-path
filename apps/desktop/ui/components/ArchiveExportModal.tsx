@@ -9,7 +9,7 @@ import type { ArchiveExportFormat } from '../lib/backend.js';
 import { appBridge } from '../lib/backend.js';
 import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import { useTranslation } from '../lib/i18n.js';
-import { ConfirmDialog } from './ConfirmDialog.js';
+import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { ExportDoneActions } from './ExportDoneActions.js';
@@ -283,16 +283,7 @@ export function ArchiveExportModal({
         </div>
       </DialogShell>
       {replacePromptPath ? (
-        <ConfirmDialog
-          title={t('confirmReplace.title')}
-          message={t('confirmReplace.message')}
-          detailPath={replacePromptPath}
-          confirmLabel={t('confirmReplace.action')}
-          cancelLabel={t('archiveExportModal.cancel')}
-          confirmTone="danger"
-          onConfirm={() => answerReplace(true)}
-          onCancel={() => answerReplace(false)}
-        />
+        <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />
       ) : null}
     </>
   );

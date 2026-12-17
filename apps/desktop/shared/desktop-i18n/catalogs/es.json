@@ -397,6 +397,7 @@
   "native.kmz": "Trayectoria KMZ",
   "native.mp4Video": "Video MP4",
   "confirmReplace.action": "Reemplazar archivo",
+  "confirmReplace.cancel": "Cancelar",
   "confirmReplace.message": "Al reemplazarlo se sobrescribe su contenido actual y no se puede deshacer.",
   "confirmReplace.title": "¿Reemplazar el archivo existente?",
   "native.startupFailure": "Drone Path no pudo iniciarse.\n\nDetalles técnicos\n{details}",
