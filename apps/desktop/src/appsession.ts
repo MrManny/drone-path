@@ -6,7 +6,7 @@ import { TILE_BASE, mediaUrlFor } from '#shared/appurls.js';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
-import { ERR_NO_TELEMETRY, codedError } from 'drone-path-core/errors';
+import { ERR_NO_TELEMETRY, codedError, errorMessage } from 'drone-path-core/errors';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
 import type {
   OpenArchiveClipRequest,
@@ -356,7 +356,7 @@ export function createAppSession(options: AppSessionOptions): AppSession {
     try {
       sharpness = options.readSharpness?.(resolved);
     } catch (error) {
-      log(`could not load stored sharpness: ${String(error)}`);
+      log(`could not load stored sharpness: ${errorMessage(error)}`);
     }
     prepared = sharpness === undefined
       ? next
