@@ -78,6 +78,32 @@ function sameBox(a: PipContainerBounds | null, b: PipContainerBounds | null): bo
   return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
 }
 
+function beginWindowDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  cleanupRef: RefObject<(() => void) | null>,
+  setDragging: (dragging: boolean) => void,
+  onMove: (event: PointerEvent) => void,
+): boolean {
+  if (typeof event.button === 'number' && event.button !== 0) return false;
+  event.preventDefault();
+  cleanupRef.current?.();
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  setDragging(true);
+
+  const stop = (): void => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    setDragging(false);
+    if (cleanupRef.current === stop) cleanupRef.current = null;
+  };
+  cleanupRef.current = stop;
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+  return true;
+}
+
 interface PlayerStageProps {
   video: PageVideo;
   sceneData: SceneData | null;
@@ -207,67 +233,30 @@ export function PlayerStage({
   }, [layout, mapOpen]);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (typeof event.button === 'number' && event.button !== 0) return;
-    event.preventDefault();
-    dragCleanupRef.current?.();
-    const target = event.currentTarget;
-    target.setPointerCapture?.(event.pointerId);
     const startX = event.clientX;
     const startWidth = currentWidth;
-    setDragging(true);
-
-    const move = (ev: PointerEvent): void => {
-      const next = clampSplitWidth(startWidth + (startX - ev.clientX), boundsRef.current);
-      setWidthRef.current(next);
-    };
-    const stop = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-      setDragging(false);
-      if (dragCleanupRef.current === stop) dragCleanupRef.current = null;
-    };
-    dragCleanupRef.current = stop;
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
+    beginWindowDrag(event, dragCleanupRef, setDragging, (ev) => {
+      setWidthRef.current(clampSplitWidth(startWidth + (startX - ev.clientX), boundsRef.current));
+    });
   };
 
   const startPipDrag = (
     event: ReactPointerEvent<HTMLElement>,
     compute: (startRect: PipRect, dx: number, dy: number, container: PipContainerSize) => PipRect,
   ): void => {
-    if (typeof event.button === 'number' && event.button !== 0) return;
     const container = videoBoxRef.current;
     if (!container) return;
-    event.preventDefault();
-    event.stopPropagation();
-    pipDragCleanupRef.current?.();
-    const target = event.currentTarget;
-    target.setPointerCapture?.(event.pointerId);
     const startX = event.clientX;
     const startY = event.clientY;
     const startRect = resolvePipRect(activePipRef.current, container);
-    setPipDragging(true);
-
-    const move = (ev: PointerEvent): void => {
+    const started = beginWindowDrag(event, pipDragCleanupRef, setPipDragging, (ev) => {
       const currentContainer = videoBoxRef.current;
       if (!currentContainer) return;
       setPipRef.current(
         compute(startRect, ev.clientX - startX, ev.clientY - startY, currentContainer),
       );
-    };
-    const stop = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-      setPipDragging(false);
-      if (pipDragCleanupRef.current === stop) pipDragCleanupRef.current = null;
-    };
-    pipDragCleanupRef.current = stop;
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
+    });
+    if (started) event.stopPropagation();
   };
 
   const resolvedPipRect = layout === 'overlay' && videoBox ? resolvePipRect(activePipRect, videoBox) : null;
