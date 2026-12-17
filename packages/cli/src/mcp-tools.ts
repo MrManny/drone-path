@@ -102,13 +102,14 @@ function allowedCandidates(
     const canonical = assertPathInAllowedRoots(clipPath, allowedRoots);
     const candidates = indexedClipPathCandidates(clipPath)
       .filter((candidate) => isPathInAllowedRoots(candidate, allowedRoots));
-    return { canonical, candidates };
+    return { canonical, candidates: [...new Set([canonical, ...candidates])] };
   } catch {
     return null;
   }
 }
 
-// Scans index realpaths, so a clip is found by any archive lookup candidate inside the allowed roots.
+// Scans index realpaths, so a clip is found by its canonical path first, then by any archive
+// lookup candidate inside the allowed roots.
 // Out-of-root paths are skipped here and rejected by the caller's per-range check.
 function readMarkerArchiveMeta(
   archiveDb: string,
