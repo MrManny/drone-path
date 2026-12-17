@@ -1,6 +1,6 @@
 import type { HeadingFormat, HudLayout, MapStyle, ViewMode } from '../config.js';
 import type { LatLon } from 'drone-path-core/geo';
-import { TILE_SOURCES } from './tilesources.js';
+import type { TileSource } from './tilesources.js';
 import {
   droneMarkerMarkup,
   el,
@@ -29,6 +29,7 @@ export interface SceneData extends FrameChannels {
   style: MapStyle;
   trailColor: string | null;
   tileUrl: string;
+  tileSource: TileSource;
   view: ViewMode;
   width: number;
   height: number;
@@ -208,7 +209,7 @@ class SceneState implements Scene {
       preferCanvas: true,
       zoomSnap: 1,
     });
-    this.tiles = this.makeTileLayer(firstData.tileUrl, firstData.style);
+    this.tiles = this.makeTileLayer(firstData.tileUrl, firstData.tileSource);
     this.tiles.addTo(this.map);
     this.latlngs = this.latlngsOf(firstData);
     this.bb = L.latLngBounds(this.latlngs);
@@ -258,10 +259,10 @@ class SceneState implements Scene {
     };
   }
 
-  private makeTileLayer(tileUrl: string, style: MapStyle): Leaflet.TileLayer {
+  private makeTileLayer(tileUrl: string, source: TileSource): Leaflet.TileLayer {
     return this.L.tileLayer(tileUrl, {
-      maxZoom: TILE_SOURCES[style].maxZoom,
-      maxNativeZoom: TILE_SOURCES[style].maxNativeZoom,
+      maxZoom: source.maxZoom,
+      maxNativeZoom: source.maxNativeZoom,
     });
   }
 
@@ -271,7 +272,7 @@ class SceneState implements Scene {
 
   private applyChrome(): void {
     this.styleEl.textContent = sceneCss(
-      TILE_SOURCES[this.data.style],
+      this.data.tileSource,
       themeFor(this.data.style, this.data.trailColor),
       this.data.width,
       this.data.height,
@@ -725,7 +726,7 @@ class SceneState implements Scene {
     if (styleChanged) {
       // Zoom constraints are per tile layer (topo is native to z17), so a style switch swaps the layer instead of only its URL.
       this.tiles.remove();
-      this.tiles = this.makeTileLayer(next.tileUrl, next.style);
+      this.tiles = this.makeTileLayer(next.tileUrl, next.tileSource);
       this.tiles.addTo(this.map);
     } else if (next.tileUrl !== prev.tileUrl) {
       this.tiles.setUrl(next.tileUrl);

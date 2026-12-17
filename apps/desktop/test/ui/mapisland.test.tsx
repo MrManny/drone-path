@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LatLngExpression } from 'leaflet';
 
 import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 import { MapIsland } from '../../ui/components/MapIsland.js';
 import type { FakeObserver } from './harness.js';
 import { flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
@@ -57,6 +58,7 @@ const DATA: SceneData = {
   style: 'satellite',
   trailColor: null,
   tileUrl: 'app://bundle/tiles/satellite/{z}/{x}/{y}.png',
+  tileSource: TILE_SOURCES.satellite,
   view: 'follow',
   width: 768,
   height: 768,

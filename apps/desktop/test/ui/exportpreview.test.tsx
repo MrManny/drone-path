@@ -6,6 +6,7 @@ import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 import { ExportPreview } from '../../ui/components/ExportPreview.js';
 import { archiveClipScene } from '../../ui/lib/restylemeta.js';
 import type { FakeObserver } from './harness.js';
@@ -35,6 +36,7 @@ const DATA: SceneData = {
   style: 'satellite',
   trailColor: null,
   tileUrl: 'app://bundle/tiles/satellite/{z}/{x}/{y}.png',
+  tileSource: TILE_SOURCES.satellite,
   view: 'follow',
   width: 768,
   height: 768,

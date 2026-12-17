@@ -5,6 +5,7 @@ import type { LatLngExpression } from 'leaflet';
 
 import { bootScene } from '../../src/renderer/boot.js';
 import type { LeafletApi, SceneData } from '../../src/renderer/scene.js';
+import { TILE_SOURCES } from '../../src/tilesources.js';
 
 function fakeL(): { L: LeafletApi; mapInvalidations: () => number } {
   let invalidations = 0;
@@ -48,6 +49,7 @@ function sceneData(): SceneData {
     style: 'satellite',
     trailColor: null,
     tileUrl: '/tiles/satellite/{z}/{x}/{y}.png',
+    tileSource: TILE_SOURCES.satellite,
     view: 'overview',
     width: 768,
     height: 768,

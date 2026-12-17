@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 import { MapAppearancePreview } from '../../ui/components/MapAppearancePreview.js';
 import type { FakeObserver } from './harness.js';
 import { installResizeObserverStub } from './harness.js';
@@ -30,6 +31,7 @@ const DATA: SceneData = {
   style: 'satellite',
   trailColor: null,
   tileUrl: 'app://bundle/tiles/satellite/{z}/{x}/{y}.png',
+  tileSource: TILE_SOURCES.satellite,
   view: 'overview',
   width: 1280,
   height: 720,

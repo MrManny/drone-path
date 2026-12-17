@@ -7,7 +7,7 @@ import type { Bbox, LatLon } from 'drone-path-core/geo';
 import { planView } from './plan.js';
 import type { OverviewPlan } from './plan.js';
 import type { SceneData } from './renderer/scene.js';
-import { TILE_SOURCES } from './renderer/tilesources.js';
+import { TILE_SOURCES } from './tilesources.js';
 import type { FrameChannels } from 'drone-path-core/telemetry-math';
 
 export interface RenderPageOpts
@@ -64,6 +64,7 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
     style,
     trailColor,
     tileUrl: tileBase + '/' + style + '/{z}/{x}/{y}.png',
+    tileSource: TILE_SOURCES[style],
     view,
     width,
     height,
