@@ -12,6 +12,7 @@ import { MANUAL } from '../lib/manual/generated/manual.js';
 import { useTranslation } from '../lib/i18n.js';
 import { AboutDialog } from './AboutDialog.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { ExportModal } from './ExportModal.js';
 import { HelpOverlay } from './HelpOverlay.js';
 import { MapAppearanceModal } from './MapAppearanceModal.js';
@@ -63,16 +64,7 @@ export function ModalHost({
   ) : null;
 
   const replaceTrackOverlay = trackSave.replacePromptPath ? (
-    <ConfirmDialog
-      title={t('confirmReplace.title')}
-      message={t('confirmReplace.message')}
-      detailPath={trackSave.replacePromptPath}
-      confirmLabel={t('confirmReplace.action')}
-      cancelLabel={t('archiveExportModal.cancel')}
-      confirmTone="danger"
-      onConfirm={() => trackSave.answerReplace(true)}
-      onCancel={() => trackSave.answerReplace(false)}
-    />
+    <ConfirmReplaceDialog path={trackSave.replacePromptPath} onAnswer={trackSave.answerReplace} />
   ) : null;
 
   let modal: ReactElement | null = null;

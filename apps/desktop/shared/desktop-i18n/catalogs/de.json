@@ -399,6 +399,7 @@
   "native.kmz": "KMZ-Track",
   "native.mp4Video": "MP4-Video",
   "confirmReplace.action": "Datei ersetzen",
+  "confirmReplace.cancel": "Abbrechen",
   "confirmReplace.message": "Beim Ersetzen wird der aktuelle Inhalt überschrieben; dies kann nicht rückgängig gemacht werden.",
   "confirmReplace.title": "Vorhandene Datei ersetzen?",
   "native.startupFailure": "Drone Path konnte nicht gestartet werden.\n\nTechnische Details\n{details}",

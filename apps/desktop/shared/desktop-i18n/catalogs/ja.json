@@ -386,6 +386,7 @@
   "native.kmz": "KMZ の飛行経路",
   "native.mp4Video": "MP4 動画",
   "confirmReplace.action": "ファイルを置き換える",
+  "confirmReplace.cancel": "キャンセル",
   "confirmReplace.message": "置き換えると現在の内容は上書きされ、元に戻せません。",
   "confirmReplace.title": "既存のファイルを置き換えますか？",
   "native.startupFailure": "Drone Path を起動できませんでした。\n\n技術情報\n{details}",
