@@ -185,14 +185,14 @@ export function usePlayerView({
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
   // never speak for a level that arrived through another entry point (#271).
-  const [zoomNotice, setZoomNotice] = useState<number | null>(null);
+  const [zoomNotice, setZoomNotice] = useState<{ zoom: number; delta: 1 | -1 } | null>(null);
   const currentZoom = sceneData?.zoom ?? settings.zoom;
   const stepZoom = useCallback(
     (delta: 1 | -1) => {
       if (!sceneData) return;
       const pinned = stepPinnedZoom(sceneData.zoom, delta, style);
       if (pinned === null) {
-        if (delta < 0) setZoomNotice(sceneData.zoom);
+        setZoomNotice({ zoom: sceneData.zoom, delta });
         return;
       }
       setZoomNotice(null);
@@ -201,7 +201,11 @@ export function usePlayerView({
     [settings, style, sceneData, onSettingsChange],
   );
   const zoomNoticeText =
-    zoomNotice === currentZoom ? t('zoomStepper.alreadyAtMinimum') : '';
+    zoomNotice?.zoom !== currentZoom
+      ? ''
+      : zoomNotice.delta < 0
+        ? t('zoomStepper.alreadyAtMinimum')
+        : t('zoomStepper.alreadyAtMaximum');
 
   const replayCameraRef = useRef<ReplayCameraControls | null>(null);
   const handleReplayCamera = useCallback((camera: ReplayCameraControls | null) => {

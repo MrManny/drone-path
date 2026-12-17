@@ -52,6 +52,7 @@ describe('ZoomStepper (#270)', () => {
     const zoomIn = screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' });
     expect(zoomIn.getAttribute('aria-disabled')).toBe('true');
     expect(zoomIn.disabled).toBe(false);
+    expect(zoomIn.getAttribute('title')).toBe('Already zoomed all the way in');
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).getAttribute(
         'aria-disabled',
@@ -86,16 +87,12 @@ describe('ZoomStepper (#270)', () => {
     ).toBeNull();
   });
 
-  it('silently ignores a press at the maximum', () => {
-    const { onStep } = renderStepper(19);
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(onStep).not.toHaveBeenCalled();
-    expect(screen.queryByRole('status')).toBeNull();
-  });
-
-  it('routes a press at the minimum through onStep so the caller can announce it', () => {
-    const { onStep } = renderStepper(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(onStep).toHaveBeenCalledWith(-1);
+  it.for([
+    { limit: 'maximum', zoom: 19, name: 'Zoom in', delta: 1 },
+    { limit: 'minimum', zoom: 2, name: 'Zoom out', delta: -1 },
+  ])('routes a press at the $limit through onStep so the caller can announce it', ({ zoom, name, delta }) => {
+    const { onStep } = renderStepper(zoom);
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(onStep).toHaveBeenCalledWith(delta);
   });
 });

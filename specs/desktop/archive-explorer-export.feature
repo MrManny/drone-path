@@ -26,6 +26,10 @@ Feature: Export footage and tracks from the archive explorer
     And "flights.gpx" contains only the tracks for "<recordings>"
 
     Examples:
-      | action        | source                             | dialog         | scope note                                          | recordings                                            |
-      | Flight track… | the Export menu on the Archive map | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
-      | Export…       | the flight sidepane                | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
+      | action                      | source                             | dialog         | scope note                                          | recordings                                            |
+      | Flight track…               | the Export menu on the Archive map | Export flight  | Exports the selected flight                         | harbor-pass.mp4                                       |
+      | Export filtered recordings… | the flight sidepane                | Export archive | Exports the recordings matching the active filters. | harbor-pass.mp4, harbor-evening.mp4, ridge-survey.mp4 |
+
+  Scenario: Archive export explains why it is unavailable when no recordings match the filters
+    When I search filenames for "no-such-recording"
+    Then "Export filtered recordings…" in the flight sidepane is unavailable because "No recordings match the filters."

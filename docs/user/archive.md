@@ -139,11 +139,11 @@ For one flight, select it on the map and open the **Export** menu next to **Open
 
 Without GPS flight data, both items and the **Export** button itself are disabled with *No GPS flight data*.
 
-Click **Export…** above the recording list to open **Export archive**. The export follows the filename or tag search and the active filters. If the search matches no recordings, **Export…** is unavailable.
+Click **Export archive…** (the download icon above the recording list) to open **Export archive**. While a filename or tag search or a filter is active, the button reads **Export filtered recordings…** and the export follows them.
 
 - **Format:** Choose **GPX track (.gpx)**, **GeoJSON track (.geojson)**, **KML track (.kml)**, **KMZ track (.kmz)**, or **Interactive HTML map (.html)**.
 - **Redact launch area:** Trims geometry within the entered positive radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
-- **HTML map options:** When **Interactive HTML map (.html)** is selected, you can toggle **Include camera gaze footprints** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
+- **HTML map options:** When **Interactive HTML map (.html)** is selected, you can toggle **Include camera view** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
 
 After you choose a destination, a progress bar shows while the export runs; the dialog stays open until it finishes. Then click **Reveal in folder** to open the exported file's location, or **Close** to close the dialog. See [Export the recording library](cli.md#export-the-recording-library) for full format and redaction policy details.
 

@@ -293,6 +293,15 @@ export function ArchiveWorkspace({
 
   const foldersPanelVisible = foldersOpen || dialogs.active === 'settings';
   const scanDisplay = describeArchiveScan(scanning, scanProgress, t);
+  const exportFiltered = exportClipPaths !== undefined || exportFlightIds !== undefined;
+  const exportLabel = exportFiltered ? t('archiveWorkspace.exportFiltered') : t('archiveWorkspace.exportArchive');
+  const exportBlocker = scanning
+    ? t('archiveWorkspace.exportWaitForScan')
+    : (exportClipPaths ?? exportFlightIds)?.length === 0
+      ? t('archiveWorkspace.exportNoMatches')
+      : totalCount === 0
+        ? t('archiveWorkspace.exportNoRecordings')
+        : undefined;
 
   const openNotice =
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
@@ -470,16 +479,17 @@ export function ArchiveWorkspace({
                     <button
                       type="button"
                       className="archive-export-trigger archive-header-icon"
-                      disabled={totalCount === 0 || exportClipPaths?.length === 0 || scanning}
-                      aria-label={t('archiveWorkspace.exportArchive')}
-                      title={t('archiveWorkspace.exportArchive')}
-                      onClick={() =>
+                      aria-disabled={exportBlocker !== undefined || undefined}
+                      aria-label={exportLabel}
+                      title={exportBlocker ?? exportLabel}
+                      onClick={() => {
+                        if (exportBlocker !== undefined) return;
                         setExportTarget({
-                          scope: exportClipPaths || exportFlightIds ? 'filtered' : 'all',
+                          scope: exportFiltered ? 'filtered' : 'all',
                           flightIds: exportFlightIds,
                           clipPaths: exportClipPaths,
-                        })
-                      }
+                        });
+                      }}
                     >
                       <Download aria-hidden="true" />
                     </button>
