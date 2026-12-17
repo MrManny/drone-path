@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import { Given, Then, When } from '@cucumber/cucumber';
 
-import { probeVideo, requireFfmpegTools } from 'drone-path-core/ffmpeg';
-import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
+import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Bbox } from 'drone-path-core/geo';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
@@ -16,16 +15,16 @@ import { solidPng } from 'drone-path-engine/png';
 import { tilePaths } from 'drone-path-engine/tilecache';
 
 import { dvtmPositionPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
+import { requireAcceptanceFfmpegTools, writeTemplateClip } from '../shared/ffmpeg-fixtures.js';
 import { resolveRoute } from '../shared/locations.js';
 import type { RouteWaypoint } from '../shared/locations.js';
 
-import { CLI_ENTRY, splitCommandLine } from './driver.js';
+import { RENDER_TIMEOUT_MS, splitCommandLine } from './driver.js';
 import type { ArchiveWorld } from './world.js';
 
 const SHORT_CLIP_DURATION_SEC = 3;
 const SHORT_CLIP_FPS = 2;
 const CLIP_CREATION_TIME = '2026-06-15T10:00:00.000Z';
-const RENDER_TIMEOUT_MS = 120_000;
 const TILE_COLOR = '#1e293b';
 const COORD_TOLERANCE_DEG = 1e-5;
 
@@ -33,12 +32,6 @@ interface GpxTrackPoint {
   lat: number;
   lon: number;
   ele: number | null;
-}
-
-async function ffmpegTools(): Promise<FfmpegToolPaths> {
-  const tools = resolveFfmpegTools({ ffmpeg: null, ffprobe: null });
-  await requireFfmpegTools(tools);
-  return tools;
 }
 
 function tileCacheDirFor(dbPath: string): string {
@@ -91,21 +84,13 @@ function createShortCamMetaRecording(
   scratchDir: string,
   route: readonly RouteWaypoint[],
 ): void {
-  fs.mkdirSync(scratchDir, { recursive: true });
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   const templatePath = path.join(scratchDir, '_short-render-template.mp4');
-  // Without +faststart FFmpeg writes moov last, which withCamMetaTrack requires.
-  execFileSync(
-    tools.ffmpeg,
-    [
-      '-y', '-v', 'error',
-      '-f', 'lavfi', '-i', `color=c=0x1e293b:s=64x64:r=${SHORT_CLIP_FPS}:d=${SHORT_CLIP_DURATION_SEC}`,
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-      '-metadata', `creation_time=${CLIP_CREATION_TIME}`,
-      templatePath,
-    ],
-    { stdio: 'pipe' },
-  );
+  writeTemplateClip(tools, templatePath, {
+    fps: SHORT_CLIP_FPS,
+    durationSec: SHORT_CLIP_DURATION_SEC,
+    creationTime: CLIP_CREATION_TIME,
+  });
   const packets = route.map((point) => ({ tSec: point.tSec, payload: dvtmPositionPacket(point) }));
   const mp4WithTelemetry = withCamMetaTrack(fs.readFileSync(templatePath), packets, SHORT_CLIP_DURATION_SEC);
   fs.writeFileSync(outPath, mp4WithTelemetry);
@@ -161,34 +146,23 @@ Given(
   async function (this: ArchiveWorld, recording: string, routeName: string) {
     const { dbPath } = this.driver.mcpLaunch();
     const route = resolveRoute(routeName);
-    const tools = await ffmpegTools();
+    const tools = await requireAcceptanceFfmpegTools();
     createShortCamMetaRecording(tools, this.driver.outputPath(recording), path.dirname(dbPath), route);
     seedOfflineTiles(tileCacheDirFor(dbPath), route);
   },
 );
 
 When('I run the render command {string}', function (this: ArchiveWorld, command: string) {
-  const { dbPath, recordingsDir, env } = this.driver.mcpLaunch();
+  const { dbPath, env } = this.driver.mcpLaunch();
   const args = splitCommandLine(command);
   assert.ok(args.length > 0, 'expected render command arguments');
-  const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
-    cwd: recordingsDir,
-    encoding: 'utf8',
-    timeout: RENDER_TIMEOUT_MS,
-    env: {
-      ...env,
+  this.lastCommand = this.driver.runCli('render', args, {
+    timeoutMs: RENDER_TIMEOUT_MS,
+    extraEnv: {
       DRONEPATH_TILE_CACHE: tileCacheDirFor(dbPath),
       PLAYWRIGHT_BROWSERS_PATH: env['PLAYWRIGHT_BROWSERS_PATH'] ?? userPlaywrightBrowsersPath(),
     },
   });
-  if (result.error) {
-    throw new Error(`failed to run CLI render: ${result.error.message}`, { cause: result.error });
-  }
-  this.lastCommand = {
-    exitCode: result.status ?? 1,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-  };
 });
 
 Then(
@@ -202,7 +176,7 @@ Then(
     const outPath = renderedVideoPath(this, outVideoName);
     assert.ok(fs.existsSync(outPath), `expected rendered map video at ${outPath}`);
 
-    const tools = await ffmpegTools();
+    const tools = await requireAcceptanceFfmpegTools();
     const [srcProbe, outProbe] = await Promise.all([probeVideo(tools, srcPath), probeVideo(tools, outPath)]);
     assert.equal(outProbe.frames, srcProbe.frames);
     assert.equal(outProbe.fps.str, srcProbe.fps.str);

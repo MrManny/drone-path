@@ -7,10 +7,9 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import type { DataTable } from '@cucumber/cucumber';
 
 import { scanArchive } from 'drone-path-archive/indexed-scan';
-import { ffprobeJson, requireFfmpegTools } from 'drone-path-core/ffmpeg';
-import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
-import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
+import { ffprobeJson } from 'drone-path-core/ffmpeg';
 
+import { requireAcceptanceFfmpegTools } from '../shared/ffmpeg-fixtures.js';
 import { resolveLocation, resolveRoute } from '../shared/locations.js';
 import { RecordingMediaFolder } from './media.js';
 import type { McpToolOutcome } from './mcp-driver.js';
@@ -64,12 +63,6 @@ function stateOf(world: ArchiveWorld): McpKeyframeState {
   return state;
 }
 
-async function requireTools(): Promise<FfmpegToolPaths> {
-  const tools = resolveFfmpegTools({ ffmpeg: null, ffprobe: null });
-  await requireFfmpegTools(tools);
-  return tools;
-}
-
 function assertSuccessfulMcpResult(outcome: McpToolOutcome): Record<string, unknown> {
   assert.equal(outcome.isError, false, `expected the MCP tool call to succeed, got: ${outcome.text}`);
   assert.ok(outcome.structured !== null, 'expected structured MCP tool content');
@@ -94,7 +87,7 @@ Given(
     for (const row of rows) {
       await media.addRecording(row['recording'], { route: row['route'] });
     }
-    const records = await scanArchive([recordingsDir], { db: dbPath, getTools: requireTools });
+    const records = await scanArchive([recordingsDir], { db: dbPath, getTools: requireAcceptanceFfmpegTools });
     assert.equal(records.length, rows.length, `expected ${rows.length} scanned recordings, got ${records.length}`);
     for (const record of records) {
       assert.equal(record.status, 'ok', `expected scanned recording ${record.path} to have status 'ok', got '${record.status}'`);
@@ -250,7 +243,7 @@ Then(
     assert.equal(bytes[bytes.length - 2], 0xff, 'expected JPEG EOI marker byte -2 (0xff)');
     assert.equal(bytes[bytes.length - 1], 0xd9, 'expected JPEG EOI marker byte -1 (0xd9)');
 
-    const tools = await requireTools();
+    const tools = await requireAcceptanceFfmpegTools();
     const probed = await ffprobeJson(tools, keyframe.path, [
       '-show_entries',
       'stream=codec_name,width,height',

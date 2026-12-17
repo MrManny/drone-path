@@ -37,7 +37,7 @@ const SEEDED_VIDEO_HEIGHT = 1080;
 const SEEDED_OVERVIEW_MAX_POINTS = 60;
 const SEEDED_OVERVIEW_ZOOM = 9;
 // Bounds a render that unexpectedly gets past telemetry loading and goes on to fetch tiles offline.
-const RENDER_TIMEOUT_MS = 120_000;
+export const RENDER_TIMEOUT_MS = 120_000;
 
 export interface SeededRecordingSpec {
   recording: string;
@@ -45,6 +45,12 @@ export interface SeededRecordingSpec {
   availability?: 'online' | 'offline';
   cameraTime?: string;
   fileSize?: number;
+}
+
+export interface CliRunOptions {
+  timeoutMs?: number;
+  /** Variables layered over the isolated per-user environment. */
+  extraEnv?: NodeJS.ProcessEnv;
 }
 
 export interface CliOutcome {
@@ -371,7 +377,9 @@ export class ArchiveCliDriver {
   renderRecording(recording: string): RenderOutcome {
     const { tmpRoot } = this.ensureInitialized();
     const videoPath = path.join(this.mediaFolder().dir, recording);
-    const outcome = this.runCli('render', [videoPath, '--out-dir', path.join(tmpRoot, 'renders')], RENDER_TIMEOUT_MS);
+    const outcome = this.runCli('render', [videoPath, '--out-dir', path.join(tmpRoot, 'renders')], {
+      timeoutMs: RENDER_TIMEOUT_MS,
+    });
     return { ...outcome, videoPath };
   }
 
@@ -416,13 +424,14 @@ export class ArchiveCliDriver {
     };
   }
 
-  private runCli(label: string, args: readonly string[], timeoutMs?: number): CliOutcome {
+  /** Runs `drone-path <args>` from the recordings folder with an isolated per-user environment. */
+  runCli(label: string, args: readonly string[], options: CliRunOptions = {}): CliOutcome {
     const { tmpRoot, recordingsDir } = this.ensureInitialized();
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
       cwd: recordingsDir,
       encoding: 'utf8',
-      timeout: timeoutMs,
-      env: this.isolatedEnv(tmpRoot),
+      timeout: options.timeoutMs,
+      env: { ...this.isolatedEnv(tmpRoot), ...options.extraEnv },
     });
 
     if (result.error) {
