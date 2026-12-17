@@ -15,6 +15,13 @@ When('I open {string} from {string}', async function (this: DesktopWorld, action
 });
 
 Then(
+  '{string} in the flight sidepane is unavailable because {string}',
+  async function (this: DesktopWorld, action: string, reason: string) {
+    await this.driver.assertSidepaneActionUnavailable(action, reason);
+  },
+);
+
+Then(
   'the {string} dialog shows the map preview for {string}',
   async function (this: DesktopWorld, title: string, recordingName: string) {
     if (title !== 'Export map video') throw new Error(`map previews live in "Export map video", not "${title}"`);

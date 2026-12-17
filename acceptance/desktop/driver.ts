@@ -1865,6 +1865,12 @@ export class DesktopAppDriver {
     });
   }
 
+  async assertSidepaneActionUnavailable(label: string, reason: string): Promise<void> {
+    const button = this.sidepane().locator('.archive-clips-summary').getByRole('button', { name: label, exact: true });
+    await poll(`"${label}" to be unavailable because "${reason}"`, async () =>
+      (await button.getAttribute('aria-disabled')) === 'true' && (await button.getAttribute('title')) === reason);
+  }
+
   private dialog(title: string): Locator {
     return this.requirePage().getByRole('dialog', { name: title, exact: true });
   }
