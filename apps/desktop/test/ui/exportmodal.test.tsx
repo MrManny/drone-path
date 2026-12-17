@@ -19,14 +19,17 @@ vi.mock('../../ui/components/ExportPreview.js', () => ({
     size,
     frame,
     note,
+    previewSession,
   }: {
     config: RenderConfig;
     size: { width: number; height: number };
     frame: number;
     note?: boolean;
+    previewSession?: UiSession | null;
   }) => (
     <div
       data-testid="export-preview"
+      data-preview-file={previewSession?.fileName ?? ''}
       data-codec={config.codec}
       data-size={`${size.width}x${size.height}`}
       data-frame={frame}
@@ -944,6 +947,23 @@ describe('ExportModal decoupled archive clip flow (#496)', () => {
     emitDone({ status: 'ok', summary: { ...SUMMARY, video: ARCHIVE_CLIP.path } });
     await screen.findByRole('button', { name: 'Reveal in folder' });
     expect(document.querySelector('.phase-status')?.textContent).toBe('Export finished.');
+  });
+
+  it('loads the archive clip preview once and hands it to the preview', async () => {
+    const previewArchiveClip = vi.fn(async () => ({
+      ...SESSION,
+      fileName: 'harbor-pass.mp4',
+      video: { ...SESSION.video, frames: 90 },
+    }));
+    installBridge({ previewArchiveClip });
+    render(<ArchiveHarness />);
+    await waitFor(() =>
+      expect(screen.getByTestId('export-preview').getAttribute('data-preview-file')).toBe('harbor-pass.mp4'),
+    );
+    expect(previewArchiveClip).toHaveBeenCalledTimes(1);
+    expect(previewArchiveClip).toHaveBeenCalledWith(
+      expect.objectContaining({ path: ARCHIVE_CLIP.path }),
+    );
   });
 
   it('asks for in-app replace confirmation before starting export on an existing output path', async () => {

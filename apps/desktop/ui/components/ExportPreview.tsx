@@ -7,7 +7,6 @@ import { useMemo } from 'react';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveClipDto, UiSession } from '../../shared/ipc.js';
 import type { RenderConfig } from 'drone-path-engine/config';
-import { useArchiveClipPreview } from '../hooks/useArchiveClipPreview.js';
 import { useSceneIsland } from '../hooks/useSceneIsland.js';
 import { archiveClipScene, examplePreviewScene, restyleSession } from '../lib/restylemeta.js';
 import 'leaflet/dist/leaflet.css';
@@ -34,12 +33,7 @@ export function ExportPreview({
 }: ExportPreviewProps) {
   const t = useTranslation();
   const { width, height } = size;
-  const ownPreviewSession = useArchiveClipPreview(
-    clip,
-    config,
-    previewSession === undefined && !session,
-  );
-  const activeSession = session ?? (previewSession !== undefined ? previewSession : ownPreviewSession);
+  const activeSession = session ?? previewSession ?? null;
   const data = useMemo(() => {
     if (activeSession?.scene) return restyleSession(activeSession, config, { width, height });
     if (clip) return archiveClipScene(clip, config, { width, height });

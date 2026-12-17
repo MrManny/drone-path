@@ -237,7 +237,7 @@ describe('ExportPreview output framing', () => {
     expect(screen.getByText('harbor-pass.mp4')).toBeTruthy();
   });
 
-  it('loads real altitude and speed telemetry for archive clip previews without replacing the player session', async () => {
+  it('plans archive clip previews from the loaded preview session telemetry', async () => {
     const clip: ArchiveClipDto = {
       path: 'E:\\Flights\\harbor-pass.mp4',
       size: 1000,
@@ -261,7 +261,7 @@ describe('ExportPreview output framing', () => {
       ]],
       error: null,
     };
-    const previewArchiveClip = vi.fn(async () => ({
+    const previewSession: UiSession = {
       ...SESSION,
       scene: {
         ...DATA,
@@ -269,12 +269,12 @@ describe('ExportPreview output framing', () => {
         speed: [5.2, 6.4, 7.1],
         hud: { heading: true, alt: true, speed: true },
       },
-    }));
-    (window as { dronepath?: unknown }).dronepath = { previewArchiveClip };
+    };
 
     render(
       <ExportPreview
         session={null}
+        previewSession={previewSession}
         clip={clip}
         config={{ ...CONFIG, hud: { heading: true, alt: true, speed: true } }}
         size={{ width: 1280, height: 720 }}
@@ -283,18 +283,13 @@ describe('ExportPreview output framing', () => {
       />,
     );
 
-    await waitFor(() => expect(previewArchiveClip).toHaveBeenCalledWith({
-      path: clip.path,
-      settings: expect.objectContaining({ hud: { heading: true, alt: true, speed: true } }),
-    }));
-    await waitFor(() =>
-      expect(scene().update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          alt: [45, 50, 55],
-          speed: [5.2, 6.4, 7.1],
-          hud: { heading: true, alt: true, speed: true },
-        }),
-      ),
+    await waitFor(() => expect(boot.calls).toHaveLength(1));
+    expect(boot.calls[0].data).toEqual(
+      expect.objectContaining({
+        alt: [45, 50, 55],
+        speed: [5.2, 6.4, 7.1],
+        hud: { heading: true, alt: true, speed: true },
+      }),
     );
     expect(screen.getByText('harbor-pass.mp4')).toBeTruthy();
 
