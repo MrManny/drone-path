@@ -136,22 +136,22 @@ describe('ArchiveExportModal guidance, scopes, and replace confirmation', () => 
     const { dialog } = renderModal();
     expect(within(dialog).getByLabelText('Redact launch area')).toBeTruthy();
     expect(within(dialog).getByText(/Trims points near takeoff and landing/)).toBeTruthy();
-    expect(within(dialog).queryByLabelText('Include camera gaze footprints')).toBeNull();
+    expect(within(dialog).queryByLabelText('Include camera view')).toBeNull();
     expect(within(dialog).queryByLabelText('Offline map (no online basemaps)')).toBeNull();
 
     fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'html' } });
     expect(within(dialog).getByRole('group', { name: 'Privacy and map options' })).toBeTruthy();
-    expect(within(dialog).getByText(/estimated camera ground coverage/)).toBeTruthy();
+    expect(within(dialog).getByText(/estimated camera view along the flight path/)).toBeTruthy();
     expect(within(dialog).getByText(/Bundles offline vector terrain/)).toBeTruthy();
 
     const redact = within(dialog).getByLabelText<HTMLInputElement>('Redact launch area');
-    const gaze = within(dialog).getByLabelText<HTMLInputElement>('Include camera gaze footprints');
+    const gaze = within(dialog).getByLabelText<HTMLInputElement>('Include camera view');
     expect(gaze.disabled).toBe(false);
     fireEvent.click(redact);
     expect(gaze.disabled).toBe(true);
 
     fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'kml' } });
-    expect(within(dialog).queryByLabelText('Include camera gaze footprints')).toBeNull();
+    expect(within(dialog).queryByLabelText('Include camera view')).toBeNull();
     expect(within(dialog).queryByLabelText('Offline map (no online basemaps)')).toBeNull();
   });
 
