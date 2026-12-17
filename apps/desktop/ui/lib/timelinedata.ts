@@ -155,8 +155,7 @@ function nearestValueAt(points: readonly Point[], time: number, maxDistance: num
   return (previousDistance <= nextDistance ? previous : next)?.value ?? null;
 }
 
-// Shot ends are exclusive so adjacent shots never overlap, except the last shot, whose end
-// is the final frame of the recording and still belongs to it.
+// The last shot keeps its end so the final frame of the recording still belongs to a shot.
 export function shotIndexAt(shots: readonly KinematicShot[], time: number): number {
   return shots.findIndex(
     ({ startSec, endSec }, index) =>
