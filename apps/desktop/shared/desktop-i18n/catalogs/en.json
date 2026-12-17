@@ -452,7 +452,7 @@
   "trackSaveModal.busyClose": "Exporting telemetry. Wait for it to finish.",
   "trackSaveModal.exportTelemetry": "Export telemetry",
   "trackSaveModal.revealInFolder": "Reveal in folder",
-  "trackSaveModal.savedToFolder": "Saved to your export folder.",
+  "trackSaveModal.savedToFolder": "Saved to the location you chose.",
   "trackSaveModal.telemetryExportProgress": "Telemetry export progress",
   "tracksave.finished": "Telemetry exported.",
   "tracksave.saving": "Exporting telemetry…",
