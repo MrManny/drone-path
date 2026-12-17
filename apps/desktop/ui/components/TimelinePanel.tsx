@@ -12,6 +12,8 @@ import { useLocale, useTranslation } from '../lib/i18n.js';
 import {
   laneLabel,
   lanePlot,
+  shotAt,
+  shotIndexAt,
   shotLabel,
   shotMetadataReadouts,
   timelineReadouts,
@@ -72,11 +74,7 @@ export function TimelinePanel({
     subscribe,
     () => {
       if (!hasData || !data || data.shots.length === 0 || !(fps > 0) || !frame) return -1;
-      const tSec = frame.get() / fps;
-      return data.shots.findIndex(
-        ({ startSec, endSec: shotEnd }, index) =>
-          tSec >= startSec && (tSec < shotEnd || (index === data.shots.length - 1 && tSec <= shotEnd)),
-      );
+      return shotIndexAt(data.shots, frame.get() / fps);
     },
     () => -1,
   );
@@ -170,7 +168,7 @@ export function TimelinePanel({
   if (hover !== null && pointerTime !== null) {
     tooltipFraction = hover;
     tooltipTime = pointerTime;
-    tooltipShot = hoveredShot ?? data?.shots.find(({ startSec, endSec: shotEnd }) => pointerTime >= startSec && pointerTime < shotEnd);
+    tooltipShot = hoveredShot ?? (data ? shotAt(data.shots, pointerTime) : undefined);
   } else if (focusedShot && fps > 0) {
     const viewStartSec = view.start / fps;
     const viewEndSec = (view.start + view.span) / fps;
@@ -183,7 +181,7 @@ export function TimelinePanel({
     const playheadSec = currentFrame / fps;
     tooltipFraction = Math.max(0, Math.min(1, timelinePercent(view, currentFrame) / 100));
     tooltipTime = playheadSec;
-    tooltipShot = data?.shots.find(({ startSec, endSec: shotEnd }) => playheadSec >= startSec && playheadSec < shotEnd);
+    tooltipShot = data ? shotAt(data.shots, playheadSec) : undefined;
   }
 
   const tooltipReadouts =
