@@ -135,6 +135,7 @@ export function ModalHost({
           phase={trackSave.phase}
           dismissible={dismissible}
           onReveal={trackSave.reveal}
+          onRetry={trackSave.save}
           onClose={closeOverlay}
         />
       ) : null;

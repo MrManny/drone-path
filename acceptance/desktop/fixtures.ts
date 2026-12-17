@@ -228,6 +228,11 @@ export class DesktopFixtureWorkspace {
   }
 
   /** Puts a non-empty directory where the app state file belongs, so every later save fails on any platform. */
+  /** A plain file at `name` makes any export saved inside it fail. */
+  blockExportFolder(name: string): void {
+    fs.writeFileSync(this.exportPath(name), '', 'utf8');
+  }
+
   blockAppStateWrites(): void {
     fs.rmSync(this.appStateFile, { force: true });
     fs.mkdirSync(this.appStateFile);

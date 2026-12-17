@@ -31,8 +31,9 @@ export function DialogShell({
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Focus belongs on the dialog, not the opener behind the scrim; closing
-  // returns it. Tab stays inside the panel for the same reason.
-  useModalFocus(panelRef);
+  // returns it. Tab stays inside the panel for the same reason, and Escape
+  // over a stacked dialog dismisses it like the header Close.
+  useModalFocus(panelRef, blockedReason === undefined ? onClose : undefined);
 
   // A phase change unmounts the old phase's action; focus follows to the new
   // primary action (or the panel) so it never lands on <body>.

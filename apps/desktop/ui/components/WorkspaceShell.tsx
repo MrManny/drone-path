@@ -7,6 +7,7 @@ import type { Dialogs } from '../hooks/useDialogs.js';
 import type { PlaybackActionHandlers } from '../hooks/usePlayerHotkeys.js';
 import { usePlayerHotkeys } from '../hooks/usePlayerHotkeys.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
+import { dismissStackedModal } from '../lib/modalstack.js';
 import type { MenuItemId } from '../lib/menumodel.js';
 import { MenuBar } from './MenuBar.js';
 import { TimelinePanel } from './TimelinePanel.js';
@@ -79,7 +80,10 @@ export function WorkspaceShell({
     dispatchDialog({ type: mapAppearanceOpen ? 'close' : 'openMapAppearance' });
   }, [mapAppearanceOpen, dispatchDialog]);
 
+  // Escape answers a prompt stacked over a dialog without closing the dialog
+  // beneath it, which still holds the user's export.
   const closeOverlay = useCallback(() => {
+    if (dismissStackedModal()) return;
     if (onCloseLocalOverlay) onCloseLocalOverlay();
     else dispatchDialog({ type: 'close' });
   }, [dispatchDialog, onCloseLocalOverlay]);

@@ -1,4 +1,4 @@
-import { Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 
 import type { DesktopWorld } from './world.js';
 
@@ -42,6 +42,18 @@ When('I start the export and save it as {string}', { timeout: EXPORT_TIMEOUT_MS 
   fileName: string,
 ) {
   await this.driver.startExportAndSaveAs(fileName);
+});
+
+Given('the export folder contains a file named {string}', function (this: DesktopWorld, name: string) {
+  this.driver.blockExportFolder(name);
+});
+
+When('I choose {string} and save it as {string}', async function (this: DesktopWorld, label: string, fileName: string) {
+  await this.driver.chooseAndSaveAs(label, fileName);
+});
+
+Then('the {string} dialog offers {string}', async function (this: DesktopWorld, title: string, label: string) {
+  await this.driver.assertDialogOffers(title, label);
 });
 
 When('I export a GPX track to {string}', async function (this: DesktopWorld, fileName: string) {

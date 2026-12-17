@@ -3,6 +3,9 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
 
+import { enterModal, isTopModal } from '../lib/modalstack.js';
+import { useLatestRef } from './useLatestRef.js';
+
 // Everything a keyboard user can reach inside the panel; surfaces that manage
 // their own roving focus (like menu rows) or inert credits opt out with tabindex="-1".
 const FOCUSABLE =
@@ -11,16 +14,23 @@ const FOCUSABLE =
 /**
  * Modal focus for dialogs and overlays: focus moves in on open, returns to the
  * opener on close, and Tab wraps within the panel so focus cannot leave it.
+ * When dialogs stack, only the topmost one traps Tab, and `onDismiss` lets
+ * Escape close that one alone.
  */
-export function useModalFocus(panelRef: RefObject<HTMLElement | null>): void {
+export function useModalFocus(
+  panelRef: RefObject<HTMLElement | null>,
+  onDismiss?: () => void,
+): void {
+  const onDismissRef = useLatestRef(onDismiss);
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const opener = document.activeElement as HTMLElement | null;
+    const leaveModal = enterModal({ panel, dismiss: () => onDismissRef.current?.() });
     panel.focus();
 
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || !isTopModal(panel)) return;
       const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const first = items[0];
       const last = items[items.length - 1];
@@ -41,7 +51,8 @@ export function useModalFocus(panelRef: RefObject<HTMLElement | null>): void {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      leaveModal();
       opener?.focus();
     };
-  }, [panelRef]);
+  }, [panelRef, onDismissRef]);
 }
