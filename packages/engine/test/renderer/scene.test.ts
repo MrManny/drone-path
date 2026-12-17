@@ -6,6 +6,7 @@ import type { LatLngExpression } from 'leaflet';
 import { createScene } from '../../src/renderer/scene.js';
 import type { LeafletApi, SceneData } from '../../src/renderer/scene.js';
 import { themeFor } from '../../src/renderer/theme.js';
+import { TILE_SOURCES } from '../../src/tilesources.js';
 
 interface PolylineRecord {
   points: Array<[number, number]>;
@@ -187,6 +188,7 @@ function sceneData(overrides: Partial<SceneData> = {}): SceneData {
     style: 'satellite',
     trailColor: null,
     tileUrl: '/tiles/satellite/{z}/{x}/{y}.png',
+    tileSource: TILE_SOURCES.satellite,
     view: 'overview',
     width: 768,
     height: 768,
@@ -592,6 +594,7 @@ describe('Scene.update', () => {
       sceneData({
         style: 'topo',
         tileUrl: '/tiles/topo/{z}/{x}/{y}.png',
+        tileSource: TILE_SOURCES.topo,
         attribution: 'Topo Attribution',
       }),
     );

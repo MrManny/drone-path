@@ -8,7 +8,7 @@ import { errorMessage } from 'drone-path-core/errors';
 import type { TileCoord } from './plan.js';
 import { solidPng } from './png.js';
 import { tilePaths } from './tilecache.js';
-import { TILE_SOURCES } from './renderer/tilesources.js';
+import { TILE_SOURCES } from './tilesources.js';
 import { VERSION } from './version.js';
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

@@ -1,5 +1,6 @@
 import type { MapStyle } from 'drone-path-engine/config';
-import { TILE_SOURCES, parseAttributionCredits } from 'drone-path-engine/renderer/tilesources';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
+import { parseAttributionCredits } from 'drone-path-engine/renderer/tilesources';
 import type { AttributionSegment } from 'drone-path-engine/renderer/tilesources';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 

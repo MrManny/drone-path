@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { el, mapMarkup, sceneCss } from '../../src/renderer/dom.js';
 import { themeFor } from '../../src/renderer/theme.js';
-import { TILE_SOURCES } from '../../src/renderer/tilesources.js';
+import { TILE_SOURCES } from '../../src/tilesources.js';
 
 describe('sceneCss', () => {
   it.for([

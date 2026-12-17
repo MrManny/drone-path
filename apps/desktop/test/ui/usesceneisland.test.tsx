@@ -3,6 +3,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 import type { SceneIslandOptions } from '../../ui/hooks/useSceneIsland.js';
 import { useSceneIsland } from '../../ui/hooks/useSceneIsland.js';
 import type { FakeObserver } from './harness.js';
@@ -30,6 +31,7 @@ vi.mock('leaflet', () => ({ default: {} }));
 const DATA = {
   style: 'satellite',
   tileUrl: '/tiles/satellite/{z}/{x}/{y}.png',
+  tileSource: TILE_SOURCES.satellite,
   view: 'overview',
   trailColor: null,
   width: 768,

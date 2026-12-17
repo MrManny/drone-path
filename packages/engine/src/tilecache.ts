@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import type { MapStyle } from './config.js';
 import type { TileCoord } from './plan.js';
-import { TILE_SOURCES } from './renderer/tilesources.js';
+import { TILE_SOURCES } from './tilesources.js';
 
 function cacheKeyFor(style: MapStyle): string {
   return TILE_SOURCES[style].cacheKey;

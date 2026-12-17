@@ -2,7 +2,7 @@ import { MIN_DIMENSION } from './config.js';
 import type { MapStyle, RenderConfig } from './config.js';
 import { project } from 'drone-path-core/geo';
 import type { Bbox, MercatorPixel } from 'drone-path-core/geo';
-import { TILE_SOURCES } from './renderer/tilesources.js';
+import { TILE_SOURCES } from './tilesources.js';
 
 export interface TileCoord {
   z: number;

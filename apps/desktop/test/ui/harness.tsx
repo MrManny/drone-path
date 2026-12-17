@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import type { Bbox } from 'drone-path-core/geo';
 import type { UiSession } from '../../shared/ipc.js';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 
 type FrameCallback = (now: number) => void;
 
@@ -78,6 +79,7 @@ export const SESSION: UiSession & { scene: SceneData; bbox: Bbox } = {
     style: 'satellite',
     trailColor: null,
     tileUrl: '/tiles/satellite/{z}/{x}/{y}.png',
+    tileSource: TILE_SOURCES.satellite,
     view: 'overview',
     width: 768,
     height: 768,
