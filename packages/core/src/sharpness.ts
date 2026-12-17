@@ -11,10 +11,19 @@ export const SHARPNESS_ANALYZER_VERSION = '1';
 export const SHARPNESS_ANALYSIS_WIDTH = 640;
 export const DEFAULT_MIN_EDGE_COVERAGE = 0.002;
 
+// Persisted scores are keyed by version, so changing these requires bumping SHARPNESS_ANALYZER_VERSION.
+const EDGE_HIGH = (30 / 255).toPrecision(6);
+const EDGE_LOW = (15 / 255).toPrecision(6);
+
 export interface SharpnessAnalyzer {
   method: string;
   version: string;
 }
+
+export const SHARPNESS_ANALYZER: Readonly<SharpnessAnalyzer> = Object.freeze({
+  method: SHARPNESS_ANALYZER_METHOD,
+  version: SHARPNESS_ANALYZER_VERSION,
+});
 
 export interface FrameSharpness {
   sharpnessScore: number | null;
@@ -123,8 +132,8 @@ export function buildSharpnessFilterGraph(options?: SharpnessFilterGraphOptions)
   stages.push(
     `scale=${analysisWidth}:-2:flags=area`,
     'format=gray',
-    'blurdetect=high=0.117647:low=0.0588235:radius=50:planes=1',
-    'edgedetect=low=0.0588235:high=0.117647:mode=wires',
+    `blurdetect=high=${EDGE_HIGH}:low=${EDGE_LOW}:radius=50:planes=1`,
+    `edgedetect=low=${EDGE_LOW}:high=${EDGE_HIGH}:mode=wires`,
     'signalstats',
     'metadata=mode=print:file=-',
   );
@@ -191,10 +200,7 @@ export function scoreSharpnessSample(
 ): FrameSharpness {
   const normalizedCoverage = Number.isFinite(edgeCoverage) ? clamp(edgeCoverage, 0, 1) : 0;
   const roundedCoverage = roundTo(normalizedCoverage, 6);
-  const analyzer: SharpnessAnalyzer = {
-    method: SHARPNESS_ANALYZER_METHOD,
-    version: SHARPNESS_ANALYZER_VERSION,
-  };
+  const analyzer = SHARPNESS_ANALYZER;
 
   if (
     blurWidth === null ||
@@ -435,10 +441,7 @@ export async function analyzeClipSharpness(
   }
 
   return {
-    analyzer: {
-      method: SHARPNESS_ANALYZER_METHOD,
-      version: SHARPNESS_ANALYZER_VERSION,
-    },
+    analyzer: SHARPNESS_ANALYZER,
     mode,
     stride,
     analysisWidth,
