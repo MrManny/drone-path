@@ -9,6 +9,7 @@ import { DialogClose } from './DialogClose.js';
 interface DialogShellProps {
   title: string;
   subtitle?: string;
+  headerNote?: ReactNode;
   onClose: () => void;
   blockedReason?: string;
   closeOnBackdrop?: boolean;
@@ -21,6 +22,7 @@ interface DialogShellProps {
 export function DialogShell({
   title,
   subtitle,
+  headerNote,
   onClose,
   blockedReason,
   closeOnBackdrop = true,
@@ -66,6 +68,7 @@ export function DialogShell({
           <div className="settings-header-titles">
             <h2>{title}</h2>
             {subtitle ? <p className="settings-subtitle">{subtitle}</p> : null}
+            {headerNote}
           </div>
           <DialogClose onClose={onClose} blockedReason={blockedReason} />
         </div>

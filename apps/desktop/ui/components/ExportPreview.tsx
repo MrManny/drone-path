@@ -20,6 +20,8 @@ interface ExportPreviewProps {
   frame: number;
   /** Shows the map-only rule at the decision point (the form phase), once per flow. */
   note?: boolean;
+  /** Shows the size and codec readout inside the preview card. */
+  summary?: boolean;
 }
 
 export function ExportPreview({
@@ -30,6 +32,7 @@ export function ExportPreview({
   size,
   frame,
   note = false,
+  summary = true,
 }: ExportPreviewProps) {
   const t = useTranslation();
   const { width, height } = size;
@@ -50,7 +53,7 @@ export function ExportPreview({
         style={
           {
             aspectRatio: `${width} / ${height}`,
-            '--export-preview-cap': `calc(300px * ${width} / ${height})`,
+            '--export-preview-cap': `calc(clamp(140px, calc(100vh - 350px), 300px) * ${width} / ${height})`,
           } as CSSProperties
         }
       >
@@ -60,11 +63,13 @@ export function ExportPreview({
         <div className="export-preview-head">
           <h3 className="preview-title">{t('exportPreview.outputPreview')}</h3>
         </div>
-        <div className="export-output-meta">
-          <span className="readout">{`${width}×${height}`}</span>
-          <span className="readout" aria-hidden="true"> · </span>
-          <span className="readout">{codecLabel}</span>
-        </div>
+        {summary ? (
+          <div className="export-output-meta">
+            <span className="readout">{`${width}×${height}`}</span>
+            <span className="readout" aria-hidden="true"> · </span>
+            <span className="readout">{codecLabel}</span>
+          </div>
+        ) : null}
         {clip ? (
           <p className="export-preview-target hint" title={clip.path}>
             {leafName(clip.path)}
