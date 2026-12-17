@@ -26,7 +26,7 @@ describe('parseAttributionCredits', () => {
       [
         { text: 'Imagery © ' },
         { text: 'Esri', href: 'https://www.esri.com/' },
-        { text: ', Maxar, Earthstar Geographics, and the GIS User Community' },
+        { text: ', Vantor, Earthstar Geographics, and the GIS User Community' },
       ],
     ]);
     expect(parseAttributionCredits(TILE_SOURCES.topo.attribution)).toEqual([

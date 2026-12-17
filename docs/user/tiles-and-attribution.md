@@ -2,7 +2,7 @@
 
 ## Sources
 
-- `satellite`: Esri World Imagery — attribution *Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community* (Esri usage limits apply).
+- `satellite`: Esri World Imagery — attribution *Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community* (Esri usage limits apply).
 - `topo`: OpenTopoMap — attribution *© OpenStreetMap contributors, SRTM | Style: © OpenTopoMap (CC-BY-SA)*.
 
 ## Fetching and caching

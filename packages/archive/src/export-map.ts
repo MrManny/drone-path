@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { BASEMAPS as SHARED_BASEMAPS } from 'drone-path-core/basemaps';
 import type { LatLon } from 'drone-path-core/geo';
 
 interface MapClip {
@@ -16,23 +17,14 @@ export interface MapFlight {
 }
 
 const require = createRequire(import.meta.url);
-// The video renderer has a self-contained module graph and serves tiles through its local cache.
 const BASEMAPS = {
   satellite: {
+    ...SHARED_BASEMAPS.satellite,
+    // The token endpoint is part of ArcGIS Location Platform, whose terms add a "Powered by Esri" credit.
     url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    subdomains: [''],
-    attribution:
-      '<a href="https://www.esri.com/">Powered by Esri</a> | Imagery &copy; Esri, Vantor, Earthstar Geographics, and the GIS User Community',
-    maxZoom: 19,
+    attribution: `<a href="https://www.esri.com/">Powered by Esri</a> | ${SHARED_BASEMAPS.satellite.attribution}`,
   },
-  topo: {
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    subdomains: ['a', 'b', 'c'],
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
-    maxZoom: 19,
-    maxNativeZoom: 17,
-  },
+  topo: SHARED_BASEMAPS.topo,
 };
 const tileOrigins = [...new Set(Object.values(BASEMAPS).flatMap(({ url, subdomains }) =>
   subdomains.map((subdomain) => new URL(url.replace('{s}', subdomain)).origin),

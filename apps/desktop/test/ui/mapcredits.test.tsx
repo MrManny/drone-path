@@ -19,7 +19,7 @@ describe('buildMapCredits', () => {
     expect(credits.entries).toHaveLength(1);
     expect(credits.entries[0].layer).toBe('Imagery');
     expect(credits.entries[0].segments.map((s) => s.text).join('')).toContain(
-      'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+      'Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     );
   });
 
