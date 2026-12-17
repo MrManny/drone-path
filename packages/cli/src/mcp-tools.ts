@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { indexedClipPathCandidates } from 'drone-path-archive/clip-lookup';
 import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/export';
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
@@ -69,6 +70,7 @@ import {
   assertPathInAllowedRoots,
   canonicalizePath,
   createAllowedRootsFilter,
+  isPathInAllowedRoots,
   isPathWithinRoot,
 } from './mcp-paths.js';
 
@@ -98,13 +100,16 @@ function allowedCandidates(
 ): { canonical: string; candidates: string[] } | null {
   try {
     const canonical = assertPathInAllowedRoots(clipPath, allowedRoots);
-    return { canonical, candidates: [canonical, path.resolve(clipPath)] };
+    const candidates = indexedClipPathCandidates(clipPath)
+      .filter((candidate) => isPathInAllowedRoots(candidate, allowedRoots));
+    return { canonical, candidates: [...new Set([canonical, ...candidates])] };
   } catch {
     return null;
   }
 }
 
-// Scans index realpaths, so a clip is found by its canonical path or the path as given.
+// Scans index realpaths, so a clip is found by its canonical path first, then by any archive
+// lookup candidate inside the allowed roots.
 // Out-of-root paths are skipped here and rejected by the caller's per-range check.
 function readMarkerArchiveMeta(
   archiveDb: string,
