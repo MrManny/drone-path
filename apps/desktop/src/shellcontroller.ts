@@ -207,14 +207,32 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     return archiveService;
   }
 
-  function resolveArchivePlayback(raw: unknown) {
-    if (!session) throw new Error('session not initialized');
-    const request = parseOpenArchiveClipRequest(raw);
-    const resolved = path.resolve(request.path);
+  // Defaults stay lenient because callers also accept clips outside the archive.
+  function assertClipAvailable(
+    resolved: string,
+    {
+      requireIndexed = false,
+      requireService = false,
+      requireFile = true,
+    }: {
+      requireIndexed?: boolean;
+      requireService?: boolean;
+      requireFile?: boolean;
+    } = {},
+  ): void {
+    const service = requireService ? requireArchiveService() : archiveService;
+    if (!service) return;
+    const availability = service.clipAvailability(resolved);
+    if (requireIndexed && availability === null) {
+      throw codedDesktopError(
+        'FS_NOT_FOUND',
+        `archive clip not found: ${resolved}`,
+        { name: path.basename(resolved) },
+      );
+    }
     if (
-      archiveService &&
-      (archiveService.clipAvailability(resolved) === 'offline' ||
-        (isRecordingName(resolved) && !archiveService.fileExists(resolved)))
+      availability === 'offline' ||
+      (requireFile && !service.fileExists(resolved))
     ) {
       throw codedDesktopError(
         'ARCHIVE_CLIP_OFFLINE',
@@ -222,6 +240,13 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         { name: path.basename(resolved), path: resolved },
       );
     }
+  }
+
+  function resolveArchivePlayback(raw: unknown) {
+    if (!session) throw new Error('session not initialized');
+    const request = parseOpenArchiveClipRequest(raw);
+    const resolved = path.resolve(request.path);
+    assertClipAvailable(resolved, { requireFile: isRecordingName(resolved) });
     return { session, resolved, settings: request.settings };
   }
 
@@ -260,17 +285,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         { name: path.basename(resolved) },
       );
     }
-    if (
-      archiveService &&
-      (archiveService.clipAvailability(resolved) === 'offline' ||
-        !archiveService.fileExists(resolved))
-    ) {
-      throw codedDesktopError(
-        'ARCHIVE_CLIP_OFFLINE',
-        `recording is offline or missing: ${resolved}`,
-        { name: path.basename(resolved), path: resolved },
-      );
-    }
+    assertClipAvailable(resolved);
     return resolved;
   }
 
@@ -498,22 +513,10 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         throw codedDesktopError('INVALID_REQUEST', 'clip path must not be empty');
       }
       const resolved = path.resolve(clipPath);
-      const service = requireArchiveService();
-      const availability = service.clipAvailability(resolved);
-      if (availability === null) {
-        throw codedDesktopError(
-          'FS_NOT_FOUND',
-          `archive clip not found: ${resolved}`,
-          { name: path.basename(resolved) },
-        );
-      }
-      if (availability === 'offline' || !service.fileExists(resolved)) {
-        throw codedDesktopError(
-          'ARCHIVE_CLIP_OFFLINE',
-          `recording is offline or missing: ${resolved}`,
-          { name: path.basename(resolved), path: resolved },
-        );
-      }
+      assertClipAvailable(resolved, {
+        requireIndexed: true,
+        requireService: true,
+      });
       return resolved;
     },
     beginArchiveExportPick(format?: unknown): {
