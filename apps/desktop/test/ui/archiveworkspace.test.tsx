@@ -428,6 +428,12 @@ describe('Unified archive-first explorer shell', () => {
     expect(within(offlineButton).getByText('0:05')).toBeTruthy();
     fireEvent.click(offlineButton);
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
+
+    const offlineReveal = screen.getByRole<HTMLButtonElement>('button', { name: 'Reveal DJI_0002.MP4 in folder' });
+    expect(offlineReveal.disabled).toBe(true);
+    expect(offlineReveal.title).toBe(offlineButton.title);
+    expect(offlineReveal.title).toMatch(/^Offline or missing at .*DJI_0002\.MP4\. Reconnect the drive or rescan\.$/);
+    expect(screen.getByRole('button', { name: 'Reveal DJI_0001.MP4 in folder' }).title).toBe('Reveal in folder');
   });
 
   it('swaps the main pane to PlayerStage without unmounting the sidepane', async () => {

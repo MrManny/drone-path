@@ -62,10 +62,12 @@ function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTr
 
 function RevealClip({ clip, onRevealClip }: { clip: Clip; onRevealClip: ClipActions['onRevealClip'] }) {
   const t = useTranslation();
+  const offline = clip.availability === 'offline';
   return (
     <button type="button" className="archive-clip-reveal"
       aria-label={t('archiveWorkspace.revealClipLabel', { name: leafName(clip.path) })}
-      title={t('archiveWorkspace.revealClip')} disabled={clip.availability === 'offline'}
+      title={offline ? t('archiveWorkspace.offlineClipHint', { path: clip.path }) : t('archiveWorkspace.revealClip')}
+      disabled={offline}
       onClick={() => onRevealClip(clip.path)}>
       <FolderOpen aria-hidden="true" />
     </button>
