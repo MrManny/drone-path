@@ -1175,3 +1175,41 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(menuItem('Map layout').getAttribute('aria-disabled')).toBe('true');
   });
 });
+
+describe('replace prompt stacked over the telemetry dialog', () => {
+  it('keeps Tab with the prompt and lets Escape cancel only the prompt', async () => {
+    const harness = installBridge();
+    harness.bridge.pickTrackOutput
+      .mockResolvedValueOnce({ ok: true, path: '/exports/flight.gpx' })
+      .mockResolvedValueOnce({ ok: true, path: '/exports/flight.gpx', exists: true });
+    harness.bridge.saveTrack.mockResolvedValueOnce({
+      ok: false,
+      code: 'FS_DISK_FULL',
+      detail: 'disk full',
+    } as IpcAck);
+
+    openWorkspace();
+    await commitLoaded(harness);
+    clickMenuItem('Export telemetry…');
+    const dialog = await screen.findByRole('dialog', { name: 'Export telemetry' });
+    const tryAgain = await within(dialog).findByRole('button', { name: 'Try again' });
+
+    fireEvent.click(tryAgain);
+    const prompt = await screen.findByRole('dialog', { name: 'Replace existing file?' });
+    const cancel = within(prompt).getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    expect(fireEvent.keyDown(cancel, { key: 'Tab' })).toBe(true);
+    expect(document.activeElement).toBe(cancel);
+
+    await act(async () => {
+      fireEvent.keyDown(prompt, { key: 'Escape' });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Replace existing file?' })).toBeNull();
+    expect(
+      within(screen.getByRole('dialog', { name: 'Export telemetry' })).getByRole('button', {
+        name: 'Try again',
+      }),
+    ).toBeTruthy();
+    expect(harness.bridge.saveTrack).toHaveBeenCalledTimes(1);
+  });
+});

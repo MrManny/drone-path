@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { useRef } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useModalFocus } from '../../ui/hooks/useModalFocus.js';
+import { dismissStackedModal } from '../../ui/lib/modalstack.js';
 
 afterEach(cleanup);
 
@@ -182,5 +183,75 @@ describe('useModalFocus', () => {
     document.body.focus();
     expect(fireEvent.keyDown(document.body, { key: 'Tab', shiftKey: true })).toBe(false);
     expect(document.activeElement).toBe(panel());
+  });
+
+  describe('stacked panels', () => {
+    function NamedPanel({ name, onDismiss }: { name: string; onDismiss?: () => void }) {
+      const panelRef = useRef<HTMLDivElement | null>(null);
+      useModalFocus(panelRef, onDismiss);
+      return (
+        <div ref={panelRef} tabIndex={-1} data-testid={name}>
+          <button>{`${name} first`}</button>
+          <button>{`${name} middle`}</button>
+          <button>{`${name} last`}</button>
+        </div>
+      );
+    }
+
+    function Stacked({
+      prompt,
+      onDismissDialog,
+      onDismissPrompt,
+    }: {
+      prompt: boolean;
+      onDismissDialog?: () => void;
+      onDismissPrompt?: () => void;
+    }) {
+      return (
+        <>
+          <NamedPanel name="dialog" onDismiss={onDismissDialog} />
+          {prompt ? <NamedPanel name="prompt" onDismiss={onDismissPrompt} /> : null}
+        </>
+      );
+    }
+
+    const button = (name: string) => screen.getByRole('button', { name });
+
+    it('lets only the topmost panel trap Tab', () => {
+      render(<Stacked prompt />);
+      const middle = button('prompt middle');
+      middle.focus();
+      expect(fireEvent.keyDown(middle, { key: 'Tab' })).toBe(true);
+      expect(document.activeElement).toBe(middle);
+
+      const last = button('prompt last');
+      last.focus();
+      expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+      expect(document.activeElement).toBe(button('prompt first'));
+    });
+
+    it('hands the Tab trap back to the panel beneath once the top one closes', () => {
+      const view = render(<Stacked prompt />);
+      view.rerender(<Stacked prompt={false} />);
+      const last = button('dialog last');
+      last.focus();
+      expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+      expect(document.activeElement).toBe(button('dialog first'));
+    });
+
+    it('dismisses only the topmost panel when dialogs stack', () => {
+      const onDismissDialog = vi.fn();
+      const onDismissPrompt = vi.fn();
+      const view = render(
+        <Stacked prompt onDismissDialog={onDismissDialog} onDismissPrompt={onDismissPrompt} />,
+      );
+      expect(dismissStackedModal()).toBe(true);
+      expect(onDismissPrompt).toHaveBeenCalledTimes(1);
+      expect(onDismissDialog).not.toHaveBeenCalled();
+
+      view.rerender(<Stacked prompt={false} onDismissDialog={onDismissDialog} />);
+      expect(dismissStackedModal()).toBe(false);
+      expect(onDismissDialog).not.toHaveBeenCalled();
+    });
   });
 });
