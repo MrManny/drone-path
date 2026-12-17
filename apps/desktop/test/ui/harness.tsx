@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
+import type * as Leaflet from 'leaflet';
 import { vi } from 'vitest';
 
 import type { Bbox } from 'drone-path-core/geo';
@@ -153,4 +154,323 @@ export function pointer(
     );
     target.dispatchEvent(event);
   });
+}
+
+type LatLng = { lat: number; lng: number };
+
+const DEFAULT_SW: LatLng = { lat: 46.5, lng: 14.1 };
+const DEFAULT_NE: LatLng = { lat: 46.7, lng: 14.3 };
+
+function boundsOf(sw: LatLng, ne: LatLng) {
+  return { getSouthWest: () => sw, getNorthEast: () => ne };
+}
+
+/**
+ * Leaflet stand-in for `ArchiveMap` tests; build it in `vi.hoisted` and mock `leaflet` with `leafletModuleMock`.
+ */
+export function createLeafletFake() {
+  type Handler = (ev?: unknown) => void;
+  type FakeGroup = { layers: Set<FakeLayer> };
+  interface FakeLayer {
+    options: Record<string, unknown>;
+    handlers: Map<string, Handler[]>;
+    styleHistory: Record<string, unknown>[];
+    tooltip?: string;
+    on: (ev: string, fn: Handler) => FakeLayer;
+    trigger: (ev: string, evData?: unknown) => void;
+    addTo: (group: FakeGroup) => FakeLayer;
+    remove: () => void;
+    setStyle: (opts: Record<string, unknown>) => void;
+    bringToFront: () => void;
+    bringToBack: () => void;
+    bindTooltip: (text: string, opts?: unknown) => FakeLayer;
+    setLatLng: (point: [number, number]) => void;
+  }
+
+  function makeLayer(kind: 'polyline' | 'polygon' | 'circleMarker' | 'marker', options: Record<string, unknown>, points?: [number, number][]): FakeLayer {
+    const handlers = new Map<string, Handler[]>();
+    const layer: FakeLayer = {
+      options: points ? { ...options, _points: points } : options,
+      handlers,
+      styleHistory: [options],
+      on(ev, fn) {
+        const list = handlers.get(ev) ?? [];
+        list.push(fn);
+        handlers.set(ev, list);
+        return layer;
+      },
+      trigger(ev, evData) {
+        for (const fn of handlers.get(ev) ?? []) fn(evData);
+      },
+      addTo(group) {
+        group.layers?.add(layer);
+        return layer;
+      },
+      remove: vi.fn(),
+      setLatLng: vi.fn(),
+      setStyle(opts) {
+        layer.options = { ...layer.options, ...opts };
+        layer.styleHistory.push(opts);
+      },
+      bringToFront: vi.fn(),
+      bringToBack: vi.fn(),
+      bindTooltip(text) {
+        layer.tooltip = text;
+        return layer;
+      },
+    };
+    if (kind === 'polyline') polylines.push(layer);
+    else if (kind === 'polygon') polygons.push(layer);
+    else if (kind === 'circleMarker') circleMarkers.push(layer);
+    return layer;
+  }
+
+  let zoomLevel = 13;
+  let currentCenter = { lat: 46.6, lng: 14.2 };
+  let currentBounds = boundsOf(DEFAULT_SW, DEFAULT_NE);
+  interface FakeTileLayer {
+    url: string;
+    options: Record<string, unknown>;
+    handlers: Map<string, Handler[]>;
+    on: (ev: string, fn: Handler) => FakeTileLayer;
+    off: (ev: string, fn: Handler) => FakeTileLayer;
+    trigger: (ev: string, evData?: unknown) => void;
+    addTo: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+  }
+  const mapHandlers = new Map<string, Handler[]>();
+  const tileLayers: FakeTileLayer[] = [];
+  const polylines: FakeLayer[] = [];
+  const polygons: FakeLayer[] = [];
+  const circleMarkers: FakeLayer[] = [];
+  const startMarkers: { point: [number, number]; options: Record<string, unknown> }[] = [];
+  const canvasInstances: Record<string, unknown>[] = [];
+  const mapCalls: Record<string, unknown>[] = [];
+  const panes = new Map<string, HTMLElement>();
+  // Like Leaflet, every view change ends with a moveend, preceded by zoomend when the zoom changed.
+  function fireMap(ev: string, evData?: unknown) {
+    for (const fn of [...(mapHandlers.get(ev) ?? [])]) fn(evData);
+  }
+
+  const fakeMap = {
+    fitBounds: vi.fn((bounds: { _southWest: { lat: number; lng: number }; _northEast: { lat: number; lng: number } }) => {
+      currentBounds = boundsOf(bounds._southWest, bounds._northEast);
+      currentCenter = {
+        lat: (bounds._southWest.lat + bounds._northEast.lat) / 2,
+        lng: (bounds._southWest.lng + bounds._northEast.lng) / 2,
+      };
+      fireMap('moveend');
+    }),
+    setView: vi.fn((center: [number, number], z: number) => {
+      const zoomChanged = z !== zoomLevel;
+      currentCenter = { lat: center[0], lng: center[1] };
+      zoomLevel = z;
+      if (zoomChanged) fireMap('zoomend');
+      fireMap('moveend');
+    }),
+    getCenter: vi.fn(() => currentCenter),
+    getZoom: vi.fn(() => zoomLevel),
+    panInside: vi.fn(),
+    getBounds: vi.fn(() => currentBounds),
+    getPane: vi.fn((name: string) => panes.get(name)),
+    createPane: vi.fn((name: string) => {
+      const pane = document.createElement('div');
+      panes.set(name, pane);
+      return pane;
+    }),
+    getSize: vi.fn((): [number, number] => [100, 100]),
+    latLngToContainerPoint: vi.fn(([lat, lon]: [number, number]) => {
+      const scale = 1000 * 2 ** (zoomLevel - 13);
+      return [50 + (lon - currentCenter.lng) * scale, 50 - (lat - currentCenter.lat) * scale] as const;
+    }),
+    zoomIn: vi.fn(() => {
+      zoomLevel += 1;
+      for (const fn of mapHandlers.get('zoomend') ?? []) fn();
+    }),
+    zoomOut: vi.fn(() => {
+      zoomLevel -= 1;
+      for (const fn of mapHandlers.get('zoomend') ?? []) fn();
+    }),
+    invalidateSize: vi.fn(),
+    on: vi.fn((ev: string, fn: Handler) => {
+      for (const type of ev.split(' ')) {
+        const list = mapHandlers.get(type) ?? [];
+        list.push(fn);
+        mapHandlers.set(type, list);
+      }
+    }),
+    off: vi.fn((ev: string, fn: Handler) => {
+      for (const type of ev.split(' ')) {
+        mapHandlers.set(type, (mapHandlers.get(type) ?? []).filter((handler) => handler !== fn));
+      }
+    }),
+    once: vi.fn((ev: string, fn: Handler) => {
+      const wrapper: Handler = (evData) => {
+        fakeMap.off(ev, wrapper);
+        fn(evData);
+      };
+      fakeMap.on(ev, wrapper);
+    }),
+    remove: vi.fn(),
+  };
+
+  const L = {
+    map: vi.fn((_el: HTMLElement, opts: Record<string, unknown>) => {
+      mapCalls.push(opts);
+      return fakeMap;
+    }),
+    canvas: vi.fn((opts: Record<string, unknown>) => {
+      const renderer = { _canvasOpts: opts, remove: vi.fn() };
+      canvasInstances.push(renderer);
+      return renderer;
+    }),
+    tileLayer: vi.fn((url: string, options: Record<string, unknown>) => {
+      const handlers = new Map<string, Handler[]>();
+      const tl: FakeTileLayer = {
+        url,
+        options,
+        handlers,
+        on(ev, fn) {
+          const list = handlers.get(ev) ?? [];
+          list.push(fn);
+          handlers.set(ev, list);
+          return tl;
+        },
+        off(ev, fn) {
+          const list = handlers.get(ev);
+          if (list) {
+            handlers.set(
+              ev,
+              list.filter((entry) => entry !== fn),
+            );
+          }
+          return tl;
+        },
+        trigger(ev, evData) {
+          for (const fn of handlers.get(ev) ?? []) fn(evData);
+        },
+        addTo: vi.fn(() => tl),
+        remove: vi.fn(),
+      };
+      tileLayers.push(tl);
+      return tl;
+    }),
+    layerGroup: vi.fn(() => {
+      const layers = new Set<FakeLayer>();
+      const clearLayers = vi.fn(() => {
+        for (const layer of layers) (layer.options.icon as { html?: HTMLElement } | undefined)?.html?.remove();
+        for (const collection of [polylines, circleMarkers]) {
+          collection.splice(0, collection.length, ...collection.filter((layer) => !layers.has(layer)));
+        }
+        layers.clear();
+      });
+      const removeLayer = vi.fn((layer: FakeLayer) => {
+        layers.delete(layer);
+        (layer.options.icon as { html?: HTMLElement } | undefined)?.html?.remove();
+        for (const collection of [polylines, circleMarkers]) {
+          const index = collection.indexOf(layer);
+          if (index >= 0) collection.splice(index, 1);
+        }
+      });
+      const group = {
+        layers,
+        addTo: vi.fn(() => group),
+        clearLayers,
+        removeLayer,
+        remove: clearLayers,
+      };
+      return group;
+    }),
+    latLngBounds: vi.fn((sw: [number, number], ne: [number, number]) => ({
+      _southWest: { lat: sw[0], lng: sw[1] },
+      _northEast: { lat: ne[0], lng: ne[1] },
+    })),
+    polyline: vi.fn((_pts: [number, number][], opts: Record<string, unknown>) => makeLayer('polyline', opts)),
+    polygon: vi.fn((pts: [number, number][], opts: Record<string, unknown>) => makeLayer('polygon', opts, pts)),
+    circleMarker: vi.fn((_pt: [number, number], opts: Record<string, unknown>) =>
+      makeLayer('circleMarker', opts),
+    ),
+    DomEvent: {
+      stopPropagation: vi.fn(),
+    },
+    divIcon: vi.fn((options: Record<string, unknown>) => options),
+    marker: vi.fn((point: [number, number], options: Record<string, unknown>) => {
+      startMarkers.push({ point, options });
+      const layer = makeLayer('marker', options);
+      const addTo = layer.addTo;
+      layer.addTo = (group) => {
+        const html = (options.icon as { html?: HTMLElement } | undefined)?.html;
+        if (html) panes.get(options.pane as string)?.append(html);
+        return addTo(group);
+      };
+      return layer;
+    }),
+  };
+
+  return {
+    L,
+    fakeMap,
+    tileLayers,
+    polylines,
+    polygons,
+    circleMarkers,
+    startMarkers,
+    canvasInstances,
+    mapCalls,
+    mapHandlers,
+    setZoom(z: number) {
+      zoomLevel = z;
+    },
+    setCenter(lat: number, lng: number) {
+      currentCenter = { lat, lng };
+    },
+    setViewState(center: LatLng, zoom: number) {
+      currentCenter = center;
+      zoomLevel = zoom;
+    },
+    setBounds(sw: LatLng, ne: LatLng) {
+      currentBounds = boundsOf(sw, ne);
+    },
+    triggerMap: fireMap,
+    reset() {
+      zoomLevel = 13;
+      currentCenter = { lat: 46.6, lng: 14.2 };
+      currentBounds = boundsOf(DEFAULT_SW, DEFAULT_NE);
+      mapHandlers.clear();
+      tileLayers.length = 0;
+      polylines.length = 0;
+      polygons.length = 0;
+      circleMarkers.length = 0;
+      startMarkers.length = 0;
+      canvasInstances.length = 0;
+      mapCalls.length = 0;
+      for (const pane of panes.values()) pane.remove();
+      panes.clear();
+      for (const fn of [...Object.values(fakeMap), ...Object.values(L), L.DomEvent.stopPropagation]) {
+        if (vi.isMockFunction(fn)) fn.mockClear();
+      }
+    },
+  };
+}
+
+export type LeafletFake = ReturnType<typeof createLeafletFake>;
+
+/** The `leaflet` module mock: the fake plus the real geometry helpers that ArchiveMap computes with. */
+export function leafletModuleMock(fake: LeafletFake, actual: typeof Leaflet): { default: unknown } {
+  return {
+    default: {
+      ...fake.L,
+      bounds: actual.bounds,
+      LineUtil: actual.LineUtil,
+      map: (...args: Parameters<typeof fake.L.map>) => ({
+        ...fake.L.map(...args),
+        getBounds: () => {
+          const bounds = fake.fakeMap.getBounds();
+          return actual.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        },
+        latLngToContainerPoint: (point: [number, number]) =>
+          actual.point(...fake.fakeMap.latLngToContainerPoint(point)),
+      }),
+    },
+  };
 }
