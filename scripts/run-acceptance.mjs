@@ -47,9 +47,11 @@ function toPosixGlob(targetPath) {
   return targetPath.replace(/\\/g, '/');
 }
 
-function prepareSuite(suite, root, runTsc) {
+function prepareSuite(suite, root, runTsc, runNode) {
   if (suite === 'archive') {
-    runTsc(root, ['-b', 'packages/cli']);
+    // Acceptance code type-imports the desktop bridge contract, which needs the generated i18n catalogs.
+    runNode(root, 'apps/desktop/scripts/build-desktop-catalogs.mjs');
+    runTsc(root, ['-b', 'packages/cli', 'apps/desktop/shared']);
     runTsc(root, ['-p', 'acceptance/tsconfig.json']);
     return;
   }
@@ -64,6 +66,13 @@ function prepareSuite(suite, root, runTsc) {
   fs.mkdirSync(path.join(desktopOut, 'diagnostics'), { recursive: true });
 }
 
+function defaultRunNode(root, scriptRelativePath) {
+  execOrThrow(process.execPath, [path.join(root, scriptRelativePath)], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+}
+
 function defaultRunTsc(root, args) {
   execOrThrow(process.execPath, [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), ...args], {
     cwd: root,
@@ -76,6 +85,7 @@ export async function runAcceptance(argv, deps = {}) {
     root = ROOT,
     log = console.error,
     runTsc = defaultRunTsc,
+    runNode = defaultRunNode,
     cucumber = { loadConfiguration, loadSources, runCucumber },
   } = deps;
 
@@ -88,7 +98,7 @@ export async function runAcceptance(argv, deps = {}) {
   }
 
   try {
-    prepareSuite(options.suite, root, runTsc);
+    prepareSuite(options.suite, root, runTsc, runNode);
   } catch (cause) {
     log(`${ERROR_PREFIX}${errorMessage(cause)}`);
     return 1;
