@@ -337,7 +337,7 @@ it('routes archive sharpness queries with time-range, paging, and NDJSON export'
     truncated: true,
     samples: [
       { frameIndex: 30, tSec: 1, sharpnessScore: 50, edgeCoverage: 0.01 },
-      { frameIndex: 60, tSec: 2, sharpnessScore: 60, edgeCoverage: 0.02 },
+      { frameIndex: 60, tSec: 2, sharpnessScore: null, edgeCoverage: 0.0005 },
     ],
   };
   vi.mocked(getArchiveSharpness).mockReturnValue(timeline);
@@ -352,6 +352,15 @@ it('routes archive sharpness queries with time-range, paging, and NDJSON export'
     mode: 'sampled', startSec: 1, endSec: 5, limit: 2, offset: 1,
   });
   expect(output.mock.calls).toEqual([[JSON.stringify(timeline) + '\n']]);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'sharpness', 'flight.mp4', '--archive-db', 'query.sqlite']);
+  expect(output.mock.calls).toEqual([
+    ['flight.mp4 [offline] (sampled, stride 30, 5 matching sample(s))\n'],
+    ['  frame 30 (1.000s): sharpness 50.00 (edge coverage 1.00%)\n'],
+    ['  frame 60 (2.000s): sharpness n/a (edge coverage 0.05%)\n'],
+    ['  ... showing 2 of 5 sample(s) (use --offset/--limit or --ndjson)\n'],
+  ]);
 
   output.mockClear();
   vi.mocked(exportArchiveSharpnessNdjson).mockReturnValue({
