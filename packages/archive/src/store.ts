@@ -426,6 +426,15 @@ interface FlightInputRow {
 }
 
 /** Smallest string above every string that starts with `prefix` in SQLite's binary (UTF-8) order, if cheaply known. */
+/** `node:sqlite` rows are untyped records; callers name the row shape their column list selects. */
+function allRows<T>(statement: StatementSync, ...params: SQLInputValue[]): T[] {
+  return statement.all(...params) as unknown as T[];
+}
+
+function getRow<T>(statement: StatementSync, ...params: SQLInputValue[]): T | undefined {
+  return statement.get(...params) as unknown as T | undefined;
+}
+
 function prefixUpperBound(prefix: string): string | null {
   const last = prefix.charCodeAt(prefix.length - 1);
   if (!(last < 0xd7ff)) return null;
@@ -493,7 +502,7 @@ export class ArchiveStore {
     const derived = `
       file_name = clip_basename(json_extract(record_json, '$.path')),
       trackless_record_json = json_set(record_json, '$.track', json('[]'))`;
-    const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+    const columns = allRows<{ name: string }>(this.db.prepare('PRAGMA table_info(clips)'));
     if (!columns.some((col) => col.name === 'file_name')) {
       this.db.exec("ALTER TABLE clips ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
     }
@@ -542,7 +551,7 @@ export class ArchiveStore {
         this.db.exec(GAZE_SCHEMA);
       }
       if (version < 4) {
-        const columns = this.db.prepare('PRAGMA table_info(clips)').all() as { name: string }[];
+        const columns = allRows<{ name: string }>(this.db.prepare('PRAGMA table_info(clips)'));
         if (!columns.some((col) => col.name === 'segments_indexed')) {
           this.db.exec('ALTER TABLE clips ADD COLUMN segments_indexed INTEGER NOT NULL DEFAULT 0');
         }
@@ -566,7 +575,7 @@ export class ArchiveStore {
       }
       if (version < 9) {
         // Keep existing polygons for older offline records while flagging missing camera pose for rescan backfill.
-        const columns = this.db.prepare('PRAGMA table_info(clip_gaze)').all() as { name: string }[];
+        const columns = allRows<{ name: string }>(this.db.prepare('PRAGMA table_info(clip_gaze)'));
         if (!columns.some((col) => col.name === 'camera_indexed')) {
           this.db.exec('ALTER TABLE clip_gaze ADD COLUMN camera_indexed INTEGER NOT NULL DEFAULT 0');
         }
@@ -586,7 +595,7 @@ export class ArchiveStore {
     const record = tracks ? 'clips.record_json' : 'clips.trackless_record_json AS record_json';
     return this.transaction('BEGIN', () => ({
       revision: this.currentIndexRevision(),
-      clips: (this.db.prepare(`
+      clips: this.all<ClipRow & { gaze_pending: number; segments_pending: number }>(`
         SELECT clips.clip_key, clips.availability, clips.size, clips.mtime_ms, clips.srt_size, clips.srt_mtime_ms,
           clips.schema_version, ${record},
           (clip_gaze.clip_key IS NULL OR clip_gaze.camera_indexed = 0) AND
@@ -594,7 +603,7 @@ export class ArchiveStore {
           segments_indexed = 0 AND
             json_extract(trackless_record_json, '$.status') IS 'ok' AS segments_pending
         FROM clips LEFT JOIN clip_gaze USING (clip_key) ORDER BY clip_key
-      `).all() as unknown as (ClipRow & { gaze_pending: number; segments_pending: number })[]).map((row) => ({
+      `).map((row) => ({
         ...decodeClip(row),
         gazePending: row.gaze_pending === 1,
         segmentsPending: row.segments_pending === 1,
@@ -611,24 +620,25 @@ export class ArchiveStore {
   }
 
   availabilityOf(key: string): IndexedClip['availability'] | null {
-    const row = this.db.prepare('SELECT availability FROM clips WHERE clip_key = ?').get(key) as
-      { availability: IndexedClip['availability'] } | undefined;
+    const row = this.get<{ availability: IndexedClip['availability'] }>(
+      'SELECT availability FROM clips WHERE clip_key = ?', key,
+    );
     return row?.availability ?? null;
   }
 
   indexedPaths(): string[] {
-    const rows = this.db.prepare(`
+    const rows = this.all<{ clip_path: string | null }>(`
       SELECT json_extract(trackless_record_json, '$.path') AS clip_path FROM clips ORDER BY clip_key
-    `).all() as { clip_path: string | null }[];
+    `);
     return rows.flatMap(({ clip_path }) => (typeof clip_path === 'string' ? [clip_path] : []));
   }
 
   indexedVideos(): { path: string; video: ScanRecord['video'] }[] {
-    const rows = this.db.prepare(`
+    const rows = this.all<{ clip_path: string | null; video_json: string | null }>(`
       SELECT json_extract(trackless_record_json, '$.path') AS clip_path,
         json_extract(trackless_record_json, '$.video') AS video_json
       FROM clips ORDER BY clip_key
-    `).all() as { clip_path: string | null; video_json: string | null }[];
+    `);
     return rows.flatMap(({ clip_path, video_json }) => (typeof clip_path === 'string'
       ? [{ path: clip_path, video: video_json === null ? null : JSON.parse(video_json) as ScanRecord['video'] }]
       : []));
@@ -671,20 +681,20 @@ export class ArchiveStore {
 
   private readTaggedClipsByKey(keys: readonly string[], trackless = false): Map<string, TaggedIndexedClip> {
     if (keys.length === 0) return new Map();
-    const rows = this.db.prepare(`
+    const rows = this.all<TaggedClipRow>(`
       SELECT ${trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*'}, ${CLIP_TAGS_COLUMN} FROM clips
       WHERE clip_key IN (SELECT value FROM json_each(?))
-    `).all(JSON.stringify(keys)) as unknown as TaggedClipRow[];
+    `, JSON.stringify(keys));
     return new Map(rows.map((row) => [row.clip_key, decodeTaggedClip(row)]));
   }
 
   /** Reads the full `record.track` of each clip in `keys`. */
   readClipTracks(keys: readonly string[]): Map<string, ScanPoint[][]> {
     if (keys.length === 0) return new Map();
-    const rows = this.db.prepare(`
+    const rows = this.all<{ clip_key: string; track_json: string | null }>(`
       SELECT clip_key, json_extract(record_json, '$.track') AS track_json FROM clips
       WHERE clip_key IN (SELECT value FROM json_each(?))
-    `).all(JSON.stringify(keys)) as { clip_key: string; track_json: string | null }[];
+    `, JSON.stringify(keys));
     return new Map(rows.map(({ clip_key, track_json }) => [
       clip_key, track_json ? JSON.parse(track_json) as ScanPoint[][] : [],
     ]));
@@ -705,12 +715,11 @@ export class ArchiveStore {
     return this.transaction('BEGIN', () => {
       const clips = this.selectClipViewport({ bbox, availability, segmentFilter, tags }).filter(matches);
       const endpoints = options.redact ? this.readLaunchEndpoints(new Set(clips.map(({ flight }) => flight.flightId))) : [];
-      const gaze = options.includeGaze ? this.db.prepare('SELECT samples_json FROM clip_gaze WHERE clip_key = ?') : undefined;
       return {
         endpoints,
         clips: clips.map((clip) => ({
           ...clip,
-          gaze: JSON.parse(gaze?.get(clip.key)?.samples_json as string ?? '[]') as GazeSample[],
+          gaze: options.includeGaze ? this.readClipGaze(clip.key) : [],
         })),
       };
     });
@@ -719,16 +728,16 @@ export class ArchiveStore {
   private readLaunchEndpoints(flightIds: ReadonlySet<string>): LatLon[] {
     const endpoints: LatLon[] = [];
     for (const direction of ['ASC', 'DESC']) {
-      const statement = this.db.prepare(`
+      const sql = `
         SELECT lat, lon FROM clip_samples WHERE clip_key = (
           SELECT clip_key FROM clip_flights
           WHERE flight_id = ? AND EXISTS (SELECT 1 FROM clip_samples WHERE clip_samples.clip_key = clip_flights.clip_key)
           ORDER BY flight_order ${direction} LIMIT 1
         )
         ORDER BY segment ${direction}, sample_index ${direction} LIMIT 1
-      `);
+      `;
       for (const id of flightIds) {
-        const point = statement.get(id) as unknown as LatLon | undefined;
+        const point = this.get<LatLon>(sql, id);
         if (point) endpoints.push(point);
       }
     }
@@ -771,8 +780,7 @@ export class ArchiveStore {
   }
 
   readClipGaze(key: string): GazeSample[] {
-    const row = this.statement('SELECT samples_json FROM clip_gaze WHERE clip_key = ?').get(key) as
-      { samples_json: string } | undefined;
+    const row = this.get<{ samples_json: string }>('SELECT samples_json FROM clip_gaze WHERE clip_key = ?', key);
     return row ? JSON.parse(row.samples_json) as GazeSample[] : [];
   }
 
@@ -796,21 +804,21 @@ export class ArchiveStore {
       clauses.push(tagFilter.clause);
       values.push(...tagFilter.values);
     }
-    const rows = this.db.prepare(`
+    const rows = this.all<TaggedClipRow & { samples_json: string }>(`
       SELECT ${TRACKLESS_CLIP_COLUMNS}, clip_gaze.samples_json, ${CLIP_TAGS_COLUMN}
       FROM clips JOIN clip_gaze USING (clip_key)
       WHERE ${clauses.join(' AND ')}
       ORDER BY clips.clip_key
-    `).all(...values) as unknown as (TaggedClipRow & { samples_json: string })[];
+    `, ...values);
     if (rows.length === 0) return [];
 
     const keysJson = JSON.stringify(rows.map((row) => row.clip_key));
-    const segmentRows = this.db.prepare(`
+    const segmentRows = this.all<SegmentRow & { clip_key: string }>(`
       SELECT clip_key, ${SEGMENT_COLUMNS}
       FROM segments
       WHERE clip_key IN (SELECT value FROM json_each(?))
       ORDER BY clip_key ASC, segment_index ASC
-    `).all(keysJson) as unknown as (SegmentRow & { clip_key: string })[];
+    `, keysJson);
     const segmentsByClip = new Map<string, KinematicShot[]>();
     for (const row of segmentRows) {
       const list = segmentsByClip.get(row.clip_key) ?? [];
@@ -818,13 +826,13 @@ export class ArchiveStore {
       segmentsByClip.set(row.clip_key, list);
     }
 
-    const boundRows = this.db.prepare(`
+    const boundRows = this.all<{ clip_key: string; min_t_sec: number; max_t_sec: number }>(`
       SELECT clip_key, MIN(t_sec) AS min_t_sec, MAX(t_sec) AS max_t_sec
       FROM clip_samples
       WHERE clip_key IN (SELECT value FROM json_each(?))
       GROUP BY clip_key, segment
       ORDER BY clip_key ASC, segment ASC
-    `).all(keysJson) as unknown as { clip_key: string; min_t_sec: number; max_t_sec: number }[];
+    `, keysJson);
     const boundsByClip = new Map<string, TrackSegmentBounds[]>();
     for (const row of boundRows) {
       const list = boundsByClip.get(row.clip_key) ?? [];
@@ -855,13 +863,13 @@ export class ArchiveStore {
     const longitude = lon === 180 ? -180 : lon;
     const filter = clipTagFilter(tags);
     const columns = trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*';
-    const rows = this.db.prepare(`
+    const rows = this.all<TaggedClipRow & { samples_json: string }>(`
       SELECT ${columns}, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
       WHERE clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?
         AND clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?
         ${filter.clause ? `AND ${filter.clause}` : ''}
       ORDER BY clip_key
-    `).all(lat, lat, longitude, longitude, ...filter.values) as unknown as (TaggedClipRow & { samples_json: string })[];
+    `, lat, lat, longitude, longitude, ...filter.values);
     return rows.map((row) => ({ clip: decodeTaggedClip(row), samples: JSON.parse(row.samples_json) as GazeSample[] }));
   }
 
@@ -876,7 +884,7 @@ export class ArchiveStore {
       // Array rows skip per-row named-object materialization, which dominates this query's cost.
       this.samplesByClipStatement.setReturnArrays(true);
     }
-    const rows = this.samplesByClipStatement.all(JSON.stringify(keys)) as unknown as [string, number, number, number, number][];
+    const rows = allRows<[string, number, number, number, number]>(this.samplesByClipStatement, JSON.stringify(keys));
     let current: string | undefined;
     let list: SparseSample[] | undefined;
     for (const [key, segment, lat, lon, tSec] of rows) {
@@ -890,36 +898,34 @@ export class ArchiveStore {
   }
 
   getClipByKey(key: string): TaggedIndexedClip | null {
-    const row = this.statement(`SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips WHERE clip_key = ?`)
-      .get(key) as unknown as TaggedClipRow | undefined;
+    const row = this.get<TaggedClipRow>(`SELECT clips.*, ${CLIP_TAGS_COLUMN} FROM clips WHERE clip_key = ?`, key);
     return row ? decodeTaggedClip(row) : null;
   }
 
   readTagsForClips(keys: readonly string[]): Map<string, string[]> {
     if (keys.length === 0) return new Map();
-    const rows = this.statement(`
+    const rows = this.all<{ clip_key: string; tags_json: string }>(`
       SELECT clip_key, ${CLIP_TAGS_COLUMN} FROM clips WHERE clip_key IN (SELECT value FROM json_each(?))
-    `).all(JSON.stringify(keys)) as { clip_key: string; tags_json: string }[];
+    `, JSON.stringify(keys));
     return new Map(rows.map(({ clip_key, tags_json }) => [clip_key, JSON.parse(tags_json) as string[]]));
   }
 
   listTags(): string[] {
-    return (this.statement(`
+    return this.all<{ tag: string }>(`
       SELECT tag FROM (
         SELECT tag, tag_key, ROW_NUMBER() OVER (PARTITION BY tag_key ORDER BY created_at, rowid) AS first_added
         FROM clip_tags
       ) WHERE first_added = 1 ORDER BY tag_key
-    `)
-      .all() as { tag: string }[]).map(({ tag }) => tag);
+    `).map(({ tag }) => tag);
   }
 
   updateClipTags(key: string, operation: 'add' | 'remove', tags: readonly string[]): string[] {
     if (tags.length === 0) throw new Error('expected at least one tag');
     const values = parseArchiveTags(tags);
     return this.transaction('BEGIN IMMEDIATE', () => {
-      const clip = this.statement(`
+      const clip = this.get<{ file_name: string; size: number }>(`
         SELECT file_name, size FROM clips WHERE clip_key = ?
-      `).get(key) as { file_name: string; size: number } | undefined;
+      `, key);
       if (!clip) throw new Error(`clip is not indexed: ${key}`);
       const { file_name: fileName, size } = clip;
       const write = operation === 'add'
@@ -941,29 +947,29 @@ export class ArchiveStore {
 
   readClipVideos(keys: readonly string[]): Map<string, ArchiveVideo> {
     if (keys.length === 0) return new Map();
-    const rows = this.db.prepare(`
+    const rows = this.all<{ clip_key: string; video_json: string }>(`
       SELECT clip_key, json_extract(trackless_record_json, '$.video') AS video_json
       FROM clips JOIN clip_flights USING (clip_key)
       WHERE clip_key IN (SELECT value FROM json_each(?)) AND video_json IS NOT NULL
-    `).all(JSON.stringify(keys)) as unknown as { clip_key: string; video_json: string }[];
+    `, JSON.stringify(keys));
     return new Map(rows.map((row) => [row.clip_key, JSON.parse(row.video_json) as ArchiveVideo]));
   }
 
   getSharpnessRun(runId: number): SharpnessRunRecord | null {
-    const row = this.db.prepare(`
+    const row = this.get<SharpnessRunRow>(`
       SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
       WHERE run_id = ?
-    `).get(runId) as unknown as SharpnessRunRow | undefined;
+    `, runId);
     return row ? decodeSharpnessRun(row) : null;
   }
 
   findSharpnessRun(query: SharpnessRunKey): SharpnessRunRecord | null {
-    const row = this.db.prepare(`
+    const row = this.get<SharpnessRunRow>(`
       SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
       WHERE ${SHARPNESS_RUN_KEY_WHERE}
-    `).get(...sharpnessRunKeyValues(query)) as unknown as SharpnessRunRow | undefined;
+    `, ...sharpnessRunKeyValues(query));
     return row ? decodeSharpnessRun(row) : null;
   }
 
@@ -999,13 +1005,13 @@ export class ArchiveStore {
       clauses.push('settings_json = ?');
       values.push(filter.settingsJson);
     }
-    const row = this.db.prepare(`
+    const row = this.get<SharpnessRunRow>(`
       SELECT ${SHARPNESS_RUN_COLUMNS}
       FROM sharpness_runs
       WHERE ${clauses.join(' AND ')}
       ORDER BY analyzed_at_ms DESC, run_id DESC
       LIMIT 1
-    `).get(...values) as unknown as SharpnessRunRow | undefined;
+    `, ...values);
     return row ? decodeSharpnessRun(row) : null;
   }
 
@@ -1084,10 +1090,8 @@ export class ArchiveStore {
     filter?: Pick<SharpnessSampleFilter, 'startSec' | 'endSec'>,
   ): number {
     const { where, values } = this.sharpnessSampleWhere(runId, filter);
-    const row = this.db.prepare(`SELECT COUNT(*) AS count FROM sharpness_samples ${where}`).get(...values) as {
-      count: number;
-    };
-    return row.count;
+    const row = this.get<{ count: number }>(`SELECT COUNT(*) AS count FROM sharpness_samples ${where}`, ...values);
+    return row!.count;
   }
 
   readSharpnessSamples(runId: number, filter?: SharpnessSampleFilter): ClipSharpnessSample[] {
@@ -1104,13 +1108,13 @@ export class ArchiveStore {
       paging += ' LIMIT -1 OFFSET ?';
       values.push(filter.offset);
     }
-    const rows = this.db.prepare(`
+    const rows = this.all<SharpnessSampleRow>(`
       SELECT frame_index, t_sec, sharpness_score, edge_coverage
       FROM sharpness_samples
       ${where}
       ORDER BY frame_index ASC
       ${paging}
-    `).all(...values) as unknown as SharpnessSampleRow[];
+    `, ...values);
     return rows.map(decodeSharpnessSample);
   }
 
@@ -1125,12 +1129,12 @@ export class ArchiveStore {
       clauses.push(...segment.clauses);
       values.push(...segment.values);
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-      const rows = this.db.prepare(`
+      const rows = this.all<SegmentRow & { clip_key: string }>(`
         SELECT segments.clip_key, ${SEGMENT_COLUMNS}
         FROM segments JOIN clips USING (clip_key)
         ${where}
         ORDER BY segments.smoothness DESC, segments.clip_key ASC, segments.start_sec ASC
-      `).all(...values) as unknown as (SegmentRow & { clip_key: string })[];
+      `, ...values);
 
       const clips = this.readTaggedClipsByKey([...new Set(rows.map(({ clip_key }) => clip_key))], tracklessOnly);
       const matchesViewport = bbox === undefined
@@ -1178,9 +1182,9 @@ export class ArchiveStore {
 
   removeClipsUnder(root: string): number {
     return this.transaction('BEGIN IMMEDIATE', () => {
-      const rows = this.db.prepare(`
+      const rows = this.all<{ clip_key: string; clip_path: string | null }>(`
         SELECT clip_key, json_extract(trackless_record_json, '$.path') AS clip_path FROM clips
-      `).all() as { clip_key: string; clip_path: string | null }[];
+      `);
       const matched = rows
         .filter((row) => typeof row.clip_path === 'string' && isWithinRoot(root, row.clip_path))
         .map((row) => row.clip_key);
@@ -1195,8 +1199,7 @@ export class ArchiveStore {
 
   pruneOffline(): number {
     return this.transaction('BEGIN IMMEDIATE', () => {
-      const removed = this.db.prepare("DELETE FROM clips WHERE availability = 'offline' RETURNING clip_key")
-        .all() as { clip_key: string }[];
+      const removed = this.all<{ clip_key: string }>("DELETE FROM clips WHERE availability = 'offline' RETURNING clip_key");
       const count = removed.length;
       if (count === 0) return 0;
       this.refreshFlights(removed.map(({ clip_key }) => clip_key));
@@ -1257,21 +1260,21 @@ export class ArchiveStore {
     const columns = overviewOnly
       ? `${TRACKLESS_CLIP_COLUMNS}, clips.overview_json, ${flightColumns}`
       : tracklessOnly ? `${TRACKLESS_CLIP_COLUMNS}, ${flightColumns}` : '*';
-    const rows = this.db.prepare(`
+    const sql = `
       SELECT ${columns}, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_flights USING (clip_key) ${where} ORDER BY clip_key
-    `).all(...values);
+    `;
     return overviewOnly
-      ? (rows as unknown as FlightClipOverviewRow[]).map(decodeClipOverview)
-      : (rows as unknown as FlightClipRow[]).map(decodeFlightClip);
+      ? this.all<FlightClipOverviewRow>(sql, ...values).map(decodeClipOverview)
+      : this.all<FlightClipRow>(sql, ...values).map(decodeFlightClip);
   }
 
   readFlightStartTimes(flightIds: readonly string[]): Map<string, string | null> {
     if (flightIds.length === 0) return new Map();
-    const rows = this.db.prepare(`
+    const rows = this.all<{ flight_id: string; camera_time: string | null }>(`
       SELECT flight_id, json_extract(trackless_record_json, '$.cameraCreationTime') AS camera_time
       FROM clip_flights JOIN clips USING (clip_key)
       WHERE flight_order = 0 AND flight_id IN (SELECT value FROM json_each(?))
-    `).all(JSON.stringify(flightIds)) as { flight_id: string; camera_time: string | null }[];
+    `, JSON.stringify(flightIds));
     return new Map(rows.map(({ flight_id, camera_time }) => [flight_id, camera_time]));
   }
 
@@ -1281,7 +1284,7 @@ export class ArchiveStore {
     if (keys?.length === 0) return;
     const filter = keys === undefined ? '' : 'WHERE clip_key IN (SELECT value FROM json_each(?))';
     const params = keys === undefined ? [] : [JSON.stringify(keys)];
-    const rows = this.db.prepare(`
+    const rows = this.all<FlightInputRow>(`
       SELECT clip.clip_key, clip.size, clip.camera_time, clip.duration_sec,
         first_fix.lat AS first_lat, first_fix.lon AS first_lon, first_fix.t_sec AS first_t_sec,
         last_fix.lat AS last_lat, last_fix.lon AS last_lon, last_fix.t_sec AS last_t_sec
@@ -1298,7 +1301,7 @@ export class ArchiveStore {
       LEFT JOIN clip_samples AS first_fix ON first_fix.rowid = clip.first_id
       LEFT JOIN clip_samples AS last_fix ON last_fix.rowid = clip.last_id
       ORDER BY clip.clip_key
-    `).all(...params) as unknown as FlightInputRow[];
+    `, ...params);
     const memberships = groupFlights(rows.map((row) => ({
       key: row.clip_key, size: row.size,
       startMs: row.camera_time === null ? null : zonedTimeMs(row.camera_time),
@@ -1320,13 +1323,21 @@ export class ArchiveStore {
     const scanAll = directories.has('.') || changedKeys.some((key) => !key.startsWith(path.dirname(key))) ||
       bounds.some(([, upper]) => upper === null);
     const candidates = scanAll
-      ? this.db.prepare('SELECT clip_key FROM clips').all() as { clip_key: string }[]
-      : bounds.flatMap(([lower, upper]) => this.statement(
-        'SELECT clip_key FROM clips WHERE clip_key >= ? AND clip_key < ?',
-      ).all(lower, upper) as { clip_key: string }[]);
+      ? this.all<{ clip_key: string }>('SELECT clip_key FROM clips')
+      : bounds.flatMap(([lower, upper]) => this.all<{ clip_key: string }>(
+        'SELECT clip_key FROM clips WHERE clip_key >= ? AND clip_key < ?', lower, upper,
+      ));
     return [...new Set(candidates.map(({ clip_key }) => clip_key))]
       .filter((key) => directories.has(path.dirname(key)))
       .sort();
+  }
+
+  private all<T>(sql: string, ...params: SQLInputValue[]): T[] {
+    return allRows<T>(this.statement(sql), ...params);
+  }
+
+  private get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
+    return getRow<T>(this.statement(sql), ...params);
   }
 
   private statement(sql: string): StatementSync {
