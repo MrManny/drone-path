@@ -186,11 +186,66 @@ describe('ExportPreview output framing', () => {
     expect(queryByText('Export captures the map, not the source recording.')).toBeNull();
   });
 
-  it('keeps the frame box at the output aspect ratio', () => {
-    const { container } = renderPreview();
+  it.for([
+    { label: 'landscape', width: 1280, height: 720 },
+    { label: 'square', width: 768, height: 768 },
+    { label: 'portrait', width: 720, height: 1280 },
+  ])('keeps the $label frame box at its output aspect ratio and viewport-fitted cap', ({ width, height }) => {
+    const { container } = render(
+      <ExportPreview
+        session={SESSION}
+        config={CONFIG}
+        size={{ width, height }}
+        frame={100}
+        note={false}
+      />,
+    );
     const frame = container.querySelector('.export-preview-frame') as HTMLElement;
-    expect(frame.style.aspectRatio).toBe('1280 / 720');
-    expect(frame.style.getPropertyValue('--export-preview-cap')).toBe('calc(300px * 1280 / 720)');
+    expect(frame.style.aspectRatio).toBe(`${width} / ${height}`);
+    expect(frame.style.getPropertyValue('--export-preview-cap')).toBe(
+      `calc(clamp(140px, calc(100vh - 350px), 300px) * ${width} / ${height})`,
+    );
+  });
+
+  it('can hide the inline size and codec readout while keeping the card and clip target', () => {
+    const clip: ArchiveClipDto = {
+      path: 'E:\\Flights\\harbor-pass.mp4',
+      size: 1000,
+      mtimeMs: 1000,
+      status: 'ok',
+      availability: 'online',
+      video: {
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 90,
+        width: 1920,
+        height: 1080,
+        durationSec: 3,
+      },
+      cameraCreationTime: null,
+      telemetry: { source: 'srt', method: 'srt-cues', fixCount: 3, noLock: 0, trackDistanceM: 120 },
+      bbox: { minLat: 46.6, maxLat: 46.61, minLon: 14.2, maxLon: 14.21 },
+      track: [[
+        { lat: 46.6, lon: 14.2, tSec: 0 },
+        { lat: 46.605, lon: 14.205, tSec: 1 },
+        { lat: 46.61, lon: 14.21, tSec: 2 },
+      ]],
+      error: null,
+    };
+    const { container, queryByText } = render(
+      <ExportPreview
+        session={null}
+        clip={clip}
+        config={CONFIG}
+        size={{ width: 1280, height: 720 }}
+        frame={1}
+        note={false}
+        summary={false}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Output preview' })).toBeTruthy();
+    expect(queryByText('1280×720')).toBeNull();
+    expect(container.querySelector('.export-output-card')).toBeTruthy();
+    expect(container.querySelector('.export-preview-target')?.textContent).toBe('harbor-pass.mp4');
   });
 
   it('renders no footage anywhere in the preview', () => {

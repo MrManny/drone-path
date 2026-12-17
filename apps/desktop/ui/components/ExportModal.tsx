@@ -86,6 +86,7 @@ export function ExportModal({
       : undefined;
 
   const previewConfig = state.request?.config ?? settings;
+  const codecLabel = settings.codec === 'h265' ? 'H.265' : 'H.264';
 
   const changeEncoder = (patch: Partial<EncodeSettings>): void => {
     onDispatch({ type: 'clearError' });
@@ -97,6 +98,11 @@ export function ExportModal({
       <DialogShell
         title={t('exportModal.exportVideo')}
         subtitle={subtitle}
+        headerNote={
+          phase === 'form' ? (
+            <p className="export-header-note">{t('exportPreview.mapOnly')}</p>
+          ) : undefined
+        }
         panelClass="export-panel"
         onClose={onClose}
         closeOnBackdrop={dismissible}
@@ -111,7 +117,8 @@ export function ExportModal({
             config={previewConfig}
             size={{ width: form.width, height: form.height }}
             frame={previewFrame(frames)}
-            note={phase === 'form'}
+            note={false}
+            summary={phase !== 'form'}
           />
           <div className="export-phase">
             <p className="phase-status" aria-hidden="true">
@@ -141,21 +148,34 @@ export function ExportModal({
             {phase === 'done' && result ? <ExportDone result={result} error={error} /> : null}
           </div>
         </div>
-        <div className="dialog-actions">
+        <div
+          className={
+            phase === 'form'
+              ? 'dialog-actions dialog-actions-split export-dialog-actions'
+              : 'dialog-actions'
+          }
+        >
           {phase === 'form' ? (
             <>
-              <button type="button" className="dialog-ghost" onClick={onClose}>
-                {t('exportModal.cancel')}
-              </button>
-              <button
-                type="button"
-                className="dialog-primary"
-                data-phase-focus
-                disabled={invalidDimensions.width || invalidDimensions.height}
-                onClick={onStart}
-              >
-                {t('exportModal.startExport')}
-              </button>
+              <div className="export-output-meta export-footer-summary">
+                <span className="readout">{`${form.width}×${form.height}`}</span>
+                <span className="readout" aria-hidden="true"> · </span>
+                <span className="readout">{codecLabel}</span>
+              </div>
+              <div className="export-footer-buttons">
+                <button type="button" className="dialog-ghost" onClick={onClose}>
+                  {t('exportModal.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="dialog-primary"
+                  data-phase-focus
+                  disabled={invalidDimensions.width || invalidDimensions.height}
+                  onClick={onStart}
+                >
+                  {t('exportModal.startExport')}
+                </button>
+              </div>
             </>
           ) : null}
           {phase === 'running' ? (

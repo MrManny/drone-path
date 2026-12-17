@@ -19,12 +19,14 @@ vi.mock('../../ui/components/ExportPreview.js', () => ({
     size,
     frame,
     note,
+    summary,
     previewSession,
   }: {
     config: RenderConfig;
     size: { width: number; height: number };
     frame: number;
     note?: boolean;
+    summary?: boolean;
     previewSession?: UiSession | null;
   }) => (
     <div
@@ -34,6 +36,7 @@ vi.mock('../../ui/components/ExportPreview.js', () => ({
       data-size={`${size.width}x${size.height}`}
       data-frame={frame}
       data-note={note ? '1' : '0'}
+      data-summary={summary === false ? '0' : '1'}
     />
   ),
 }));
@@ -817,16 +820,67 @@ describe('ExportModal terminal outcomes return to the form (#282)', () => {
 });
 
 describe('ExportModal map-only note', () => {
-  it('shows the rule at the form phase only, once per flow', async () => {
+  it('shows the rule under the header title during the form phase only without duplicating it under the preview', async () => {
     const { emitDone } = installBridge();
     renderModal();
-    expect(screen.getByTestId('export-preview').getAttribute('data-note')).toBe('1');
+    const dialog = screen.getByRole('dialog', { name: 'Export map video' });
+    const headerTitles = dialog.querySelector('.settings-header-titles') as HTMLElement;
+    expect(within(headerTitles).getByText('Export captures the map, not the source recording.')).toBeTruthy();
+    expect(screen.getAllByText('Export captures the map, not the source recording.')).toHaveLength(1);
+    expect(screen.getByTestId('export-preview').getAttribute('data-note')).toBe('0');
+    expect(screen.getByTestId('export-preview').getAttribute('data-summary')).toBe('0');
+
     fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
     await screen.findByRole('button', { name: 'Cancel export' });
+    expect(screen.queryByText('Export captures the map, not the source recording.')).toBeNull();
     expect(screen.getByTestId('export-preview').getAttribute('data-note')).toBe('0');
+    expect(screen.getByTestId('export-preview').getAttribute('data-summary')).toBe('1');
+
     emitDone({ status: 'ok', summary: SUMMARY });
     await screen.findByRole('button', { name: 'Reveal in folder' });
+    expect(screen.queryByText('Export captures the map, not the source recording.')).toBeNull();
     expect(screen.getByTestId('export-preview').getAttribute('data-note')).toBe('0');
+    expect(screen.getByTestId('export-preview').getAttribute('data-summary')).toBe('1');
+  });
+});
+
+describe('ExportModal persistent footer summary (#859)', () => {
+  it('shows committed size and codec in the form footer and updates on valid edits', () => {
+    const { rerender } = render(
+      <Harness settings={{ ...SETTINGS, width: 768, height: 768, codec: 'h264' }} />,
+    );
+    const footer = dialogFooter() as HTMLElement;
+    const summary = footer.querySelector('.export-footer-summary') as HTMLElement;
+    expect(summary).toBeTruthy();
+    expect(summary.querySelectorAll('button')).toHaveLength(0);
+    expect(summary.textContent).toBe('768×768 · H.264');
+    expect(footer.firstElementChild).toBe(summary);
+
+    const width = screen.getByLabelText<HTMLInputElement>('Width', { exact: true });
+    fireEvent.change(width, { target: { value: '32' } });
+    expect(screen.getByText('Must be at least 64 px.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Start export' }).disabled).toBe(true);
+    expect(summary.textContent).toBe('768×768 · H.264');
+
+    fireEvent.change(width, { target: { value: '1280' } });
+    expect(screen.queryByText('Must be at least 64 px.')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Start export' }).disabled).toBe(false);
+    expect(summary.textContent).toBe('1280×768 · H.264');
+
+    rerender(<Harness settings={{ ...SETTINGS, width: 768, height: 768, codec: 'h265' }} />);
+    expect(summary.textContent).toBe('1280×768 · H.265');
+  });
+
+  it('omits the footer summary during running and done phases', async () => {
+    const { emitDone } = installBridge();
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    await screen.findByRole('button', { name: 'Cancel export' });
+    expect(dialogFooter()?.querySelector('.export-footer-summary')).toBeNull();
+
+    emitDone({ status: 'ok', summary: SUMMARY });
+    await screen.findByRole('button', { name: 'Reveal in folder' });
+    expect(dialogFooter()?.querySelector('.export-footer-summary')).toBeNull();
   });
 });
 
