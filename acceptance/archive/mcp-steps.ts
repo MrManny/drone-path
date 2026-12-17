@@ -9,10 +9,9 @@ import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
 
 import { resolveLocation } from '../shared/locations.js';
+import { SEEDED_FPS } from '../shared/seeded-timeline.js';
 import type { McpToolOutcome } from './mcp-driver.js';
 import type { ArchiveWorld } from './world.js';
-
-const SEEDED_FPS = 30;
 
 function parseShotType(raw: string): ShotType {
   const match = SHOT_TYPES.find((type) => type === raw);

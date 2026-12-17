@@ -7,13 +7,13 @@ import { dvtmPositionPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
 import type { CamMetaPacketSpec } from '../shared/cammeta-mp4.js';
 import { requireAcceptanceFfmpegTools, writeTemplateClip } from '../shared/ffmpeg-fixtures.js';
 import { resolveRoute } from '../shared/locations.js';
+import { SEEDED_BASE_TIME_MS, SEEDED_FPS } from '../shared/seeded-timeline.js';
 import { buildSrtText } from '../shared/srt.js';
 
 export type CamMetaContent = { route: string } | 'without-gps-fixes' | null;
 export type SrtContent = { route: string } | 'without-cues';
 
 const CLIP_DURATION_SEC = 3;
-const CLIP_START_MS = Date.parse('2026-06-15T10:00:00Z');
 
 function camMetaPackets(content: Exclude<CamMetaContent, null>): CamMetaPacketSpec[] {
   if (content === 'without-gps-fixes') {
@@ -44,7 +44,7 @@ export class RecordingMediaFolder {
     const filePath = path.join(this.dir, recording);
     if (!fs.existsSync(filePath)) throw new Error(`unknown fixture recording '${recording}'`);
     const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), CLIP_START_MS, true);
+    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), SEEDED_BASE_TIME_MS, true);
     fs.writeFileSync(srtPath, text, 'utf8');
     return srtPath;
   }
@@ -54,9 +54,9 @@ export class RecordingMediaFolder {
     const tools = await this.requireTools();
     const templatePath = path.join(this.scratchDir, '_template.mp4');
     writeTemplateClip(tools, templatePath, {
-      fps: 30,
+      fps: SEEDED_FPS,
       durationSec: CLIP_DURATION_SEC,
-      creationTime: new Date(CLIP_START_MS).toISOString(),
+      creationTime: new Date(SEEDED_BASE_TIME_MS).toISOString(),
     });
     this.templatePath = templatePath;
     return templatePath;

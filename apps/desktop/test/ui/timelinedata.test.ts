@@ -4,6 +4,8 @@ import { tEnglish } from '../../shared/desktop-i18n/loader.js';
 import { translator } from '../../shared/desktop-i18n/messages.js';
 import {
   lanePlot,
+  shotAt,
+  shotIndexAt,
   shotMetadataReadouts,
   timelineData,
   timelineReadouts,
@@ -117,6 +119,25 @@ describe('timeline points', () => {
     expect(valueAt(points, 3)).toBe(11);
     expect(valueAt(points, 3.1)).toBeNull();
     expect(lanePlot({ metric: 'altitude', points }, 3)).toBe('M0.00 18.00l0 0 L333.33 12.67 M1000.00 2.00l0 0');
+  });
+});
+
+describe('shotIndexAt', () => {
+  const shot = (type: 'takeoff' | 'hover', startSec: number, endSec: number) => ({
+    type, startSec, endSec, durationSec: endSec - startSec,
+    smoothness: 1, exposureStable: true, meanSpeedMps: 0, meanYawRateDegPerSec: 0,
+  });
+  const shots = [shot('takeoff', 0, 4), shot('hover', 4, 9)];
+
+  it.for([
+    [-0.1, -1],
+    [0, 0],
+    [4, 1],
+    [9, 1],
+    [9.1, -1],
+  ] as const)('maps %s s to shot %s, with only the last shot end inclusive', ([time, index]) => {
+    expect(shotIndexAt(shots, time)).toBe(index);
+    expect(shotAt(shots, time)).toBe(shots[index]);
   });
 });
 
