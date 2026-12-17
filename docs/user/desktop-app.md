@@ -120,7 +120,7 @@ Rendering requires Chrome, Edge, or Playwright Chromium; see [Requirements](gett
 
 Choose **File → Export telemetry…** to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
 
-The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file.
+The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file. If the export fails, choose **Try again** to pick a location and save again.
 
 | Use it to… | Choose |
 | --- | --- |

@@ -12,8 +12,14 @@ const DONE = {
   path: '/exports/flight.telemetry.json',
 };
 
+const FAILED = {
+  kind: 'error' as const,
+  error: { code: 'FS_DISK_FULL', detail: 'disk full' },
+};
+
 function renderModal(overrides: Partial<TrackSaveModalProps> = {}) {
   const onReveal = vi.fn();
+  const onRetry = vi.fn();
   const onClose = vi.fn();
   render(
     <TrackSaveModal
@@ -21,10 +27,15 @@ function renderModal(overrides: Partial<TrackSaveModalProps> = {}) {
       dismissible
       {...overrides}
       onReveal={overrides.onReveal ?? onReveal}
+      onRetry={overrides.onRetry ?? onRetry}
       onClose={overrides.onClose ?? onClose}
     />,
   );
-  return { onReveal, onClose };
+  return { onReveal, onRetry, onClose };
+}
+
+function footerLabels(): (string | undefined)[] {
+  return [...(actions() as HTMLElement).querySelectorAll('button')].map((b) => b.textContent?.trim());
 }
 
 function actions(): HTMLElement | null {
@@ -74,25 +85,18 @@ describe('TrackSaveModal done phase', () => {
     expect(out.getAttribute('title')).toBe('/exports/flight.telemetry.json');
   });
 
-  it('offers Reveal in folder as the accent primary and Close in the footer', () => {
-    const { onReveal, onClose } = renderModal();
-    const footer = actions() as HTMLElement;
-    const reveal = within(footer).getByRole('button', { name: 'Reveal in folder' });
-    const closeBtn = within(footer).getByRole('button', { name: 'Close' });
+  it('ends on the shared export done footer with Reveal in folder as the accent primary', () => {
+    const { onReveal } = renderModal();
+    const reveal = within(actions() as HTMLElement).getByRole('button', { name: 'Reveal in folder' });
     expect(reveal.className).toBe('dialog-primary');
-    expect([...footer.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
-      'Close',
-      'Reveal in folder',
-    ]);
+    expect(footerLabels()).toEqual(['Reveal in folder']);
     fireEvent.click(reveal);
     expect(onReveal).toHaveBeenCalledTimes(1);
-    fireEvent.click(closeBtn);
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('offers header and footer dismissal controls in the done phase', () => {
+  it('leaves dismissal to the header Close in the done phase', () => {
     renderModal();
-    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
   });
 
   it('surfaces a reveal failure above the done content', () => {
@@ -106,42 +110,45 @@ describe('TrackSaveModal done phase', () => {
 
   it('moves focus to Reveal in folder when the write finishes', () => {
     const { rerender } = render(
-      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onClose={vi.fn()} />,
+      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onRetry={vi.fn()} onClose={vi.fn()} />,
     );
-    rerender(<TrackSaveModal phase={DONE} dismissible onReveal={vi.fn()} onClose={vi.fn()} />);
+    rerender(<TrackSaveModal phase={DONE} dismissible onReveal={vi.fn()} onRetry={vi.fn()} onClose={vi.fn()} />);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reveal in folder' }));
     expect(document.activeElement).not.toBe(document.body);
   });
 });
 
 describe('TrackSaveModal error phase', () => {
-  it('reports the failure and offers no footer', () => {
-    renderModal({ phase: { kind: 'error', error: { code: 'FS_DISK_FULL', detail: 'disk full' } } });
+  it('reports the failure and offers Try again as the footer primary', () => {
+    const { onRetry } = renderModal({ phase: FAILED });
     expect(screen.getByText('disk full')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reveal in folder' })).toBeNull();
-    expect(actions()).toBeNull();
+    expect(footerLabels()).toEqual(['Try again']);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    expect(retry.className).toBe('dialog-primary');
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('keeps exactly one dismissal control, the header ✕', () => {
-    renderModal({ phase: { kind: 'error', error: { code: 'FS_DISK_FULL', detail: 'disk full' } } });
+    renderModal({ phase: FAILED });
     expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
   });
 
-  it('drops focus to the dialog, never to <body>', () => {
+  it('moves focus to Try again when the write fails', () => {
     const { rerender } = render(
-      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onClose={vi.fn()} />,
+      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onRetry={vi.fn()} onClose={vi.fn()} />,
     );
     rerender(
       <TrackSaveModal
-        phase={{ kind: 'error', error: { code: 'FS_DISK_FULL', detail: 'disk full' } }}
+        phase={FAILED}
         dismissible
         onReveal={vi.fn()}
+        onRetry={vi.fn()}
         onClose={vi.fn()}
       />,
     );
-    expect(document.activeElement).toBe(
-      screen.getByRole('dialog', { name: 'Export telemetry' }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
     expect(document.activeElement).not.toBe(document.body);
   });
 });
@@ -149,10 +156,10 @@ describe('TrackSaveModal error phase', () => {
 describe('TrackSaveModal status region', () => {
   it('keeps one status region across the phase change', () => {
     const { rerender } = render(
-      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onClose={vi.fn()} />,
+      <TrackSaveModal phase={{ kind: 'saving' }} dismissible={false} onReveal={vi.fn()} onRetry={vi.fn()} onClose={vi.fn()} />,
     );
     const status = document.querySelector('.phase-status') as HTMLElement;
-    rerender(<TrackSaveModal phase={DONE} dismissible onReveal={vi.fn()} onClose={vi.fn()} />);
+    rerender(<TrackSaveModal phase={DONE} dismissible onReveal={vi.fn()} onRetry={vi.fn()} onClose={vi.fn()} />);
     expect(document.querySelector('.phase-status')).toBe(status);
     expect(status.textContent).toBe('Telemetry exported.');
   });

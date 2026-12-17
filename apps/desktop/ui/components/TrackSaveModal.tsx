@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Folder } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 import { useTranslation } from '../lib/i18n.js';
 
@@ -8,12 +8,14 @@ import type { TrackSavePhase } from '../lib/tracksave.js';
 import { trackPhaseText } from '../lib/tracksave.js';
 import { DialogShell } from './DialogShell.js';
 import { ErrorNotice } from './ErrorNotice.js';
+import { ExportDoneActions } from './ExportDoneActions.js';
 import { ProgressBar } from './ProgressBar.js';
 
 export interface TrackSaveModalProps {
   phase: TrackSavePhase;
   dismissible: boolean;
   onReveal: () => void;
+  onRetry: () => void;
   onClose: () => void;
 }
 
@@ -21,6 +23,7 @@ export function TrackSaveModal({
   phase,
   dismissible,
   onReveal,
+  onRetry,
   onClose,
 }: TrackSaveModalProps) {
   const t = useTranslation();
@@ -66,25 +69,19 @@ export function TrackSaveModal({
 
         {phase.kind === 'error' ? <ErrorNotice error={phase.error} /> : null}
 
-        {phase.kind === 'saving' || phase.kind === 'done' ? (
-          <div className="dialog-actions">
-            {phase.kind === 'done' ? (
-              <button type="button" onClick={onClose}>
-                {t('dialogClose.close')}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="dialog-primary"
-              data-phase-focus
-              disabled={phase.kind === 'saving'}
-              onClick={onReveal}
-            >
-              <Folder size={16} aria-hidden="true" />
-              {t('trackSaveModal.revealInFolder')}
+        <div className="dialog-actions">
+          {phase.kind === 'saving' ? (
+            <button type="button" className="dialog-primary" disabled>
+              {t('exportDone.revealInFolder')}
             </button>
-          </div>
-        ) : null}
+          ) : null}
+          {phase.kind === 'done' ? <ExportDoneActions onReveal={onReveal} /> : null}
+          {phase.kind === 'error' ? (
+            <button type="button" className="dialog-primary" data-phase-focus onClick={onRetry}>
+              {t('trackSaveModal.tryAgain')}
+            </button>
+          ) : null}
+        </div>
       </div>
     </DialogShell>
   );

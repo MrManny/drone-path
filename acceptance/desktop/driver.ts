@@ -1905,6 +1905,24 @@ export class DesktopAppDriver {
     await this.waitForDialogAnswersUsed('save');
   }
 
+  /** Queues the save answer before the click, since the picker opens without a form step. */
+  async chooseAndSaveAs(label: string, fileName: string): Promise<void> {
+    await answerNativeDialog(this.requireApp(), 'save', this.requireWorkspace().exportPath(fileName));
+    await this.choose(label);
+    await this.waitForDialogAnswersUsed('save');
+  }
+
+  async assertDialogOffers(title: string, label: string): Promise<void> {
+    await this.dialog(title).getByRole('button', { name: label, exact: true }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+  }
+
+  blockExportFolder(name: string): void {
+    this.requireWorkspace().blockExportFolder(name);
+  }
+
   async exportArchiveTrack(formatLabel: string, fileName: string): Promise<void> {
     const dialog = this.requirePage().getByRole('dialog');
     await dialog.getByLabel('Format', { exact: true }).selectOption({ label: formatLabel });

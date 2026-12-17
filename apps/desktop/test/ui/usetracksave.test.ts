@@ -96,6 +96,28 @@ describe('useTrackSave save', () => {
     );
   });
 
+  it('retries from the error phase through the picker and lands on done', async () => {
+    const bridge = installBridge();
+    bridge.saveTrack.mockResolvedValueOnce({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' });
+    const track = mountTrackSave();
+    track.save();
+    await waitFor(() => expect(track.result.current.phase?.kind).toBe('error'));
+    await track.reachDone();
+    expect(bridge.pickTrackOutput).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the error phase when the retry picker is canceled', async () => {
+    const bridge = installBridge();
+    bridge.saveTrack.mockResolvedValueOnce({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' });
+    const track = mountTrackSave();
+    track.save();
+    await waitFor(() => expect(track.result.current.phase?.kind).toBe('error'));
+    bridge.pickTrackOutput.mockResolvedValueOnce({ ok: false, canceled: true });
+    track.save();
+    await waitFor(() => expect(bridge.pickTrackOutput).toHaveBeenCalledTimes(2));
+    expect(track.result.current.phase?.kind).toBe('error');
+  });
+
   it('ignores duplicate concurrent save triggers while the picker is open and unlocks afterward (#313)', async () => {
     let resolvePick: (result: PickOutputResult) => void = () => {};
     const bridge = installBridge({
