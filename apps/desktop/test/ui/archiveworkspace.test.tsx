@@ -1020,7 +1020,7 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     await expandFirstFlight();
-    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export archive…' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
     fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'html' } });
@@ -1054,11 +1054,56 @@ describe('Unified archive-first explorer shell', () => {
     await expandFirstFlight();
     fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'missing' } });
     expect(screen.getByText('No filenames match your search.')).toBeTruthy();
-    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
-    expect(exportButton.disabled).toBe(true);
+    const exportButton = screen.getByRole('button', { name: 'Export filtered recordings…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+    expect(exportButton.getAttribute('title')).toBe('No recordings match the filters.');
     fireEvent.click(exportButton);
     expect(screen.queryByRole('dialog', { name: 'Export archive' })).toBeNull();
     expect(bridge.pickArchiveExportOutput).not.toHaveBeenCalled();
+  });
+
+  it('explains that archive export waits for a running scan', async () => {
+    const { bridge, emitProgress } = installArchiveBridge({ initialRoots: [SAMPLE_ROOT] });
+    render(<Page />);
+
+    await expandFirstFlight();
+    const exportButton = screen.getByRole('button', { name: 'Export archive…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBeNull();
+    emitProgress({ phase: 'scanning', scanned: 1, currentPath: SAMPLE_CLIP_PATH, status: 'running' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+    expect(exportButton.getAttribute('title')).toBe('Wait for the scan to finish.');
+    fireEvent.click(exportButton);
+    expect(screen.queryByRole('dialog', { name: 'Export archive' })).toBeNull();
+    expect(bridge.pickArchiveExportOutput).not.toHaveBeenCalled();
+  });
+
+  it('explains that an empty archive has nothing to export', async () => {
+    const { bridge } = installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: { flights: [], totalCount: 0, offlineCount: 0 },
+    });
+    render(<Page />);
+
+    await waitFor(() => expect(bridge.queryArchive).toHaveBeenCalled());
+    const exportButton = screen.getByRole('button', { name: 'Export archive…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+    expect(exportButton.getAttribute('title')).toBe('No recordings to export.');
+  });
+
+  it('explains that structured filters matching no flights leave nothing to export', async () => {
+    const [withGps] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: { ...SAMPLE_QUERY, flights: [{ flightId: 'with-gps', clips: [withGps] }] },
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
+    const exportButton = screen.getByRole('button', { name: 'Export filtered recordings…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+    expect(exportButton.getAttribute('title')).toBe('No recordings match the filters.');
   });
 
   it('exports the intersection of filename search and structured filters', async () => {
@@ -1077,7 +1122,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), { target: { value: 'DJI_0001' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export filtered recordings…' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
@@ -1144,7 +1189,7 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export filtered recordings…' }));
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export…' }));
     await waitFor(() => expect(bridge.exportArchive).toHaveBeenCalledWith(expect.objectContaining({
@@ -1167,12 +1212,12 @@ describe('Unified archive-first explorer shell', () => {
     render(<Page />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Filter by tag: Castle' }));
-    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
-    expect(exportButton.disabled).toBe(false);
+    const exportButton = screen.getByRole('button', { name: 'Export filtered recordings…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
     expect(screen.getByRole('button', { name: 'Clear tag filter: Castle' })).toBeTruthy();
-    expect(exportButton.disabled).toBe(true);
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('exports only the matching recording within a flight when filename search and tag chips are active', async () => {
@@ -1195,12 +1240,12 @@ describe('Unified archive-first explorer shell', () => {
       target: { value: 'DJI_0002' },
     });
     expect(screen.getByText('No recordings match your search.')).toBeTruthy();
-    const exportButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' });
-    expect(exportButton.disabled).toBe(true);
+    const exportButton = screen.getByRole('button', { name: 'Export filtered recordings…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
     fireEvent.change(screen.getByRole('combobox', { name: 'Search filenames or tags' }), {
       target: { value: 'DJI_0001' },
     });
-    expect(exportButton.disabled).toBe(false);
+    expect(exportButton.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(exportButton);
     const dialog = screen.getByRole('dialog', { name: 'Export archive' });
     expect(within(dialog).getByText('Exports the recordings matching the active filters.')).toBeTruthy();
@@ -1474,7 +1519,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.queryByRole('dialog', { name: 'Watched folders' })).toBeNull();
 
     // ArchiveExportModal open over player suppresses P and K, and locks Escape while exporting.
-    fireEvent.click(screen.getByRole('button', { name: 'Export…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export archive…' }));
     const exportDialog = screen.getByRole('dialog', { name: 'Export archive' });
     fireEvent.keyDown(window, { key: 'p' });
     fireEvent.keyDown(window, { key: 'k' });
@@ -1700,7 +1745,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
     await screen.findByText('No filenames match your search.');
     expect(screen.getByText('0 matches out of 1')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export…' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Export filtered recordings…' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('expands a flight and scrolls to the clip selected from the map', async () => {
