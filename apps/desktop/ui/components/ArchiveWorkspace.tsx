@@ -297,10 +297,10 @@ export function ArchiveWorkspace({
   const exportLabel = exportFiltered ? t('archiveWorkspace.exportFiltered') : t('archiveWorkspace.exportArchive');
   const exportBlocker = scanning
     ? t('archiveWorkspace.exportWaitForScan')
-    : totalCount === 0
-      ? t('archiveWorkspace.exportNoRecordings')
-      : (exportClipPaths ?? exportFlightIds)?.length === 0
-        ? t('archiveWorkspace.exportNoMatches')
+    : (exportClipPaths ?? exportFlightIds)?.length === 0
+      ? t('archiveWorkspace.exportNoMatches')
+      : totalCount === 0
+        ? t('archiveWorkspace.exportNoRecordings')
         : undefined;
 
   const openNotice =

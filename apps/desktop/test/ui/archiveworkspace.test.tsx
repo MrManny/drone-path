@@ -1090,6 +1090,22 @@ describe('Unified archive-first explorer shell', () => {
     expect(exportButton.getAttribute('title')).toBe('No recordings to export.');
   });
 
+  it('explains that structured filters matching no flights leave nothing to export', async () => {
+    const [withGps] = SAMPLE_QUERY.flights[0].clips;
+    installArchiveBridge({
+      initialRoots: [SAMPLE_ROOT],
+      queryResult: { ...SAMPLE_QUERY, flights: [{ flightId: 'with-gps', clips: [withGps] }] },
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'GPS' }), { target: { value: 'no' } });
+    const exportButton = screen.getByRole('button', { name: 'Export filtered recordings…' });
+    expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+    expect(exportButton.getAttribute('title')).toBe('No recordings match the filters.');
+  });
+
   it('exports the intersection of filename search and structured filters', async () => {
     const [withGps, withoutGps] = SAMPLE_QUERY.flights[0].clips;
     const queryResult = {
