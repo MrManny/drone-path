@@ -49,7 +49,7 @@ function toPosixGlob(targetPath) {
 
 function prepareSuite(suite, root, runTsc) {
   if (suite === 'archive') {
-    runTsc(root, ['-b', 'packages/cli']);
+    runTsc(root, ['-b', 'packages/cli', 'apps/desktop/shared']);
     runTsc(root, ['-p', 'acceptance/tsconfig.json']);
     return;
   }

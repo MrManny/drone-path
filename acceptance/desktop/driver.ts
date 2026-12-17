@@ -274,7 +274,7 @@ export class DesktopAppDriver {
     await this.waitForMapSettled();
     this.launchMarker = `launch-${Date.now()}`;
     await page.evaluate((marker) => {
-      (window as unknown as Record<string, unknown>).__acceptanceLaunchMarker = marker;
+      window.__acceptanceLaunchMarker = marker;
     }, this.launchMarker);
   }
 
@@ -321,9 +321,7 @@ export class DesktopAppDriver {
     if (app.process().pid !== this.launchPid || app.process().exitCode !== null) {
       throw new Error('Drone Path Desktop was restarted');
     }
-    const marker = await page.evaluate(
-      () => (window as unknown as Record<string, unknown>).__acceptanceLaunchMarker ?? null,
-    );
+    const marker = await page.evaluate(() => window.__acceptanceLaunchMarker ?? null);
     if (marker !== this.launchMarker) throw new Error('the Drone Path window was reloaded');
   }
 
@@ -347,12 +345,7 @@ export class DesktopAppDriver {
 
   private async librarySnapshot(): Promise<LibrarySnapshot> {
     return this.requirePage().evaluate(async () => {
-      const api = (window as unknown as {
-        dronepath: {
-          listArchiveRoots: () => Promise<string[]>;
-          queryArchive: () => Promise<{ flights: Array<{ clips: Array<{ path: string }> }> }>;
-        };
-      }).dronepath;
+      const api = window.dronepath!;
       const roots = [...(await api.listArchiveRoots())].sort();
       const result = await api.queryArchive();
       const recordings = result.flights.flatMap((flight) => flight.clips.map((clip) => clip.path)).sort();
@@ -1035,8 +1028,7 @@ export class DesktopAppDriver {
     });
     await poll(`the player to load '${recordingName}'`, async () => {
       const source = await page.evaluate(async () => {
-        const api = (window as unknown as { dronepath?: { getSession?: () => Promise<{ video?: { src?: string } } | null> } }).dronepath;
-        const session = await api?.getSession?.();
+        const session = await window.dronepath?.getSession?.();
         return session?.video?.src ?? null;
       });
       return source !== null && source.includes(encodeURIComponent(recordingName));
@@ -1403,10 +1395,7 @@ export class DesktopAppDriver {
   async hoverReviewTimeline(timeSec: number): Promise<void> {
     const page = this.requirePage();
     const endSec = await page.evaluate(async () => {
-      const { dronepath } = window as unknown as {
-        dronepath: { getSession(): Promise<{ video: { frames: number; fps: number } } | null> };
-      };
-      const session = await dronepath.getSession();
+      const session = await window.dronepath!.getSession();
       return session ? (session.video.frames - 1) / session.video.fps : 0;
     });
     const track = this.reviewTimeline().locator('.track');
