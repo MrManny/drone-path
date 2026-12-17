@@ -412,6 +412,18 @@ function clipTagFilter(tags: readonly string[] | undefined): { clause: string; v
   };
 }
 
+// Gaze bboxes store the antimeridian as -180, so a +180 query point must match that edge.
+function gazePointClauses({ lat, lon }: LatLon): { clauses: string[]; values: SQLInputValue[] } {
+  const longitude = lon === 180 ? -180 : lon;
+  return {
+    clauses: [
+      'clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?',
+      'clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?',
+    ],
+    values: [lat, lat, longitude, longitude],
+  };
+}
+
 interface FlightInputRow {
   clip_key: string;
   size: number;
@@ -785,16 +797,11 @@ export class ArchiveStore {
   }
 
   private selectPointShotCandidates(
-    { lat, lon }: LatLon,
+    point: LatLon,
     { availability, tags }: Pick<ClipFilter, 'availability' | 'tags'>,
   ): PointShotCandidate[] {
-    const longitude = lon === 180 ? -180 : lon;
-    const clauses = [
-      'clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?',
-      'clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?',
-      'EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key)',
-    ];
-    const values: SQLInputValue[] = [lat, lat, longitude, longitude];
+    const { clauses, values } = gazePointClauses(point);
+    clauses.push('EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key)');
     if (availability !== undefined) {
       clauses.push('clips.availability = ?');
       values.push(availability);
@@ -859,17 +866,19 @@ export class ArchiveStore {
     };
   }
 
-  private selectGazeCandidates({ lat, lon }: LatLon, tags?: readonly string[], trackless = false) {
-    const longitude = lon === 180 ? -180 : lon;
+  private selectGazeCandidates(point: LatLon, tags?: readonly string[], trackless = false) {
+    const { clauses, values } = gazePointClauses(point);
     const filter = clipTagFilter(tags);
+    if (filter.clause) {
+      clauses.push(filter.clause);
+      values.push(...filter.values);
+    }
     const columns = trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*';
     const rows = this.all<TaggedClipRow & { samples_json: string }>(`
       SELECT ${columns}, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
-      WHERE clip_gaze.min_lat <= ? AND clip_gaze.max_lat >= ?
-        AND clip_gaze.min_lon <= ? AND clip_gaze.max_lon >= ?
-        ${filter.clause ? `AND ${filter.clause}` : ''}
+      WHERE ${clauses.join(' AND ')}
       ORDER BY clip_key
-    `, lat, lat, longitude, longitude, ...filter.values);
+    `, ...values);
     return rows.map((row) => ({ clip: decodeTaggedClip(row), samples: JSON.parse(row.samples_json) as GazeSample[] }));
   }
 
