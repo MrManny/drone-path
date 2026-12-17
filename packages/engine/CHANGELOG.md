@@ -1,5 +1,13 @@
 # drone-path-engine
 
+## 2.5.1
+
+- **Fixed:** Credit Esri World Imagery to "Esri, Vantor, Earthstar Geographics,
+  and the GIS User Community" (formerly Maxar) in rendered map videos and map
+  credits. `TILE_SOURCES` moved from `drone-path-engine/renderer/tilesources` to
+  `drone-path-engine/tilesources`, and `SceneData` now carries the style's
+  `tileSource`.
+
 ## 2.5.0
 
 No changes in this release.

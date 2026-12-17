@@ -1,5 +1,14 @@
 # drone-path
 
+## 2.5.1
+
+- **Updated:** Format `drone-path archive sharpness` output the same way as
+  `drone-path extract-frame --sharpness` (`sharpness <score> (edge coverage
+  <pct>%)`), printing `n/a` instead of `null` when a frame has too little edge
+  coverage to score.
+- **Fixed:** Credit Esri World Imagery to Vantor (formerly Maxar) in rendered
+  map videos, matching archive HTML exports.
+
 ## 2.5.0
 
 - **New:** Add the `drone-path archive shots-at <lat,lon>` CLI subcommand and

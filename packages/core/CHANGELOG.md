@@ -1,5 +1,12 @@
 # drone-path-core
 
+## 2.5.1
+
+- **Updated:** Share basemap tile provider metadata (`BASEMAPS`, `Basemap`,
+  `BasemapStyle`) from `drone-path-core/basemaps` and credit Esri World Imagery
+  to Vantor (formerly Maxar) consistently across archive exports, rendered
+  videos, and Desktop map credits.
+
 ## 2.5.0
 
 - **New:** Add perspective frame-relative point projection
