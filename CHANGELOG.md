@@ -1,5 +1,44 @@
 # drone-path
 
+## 2.5.1
+
+### Core libraries
+
+- **Fixed:** Credit Esri World Imagery consistently to "Esri, Vantor, Earthstar
+  Geographics, and the GIS User Community" (formerly Maxar) across rendered map
+  videos, Desktop map credits, and archive HTML exports via the shared
+  `drone-path-core/basemaps` metadata. `TILE_SOURCES` moved from
+  `drone-path-engine/renderer/tilesources` to `drone-path-engine/tilesources`,
+  and `SceneData` now carries the style's `tileSource`.
+
+### CLI
+
+- **Updated:** Format `drone-path archive sharpness` output the same way as
+  `drone-path extract-frame --sharpness` (`sharpness <score> (edge coverage
+  <pct>%)`), printing `n/a` instead of `null` when a frame has too little edge
+  coverage to score.
+
+### Desktop
+
+- **Fixed:** Share the finished-export footer (**Reveal in folder**, with
+  **Close** in the header) in the telemetry export dialog, offer **Try again**
+  when a save fails, and confirm that the file was saved to the location you
+  chose.
+- **Fixed:** Keep keyboard focus inside replace-existing-file prompts over
+  export dialogs so `Tab` stays within the prompt and `Escape` cancels only the
+  prompt without closing the export dialog underneath.
+- **Fixed:** Explain why unavailable controls cannot be used: name the Archive
+  export button for its scope (**Export archive…** or **Export filtered
+  recordings…**) and disable it with a hover/focus reason when no flights match
+  or a scan is running; explain why **Include camera view** is off during launch
+  redaction; show the offline hint on disabled **Reveal in folder** buttons; and
+  label/announce maximum zoom refusal on the Review map.
+- **Updated:** Give **Open…**, **Export telemetry…**, and **Map appearance…**
+  distinct menu icons, rename the Archive export overlay option to **Include
+  camera view**, and align Spanish, Japanese, and French export wording.
+- **Updated:** Refresh user-facing Desktop screenshots in the manual to match
+  the current UI.
+
 ## 2.5.0
 
 ### Core libraries

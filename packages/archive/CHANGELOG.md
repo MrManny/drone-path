@@ -1,5 +1,10 @@
 # drone-path-archive
 
+## 2.5.1
+
+- **Updated:** Reuse shared basemap tile provider metadata from
+  `drone-path-core/basemaps` for archive HTML map exports.
+
 ## 2.5.0
 
 - **New:** Add continuous camera-view shot search (`findShotsAtPoint`) and

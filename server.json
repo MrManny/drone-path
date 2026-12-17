@@ -9,13 +9,13 @@
     "source": "github",
     "subfolder": "packages/cli"
   },
-  "version": "2.5.0",
+  "version": "2.5.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "drone-path",
-      "version": "2.5.0",
+      "version": "2.5.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
