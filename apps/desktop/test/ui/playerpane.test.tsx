@@ -89,6 +89,29 @@ describe('PlayerPane', () => {
     expect(controlsRef.current).toBeNull();
   });
 
+  it.for([
+    { limit: 'maximum', zoom: 19, name: 'Zoom in', notice: 'Already zoomed all the way in' },
+    { limit: 'minimum', zoom: 2, name: 'Zoom out', notice: 'Already zoomed all the way out' },
+  ])('announces a refused step at the $limit zoom', ({ zoom, name, notice }) => {
+    const onSettingsChange = vi.fn();
+    render(
+      <PlayerPane
+        mapMode="sidebar"
+        session={{ ...SESSION, scene: { ...SESSION.scene, zoom } }}
+        settings={{ ...DEFAULT_CONFIG, zoom }}
+        onSettingsChange={onSettingsChange}
+        notice={null}
+        dispatch={vi.fn()}
+        controlsRef={createRef<PlayerViewControls | null>()}
+      />,
+    );
+
+    const stepper = screen.getByRole('group', { name: 'Zoom level' });
+    fireEvent.click(within(stepper).getByRole('button', { name }));
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(screen.getByText(notice).getAttribute('role')).toBe('status');
+  });
+
   it('keeps map credits in the playback bar across 2D, 3D, and PiP layouts (#658)', () => {
     const controlsRef = createRef<PlayerViewControls | null>();
     const player = (mapMode: PlayerPaneProps['mapMode']) => (
