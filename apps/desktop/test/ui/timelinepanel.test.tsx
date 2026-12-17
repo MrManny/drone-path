@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
+import type { ShotType } from 'drone-path-core/shot-segmentation';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { loadTranslator } from '../../shared/desktop-i18n/loader.js';
 import { TimelinePanel } from '../../ui/components/TimelinePanel.js';
 import { createFrameStore } from '../../ui/lib/framestore.js';
 import type { FrameSource } from '../../ui/lib/framestore.js';
+import { LanguageProvider } from '../../ui/lib/i18n.js';
+import { resetShotLabelCache } from '../../ui/lib/shotmotion.js';
 import type { TimelineData } from '../../ui/lib/timelinedata.js';
-import { pointer } from './harness.js';
+import { installResizeObserverStub, pointer } from './harness.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../ui/components/Filmstrip.js', () => ({
@@ -22,7 +29,9 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  resetShotLabelCache();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 interface RenderOptions {
@@ -364,5 +373,220 @@ describe('TimelinePanel disabled mode', () => {
     expect(
       screen.getByRole<HTMLButtonElement>('slider', { name: 'Playback position' }).disabled,
     ).toBe(true);
+  });
+});
+
+describe('TimelinePanel shot motion icons and adaptive widths (#867)', () => {
+  const baseMetrics = {
+    smoothness: 0.85,
+    exposureStable: true,
+    meanSpeedMps: 3,
+    meanYawRateDegPerSec: 4,
+  };
+
+  function makeShot(type: ShotType, startSec: number, endSec: number) {
+    return { ...baseMetrics, type, startSec, endSec, durationSec: endSec - startSec };
+  }
+
+  function stubMeasuredLane(initialWidth: number) {
+    const observers = installResizeObserverStub();
+    let currentWidth = initialWidth;
+    const protoRect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('timeline-shots')) {
+        return new DOMRect(0, 0, currentWidth, 23);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+    return {
+      protoRect,
+      resizeTo(width: number) {
+        currentWidth = width;
+        act(() => {
+          for (const observer of observers) {
+            observer.cb([], {} as ResizeObserver);
+          }
+        });
+      },
+    };
+  }
+
+  it('renders a distinct decorative SVG icon for all 7 ShotType categories', () => {
+    const shots = SHOT_TYPES.map((type, index) => makeShot(type, index * 2, (index + 1) * 2));
+    renderPanel({
+      maxFrame: 420,
+      frames: 421,
+      durationSec: 14,
+      data: { lanes: [], shots },
+    });
+
+    const signatures = new Set<string>();
+    for (const type of SHOT_TYPES) {
+      const button = document.querySelector<HTMLButtonElement>(`.timeline-shot[data-shot="${type}"]`);
+      expect(button).toBeTruthy();
+      const icon = button?.querySelector<SVGSVGElement>(`svg[data-motion-icon="${type}"]`);
+      expect(icon).toBeTruthy();
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      signatures.add(icon?.innerHTML ?? '');
+    }
+    expect(signatures.size).toBe(SHOT_TYPES.length);
+  });
+
+  it('adapts shot segments across full, icon, and compact modes and restores labels when zooming in', () => {
+    const { resizeTo } = stubMeasuredLane(1000);
+    // Total duration = 100s -> 1% == 1s == 10px at 1000px lane width.
+    // Center shots around 50s so Zoom in (which anchors at 50%) keeps them in view:
+    // takeoff: 20s -> 200px ('full')
+    // gimbal-reveal: 2.4s -> 24px ('icon': >=16px and < 31 + 13*7 = 122px)
+    // hover: 1.0s -> 10px ('compact': <16px)
+    // reposition: 0.2s -> 2px ('compact' with 1px hairline border)
+    // landing: 0.1s -> 1px ('compact' with 0px border)
+    const shots = [
+      makeShot('takeoff', 20, 40),
+      makeShot('gimbal-reveal', 49, 51.4),
+      makeShot('hover', 51.4, 52.4),
+      makeShot('reposition', 52.4, 52.6),
+      makeShot('landing', 52.6, 52.7),
+    ];
+    const { scrubTo } = renderPanel({
+      maxFrame: 3000,
+      frames: 3001,
+      durationSec: 100,
+      data: { lanes: [], shots },
+    });
+
+    const takeoffBtn = screen.getByRole('button', { name: 'Seek to Takeoff at 0:20.0' });
+    const gimbalBtn = screen.getByRole('button', { name: 'Seek to Gimbal reveal at 0:49.0' });
+    const hoverBtn = screen.getByRole('button', { name: 'Seek to Hover at 0:51.4' });
+    const repoBtn = screen.getByRole('button', { name: 'Seek to Reposition at 0:52.4' });
+    const landingBtn = screen.getByRole('button', { name: 'Seek to Landing at 0:52.6' });
+
+    expect(takeoffBtn.getAttribute('data-mode')).toBe('full');
+    expect(takeoffBtn.textContent).toBe('Takeoff');
+    expect(takeoffBtn.querySelector('svg[data-motion-icon="takeoff"]')).toBeTruthy();
+
+    expect(gimbalBtn.getAttribute('data-mode')).toBe('icon');
+    expect(gimbalBtn.textContent).toBe('');
+    expect(gimbalBtn.querySelector('svg[data-motion-icon="gimbal-reveal"]')).toBeTruthy();
+
+    expect(hoverBtn.getAttribute('data-mode')).toBe('compact');
+    expect(hoverBtn.textContent).toBe('');
+    expect(hoverBtn.querySelector('svg')).toBeNull();
+    expect(hoverBtn.style.left).toBe('51.4%');
+    expect(parseFloat(hoverBtn.style.width)).toBeCloseTo(1, 5);
+    expect(hoverBtn.getAttribute('aria-describedby')).toBeTruthy();
+
+    expect(repoBtn.getAttribute('data-mode')).toBe('compact');
+    expect(repoBtn.style.borderInlineEndWidth).toBe('1px');
+    expect(landingBtn.getAttribute('data-mode')).toBe('compact');
+    expect(landingBtn.style.borderInlineEndWidth).toBe('0px');
+
+    // Narrower and ultra-short shots remain seekable by click/keyboard.
+    fireEvent.click(hoverBtn);
+    expect(scrubTo).toHaveBeenCalledWith(1542);
+
+    // Zooming in increases widthPct, restoring icon and then full label as space permits.
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
+    fireEvent.click(zoomIn); // 2x -> gimbal 48px ('icon'), hover 20px ('icon')
+    expect(hoverBtn.getAttribute('data-mode')).toBe('icon');
+    expect(hoverBtn.querySelector('svg[data-motion-icon="hover"]')).toBeTruthy();
+    expect(hoverBtn.textContent).toBe('');
+
+    fireEvent.click(zoomIn); // 4x -> gimbal 96px ('icon'), hover 40px (< 31+35=66 -> 'icon')
+    fireEvent.click(zoomIn); // 8x -> gimbal 192px >= 122px ('full'), hover 80px >= 66px ('full')
+    expect(gimbalBtn.getAttribute('data-mode')).toBe('full');
+    expect(gimbalBtn.textContent).toBe('Gimbal reveal');
+    expect(hoverBtn.getAttribute('data-mode')).toBe('full');
+    expect(hoverBtn.textContent).toBe('Hover');
+
+    // ResizeObserver shrinking the lane recalculates modes dynamically (at 8x zoom: 8% of 150px = 12px, 19.2% = 28.8px).
+    resizeTo(150);
+    expect(hoverBtn.getAttribute('data-mode')).toBe('compact');
+    expect(gimbalBtn.getAttribute('data-mode')).toBe('icon');
+  });
+
+  it('shows inspected motion icon, label, and time range in the heading without moving the playhead', async () => {
+    const frame = createFrameStore(0);
+    const shots = [
+      makeShot('hover', 0, 4),
+      makeShot('smooth-glide', 4, 8),
+      makeShot('gimbal-reveal', 8, 10),
+    ];
+    const { scrubTo } = renderPanel({
+      maxFrame: 300,
+      frames: 301,
+      durationSec: 10,
+      frame,
+      data: { lanes: [], shots },
+    });
+
+    const currentShot = () => document.querySelector('.timeline-current-shot');
+    expect(currentShot()?.getAttribute('data-inspected')).toBeNull();
+    expect(currentShot()?.querySelector('svg[data-motion-icon="hover"]')).toBeTruthy();
+    expect(currentShot()?.textContent).toBe('Hover');
+
+    const gimbalBtn = screen.getByRole('button', { name: 'Seek to Gimbal reveal at 0:08.0' });
+    fireEvent.pointerEnter(gimbalBtn);
+    expect(currentShot()?.getAttribute('data-inspected')).toBe('true');
+    expect(currentShot()?.querySelector('svg[data-motion-icon="gimbal-reveal"]')).toBeTruthy();
+    expect(currentShot()?.textContent).toBe('Gimbal reveal · 0:08.0–0:10.0');
+    expect(scrubTo).not.toHaveBeenCalled();
+    expect(frame.get()).toBe(0);
+
+    fireEvent.pointerLeave(gimbalBtn);
+    expect(currentShot()?.getAttribute('data-inspected')).toBeNull();
+    expect(currentShot()?.textContent).toBe('Hover');
+
+    // Focusing shows the inspected shot in the heading alongside the detail tooltip; click seeks; blur restores.
+    fireEvent.focus(gimbalBtn);
+    expect(currentShot()?.getAttribute('data-inspected')).toBe('true');
+    expect(currentShot()?.textContent).toBe('Gimbal reveal · 0:08.0–0:10.0');
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    expect(scrubTo).not.toHaveBeenCalled();
+
+    fireEvent.click(gimbalBtn);
+    expect(scrubTo).toHaveBeenCalledWith(240);
+
+    fireEvent.blur(gimbalBtn);
+    expect(currentShot()?.getAttribute('data-inspected')).toBeNull();
+    expect(currentShot()?.textContent).toBe('Hover');
+
+    // Check localized German motion name and decimal comma range in heading.
+    cleanup();
+    await loadTranslator('de');
+    const deScrubTo = vi.fn();
+    render(
+      <LanguageProvider locale="de">
+        <TimelinePanel
+          fps={30}
+          frames={301}
+          durationSec={10}
+          maxFrame={300}
+          scrubTo={deScrubTo}
+          frame={createFrameStore(0)}
+          src="/video"
+          data={{ lanes: [], shots }}
+        />
+      </LanguageProvider>,
+    );
+    const deGimbalBtn = screen.getByRole('button', { name: 'Zu „Gimbal-Enthüllung“ bei 0:08,0 springen' });
+    fireEvent.focus(deGimbalBtn);
+    expect(document.querySelector('.timeline-current-shot')?.getAttribute('data-inspected')).toBe('true');
+    expect(document.querySelector('.timeline-current-shot')?.textContent).toBe('Gimbal-Enthüllung · 0:08,0–0:10,0');
+    expect(deScrubTo).not.toHaveBeenCalled();
+  });
+
+  it('keeps :focus-visible distinct from active shots and enforces header truncation and icon sizing', () => {
+    const moduleCss = readFileSync(
+      resolve(import.meta.dirname, '../../ui/components/TimelinePanel.module.css'),
+      'utf8',
+    );
+    expect(moduleCss).toMatch(/\.shotButton:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus\)/);
+    expect(moduleCss).toMatch(/\.shotButton:focus-visible\s*\{[^}]*background:\s*var\(--surface-4\)/);
+    expect(moduleCss).toMatch(/\.shotButton\[data-active='true'\]:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus\)/);
+    expect(moduleCss).toMatch(/\.shotButton\[data-active='true'\]:focus-visible\s*\{[^}]*box-shadow:\s*inset 0 4px 0 var\(--accent\)/);
+    expect(moduleCss).toMatch(/\.currentShot\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(moduleCss).toMatch(/\.motionIcon\s*\{[^}]*flex:\s*none;[^}]*width:\s*12px;[^}]*height:\s*12px;/);
   });
 });
