@@ -9,6 +9,7 @@ import {
   firstSubMessage,
 } from './protobuf-wire.js';
 import type { ProtoFieldMap } from './protobuf-wire.js';
+import { absoluteAltitudeM } from './telemetry-math.js';
 
 interface ProductMeta {
   fix: LatLon | null;
@@ -129,7 +130,7 @@ function decodeProductMetaFields(buf: Buffer, top: ProtoFieldMap): ProductMeta {
     fix: gps?.fix ?? null,
     noLock: gps?.noLock ?? false,
     relAlt: drone ? decodeRelativeAltitude(buf, drone) : null,
-    absAlt: absAlt ?? gpsAltMeters(gps?.gpsAltMm ?? null),
+    absAlt: absoluteAltitudeM({ altAbs: absAlt, gpsAltMm: gps?.gpsAltMm ?? null }),
     yawDeg: euler?.yawDeg ?? null,
     pitchDeg: euler?.pitchDeg ?? null,
     rollDeg: euler?.rollDeg ?? null,
@@ -172,10 +173,6 @@ interface GpsDecode {
   fix: LatLon | null;
   noLock: boolean;
   gpsAltMm: number | null;
-}
-
-function gpsAltMeters(gpsAltMm: number | null): number | null {
-  return gpsAltMm !== null ? gpsAltMm / 1000 : null;
 }
 
 function decodeGps(buf: Buffer, drone: ProtoFieldMap): GpsDecode {
