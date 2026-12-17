@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
@@ -40,146 +41,15 @@ vi.mock('../../ui/components/ReplayIsland.js', () => ({
   ),
 }));
 
-const workspaceLeafletMock = vi.hoisted(() => {
-  type Handler = (ev?: unknown) => void;
-  let zoomLevel = 13;
-  let currentCenter = { lat: 46.6, lng: 14.2 };
-  let currentBounds = {
-    sw: { lat: 46.5, lng: 14.1 },
-    ne: { lat: 46.7, lng: 14.3 },
-  };
-  const mapHandlers = new Map<string, Handler[]>();
-  const panes = new Map<string, HTMLElement>();
-  // Like Leaflet, every view change ends with a moveend.
-  function fireMap(ev: string, evData?: unknown) {
-    for (const fn of [...(mapHandlers.get(ev) ?? [])]) fn(evData);
-  }
-  const fakeMap = {
-    fitBounds: vi.fn(() => fireMap('moveend')),
-    setView: vi.fn((center: [number, number], z: number) => {
-      currentCenter = { lat: center[0], lng: center[1] };
-      zoomLevel = z;
-      fireMap('moveend');
-    }),
-    getCenter: vi.fn(() => currentCenter),
-    getZoom: vi.fn(() => zoomLevel),
-    getPane: vi.fn((name: string) => panes.get(name)),
-    createPane: vi.fn((name: string) => {
-      const pane = document.createElement('div');
-      panes.set(name, pane);
-      return pane;
-    }),
-    getBounds: vi.fn(() => ({
-      getSouthWest: () => currentBounds.sw,
-      getNorthEast: () => currentBounds.ne,
-    })),
-    zoomIn: vi.fn(),
-    zoomOut: vi.fn(),
-    panInside: vi.fn(),
-    invalidateSize: vi.fn(),
-    on: vi.fn((ev: string, fn: Handler) => {
-      const list = mapHandlers.get(ev) ?? [];
-      list.push(fn);
-      mapHandlers.set(ev, list);
-    }),
-    off: vi.fn((ev: string, fn: Handler) => {
-      mapHandlers.set(ev, (mapHandlers.get(ev) ?? []).filter((handler) => handler !== fn));
-    }),
-    once: vi.fn((ev: string, fn: Handler) => {
-      const wrapper: Handler = (evData) => {
-        fakeMap.off(ev, wrapper);
-        fn(evData);
-      };
-      fakeMap.on(ev, wrapper);
-    }),
-    remove: vi.fn(),
-  };
-  const makeLayer = () => {
-    const handlers = new Map<string, Handler[]>();
-    const layer = {
-      on: (ev: string, fn: Handler) => {
-        const list = handlers.get(ev) ?? [];
-        list.push(fn);
-        handlers.set(ev, list);
-        return layer;
-      },
-      trigger: (ev: string, evData?: unknown) => {
-        for (const fn of handlers.get(ev) ?? []) fn(evData);
-      },
-      addTo: () => layer,
-      remove: vi.fn(),
-      setStyle: vi.fn(),
-      bringToFront: vi.fn(),
-      bindTooltip: () => layer,
-      setLatLng: vi.fn(),
-    };
-    return layer;
-  };
-  const polylines: ReturnType<typeof makeLayer>[] = [];
-  const mapFn = vi.fn(() => fakeMap);
-  return {
-    L: {
-      map: mapFn,
-      canvas: vi.fn(() => ({})),
-      tileLayer: vi.fn(() => ({ addTo: vi.fn(), remove: vi.fn() })),
-      layerGroup: vi.fn(() => {
-        const group = {
-          addTo: vi.fn(() => group),
-          remove: vi.fn(),
-          clearLayers: vi.fn(() => {
-            polylines.length = 0;
-          }),
-          removeLayer: vi.fn((layer: ReturnType<typeof makeLayer>) => {
-            const index = polylines.indexOf(layer);
-            if (index >= 0) polylines.splice(index, 1);
-          }),
-        };
-        return group;
-      }),
-      latLngBounds: vi.fn((sw: [number, number], ne: [number, number]) => ({
-        _southWest: { lat: sw[0], lng: sw[1] },
-        _northEast: { lat: ne[0], lng: ne[1] },
-      })),
-      polyline: vi.fn((_coords?: unknown) => {
-        const layer = makeLayer();
-        polylines.push(layer);
-        return layer;
-      }),
-      circleMarker: vi.fn(() => makeLayer()),
-      marker: vi.fn(() => makeLayer()),
-      divIcon: vi.fn((options: unknown) => options),
-      DomEvent: { stopPropagation: vi.fn() },
-    },
-    fakeMap,
-    polylines,
-    setViewState(center: { lat: number; lng: number }, zoom: number) {
-      currentCenter = center;
-      zoomLevel = zoom;
-    },
-    setBounds(sw: { lat: number; lng: number }, ne: { lat: number; lng: number }) {
-      currentBounds = { sw, ne };
-    },
-    triggerMap: fireMap,
-    reset() {
-      zoomLevel = 13;
-      currentCenter = { lat: 46.6, lng: 14.2 };
-      currentBounds = {
-        sw: { lat: 46.5, lng: 14.1 },
-        ne: { lat: 46.7, lng: 14.3 },
-      };
-      mapHandlers.clear();
-      panes.clear();
-      polylines.length = 0;
-      mapFn.mockClear();
-      fakeMap.fitBounds.mockClear();
-      fakeMap.setView.mockClear();
-      fakeMap.getCenter.mockClear();
-      fakeMap.getZoom.mockClear();
-    },
-  };
+const workspaceLeafletMock = await vi.hoisted(async () => {
+  const { createLeafletFake } = await import('./harness.js');
+  return createLeafletFake();
 });
 
-vi.mock('leaflet', () => ({ default: workspaceLeafletMock.L }));
+vi.mock('leaflet', async (importOriginal) => {
+  const { leafletModuleMock } = await import('./harness.js');
+  return leafletModuleMock(workspaceLeafletMock, (await importOriginal<{ default: typeof Leaflet }>()).default);
+});
 
 vi.mock('../../ui/components/ExportPreview.js', async () => {
   const { stubExportPreviewMock } = await import('./harness.js');
