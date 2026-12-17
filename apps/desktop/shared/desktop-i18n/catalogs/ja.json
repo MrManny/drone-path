@@ -478,6 +478,7 @@
   "workspaceHeader.flightWorkspace": "飛行レビュー",
   "workspaceHeader.recordingDuration": "撮影動画 · {duration}",
   "workspaceHeader.recordingDateDuration": "{date} · {duration}",
+  "zoomStepper.alreadyAtMaximum": "これ以上拡大できません",
   "zoomStepper.alreadyAtMinimum": "これ以上縮小できません",
   "zoomStepper.zoomIn": "拡大",
   "zoomStepper.zoomInHint": "地図を 1 段階拡大（+）",

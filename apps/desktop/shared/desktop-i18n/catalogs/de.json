@@ -491,6 +491,7 @@
   "workspaceHeader.flightWorkspace": "Flugübersicht",
   "workspaceHeader.recordingDuration": "Aufnahme · {duration}",
   "workspaceHeader.recordingDateDuration": "{date} · {duration}",
+  "zoomStepper.alreadyAtMaximum": "Größte Zoomstufe erreicht",
   "zoomStepper.alreadyAtMinimum": "Kleinste Zoomstufe erreicht",
   "zoomStepper.zoomIn": "Hineinzoomen",
   "zoomStepper.zoomInHint": "Karte um eine Stufe vergrößern (+)",

@@ -491,6 +491,7 @@
   "workspaceHeader.flightWorkspace": "Flight workspace",
   "workspaceHeader.recordingDuration": "Recording · {duration}",
   "workspaceHeader.recordingDateDuration": "{date} · {duration}",
+  "zoomStepper.alreadyAtMaximum": "Already zoomed all the way in",
   "zoomStepper.alreadyAtMinimum": "Already zoomed all the way out",
   "zoomStepper.zoomIn": "Zoom in",
   "zoomStepper.zoomInHint": "Zoom the map in one level (+)",

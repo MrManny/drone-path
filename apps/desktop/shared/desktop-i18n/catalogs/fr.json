@@ -491,6 +491,7 @@
   "workspaceHeader.flightWorkspace": "Espace de vol",
   "workspaceHeader.recordingDuration": "Enregistrement · {duration}",
   "workspaceHeader.recordingDateDuration": "{date} · {duration}",
+  "zoomStepper.alreadyAtMaximum": "Le zoom maximal est déjà atteint",
   "zoomStepper.alreadyAtMinimum": "Le zoom minimal est déjà atteint",
   "zoomStepper.zoomIn": "Zoom avant",
   "zoomStepper.zoomInHint": "Agrandir la carte d’un niveau (+)",
