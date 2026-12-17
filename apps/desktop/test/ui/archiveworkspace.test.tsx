@@ -1206,7 +1206,7 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.click(toggle);
     expect(screen.getByRole('dialog', { name: 'Watched folders' })).toBeTruthy();
-    expect(screen.getByText('E:\\Drone\\Flights')).toBeTruthy();
+    expect(screen.getByDisplayValue('E:\\Drone\\Flights')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove Flights' })).toBeTruthy();
   });
 
@@ -1476,8 +1476,8 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Folders · 2' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Watched folders' }));
-    expect(dialog.getByText(SAMPLE_ROOT)).toBeTruthy();
-    expect(dialog.getByText(otherRoot)).toBeTruthy();
+    expect(dialog.getByDisplayValue(SAMPLE_ROOT)).toBeTruthy();
+    expect(dialog.getByDisplayValue(otherRoot)).toBeTruthy();
   });
 
   it('offers Add folder… and Rescan when a finished scan indexed no recordings', async () => {
@@ -2204,7 +2204,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'App settings…' }));
     const settingsDialog = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(settingsDialog).getByText('E:\\Drone\\Added')).toBeTruthy();
+    expect(within(settingsDialog).getByDisplayValue('E:\\Drone\\Added')).toBeTruthy();
 
     bridge.queryArchive.mockResolvedValue({ flights: [], totalCount: 0, offlineCount: 0 });
     fireEvent.click(within(settingsDialog).getByRole('button', { name: 'Remove Added' }));

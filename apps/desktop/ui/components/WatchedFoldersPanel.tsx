@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Folder, RefreshCw } from 'lucide-react';
 
@@ -9,10 +9,12 @@ import type { StructuredError } from '../../shared/errors.js';
 import type { ArchiveScanProgress } from '../../shared/ipc.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
+import { describeWatchedFolders } from '../lib/watchedpath.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { InlineStatus } from './InlineStatus.js';
 import { Notice } from './Notice.js';
 import type { NoticeAction } from './Notice.js';
+import styles from './WatchedFoldersPanel.module.css';
 
 export interface ArchiveScanDisplay {
   kind: 'scanning' | 'done' | 'canceled';
@@ -102,6 +104,7 @@ export function WatchedFoldersPanel({
   const confirmPruneOpen = controlledConfirmPrune ?? internalConfirmPrune;
   const setConfirmPruneOpen = onConfirmPruneChange ?? setInternalConfirmPrune;
   const scanDisplay = describeArchiveScan(scanning, scanProgress, t);
+  const folderEntries = useMemo(() => describeWatchedFolders(roots), [roots]);
 
   if (confirmPruneOpen) {
     return (
@@ -151,32 +154,17 @@ export function WatchedFoldersPanel({
         <p className="hint">{t('archiveWorkspace.noFolders')}</p>
       ) : (
         <ul className="archive-folder-list">
-          {roots.map((root) => {
-            const name = leafName(root) || root;
-            const offline = offlineRoots.has(root);
-            return (
-              <li key={root} className={`archive-folder-row${offline ? ' archive-folder-row-offline' : ''}`}>
-                <Folder size={16} className="archive-folder-icon" aria-hidden="true" />
-                <div className="archive-folder-meta">
-                  <span className="archive-folder-name">{name}</span>
-                  <span className="archive-folder-path hint" title={root}>{root}</span>
-                </div>
-                <div className="archive-folder-side">
-                  <span className={`archive-folder-status${offline ? ' is-offline' : ''}`}>
-                    {offline ? t('archiveWorkspace.offlineBadge') : t('archiveWorkspace.availableStatus')}
-                  </span>
-                  <button
-                    type="button"
-                    className="archive-folder-remove dialog-ghost"
-                    aria-label={t('archiveWorkspace.removeFolderLabel', { name })}
-                    onClick={() => onRemoveFolder(root)}
-                  >
-                    {t('archiveWorkspace.removeFolder')}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
+          {folderEntries.map((entry) => (
+            <WatchedFolderRow
+              key={entry.root}
+              root={entry.root}
+              name={entry.name}
+              shortPath={entry.shortPath}
+              accessibleName={entry.accessibleName}
+              offline={offlineRoots.has(entry.root)}
+              onRemoveFolder={onRemoveFolder}
+            />
+          ))}
         </ul>
       )}
       {scanDisplay?.kind === 'scanning' ? (
@@ -234,5 +222,87 @@ export function WatchedFoldersPanel({
         {footerActions}
       </div>
     </>
+  );
+}
+
+interface WatchedFolderRowProps {
+  root: string;
+  name: string;
+  shortPath: string;
+  accessibleName: string;
+  offline: boolean;
+  onRemoveFolder: (dir: string) => void;
+}
+
+function WatchedFolderRow({
+  root,
+  name,
+  shortPath,
+  accessibleName,
+  offline,
+  onRemoveFolder,
+}: WatchedFolderRowProps) {
+  const t = useTranslation();
+  const nameId = useId();
+  const statusId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const selectOnMouseUpRef = useRef(false);
+  const [focused, setFocused] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!focused) return;
+    const input = inputRef.current;
+    if (input && document.activeElement === input) {
+      input.select();
+    }
+  }, [focused, root]);
+
+  return (
+    <li className={`archive-folder-row${offline ? ' archive-folder-row-offline' : ''}`}>
+      <Folder size={16} className="archive-folder-icon" aria-hidden="true" />
+      <div className="archive-folder-meta">
+        <span id={nameId} className="archive-folder-name">{name}</span>
+        <input
+          ref={inputRef}
+          type="text"
+          readOnly
+          className={styles.pathInput}
+          value={focused ? root : shortPath}
+          title={root}
+          aria-labelledby={nameId}
+          aria-describedby={statusId}
+          onFocus={() => {
+            selectOnMouseUpRef.current = true;
+            setFocused(true);
+          }}
+          onMouseUp={(event) => {
+            if (!selectOnMouseUpRef.current) return;
+            selectOnMouseUpRef.current = false;
+            if (event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === root.length) {
+              event.preventDefault();
+            }
+          }}
+          onBlur={(event) => {
+            selectOnMouseUpRef.current = false;
+            setFocused(false);
+            event.currentTarget.scrollLeft = 0;
+          }}
+        />
+      </div>
+      <div className="archive-folder-side">
+        <span id={statusId} className={`archive-folder-status${offline ? ' is-offline' : ''}`}>
+          {offline ? t('archiveWorkspace.offlineBadge') : t('archiveWorkspace.availableStatus')}
+        </span>
+        <button
+          type="button"
+          className="archive-folder-remove dialog-ghost"
+          aria-label={t('archiveWorkspace.removeFolderLabel', { name: accessibleName })}
+          aria-describedby={statusId}
+          onClick={() => onRemoveFolder(root)}
+        >
+          {t('archiveWorkspace.removeFolder')}
+        </button>
+      </div>
+    </li>
   );
 }
