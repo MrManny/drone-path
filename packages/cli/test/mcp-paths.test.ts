@@ -7,8 +7,8 @@ import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
   canonicalizePath,
+  findAllowedRoot,
   isPathInAllowedRoots,
-  isPathWithinRoot,
   resolveAllowedRoots,
 } from '../src/mcp-paths.js';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
@@ -98,11 +98,11 @@ describe('assertPathInAllowedRoots', () => {
     const root = canonicalizePath(tmpDir());
     if (process.platform === 'win32') {
       const upper = path.join(root, 'Clip.MP4').toUpperCase();
-      expect(isPathWithinRoot(upper, root.toLowerCase())).toBe(true);
+      expect(findAllowedRoot(upper, [root.toLowerCase()])).toBe(root.toLowerCase());
       expect(() => assertPathInAllowedRoots(upper, [root.toLowerCase()])).not.toThrow();
     } else {
       const upper = path.join(root, 'Other');
-      expect(isPathWithinRoot(upper, root)).toBe(true);
+      expect(findAllowedRoot(upper, [root])).toBe(root);
     }
   });
 });

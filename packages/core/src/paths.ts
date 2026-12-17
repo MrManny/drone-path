@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+import { containsPath } from './path-containment.js';
+
 function pathApi(platform: NodeJS.Platform): path.PlatformPath {
   return platform === 'win32' ? path.win32 : path.posix;
 }
@@ -28,13 +30,16 @@ export function samePath(
   return pathKey(a, platform) === pathKey(b, platform);
 }
 
-/** True when `filePath` lies strictly below `root` (the root itself does not count). */
+/**
+ * True when `filePath` lies strictly below `root` (the root itself does not count), after resolving
+ * both against the working directory. Use `containsPath` from `drone-path-core/path-containment`
+ * for already absolute paths, browser code, or to count the root itself.
+ */
 export function isWithinRoot(
   root: string,
   filePath: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
   const api = pathApi(platform);
-  const rel = api.relative(pathKey(root, platform), pathKey(filePath, platform));
-  return rel !== '' && rel !== '..' && !rel.startsWith(`..${api.sep}`) && !api.isAbsolute(rel);
+  return containsPath(api.resolve(root), api.resolve(filePath), { platform });
 }

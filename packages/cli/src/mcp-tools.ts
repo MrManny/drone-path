@@ -70,8 +70,8 @@ import {
   assertPathInAllowedRoots,
   canonicalizePath,
   createAllowedRootsFilter,
+  findAllowedRoot,
   isPathInAllowedRoots,
-  isPathWithinRoot,
 } from './mcp-paths.js';
 
 export interface McpToolContext {
@@ -137,13 +137,10 @@ function toAllowedRootRelativePath(
   } catch {
     return path.basename(targetPath);
   }
-  for (const root of allowedRoots) {
-    if (isPathWithinRoot(canonical, root)) {
-      const rel = path.relative(root, canonical).split(path.sep).join('/');
-      return rel === '' ? path.basename(canonical) : rel;
-    }
-  }
-  return path.basename(canonical);
+  const root = findAllowedRoot(canonical, allowedRoots);
+  if (root === undefined) return path.basename(canonical);
+  const rel = path.relative(root, canonical).split(path.sep).join('/');
+  return rel === '' ? path.basename(canonical) : rel;
 }
 
 function sanitizeArchiveSharpnessRun(
