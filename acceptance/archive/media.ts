@@ -1,21 +1,19 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
-import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 
 import { dvtmPositionPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
 import type { CamMetaPacketSpec } from '../shared/cammeta-mp4.js';
+import { requireAcceptanceFfmpegTools, writeTemplateClip } from '../shared/ffmpeg-fixtures.js';
 import { resolveRoute } from '../shared/locations.js';
+import { SEEDED_BASE_TIME_MS, SEEDED_FPS } from '../shared/seeded-timeline.js';
 import { buildSrtText } from '../shared/srt.js';
 
 export type CamMetaContent = { route: string } | 'without-gps-fixes' | null;
 export type SrtContent = { route: string } | 'without-cues';
 
 const CLIP_DURATION_SEC = 3;
-const CLIP_START_MS = Date.parse('2026-06-15T10:00:00Z');
 
 function camMetaPackets(content: Exclude<CamMetaContent, null>): CamMetaPacketSpec[] {
   if (content === 'without-gps-fixes') {
@@ -46,7 +44,7 @@ export class RecordingMediaFolder {
     const filePath = path.join(this.dir, recording);
     if (!fs.existsSync(filePath)) throw new Error(`unknown fixture recording '${recording}'`);
     const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), CLIP_START_MS, true);
+    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), SEEDED_BASE_TIME_MS, true);
     fs.writeFileSync(srtPath, text, 'utf8');
     return srtPath;
   }
@@ -54,26 +52,18 @@ export class RecordingMediaFolder {
   private async template(): Promise<string> {
     if (this.templatePath !== null) return this.templatePath;
     const tools = await this.requireTools();
-    fs.mkdirSync(this.scratchDir, { recursive: true });
     const templatePath = path.join(this.scratchDir, '_template.mp4');
-    // Without +faststart FFmpeg writes moov last, which withCamMetaTrack relies on.
-    execFileSync(tools.ffmpeg, [
-      '-y', '-v', 'error',
-      '-f', 'lavfi', '-i', `color=c=0x1e293b:s=64x64:r=30:d=${CLIP_DURATION_SEC}`,
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-      '-metadata', `creation_time=${new Date(CLIP_START_MS).toISOString()}`,
-      templatePath,
-    ], { stdio: 'pipe' });
+    writeTemplateClip(tools, templatePath, {
+      fps: SEEDED_FPS,
+      durationSec: CLIP_DURATION_SEC,
+      creationTime: new Date(SEEDED_BASE_TIME_MS).toISOString(),
+    });
     this.templatePath = templatePath;
     return templatePath;
   }
 
   private async requireTools(): Promise<FfmpegToolPaths> {
-    if (this.tools === null) {
-      const tools = resolveFfmpegTools({ ffmpeg: null, ffprobe: null });
-      await requireFfmpegTools(tools);
-      this.tools = tools;
-    }
+    this.tools ??= await requireAcceptanceFfmpegTools();
     return this.tools;
   }
 }

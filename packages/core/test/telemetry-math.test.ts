@@ -432,4 +432,12 @@ describe('absoluteAltitudeM', () => {
   it('returns null when neither altitude is known', () => {
     expect(absoluteAltitudeM({})).toBeNull();
   });
+
+  it.for([
+    { name: 'NaN absolute altitude', record: { altAbs: Number.NaN, gpsAltMm: 301250 }, expected: 301.25 },
+    { name: 'infinite absolute altitude', record: { altAbs: Infinity, gpsAltMm: 301250 }, expected: 301.25 },
+    { name: 'non-finite GPS altitude', record: { altAbs: null, gpsAltMm: Number.NaN }, expected: null },
+  ])('skips $name', ({ record, expected }) => {
+    expect(absoluteAltitudeM(record)).toBe(expected);
+  });
 });

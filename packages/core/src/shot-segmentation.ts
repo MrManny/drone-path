@@ -1,6 +1,7 @@
 import { bearingDeg, gpsFixOrNull, haversineM } from './geo.js';
 import type { LatLon } from './geo.js';
 import { roundTo } from './rounding.js';
+import { absoluteAltitudeM } from './telemetry-math.js';
 import type { TrackRecord } from './track.js';
 
 export const SHOT_TYPES = [
@@ -64,10 +65,7 @@ function normalizeDeg(deg: number): number {
 }
 
 function altitudeOf(record: TrackRecord): number | null {
-  if (typeof record.altRel === 'number' && Number.isFinite(record.altRel)) return record.altRel;
-  if (typeof record.altAbs === 'number' && Number.isFinite(record.altAbs)) return record.altAbs;
-  if (typeof record.gpsAltMm === 'number' && Number.isFinite(record.gpsAltMm)) return record.gpsAltMm / 1000;
-  return null;
+  return finiteOrNull(record.altRel) ?? absoluteAltitudeM(record);
 }
 
 function fixOf(record: TrackRecord): LatLon | null {

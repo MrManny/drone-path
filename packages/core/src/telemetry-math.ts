@@ -423,11 +423,13 @@ export function computeTelemetryIfFixed(
     : null;
 }
 
-// Prefers the recorded absolute altitude, falling back to the GPS altitude.
+// Prefers the recorded absolute altitude, falling back to the GPS altitude;
+// non-finite values count as unknown.
 export function absoluteAltitudeM(
   record: Pick<TelemetryFrameInput, 'altAbs' | 'gpsAltMm'>,
 ): number | null {
-  if (record.altAbs !== null && record.altAbs !== undefined) return record.altAbs;
-  if (record.gpsAltMm !== null && record.gpsAltMm !== undefined) return record.gpsAltMm / 1000;
+  const { altAbs, gpsAltMm } = record;
+  if (typeof altAbs === 'number' && Number.isFinite(altAbs)) return altAbs;
+  if (typeof gpsAltMm === 'number' && Number.isFinite(gpsAltMm)) return gpsAltMm / 1000;
   return null;
 }

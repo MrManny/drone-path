@@ -24,14 +24,20 @@ import type { TrackRecord } from 'drone-path-core/track';
 
 import { resolveLocation, resolveRoute, routeToTrackRecords } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
+import { SEEDED_FPS, seededClipTimeMs } from '../shared/seeded-timeline.js';
 
 import { RecordingMediaFolder } from './media.js';
 import type { CamMetaContent, SrtContent } from './media.js';
 
 export const CLI_ENTRY = path.join(REPO_ROOT, 'packages', 'cli', 'bin', 'drone-path.mjs');
 const SEEDED_FILE_SIZE = 1024;
+const SEEDED_SRT_SIZE = 256;
+const SEEDED_VIDEO_WIDTH = 1920;
+const SEEDED_VIDEO_HEIGHT = 1080;
+const SEEDED_OVERVIEW_MAX_POINTS = 60;
+const SEEDED_OVERVIEW_ZOOM = 9;
 // Bounds a render that unexpectedly gets past telemetry loading and goes on to fetch tiles offline.
-const RENDER_TIMEOUT_MS = 120_000;
+export const RENDER_TIMEOUT_MS = 120_000;
 
 export interface SeededRecordingSpec {
   recording: string;
@@ -39,6 +45,12 @@ export interface SeededRecordingSpec {
   availability?: 'online' | 'offline';
   cameraTime?: string;
   fileSize?: number;
+}
+
+export interface CliRunOptions {
+  timeoutMs?: number;
+  /** Variables layered over the isolated per-user environment. */
+  extraEnv?: NodeJS.ProcessEnv;
 }
 
 export interface CliOutcome {
@@ -81,6 +93,64 @@ export function splitCommandLine(command: string): string[] {
   return args;
 }
 
+// Route-seeded clips stand in for SRT-backed recordings, camera tracks for CAM-meta recordings with
+// gaze; everything else matches what the scanner would index for a 1080p30 clip.
+interface SeededClipSource {
+  availability: ArchiveAvailability;
+  cameraTimeMs: number;
+  size: number;
+  telemetry: Pick<NonNullable<ScanRecord['telemetry']>, 'source' | 'method'>;
+  srtSize: number | null;
+  includeGaze: boolean;
+}
+
+function buildSeededClip(filePath: string, trackRecords: readonly TrackRecord[], source: SeededClipSource): ClipUpdate {
+  const { availability, cameraTimeMs, size, srtSize } = source;
+  const segments: ScanPoint[][] = [];
+  const summary = summarizeTrack(trackRecords, (rawSegments) => {
+    segments.push(...rawSegments);
+  });
+  const durationSec = trackRecords.at(-1)?.tSec ?? 0;
+  return {
+    key: archiveClipKey(filePath),
+    availability,
+    samples: sampleSegments(segments),
+    overview: decimateSegments(segments, SEEDED_OVERVIEW_MAX_POINTS, SEEDED_OVERVIEW_ZOOM),
+    ...(source.includeGaze ? { gaze: sampleGaze(trackRecords) } : {}),
+    segments: segmentFlightShots(trackRecords),
+    fingerprint: {
+      size,
+      mtimeMs: cameraTimeMs,
+      srtSize,
+      srtMtimeMs: srtSize === null ? null : cameraTimeMs,
+      schemaVersion: CLIP_FINGERPRINT_VERSION,
+    },
+    record: {
+      path: filePath,
+      size,
+      mtimeMs: cameraTimeMs,
+      status: summary.fixCount > 0 ? 'ok' : 'no-gps',
+      video: {
+        fps: { num: SEEDED_FPS, den: 1, value: SEEDED_FPS, str: String(SEEDED_FPS) },
+        frames: Math.max(1, Math.round(durationSec * SEEDED_FPS)),
+        width: SEEDED_VIDEO_WIDTH,
+        height: SEEDED_VIDEO_HEIGHT,
+        durationSec,
+      },
+      cameraCreationTime: new Date(cameraTimeMs).toISOString(),
+      telemetry: {
+        ...source.telemetry,
+        fixCount: summary.fixCount,
+        noLock: 0,
+        trackDistanceM: summary.trackDistanceM,
+      },
+      bbox: summary.bbox,
+      track: summary.track,
+      error: null,
+    },
+  };
+}
+
 export class ArchiveCliDriver {
   private tmpRoot: string | null = null;
   private dbPath: string | null = null;
@@ -101,61 +171,17 @@ export class ArchiveCliDriver {
   seedRecordings(entries: readonly SeededRecordingSpec[]): void {
     const { dbPath, recordingsDir } = this.ensureInitialized();
 
-    const baseTimeMs = Date.parse('2026-06-15T10:00:00Z');
     const updates: ClipUpdate[] = entries.map((entry, index) => {
-      const filePath = path.join(recordingsDir, entry.recording);
-      const route = resolveRoute(entry.route);
-      const trackRecords = routeToTrackRecords(route);
-      const segments: ScanPoint[][] = [];
-      const summary = summarizeTrack(trackRecords, (rawSegments) => {
-        segments.push(...rawSegments);
-      });
-      const durationSec = route.at(-1)?.tSec ?? 0;
-      const cameraTimeMs = entry.cameraTime === undefined ? baseTimeMs + index * 60_000 : Date.parse(entry.cameraTime);
+      const cameraTimeMs = entry.cameraTime === undefined ? seededClipTimeMs(index) : Date.parse(entry.cameraTime);
       if (!Number.isFinite(cameraTimeMs)) throw new Error(`invalid camera time '${entry.cameraTime}'`);
-      const mtimeMs = cameraTimeMs;
-      const cameraCreationTime = new Date(cameraTimeMs).toISOString();
-      const size = entry.fileSize ?? SEEDED_FILE_SIZE;
-      const key = archiveClipKey(filePath);
-
-      return {
-        key,
+      return buildSeededClip(path.join(recordingsDir, entry.recording), routeToTrackRecords(resolveRoute(entry.route)), {
         availability: entry.availability ?? 'online',
-        samples: sampleSegments(segments),
-        overview: decimateSegments(segments, 60, 9),
-        segments: segmentFlightShots(trackRecords),
-        fingerprint: {
-          size,
-          mtimeMs,
-          srtSize: 256,
-          srtMtimeMs: mtimeMs,
-          schemaVersion: CLIP_FINGERPRINT_VERSION,
-        },
-        record: {
-          path: filePath,
-          size,
-          mtimeMs,
-          status: summary.fixCount > 0 ? 'ok' : 'no-gps',
-          video: {
-            fps: { num: 30, den: 1, value: 30, str: '30' },
-            frames: Math.max(1, Math.round(durationSec * 30)),
-            width: 1920,
-            height: 1080,
-            durationSec,
-          },
-          cameraCreationTime,
-          telemetry: {
-            source: 'srt',
-            method: 'srt-cues',
-            fixCount: summary.fixCount,
-            noLock: 0,
-            trackDistanceM: summary.trackDistanceM,
-          },
-          bbox: summary.bbox,
-          track: summary.track,
-          error: null,
-        },
-      };
+        cameraTimeMs,
+        size: entry.fileSize ?? SEEDED_FILE_SIZE,
+        telemetry: { source: 'srt', method: 'srt-cues' },
+        srtSize: SEEDED_SRT_SIZE,
+        includeGaze: false,
+      });
     });
 
     withArchiveStore(dbPath, (store) => {
@@ -173,53 +199,14 @@ export class ArchiveCliDriver {
     cameraTimeOffsetIndex = this.seeded.size,
   ): void {
     const { dbPath, recordingsDir } = this.ensureInitialized();
-    const filePath = path.join(recordingsDir, recording);
-    const segments: ScanPoint[][] = [];
-    const summary = summarizeTrack(trackRecords, (rawSegments) => {
-      segments.push(...rawSegments);
-    });
-    const durationSec = trackRecords.at(-1)?.tSec ?? 0;
-    const cameraTimeMs = Date.parse('2026-06-15T10:00:00Z') + cameraTimeOffsetIndex * 60_000;
-    const key = archiveClipKey(filePath);
-    const update: ClipUpdate = {
-      key,
+    const update = buildSeededClip(path.join(recordingsDir, recording), trackRecords, {
       availability,
-      samples: sampleSegments(segments),
-      overview: decimateSegments(segments, 60, 9),
-      gaze: sampleGaze(trackRecords),
-      segments: segmentFlightShots(trackRecords),
-      fingerprint: {
-        size: SEEDED_FILE_SIZE,
-        mtimeMs: cameraTimeMs,
-        srtSize: null,
-        srtMtimeMs: null,
-        schemaVersion: CLIP_FINGERPRINT_VERSION,
-      },
-      record: {
-        path: filePath,
-        size: SEEDED_FILE_SIZE,
-        mtimeMs: cameraTimeMs,
-        status: summary.fixCount > 0 ? 'ok' : 'no-gps',
-        video: {
-          fps: { num: 30, den: 1, value: 30, str: '30' },
-          frames: Math.max(1, Math.round(durationSec * 30)),
-          width: 1920,
-          height: 1080,
-          durationSec,
-        },
-        cameraCreationTime: new Date(cameraTimeMs).toISOString(),
-        telemetry: {
-          source: 'cammeta',
-          method: 'dvtm-packets',
-          fixCount: summary.fixCount,
-          noLock: 0,
-          trackDistanceM: summary.trackDistanceM,
-        },
-        bbox: summary.bbox,
-        track: summary.track,
-        error: null,
-      },
-    };
+      cameraTimeMs: seededClipTimeMs(cameraTimeOffsetIndex),
+      size: SEEDED_FILE_SIZE,
+      telemetry: { source: 'cammeta', method: 'dvtm-packets' },
+      srtSize: null,
+      includeGaze: true,
+    });
     withArchiveStore(dbPath, (store) => {
       store.commit(store.snapshot().revision, [update], [], [], []);
     });
@@ -390,7 +377,9 @@ export class ArchiveCliDriver {
   renderRecording(recording: string): RenderOutcome {
     const { tmpRoot } = this.ensureInitialized();
     const videoPath = path.join(this.mediaFolder().dir, recording);
-    const outcome = this.runCli('render', [videoPath, '--out-dir', path.join(tmpRoot, 'renders')], RENDER_TIMEOUT_MS);
+    const outcome = this.runCli('render', [videoPath, '--out-dir', path.join(tmpRoot, 'renders')], {
+      timeoutMs: RENDER_TIMEOUT_MS,
+    });
     return { ...outcome, videoPath };
   }
 
@@ -435,13 +424,14 @@ export class ArchiveCliDriver {
     };
   }
 
-  private runCli(label: string, args: readonly string[], timeoutMs?: number): CliOutcome {
+  /** Runs `drone-path <args>` from the recordings folder with an isolated per-user environment. */
+  runCli(label: string, args: readonly string[], options: CliRunOptions = {}): CliOutcome {
     const { tmpRoot, recordingsDir } = this.ensureInitialized();
     const result = spawnSync(process.execPath, [CLI_ENTRY, ...args], {
       cwd: recordingsDir,
       encoding: 'utf8',
-      timeout: timeoutMs,
-      env: this.isolatedEnv(tmpRoot),
+      timeout: options.timeoutMs,
+      env: { ...this.isolatedEnv(tmpRoot), ...options.extraEnv },
     });
 
     if (result.error) {

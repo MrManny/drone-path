@@ -16,6 +16,7 @@ import {
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
+import { findIndexedClip } from './clip-lookup.js';
 import { clipInputChanged, fingerprintsMatch, inspectClipInput, scanClipUpdate } from './indexed-scan.js';
 import type { ClipInput } from './indexed-scan.js';
 import { assertNotArchiveFiles, assertNotProtectedPath } from './output-guard.js';
@@ -158,35 +159,9 @@ function validatePaging(limit: number | undefined, offset: number | undefined): 
 }
 
 function requireIndexedClip(store: ArchiveStore, videoPath: string): TaggedIndexedClip {
-  const candidates: string[] = [];
-  const addCandidate = (candidatePath: string) => {
-    const key = archiveClipKey(candidatePath);
-    if (!candidates.includes(key)) candidates.push(key);
-  };
-
-  try {
-    if (fs.existsSync(videoPath)) {
-      addCandidate(fs.realpathSync(videoPath));
-    }
-  } catch {
-    // Fall through to directory / lexical candidates when offline or inaccessible.
-  }
-  try {
-    const dir = path.dirname(videoPath);
-    if (fs.existsSync(dir)) {
-      addCandidate(path.join(fs.realpathSync(dir), path.basename(videoPath)));
-    }
-  } catch {
-    // Fall through to lexical candidates.
-  }
-  addCandidate(path.resolve(videoPath));
-  addCandidate(videoPath);
-
-  for (const key of candidates) {
-    const clip = store.getClipByKey(key);
-    if (clip) return clip;
-  }
-  throw new Error(`clip is not indexed in archive: ${videoPath}`);
+  const clip = findIndexedClip(store, videoPath);
+  if (!clip) throw new Error(`clip is not indexed in archive: ${videoPath}`);
+  return clip;
 }
 
 function resolveRunForClip(

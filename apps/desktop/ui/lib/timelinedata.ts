@@ -155,8 +155,17 @@ function nearestValueAt(points: readonly Point[], time: number, maxDistance: num
   return (previousDistance <= nextDistance ? previous : next)?.value ?? null;
 }
 
+// The last shot keeps its end so the final frame of the recording still belongs to a shot.
+export function shotIndexAt(shots: readonly KinematicShot[], time: number): number {
+  return shots.findIndex(
+    ({ startSec, endSec }, index) =>
+      time >= startSec && (time < endSec || (index === shots.length - 1 && time <= endSec)),
+  );
+}
+
 export function shotAt(shots: readonly KinematicShot[], time: number): KinematicShot | undefined {
-  return shots.find(({ startSec, endSec }) => time >= startSec && time < endSec);
+  const index = shotIndexAt(shots, time);
+  return index >= 0 ? shots[index] : undefined;
 }
 
 export function timelineTime(time: number, locale: Locale): string {
