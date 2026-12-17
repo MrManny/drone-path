@@ -25,22 +25,26 @@ import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
 import { decimal, integerInRange, unitInterval } from './option-parsers.js';
+import { formatSharpness } from './sharpness-format.js';
 
 interface QueryOptions {
   archiveDb?: string;
   json?: boolean;
 }
 
-interface ListOptions extends QueryOptions {
+interface ShotFilterOptions {
+  status?: ArchiveAvailability;
+  segmentType?: ShotType;
+  minSmoothness?: number;
+  tag?: string[];
+}
+
+interface ListOptions extends QueryOptions, ShotFilterOptions {
   groupBy?: 'flight';
   inBbox?: Bbox;
   after?: number;
   before?: number;
   minDist?: number;
-  status?: ArchiveAvailability;
-  segmentType?: ShotType;
-  minSmoothness?: number;
-  tag?: string[];
 }
 
 function meters(text: string): number {
@@ -85,8 +89,18 @@ function writeJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value) + '\n');
 }
 
+function shotFilterOptions(options: ShotFilterOptions): Pick<ListFilters, 'availability' | 'segmentType' | 'minSmoothness' | 'tags'> {
+  const { status, segmentType, minSmoothness, tag } = options;
+  return {
+    ...(status !== undefined ? { availability: status } : {}),
+    ...(segmentType !== undefined ? { segmentType } : {}),
+    ...(minSmoothness !== undefined ? { minSmoothness } : {}),
+    ...(tag !== undefined ? { tags: tag } : {}),
+  };
+}
+
 function listOptions(options: ListOptions): ListFilters {
-  const { inBbox, after, before, minDist, status, segmentType, minSmoothness, tag } = options;
+  const { inBbox, after, before, minDist } = options;
   if (after !== undefined && before !== undefined && after > before) {
     throw new Error('expected --after at or before --before');
   }
@@ -95,10 +109,7 @@ function listOptions(options: ListOptions): ListFilters {
     afterMs: after,
     beforeMs: before,
     minDistanceM: minDist,
-    availability: status,
-    ...(segmentType !== undefined ? { segmentType } : {}),
-    ...(minSmoothness !== undefined ? { minSmoothness } : {}),
-    ...(tag !== undefined ? { tags: tag } : {}),
+    ...shotFilterOptions(options),
   };
 }
 
@@ -132,13 +143,9 @@ function listFilters(command: Command): Command {
   );
 }
 
-interface ShotsAtOptions extends QueryOptions {
+interface ShotsAtOptions extends QueryOptions, ShotFilterOptions {
   minDuration?: number;
-  status?: ArchiveAvailability;
-  segmentType?: ShotType;
-  minSmoothness?: number;
   sort: ShotsAtPointSort;
-  tag?: string[];
 }
 
 interface ExportOptions extends ListOptions {
@@ -221,10 +228,7 @@ export function addArchiveQueries(program: Command): void {
       const queryOpts: ShotsAtPointOptions = {
         sortBy: options.sort,
         ...(options.minDuration !== undefined ? { minDurationSec: options.minDuration } : {}),
-        ...(options.segmentType !== undefined ? { segmentType: options.segmentType } : {}),
-        ...(options.minSmoothness !== undefined ? { minSmoothness: options.minSmoothness } : {}),
-        ...(options.status !== undefined ? { availability: options.status } : {}),
-        ...(options.tag !== undefined ? { tags: options.tag } : {}),
+        ...shotFilterOptions(options),
       };
       const matches = findShotsAtPoint(archiveDbPath(options.archiveDb), location, queryOpts);
       if (options.json) {
@@ -353,9 +357,8 @@ export function addArchiveQueries(program: Command): void {
         `${timeline.clipPath} [${timeline.availability}] (${timeline.run.settings.mode}, stride ${timeline.run.settings.stride}, ${timeline.totalSamples} matching sample(s))\n`,
       );
       for (const sample of timeline.samples) {
-        const score = sample.sharpnessScore === null ? 'null' : sample.sharpnessScore.toFixed(2);
         process.stdout.write(
-          `  frame ${sample.frameIndex} (${sample.tSec.toFixed(3)}s): sharpness ${score}, edge coverage ${(sample.edgeCoverage * 100).toFixed(2)}%\n`,
+          `  frame ${sample.frameIndex} (${sample.tSec.toFixed(3)}s): ${formatSharpness(sample.sharpnessScore, sample.edgeCoverage)}\n`,
         );
       }
       if (timeline.truncated) {

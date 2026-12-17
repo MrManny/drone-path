@@ -4,6 +4,7 @@ import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes'
 
 import { requiredTools, withInterrupt } from './long-running.js';
 import { integerInRange } from './option-parsers.js';
+import { formatSharpness } from './sharpness-format.js';
 
 interface ExtractFrameOptions {
   at: string;
@@ -49,7 +50,7 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
     }
     for (const kf of keyframes) {
       const sharpnessSuffix = kf.sharpness
-        ? `, sharpness ${kf.sharpness.sharpnessScore === null ? 'n/a' : kf.sharpness.sharpnessScore.toFixed(2)} (edge coverage ${(kf.sharpness.edgeCoverage * 100).toFixed(2)}%)`
+        ? `, ${formatSharpness(kf.sharpness.sharpnessScore, kf.sharpness.edgeCoverage)}`
         : '';
       process.stdout.write(
         `${kf.path} (frame ${kf.frame}, ${kf.tSec.toFixed(3)}s, ${kf.width}x${kf.height}${sharpnessSuffix})\n`,
