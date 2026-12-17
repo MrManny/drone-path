@@ -34,6 +34,21 @@ const SPLIT_MIN_BYTES = 3_800_000_000;
 const SPLIT_MAX_BYTES = 4_300_000_000;
 // MP4 creation tags may have only whole-second precision.
 const CLOCK_TOLERANCE_MS = 1000;
+// DJI clip numbers have four digits and wrap from 9999 to 0000.
+const CLIP_SEQUENCE_MODULUS = 10_000;
+const FIX_MAX_START_OFFSET_SEC = 5;
+const REMAINING_MIN_SEC = -1;
+const REMAINING_MAX_SEC = 5;
+const SPLIT_MAX_GAP_MS = 3000;
+const SPLIT_MAX_DISTANCE_M = 30;
+const SPLIT_MAX_REMAINING_SEC = 2;
+const SPLIT_MAX_START_OFFSET_SEC = 2;
+// The user manual documents this as "gaps over 45 seconds start a new flight".
+const FLIGHT_MAX_GAP_MS = 45_000;
+const FLIGHT_MAX_DISTANCE_M = 100;
+const FLIGHT_MIN_LAUNCH_DISTANCE_M = 12;
+const FLIGHT_SHORT_GAP_MS = 10_000;
+const FLIGHT_RETURN_RADIUS_M = 150;
 
 function groupableClip(clip: FlightClip): (TimedClip & { stream: string }) | null {
   const { key, startMs, durationSec } = clip;
@@ -61,16 +76,19 @@ function continuation(previous: TimedClip, next: TimedClip, launch?: TimedFix): 
   const { firstFix: nextStart } = next;
   const remainingSec = (previous.endMs - previous.startMs) / 1000 - (lastFix?.tSec ?? 0);
   if (!launch || !previousStart || !lastFix || !nextStart ||
-      previousStart.tSec > 5 || nextStart.tSec > 5 || remainingSec < -1 || remainingSec > 5) return null;
+      previousStart.tSec > FIX_MAX_START_OFFSET_SEC || nextStart.tSec > FIX_MAX_START_OFFSET_SEC ||
+      remainingSec < REMAINING_MIN_SEC || remainingSec > REMAINING_MAX_SEC) return null;
   const gap = next.startMs - previous.endMs;
   if (gap < -CLOCK_TOLERANCE_MS || next.startMs === previous.startMs ||
-      next.sequence !== (previous.sequence + 1) % 10_000) return null;
+      next.sequence !== (previous.sequence + 1) % CLIP_SEQUENCE_MODULUS) return null;
   const distance = haversineM(lastFix, nextStart);
   if (previous.size >= SPLIT_MIN_BYTES && previous.size <= SPLIT_MAX_BYTES &&
-      gap <= 3000 && distance <= 30 && remainingSec <= 2 && nextStart.tSec <= 2) return 'split';
+      gap <= SPLIT_MAX_GAP_MS && distance <= SPLIT_MAX_DISTANCE_M &&
+      remainingSec <= SPLIT_MAX_REMAINING_SEC && nextStart.tSec <= SPLIT_MAX_START_OFFSET_SEC) return 'split';
   // A return to the first clip's start can mark a landing or battery change.
-  if (gap <= 45_000 && distance <= 100 && haversineM(launch, lastFix) > 12 &&
-      (gap <= 10_000 || haversineM(launch, nextStart) <= 150)) return 'flight';
+  if (gap <= FLIGHT_MAX_GAP_MS && distance <= FLIGHT_MAX_DISTANCE_M &&
+      haversineM(launch, lastFix) > FLIGHT_MIN_LAUNCH_DISTANCE_M &&
+      (gap <= FLIGHT_SHORT_GAP_MS || haversineM(launch, nextStart) <= FLIGHT_RETURN_RADIUS_M)) return 'flight';
   return null;
 }
 
