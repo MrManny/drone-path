@@ -6,11 +6,14 @@ import type { LucideIcon } from 'lucide-react';
 import {
   ArrowDownToLine,
   CircleHelp,
+  FileDown,
+  FileVideoCamera,
   Film,
   FolderOpen,
   Info,
   Map,
   MapPinOff,
+  Palette,
   PanelRight,
   PictureInPicture2,
   PanelBottom,
@@ -26,12 +29,15 @@ import { MenuRow } from './MenuRow.js';
 // Exported for the wiring pin in the menu panel test: the id-to-glyph mapping
 // is app-owned and must not drift silently.
 export const ICONS: Record<MenuIconId, LucideIcon> = {
+  openFile: FileVideoCamera,
   folderOpen: FolderOpen,
   export: ArrowDownToLine,
+  exportTelemetry: FileDown,
   telemetry: SquareActivity,
   telemetryOutside: PanelBottom,
   telemetryFootage: Film,
   telemetryMap: Map,
+  mapAppearance: Palette,
   settings: Settings,
   exit: Power,
   map: Map,

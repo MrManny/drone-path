@@ -23,12 +23,15 @@ export type MenuItemId =
   | 'about';
 
 export type MenuIconId =
+  | 'openFile'
   | 'folderOpen'
   | 'export'
+  | 'exportTelemetry'
   | 'telemetry'
   | 'telemetryOutside'
   | 'telemetryFootage'
   | 'telemetryMap'
+  | 'mapAppearance'
   | 'settings'
   | 'exit'
   | 'map'
@@ -70,10 +73,10 @@ export function menuBar(t: Translate): readonly MenuDef[] {
       mnemonic: 'f',
       align: 'start',
       items: [
-        { id: 'open', label: t('menumodel.open'), icon: 'folderOpen', hint: 'Ctrl+O' },
+        { id: 'open', label: t('menumodel.open'), icon: 'openFile', hint: 'Ctrl+O' },
         { id: 'openFolder', label: t('menumodel.openFolder'), icon: 'folderOpen' },
         { id: 'exportVideo', label: t('menumodel.exportVideo'), icon: 'export' },
-        { id: 'exportTelemetry', label: t('menumodel.exportTelemetry'), icon: 'telemetry' },
+        { id: 'exportTelemetry', label: t('menumodel.exportTelemetry'), icon: 'exportTelemetry' },
         { id: 'exit', label: t('menumodel.exit'), icon: 'exit', separatorBefore: true },
       ],
     },
@@ -93,7 +96,7 @@ export function menuBar(t: Translate): readonly MenuDef[] {
             { id: 'mapOff', label: t('menumodel.mapOff'), icon: 'mapOff', role: 'menuitemradio' },
           ],
         },
-        { id: 'settings', label: t('menumodel.mapSettings'), icon: 'settings' },
+        { id: 'settings', label: t('menumodel.mapSettings'), icon: 'mapAppearance' },
         {
           id: 'reviewTelemetry',
           label: t('menumodel.liveTelemetry'),
