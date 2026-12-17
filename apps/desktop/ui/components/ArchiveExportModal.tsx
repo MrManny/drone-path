@@ -48,6 +48,8 @@ export function ArchiveExportModal({
   const baseId = useId();
   const formatId = `${baseId}-format`;
   const redactInputId = `${baseId}-redact-m`;
+  const redactHelpId = `${baseId}-redact-help`;
+  const gazeHelpId = `${baseId}-gaze-help`;
 
   const [format, setFormat] = useState<ArchiveExportFormat>('gpx');
   const [redactEnabled, setRedactEnabled] = useState(false);
@@ -189,11 +191,16 @@ export function ArchiveExportModal({
                     <input
                       type="checkbox"
                       checked={redactEnabled}
+                      aria-describedby={redactHelpId}
                       onChange={(event) => setRedactEnabled(event.target.checked)}
                     />
                     <span className="export-option-label">{t('archiveExportModal.redactLaunch')}</span>
                   </label>
-                  <p className="export-option-desc">{t('archiveExportModal.redactLaunchHelp')}</p>
+                  <p id={redactHelpId} className="export-option-desc">
+                    {format === 'html'
+                      ? t('archiveExportModal.redactLaunchHelpHtml')
+                      : t('archiveExportModal.redactLaunchHelp')}
+                  </p>
                   {redactEnabled ? (
                     <div className="export-option-nested">
                       <label className="export-nested-label" htmlFor={redactInputId}>
@@ -230,11 +237,16 @@ export function ArchiveExportModal({
                           type="checkbox"
                           disabled={redactEnabled}
                           checked={includeGaze && !redactEnabled}
+                          aria-describedby={gazeHelpId}
                           onChange={(event) => setIncludeGaze(event.target.checked)}
                         />
                         <span className="export-option-label">{t('archiveExportModal.includeGaze')}</span>
                       </label>
-                      <p className="export-option-desc">{t('archiveExportModal.includeGazeHelp')}</p>
+                      <p id={gazeHelpId} className="export-option-desc">
+                        {redactEnabled
+                          ? t('archiveExportModal.includeGazeRedactedReason')
+                          : t('archiveExportModal.includeGazeHelp')}
+                      </p>
                     </div>
                     <div className="export-option-block">
                       <label className="settings-row toggle-row export-option-check">

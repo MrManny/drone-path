@@ -147,10 +147,21 @@ describe('ArchiveExportModal guidance, scopes, and replace confirmation', () => 
     const redact = within(dialog).getByLabelText<HTMLInputElement>('Redact launch area');
     const gaze = within(dialog).getByLabelText<HTMLInputElement>('Include camera view');
     expect(gaze.disabled).toBe(false);
+    expect(redact.getAttribute('aria-describedby')).toBeTruthy();
+    expect(within(dialog).getByText(/omits camera view footprints and clip labels/)).toBeTruthy();
     fireEvent.click(redact);
     expect(gaze.disabled).toBe(true);
+    const gazeReason = document.getElementById(gaze.getAttribute('aria-describedby') ?? '');
+    expect(gazeReason?.textContent).toBe('Off while launch redaction is on, to keep the launch area private.');
+    expect(within(dialog).queryByText(/estimated camera view/)).toBeNull();
+    fireEvent.click(redact);
+    expect(gaze.disabled).toBe(false);
+    expect(document.getElementById(gaze.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
+      /estimated camera view/,
+    );
 
     fireEvent.change(within(dialog).getByLabelText('Format'), { target: { value: 'kml' } });
+    expect(within(dialog).queryByText(/omits camera view footprints/)).toBeNull();
     expect(within(dialog).queryByLabelText('Include camera view')).toBeNull();
     expect(within(dialog).queryByLabelText('Offline map (no online basemaps)')).toBeNull();
   });
