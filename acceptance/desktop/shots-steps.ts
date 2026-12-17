@@ -1,6 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { DataTable } from '@cucumber/cucumber';
 
+import { timelineLabel } from '../shared/timeline-label.js';
 import { createPierShotsWorkspace } from './fixtures.js';
 import type { DesktopWorld } from './world.js';
 
@@ -12,8 +13,7 @@ function formatRange(startRaw: string, endRaw: string): string {
     if (!match) throw new Error(`unexpected time '${raw}'`);
     return Number(match[1]);
   };
-  const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  return `${fmt(parseSec(startRaw))}–${fmt(parseSec(endRaw))}`;
+  return `${timelineLabel(parseSec(startRaw))}–${timelineLabel(parseSec(endRaw))}`;
 }
 
 function parseApproxPct(raw: string): number {
@@ -136,7 +136,8 @@ Then(
 Then(
   'the Review timeline shows a smooth glide and the estimated distance from frame center for {int} to {int} seconds',
   async function (this: DesktopWorld, startSec: number, endSec: number) {
-    const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}.0`;
-    await this.driver.assertReviewTimelineShowsSmoothGlideAndCenterDistance(`${fmt(startSec)}–${fmt(endSec)}`);
+    await this.driver.assertReviewTimelineShowsSmoothGlideAndCenterDistance(
+      `${timelineLabel(startSec, true)}–${timelineLabel(endSec, true)}`,
+    );
   },
 );

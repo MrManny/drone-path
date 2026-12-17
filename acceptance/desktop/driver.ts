@@ -13,6 +13,7 @@ import { solidPng } from 'drone-path-engine/png';
 import { resolveLocation } from '../shared/locations.js';
 import { REPO_ROOT } from '../shared/paths.js';
 import type { RouteWaypoint } from '../shared/locations.js';
+import { timelineLabel } from '../shared/timeline-label.js';
 import { CLIP_FPS } from './fixtures.js';
 import type { DesktopClipFixture, DesktopFixtureWorkspace } from './fixtures.js';
 import {
@@ -1353,9 +1354,8 @@ export class DesktopAppDriver {
     const timeline = this.reviewTimeline();
     const highlight = timeline.locator('.timeline-range-highlight[data-highlighted="true"]');
     await highlight.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    const formatTick = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
-    const startLabel = formatTick(startSec);
-    const endLabel = formatTick(endSec);
+    const startLabel = timelineLabel(startSec);
+    const endLabel = timelineLabel(endSec);
     await poll(`the Review timeline to highlight ${startLabel}–${endLabel}`, async () => {
       return timeline.evaluate((section, { startTick, endTick }) => {
         const band = section.querySelector<HTMLElement>('.timeline-range-highlight[data-highlighted="true"]');
