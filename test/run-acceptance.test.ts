@@ -40,6 +40,7 @@ describe('runAcceptance', () => {
       root,
       log: (line: string) => lines.push(line),
       runTsc: vi.fn(),
+      runNode: vi.fn(),
     });
     expect(code).toBe(1);
     expect(lines).toEqual(['[drone-path] ERROR: desktop build missing; run "npm run build" first']);
@@ -49,13 +50,16 @@ describe('runAcceptance', () => {
     const root = tmpDir();
     const lines: string[] = [];
     const runTsc = vi.fn();
+    const runNode = vi.fn();
     const code = await runAcceptance(['archive'], {
       root,
       log: (line: string) => lines.push(line),
       runTsc,
+      runNode,
     });
+    expect(runNode.mock.calls).toEqual([[root, 'apps/desktop/scripts/build-desktop-catalogs.mjs']]);
     expect(runTsc.mock.calls).toEqual([
-      [root, ['-b', 'packages/cli']],
+      [root, ['-b', 'packages/cli', 'apps/desktop/shared']],
       [root, ['-p', 'acceptance/tsconfig.json']],
     ]);
     expect(code).toBe(1);
@@ -71,6 +75,7 @@ describe('runAcceptance', () => {
       root,
       log: (line: string) => lines.push(line),
       runTsc: vi.fn(),
+      runNode: vi.fn(),
       cucumber: {
         loadConfiguration: async () => ({
           runConfiguration: { sources: {} },
@@ -94,6 +99,7 @@ describe('runAcceptance', () => {
         root,
         log: (line: string) => lines.push(line),
         runTsc: vi.fn(),
+        runNode: vi.fn(),
       },
     );
     expect(code).toBe(1);
@@ -115,6 +121,7 @@ describe('runAcceptance', () => {
         root,
         log: () => {},
         runTsc: vi.fn(),
+        runNode: vi.fn(),
         cucumber: {
           loadConfiguration,
           loadSources: async () => ({
@@ -159,6 +166,7 @@ describe('runAcceptance', () => {
         root,
         log: () => {},
         runTsc: vi.fn(),
+        runNode: vi.fn(),
         cucumber: fakeCucumber(true),
       }),
     ).toBe(0);
@@ -168,6 +176,7 @@ describe('runAcceptance', () => {
         root,
         log: () => {},
         runTsc: vi.fn(),
+        runNode: vi.fn(),
         cucumber: fakeCucumber(false),
       }),
     ).toBe(1);
