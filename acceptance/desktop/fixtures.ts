@@ -29,11 +29,11 @@ import {
   samplesToCamMetaPackets,
   samplesToWaypoints,
 } from '../shared/pier-shots.js';
+import { SEEDED_BASE_TIME_MS, SEEDED_FPS, seededClipTimeMs } from '../shared/seeded-timeline.js';
 import { buildSrtText } from '../shared/srt.js';
 
-const DEFAULT_START_MS = Date.parse('2026-06-15T10:00:00Z');
 const CLIP_DURATION_SEC = 2;
-export const CLIP_FPS = 30;
+export const CLIP_FPS = SEEDED_FPS;
 const PLACEHOLDER_TILE = solidPng('#1b2430', 256);
 
 export interface DesktopClipFixture {
@@ -271,7 +271,7 @@ export class DesktopFixtureWorkspace {
     const dir = folder === null ? path.join(this.rootDir, 'elsewhere') : this.folderDir(folder);
     fs.mkdirSync(dir, { recursive: true });
     const waypoints = spec.waypoints ?? resolveRoute(spec.route);
-    const startMs = spec.startMs ?? DEFAULT_START_MS;
+    const startMs = spec.startMs ?? SEEDED_BASE_TIME_MS;
     const filePath = path.join(dir, spec.recording);
     const durationSec = spec.durationSec ?? CLIP_DURATION_SEC;
     if (spec.camMetaPackets) {
@@ -472,8 +472,8 @@ export async function createDesktopFixtureWorkspace(
   for (const [index, entry] of entries.entries()) {
     await workspace.addRecording('recordings', {
       ...entry,
-      startMs: DEFAULT_START_MS,
-      mtimeMs: DEFAULT_START_MS + index * 60_000,
+      startMs: SEEDED_BASE_TIME_MS,
+      mtimeMs: seededClipTimeMs(index),
     });
   }
   await workspace.watchAndIndex(['recordings']);
@@ -629,15 +629,15 @@ export async function createCameraPointSearchWorkspace(
     route: `${locationName} gaze`,
     waypoints: gazeWaypoints,
     durationSec: 2,
-    startMs: DEFAULT_START_MS,
-    mtimeMs: DEFAULT_START_MS,
+    startMs: SEEDED_BASE_TIME_MS,
+    mtimeMs: SEEDED_BASE_TIME_MS,
     camMetaPackets: gazePackets,
   });
   await workspace.addRecording('recordings', {
     recording: trackRecording,
     route: trackRoute,
-    startMs: DEFAULT_START_MS,
-    mtimeMs: DEFAULT_START_MS + 60_000,
+    startMs: SEEDED_BASE_TIME_MS,
+    mtimeMs: seededClipTimeMs(1),
   });
   await workspace.watchAndIndex(['recordings']);
   return workspace;
@@ -661,8 +661,8 @@ export async function createPierShotsWorkspace(
     route: `${locationName} passes`,
     waypoints: samplesToWaypoints(pierSamples),
     durationSec: PIER_CLIP_DURATION_SEC,
-    startMs: DEFAULT_START_MS,
-    mtimeMs: DEFAULT_START_MS,
+    startMs: SEEDED_BASE_TIME_MS,
+    mtimeMs: SEEDED_BASE_TIME_MS,
     camMetaPackets: samplesToCamMetaPackets(pierSamples),
   });
   await workspace.addRecording('recordings', {
@@ -670,8 +670,8 @@ export async function createPierShotsWorkspace(
     route: `${locationName} flyby`,
     waypoints: samplesToWaypoints(flybySamples),
     durationSec: FLYBY_CLIP_DURATION_SEC,
-    startMs: DEFAULT_START_MS,
-    mtimeMs: DEFAULT_START_MS + 60_000,
+    startMs: SEEDED_BASE_TIME_MS,
+    mtimeMs: seededClipTimeMs(1),
     camMetaPackets: samplesToCamMetaPackets(flybySamples),
   });
   await workspace.watchAndIndex(['drive', 'recordings']);

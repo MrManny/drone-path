@@ -9,13 +9,13 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { dvtmPositionPacket, withCamMetaTrack } from '../shared/cammeta-mp4.js';
 import type { CamMetaPacketSpec } from '../shared/cammeta-mp4.js';
 import { resolveRoute } from '../shared/locations.js';
+import { SEEDED_BASE_TIME_MS, SEEDED_FPS } from '../shared/seeded-timeline.js';
 import { buildSrtText } from '../shared/srt.js';
 
 export type CamMetaContent = { route: string } | 'without-gps-fixes' | null;
 export type SrtContent = { route: string } | 'without-cues';
 
 const CLIP_DURATION_SEC = 3;
-const CLIP_START_MS = Date.parse('2026-06-15T10:00:00Z');
 
 function camMetaPackets(content: Exclude<CamMetaContent, null>): CamMetaPacketSpec[] {
   if (content === 'without-gps-fixes') {
@@ -46,7 +46,7 @@ export class RecordingMediaFolder {
     const filePath = path.join(this.dir, recording);
     if (!fs.existsSync(filePath)) throw new Error(`unknown fixture recording '${recording}'`);
     const srtPath = filePath.replace(/\.mp4$/i, '.srt');
-    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), CLIP_START_MS, true);
+    const text = content === 'without-cues' ? '' : buildSrtText(resolveRoute(content.route), SEEDED_BASE_TIME_MS, true);
     fs.writeFileSync(srtPath, text, 'utf8');
     return srtPath;
   }
@@ -59,9 +59,9 @@ export class RecordingMediaFolder {
     // Without +faststart FFmpeg writes moov last, which withCamMetaTrack relies on.
     execFileSync(tools.ffmpeg, [
       '-y', '-v', 'error',
-      '-f', 'lavfi', '-i', `color=c=0x1e293b:s=64x64:r=30:d=${CLIP_DURATION_SEC}`,
+      '-f', 'lavfi', '-i', `color=c=0x1e293b:s=64x64:r=${SEEDED_FPS}:d=${CLIP_DURATION_SEC}`,
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-      '-metadata', `creation_time=${new Date(CLIP_START_MS).toISOString()}`,
+      '-metadata', `creation_time=${new Date(SEEDED_BASE_TIME_MS).toISOString()}`,
       templatePath,
     ], { stdio: 'pipe' });
     this.templatePath = templatePath;
