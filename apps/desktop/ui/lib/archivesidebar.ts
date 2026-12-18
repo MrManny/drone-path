@@ -1,6 +1,6 @@
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
-import { archiveClipMatcher, flightDurationSec, flightStartMs } from './archivefilters.js';
+import { archiveClipMatcher, clipSearchCandidate, flightDurationSec, flightStartMs } from './archivefilters.js';
 
 export type ArchiveSort = 'newest' | 'oldest' | 'longest' | 'name';
 export type ArchiveGrouping = 'date' | 'none';
@@ -17,7 +17,11 @@ export function archiveSidebar(
   const visible = flights.flatMap((flight) => {
     if (flight.clips.length === 0) return [];
     const matches = matchesClip
-      ? new Set(flight.clips.filter(matchesClip).map(({ path }) => path))
+      ? new Set(
+          flight.clips
+            .filter((clip) => matchesClip(clipSearchCandidate(clip, flight.startMs)))
+            .map(({ path }) => path),
+        )
       : null;
     if (matches?.size === 0) return [];
     matchCount += matches?.size ?? flight.clips.length;
