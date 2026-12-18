@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ChevronDown, MapPin, Navigation, Play, Share2 } from 'lucide-react';
+import { ChevronDown, MapPin, Play, Share2 } from 'lucide-react';
 
 import type { StructuredError } from '../../shared/errors.js';
+import { AppIcon } from '../icons/AppIcon.js';
 import { useTranslation } from '../lib/i18n.js';
 import { FoldersPopover } from './FoldersPopover.js';
 import type { NoticeAction } from './Notice.js';
@@ -87,7 +88,7 @@ export function DesktopTopBar({
         onClick={() => onModeChange('atlas')}
       >
         <span className="desktop-topbar-brand-mark" aria-hidden="true">
-          <Navigation size={14} />
+          <AppIcon size={24} />
         </span>
         <span className="desktop-topbar-brand-name">{t('app.title')}</span>
       </button>
