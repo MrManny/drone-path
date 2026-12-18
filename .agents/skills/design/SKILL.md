@@ -1,6 +1,6 @@
 ---
 name: design
-description: Authoritative product, UX, and visual design guidelines for Drone Path Desktop UI work (supersedes docs/design-guidelines.md). Load whenever proposing, mocking up, implementing, or reviewing changes under apps/desktop/ui/ or desktop UX issues.
+description: Authoritative product, UX, and visual design guidelines for Drone Path Desktop UI work (supersedes docs/design-guidelines.md). Use whenever proposing, mocking up, implementing, or reviewing changes under apps/desktop/ui/ or desktop UX issues.
 ---
 
 # Drone Path UI design
@@ -51,7 +51,7 @@ Every UI change must account for:
 - **Large-library scale:** 100–500+ clips and 40–150+ flights. Verify row density, scroll performance, non-blocking background progress, and map readability.
 - **Offline & partial-data states:** Disconnected drives (`offline`), `.SRT`-only clips (no gaze cones), `no-gps` / `no-telemetry` clips, `null` framing metrics, and unreadable files (`error`).
 - **Async & cancelable work:** Folder scans, opt-in sharpness analysis, and video/batch renders each show live text status, progress, and a safe Cancel path without blocking unrelated views.
-- **Window sizing & localization:** Verify at minimal (`1024×600`), standard (`1920×1080`), and ultrawide (`3440×1440`) window sizes. Collapse multi-pane layouts cleanly on narrow windows (`Side-by-Side` to `PiP`), and check that localized strings in `shared/desktop-i18n/catalogs/` do not clip or wrap awkwardly.
+- **Window sizing & localization:** Verify at minimal (`1000×700`), standard (`1920×1080`), and ultrawide (`3440×1440`) window sizes. Collapse multi-pane layouts cleanly on narrow windows, and check that localized strings in `shared/desktop-i18n/catalogs/` do not clip or wrap awkwardly.
 
 ## Pre-ship UI review checklist
 
