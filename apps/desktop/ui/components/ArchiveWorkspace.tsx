@@ -892,6 +892,7 @@ export function ArchiveWorkspace({
                   </div>
                   <h2 className="mode-empty-title">{t('shell.playerEmptyTitle')}</h2>
                   <p className="mode-empty-body">{t('shell.playerEmptyBody')}</p>
+                  {openNotice ?? archiveErrorNotice}
                   <div className="mode-empty-actions">
                     <button
                       type="button"
@@ -922,6 +923,7 @@ export function ArchiveWorkspace({
                   </div>
                   <h2 className="mode-empty-title">{t('shell.shareTitle')}</h2>
                   <p className="mode-empty-body">{t('shell.shareBody')}</p>
+                  {openNotice ?? archiveErrorNotice}
                   <div className="mode-empty-actions">
                     <button
                       type="button"
