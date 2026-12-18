@@ -5439,7 +5439,7 @@ button.desktop-mode-tab.is-active:focus-visible {
 .desktop-folders-trigger-label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-weight: 600;
   line-height: 1;
   color: var(--text);
@@ -5447,16 +5447,19 @@ button.desktop-mode-tab.is-active:focus-visible {
 .desktop-folders-trigger-label svg {
   display: block;
   flex: none;
+  transform: translateY(1px);
+  color: var(--text-2);
 }
 
 .desktop-folders-trigger-summary {
   display: inline-flex;
   align-items: center;
-  height: 16px;
+  height: 14px;
   padding-left: 10px;
   border-left: 1px solid var(--hairline-strong);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }

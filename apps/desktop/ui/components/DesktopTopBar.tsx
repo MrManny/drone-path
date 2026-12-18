@@ -123,7 +123,7 @@ export function DesktopTopBar({
         >
           <span className="desktop-folders-trigger-label">
             <span>{t('shell.foldersButton', { count: roots.length })}</span>
-            <ChevronDown size={13} aria-hidden="true" />
+            <ChevronDown size={12} aria-hidden="true" />
           </span>
           {roots.length > 0 ? (
             <span className="desktop-folders-trigger-summary">
