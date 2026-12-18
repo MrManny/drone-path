@@ -127,17 +127,16 @@ export function ArchiveWorkspace({
 }: ArchiveWorkspaceProps) {
   const t = useTranslation();
   const [mode, setMode] = useState<WorkspaceMode>('atlas');
-  const prevLoadedIdRef = useRef<number | null>(loaded?.id ?? null);
-
-  useEffect(() => {
-    const nextId = loaded?.id ?? null;
-    if (nextId !== null && nextId !== prevLoadedIdRef.current) {
+  const [prevLoadedId, setPrevLoadedId] = useState<number | null>(loaded?.id ?? null);
+  const currentLoadedId = loaded?.id ?? null;
+  if (currentLoadedId !== prevLoadedId) {
+    setPrevLoadedId(currentLoadedId);
+    if (currentLoadedId !== null) {
       setMode('player');
-    } else if (nextId === null && prevLoadedIdRef.current !== null && mode === 'player') {
+    } else if (mode === 'player') {
       setMode('atlas');
     }
-    prevLoadedIdRef.current = nextId;
-  }, [loaded?.id, mode]);
+  }
 
   const filterToggleRef = useRef<HTMLButtonElement>(null);
   const sidebarId = useId();
@@ -400,9 +399,11 @@ export function ArchiveWorkspace({
 
   const handleModeChange = useCallback(
     (nextMode: WorkspaceMode) => {
-      if (nextMode === 'atlas' && mode === 'player') {
+      if (nextMode !== 'player' && mode === 'player') {
         playerControlsRef.current?.pause();
-        returning.current = true;
+        if (nextMode === 'atlas') {
+          returning.current = true;
+        }
       }
       setMode(nextMode);
     },
