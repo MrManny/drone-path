@@ -75,6 +75,7 @@ describe('archivefilters', () => {
     expect(countActiveFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(0);
     expect(
       countActiveFilters({
+        ...DEFAULT_ARCHIVE_FILTERS,
         minDurationSec: 5,
         maxDurationSec: 20,
         gps: 'yes',
@@ -82,8 +83,29 @@ describe('archivefilters', () => {
         toDate: '',
         inMapView: true,
         location: 'Harbor',
+        availability: 'offline',
+        folderRoot: 'E:\\Drone\\Harbor',
+        shotType: 'orbit',
       }),
-    ).toBe(5);
+    ).toBe(8);
+  });
+
+  it('filters by availability, folder root, and shot type clip paths', () => {
+    const online = makeFlight('online', 'E:\\Drone\\Harbor\\DJI_0001.MP4');
+    const offline = makeFlight('offline', 'E:\\Drone\\External\\DJI_0002.MP4');
+    offline.clips[0].availability = 'offline';
+
+    expect(flightMatchesFilters(online, { ...DEFAULT_ARCHIVE_FILTERS, availability: 'online' })).toBe(true);
+    expect(flightMatchesFilters(offline, { ...DEFAULT_ARCHIVE_FILTERS, availability: 'online' })).toBe(false);
+    expect(flightMatchesFilters(offline, { ...DEFAULT_ARCHIVE_FILTERS, availability: 'offline' })).toBe(true);
+    expect(flightMatchesFilters(online, { ...DEFAULT_ARCHIVE_FILTERS, availability: 'offline' })).toBe(false);
+
+    expect(flightMatchesFilters(online, { ...DEFAULT_ARCHIVE_FILTERS, folderRoot: 'E:\\Drone\\Harbor' })).toBe(true);
+    expect(flightMatchesFilters(offline, { ...DEFAULT_ARCHIVE_FILTERS, folderRoot: 'E:\\Drone\\Harbor' })).toBe(false);
+
+    const orbitClips = new Set(['E:\\Drone\\Harbor\\DJI_0001.MP4']);
+    expect(flightMatchesFilters(online, { ...DEFAULT_ARCHIVE_FILTERS, shotType: 'orbit' }, null, null, orbitClips)).toBe(true);
+    expect(flightMatchesFilters(offline, { ...DEFAULT_ARCHIVE_FILTERS, shotType: 'orbit' }, null, null, orbitClips)).toBe(false);
   });
 
   it('matches date ranges, map view bounds, and folder/coordinate location queries', () => {

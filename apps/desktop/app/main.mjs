@@ -518,12 +518,10 @@ function createWindow(controller, devUrl) {
   Menu.setApplicationMenu(null);
   const t = controller.translator();
   const win = new BrowserWindow({
-    width: 1600,
-    height: 950,
-    // The control bar needs ~1000px of min-content width; below this the
-    // right-hand buttons would become unreachable.
-    minWidth: 1024,
-    minHeight: 600,
+    width: 1620,
+    height: 960,
+    minWidth: 1000,
+    minHeight: 700,
     // Match --page in ui/app/globals.css so startup shows one background.
     backgroundColor: '#232323',
     // The loaded page's <title> takes over after load (ui/app/layout.tsx).

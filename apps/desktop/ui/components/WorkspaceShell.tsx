@@ -32,6 +32,8 @@ interface WorkspaceShellProps {
   sidebarCollapsed?: boolean;
   sidebarId?: string;
   onToggleSidebar?: () => void;
+  topBar?: ReactNode;
+  subBar?: ReactNode;
   showFooterControls?: boolean;
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
@@ -60,6 +62,8 @@ export function WorkspaceShell({
   sidebarCollapsed,
   sidebarId,
   onToggleSidebar,
+  topBar,
+  subBar,
   showFooterControls = true,
   checkedItems,
   extraActions,
@@ -125,13 +129,16 @@ export function WorkspaceShell({
         onActivate={(item) => menuActions[item]?.()}
         onMenuOpenChange={setMenuOpen}
       />
-      <WorkspaceHeader
-        recording={recording}
-        dateFormat={dateFormat}
-        sidebarCollapsed={sidebarCollapsed}
-        sidebarId={sidebarId}
-        onToggleSidebar={onToggleSidebar}
-      />
+      {topBar ?? (
+        <WorkspaceHeader
+          recording={recording}
+          dateFormat={dateFormat}
+          sidebarCollapsed={sidebarCollapsed}
+          sidebarId={sidebarId}
+          onToggleSidebar={onToggleSidebar}
+        />
+      )}
+      {subBar ?? null}
       <main className="workspace-main" style={mainStyle}>
         {typeof stage === 'function' ? stage(dispatch) : stage}
         {showFooterControls ? (
