@@ -49,6 +49,7 @@ export interface ArchivePointPopoverProps {
   ) => void;
   onPreviewFootprint?: (footprint: GroundFootprint | null) => void;
   onPreviewTrackSection?: (section: PreviewTrackSection | null) => void;
+  changingPoint?: boolean;
   onChangePoint?: () => void;
   onClose: () => void;
 }
@@ -94,6 +95,7 @@ export function ArchivePointPopover({
   onOpenClip,
   onPreviewFootprint,
   onPreviewTrackSection,
+  changingPoint = false,
   onChangePoint,
   onClose,
 }: ArchivePointPopoverProps) {
@@ -105,6 +107,8 @@ export function ArchivePointPopover({
   const [uncontrolledTab, setUncontrolledTab] = useState<PointTrayTab>('recordings');
   const currentTab: PointTrayTab = hasShotsTab ? (activeTab ?? uncontrolledTab) : 'recordings';
   const panelRef = useRef<HTMLDivElement>(null);
+  const changePointRef = useRef<HTMLButtonElement>(null);
+  const previousPoint = useRef<LatLon | null>(null);
   const recordingsTabRef = useRef<HTMLButtonElement>(null);
   const shotsTabRef = useRef<HTMLButtonElement>(null);
   const recordingsTabId = useId();
@@ -140,10 +144,17 @@ export function ArchivePointPopover({
   }, []);
 
   useEffect(() => {
-    panelRef.current?.focus({ preventScroll: true });
-  }, [coord.lat, coord.lon]);
+    if (changingPoint) {
+      previousPoint.current = coord;
+      return;
+    }
+    const canceled = previousPoint.current === coord;
+    previousPoint.current = null;
+    (canceled ? changePointRef : panelRef).current?.focus({ preventScroll: true });
+  }, [changingPoint, coord]);
 
   useEffect(() => {
+    if (changingPoint) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -152,7 +163,7 @@ export function ArchivePointPopover({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [changingPoint, onClose]);
 
   const switchTab = (next: PointTrayTab) => {
     onPreviewFootprint?.(null);
@@ -174,6 +185,7 @@ export function ArchivePointPopover({
   return (
     <div
       ref={panelRef}
+      style={changingPoint ? { display: 'none' } : undefined}
       className="archive-point-popover archive-point-tray"
       role="region"
       aria-label={t('archivePointPopover.regionLabel')}
@@ -190,7 +202,7 @@ export function ArchivePointPopover({
           </div>
 
           {onChangePoint ? (
-            <button type="button" className="archive-change-point" onClick={onChangePoint}>
+            <button ref={changePointRef} type="button" className="archive-change-point" onClick={onChangePoint}>
               {t('archivePointTray.changePoint')}
             </button>
           ) : null}

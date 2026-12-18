@@ -408,8 +408,9 @@ export function ArchiveMap({
         {!mapReady || tilesLoading ? <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus> : null}
       </div>
 
-      {pointQueryCoord && !sharedStart && !changingPoint ? (
+      {pointQueryCoord && !sharedStart ? (
         <ArchivePointPopover
+          changingPoint={changingPoint}
           coord={pointQueryCoord}
           hits={pointHits}
           loading={pointQueryLoading}

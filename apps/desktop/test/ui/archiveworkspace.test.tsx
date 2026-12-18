@@ -503,6 +503,7 @@ describe('Unified archive-first explorer shell', () => {
   });
 
   it('queries point matches from ground click, opens clip at seekSec, and preserves point state across switches', async () => {
+    vi.stubGlobal('innerHeight', 600);
     const pointHits: ArchiveNearHit[] = [
       {
         clip: SAMPLE_QUERY.flights[0].clips[0],
@@ -553,6 +554,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
 
     const result = within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' });
+    popover.scrollTop = 123;
     result.focus();
     fireEvent.click(result);
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
@@ -565,6 +567,7 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('button', { name: 'Camera view' }).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
     fireEvent.click(screen.getByRole('button', { name: 'Return to Archive map' }));
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' }).scrollTop).toBe(123);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' }));
   });
 
@@ -2530,6 +2533,12 @@ describe('Unified archive-first explorer shell', () => {
 
     expect(within(tray).queryByLabelText('Smoothness')).toBeNull();
     fireEvent.click(within(tray).getByRole('button', { name: 'Filters' }));
+    const shots = within(tray).getByRole('list');
+    shots.scrollLeft = 420;
+    fireEvent.click(within(tray).getByRole('button', { name: 'Change point' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(within(tray).getByRole('button', { name: 'Change point' }));
+    expect(within(tray).getByRole('list').scrollLeft).toBe(420);
     // Filter by smoothness >= 0.8 and motion = orbit.
     fireEvent.change(within(tray).getByLabelText('Smoothness'), { target: { value: '0.8' } });
     expect(cardTimes()).toEqual(['0:10–0:13', '0:02–0:08']);
