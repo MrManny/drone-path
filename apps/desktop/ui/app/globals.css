@@ -1345,7 +1345,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 .timeline-tooltip dd { margin: 0; text-align: end; }
 
 /* Menu bar: slim window chrome carrying every workspace command, with
-   floating dropdowns (docs/design-guidelines.md). Accent marks menu state
+   floating dropdowns (.agents/skills/design/design-tokens.md). Accent marks menu state
    only ("accent forward"): the open label pill and the live row's tint fill,
    selection bar and accent icon and hint. */
 .menu-bar {
@@ -1419,7 +1419,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   color: var(--accent-text);
 }
 /* The dropdown hangs under its label like the map popover floats, 32px rows
-   over the 36px control recipe (see docs/design-guidelines.md). */
+   over the 36px control recipe (see .agents/skills/design/design-tokens.md). */
 .menu-panel {
   position: absolute;
   top: 100%;
