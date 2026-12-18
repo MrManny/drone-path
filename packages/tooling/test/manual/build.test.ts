@@ -18,6 +18,7 @@ afterEach(cleanupTmpDirs);
 
 function corpus(overrides: Partial<Record<string, string | null>> = {}): ManualBuildPaths {
   const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'apps/desktop/shared/desktop-i18n/catalogs'), { recursive: true });
   const paths = defaultManualPaths(dir);
   fs.mkdirSync(paths.userDir, { recursive: true });
   fs.mkdirSync(paths.imagesDir, { recursive: true });
@@ -69,17 +70,17 @@ describe('bundleModuleSource', () => {
       },
     },
   };
-  const source = bundleModuleSource(BUNDLE);
+  const source = bundleModuleSource({ en: BUNDLE });
 
   it('imports the shared types only as types and embeds the bundle deterministically', () => {
     expect(source).toContain(
       "import type { ManualBundle } from 'drone-path-tooling/manual/model';",
     );
-    expect(source).toContain('export const MANUAL: ManualBundle =');
+    expect(source).toContain('export const MANUALS: Record<string, ManualBundle> =');
     expect(source).toContain('"label": "Manual"');
     expect(source).toContain('<h1 id=\\"manual\\">');
     expect(source.endsWith('\n')).toBe(true);
-    expect(bundleModuleSource(BUNDLE)).toBe(source);
+    expect(bundleModuleSource({ en: BUNDLE })).toBe(source);
   });
 });
 
@@ -102,7 +103,7 @@ describe('buildManual', () => {
     });
     buildManual(paths);
     const text = fs.readFileSync(paths.moduleFile, 'utf8');
-    const bundle = JSON.parse(text.slice(text.indexOf('= ') + 2, text.lastIndexOf(';\n'))) as ManualBundle;
+    const bundle = JSON.parse(text.slice(text.indexOf('= ') + 2, text.lastIndexOf(';\n'))).en as ManualBundle;
     expect(bundle.nav.map((entry) => entry.slug)).toEqual(['index', 'start', 'more']);
     expect(bundle.pages['index'].html).toContain('Welcome.');
     expect(bundle.pages['index'].html).not.toContain('<ol>');
@@ -118,6 +119,21 @@ describe('buildManual', () => {
     expect(fs.existsSync(path.join(paths.assetDir, 'shot.jpg'))).toBe(true);
   });
 
+  it('validates translated pages and copies their own images', () => {
+    const paths = corpus();
+    paths.locales = ['fr'];
+    const dir = path.join(paths.userDir, 'fr');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'README.md'), '# Manuel\n\n[Début](start.md#début)');
+    expect(() => buildManual(paths)).toThrow('docs/user/fr/start.md is missing');
+    fs.writeFileSync(path.join(dir, 'start.md'), '# Début\n\n![Capture](../../images/fr.jpg)');
+    expect(() => buildManual(paths)).toThrow('docs/user/fr/start.md: image');
+    fs.writeFileSync(path.join(paths.imagesDir, 'fr.jpg'), 'image');
+    expect(buildManual(paths)).toEqual({ pages: 4, images: ['fr.jpg', 'shot.jpg'] });
+    fs.writeFileSync(path.join(dir, 'start.md'), '# Autre');
+    expect(() => buildManual(paths)).toThrow('missing anchor "#début"');
+  });
+
   it('is idempotent', () => {
     const paths = corpus();
     buildManual(paths);
@@ -127,10 +143,10 @@ describe('buildManual', () => {
   });
 
   it('sorts pages by slug regardless of file system order', () => {
-    const paths = corpus({ 'zz.md': '# Z\n', 'aa.md': '# A\n' });
+    const paths = corpus({ 'README.md': '# Manual\n\n[A](aa.md) [Z](zz.md) [Start](start.md)', 'zz.md': '# Z\n', 'aa.md': '# A\n' });
     buildManual(paths);
     const text = fs.readFileSync(paths.moduleFile, 'utf8');
-    const bundle = JSON.parse(text.slice(text.indexOf('= ') + 2, text.lastIndexOf(';\n'))) as {
+    const bundle = JSON.parse(text.slice(text.indexOf('= ') + 2, text.lastIndexOf(';\n'))).en as {
       pages: Record<string, unknown>;
     };
     expect(Object.keys(bundle.pages)).toEqual(['aa', 'index', 'start', 'zz']);

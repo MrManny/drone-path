@@ -44,8 +44,9 @@ export function parsePageLink(raw: string, currentSlug: string): PageTarget | nu
   return { slug: pageSlugOf(clean), anchor };
 }
 
-export function parseImageRef(raw: string): string | null {
-  const match = /^\.\.\/images\/([^/?#]+)$/.exec(raw);
+export function parseImageRef(raw: string, localized = false): string | null {
+  if (localized && !raw.startsWith('../')) return null;
+  const match = /^\.\.\/images\/([^/?#]+)$/.exec(localized ? raw.slice(3) : raw);
   return match ? (match[1] ?? null) : null;
 }
 

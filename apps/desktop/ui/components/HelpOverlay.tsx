@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslation } from '../lib/i18n.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { MouseEvent } from 'react';
@@ -15,6 +15,7 @@ interface HelpOverlayProps {
 
 export function HelpOverlay({ bundle, onClose }: HelpOverlayProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const startSlug = bundle.pages['index'] ? 'index' : (bundle.nav[0]?.slug ?? '');
   const [slug, setSlug] = useState(startSlug);
   const [anchor, setAnchor] = useState<{ id: string } | null>(null);
@@ -118,17 +119,18 @@ export function HelpOverlay({ bundle, onClose }: HelpOverlayProps) {
               }}
             >
               <span className="help-nav-bar" aria-hidden="true" />
-              <span lang="en">{entry.label}</span>
+              <span lang={locale}>{entry.label}</span>
             </a>
           ))}
         </nav>
         <div className="help-reader">
           <div className="help-reader-head">
-            <span className="help-page-title" lang="en">
+            <span className="help-page-title" lang={locale}>
               {page?.title ?? ''}
             </span>
             {sectionHeadings.length > 0 ? (
               <select
+                lang={locale}
                 className="help-section-select"
                 aria-label={t('helpOverlay.jumpToSection')}
                 value={activeSection}
@@ -147,7 +149,7 @@ export function HelpOverlay({ bundle, onClose }: HelpOverlayProps) {
           <article
             ref={articleRef}
             className="help-content"
-            lang="en"
+            lang={locale}
             onClick={onContentClick}
             onScroll={onArticleScroll}
             dangerouslySetInnerHTML={{ __html: contentHtml }}

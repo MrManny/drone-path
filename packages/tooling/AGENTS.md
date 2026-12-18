@@ -15,7 +15,13 @@
   and start with a level-1 title.
 - Use relative `.md` links with GitHub heading anchors, and reference images in
   `docs/images/` as `../images/<file>`.
-- Never hand-edit `docs/user/cli-reference.md` (run `npm run docs:reference`).
+- Mirror every English filename in `docs/user/<locale>/` for each non-English
+  desktop catalog. Translate the README navigation, headings, link fragments,
+  image captions, and body. Use `../../images/<file>` in translated pages.
+- Never hand-edit any `cli-reference.md`. Translate option descriptions and
+  surrounding copy in `src/manual/reference-copy.ts`, retain the translated CLI
+  guide's `extract-frame` anchor, run `npm run docs:reference`, and commit all
+  generated references. Flags, choices and defaults come from Engine.
 - `docs/user/keyboard-shortcuts.md` must cover every key in
   `apps/desktop/ui/lib/hotkeys.ts`.
 - `test/userdocs.test.ts` gates links, anchors, image references, navigation,

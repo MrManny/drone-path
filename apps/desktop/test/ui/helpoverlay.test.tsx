@@ -4,7 +4,9 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HelpOverlay } from '../../ui/components/HelpOverlay.js';
-import { MANUAL } from '../../ui/lib/manual/generated/manual.js';
+import { LanguageProvider } from '../../ui/lib/i18n.js';
+import { loadTranslator } from '../../shared/desktop-i18n/loader.js';
+import { MANUALS } from '../../ui/lib/manual/generated/manual.js';
 import type { ManualBundle } from 'drone-path-tooling/manual/model';
 
 afterEach(cleanup);
@@ -58,10 +60,27 @@ describe('HelpOverlay', () => {
   });
 
   it('lists the compiled manual pages once without an in-page index list', () => {
-    render(<HelpOverlay bundle={MANUAL} onClose={vi.fn()} />);
+    render(<HelpOverlay bundle={MANUALS.en} onClose={vi.fn()} />);
     expect(document.querySelector('.help-content ol')).toBeNull();
     expect(screen.getAllByRole('link', { name: 'Keyboard shortcuts' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'CLI usage' })).toHaveLength(1);
+  });
+
+  it.each(['de', 'es', 'fr', 'ja'] as const)('reads the %s manual offline', async (locale) => {
+    await loadTranslator(locale);
+    const bundle = MANUALS[locale];
+    render(
+      <LanguageProvider locale={locale}>
+        <HelpOverlay bundle={bundle} onClose={vi.fn()} />
+      </LanguageProvider>,
+    );
+    const article = screen.getByRole('article');
+    expect(article.lang).toBe(locale);
+    expect(article.textContent).toContain(bundle.pages.index.title);
+    const link = bundle.nav.find(({ slug }) => slug === 'cli-reference')!;
+    fireEvent.click(within(screen.getByRole('navigation')).getByText(link.label));
+    expect(article.textContent).toContain(bundle.pages['cli-reference'].title);
+    expect(screen.getByRole('combobox').lang).toBe(locale);
   });
 
   it('moves to another page from the navigation', async () => {
