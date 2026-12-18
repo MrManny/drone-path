@@ -290,15 +290,55 @@ export function flightMatchesFilters(
   return true;
 }
 
+function clipDateSearchText(cameraCreationTime?: string | null, fallbackStartMs?: number | null): string {
+  const parts: string[] = [];
+  if (cameraCreationTime) parts.push(cameraCreationTime);
+  const ms =
+    cameraCreationTime && Number.isFinite(zonedTimeMs(cameraCreationTime))
+      ? zonedTimeMs(cameraCreationTime)
+      : typeof fallbackStartMs === 'number' && Number.isFinite(fallbackStartMs)
+        ? fallbackStartMs
+        : null;
+  if (ms !== null) {
+    const date = new Date(ms);
+    if (!Number.isNaN(date.getTime())) {
+      parts.push(date.toISOString().slice(0, 10));
+      try {
+        parts.push(
+          new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date),
+        );
+        parts.push(
+          new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date),
+        );
+      } catch {
+        // Ignore locale formatting errors in restricted environments.
+      }
+    }
+  }
+  return parts.join(' ').toLowerCase();
+}
+
 export function archiveClipMatcher(search: string, exactTags: readonly string[]) {
   const needle = search.trim().toLowerCase();
   const required = exactTags.map(archiveTagKey);
   if (!needle && required.length === 0) return null;
   const tagNeedle = archiveTagKey(search);
-  return ({ path, tags }: { path: string; tags?: string[] }) => {
+  return (
+    {
+      path,
+      tags,
+      cameraCreationTime,
+    }: { path: string; tags?: string[]; cameraCreationTime?: string | null },
+    fallbackStartMs?: number | null,
+  ) => {
     const keys = tags?.map(archiveTagKey) ?? [];
-    return required.every((key) => keys.includes(key)) &&
-      (!needle || leafName(path).toLowerCase().includes(needle) || keys.some((key) => key.includes(tagNeedle)));
+    return (
+      required.every((key) => keys.includes(key)) &&
+      (!needle ||
+        leafName(path).toLowerCase().includes(needle) ||
+        keys.some((key) => key.includes(tagNeedle)) ||
+        clipDateSearchText(cameraCreationTime, fallbackStartMs).includes(needle))
+    );
   };
 }
 
@@ -311,7 +351,7 @@ export function filterFlightsBySearch(
   if (!matches) return flights;
   const matched: ArchiveFlightDto[] = [];
   for (const flight of flights) {
-    const clips = flight.clips.filter(matches);
+    const clips = flight.clips.filter((clip) => matches(clip, flight.startMs));
     if (clips.length > 0) matched.push({ ...flight, clips });
   }
   return matched;
