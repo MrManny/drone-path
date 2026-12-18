@@ -8,8 +8,8 @@ import type { UiSession } from '../../shared/ipc.js';
 import type { Locale } from '../../shared/desktop-i18n/loader.js';
 import type { AppModals } from '../hooks/useAppModals.js';
 import { BUILD_GIT, BUILD_VERSION } from '../lib/buildinfo/generated/buildinfo.js';
-import { MANUAL } from '../lib/manual/generated/manual.js';
-import { useTranslation } from '../lib/i18n.js';
+import { MANUALS } from '../lib/manual/generated/manual.js';
+import { useLocale, useTranslation } from '../lib/i18n.js';
 import { AboutDialog } from './AboutDialog.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
@@ -45,6 +45,7 @@ export function ModalHost({
   folders,
 }: ModalHostProps) {
   const t = useTranslation();
+  const locale = useLocale();
   const { dialogs, exportFlow, trackSave, update, restartUpdate, stopExportPrompt, answerStopExport } = modals;
   const { active, dismissible, dispatchDialog } = dialogs;
   const closeOverlay = useCallback(() => dispatchDialog({ type: 'close' }), [dispatchDialog]);
@@ -105,7 +106,7 @@ export function ModalHost({
       );
       break;
     case 'help':
-      modal = <HelpOverlay bundle={MANUAL} onClose={closeOverlay} />;
+      modal = <HelpOverlay key={locale} bundle={MANUALS[locale]} onClose={closeOverlay} />;
       break;
     case 'about':
       modal = <AboutDialog version={BUILD_VERSION} git={BUILD_GIT} onClose={closeOverlay} />;

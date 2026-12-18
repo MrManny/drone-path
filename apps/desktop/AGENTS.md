@@ -25,8 +25,9 @@ for UI tokens and design principles.
   (for example, `es.json`) with every English key and placeholder; the build
   discovers it automatically and `npm test` verifies coverage and parameters.
 - When copy grows, check settings, dialogs, and playback readouts at the default
-  and minimum window sizes. Keep shared diagnostics and the offline manual in
-  English.
+  and minimum window sizes. Keep shared diagnostics in English. Help uses the
+  active interface locale. Add a complete offline manual with each new catalog
+  following [the manual rules](../../packages/tooling/AGENTS.md#user-manual).
 
 ## Acceptance tests
 

@@ -124,7 +124,7 @@ function titleAttr(title: string | null | undefined): string {
 export function compileMarkdown(
   source: string,
   slug: string,
-  options?: { dropToc?: ReadonlySet<string> },
+  options?: { localized?: boolean; dropToc?: ReadonlySet<string> },
 ): CompiledPage {
   const slugger = createSlugger();
   const headings: ManualHeading[] = [];
@@ -157,7 +157,7 @@ export function compileMarkdown(
         return `<a href="#manual/${escapeAttr(target.slug)}"${anchor} data-manual-slug="${escapeAttr(target.slug)}"${titleAttr(title)}>${inner}</a>`;
       },
       image({ href, title, text }): string {
-        const file = parseImageRef(href);
+        const file = parseImageRef(href, options?.localized);
         if (!file) {
           unknown.push(href);
           return `<img src="${escapeAttr(href)}" alt="${escapeAttr(text)}"${titleAttr(title)}>`;

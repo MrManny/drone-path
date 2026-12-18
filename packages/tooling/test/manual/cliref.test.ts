@@ -51,6 +51,11 @@ describe('generateCliReference', () => {
 });
 
 describe('the checked-in CLI reference', () => {
+  it.each(['de', 'es', 'fr', 'ja'] as const)('keeps the %s reference current', (locale) => {
+    const file = path.join(root, 'docs', 'user', locale, 'cli-reference.md');
+    expect(fs.readFileSync(file, 'utf8')).toBe(generateCliReference(locale));
+  });
+
   it('matches the generator; run "npm run docs:reference" after changing the engine option vocabulary', () => {
     const checkedIn = fs.readFileSync(path.join(root, 'docs', 'user', 'cli-reference.md'), 'utf8');
     expect(

@@ -2086,6 +2086,48 @@ export class DesktopAppDriver {
     await dialog.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
+  async assertManualLanguage(preference: string | null): Promise<void> {
+    const page = this.requirePage();
+    if (await this.settingsDialog().isVisible()) {
+      await poll('language preference saved', () => this.languageSelect().isEnabled());
+      await page.keyboard.press('Escape');
+    }
+    const language = await page.evaluate(() => window.dronepath!.getLanguage());
+    if (language.preference !== preference) {
+      throw new Error(`expected language preference ${preference}, got ${language.preference}`);
+    }
+    const locale = preference ?? this.requireWorkspace().systemLocale ?? language.locale;
+    await poll('interface language', () => page.evaluate((code) => document.documentElement.lang === code, locale));
+    const help = anyTranslationOf('menumodel.help');
+    await page.getByRole('menubar').getByRole('menuitem', { name: help }).click();
+    await page.getByRole('menu', { name: help }).getByRole('menuitem', { name: anyTranslationOf('menumodel.manual') }).click();
+    const article = page.getByRole('article');
+    const dir = path.join(REPO_ROOT, 'docs', 'user', locale === 'en' ? '' : locale);
+    async function assertPage(file: string): Promise<void> {
+      const title = fs.readFileSync(path.join(dir, file), 'utf8').match(/^# (.+)$/m)?.[1];
+      if (!title) throw new Error(`missing title in ${file}`);
+      // The reader displays the title above the article and hides its duplicate H1.
+      await poll('localized page title', async () => (await page.locator('.help-page-title').innerText()) === title);
+      await poll('localized article', async () => (await article.getAttribute('lang')) === locale);
+    }
+    await assertPage('README.md');
+    await page.locator('nav a[href="#manual/cli-reference"]').click();
+    await assertPage('cli-reference.md');
+    const link = article.locator('a[href="#manual/cli"][data-manual-anchor]');
+    const anchor = await link.getAttribute('data-manual-anchor');
+    if (!anchor) throw new Error('missing CLI section anchor');
+    await link.click();
+    await assertPage('cli.md');
+    await poll('linked CLI section in view', () => article.evaluate((reader, id) => {
+      const heading = [...reader.querySelectorAll('h2, h3')].find((node) => node.id === id);
+      if (!heading) return false;
+      const bounds = reader.getBoundingClientRect();
+      const target = heading.getBoundingClientRect();
+      return target.top >= bounds.top - 1 && target.bottom <= bounds.bottom;
+    }, anchor));
+    await page.keyboard.press('Escape');
+  }
+
   async chooseLanguage(languageLabel: string): Promise<void> {
     await this.openSettings();
     const select = this.languageSelect();
