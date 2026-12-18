@@ -315,6 +315,11 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         onOk: async (result) => {
           rootsRef.current = result.roots;
           setRoots(result.roots);
+          setFilters((prev) =>
+            prev.folderRoot && !result.roots.includes(prev.folderRoot)
+              ? { ...prev, folderRoot: '' }
+              : prev,
+          );
           setSelectedClipPath((prev) =>
             prev !== null && containsPath(dir, prev, { platform: absolutePathPlatform(dir) }) ? null : prev,
           );
