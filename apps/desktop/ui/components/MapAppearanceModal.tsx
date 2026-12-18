@@ -86,7 +86,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
             onToggleChip={toggleChip}
           />
         </div>
-        <div className="map-appearance-cards">
+        <section className="map-appearance-cards" aria-label={t('mapAppearanceModal.mapAppearance')}>
           <fieldset className="settings-group">
             <legend>{t('mapAppearanceModal.mapLook')}</legend>
             <span className="group-label">{t('mapAppearanceModal.mapStyle')}</span>
@@ -141,7 +141,7 @@ export function MapAppearanceModal({ session, config, onChange, onClose }: MapAp
               </Notice>
             ) : null}
           </fieldset>
-        </div>
+        </section>
       </div>
       <div className="dialog-actions">
         <button

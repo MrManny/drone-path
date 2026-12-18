@@ -91,9 +91,12 @@ describe('MapAppearanceModal structure', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(screen.getByText('Every change shows in the preview at once.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Flight structure' })).toBeNull();
+    const settings = within(dialog).getByRole('region', { name: 'Map appearance' });
     for (const legend of ['Map look', 'Camera', 'On-frame readouts']) {
-      expect(screen.getByText(legend)).toBeTruthy();
+      expect(within(settings).getByText(legend)).toBeTruthy();
     }
+    expect(within(settings).queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(within(settings).queryByRole('button', { name: 'Restore defaults' })).toBeNull();
     expect(document.querySelectorAll('.map-appearance-frame')).toHaveLength(1);
   });
 
