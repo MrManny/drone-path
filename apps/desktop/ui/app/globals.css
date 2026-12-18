@@ -3016,6 +3016,14 @@ input[type='radio']:disabled {
   background: var(--page);
   border-right: 1px solid var(--hairline);
 }
+.archive-return {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--hairline);
+}
+.archive-return button {
+  width: 100%;
+}
 .archive-sidebar.is-collapsed,
 .archive-sidebar[hidden] {
   display: none;
@@ -4758,7 +4766,49 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
 }
 /* Leave room for a full shot even when the filters wrap on short windows. */
 .archive-point-tray:has(.archive-point-shot-list) {
-  max-height: none;
+  max-height: min(340px, 60%);
+}
+.archive-point-tray .archive-point-popover-head {
+  flex: none;
+}
+.archive-shot-filter-fields {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.archive-change-point,
+.archive-shot-filter-toggle {
+  min-height: 30px;
+  padding: 0 8px;
+}
+@media (max-height: 720px) {
+  .archive-point-tray {
+    padding: 6px 10px;
+    gap: 4px;
+    overflow-y: auto;
+  }
+  .archive-point-tray .archive-point-tray-bar,
+  .archive-point-tray .archive-point-tray-controls {
+    gap: 6px;
+  }
+  .archive-point-tray .archive-point-tray-panel {
+    flex: none;
+    overflow-y: visible;
+  }
+  .archive-point-tray .archive-point-popover-title {
+    margin: 0;
+  }
+  .archive-point-tray .archive-point-filter-field select {
+    max-width: 154px;
+  }
+  .archive-point-tray .archive-point-shot-card {
+    grid-template-columns: 108px minmax(0, 1fr);
+    padding: 5px;
+  }
+  .archive-point-tray .archive-point-shot-body {
+    gap: 2px;
+  }
 }
 .archive-point-tray-bar {
   display: flex;
@@ -5027,6 +5077,67 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
 
 /* The timeline shrinks on short windows so the stage keeps room. */
 @media (max-height: 720px) {
+  .explorer-main {
+    isolation: isolate;
+  }
+  .archive-sidebar {
+    position: relative;
+    z-index: 20;
+  }
+  .archive-clips-summary {
+    gap: 5px;
+    padding: 8px 12px 4px;
+  }
+  .archive-filter-rail {
+    position: absolute;
+    inset: 6px auto auto 100%;
+    width: min(390px, calc(100vw - 342px));
+    max-height: calc(100% - 12px);
+    overflow: auto;
+    margin: 0 0 0 6px;
+    box-shadow: var(--shadow-float);
+    background: var(--surface-1);
+  }
+  .archive-filter-chips,
+  .archive-tag-filter {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 3px;
+  }
+  .archive-filter-chips button,
+  .archive-tag-filter button {
+    flex: none;
+    max-width: 45%;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+  .archive-filter-chips .archive-filter-clear {
+    margin-left: auto;
+  }
+  .archive-flights {
+    padding: 4px 12px 12px;
+  }
+  .archive-flight-button {
+    padding-block: 4px;
+  }
+  .archive-flight-button > .archive-clip-poster {
+    width: 56px;
+  }
+  .archive-flight-tags {
+    padding-block: 0;
+  }
+  .archive-clip-card:has(> .archive-tag-editor) {
+    flex-wrap: wrap;
+  }
+  .archive-flight .archive-tag-editor {
+    flex: 1 0 100%;
+    margin: 0;
+  }
   :root {
     --timeline-h: 140px;
   }

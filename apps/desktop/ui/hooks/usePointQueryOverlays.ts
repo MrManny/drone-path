@@ -81,6 +81,18 @@ export function usePointQueryOverlays(
     marker.addTo(map);
     marker.bringToFront?.();
     queryMarkerRef.current = marker;
+    // The tray shares vertical space with Leaflet. Keep the pin clear of both control bars
+    // without changing zoom or recentering a point that already fits.
+    const revealPoint = () => {
+      const size = map.getSize();
+      const inset = Math.min(64, Math.max(0, Math.floor(size.y / 2) - 1));
+      map.panInside([pointQueryCoord.lat, pointQueryCoord.lon], {
+        padding: [64, inset], animate: false,
+      });
+    };
+    revealPoint();
+    map.on('resize', revealPoint);
+    return () => { map.off('resize', revealPoint); };
   }, [colorsRef, leafletRef, mapReady, mapRef, pointQueryCoord, rendererRef]);
 
   useEffect(() => {

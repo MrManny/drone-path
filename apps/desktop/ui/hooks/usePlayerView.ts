@@ -30,6 +30,7 @@ import { usePlayback } from './usePlayback.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 
 export interface PlayerViewControls {
+  pause: () => void;
   togglePlay: () => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
@@ -242,6 +243,7 @@ export function usePlayerView({
 
   const maxFrame = Math.max(0, video.frames - 1);
   const controls: PlayerViewControls = {
+    pause: () => videoRef.current?.pause(),
     togglePlay,
     stepBy,
     scrubTo,

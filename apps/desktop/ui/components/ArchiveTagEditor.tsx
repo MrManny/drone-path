@@ -45,7 +45,12 @@ export function ArchiveTagEditor({ clip, suggestions, onEdit, onClose }: Archive
   }
 
   return (
-    <section className="archive-tag-editor" aria-labelledby={titleId}>
+    <section className="archive-tag-editor" aria-labelledby={titleId} onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    }}>
       <div className="archive-tag-editor-head">
         <Tag aria-hidden="true" />
         <div>

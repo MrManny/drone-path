@@ -1,7 +1,8 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
+import { X } from 'lucide-react';
 import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { isDateRangeValid } from '../lib/archivefilters.js';
 import { formatTime } from '../lib/frametime.js';
@@ -12,8 +13,41 @@ export interface ArchiveFilterRailProps {
   durationLimitSec: number;
   activeCount: number;
   hasSearch?: boolean;
+  onDismiss?: () => void;
+  resultCount?: number;
   onChange: (next: ArchiveFilterState) => void;
   onClear: () => void;
+}
+
+export function ArchiveFilterChips({
+  filters, onChange, onClear,
+}: Pick<ArchiveFilterRailProps, 'filters' | 'onChange' | 'onClear'>) {
+  const t = useTranslation();
+  const chips: [string, Partial<ArchiveFilterState>][] = [];
+  if (filters.minDurationSec || filters.maxDurationSec !== null) {
+    const max = filters.maxDurationSec === null ? '∞' : formatTime(filters.maxDurationSec);
+    chips.push([`${formatTime(filters.minDurationSec)}–${max}`, { minDurationSec: 0, maxDurationSec: null }]);
+  }
+  if (filters.gps !== 'any') {
+    chips.push([filters.gps === 'yes' ? t('archiveWorkspace.gpsTrack') : t('archiveWorkspace.noTelemetryBadge'), { gps: 'any' }]);
+  }
+  if (filters.fromDate || filters.toDate) {
+    chips.push([[filters.fromDate, filters.toDate].join(' – '), { fromDate: '', toDate: '' }]);
+  }
+  if (filters.location.trim()) chips.push([filters.location, { location: '' }]);
+  if (filters.inMapView) chips.push([t('archiveFilters.inMapView'), { inMapView: false }]);
+  return (
+    <div className="archive-filter-chips">
+      {chips.map(([label, reset]) => (
+        <button key={Object.keys(reset)[0]} type="button" className="archive-tag-chip archive-tag-chip-active"
+          title={label} aria-label={t('archiveFilters.remove', { label })}
+          onClick={() => onChange({ ...filters, ...reset })}>
+          <span>{label}</span><X aria-hidden="true" />
+        </button>
+      ))}
+      <button type="button" className="archive-filter-clear" onClick={onClear}>{t('archiveFilters.clearAll')}</button>
+    </div>
+  );
 }
 
 export function ArchiveFilterRail({
@@ -21,10 +55,17 @@ export function ArchiveFilterRail({
   durationLimitSec,
   activeCount,
   hasSearch = false,
+  onDismiss,
+  resultCount,
   onChange,
   onClear,
 }: ArchiveFilterRailProps) {
   const t = useTranslation();
+  const railRef = useRef<HTMLDivElement>(null);
+  const floating = Boolean(onDismiss);
+  useEffect(() => {
+    if (floating) railRef.current?.focus();
+  }, [floating]);
   const gpsId = useId();
   const fromDateId = useId();
   const toDateId = useId();
@@ -38,7 +79,14 @@ export function ArchiveFilterRail({
   const canClear = activeCount > 0 || hasSearch;
 
   return (
-    <div className="archive-filter-rail" role="region" aria-label={t('archiveFilters.heading')}>
+    <div className="archive-filter-rail" role="region" aria-label={t('archiveFilters.heading')}
+      ref={railRef} tabIndex={floating ? -1 : undefined}>
+      {onDismiss ? (
+        <div className="archive-filter-footer">
+          <strong>{t('archiveFilters.heading')}</strong>
+          <button type="button" onClick={onDismiss}>{t('dialogClose.close')}</button>
+        </div>
+      ) : null}
       <fieldset className="archive-filter-duration" aria-label={t('archiveFilters.duration')}>
         <div className="archive-filter-duration-head">
           <span className="archive-filter-label">{t('archiveFilters.duration')}</span>
@@ -153,6 +201,12 @@ export function ArchiveFilterRail({
           {t('archiveFilters.clearAll')}
         </button>
       </div>
+      {onDismiss ? (
+        <div className="archive-filter-footer">
+          <span role="status">{t('archiveWorkspace.recordingCount', { count: resultCount ?? 0 })}</span>
+          <button type="button" className="primary" onClick={onDismiss}>{t('archiveFilters.showResults')}</button>
+        </div>
+      ) : null}
     </div>
   );
 }

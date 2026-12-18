@@ -280,7 +280,7 @@ export function createLeafletFake() {
       panes.set(name, pane);
       return pane;
     }),
-    getSize: vi.fn((): [number, number] => [100, 100]),
+    getSize: vi.fn(() => ({ x: 100, y: 100 })),
     latLngToContainerPoint: vi.fn(([lat, lon]: [number, number]) => {
       const scale = 1000 * 2 ** (zoomLevel - 13);
       return [50 + (lon - currentCenter.lng) * scale, 50 - (lat - currentCenter.lat) * scale] as const;

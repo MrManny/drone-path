@@ -273,6 +273,13 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add folder…' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open file…' })).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'What filmed here?' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Export archive…' })).toBeNull();
+    const open = screen.getByRole('button', { name: 'Open file…' });
+    fireEvent.click(open);
+    await waitFor(() => expect(bridge.pickRecording).toHaveBeenCalledOnce());
+    expect(document.activeElement).toBe(open);
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(bridge.scanArchive).not.toHaveBeenCalled();
   });
@@ -316,6 +323,7 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(searchInput, { target: { value: 'DJI_0001' } });
 
     const clipButton = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    clipButton.focus();
     fireEvent.click(clipButton);
 
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
@@ -330,6 +338,11 @@ describe('Unified archive-first explorer shell', () => {
     expect(document.querySelector('.transport')).not.toBeNull();
     expect(document.querySelector('.timeline')).not.toBeNull();
     expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return to Archive map' }));
+    expect(document.activeElement).toBe(clipButton);
+    expect(searchInput.value).toBe('DJI_0001');
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
 
     expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1);
   });
@@ -539,9 +552,9 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.click(offlineBtn);
     expect(bridge.openArchiveClip).not.toHaveBeenCalled();
 
-    fireEvent.click(
-      within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' }),
-    );
+    const result = within(popover).getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' });
+    result.focus();
+    fireEvent.click(result);
     await waitFor(() => expect(document.querySelector('.pane-video video')).not.toBeNull());
     expect(bridge.openArchiveClip).toHaveBeenCalledWith({
       path: SAMPLE_CLIP_PATH,
@@ -550,7 +563,9 @@ describe('Unified archive-first explorer shell', () => {
     });
     // Opening a point-search result respects the current Camera view toggle (off by default).
     expect(screen.getByRole('button', { name: 'Camera view' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Expand flights pane' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return to Archive map' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 0:02 in Review' }));
   });
 
   it('shows non-blocking empty feedback for ground clicks with no matches and dismisses cleanly', async () => {
@@ -837,6 +852,30 @@ describe('Unified archive-first explorer shell', () => {
     ));
   });
 
+  it('dismisses compact filters without clearing them and returns focus to the recording after editing', async () => {
+    vi.stubGlobal('innerHeight', 600);
+    installArchiveBridge({ initialRoots: [SAMPLE_ROOT] });
+    render(<Page />);
+    await expandFirstFlight();
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    fireEvent.click(toggle);
+    const panel = screen.getByRole('region', { name: 'Archive filters' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'GPS' }), { target: { value: 'yes' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Show results' }));
+    expect(document.activeElement).toBe(toggle);
+    const search = screen.getByRole('combobox', { name: 'Search filenames or tags' });
+    fireEvent.change(search, { target: { value: 'unmatched' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filename search' }));
+    expect(document.activeElement).toBe(search);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter GPS track' }));
+    fireEvent.click(toggle);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit tags for DJI_0001.MP4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close tag editor' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+  });
+
   it('keeps the filter rail above the scroll area and combines inclusive whole-flight duration and GPS filters', async () => {
     const [mixed, noGps] = SAMPLE_QUERY.flights[0].clips;
     const shortPath = 'SHORT.MP4';
@@ -1024,8 +1063,8 @@ describe('Unified archive-first explorer shell', () => {
     });
     render(<Page />);
 
-    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     await screen.findByRole('button', { name: 'Open Castle-only.MP4 in Review' });
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search filenames or tags' });
     fireEvent.change(search, { target: { value: 'cas' } });
     const castle = screen.getByRole('option', { name: 'Castle 2 recordings' });
     expect(screen.getByRole('button', { name: 'Open Castle-only.MP4 in Review' })).toBeTruthy();
@@ -1662,7 +1701,12 @@ describe('Unified archive-first explorer shell', () => {
     expect(screen.getByTestId('archive-map-canvas').classList.contains('is-point-query')).toBe(true);
     act(() => workspaceLeafletMock.triggerMap('click', { latlng: { lat: 46.6, lng: 14.2 } }));
     await screen.findByRole('region', { name: 'Recordings at selected point' });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change point' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    toggle.focus();
+    fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(document.activeElement).toBe(toggle);
     await act(async () => resolveHits([]));
@@ -2212,7 +2256,8 @@ describe('Unified archive-first explorer shell', () => {
 
     fireEvent.keyDown(settingsDialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Folders · 0' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Folders · 0' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add folder…' })).toBeTruthy();
     await waitFor(() => expect(workspaceLeafletMock.polylines).toHaveLength(0));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fit all' }).disabled).toBe(true);
   });
@@ -2483,6 +2528,8 @@ describe('Unified archive-first explorer shell', () => {
     fireEvent.change(within(tray).getByLabelText('Sort shots'), { target: { value: 'closest-to-center' } });
     expect(cardTimes()).toEqual(['0:10–0:13', '0:20–0:26', '0:02–0:08']);
 
+    expect(within(tray).queryByLabelText('Smoothness')).toBeNull();
+    fireEvent.click(within(tray).getByRole('button', { name: 'Filters' }));
     // Filter by smoothness >= 0.8 and motion = orbit.
     fireEvent.change(within(tray).getByLabelText('Smoothness'), { target: { value: '0.8' } });
     expect(cardTimes()).toEqual(['0:10–0:13', '0:02–0:08']);
