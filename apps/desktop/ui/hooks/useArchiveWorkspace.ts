@@ -423,25 +423,30 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   }, [flights, roots]);
 
   const viewportBounds = filters.inMapView ? mapBounds : null;
-  const visibleFlights = useMemo(
-    () =>
-      stabilizeVisibleFlights(
-        activeFilterCount > 0
-          ? flights.filter((flight) =>
+  const visibleFlights = useMemo(() => {
+    const filtered =
+      activeFilterCount > 0
+        ? flights
+            .filter((flight) =>
               flightMatchesFilters(flight, filters, viewportBounds, locationClipPaths, shotTypeClipPaths),
             )
-          : flights,
-      ),
-    [
-      activeFilterCount,
-      filters,
-      flights,
-      locationClipPaths,
-      shotTypeClipPaths,
-      stabilizeVisibleFlights,
-      viewportBounds,
-    ],
-  );
+            .map((flight) =>
+              filters.shotType !== '' && shotTypeClipPaths !== null
+                ? { ...flight, clips: flight.clips.filter((clip) => shotTypeClipPaths.has(clip.path)) }
+                : flight,
+            )
+            .filter((flight) => flight.clips.length > 0)
+        : flights;
+    return stabilizeVisibleFlights(filtered);
+  }, [
+    activeFilterCount,
+    filters,
+    flights,
+    locationClipPaths,
+    shotTypeClipPaths,
+    stabilizeVisibleFlights,
+    viewportBounds,
+  ]);
   const visibleCounts = useMemo(() => {
     if (activeFilterCount === 0) return { recordings: totalCount, offline: offlineCount };
     let recordings = 0;
@@ -475,10 +480,11 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [activeFilterCount, visibleFlights],
   );
   const exportClipPaths = useMemo(
-    () => search.trim() === '' && exactTags.length === 0
-      ? undefined
-      : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
-    [exactTags.length, mapFlights, search],
+    () =>
+      search.trim() === '' && exactTags.length === 0 && (filters.shotType === '' || shotTypeClipPaths === null)
+        ? undefined
+        : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
+    [exactTags.length, filters.shotType, mapFlights, search, shotTypeClipPaths],
   );
 
   return {
