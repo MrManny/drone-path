@@ -268,7 +268,10 @@ describe('Unified archive-first explorer shell', () => {
     const { bridge } = installArchiveBridge({ initialRoots: [] });
     render(<Page />);
     await waitFor(() => expect(bridge.listArchiveRoots).toHaveBeenCalledTimes(1));
-    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
+    const sidebar = document.querySelector<HTMLElement>('.archive-sidebar')!;
+    expect(within(sidebar).getByText('Add a folder of drone recordings to browse flights and open them for review.')).toBeTruthy();
+    expect(within(sidebar).getByText(/Rescan to find new flights/)).toBeTruthy();
+    expect(within(sidebar).getByText(/without adding it to the archive/)).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add folder…' })).toBeTruthy();

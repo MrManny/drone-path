@@ -663,6 +663,7 @@ export function ArchiveWorkspace({
                           </h3>
                           <p>{t('archiveWorkspace.emptyPrompt')}</p>
                           <div className="archive-onboarding-actions">
+                            <p className="hint">{t('archiveWorkspace.emptyIndexHint')}</p>
                             <button
                               type="button"
                               className="primary"
