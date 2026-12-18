@@ -256,9 +256,9 @@ describe('createArchiveService', () => {
     expect(result).toEqual({ scanned: 1 });
     expect(scanArchive).toHaveBeenCalledWith([dir], expect.objectContaining({ recurse: true }));
     expect(progressEvents).toEqual([
-      { phase: 'scanning', scanned: 0, status: 'running' },
-      { phase: 'scanning', scanned: 1, currentPath: clip, status: 'running' },
-      { phase: 'done', scanned: 1, total: 1, status: 'done' },
+      { phase: 'scanning', scanned: 0, rootPath: dir, okCount: 0, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'scanning', scanned: 1, currentPath: clip, rootPath: dir, okCount: 1, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'done', scanned: 1, total: 1, rootPath: dir, okCount: 1, noGpsCount: 0, errorCount: 0, status: 'done' },
     ]);
   });
 
@@ -281,10 +281,10 @@ describe('createArchiveService', () => {
       vi.useRealTimers();
     }
     expect(progressEvents).toEqual([
-      { phase: 'scanning', scanned: 0, status: 'running' },
-      { phase: 'scanning', scanned: 1, currentPath: clips[0], status: 'running' },
-      { phase: 'scanning', scanned: 500, currentPath: clips[499], status: 'running' },
-      { phase: 'done', scanned: 500, total: 500, status: 'done' },
+      { phase: 'scanning', scanned: 0, rootPath: dir, okCount: 0, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'scanning', scanned: 1, currentPath: clips[0], rootPath: dir, okCount: 1, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'scanning', scanned: 500, currentPath: clips[499], rootPath: dir, okCount: 500, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'done', scanned: 500, total: 500, rootPath: dir, okCount: 500, noGpsCount: 0, errorCount: 0, status: 'done' },
     ]);
   });
 
@@ -306,8 +306,8 @@ describe('createArchiveService', () => {
     service.cancelScan();
     await expect(pending).rejects.toMatchObject({ code: 'ARCHIVE_SCAN_CANCELED' });
     expect(progressEvents.slice(-2)).toEqual([
-      { phase: 'scanning', scanned: 2, currentPath: path.join(dir, 'b.mp4'), status: 'running' },
-      { phase: 'canceled', scanned: 2, status: 'canceled' },
+      { phase: 'scanning', scanned: 2, currentPath: path.join(dir, 'b.mp4'), rootPath: dir, okCount: 2, noGpsCount: 0, errorCount: 0, status: 'running' },
+      { phase: 'canceled', scanned: 2, rootPath: dir, okCount: 2, noGpsCount: 0, errorCount: 0, status: 'canceled' },
     ]);
   });
 
@@ -343,7 +343,7 @@ describe('createArchiveService', () => {
     const pending = service.scan();
     service.cancelScan();
     await expect(pending).rejects.toMatchObject({ code: 'ARCHIVE_SCAN_CANCELED' });
-    expect(progressEvents.at(-1)).toEqual({ phase: 'canceled', scanned: 0, status: 'canceled' });
+    expect(progressEvents.at(-1)).toEqual({ phase: 'canceled', scanned: 0, rootPath: dir, okCount: 0, noGpsCount: 0, errorCount: 0, status: 'canceled' });
   });
 
   it('returns query counts including offline clips and delegates findAtPoint with includeGaze defaulting to true', () => {
@@ -417,7 +417,7 @@ describe('createArchiveService', () => {
     });
 
     await expect(service.scan([dir])).rejects.toThrow(/EIO/);
-    expect(progressEvents.at(-1)).toEqual({ phase: 'error', scanned: 0, status: 'error' });
+    expect(progressEvents.at(-1)).toEqual({ phase: 'error', scanned: 0, rootPath: dir, okCount: 0, noGpsCount: 0, errorCount: 0, status: 'error' });
   });
 
   it('uses listArchiveFlightOverviews for viewport queries when provided', () => {
@@ -555,7 +555,7 @@ describe('createArchiveService', () => {
 
     await expect(service.scan()).resolves.toEqual({ scanned: 0 });
     expect(scanArchive).not.toHaveBeenCalled();
-    expect(progressEvents.at(-1)).toEqual({ phase: 'done', scanned: 0, total: 0, status: 'done' });
+    expect(progressEvents.at(-1)).toEqual({ phase: 'done', scanned: 0, total: 0, rootPath: missing, okCount: 0, noGpsCount: 0, errorCount: 0, status: 'done' });
     expect(service.query().offlineRoots).toEqual([missing]);
   });
 

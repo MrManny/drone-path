@@ -29,6 +29,7 @@ import { useLocationFilter } from './useLocationFilter.js';
 import { useMountedRef } from './useMountedRef.js';
 import { usePointQuery } from './usePointQuery.js';
 import type { PointQueryState } from './usePointQuery.js';
+import { useShotTypeFilter } from './useShotTypeFilter.js';
 
 export interface ArchiveMapView {
   center: LatLon;
@@ -38,11 +39,14 @@ export interface ArchiveMapView {
 export interface ArchiveWorkspaceState extends PointQueryState {
   roots: string[];
   offlineRoots: ReadonlySet<string>;
+  folderClipCounts: ReadonlyMap<string, number>;
   flights: ArchiveFlightDto[];
   mapFlights: readonly ArchiveFlightDto[];
   libraryBounds: Bbox | null;
   durationLimitSec: number;
   totalCount: number;
+  totalLibraryFlights: number;
+  totalLibraryClips: number;
   offlineCount: number;
   visibleOfflineCount: number;
   scanning: boolean;
@@ -76,7 +80,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   clearFilters: () => void;
   addFolder: () => Promise<boolean>;
   removeFolder: (dir: string) => Promise<void>;
-  rescan: () => Promise<void>;
+  rescan: (targetRoots?: string[]) => Promise<void>;
   cancelScan: () => Promise<void>;
   revealClip: (clipPath: string) => Promise<void>;
   pruneOffline: () => Promise<number | null>;
@@ -135,6 +139,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const { detailTracksByPath, setDetailViewportBbox, reloadDetailTracks } =
     useDetailTracks(bridgeCalls);
   const locationClipPaths = useLocationFilter(filters.location, flights, bridgeCalls);
+  const shotTypeClipPaths = useShotTypeFilter(filters.shotType, flights, bridgeCalls);
 
   const [querySequence] = useState(createRequestSequence);
   const [tagSequence] = useState(createRequestSequence);
@@ -310,6 +315,11 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         onOk: async (result) => {
           rootsRef.current = result.roots;
           setRoots(result.roots);
+          setFilters((prev) =>
+            prev.folderRoot && !result.roots.includes(prev.folderRoot)
+              ? { ...prev, folderRoot: '' }
+              : prev,
+          );
           setSelectedClipPath((prev) =>
             prev !== null && containsPath(dir, prev, { platform: absolutePathPlatform(dir) }) ? null : prev,
           );
@@ -328,8 +338,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [bridgeCalls, clearPointQuery, refreshQuery, rootsRef],
   );
 
-  const rescan = useCallback(async (): Promise<void> => {
-    await runScan();
+  const rescan = useCallback(async (targetRoots?: string[]): Promise<void> => {
+    await runScan(targetRoots);
   }, [runScan]);
 
   const cancelScan = useCallback(async (): Promise<void> => {
@@ -403,18 +413,45 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
   const [stabilizeVisibleFlights] = useState(() =>
     createArrayStabilizer<ArchiveFlightDto, ArchiveFlightDto[]>(),
   );
+  const folderClipCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const clips = flights.flatMap((flight) => flight.clips);
+    for (const root of roots) {
+      const platform = absolutePathPlatform(root);
+      let count = 0;
+      for (const clip of clips) {
+        if (containsPath(root, clip.path, { platform })) count += 1;
+      }
+      counts.set(root, count);
+    }
+    return counts;
+  }, [flights, roots]);
+
   const viewportBounds = filters.inMapView ? mapBounds : null;
-  const visibleFlights = useMemo(
-    () =>
-      stabilizeVisibleFlights(
-        activeFilterCount > 0
-          ? flights.filter((flight) =>
-              flightMatchesFilters(flight, filters, viewportBounds, locationClipPaths),
+  const visibleFlights = useMemo(() => {
+    const filtered =
+      activeFilterCount > 0
+        ? flights
+            .filter((flight) =>
+              flightMatchesFilters(flight, filters, viewportBounds, locationClipPaths, shotTypeClipPaths),
             )
-          : flights,
-      ),
-    [activeFilterCount, filters, flights, locationClipPaths, stabilizeVisibleFlights, viewportBounds],
-  );
+            .map((flight) =>
+              filters.shotType !== '' && shotTypeClipPaths !== null
+                ? { ...flight, clips: flight.clips.filter((clip) => shotTypeClipPaths.has(clip.path)) }
+                : flight,
+            )
+            .filter((flight) => flight.clips.length > 0)
+        : flights;
+    return stabilizeVisibleFlights(filtered);
+  }, [
+    activeFilterCount,
+    filters,
+    flights,
+    locationClipPaths,
+    shotTypeClipPaths,
+    stabilizeVisibleFlights,
+    viewportBounds,
+  ]);
   const visibleCounts = useMemo(() => {
     if (activeFilterCount === 0) return { recordings: totalCount, offline: offlineCount };
     let recordings = 0;
@@ -448,21 +485,25 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     [activeFilterCount, visibleFlights],
   );
   const exportClipPaths = useMemo(
-    () => search.trim() === '' && exactTags.length === 0
-      ? undefined
-      : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
-    [exactTags.length, mapFlights, search],
+    () =>
+      search.trim() === '' && exactTags.length === 0 && (filters.shotType === '' || shotTypeClipPaths === null)
+        ? undefined
+        : mapFlights.flatMap(({ clips }) => clips.map(({ path }) => path)),
+    [exactTags.length, filters.shotType, mapFlights, search, shotTypeClipPaths],
   );
 
   return {
     ...pointQuery,
     roots,
     offlineRoots,
+    folderClipCounts,
     flights: displayFlights,
     mapFlights,
     libraryBounds,
     durationLimitSec,
     totalCount: visibleCounts.recordings,
+    totalLibraryFlights: flights.length,
+    totalLibraryClips: totalCount,
     offlineCount,
     visibleOfflineCount: visibleCounts.offline,
     scanning,

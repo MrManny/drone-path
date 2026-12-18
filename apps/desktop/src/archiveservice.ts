@@ -349,14 +349,40 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             );
 
       if (targets.length === 0) {
-        onScanProgress({ phase: 'done', scanned: 0, total: 0, status: 'done' });
+        onScanProgress({
+          phase: 'done',
+          scanned: 0,
+          total: 0,
+          okCount: 0,
+          noGpsCount: 0,
+          errorCount: 0,
+          status: 'done',
+        });
         return { scanned: 0 };
       }
 
       const controller = new AbortController();
       activeScan = controller;
       let scanned = 0;
-      onScanProgress({ phase: 'scanning', scanned: 0, status: 'running' });
+      let okCount = 0;
+      let noGpsCount = 0;
+      let errorCount = 0;
+      const scanErrors: Array<{ path: string; message: string }> = [];
+      const MAX_REPORTED_SCAN_ERRORS = 50;
+      const activeRootPath = targets.length === 1 ? targets[0] : undefined;
+      const countsPayload = () => ({
+        ...(activeRootPath ? { rootPath: activeRootPath } : {}),
+        okCount,
+        noGpsCount,
+        errorCount,
+        ...(scanErrors.length > 0 ? { errors: [...scanErrors] } : {}),
+      });
+      onScanProgress({
+        phase: 'scanning',
+        scanned: 0,
+        ...countsPayload(),
+        status: 'running',
+      });
       const recordProgress = createProgressThrottle(onScanProgress, SCAN_PROGRESS_INTERVAL_MS);
 
       try {
@@ -382,10 +408,24 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         let totalScanned = 0;
         const onRecord = (record: ScanRecord) => {
           scanned += 1;
+          if (record.status === 'ok') {
+            okCount += 1;
+          } else if (record.status === 'no-gps' || record.status === 'no-telemetry') {
+            noGpsCount += 1;
+          } else if (record.status === 'error') {
+            errorCount += 1;
+            if (scanErrors.length < MAX_REPORTED_SCAN_ERRORS) {
+              scanErrors.push({
+                path: record.path,
+                message: record.error ?? 'Unreadable recording',
+              });
+            }
+          }
           recordProgress.push({
             phase: 'scanning',
             scanned,
             currentPath: record.path,
+            ...countsPayload(),
             status: 'running',
           });
         };
@@ -422,6 +462,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           phase: 'done',
           scanned: totalScanned,
           total: totalScanned,
+          ...countsPayload(),
           status: 'done',
         });
         log(`archive scan complete: ${totalScanned} recording(s)`);
@@ -429,11 +470,11 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       } catch (error) {
         recordProgress.flush();
         if (controller.signal.aborted || isAbortError(error)) {
-          onScanProgress({ phase: 'canceled', scanned, status: 'canceled' });
+          onScanProgress({ phase: 'canceled', scanned, ...countsPayload(), status: 'canceled' });
           log('archive scan canceled');
           throw codedDesktopError('ARCHIVE_SCAN_CANCELED', 'archive scan canceled', undefined, error);
         }
-        onScanProgress({ phase: 'error', scanned, status: 'error' });
+        onScanProgress({ phase: 'error', scanned, ...countsPayload(), status: 'error' });
         throw error;
       } finally {
         recordProgress.cancel();
