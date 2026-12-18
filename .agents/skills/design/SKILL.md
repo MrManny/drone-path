@@ -10,6 +10,15 @@ This skill is the source of truth for Drone Path Desktop UX and visual design. R
 - [design-tokens.md](design-tokens.md): color scheme, contrast rules, and common spacing and radius anchors.
 - [user-journeys.md](user-journeys.md): core Desktop user journeys across Atlas, Player, and Share & Connect.
 
+## Design token discipline
+
+All UI design work must use shared design tokens exclusively. Any deviation requires all four steps in order:
+
+1. Explicit a priori consent from a human.
+2. Creation of a new shared design token for that scenario.
+3. Review of where else the new design token can or should be applied.
+4. Use of the new shared design token instead of hardcoded values.
+
 ## Usability heuristics (Jakob Nielsen)
 
 1. **Visibility of system status:** Always show what the app is doing (scanning, analyzing sharpness, rendering, offline drive) with clear text and progress.
