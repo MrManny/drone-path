@@ -858,56 +858,62 @@ export function ArchiveWorkspace({
                 </section>
               </div>
             </>
+          ) : null}
+          {loaded ? (
+            <div
+              className="explorer-main"
+              hidden={mode !== 'player'}
+              style={mode !== 'player' ? { display: 'none' } : undefined}
+            >
+              <PlayerPane
+                key={loaded.id}
+                session={loaded.value}
+                mapMode={mapMode}
+                settings={settings}
+                onSettingsChange={onSettingsChange}
+                initialSeekSec={loaded.initialSeekSec}
+                referencePoint={loaded.referencePoint}
+                highlightRange={loaded.highlightRange}
+                showTelemetry={reviewTelemetry}
+                telemetryPlacement={reviewTelemetryPlacement}
+                cameraViewEnabled={cameraViewEnabled}
+                onToggleCameraView={toggleCameraView}
+                notice={openNotice ?? archiveErrorNotice}
+                dispatch={dispatch}
+                controlsRef={playerControlsRef}
+              />
+            </div>
           ) : mode === 'player' ? (
             <div className="explorer-main">
-              {loaded ? (
-                <PlayerPane
-                  key={loaded.id}
-                  session={loaded.value}
-                  mapMode={mapMode}
-                  settings={settings}
-                  onSettingsChange={onSettingsChange}
-                  initialSeekSec={loaded.initialSeekSec}
-                  referencePoint={loaded.referencePoint}
-                  highlightRange={loaded.highlightRange}
-                  showTelemetry={reviewTelemetry}
-                  telemetryPlacement={reviewTelemetryPlacement}
-                  cameraViewEnabled={cameraViewEnabled}
-                  onToggleCameraView={toggleCameraView}
-                  notice={openNotice ?? archiveErrorNotice}
-                  dispatch={dispatch}
-                  controlsRef={playerControlsRef}
-                />
-              ) : (
-                <section className="mode-empty-pane" aria-label={t('shell.modePlayer')}>
-                  <div className="mode-empty-card">
-                    <div className="mode-empty-icon" aria-hidden="true">
-                      <Play size={22} />
-                    </div>
-                    <h2 className="mode-empty-title">{t('shell.playerEmptyTitle')}</h2>
-                    <p className="mode-empty-body">{t('shell.playerEmptyBody')}</p>
-                    <div className="mode-empty-actions">
-                      <button
-                        type="button"
-                        className="primary"
-                        onClick={() => {
-                          onReturnToMap();
-                          setMode('atlas');
-                        }}
-                      >
-                        <MapIcon size={15} aria-hidden="true" />
-                        <span>{t('shell.browseAtlas')}</span>
-                      </button>
-                      <button type="button" onClick={onOpen} disabled={opening}>
-                        <Film size={15} aria-hidden="true" />
-                        <span>{t('archiveWorkspace.openSingleFile')}</span>
-                      </button>
-                    </div>
+              <section className="mode-empty-pane" aria-label={t('shell.modePlayer')}>
+                <div className="mode-empty-card">
+                  <div className="mode-empty-icon" aria-hidden="true">
+                    <Play size={22} />
                   </div>
-                </section>
-              )}
+                  <h2 className="mode-empty-title">{t('shell.playerEmptyTitle')}</h2>
+                  <p className="mode-empty-body">{t('shell.playerEmptyBody')}</p>
+                  <div className="mode-empty-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        onReturnToMap();
+                        setMode('atlas');
+                      }}
+                    >
+                      <MapIcon size={15} aria-hidden="true" />
+                      <span>{t('shell.browseAtlas')}</span>
+                    </button>
+                    <button type="button" onClick={onOpen} disabled={opening}>
+                      <Film size={15} aria-hidden="true" />
+                      <span>{t('archiveWorkspace.openSingleFile')}</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
             </div>
-          ) : (
+          ) : null}
+          {mode === 'share' ? (
             <div className="explorer-main">
               <section className="mode-empty-pane" aria-label={t('shell.modeShare')}>
                 <div className="mode-empty-card">
@@ -945,7 +951,7 @@ export function ArchiveWorkspace({
                 </div>
               </section>
             </div>
-          )}
+          ) : null}
 
           {exportTarget ? (
             <ArchiveExportModal
