@@ -201,10 +201,12 @@ describe('the cold-start explorer at launch', () => {
     installBridge();
     openWorkspace();
     expect(document.querySelector('.menu-bar')).not.toBeNull();
-    expect(document.querySelector('.workspace-header')).not.toBeNull();
+    expect(document.querySelector('.desktop-topbar')).not.toBeNull();
     expect(document.querySelector('.archive-sidebar')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Atlas', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Player', selected: false })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Share & Connect', selected: false })).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add folder…' }).className).toContain('primary');
@@ -319,7 +321,7 @@ describe('the cold-start explorer at launch', () => {
     harness.bridge.getSession.mockResolvedValueOnce(next);
     clickMenuItem('Open…');
     await harness.settle({ ok: true });
-    expect(await screen.findByRole('heading', { name: next.fileName })).toBeTruthy();
+    await waitFor(() => expect(harness.bridge.getSession).toHaveBeenCalledTimes(2));
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     fireEvent.mouseEnter(menuItem('Map layout'));
@@ -331,19 +333,22 @@ describe('the cold-start explorer at launch', () => {
     }
   });
 
-  it('swaps the main pane to the player while keeping the sidepane mounted', async () => {
+  it('switches to Player mode when a recording loads and returns to Atlas via the mode tab', async () => {
     const harness = installBridge();
     openWorkspace();
-    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
     await commitLoaded(harness);
-    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
     expect(document.querySelector('.workspace')).not.toBeNull();
     expect(document.querySelector('.stage')).not.toBeNull();
     expect(document.querySelector('.transport')).not.toBeNull();
     expect(document.querySelector('.timeline')).not.toBeNull();
-    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
+    expect(screen.getByRole('tab', { name: 'Atlas', selected: true })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
   });
 
   it('ignores a second Open while the first pick is still running', async () => {
@@ -387,21 +392,19 @@ describe('workspace row fitting (#234)', () => {
 });
 
 describe('keyboard before a recording loads', () => {
-  it('opens the pick flow with Ctrl+O and toggles the flight pane during Review', async () => {
+  it('opens the pick flow with Ctrl+O and switches between Player and Atlas modes', async () => {
     const harness = installBridge();
     openWorkspace();
-    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
     await harness.settle({ ok: true });
-    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
-    expect(sidebar.hidden).toBe(true);
+    expect(document.querySelector('.transport')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
-    expect(sidebar.hidden).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
-    expect(sidebar.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Player' }));
+    expect(document.querySelector('.transport')).not.toBeNull();
   });
 
   it.for([

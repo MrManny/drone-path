@@ -1,6 +1,8 @@
 import { dateRangeToBounds, zonedTimeMs } from 'drone-path-archive/camera-time';
 import { archiveTagKey } from 'drone-path-archive/tags';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import { absolutePathPlatform, containsPath } from 'drone-path-core/path-containment';
+import type { ShotType } from 'drone-path-core/shot-segmentation';
 import {
   bboxIntersects,
   longitudeRanges,
@@ -16,6 +18,8 @@ import { clipBounds } from './archivecluster.js';
 
 export const DEFAULT_LOCATION_RADIUS_M = 5_000;
 
+export type ArchiveAvailabilityFilter = 'all' | 'online' | 'offline';
+
 export interface ArchiveFilterState {
   minDurationSec: number;
   maxDurationSec: number | null;
@@ -24,6 +28,9 @@ export interface ArchiveFilterState {
   toDate: string;
   inMapView: boolean;
   location: string;
+  availability: ArchiveAvailabilityFilter;
+  folderRoot: string;
+  shotType: ShotType | '';
 }
 
 export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
@@ -34,6 +41,9 @@ export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
   toDate: '',
   inMapView: false,
   location: '',
+  availability: 'all',
+  folderRoot: '',
+  shotType: '',
 };
 
 const LOCATION_COORDS_RE = /^\s*(-?\d+(?:\.\d+)?)\s*(?:,|\s)\s*(-?\d+(?:\.\d+)?)\s*$/u;
@@ -64,19 +74,27 @@ export function isDateRangeValid(fromDate: string, toDate: string): boolean {
   }
 }
 
-export function countActiveFilters(filters: ArchiveFilterState): number {
+export function countPopoverFilters(filters: ArchiveFilterState): number {
   const durationActive = filters.minDurationSec > 0 || filters.maxDurationSec !== null;
   const gpsActive = filters.gps !== 'any';
   const dateActive = filters.fromDate.trim() !== '' || filters.toDate.trim() !== '';
-  const mapViewActive = filters.inMapView;
   const locationActive = filters.location.trim() !== '';
+  const folderActive = filters.folderRoot.trim() !== '';
+  const shotTypeActive = filters.shotType !== '';
   return (
     Number(durationActive) +
     Number(gpsActive) +
     Number(dateActive) +
-    Number(mapViewActive) +
-    Number(locationActive)
+    Number(locationActive) +
+    Number(folderActive) +
+    Number(shotTypeActive)
   );
+}
+
+export function countActiveFilters(filters: ArchiveFilterState): number {
+  const mapViewActive = filters.inMapView;
+  const availabilityActive = filters.availability !== 'all';
+  return countPopoverFilters(filters) + Number(mapViewActive) + Number(availabilityActive);
 }
 
 export function flightStartMs(flight: ArchiveFlightDto): number | null {
@@ -228,6 +246,7 @@ export function flightMatchesFilters(
   filters: ArchiveFilterState,
   mapBounds: Bbox | null = null,
   locationClipPaths: ReadonlySet<string> | null = null,
+  shotTypeClipPaths: ReadonlySet<string> | null = null,
 ): boolean {
   const duration = flightDurationSec(flight);
   if (
@@ -239,6 +258,24 @@ export function flightMatchesFilters(
   if (filters.gps !== 'any') {
     const hasGps = flight.clips.some(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
     if (hasGps !== (filters.gps === 'yes')) return false;
+  }
+  if (filters.availability !== 'all') {
+    const matchesAvailability = filters.availability === 'offline'
+      ? flight.clips.some(({ availability }) => availability === 'offline')
+      : flight.clips.some(({ availability }) => availability === 'online');
+    if (!matchesAvailability) return false;
+  }
+  if (filters.folderRoot.trim() !== '') {
+    const root = filters.folderRoot;
+    const platform = absolutePathPlatform(root);
+    if (!flight.clips.some((clip) => containsPath(root, clip.path, { platform }))) {
+      return false;
+    }
+  }
+  if (filters.shotType !== '' && shotTypeClipPaths !== null) {
+    if (!flight.clips.some((clip) => shotTypeClipPaths.has(clip.path))) {
+      return false;
+    }
   }
   if (!flightMatchesDateRange(flight, filters.fromDate, filters.toDate)) {
     return false;

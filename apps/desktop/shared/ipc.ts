@@ -297,11 +297,21 @@ export interface ArchivePointShotMatch {
 export type ArchivePointFramingOptions = PointFramingOptions;
 export type ArchivePointFramingSample = PointFramingSample;
 
+export interface ArchiveScanErrorItem {
+  path: string;
+  message: string;
+}
+
 export interface ArchiveScanProgress {
   phase: 'scanning' | 'done' | 'canceled' | 'error';
   scanned: number;
   total?: number;
   currentPath?: string;
+  rootPath?: string;
+  okCount?: number;
+  noGpsCount?: number;
+  errorCount?: number;
+  errors?: ArchiveScanErrorItem[];
   status: 'running' | 'done' | 'canceled' | 'error';
 }
 

@@ -1,8 +1,13 @@
+import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
-import { archiveClipMatcher, flightStartMs } from './archivefilters.js';
+import { archiveClipMatcher, flightDurationSec, flightStartMs } from './archivefilters.js';
 
-export type ArchiveSort = 'oldest' | 'newest';
+export type ArchiveSort = 'newest' | 'oldest' | 'longest' | 'name';
 export type ArchiveGrouping = 'date' | 'none';
+
+export function flightDisplayName(flight: ArchiveFlightDto): string {
+  return flight.clips.length > 0 ? leafName(flight.clips[0].path) : flight.flightId;
+}
 
 export function archiveSidebar(
   flights: readonly ArchiveFlightDto[], search: string, sort: ArchiveSort, exactTags: readonly string[] = [],
@@ -18,10 +23,23 @@ export function archiveSidebar(
     matchCount += matches?.size ?? flight.clips.length;
     const start = flightStartMs(flight);
     const day = start === null ? null : new Date(start).toISOString().split('T')[0];
-    return [{ flight, matches, start, day }];
+    const duration = flightDurationSec(flight);
+    const name = flightDisplayName(flight);
+    return [{ flight, matches, start, day, duration, name }];
   });
 
   visible.sort((a, b) => {
+    if (sort === 'longest') {
+      if (b.duration !== a.duration) return b.duration - a.duration;
+      if (a.start === null) return b.start === null ? 0 : 1;
+      if (b.start === null) return -1;
+      return b.start - a.start;
+    }
+    if (sort === 'name') {
+      const cmp = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+      return (b.start ?? 0) - (a.start ?? 0);
+    }
     if (a.start === null) return b.start === null ? 0 : 1;
     if (b.start === null) return -1;
     return sort === 'oldest' ? a.start - b.start : b.start - a.start;
