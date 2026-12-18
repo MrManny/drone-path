@@ -49,6 +49,8 @@ export interface ArchivePointPopoverProps {
   ) => void;
   onPreviewFootprint?: (footprint: GroundFootprint | null) => void;
   onPreviewTrackSection?: (section: PreviewTrackSection | null) => void;
+  changingPoint?: boolean;
+  onChangePoint?: () => void;
   onClose: () => void;
 }
 
@@ -93,15 +95,20 @@ export function ArchivePointPopover({
   onOpenClip,
   onPreviewFootprint,
   onPreviewTrackSection,
+  changingPoint = false,
+  onChangePoint,
   onClose,
 }: ArchivePointPopoverProps) {
   const t = useTranslation();
   const locale = useLocale();
   const hasShotsTab =
     shots !== undefined || shotsLoading || onShotFiltersChange !== undefined;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [uncontrolledTab, setUncontrolledTab] = useState<PointTrayTab>('recordings');
   const currentTab: PointTrayTab = hasShotsTab ? (activeTab ?? uncontrolledTab) : 'recordings';
   const panelRef = useRef<HTMLDivElement>(null);
+  const changePointRef = useRef<HTMLButtonElement>(null);
+  const previousPoint = useRef<LatLon | null>(null);
   const recordingsTabRef = useRef<HTMLButtonElement>(null);
   const shotsTabRef = useRef<HTMLButtonElement>(null);
   const recordingsTabId = useId();
@@ -137,10 +144,17 @@ export function ArchivePointPopover({
   }, []);
 
   useEffect(() => {
-    panelRef.current?.focus({ preventScroll: true });
-  }, [coord.lat, coord.lon]);
+    if (changingPoint) {
+      previousPoint.current = coord;
+      return;
+    }
+    const canceled = previousPoint.current === coord;
+    previousPoint.current = null;
+    (canceled ? changePointRef : panelRef).current?.focus({ preventScroll: true });
+  }, [changingPoint, coord]);
 
   useEffect(() => {
+    if (changingPoint) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -149,7 +163,7 @@ export function ArchivePointPopover({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [changingPoint, onClose]);
 
   const switchTab = (next: PointTrayTab) => {
     onPreviewFootprint?.(null);
@@ -171,6 +185,7 @@ export function ArchivePointPopover({
   return (
     <div
       ref={panelRef}
+      style={changingPoint ? { display: 'none' } : undefined}
       className="archive-point-popover archive-point-tray"
       role="region"
       aria-label={t('archivePointPopover.regionLabel')}
@@ -186,6 +201,11 @@ export function ArchivePointPopover({
             <span className="archive-point-popover-coord readout">{formatCoord(coord, t)}</span>
           </div>
 
+          {onChangePoint ? (
+            <button ref={changePointRef} type="button" className="archive-change-point" onClick={onChangePoint}>
+              {t('archivePointTray.changePoint')}
+            </button>
+          ) : null}
           {hasShotsTab ? (
             <div
               className="archive-point-tray-controls"
@@ -229,70 +249,6 @@ export function ArchivePointPopover({
 
               {currentTab === 'shots' && onShotFiltersChange ? (
                 <div className="archive-point-shot-filters">
-                  <label className="archive-point-filter-field" htmlFor={durationInputId}>
-                    <span className="archive-point-filter-label">{t('archivePointTray.minDuration')}</span>
-                    <span className="archive-point-duration-wrap">
-                      <input
-                        id={durationInputId}
-                        type="number"
-                        min={0}
-                        step={1}
-                        placeholder="0"
-                        value={shotFilters.minDurationSec === 0 ? '' : shotFilters.minDurationSec}
-                        aria-label={t('archivePointTray.minDuration')}
-                        onChange={(event) => {
-                          const raw = event.currentTarget.valueAsNumber;
-                          const minDurationSec = Number.isFinite(raw) && raw > 0 ? raw : 0;
-                          onShotFiltersChange({ ...shotFilters, minDurationSec });
-                        }}
-                      />
-                      <span className="archive-point-unit" aria-hidden="true">
-                        {t('archivePointTray.secondsUnit')}
-                      </span>
-                    </span>
-                  </label>
-
-                  <label className="archive-point-filter-field" htmlFor={motionSelectId}>
-                    <span className="archive-point-filter-label">{t('archivePointTray.motionFilter')}</span>
-                    <select
-                      id={motionSelectId}
-                      aria-label={t('archivePointTray.motionFilter')}
-                      value={shotFilters.segmentType}
-                      onChange={(event) => {
-                        const val = event.currentTarget.value as ShotType | '';
-                        onShotFiltersChange({ ...shotFilters, segmentType: val });
-                      }}
-                    >
-                      <option value="">{t('archivePointTray.anyMotion')}</option>
-                      {SHOT_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {shotLabel(type, t)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="archive-point-filter-field" htmlFor={smoothnessSelectId}>
-                    <span className="archive-point-filter-label">{t('archivePointTray.minSmoothness')}</span>
-                    <select
-                      id={smoothnessSelectId}
-                      aria-label={t('archivePointTray.minSmoothness')}
-                      value={shotFilters.minSmoothness === null ? '' : String(shotFilters.minSmoothness)}
-                      onChange={(event) => {
-                        const raw = event.currentTarget.value;
-                        const minSmoothness = raw === '' ? null : Number(raw);
-                        onShotFiltersChange({ ...shotFilters, minSmoothness });
-                      }}
-                    >
-                      <option value="">{t('archivePointTray.anySmoothness')}</option>
-                      {SMOOTHNESS_OPTIONS.map((score) => (
-                        <option key={score} value={String(score)}>
-                          {t('archivePointTray.smoothnessAtLeast', { value: fixed(score, 1) })}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
                   <label className="archive-point-filter-field" htmlFor={sortSelectId}>
                     <span className="archive-point-filter-label">{t('archivePointTray.sortShots')}</span>
                     <select
@@ -309,6 +265,78 @@ export function ArchivePointPopover({
                       <option value="closest-to-center">{t('archivePointTray.sortClosestToCenter')}</option>
                     </select>
                   </label>
+                  <button type="button" className="archive-shot-filter-toggle" aria-expanded={filtersOpen}
+                    onClick={() => setFiltersOpen((open) => !open)}>
+                    {t('archiveFilters.toggle')}
+                    {activeShotFiltersCount > 0 ? <span className="archive-filter-count">{activeShotFiltersCount}</span> : null}
+                  </button>
+                  {filtersOpen ? (
+                    <div className="archive-shot-filter-fields">
+                      <label className="archive-point-filter-field" htmlFor={durationInputId}>
+                        <span className="archive-point-filter-label">{t('archivePointTray.minDuration')}</span>
+                        <span className="archive-point-duration-wrap">
+                          <input
+                            id={durationInputId}
+                            type="number"
+                            min={0}
+                            step={1}
+                            placeholder="0"
+                            value={shotFilters.minDurationSec === 0 ? '' : shotFilters.minDurationSec}
+                            aria-label={t('archivePointTray.minDuration')}
+                            onChange={(event) => {
+                              const raw = event.currentTarget.valueAsNumber;
+                              const minDurationSec = Number.isFinite(raw) && raw > 0 ? raw : 0;
+                              onShotFiltersChange({ ...shotFilters, minDurationSec });
+                            }}
+                          />
+                          <span className="archive-point-unit" aria-hidden="true">
+                            {t('archivePointTray.secondsUnit')}
+                          </span>
+                        </span>
+                      </label>
+
+                      <label className="archive-point-filter-field" htmlFor={motionSelectId}>
+                        <span className="archive-point-filter-label">{t('archivePointTray.motionFilter')}</span>
+                        <select
+                          id={motionSelectId}
+                          aria-label={t('archivePointTray.motionFilter')}
+                          value={shotFilters.segmentType}
+                          onChange={(event) => {
+                            const val = event.currentTarget.value as ShotType | '';
+                            onShotFiltersChange({ ...shotFilters, segmentType: val });
+                          }}
+                        >
+                          <option value="">{t('archivePointTray.anyMotion')}</option>
+                          {SHOT_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                              {shotLabel(type, t)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="archive-point-filter-field" htmlFor={smoothnessSelectId}>
+                        <span className="archive-point-filter-label">{t('archivePointTray.minSmoothness')}</span>
+                        <select
+                          id={smoothnessSelectId}
+                          aria-label={t('archivePointTray.minSmoothness')}
+                          value={shotFilters.minSmoothness === null ? '' : String(shotFilters.minSmoothness)}
+                          onChange={(event) => {
+                            const raw = event.currentTarget.value;
+                            const minSmoothness = raw === '' ? null : Number(raw);
+                            onShotFiltersChange({ ...shotFilters, minSmoothness });
+                          }}
+                        >
+                          <option value="">{t('archivePointTray.anySmoothness')}</option>
+                          {SMOOTHNESS_OPTIONS.map((score) => (
+                            <option key={score} value={String(score)}>
+                              {t('archivePointTray.smoothnessAtLeast', { value: fixed(score, 1) })}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -403,6 +431,7 @@ export function ArchivePointPopover({
                   <li key={`${shot.clipKey}:${shot.startSec}:${shot.endSec}:${index}`} className="archive-point-shot-item">
                     <button
                       type="button"
+                      data-point-result={JSON.stringify([shot.clip.path, shot.startSec, shot.endSec])}
                       className={`archive-point-shot-card${isOffline ? ' is-offline' : ''}${missingCameraData ? ' is-missing-camera' : ''}`}
                       aria-disabled={cannotOpen ? 'true' : undefined}
                       aria-label={
@@ -412,7 +441,10 @@ export function ArchivePointPopover({
                       }
                       aria-describedby={detailsId}
                       onMouseEnter={() => onPreviewTrackSection?.(trackPreview)}
-                      onFocus={() => onPreviewTrackSection?.(trackPreview)}
+                      onFocus={(event) => {
+                        event.currentTarget.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+                        onPreviewTrackSection?.(trackPreview);
+                      }}
                       onClick={() => {
                         if (!cannotOpen) {
                           onOpenClip(shot.clip.path, shot.startSec, coord, {
@@ -509,6 +541,7 @@ export function ArchivePointPopover({
                   <li key={`${hit.clip.path}:${hit.matchType}:${hit.tSec}:${index}`}>
                     <button
                       type="button"
+                      data-point-result={JSON.stringify([hit.clip.path, hit.tSec, hit.matchType])}
                       className={`archive-point-hit${isOffline ? ' archive-point-hit-offline' : ''}`}
                       aria-disabled={cannotOpen ? 'true' : undefined}
                       aria-label={

@@ -688,6 +688,7 @@ export class DesktopAppDriver {
   async setPointShotsMinDuration(seconds: number): Promise<void> {
     const tray = this.pointTray();
     const input = tray.getByRole('spinbutton', { name: 'Min duration', exact: true });
+    if (!(await input.isVisible())) await tray.getByRole('button', { name: /^Filters/ }).click();
     await input.fill(String(seconds));
     await this.waitForPointShotsSettled();
   }

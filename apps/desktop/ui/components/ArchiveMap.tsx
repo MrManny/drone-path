@@ -112,6 +112,9 @@ export function ArchiveMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const pointToggleRef = useRef<HTMLButtonElement>(null);
   const pointPromptId = useId();
+  const [changingFrom, setChangingFrom] = useState<LatLon | null>(null);
+  const changingPoint = changingFrom !== null && changingFrom === pointQueryCoord;
+  const choosingPoint = changingPoint || (pointQueryActive && !pointQueryCoord);
   const [keyboardPointing, setKeyboardPointing] = useState(false);
   const [hoveredClipPath, setHoveredClipPath] = useState<string | null>(null);
   const [hoveredCluster, setHoveredCluster] = useState<ArchiveMapCluster | null>(null);
@@ -170,7 +173,7 @@ export function ArchiveMap({
   });
   useFlightHoverOverlay(leaflet, spatialItems, hoveredFlightId);
   const { setPreviewFootprint, setPreviewTrackSection } = usePointQueryOverlays(leaflet, {
-    pointQueryActive,
+    pointQueryActive: pointQueryActive || changingPoint,
     pointQueryCoord,
     sharedStartId,
     onPointQuery,
@@ -217,6 +220,10 @@ export function ArchiveMap({
   };
 
   const cancelPointQuery = () => {
+    if (changingPoint) {
+      setChangingFrom(null);
+      return;
+    }
     onTogglePointQuery?.();
     pointToggleRef.current?.focus();
   };
@@ -229,7 +236,7 @@ export function ArchiveMap({
   };
 
   const handleCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!pointQueryActive || event.target !== event.currentTarget) return;
+    if (!choosingPoint || event.target !== event.currentTarget) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     queryMapCenter();
@@ -237,21 +244,22 @@ export function ArchiveMap({
 
   const handleContainerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!pointQueryActive || pointQueryCoord || sharedStart) return;
+    if (!choosingPoint || sharedStart) return;
+    event.stopPropagation();
     event.preventDefault();
     cancelPointQuery();
   };
 
   return (
-    <div className={`archive-map-container${pointQueryActive ? ' is-searching' : ''}`} role="region"
+    <div className={`archive-map-container${choosingPoint ? ' is-searching' : ''}`} role="region"
       aria-label={t('archiveMap.regionLabel')} onKeyDown={handleContainerKeyDown}>
       <div className="archive-map-stage">
         <div
           ref={hostRef}
-          className={`archive-map-canvas${pointQueryActive ? ' is-point-query' : ''}`}
+          className={`archive-map-canvas${choosingPoint ? ' is-point-query' : ''}`}
           data-testid="archive-map-canvas"
           tabIndex={0}
-          aria-describedby={pointQueryActive ? pointPromptId : undefined}
+          aria-describedby={choosingPoint ? pointPromptId : undefined}
           onKeyDown={handleCanvasKeyDown}
           onFocus={(event) => {
             if (event.target === event.currentTarget) setKeyboardPointing(event.currentTarget.matches(':focus-visible'));
@@ -260,7 +268,7 @@ export function ArchiveMap({
             if (event.target === event.currentTarget) setKeyboardPointing(false);
           }}
         />
-        {pointQueryActive && keyboardPointing && !pointQueryCoord ? (
+        {choosingPoint && keyboardPointing ? (
           <span className="archive-map-reticle" aria-hidden="true" />
         ) : null}
 
@@ -297,7 +305,7 @@ export function ArchiveMap({
                 <span>{t('archiveMap.whatFilmedHere')}</span>
               </button>
             ) : null}
-          {pointQueryActive && onTogglePointQuery ? (
+          {choosingPoint && onTogglePointQuery ? (
             <div className="archive-map-point-prompt">
               <span role="status" id={pointPromptId}>
                 {keyboardPointing ? t('archiveMap.selectPointKeyboard') : t('archiveMap.selectPoint')}
@@ -402,6 +410,7 @@ export function ArchiveMap({
 
       {pointQueryCoord && !sharedStart ? (
         <ArchivePointPopover
+          changingPoint={changingPoint}
           coord={pointQueryCoord}
           hits={pointHits}
           loading={pointQueryLoading}
@@ -415,6 +424,10 @@ export function ArchiveMap({
           onOpenClip={onOpenClip}
           onPreviewFootprint={setPreviewFootprint}
           onPreviewTrackSection={setPreviewTrackSection}
+          onChangePoint={onPointQuery && onTogglePointQuery ? () => {
+            setChangingFrom(pointQueryCoord);
+            hostRef.current?.focus({ preventScroll: true });
+          } : undefined}
           onClose={closePointResults}
         />
       ) : null}

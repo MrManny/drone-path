@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { memo, useId, useState } from 'react';
 import { ChevronDown, FolderOpen, LocateFixed, LocateOff, Tag } from 'lucide-react';
 
@@ -39,6 +40,7 @@ interface ClipActions {
   onRevealClip: (path: string) => void;
   onEditTags: (path: string) => void;
   tagEditorPath: string | null;
+  editor?: ReactNode;
 }
 
 function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTranslation>) {
@@ -126,6 +128,7 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
         <EditTags clip={clip} actions={actions} />
         <RevealClip clip={clip} onRevealClip={actions.onRevealClip} />
       </div>
+      {actions.tagEditorPath === clip.path ? actions.editor : null}
     </li>
   );
 }
@@ -252,6 +255,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
         {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
         {gpsClips.length > 0 ? <span id={gpsLabelId} className="sr-only">{gpsLabel}</span> : null}
       </div>
+      {!multiple ? actions.editor : null}
       {tags.length > 0 ? (
         <div className="archive-flight-tags">
           <ArchiveTagLine label={t('archiveTags.tags')}>

@@ -837,7 +837,22 @@ describe('ArchiveMap', () => {
     );
 
     expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('archive-map-canvas').className).toContain('is-point-query');
+    expect(screen.queryByText('Select a point on the map')).toBeNull();
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledWith(
+      [46.604, 14.204], { padding: [64, 49], animate: false },
+    );
+    leafletMock.fakeMap.panInside.mockClear();
+    act(() => leafletMock.triggerMap('resize', {}));
+    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledOnce();
+    const tray = screen.getByRole('region', { name: 'Recordings at selected point' });
+    tray.scrollTop = 24;
+    fireEvent.click(screen.getByRole('button', { name: 'Change point' }));
+    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByTestId('archive-map-canvas'), { key: 'Escape' });
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change point' }));
+    expect(screen.getByRole('region', { name: 'Recordings at selected point' }).scrollTop).toBe(24);
     expect(leafletMock.L.circleMarker).toHaveBeenCalledWith(
       [46.604, 14.204],
       expect.objectContaining({ interactive: false }),

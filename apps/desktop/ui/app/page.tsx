@@ -188,6 +188,7 @@ export default function Page() {
         openState={pickState}
         onOpen={handlePick}
         onOpenFolder={handleOpenFolder}
+        onReturnToMap={() => setLoaded(null)}
         onOpenClip={handleOpenArchiveClip}
         onExportMapVideo={handleExportArchiveClip}
         onExportVideo={() => openExport(settings)}

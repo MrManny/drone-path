@@ -275,6 +275,7 @@ describe('ArchivePointPopover Shots tab and tray controls', () => {
     expect(onOpenClip).toHaveBeenCalledWith('/clips/pier.mp4', 30, COORD, { startSec: 30, endSec: 36 });
 
     // Filter and sort changes notify owner.
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByLabelText('Min duration'), { target: { value: '4' } });
     expect(onShotFiltersChange).toHaveBeenLastCalledWith({
       ...DEFAULT_POINT_SHOT_FILTERS,
