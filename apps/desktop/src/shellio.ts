@@ -76,6 +76,10 @@ export function createAppStateStore(
 export const nodeSessionIo: SessionIo = {
   isFile: isRegularFile,
   writeTrack: writeTrackFile,
+  writeTextFile: (file, content) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content, 'utf8');
+  },
 };
 
 export const nodeExportIo: ExportIo = {

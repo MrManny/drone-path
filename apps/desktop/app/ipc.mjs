@@ -231,6 +231,53 @@ function registerTrackHandlers(controller, devUrl, log) {
     log(`track: wrote ${approved}`);
     return { ok: true };
   });
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickStillFrameOutput, async () => {
+    const { defaultPath, t } = controller.beginStillFramePick();
+    const result = await pickSavePath(controller, {
+      title: t('native.saveStillFrame'),
+      defaultPath,
+      filters: [
+        { name: 'PNG Image (*.png)', extensions: ['png'] },
+        { name: 'JPEG Image (*.jpg)', extensions: ['jpg', 'jpeg'] },
+      ],
+      extensions: ['png', 'jpg', 'jpeg'],
+      defaultExtension: 'png',
+    });
+    if (result.ok) controller.approveStillOut(result.path);
+    return result;
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveStillFrame, async (raw) => {
+    const approved = await controller.saveStillFrame(raw);
+    log(`still: wrote ${approved}`);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickNleMarkersOutput, async (format) => {
+    const { defaultPath, format: targetFormat, t } = controller.beginNleMarkersPick(format);
+    const filters =
+      targetFormat === 'fcpxml'
+        ? [{ name: 'Final Cut Pro XML (*.fcpxml)', extensions: ['fcpxml'] }]
+        : [{ name: 'DaVinci Resolve CSV (*.csv)', extensions: ['csv'] }];
+    const result = await pickSavePath(controller, {
+      title: t('native.exportNleMarkers'),
+      defaultPath,
+      filters,
+      extensions: [targetFormat],
+      defaultExtension: targetFormat,
+    });
+    if (result.ok) controller.approveNleOut(result.path);
+    return result;
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveNleMarkers, (raw) => {
+    const approved = controller.saveNleMarkers(raw);
+    log(`nle: wrote ${approved}`);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.analyzeClipSharpness, (clipPath) =>
+    controller.analyzeClipSharpness(clipPath),
+  );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.cancelSharpnessAnalysis, () => {
+    controller.cancelSharpnessAnalysis();
+  });
 }
 
 /**

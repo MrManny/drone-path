@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PageVideo } from '../../shared/ipc.js';
 import type { Scene } from 'drone-path-engine/renderer/scene';
@@ -33,6 +33,7 @@ export function usePlayback(
   initialSeekSec?: number,
   scrubReadout?: (index: number) => string,
   hasScene = true,
+  offline = false,
 ): Playback {
   const initialFrame =
     initialSeekSec !== undefined && Number.isFinite(initialSeekSec) && initialSeekSec > 0
@@ -43,13 +44,33 @@ export function usePlayback(
   const timeRef = useRef<HTMLSpanElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
+  const scrubReadoutRef = useRef(scrubReadout);
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const ready = hasScene ? sceneReady : true;
   const [playing, setPlaying] = useState(false);
   const [frameStore] = useState(() => createFrameStore(initialFrame));
-  const readScrubPosition = useEffectEvent((index: number, fallback: string) => scrubReadout?.(index) ?? fallback);
+
+  useEffect(() => {
+    scrubReadoutRef.current = scrubReadout;
+  }, [scrubReadout]);
+
+  const publishFrame = useCallback(
+    (i: number) => {
+      latestIndexRef.current = i;
+      frameStore.set(i);
+      void sceneRef.current?.setFrame(i);
+      replayFrameRef.current?.(i);
+      const readout = formatTimeReadout(i, video.fps, durationSec);
+      if (scrubRef.current) {
+        scrubRef.current.value = String(i);
+        scrubRef.current.setAttribute('aria-valuetext', scrubReadoutRef.current?.(i) ?? readout);
+      }
+      if (timeRef.current) timeRef.current.textContent = readout;
+    },
+    [durationSec, frameStore, video.fps],
+  );
 
   const handleScene = useCallback((scene: Scene) => {
     sceneRef.current = scene;
@@ -63,10 +84,14 @@ export function usePlayback(
   }, []);
 
   useEffect(() => {
+    if (offline) {
+      publishFrame(initialFrame);
+      return;
+    }
     const videoEl = videoRef.current;
     if (!videoEl) return;
     if (!videoEl.paused) videoEl.pause();
-    setPlaying(false);
+    videoEl.playbackRate = 1;
     const driver = createFrameDriver({
       video: videoEl,
       meta: video,
@@ -80,7 +105,7 @@ export function usePlayback(
         const readout = formatTimeReadout(i, video.fps, durationSec);
         if (scrubRef.current) {
           scrubRef.current.value = String(i);
-          scrubRef.current.setAttribute('aria-valuetext', readScrubPosition(i, readout));
+          scrubRef.current.setAttribute('aria-valuetext', scrubReadoutRef.current?.(i) ?? readout);
         }
         if (timeRef.current) timeRef.current.textContent = readout;
       },
@@ -92,26 +117,32 @@ export function usePlayback(
       driver.stop();
       driverRef.current = null;
     };
-  }, [video, durationSec, initialFrame, frameStore]);
+  }, [video, durationSec, initialFrame, frameStore, offline, publishFrame]);
 
   const scrubTo = useCallback(
     (i: number) => {
       const clamped = clampFrame(i, video.frames);
       latestIndexRef.current = clamped;
-      driverRef.current?.scrub(clamped);
+      if (offline || !driverRef.current) {
+        publishFrame(clamped);
+        return;
+      }
+      driverRef.current.scrub(clamped);
     },
-    [video.frames],
+    [offline, publishFrame, video.frames],
   );
 
   const togglePlay = useCallback(() => {
+    if (offline) return;
     const videoEl = videoRef.current;
     if (!videoEl || !ready) return;
     if (videoEl.paused) {
+      videoEl.playbackRate = 1;
       videoEl.play().catch(() => {});
     } else {
       videoEl.pause();
     }
-  }, [ready]);
+  }, [offline, ready]);
 
   const stepBy = useCallback(
     (deltaFrames: number) => {

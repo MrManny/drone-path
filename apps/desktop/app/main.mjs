@@ -3,11 +3,13 @@
 // dialog, the app:// scheme and process lifecycle only. All behavior lives in
 // the desktop backend and shared engine.
 
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 import { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } from 'electron';
 
@@ -17,6 +19,7 @@ import { createArchivePosters } from '../dist/archiveposters.js';
 import { APP_ORIGIN, isAllowedAppUrl, resolveDevUrl } from '../dist/shared/appurls.js';
 import { createArchiveService, readArchiveSharpness } from '../dist/archiveservice.js';
 import { createAppSession } from '../dist/appsession.js';
+import { loadOfflineArchiveSession } from '../dist/offlinesession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { createExportRunner } from '../dist/exportjob.js';
@@ -405,6 +408,7 @@ async function initServices(controller) {
   const tileTraffic = createTileTraffic(config.tileCache, app.isPackaged ? app.getVersion() : undefined);
   /** @type {(options: import('drone-path-engine/tiles').WarmOptions) => Promise<import('drone-path-engine/tiles').PrefetchStats>} */
   const tilePrefetch = (options) => tileTraffic.stream(options);
+  const execFileAsync = promisify(execFile);
   controller.attachSession(
     createAppSession({
       config,
@@ -415,6 +419,15 @@ async function initServices(controller) {
       onPrepareProgress: (progress) =>
         controller.sendToWindow(IPC_EVENT_CHANNELS.onPrepareProgress, progress),
       readSharpness: readArchiveSharpness,
+      loadOfflineSession: loadOfflineArchiveSession,
+      extractStillFrame: async (videoPath, outPath, tSec) => {
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        await execFileAsync(
+          tools.ffmpeg,
+          ['-hide_banner', '-loglevel', 'error', '-ss', String(tSec), '-i', videoPath, '-frames:v', '1', '-y', outPath],
+          { windowsHide: true },
+        );
+      },
     }),
   );
   const posters = createArchivePosters({
@@ -430,6 +443,8 @@ async function initServices(controller) {
       removeRootState: (dir) => controller.removeArchiveRootState(dir),
       onScanProgress: (progress) =>
         controller.sendToWindow(IPC_EVENT_CHANNELS.onArchiveScanProgress, progress),
+      onSharpnessProgress: (progress) =>
+        controller.sendToWindow(IPC_EVENT_CHANNELS.onSharpnessProgress, progress),
       log,
       deps: {
         getTools: async () => tools,
