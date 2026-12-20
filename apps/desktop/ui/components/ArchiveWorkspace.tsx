@@ -35,7 +35,7 @@ import { countPopoverFilters } from '../lib/archivefilters.js';
 import type { ArchiveAvailabilityFilter } from '../lib/archivefilters.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
-import { partitionLandmarkProximityHits } from '../lib/pointshots.js';
+import { landmarkShotKey, partitionLandmarkProximityHits } from '../lib/pointshots.js';
 import type { PreviewTrackSection } from '../lib/pointshots.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
@@ -1019,7 +1019,7 @@ export function ArchiveWorkspace({
                     gazeCones={landmarkProximity.gazeCones}
                     showCameraCones={showCameraCones}
                     onToggleCameraCones={() => setShowCameraCones((on) => !on)}
-                    hoveredShotClipPath={hoveredShot?.clip.path ?? null}
+                    hoveredShotKey={hoveredShot ? landmarkShotKey(hoveredShot) : null}
                     previewTrackSection={previewTrackSection}
                     onPointQuery={hasFolders ? handleMapPointQuery : undefined}
                   />

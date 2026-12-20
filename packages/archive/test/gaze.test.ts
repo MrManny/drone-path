@@ -142,6 +142,9 @@ describe('measureContinuousPointShots', () => {
     expect(steady.framingStability!).toBeGreaterThan(drifting.framingStability!);
     // t=11 (-0.2) and t=12 (+0.2) tie at 20%; earliest (11) wins.
     expect(drifting.closestSampleTimeSec).toBe(11);
+    expect(steady.footprint).toEqual(steadyOffCenter[0].polygon);
+    expect(drifting.footprint).toEqual(driftingCentered[1].polygon);
+    expect(drifting.footprint).not.toEqual(steady.footprint);
   });
 
   it('falls back cleanly to footprintContains without framing metrics for legacy samples lacking camera pose', () => {
@@ -164,6 +167,7 @@ describe('measureContinuousPointShots', () => {
       meanCenterDistancePct: null,
       framingStability: null,
       closestSampleTimeSec: null,
+      footprint: poly,
     }]);
   });
 });

@@ -674,7 +674,16 @@ describe('ArchiveMap', () => {
       { lat: 46.606, lon: 14.206 },
       { lat: 46.606, lon: 14.204 },
     ];
-    const gazeCones = [{ clipPath: FLIGHTS[0].clips[0].path, footprint: coneFootprint }];
+    const coneFootprint2 = [
+      { lat: 46.601, lon: 14.201 },
+      { lat: 46.601, lon: 14.207 },
+      { lat: 46.607, lon: 14.207 },
+      { lat: 46.607, lon: 14.201 },
+    ];
+    const gazeCones = [
+      { key: `${FLIGHTS[0].clips[0].path}#10-15`, clipPath: FLIGHTS[0].clips[0].path, footprint: coneFootprint },
+      { key: `${FLIGHTS[0].clips[0].path}#30-35`, clipPath: FLIGHTS[0].clips[0].path, footprint: coneFootprint2 },
+    ];
 
     const { rerender } = render(
       <LibraryArchiveMap
@@ -684,13 +693,18 @@ describe('ArchiveMap', () => {
         onSelectClip={vi.fn()}
         pointQueryCoord={{ lat: 46.7554, lon: 14.4532 }}
         gazeCones={gazeCones}
+        hoveredShotKey={`${FLIGHTS[0].clips[0].path}#30-35`}
         showCameraCones={true}
         onToggleCameraCones={onToggleCameraCones}
       />,
     );
 
-    await waitFor(() => expect(leafletMock.polygons.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(leafletMock.polygons.length).toBeGreaterThanOrEqual(4));
     expect(screen.getByText('46.7554° N, 14.4532° E')).toBeTruthy();
+    const activeCones = leafletMock.polygons.filter((p) => p.options.fillOpacity === 0.32);
+    const inactiveCones = leafletMock.polygons.filter((p) => p.options.fillOpacity === 0.16);
+    expect(activeCones).toHaveLength(1);
+    expect(inactiveCones).toHaveLength(1);
 
     const conesBtn = screen.getByRole('button', { name: 'Camera view cones' });
     expect(conesBtn.getAttribute('aria-pressed')).toBe('true');

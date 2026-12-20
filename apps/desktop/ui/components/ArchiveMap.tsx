@@ -63,7 +63,7 @@ export interface ArchiveMapProps {
   gazeCones?: readonly LandmarkGazeCone[];
   showCameraCones?: boolean;
   onToggleCameraCones?: () => void;
-  hoveredShotClipPath?: string | null;
+  hoveredShotKey?: string | null;
   previewTrackSection?: PreviewTrackSection | null;
   onPointQuery?: (point: LatLon, radiusM: number) => void;
 }
@@ -88,7 +88,7 @@ export function ArchiveMap({
   gazeCones = [],
   showCameraCones = true,
   onToggleCameraCones,
-  hoveredShotClipPath = null,
+  hoveredShotKey = null,
   previewTrackSection = null,
   onPointQuery,
 }: ArchiveMapProps) {
@@ -162,7 +162,7 @@ export function ArchiveMap({
     pointCoordLabel: formattedPinCoord,
     gazeCones,
     showCameraCones,
-    hoveredShotClipPath,
+    hoveredShotKey,
     previewTrackSection,
     sharedStartId: sharedStart?.id ?? null,
     onPointQuery,

@@ -798,6 +798,11 @@ describe('createArchiveService', () => {
       availability: 'offline' as const,
       tags: [],
     };
+    const sampleFootprint = [
+      { lat: 46.75, lon: 14.45 },
+      { lat: 46.751, lon: 14.45 },
+      { lat: 46.751, lon: 14.451 },
+    ];
     const shots: PointShotMatch[] = [
       {
         clip,
@@ -811,6 +816,7 @@ describe('createArchiveService', () => {
         meanCenterDistancePct: 12,
         framingStability: 0.95,
         closestSampleTimeSec: 13.5,
+        footprint: sampleFootprint,
       },
       {
         clip: legacyClip,
@@ -824,6 +830,7 @@ describe('createArchiveService', () => {
         meanCenterDistancePct: null,
         framingStability: null,
         closestSampleTimeSec: null,
+        footprint: sampleFootprint,
       },
     ];
     const framing: PointFramingSample[] = [
