@@ -31,6 +31,7 @@ export interface BundledMcpLauncherOptions {
   mainScriptPath: string;
   platform?: NodeJS.Platform;
   appImagePath?: string;
+  portableExecutablePath?: string;
   archiveDbPath?: string | null;
   defaultArchiveDbPath?: string | null;
 }
@@ -60,7 +61,11 @@ export function resolveBundledMcpLauncher(
     options.isPackaged && platform === 'linux' && options.appImagePath?.trim()
       ? options.appImagePath.trim()
       : null;
-  const command = appImage ?? options.execPath;
+  const portableExe =
+    options.isPackaged && platform === 'win32' && options.portableExecutablePath?.trim()
+      ? options.portableExecutablePath.trim()
+      : null;
+  const command = appImage ?? portableExe ?? options.execPath;
   const baseArgs = options.isPackaged
     ? [DESKTOP_MCP_FLAG]
     : [path.resolve(options.mainScriptPath), DESKTOP_MCP_FLAG];

@@ -605,6 +605,7 @@ async function startup() {
         mainScriptPath: path.join(import.meta.dirname, 'main.mjs'),
         platform: process.platform,
         appImagePath: process.env.APPIMAGE,
+        portableExecutablePath: process.env.PORTABLE_EXECUTABLE_FILE,
         defaultArchiveDbPath: archiveDbPath(),
       }),
     });

@@ -76,6 +76,21 @@ describe('resolveBundledMcpLauncher', () => {
     });
   });
 
+  it('prefers PORTABLE_EXECUTABLE_FILE on packaged Windows portable runs', () => {
+    expect(
+      resolveBundledMcpLauncher({
+        execPath: 'C:\\Users\\pilot\\AppData\\Local\\Temp\\2abc\\Drone Path.exe',
+        isPackaged: true,
+        mainScriptPath: 'C:\\Users\\pilot\\AppData\\Local\\Temp\\2abc\\resources\\app.asar\\app\\main.mjs',
+        platform: 'win32',
+        portableExecutablePath: 'D:\\Tools\\drone-path-2.5.1-win-x64.exe',
+      }),
+    ).toEqual({
+      command: 'D:\\Tools\\drone-path-2.5.1-win-x64.exe',
+      baseArgs: ['--mcp'],
+    });
+  });
+
   it('includes main.mjs in unpacked dev runs', () => {
     const mainScript = path.resolve('apps/desktop/app/main.mjs');
     expect(
