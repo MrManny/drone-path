@@ -178,12 +178,12 @@ function mergeBbox(a: Bbox | null, b: Bbox | null): Bbox | null {
 }
 
 function bboxesOverlap(a: Bbox, b: Bbox): boolean {
-  return (
-    a.minLat <= b.maxLat &&
-    a.maxLat >= b.minLat &&
-    a.minLon <= b.maxLon &&
-    a.maxLon >= b.minLon
-  );
+  if (a.minLat > b.maxLat || a.maxLat < b.minLat) return false;
+  // An endpoint bbox reaching or crossing ±180° can redact points on the opposite side of the antimeridian.
+  if (b.minLon <= -180 || b.maxLon >= 180 || b.minLon > b.maxLon || a.minLon > a.maxLon) {
+    return true;
+  }
+  return a.minLon <= b.maxLon && a.maxLon >= b.minLon;
 }
 
 function segmentBbox(segment: readonly LatLon[]): Bbox | null {

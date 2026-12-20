@@ -189,6 +189,23 @@ describe('sharetracks pure helpers', () => {
     expect(redacted.keptPoints).toEqual([{ lat: 46.755, lon: 14.45 }]);
   });
 
+  it('applies privacy redaction accurately across the antimeridian', () => {
+    const antimeridianFlight = makeFlight('flight-antimeridian', [
+      { lat: 0, lon: 179.9995, tSec: 0 },
+      { lat: 0, lon: -179.9995, tSec: 5 },
+      { lat: 0, lon: -179.995, tSec: 20 },
+      { lat: 0, lon: -179.99, tSec: 40 },
+    ]);
+    const preview = buildPrivacyPreview([antimeridianFlight], 150);
+    // Point at -179.9995 is ~111 m across the antimeridian from takeoff (179.9995), so it must be omitted.
+    const allKeptLons = [
+      ...preview.keptSegments.flat().map((p) => p.lon),
+      ...preview.keptPoints.map((p) => p.lon),
+    ];
+    expect(allKeptLons).not.toContain(-179.9995);
+    expect(allKeptLons).toContain(-179.995);
+  });
+
   it('detects coincident takeoff and landing points', () => {
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.75005, lon: 14.45 })).toBe(true);
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.76, lon: 14.45 })).toBe(false);
