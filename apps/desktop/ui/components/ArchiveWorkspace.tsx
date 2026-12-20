@@ -677,6 +677,7 @@ export function ArchiveWorkspace({
                       aria-labelledby={landmarkTabId}
                       className="atlas-rail-tabpanel"
                     >
+                      {openNotice}
                       <AtlasLandmarkPanel
                         coord={pointQueryCoord}
                         shots={pointShots}
