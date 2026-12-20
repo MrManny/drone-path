@@ -109,7 +109,7 @@ describe('ConnectAiAssistantsView', () => {
     expect(screen.getByText(/Files outside Allowed Folders are completely hidden/)).toBeTruthy();
     expect(screen.getByText(/Hochosterwitz Castle/)).toBeTruthy();
     expect(screen.getByText(/DaVinci Resolve markers/)).toBeTruthy();
-    expect(screen.getByText(/disconnected drive/)).toBeTruthy();
+    expect(screen.getByText(/untagged flights from August/)).toBeTruthy();
     expect(screen.getByText(/topographic map overlays/)).toBeTruthy();
   });
 });

@@ -175,7 +175,7 @@ export function ConnectAiAssistantsView() {
     () => [
       t('shareConnect.aiPromptLandmark'),
       t('shareConnect.aiPromptMarkers'),
-      t('shareConnect.aiPromptOfflineTriage'),
+      t('shareConnect.aiPromptTagging'),
       t('shareConnect.aiPromptOverlayRender'),
     ],
     [t],
