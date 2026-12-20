@@ -13,7 +13,6 @@ export interface ShellActionHandlers {
 
 export interface PlaybackActionHandlers {
   togglePlay: () => void;
-  shuttle?: (direction: -1 | 1) => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
   prevShot?: () => void;
@@ -43,9 +42,6 @@ export function usePlayerHotkeys(
     switch (action.type) {
       case 'togglePlay':
         handlers.togglePlay?.();
-        return;
-      case 'shuttle':
-        handlers.shuttle?.(action.direction);
         return;
       case 'step':
         handlers.stepBy?.(action.frames);
@@ -87,8 +83,6 @@ export function usePlayerHotkeys(
     switch (action.type) {
       case 'togglePlay':
         return Boolean(handlers.togglePlay);
-      case 'shuttle':
-        return Boolean(handlers.shuttle);
       case 'step':
       case 'jump':
         return Boolean(handlers.stepBy);

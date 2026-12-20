@@ -10,16 +10,12 @@ import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MapCreditState } from '../lib/mapcredits.js';
 import { MapCredits } from './MapCredits.js';
 
-const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
-
 export interface TransportBarProps {
   dispatch?: (action: HotkeyAction) => void;
   disabled?: boolean;
   offline?: boolean;
   ready?: boolean;
   playing?: boolean;
-  playbackRate?: number;
-  onPlaybackRateChange?: (rate: number) => void;
   onSaveStillFrame?: () => void;
   savingStill?: boolean;
   fps?: number;
@@ -34,8 +30,6 @@ export function TransportBar({
   offline = false,
   ready = false,
   playing = false,
-  playbackRate = 1,
-  onPlaybackRateChange,
   onSaveStillFrame,
   savingStill = false,
   fps = 0,
@@ -90,28 +84,12 @@ export function TransportBar({
       </div>
 
       <div className="transport-actions">
-        {onPlaybackRateChange ? (
-          <select
-            className="transport-speed"
-            aria-label={t('transportBar.playbackSpeed')}
-            title={t('transportBar.playbackSpeedHint')}
-            value={SPEED_OPTIONS.includes(playbackRate as (typeof SPEED_OPTIONS)[number]) ? playbackRate : 1}
-            disabled={disabled || offline}
-            onChange={(event) => onPlaybackRateChange(Number(event.currentTarget.value))}
-          >
-            {SPEED_OPTIONS.map((rate) => (
-              <option key={rate} value={rate}>
-                {`${rate}×`}
-              </option>
-            ))}
-          </select>
-        ) : null}
-
         {onSaveStillFrame ? (
           <button
             type="button"
             className="transport-still-btn"
             disabled={disabled || offline || savingStill}
+            aria-label={savingStill ? t('transportBar.savingStill') : t('transportBar.saveStill')}
             title={
               offline
                 ? t('transportBar.saveStillOfflineHint')
@@ -119,8 +97,7 @@ export function TransportBar({
             }
             onClick={onSaveStillFrame}
           >
-            <Camera size={14} aria-hidden="true" />
-            <span>{savingStill ? t('transportBar.savingStill') : t('transportBar.saveStill')}</span>
+            <Camera size={15} aria-hidden="true" />
           </button>
         ) : null}
 

@@ -3101,32 +3101,34 @@ input[type='radio']:disabled {
   align-items: center;
   gap: 8px;
 }
-.transport-speed {
-  height: 30px;
-  padding: 0 22px 0 8px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  cursor: pointer;
+.transport-actions .transport-end {
+  max-width: none;
+  flex: none;
+}
+.transport-actions .transport-credits {
+  max-width: none;
+  gap: 4px;
+}
+.transport-actions .map-credits-trigger {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
 }
 .transport-still-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 30px;
   height: 30px;
   min-height: 30px;
-  padding: 0 10px;
+  padding: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
   cursor: pointer;
-  white-space: nowrap;
 }
 .transport-still-btn:hover:not(:disabled) {
   background: var(--surface-3);

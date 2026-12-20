@@ -11,14 +11,9 @@ import { clampFrame, formatTimeReadout } from '../lib/frametime.js';
 import type { FrameSource } from '../lib/framestore.js';
 import { createFrameStore } from '../lib/framestore.js';
 
-export const PLAYBACK_RATES = [0.5, 1, 1.5, 2, 4] as const;
-
 export interface Playback {
   ready: boolean;
   playing: boolean;
-  playbackRate: number;
-  setPlaybackRate: (rate: number) => void;
-  shuttle: (direction: -1 | 1) => void;
   setPlaying: (playing: boolean) => void;
   /** The playhead frame, published outside React state so only subscribers re-render. */
   frame: FrameSource;
@@ -55,7 +50,6 @@ export function usePlayback(
   const [sceneReady, setSceneReady] = useState(false);
   const ready = hasScene ? sceneReady : true;
   const [playing, setPlaying] = useState(false);
-  const [playbackRate, setPlaybackRateState] = useState(1);
   const [frameStore] = useState(() => createFrameStore(initialFrame));
 
   useEffect(() => {
@@ -125,14 +119,6 @@ export function usePlayback(
     };
   }, [video, durationSec, initialFrame, frameStore, offline, publishFrame]);
 
-  const setPlaybackRate = useCallback((rate: number) => {
-    const clamped = Math.max(0.25, Math.min(4, rate));
-    setPlaybackRateState(clamped);
-    if (videoRef.current) {
-      videoRef.current.playbackRate = clamped;
-    }
-  }, []);
-
   const scrubTo = useCallback(
     (i: number) => {
       const clamped = clampFrame(i, video.frames);
@@ -151,43 +137,12 @@ export function usePlayback(
     const videoEl = videoRef.current;
     if (!videoEl || !ready) return;
     if (videoEl.paused) {
-      videoEl.playbackRate = playbackRate;
+      videoEl.playbackRate = 1;
       videoEl.play().catch(() => {});
     } else {
       videoEl.pause();
     }
-  }, [offline, playbackRate, ready]);
-
-  const shuttle = useCallback(
-    (direction: -1 | 1) => {
-      if (offline) {
-        const delta = Math.max(1, Math.round(video.fps)) * direction;
-        scrubTo(latestIndexRef.current + delta);
-        return;
-      }
-      const videoEl = videoRef.current;
-      if (!videoEl || !ready) return;
-      if (direction > 0) {
-        if (videoEl.paused) {
-          setPlaybackRate(1);
-          videoEl.play().catch(() => {});
-        } else {
-          const next = PLAYBACK_RATES.find((r) => r > videoEl.playbackRate) ?? 4;
-          setPlaybackRate(next);
-        }
-      } else {
-        if (!videoEl.paused && videoEl.playbackRate > 1) {
-          const prev = [...PLAYBACK_RATES].reverse().find((r) => r < videoEl.playbackRate) ?? 1;
-          setPlaybackRate(prev);
-        } else {
-          if (!videoEl.paused) videoEl.pause();
-          const delta = Math.max(1, Math.round(video.fps));
-          scrubTo(latestIndexRef.current - delta);
-        }
-      }
-    },
-    [offline, ready, scrubTo, setPlaybackRate, video.fps],
-  );
+  }, [offline, ready]);
 
   const stepBy = useCallback(
     (deltaFrames: number) => {
@@ -201,9 +156,6 @@ export function usePlayback(
   return {
     ready,
     playing,
-    playbackRate,
-    setPlaybackRate,
-    shuttle,
     setPlaying,
     frame: frameStore,
     scrubTo,

@@ -111,14 +111,15 @@ describe('TransportBar arrangement', () => {
     ).toEqual(['Step back one frame', 'Play', 'Step forward one frame']);
   });
 
-  it('renders speed selector and Save Still Frame button when handlers are provided', () => {
-    const onPlaybackRateChange = vi.fn();
+  it('renders an icon-only Save Still Frame button with tooltip and no speed selector', () => {
     const onSaveStillFrame = vi.fn();
-    renderBar({ playbackRate: 1, onPlaybackRateChange, onSaveStillFrame });
-    const speed = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Playback speed' });
-    fireEvent.change(speed, { target: { value: '2' } });
-    expect(onPlaybackRateChange).toHaveBeenCalledWith(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Still Frame' }));
+    renderBar({ onSaveStillFrame });
+    expect(screen.queryByRole('combobox', { name: 'Playback speed' })).toBeNull();
+    const stillBtn = screen.getByRole('button', { name: 'Save Still Frame' });
+    expect(stillBtn.textContent).toBe('');
+    expect(stillBtn.querySelector('svg')).toBeTruthy();
+    expect(stillBtn.getAttribute('title')).toBe('Save current video frame as PNG or JPEG');
+    fireEvent.click(stillBtn);
     expect(onSaveStillFrame).toHaveBeenCalledTimes(1);
   });
 

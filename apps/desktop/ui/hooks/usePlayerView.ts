@@ -32,7 +32,6 @@ import { useLocale, useTranslation } from '../lib/i18n.js';
 export interface PlayerViewControls {
   pause: () => void;
   togglePlay: () => void;
-  shuttle: (direction: -1 | 1) => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
   prevShot: () => void;
@@ -185,9 +184,6 @@ export function usePlayerView({
   const {
     ready,
     playing,
-    playbackRate,
-    setPlaybackRate,
-    shuttle,
     setPlaying,
     frame,
     scrubTo,
@@ -286,7 +282,6 @@ export function usePlayerView({
   const controls: PlayerViewControls = {
     pause: () => videoRef.current?.pause(),
     togglePlay,
-    shuttle,
     stepBy,
     scrubTo,
     prevShot: () => jumpToShot(-1),
@@ -331,8 +326,6 @@ export function usePlayerView({
       ready,
       offline,
       playing,
-      playbackRate,
-      onPlaybackRateChange: setPlaybackRate,
       fps: video.fps,
       durationSec,
       timeRef,

@@ -202,8 +202,7 @@ export function PlayerHeader({
             }
             onClick={onToggleInspector}
           >
-            <PanelRight size={14} aria-hidden="true" />
-            <span className={styles.inspectorLabel}>{t('playerHeader.inspector')}</span>
+            <PanelRight size={15} aria-hidden="true" />
           </button>
         ) : null}
       </div>

@@ -542,7 +542,6 @@ export function ArchiveWorkspace({
         playerHotkeysActive
           ? {
               togglePlay: () => playerControlsRef.current?.togglePlay(),
-              shuttle: (direction) => playerControlsRef.current?.shuttle(direction),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
               scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
               prevShot: () => playerControlsRef.current?.prevShot(),

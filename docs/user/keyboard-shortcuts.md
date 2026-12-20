@@ -5,7 +5,6 @@ The review player in the desktop app is fully keyboard-operable, including the m
 | Keys | Action |
 |---|---|
 | `Space` / `K` | Play or pause |
-| `J` / `L` | Shuttle slower / faster (`0.5×` – `4×`) |
 | `Left` / `Right` or `,` / `.` | Step one frame |
 | `Shift+Left` / `Shift+Right` | Jump one second |
 | `[` / `]` | Jump to the previous / next detected shot |

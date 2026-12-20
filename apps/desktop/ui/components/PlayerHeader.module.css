@@ -170,17 +170,15 @@
 .inspectorToggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 32px;
   height: 32px;
-  padding: 0 10px;
+  padding: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 500;
   cursor: pointer;
-  white-space: nowrap;
   transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease), color var(--motion) var(--ease);
 }
 
@@ -199,9 +197,5 @@
 @media (max-width: 1080px) {
   .flightName {
     max-width: 140px;
-  }
-
-  .inspectorLabel {
-    display: none;
   }
 }
