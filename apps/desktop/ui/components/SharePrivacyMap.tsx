@@ -109,6 +109,8 @@ export function SharePrivacyMap({
 
     if (redactRadiusM > 0 && preview.endpoints.length > 0) {
       const permanentLabels = flights.length <= PERMANENT_LABEL_FLIGHT_LIMIT;
+      // Only merge takeoff & landing halos when their circles substantially overlap at the active radius.
+      const coincidentThresholdM = Math.min(25, redactRadiusM * 0.5);
       const takeoffByFlight = new Map<string, { lat: number; lon: number }>();
       for (const endpoint of preview.endpoints) {
         if (endpoint.kind === 'takeoff') {
@@ -122,7 +124,7 @@ export function SharePrivacyMap({
         const coincident =
           endpoint.kind === 'landing' &&
           takeoff !== undefined &&
-          endpointsAreCoincident(takeoff, endpoint.point);
+          endpointsAreCoincident(takeoff, endpoint.point, coincidentThresholdM);
 
         if (coincident) {
           // Avoid stacking a second identical circle and colliding tooltip at the same spot.
@@ -135,7 +137,7 @@ export function SharePrivacyMap({
             (other) =>
               other.flightId === endpoint.flightId &&
               other.kind === 'landing' &&
-              endpointsAreCoincident(endpoint.point, other.point),
+              endpointsAreCoincident(endpoint.point, other.point, coincidentThresholdM),
           );
         if (landingMatchesTakeoff) {
           drawnCoincident.add(endpoint.flightId);
