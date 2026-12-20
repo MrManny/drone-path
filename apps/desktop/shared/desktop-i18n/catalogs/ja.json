@@ -542,6 +542,7 @@
   "shareConnect.offlineOnly": "オフライン専用",
   "shareConnect.previewBadge": "プライバシープレビュー · {scope}",
   "shareConnect.previewMapLabel": "プライバシー非表示のライブ地図プレビュー",
+  "shareConnect.privacyAllRedacted": "{radius} m のプライバシー半径により、この範囲のトラックポイントがすべて除外されます。軌跡を残すには半径を小さくするか、範囲を広げてください。",
   "shareConnect.privacyRadiusOff": "オフ (0 m)",
   "shareConnect.privacyRadiusReadout": "半径 {radius} m",
   "shareConnect.privacySliderLabel": "離着陸エリアを隠す",

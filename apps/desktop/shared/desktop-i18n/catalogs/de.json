@@ -559,6 +559,7 @@
   "shareConnect.offlineOnly": "Nur offline",
   "shareConnect.previewBadge": "Datenschutz-Vorschau · {scope}",
   "shareConnect.previewMapLabel": "Live-Vorschau der Datenschutz-Schwärzung auf der Karte",
+  "shareConnect.privacyAllRedacted": "Der Datenschutzradius von {radius} m entfernt alle Trackpunkte in diesem Bereich. Verringern Sie den Radius oder wählen Sie einen größeren Bereich, um Trackgeometrie zu behalten.",
   "shareConnect.privacyRadiusOff": "Aus (0 m)",
   "shareConnect.privacyRadiusReadout": "{radius} m Radius",
   "shareConnect.privacySliderLabel": "Start- & Landezonen ausblenden",

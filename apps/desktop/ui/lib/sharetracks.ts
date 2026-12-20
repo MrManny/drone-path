@@ -34,6 +34,8 @@ export interface PrivacyPreviewData {
   keptSegments: LatLon[][];
   keptPoints: LatLon[];
   omittedSegments: LatLon[][];
+  totalPoints: number;
+  keptPointCount: number;
   bounds: Bbox | null;
 }
 
@@ -210,10 +212,17 @@ export function buildPrivacyPreview(
   const keptSegments: LatLon[][] = [];
   const keptPoints: LatLon[] = [];
   const omittedSegments: LatLon[][] = [];
+  let totalPoints = 0;
+  let keptPointCount = 0;
 
   if (effectiveRadiusM <= 0) {
     for (const flight of flights) {
       for (const clip of flight.clips) {
+        for (const raw of clip.track) {
+          const recorded = raw.filter(isValidLatLon).length;
+          totalPoints += recorded;
+          keptPointCount += recorded;
+        }
         for (const segment of splitTrackAtAntimeridian(clip.track)) {
           const valid = segment
             .filter(isValidLatLon)
@@ -224,7 +233,15 @@ export function buildPrivacyPreview(
       }
     }
     const bounds = computeItemsBounds(extractClipSpatialItems(flights));
-    return { endpoints: [], keptSegments, keptPoints, omittedSegments, bounds };
+    return {
+      endpoints: [],
+      keptSegments,
+      keptPoints,
+      omittedSegments,
+      totalPoints,
+      keptPointCount,
+      bounds,
+    };
   }
 
   const endpointBoxes = endpoints.map(({ point }) => ({
@@ -234,6 +251,20 @@ export function buildPrivacyPreview(
 
   for (const flight of flights) {
     for (const clip of flight.clips) {
+      // Count recorded points before antimeridian splitting so synthetic ±180° vertices
+      // never inflate totalPoints or mask a zero-trackpoint export.
+      const recordedSegments: LatLon[][] = [];
+      let recordedCount = 0;
+      for (const raw of clip.track) {
+        const recorded = raw
+          .filter(isValidLatLon)
+          .map(({ lat, lon }): LatLon => ({ lat, lon }));
+        if (recorded.length === 0) continue;
+        recordedCount += recorded.length;
+        recordedSegments.push(recorded);
+      }
+      totalPoints += recordedCount;
+
       const split = splitTrackAtAntimeridian(clip.track);
       const validSegments: LatLon[][] = [];
       let clipBox: Bbox | null = clip.bbox;
@@ -256,6 +287,7 @@ export function buildPrivacyPreview(
         : endpointBoxes.map(({ point }) => point);
 
       if (nearbyEndpoints.length === 0) {
+        keptPointCount += recordedCount;
         for (const segment of validSegments) {
           if (segment.length >= 2) keptSegments.push(segment);
           else if (segment.length === 1) keptPoints.push(segment[0]);
@@ -264,6 +296,9 @@ export function buildPrivacyPreview(
       }
 
       const redact = launchRedactor(nearbyEndpoints, effectiveRadiusM);
+      for (const run of redact(recordedSegments)) {
+        keptPointCount += run.length;
+      }
 
       for (const segment of validSegments) {
         const kept = redact([segment]);
@@ -308,7 +343,15 @@ export function buildPrivacyPreview(
     bounds = mergeBbox(bounds, box);
   }
 
-  return { endpoints, keptSegments, keptPoints, omittedSegments, bounds };
+  return {
+    endpoints,
+    keptSegments,
+    keptPoints,
+    omittedSegments,
+    totalPoints,
+    keptPointCount,
+    bounds,
+  };
 }
 
 /** Deduplicates nearby takeoff/landing labels on the same flight so permanent tooltips never collide. */

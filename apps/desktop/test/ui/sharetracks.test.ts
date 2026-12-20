@@ -149,6 +149,9 @@ describe('sharetracks pure helpers', () => {
     expect(redactedPreview.endpoints).toHaveLength(2);
     expect(redactedPreview.keptSegments.length).toBeGreaterThan(0);
     expect(redactedPreview.omittedSegments.length).toBeGreaterThan(0);
+    expect(redactedPreview.totalPoints).toBe(6);
+    expect(redactedPreview.keptPointCount).toBeGreaterThan(0);
+    expect(redactedPreview.keptPointCount).toBeLessThan(redactedPreview.totalPoints);
     expect(redactedPreview.bounds).not.toBeNull();
 
     const unredactedPreview = buildPrivacyPreview([AUSTRIA_FLIGHT], 0);
@@ -156,6 +159,25 @@ describe('sharetracks pure helpers', () => {
     expect(unredactedPreview.omittedSegments).toEqual([]);
     expect(unredactedPreview.keptSegments).toHaveLength(1);
     expect(unredactedPreview.keptSegments[0]).toHaveLength(6);
+    expect(unredactedPreview.totalPoints).toBe(6);
+    expect(unredactedPreview.keptPointCount).toBe(6);
+  });
+
+  it('reports zero kept points when redaction removes every trackpoint of a short flight', () => {
+    const shortFlight = makeFlight('flight-short', [
+      { lat: 46.75, lon: 14.45, tSec: 0 },
+      { lat: 46.7503, lon: 14.45, tSec: 5 },
+      { lat: 46.7505, lon: 14.45, tSec: 10 },
+    ]);
+    const redacted = buildPrivacyPreview([shortFlight], 150);
+    expect(redacted.totalPoints).toBe(3);
+    expect(redacted.keptPointCount).toBe(0);
+    expect(redacted.keptSegments).toEqual([]);
+    expect(redacted.keptPoints).toEqual([]);
+
+    const unredacted = buildPrivacyPreview([shortFlight], 0);
+    expect(unredacted.totalPoints).toBe(3);
+    expect(unredacted.keptPointCount).toBe(3);
   });
 
   it('uses full-flight endpoints when previewing a clip-filtered flight', () => {
@@ -267,5 +289,20 @@ describe('sharetracks pure helpers', () => {
       includeGaze: true,
       offline: false,
     });
+  });
+
+  it('counts unsplit recorded points so antimeridian split vertices cannot mask zero kept trackpoints', () => {
+    const datelineFlight = makeFlight('flight-dateline', [
+      { lat: 0, lon: 179.999, tSec: 0 },
+      { lat: 0, lon: -179.999, tSec: 5 },
+    ]);
+
+    const redacted = buildPrivacyPreview([datelineFlight], 50);
+    expect(redacted.totalPoints).toBe(2);
+    expect(redacted.keptPointCount).toBe(0);
+
+    const unredacted = buildPrivacyPreview([datelineFlight], 0);
+    expect(unredacted.totalPoints).toBe(2);
+    expect(unredacted.keptPointCount).toBe(2);
   });
 });

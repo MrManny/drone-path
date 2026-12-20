@@ -559,6 +559,7 @@
   "shareConnect.offlineOnly": "Hors ligne uniquement",
   "shareConnect.previewBadge": "Aperçu de confidentialité · {scope}",
   "shareConnect.previewMapLabel": "Aperçu cartographique en direct du masquage de confidentialité",
+  "shareConnect.privacyAllRedacted": "Le rayon de confidentialité de {radius} m supprime tous les points du tracé dans cette sélection. Réduisez le rayon ou élargissez la sélection pour conserver la géométrie.",
   "shareConnect.privacyRadiusOff": "Désactivé (0 m)",
   "shareConnect.privacyRadiusReadout": "Rayon de {radius} m",
   "shareConnect.privacySliderLabel": "Masquer les zones de décollage et d’atterrissage",
