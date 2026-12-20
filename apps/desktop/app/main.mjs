@@ -31,6 +31,7 @@ import {
   parseDesktopMcpArgs,
   resolveBundledMcpLauncher,
   resolveBundledMcpModulePath,
+  rewriteDesktopMcpArgsWithAllowedRoots,
 } from '../dist/mcplauncher.js';
 import { createRenderQueue } from '../dist/renderqueue.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
@@ -709,11 +710,12 @@ function installElectronFallbackBrowser() {
 async function runDesktopMcp(args) {
   try {
     const appState = readAppState(appStateFile(), log);
-    enforceDesktopMcpAllowedRoots(args, appState.aiAllowedFolders);
+    const verifiedRoots = enforceDesktopMcpAllowedRoots(args, appState.aiAllowedFolders);
+    const canonicalArgs = rewriteDesktopMcpArgsWithAllowedRoots(args, verifiedRoots);
     installElectronFallbackBrowser();
     const mcpModulePath = resolveBundledMcpModulePath(import.meta.dirname);
     const { runMcp } = await import(pathToFileURL(mcpModulePath).href);
-    await runMcp(args);
+    await runMcp(canonicalArgs);
     app.exit(0);
   } catch (e) {
     process.stderr.write(`${ERROR_PREFIX}${errorMessage(e)}\n`);

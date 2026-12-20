@@ -22,22 +22,19 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
     if (root.includes('\0')) {
       throw new Error('allowed root contains null byte');
     }
-    const absolute = path.resolve(root);
-    let canonical: string;
+    const canonical = canonicalizePath(root);
     try {
-      canonical = fs.realpathSync(absolute);
-      if (!fs.statSync(canonical).isDirectory()) {
+      const stat = fs.statSync(canonical);
+      if (!stat.isDirectory()) {
         throw new Error(`allowed root is not a directory: ${root}`);
       }
     } catch (err) {
-      if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
-        // Offline external drives or temporarily disconnected folders may not be
-        // mounted when the MCP server starts; canonicalize existing ancestors so
-        // archive queries for indexed offline clips still stay scoped here.
-        canonical = canonicalizePath(absolute);
-      } else {
+      if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
         throw err;
       }
+      // Offline external drives or temporarily disconnected folders may not be
+      // mounted when the MCP server starts; canonicalizePath already resolved
+      // all existing ancestors and symlinks so offline archive queries stay scoped.
     }
     const key = foldPathCase(canonical);
     if (!seen.has(key)) {

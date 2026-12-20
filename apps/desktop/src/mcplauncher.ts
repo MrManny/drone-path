@@ -109,6 +109,49 @@ export function extractMcpAllowRoots(args: readonly string[]): string[] {
   return roots;
 }
 
+/**
+ * Replaces all `--allow-root` arguments in `mcpArgs` with the verified
+ * canonical root paths so downstream CLI parsing receives the exact paths
+ * approved against Desktop's `aiAllowedFolders` ceiling.
+ */
+export function rewriteDesktopMcpArgsWithAllowedRoots(
+  mcpArgs: readonly string[],
+  verifiedRoots: readonly string[],
+): string[] {
+  const rewritten: string[] = [];
+  const tail: string[] = [];
+  for (let i = 0; i < mcpArgs.length; i += 1) {
+    const arg = mcpArgs[i];
+    if (arg === '--') {
+      tail.push(...mcpArgs.slice(i));
+      break;
+    }
+    if (arg === '--archive-db') {
+      rewritten.push(arg);
+      if (i + 1 < mcpArgs.length) {
+        i += 1;
+        rewritten.push(mcpArgs[i]);
+      }
+      continue;
+    }
+    if (arg.startsWith('--allow-root=')) {
+      continue;
+    }
+    if (arg === '--allow-root') {
+      while (i + 1 < mcpArgs.length && !mcpArgs[i + 1].startsWith('-')) {
+        i += 1;
+      }
+      continue;
+    }
+    rewritten.push(arg);
+  }
+  for (const root of verifiedRoots) {
+    rewritten.push('--allow-root', root);
+  }
+  rewritten.push(...tail);
+  return rewritten;
+}
+
 export interface EnforceDesktopMcpAllowedRootsOptions {
   platform?: NodeJS.Platform;
   canonicalize?: (targetPath: string) => string;

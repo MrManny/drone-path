@@ -11,6 +11,7 @@ import {
   parseDesktopMcpArgs,
   resolveBundledMcpLauncher,
   resolveBundledMcpModulePath,
+  rewriteDesktopMcpArgsWithAllowedRoots,
 } from '../src/mcplauncher.js';
 
 describe('parseDesktopMcpArgs', () => {
@@ -221,5 +222,21 @@ describe('extractMcpAllowRoots and enforceDesktopMcpAllowedRoots', () => {
     expect(() =>
       enforceDesktopMcpAllowedRoots(['--allow-root', link], [approved]),
     ).toThrow(/outside folders approved in Drone Path Desktop/);
+  });
+
+  it('rewrites MCP args with canonical verified roots so symlink/parent segments cannot be re-evaluated differently', () => {
+    expect(
+      rewriteDesktopMcpArgsWithAllowedRoots(
+        ['--archive-db', '/tmp/archive.sqlite', '--allow-root', '/raw/a/../b', '--allow-root=/raw/c'],
+        ['/canonical/b', '/canonical/c'],
+      ),
+    ).toEqual([
+      '--archive-db',
+      '/tmp/archive.sqlite',
+      '--allow-root',
+      '/canonical/b',
+      '--allow-root',
+      '/canonical/c',
+    ]);
   });
 });
