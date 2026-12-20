@@ -6,6 +6,7 @@ export type ArchiveSort = 'newest' | 'oldest' | 'longest' | 'name';
 export type ArchiveGrouping = 'date' | 'none';
 
 export function flightDisplayName(flight: ArchiveFlightDto): string {
+  if (flight.name) return flight.name;
   return flight.clips.length > 0 ? leafName(flight.clips[0].path) : flight.flightId;
 }
 
@@ -19,7 +20,7 @@ export function archiveSidebar(
     const matches = matchesClip
       ? new Set(
           flight.clips
-            .filter((clip) => matchesClip(clipSearchCandidate(clip, flight.startMs)))
+            .filter((clip) => matchesClip(clipSearchCandidate(clip, flight.startMs, flight.name)))
             .map(({ path }) => path),
         )
       : null;

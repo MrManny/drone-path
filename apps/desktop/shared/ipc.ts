@@ -73,6 +73,7 @@ export const IPC_INVOKE_CHANNELS = {
   queryArchive: 'dronepath:archive:query',
   archiveTagState: 'dronepath:archive:tag-state',
   editArchiveTag: 'dronepath:archive:edit-tag',
+  setArchiveFlightName: 'dronepath:archive:set-flight-name',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
   findArchiveShotsAtPoint: 'dronepath:archive:find-shots-at-point',
   readArchivePointFraming: 'dronepath:archive:point-framing',
@@ -83,6 +84,9 @@ export const IPC_INVOKE_CHANNELS = {
   exportArchive: 'dronepath:archive:export',
   pruneArchiveOffline: 'dronepath:archive:prune-offline',
   resetArchiveIndex: 'dronepath:archive:reset-index',
+  getAiAssistantConfig: 'dronepath:ai:config',
+  pickAiAllowedFolder: 'dronepath:ai:pick-folder',
+  removeAiAllowedFolder: 'dronepath:ai:remove-folder',
 } as const;
 
 export const IPC_EVENT_CHANNELS = {
@@ -339,6 +343,7 @@ export interface ArchiveFlightClipDto extends ArchiveClipDto {
 
 export interface ArchiveFlightDto {
   flightId: string;
+  name?: string;
   clips: ArchiveFlightClipDto[];
   startMs?: number | null;
 }
@@ -385,6 +390,11 @@ export interface ArchiveTagEdit {
   path: string;
   operation: 'add' | 'remove';
   tag: string;
+}
+
+export interface ArchiveFlightNameEdit {
+  flightId: string;
+  name: string | null;
 }
 
 export interface ArchiveNearHit {
@@ -449,6 +459,26 @@ export type ArchivePickFolderResult =
 export type ArchiveRemoveRootResult = { ok: true; roots: string[] } | IpcFailure;
 export type ArchiveScanResult = { ok: true; scanned: number } | IpcFailure;
 export type ArchivePruneOfflineResult = { ok: true; removed: number } | IpcFailure;
+
+export interface AiAssistantLauncher {
+  command: string;
+  baseArgs: string[];
+  archiveDb?: string;
+}
+
+export interface AiAssistantConfig {
+  allowedFolders: string[];
+  launcher: AiAssistantLauncher;
+}
+
+export type AiPickFolderResult =
+  | { ok: true; folder: string; allowedFolders: string[] }
+  | IpcCanceled
+  | IpcFailure;
+
+export type AiRemoveFolderResult =
+  | { ok: true; allowedFolders: string[] }
+  | IpcFailure;
 
 export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.pickRecording]: {
@@ -643,6 +673,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [edit: ArchiveTagEdit];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.setArchiveFlightName]: {
+    args: [edit: ArchiveFlightNameEdit];
+    result: IpcAck;
+  };
   [IPC_INVOKE_CHANNELS.findArchiveAtPoint]: {
     args: [point: LatLon, radiusM?: number, includeGaze?: boolean];
     result: ArchiveNearHit[];
@@ -682,6 +716,18 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.resetArchiveIndex]: {
     args: [];
     result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getAiAssistantConfig]: {
+    args: [];
+    result: AiAssistantConfig;
+  };
+  [IPC_INVOKE_CHANNELS.pickAiAllowedFolder]: {
+    args: [];
+    result: AiPickFolderResult;
+  };
+  [IPC_INVOKE_CHANNELS.removeAiAllowedFolder]: {
+    args: [dir: string];
+    result: AiRemoveFolderResult;
   };
 }
 

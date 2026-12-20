@@ -77,6 +77,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   addExactTag: (tag: string) => void;
   removeExactTag: (tag: string) => void;
   editTag: (edit: ArchiveTagEdit) => Promise<boolean>;
+  renameFlight: (flightId: string, name: string | null) => Promise<boolean>;
   setFilters: (next: ArchiveFilterState) => void;
   clearFilters: () => void;
   addFolder: () => Promise<boolean>;
@@ -240,6 +241,15 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         return true;
       },
     })) ?? false, [bridgeCalls, refreshTagState]);
+
+  const renameFlight = useCallback(async (flightId: string, name: string | null): Promise<boolean> =>
+    (await bridgeCalls.runAck('setArchiveFlightName', [{ flightId, name }], {
+      clearError: true,
+      onOk: async () => {
+        await refreshQuery();
+        return true;
+      },
+    })) ?? false, [bridgeCalls, refreshQuery]);
 
   const clearFilters = useCallback(() => {
     setFilters(DEFAULT_ARCHIVE_FILTERS);
@@ -546,6 +556,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     addExactTag,
     removeExactTag,
     editTag,
+    renameFlight,
     setFilters,
     clearFilters,
     addFolder,

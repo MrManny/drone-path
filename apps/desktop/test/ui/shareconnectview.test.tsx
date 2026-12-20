@@ -230,7 +230,29 @@ describe('ShareConnectView', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Connect AI Assistants' }));
-    expect(screen.getByRole('heading', { name: 'Connect AI Assistants' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Allowed Folders' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Connect Your Assistant' })).toBeTruthy();
+  });
+
+  it('shows custom flight names in the Selected flights picker', () => {
+    installBridge();
+    render(
+      <LanguageProvider locale="en">
+        <ShareConnectView
+          allFlights={[{ ...AUSTRIA_FLIGHT, name: 'Hochosterwitz Castle' }, OTHER_FLIGHT]}
+          atlasFlights={[{ ...AUSTRIA_FLIGHT, name: 'Hochosterwitz Castle' }, OTHER_FLIGHT]}
+          selectedClipPath={null}
+          scanning={false}
+          hasFolders={true}
+          mapStyle="satellite"
+          dateFormat={DATE_FORMAT}
+          onAddFolder={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Selected flights/i }));
+    expect(screen.getByRole('checkbox', { name: /Hochosterwitz Castle/i })).toBeTruthy();
   });
 
   it('prompts before replacing an existing file and shows empty state when library has no folders', async () => {

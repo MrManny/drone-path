@@ -572,7 +572,7 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     'archive_list_flights',
     {
       description:
-        'List indexed recordings (without tracks) grouped into inferred flights matching optional filters, paginated by flight with limit and offset.',
+        'List indexed recordings (without tracks) grouped into inferred flights (including custom flight names when set) matching optional filters, paginated by flight with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
       annotations: {
         readOnlyHint: true,

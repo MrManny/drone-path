@@ -94,6 +94,7 @@ export interface ArchiveService {
   query(filters?: ArchiveQueryFilters): ArchiveQueryResult;
   tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
   editTag(raw: unknown): void;
+  setFlightName(raw: unknown): string | null;
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   findShotsAtPoint(point: LatLon, options?: ArchiveShotsAtPointOptions): ArchivePointShotMatch[];
   readPointFraming(
@@ -533,6 +534,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         });
         flights.push({
           flightId: flight.flightId,
+          ...(flight.name !== undefined ? { name: flight.name } : {}),
           clips: mappedClips,
           ...(flight.startMs !== undefined ? { startMs: flight.startMs } : {}),
         });
@@ -561,6 +563,18 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         withArchiveStoreFn(dbPath, (store) => store.updateClipTags(archiveClipKey(edit.path), edit.operation, [edit.tag]));
       } catch (cause) {
         throw codedDesktopError('ARCHIVE_TAG_FAILED', errorMessage(cause), undefined, cause);
+      }
+    },
+
+    setFlightName(raw: unknown): string | null {
+      const edit = parseValue(z.strictObject({
+        flightId: z.string().min(1),
+        name: z.string().nullable(),
+      }), raw);
+      try {
+        return withArchiveStoreFn(dbPath, (store) => store.setFlightName(edit.flightId, edit.name));
+      } catch (cause) {
+        throw codedDesktopError('ARCHIVE_FLIGHT_NAME_FAILED', errorMessage(cause), undefined, cause);
       }
     },
 

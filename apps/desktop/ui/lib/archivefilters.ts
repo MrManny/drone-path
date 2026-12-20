@@ -332,16 +332,19 @@ export function archiveClipMatcher(search: string, exactTags: readonly string[])
     path,
     tags,
     cameraCreationTime,
+    flightName,
   }: {
     path: string;
     tags?: string[];
     cameraCreationTime?: string | null;
+    flightName?: string;
   }) => {
     const keys = tags?.map(archiveTagKey) ?? [];
     return (
       required.every((key) => keys.includes(key)) &&
       (!needle ||
         leafName(path).toLowerCase().includes(needle) ||
+        (flightName !== undefined && flightName.toLowerCase().includes(needle)) ||
         keys.some((key) => key.includes(tagNeedle)) ||
         clipDateSearchText(cameraCreationTime).includes(needle))
     );
@@ -351,11 +354,18 @@ export function archiveClipMatcher(search: string, exactTags: readonly string[])
 export function clipSearchCandidate<T extends { cameraCreationTime?: string | null }>(
   clip: T,
   flightStartMsValue?: number | null,
-): T {
-  if (clip.cameraCreationTime || typeof flightStartMsValue !== 'number' || !Number.isFinite(flightStartMsValue)) {
-    return clip;
-  }
-  return { ...clip, cameraCreationTime: new Date(flightStartMsValue).toISOString() };
+  flightName?: string,
+): T & { flightName?: string } {
+  const needsStart =
+    !clip.cameraCreationTime &&
+    typeof flightStartMsValue === 'number' &&
+    Number.isFinite(flightStartMsValue);
+  if (!needsStart && flightName === undefined) return clip;
+  return {
+    ...clip,
+    ...(needsStart ? { cameraCreationTime: new Date(flightStartMsValue).toISOString() } : {}),
+    ...(flightName !== undefined ? { flightName } : {}),
+  };
 }
 
 export function filterFlightsBySearch(
@@ -367,7 +377,9 @@ export function filterFlightsBySearch(
   if (!matches) return flights;
   const matched: ArchiveFlightDto[] = [];
   for (const flight of flights) {
-    const clips = flight.clips.filter((clip) => matches(clipSearchCandidate(clip, flight.startMs)));
+    const clips = flight.clips.filter((clip) =>
+      matches(clipSearchCandidate(clip, flight.startMs, flight.name)),
+    );
     if (clips.length > 0) matched.push({ ...flight, clips });
   }
   return matched;

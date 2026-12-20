@@ -61,6 +61,13 @@ describe('archive tags', () => {
     expect(service.query().flights[0].clips[0].tags).toEqual(['Scout']);
     expect(() => service.editTag({ path: clip, operation: 'add', tag: ' ' })).toThrow();
     expect(service.tagState(initial.revision + 3)).toEqual({ revision: initial.revision + 3 });
+
+    const flightId = service.query().flights[0].flightId;
+    expect(service.setFlightName({ flightId, name: '  Hochosterwitz Castle  ' })).toBe('Hochosterwitz Castle');
+    expect(service.query().flights[0].name).toBe('Hochosterwitz Castle');
+    expect(service.setFlightName({ flightId, name: '   ' })).toBeNull();
+    expect(service.query().flights[0].name).toBeUndefined();
+    expect(() => service.setFlightName({ flightId: 'missing', name: 'Castle' })).toThrow();
   });
 });
 

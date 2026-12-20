@@ -72,6 +72,7 @@ const CODE_MESSAGES: Partial<Record<DesktopErrorCode, (error: StructuredError, t
   ARCHIVE_SCAN_RUNNING: (_error, t) => t('errors.archiveScanRunning'),
   ARCHIVE_SCAN_CANCELED: (_error, t) => t('errors.archiveScanCanceled'),
   ARCHIVE_TAG_FAILED: (_error, t) => t('errors.archiveTagFailed'),
+  ARCHIVE_FLIGHT_NAME_FAILED: (_error, t) => t('errors.archiveFlightNameFailed'),
   ARCHIVE_ROOT_INVALID: (_error, t) => t('errors.archiveRootInvalid'),
   ARCHIVE_CLIP_OFFLINE: (error, t) =>
     error.params?.path
