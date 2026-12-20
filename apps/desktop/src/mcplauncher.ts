@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { canonicalizePath } from 'drone-path-archive/output-guard';
+import { containsPath } from 'drone-path-core/path-containment';
 import { pathKey } from 'drone-path-core/paths';
 import type { AiAssistantLauncher } from '#shared/ipc.js';
 
@@ -78,4 +80,80 @@ export function resolveBundledMcpLauncher(
     customDb !== null && (defaultDb === null || pathKey(customDb) !== pathKey(defaultDb));
 
   return needsArchiveDb ? { command, baseArgs, archiveDb: customDb } : { command, baseArgs };
+}
+
+/**
+ * Extracts all `--allow-root` directory arguments from Desktop MCP CLI args,
+ * supporting repeated flags, `--allow-root=<dir>`, and variadic values.
+ */
+export function extractMcpAllowRoots(args: readonly string[]): string[] {
+  const roots: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') break;
+    if (arg === '--archive-db') {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--allow-root=')) {
+      roots.push(arg.slice('--allow-root='.length));
+      continue;
+    }
+    if (arg === '--allow-root') {
+      while (i + 1 < args.length && !args[i + 1].startsWith('-')) {
+        i += 1;
+        roots.push(args[i]);
+      }
+    }
+  }
+  return roots;
+}
+
+export interface EnforceDesktopMcpAllowedRootsOptions {
+  platform?: NodeJS.Platform;
+  canonicalize?: (targetPath: string) => string;
+}
+
+/**
+ * Enforces Desktop's persisted `aiAllowedFolders` as a strict ceiling over any
+ * `--allow-root` arguments passed to bundled Desktop `--mcp` mode.
+ */
+export function enforceDesktopMcpAllowedRoots(
+  mcpArgs: readonly string[],
+  approvedFolders: readonly string[],
+  options: EnforceDesktopMcpAllowedRootsOptions = {},
+): string[] {
+  const platform = options.platform ?? process.platform;
+  const canonicalize = options.canonicalize ?? canonicalizePath;
+
+  const approved = approvedFolders
+    .filter((folder) => typeof folder === 'string' && folder.trim() !== '')
+    .map((folder) => canonicalize(folder));
+
+  if (approved.length === 0) {
+    throw new Error(
+      'no allowed folders are approved in Drone Path Desktop; add folders in Share & Connect -> Connect AI Assistants',
+    );
+  }
+
+  const requested = extractMcpAllowRoots(mcpArgs);
+  if (requested.length === 0) {
+    throw new Error('at least one allowed root directory is required (pass --allow-root <dir>)');
+  }
+
+  const verified: string[] = [];
+  for (const root of requested) {
+    const canonicalRequested = canonicalize(root);
+    const permitted = approved.some((ceiling) =>
+      containsPath(ceiling, canonicalRequested, { platform, includeRoot: true }),
+    );
+    if (!permitted) {
+      throw new Error(
+        `allowed root is outside folders approved in Drone Path Desktop: ${root}`,
+      );
+    }
+    verified.push(canonicalRequested);
+  }
+
+  return verified;
 }

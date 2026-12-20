@@ -6,8 +6,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { ERR_RENDER_CANCELED } from 'drone-path-core/errors';
 
 import { mocks, renderOpts, TOOLS } from '../../../test/fixtures/render.js';
-import type { RenderJobOptions } from '../src/render.js';
-import { OrderedFrameStream, renderVideo } from '../src/render.js';
+import type { RenderBrowser, RenderJobOptions } from '../src/render.js';
+import {
+  launchBrowser,
+  OrderedFrameStream,
+  registerFallbackBrowserLauncher,
+  renderVideo,
+} from '../src/render.js';
 
 describe('renderVideo encode and capture failures', () => {
   it('rejects with the ffmpeg error when the encoder exits non-zero', async () => {
@@ -355,5 +360,47 @@ describe('renderVideo full-recording frame indexing', () => {
     const opts = { ...renderOpts({ frames: 4, workers: 1 }), frameStart: 10 } as RenderJobOptions;
     await renderVideo(opts);
     expect(mocks.evaluatedFrames).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('launchBrowser fallback launcher', () => {
+  const fakeBrowser: RenderBrowser = {
+    newPage: vi.fn(),
+    close: vi.fn(async () => {}),
+  };
+
+  it('uses the registered fallback launcher when no explicit --browser is set and Playwright channels fail', async () => {
+    const logs: string[] = [];
+    const fallbackLaunch = vi.fn(async () => fakeBrowser);
+    registerFallbackBrowserLauncher({ label: 'electron-bundled', launch: fallbackLaunch });
+    try {
+      const browser = await launchBrowser((msg) => logs.push(msg), null, {
+        launchChromium: async () => {
+          throw new Error('no system browser');
+        },
+      });
+      expect(browser).toBe(fakeBrowser);
+      expect(fallbackLaunch).toHaveBeenCalledTimes(1);
+      expect(logs).toContain('browser: electron-bundled');
+    } finally {
+      registerFallbackBrowserLauncher(null);
+    }
+  });
+
+  it('does not invoke the fallback launcher when an explicit --browser path is provided', async () => {
+    const fallbackLaunch = vi.fn(async () => fakeBrowser);
+    registerFallbackBrowserLauncher({ label: 'electron-bundled', launch: fallbackLaunch });
+    try {
+      await expect(
+        launchBrowser(() => {}, '/missing/chrome', {
+          launchChromium: async () => {
+            throw new Error('explicit path failed');
+          },
+        }),
+      ).rejects.toThrow(/could not launch a Chromium browser/);
+      expect(fallbackLaunch).not.toHaveBeenCalled();
+    } finally {
+      registerFallbackBrowserLauncher(null);
+    }
   });
 });

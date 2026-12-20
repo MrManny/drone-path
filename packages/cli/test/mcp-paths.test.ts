@@ -27,15 +27,24 @@ describe('resolveAllowedRoots', () => {
     expect(resolveAllowedRoots([root, nested])).toEqual([fs.realpathSync(root)]);
   });
 
-  it('rejects missing, non-directory, empty, or null-byte roots', () => {
+  it('tolerates disconnected (missing) root directories by canonicalizing existing ancestors', () => {
+    const root = tmpDir();
+    const canonicalRoot = fs.realpathSync(root);
+    const offline = path.join(root, 'offline-ssd', 'trips');
+    const duplicate = path.join(root, 'offline-ssd', 'sub', '..', 'trips');
+
+    expect(resolveAllowedRoots([offline, duplicate])).toEqual([
+      path.join(canonicalRoot, 'offline-ssd', 'trips'),
+    ]);
+  });
+
+  it('rejects non-directory, empty, or null-byte roots', () => {
     const root = tmpDir();
     const file = path.join(root, 'file.txt');
     fs.writeFileSync(file, 'x');
 
-    expect(() => resolveAllowedRoots([path.join(root, 'missing')])).toThrow(
-      /allowed root does not exist/,
-    );
     expect(() => resolveAllowedRoots([file])).toThrow(/allowed root is not a directory/);
+    expect(() => resolveAllowedRoots([path.join(file, 'child')])).toThrow();
     expect(() => resolveAllowedRoots([''])).toThrow(/allowed root must not be empty/);
     expect(() => resolveAllowedRoots([`${root}\0evil`])).toThrow(/null byte/);
   });

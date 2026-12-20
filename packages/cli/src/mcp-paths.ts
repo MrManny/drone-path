@@ -26,11 +26,18 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
     let canonical: string;
     try {
       canonical = fs.realpathSync(absolute);
+      if (!fs.statSync(canonical).isDirectory()) {
+        throw new Error(`allowed root is not a directory: ${root}`);
+      }
     } catch (err) {
-      throw new Error(`allowed root does not exist: ${root}`, { cause: err });
-    }
-    if (!fs.statSync(canonical).isDirectory()) {
-      throw new Error(`allowed root is not a directory: ${root}`);
+      if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+        // Offline external drives or temporarily disconnected folders may not be
+        // mounted when the MCP server starts; canonicalize existing ancestors so
+        // archive queries for indexed offline clips still stay scoped here.
+        canonical = canonicalizePath(absolute);
+      } else {
+        throw err;
+      }
     }
     const key = foldPathCase(canonical);
     if (!seen.has(key)) {
