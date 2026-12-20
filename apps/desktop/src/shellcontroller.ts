@@ -609,6 +609,13 @@ export function createShellController(options: ShellControllerOptions): ShellCon
           : { settings: request.settings, offlineOnly: true },
       );
       if (result.ok) {
+        if (!isOnlineFile && !session.getSession()?.offline) {
+          throw codedDesktopError(
+            'ARCHIVE_CLIP_OFFLINE',
+            `recording is offline or missing: ${resolved}`,
+            { name: path.basename(resolved), path: resolved },
+          );
+        }
         outputs.clearPending();
         pendingExportVideo = undefined;
         return result;
