@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import type { Writable } from 'node:stream';
 
-import type { Browser, Page } from 'playwright-core';
+import type { LaunchOptions } from 'playwright-core';
 
 import { MIME } from './assets.js';
 import { ERR_RENDER_CANCELED, errorMessage } from 'drone-path-core/errors';
@@ -67,24 +67,77 @@ function startServer({
   });
 }
 
+export interface RenderScreenshotOptions {
+  type?: 'png' | 'jpeg';
+  quality?: number;
+  animations?: 'disabled' | 'allow';
+  timeout?: number;
+}
+
+export interface RenderPage {
+  goto(url: string, options: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<unknown>;
+  waitForFunction(fn: string, arg: null, options: { timeout: number }): Promise<unknown>;
+  evaluate<Arg>(fn: (arg: Arg) => Promise<void>, arg: Arg): Promise<unknown>;
+  screenshot(options: RenderScreenshotOptions): Promise<Buffer>;
+  close(): Promise<void>;
+}
+
+export interface RenderBrowser {
+  newPage(options: { viewport: { width: number; height: number }; deviceScaleFactor: number }): Promise<RenderPage>;
+  close(): Promise<void>;
+}
+
+export interface FallbackBrowserLauncher {
+  label: string;
+  launch: () => Promise<RenderBrowser>;
+}
+
+let fallbackBrowserLauncher: FallbackBrowserLauncher | null = null;
+
+/**
+ * Registers an optional fallback browser launcher (for example, Electron's
+ * bundled Chromium in packaged Desktop `--mcp` mode) used when no explicit
+ * `--browser` path is configured and system Chrome/Edge/Playwright are absent.
+ */
+export function registerFallbackBrowserLauncher(
+  launcher: FallbackBrowserLauncher | null,
+): void {
+  fallbackBrowserLauncher = launcher;
+}
+
 interface LaunchAttempt {
   executablePath?: string;
   channel?: string;
 }
 
-async function launchBrowser(
+export async function launchBrowser(
   log: (msg: string) => void,
   browserPath: string | null,
-): Promise<Browser> {
-  const { chromium } = await import('playwright-core');
+  deps: { launchChromium?: (options: LaunchOptions) => Promise<RenderBrowser> } = {},
+): Promise<RenderBrowser> {
+  const launchChromium =
+    deps.launchChromium ??
+    (async (options: LaunchOptions): Promise<RenderBrowser> => {
+      const { chromium } = await import('playwright-core');
+      return chromium.launch(options);
+    });
   const attempts: LaunchAttempt[] = [];
   if (browserPath) attempts.push({ executablePath: browserPath });
   attempts.push({ channel: 'chrome' }, { channel: 'msedge' }, {});
   const attemptErrors: unknown[] = [];
   for (const opt of attempts) {
     try {
-      const browser = await chromium.launch({ headless: true, ...opt });
+      const browser = await launchChromium({ headless: true, ...opt });
       log(`browser: ${opt.executablePath ?? opt.channel ?? 'playwright-registry'}`);
+      return browser;
+    } catch (e) {
+      attemptErrors.push(e);
+    }
+  }
+  if (!browserPath && fallbackBrowserLauncher) {
+    try {
+      const browser = await fallbackBrowserLauncher.launch();
+      log(`browser: ${fallbackBrowserLauncher.label}`);
       return browser;
     } catch (e) {
       attemptErrors.push(e);
@@ -376,7 +429,7 @@ interface FrameLoopState {
 }
 
 interface WorkerRun extends RenderContext {
-  active: Browser;
+  active: RenderBrowser;
   url: string;
   stream: OrderedFrameStream;
   timing: RenderProfile;
@@ -385,7 +438,7 @@ interface WorkerRun extends RenderContext {
 async function captureFrame(
   run: WorkerRun,
   loop: FrameLoopState,
-  page: Page,
+  page: RenderPage,
   idx: number,
 ): Promise<void> {
   const evalStart = Date.now();
@@ -481,7 +534,7 @@ function formatProfile(profile: RenderProfile, workerCount: number): string {
   );
 }
 
-async function captureAndEncode(active: Browser, env: RenderStageEnv): Promise<void> {
+async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Promise<void> {
   const { ctx, url, timing, workerCount } = env;
   const { fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
   const encoder = spawnEncoder(tools.ffmpeg, fpsStr, { codec, quality, preset }, outPath);
@@ -553,7 +606,7 @@ export async function renderVideo(
   const { server, url } = await startServer({ html, style, tileCache, log });
   const env: RenderStageEnv = { ctx, url, timing, workerCount };
 
-  let browser: Browser | null = null;
+  let browser: RenderBrowser | null = null;
   try {
     browser = await launchBrowser(log, browserPath);
     await captureAndEncode(browser, env);

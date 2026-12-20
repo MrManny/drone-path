@@ -6,9 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import {
   DESKTOP_MCP_FLAG,
+  enforceDesktopMcpAllowedRoots,
+  extractMcpAllowRoots,
   parseDesktopMcpArgs,
   resolveBundledMcpLauncher,
   resolveBundledMcpModulePath,
+  rewriteDesktopMcpArgsWithAllowedRoots,
 } from '../src/mcplauncher.js';
 
 describe('parseDesktopMcpArgs', () => {
@@ -152,5 +155,88 @@ describe('resolveBundledMcpModulePath', () => {
     fs.writeFileSync(mcpEntry, 'export async function runMcp() {}\n');
 
     expect(resolveBundledMcpModulePath(appDir)).toBe(mcpEntry);
+  });
+});
+
+describe('extractMcpAllowRoots and enforceDesktopMcpAllowedRoots', () => {
+  afterEach(cleanupTmpDirs);
+
+  it('extracts repeated, variadic, and = forms while skipping --archive-db values', () => {
+    expect(
+      extractMcpAllowRoots([
+        '--archive-db',
+        '/tmp/archive.sqlite',
+        '--allow-root',
+        '/a',
+        '/b',
+        '--allow-root=/c',
+        '--',
+        '--allow-root',
+        '/ignored',
+      ]),
+    ).toEqual(['/a', '/b', '/c']);
+  });
+
+  it('accepts approved folders, subdirectories, and disconnected approved drives', () => {
+    const base = tmpDir();
+    const approved = path.join(base, 'Flights');
+    const nested = path.join(approved, '2026', 'Austria');
+    const offline = path.join(base, 'OfflineSSD', 'Trips');
+    fs.mkdirSync(nested, { recursive: true });
+
+    const verified = enforceDesktopMcpAllowedRoots(
+      ['--allow-root', approved, '--allow-root', nested, '--allow-root', offline],
+      [approved, path.join(base, 'OfflineSSD')],
+    );
+    expect(verified).toHaveLength(3);
+  });
+
+  it('rejects when no approved folders exist or when any root escapes the approved ceiling', () => {
+    const base = tmpDir();
+    const approved = path.join(base, 'Allowed');
+    const sibling = path.join(base, 'Allowed-Other');
+    const outside = path.join(base, 'Outside');
+    fs.mkdirSync(approved, { recursive: true });
+    fs.mkdirSync(sibling, { recursive: true });
+    fs.mkdirSync(outside, { recursive: true });
+
+    const link = path.join(approved, 'escape');
+    fs.symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+
+    expect(() =>
+      enforceDesktopMcpAllowedRoots(['--allow-root', approved], []),
+    ).toThrow(/no allowed folders are approved/);
+
+    expect(() =>
+      enforceDesktopMcpAllowedRoots(['--archive-db', '/tmp/a.sqlite'], [approved]),
+    ).toThrow(/at least one allowed root directory is required/);
+
+    expect(() =>
+      enforceDesktopMcpAllowedRoots(['--allow-root', sibling], [approved]),
+    ).toThrow(/outside folders approved in Drone Path Desktop/);
+
+    expect(() =>
+      enforceDesktopMcpAllowedRoots(['--allow-root', path.join(approved, '..', 'Outside')], [approved]),
+    ).toThrow(/outside folders approved in Drone Path Desktop/);
+
+    expect(() =>
+      enforceDesktopMcpAllowedRoots(['--allow-root', link], [approved]),
+    ).toThrow(/outside folders approved in Drone Path Desktop/);
+  });
+
+  it('rewrites MCP args with canonical verified roots so symlink/parent segments cannot be re-evaluated differently', () => {
+    expect(
+      rewriteDesktopMcpArgsWithAllowedRoots(
+        ['--archive-db', '/tmp/archive.sqlite', '--allow-root', '/raw/a/../b', '--allow-root=/raw/c'],
+        ['/canonical/b', '/canonical/c'],
+      ),
+    ).toEqual([
+      '--archive-db',
+      '/tmp/archive.sqlite',
+      '--allow-root',
+      '/canonical/b',
+      '--allow-root',
+      '/canonical/c',
+    ]);
   });
 });

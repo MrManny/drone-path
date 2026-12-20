@@ -23,17 +23,21 @@ import { loadOfflineArchiveSession } from '../dist/offlinesession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
 import { archiveDbPath } from 'drone-path-archive/paths';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
+import { createElectronRenderBrowser } from '../dist/electronbrowser.js';
 import { createExportRunner } from '../dist/exportjob.js';
 import { createMapPresetsStore } from '../dist/mappresets.js';
 import {
+  enforceDesktopMcpAllowedRoots,
   parseDesktopMcpArgs,
   resolveBundledMcpLauncher,
   resolveBundledMcpModulePath,
+  rewriteDesktopMcpArgsWithAllowedRoots,
 } from '../dist/mcplauncher.js';
 import { createRenderQueue } from '../dist/renderqueue.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { planByteRange } from 'drone-path-engine/range';
+import { registerFallbackBrowserLauncher } from 'drone-path-engine/render';
 import {
   applySecurityHeaders,
   buildRendererCsp,
@@ -47,6 +51,7 @@ import {
   nodeExportIo,
   nodeRenderQueueIo,
   nodeSessionIo,
+  readAppState,
   resolveDesktopConfig,
 } from '../dist/shellio.js';
 import { createTileTraffic } from 'drone-path-engine/tiles';
@@ -674,15 +679,46 @@ async function startup() {
   }
 }
 
+function installElectronFallbackBrowser() {
+  registerFallbackBrowserLauncher({
+    label: 'electron-bundled',
+    launch: () =>
+      createElectronRenderBrowser({
+        whenReady: () => app.whenReady(),
+        createWindow: ({ width, height }) =>
+          new BrowserWindow({
+            width,
+            height,
+            useContentSize: true,
+            show: false,
+            frame: false,
+            webPreferences: {
+              offscreen: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          }),
+      }),
+  });
+}
+
 /**
  * Runs the bundled headless stdio MCP server without creating any window.
  * @param {string[]} args
  */
 async function runDesktopMcp(args) {
+  // Closing a hidden offscreen fallback render window must not trigger
+  // Electron's default quit-on-last-window-closed behavior while stdio MCP is active.
+  app.on('window-all-closed', () => {});
   try {
+    const appState = readAppState(appStateFile(), log);
+    const verifiedRoots = enforceDesktopMcpAllowedRoots(args, appState.aiAllowedFolders);
+    const canonicalArgs = rewriteDesktopMcpArgsWithAllowedRoots(args, verifiedRoots);
+    installElectronFallbackBrowser();
     const mcpModulePath = resolveBundledMcpModulePath(import.meta.dirname);
     const { runMcp } = await import(pathToFileURL(mcpModulePath).href);
-    await runMcp(args);
+    await runMcp(canonicalArgs);
     app.exit(0);
   } catch (e) {
     process.stderr.write(`${ERROR_PREFIX}${errorMessage(e)}\n`);
@@ -694,5 +730,6 @@ if (mcpArgs !== null) {
   app.dock?.hide?.();
   void runDesktopMcp(mcpArgs);
 } else {
+  installElectronFallbackBrowser();
   app.whenReady().then(startup);
 }

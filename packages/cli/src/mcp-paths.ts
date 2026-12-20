@@ -22,15 +22,19 @@ export function resolveAllowedRoots(roots?: readonly string[]): string[] {
     if (root.includes('\0')) {
       throw new Error('allowed root contains null byte');
     }
-    const absolute = path.resolve(root);
-    let canonical: string;
+    const canonical = canonicalizePath(root);
     try {
-      canonical = fs.realpathSync(absolute);
+      const stat = fs.statSync(canonical);
+      if (!stat.isDirectory()) {
+        throw new Error(`allowed root is not a directory: ${root}`);
+      }
     } catch (err) {
-      throw new Error(`allowed root does not exist: ${root}`, { cause: err });
-    }
-    if (!fs.statSync(canonical).isDirectory()) {
-      throw new Error(`allowed root is not a directory: ${root}`);
+      if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
+        throw err;
+      }
+      // Offline external drives or temporarily disconnected folders may not be
+      // mounted when the MCP server starts; canonicalizePath already resolved
+      // all existing ancestors and symlinks so offline archive queries stay scoped.
     }
     const key = foldPathCase(canonical);
     if (!seen.has(key)) {
@@ -130,6 +134,34 @@ export function assertPathInAllowedRoots(
   const canonical = canonicalizePath(targetPath);
   if (findAllowedRoot(canonical, allowedRoots) === undefined) {
     throw new Error(`path is outside allowed roots: ${targetPath}`);
+  }
+  return canonical;
+}
+
+/**
+ * Verifies that `targetPath` is inside an allowed root AND that the containing
+ * allowed root currently exists as a directory on disk, so writes never create
+ * phantom folders under an unmounted external drive mount point.
+ */
+export function assertWritablePathInAllowedRoots(
+  targetPath: string,
+  allowedRoots: readonly string[],
+): string {
+  const canonical = canonicalizePath(targetPath);
+  const root = findAllowedRoot(canonical, allowedRoots);
+  if (root === undefined) {
+    throw new Error(`path is outside allowed roots: ${targetPath}`);
+  }
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(root);
+  } catch (err) {
+    throw new Error(`allowed root is currently offline or unavailable for writing: ${root}`, {
+      cause: err,
+    });
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`allowed root is not a directory: ${root}`);
   }
   return canonical;
 }
