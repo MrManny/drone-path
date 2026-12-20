@@ -129,14 +129,36 @@ export function ArchiveWorkspace({
   const t = useTranslation();
   const [mode, setMode] = useState<WorkspaceMode>('atlas');
   const [prevLoadedId, setPrevLoadedId] = useState<number | null>(loaded?.id ?? null);
+  const [studioRequest, setStudioRequest] = useState<{
+    tab: 'studio';
+    nonce: number;
+    loadedId: number;
+  } | null>(null);
+  const [pendingStudioClipPath, setPendingStudioClipPath] = useState<string | null>(null);
   const currentLoadedId = loaded?.id ?? null;
   if (currentLoadedId !== prevLoadedId) {
     setPrevLoadedId(currentLoadedId);
     if (currentLoadedId !== null) {
       setMode('player');
+      if (pendingStudioClipPath !== null && loaded?.value.filePath === pendingStudioClipPath) {
+        setPendingStudioClipPath(null);
+        setStudioRequest((prev) => ({
+          tab: 'studio',
+          nonce: (prev?.nonce ?? 0) + 1,
+          loadedId: currentLoadedId,
+        }));
+      } else {
+        setPendingStudioClipPath(null);
+        setStudioRequest(null);
+      }
     } else if (mode === 'player') {
       setMode('atlas');
+      setPendingStudioClipPath(null);
+      setStudioRequest(null);
     }
+  }
+  if (pendingStudioClipPath !== null && openState.phase === 'failed') {
+    setPendingStudioClipPath(null);
   }
 
   const filterToggleRef = useRef<HTMLButtonElement>(null);
@@ -166,14 +188,16 @@ export function ArchiveWorkspace({
     scope: 'all',
     nonce: 0,
   });
-  const [studioRequest, setStudioRequest] = useState<{ tab: 'studio'; nonce: number }>({
-    tab: 'studio',
-    nonce: 0,
-  });
   const openMapStudio = useCallback(() => {
+    if (loaded === null) return;
+    setPendingStudioClipPath(null);
     setMode('player');
-    setStudioRequest((prev) => ({ tab: 'studio', nonce: prev.nonce + 1 }));
-  }, []);
+    setStudioRequest((prev) => ({
+      tab: 'studio',
+      nonce: (prev?.nonce ?? 0) + 1,
+      loadedId: loaded.id,
+    }));
+  }, [loaded]);
 
   const {
     roots,
@@ -258,6 +282,7 @@ export function ArchiveWorkspace({
         listTop: listRef.current?.scrollTop ?? 0,
         landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
       };
+      setPendingStudioClipPath(null);
       onOpenClip(...args);
     },
     [onOpenClip],
@@ -974,8 +999,12 @@ export function ArchiveWorkspace({
                     onSelectClip={handleSelectClipFromMap}
                     onOpenClip={openFromArchive}
                     onExportMapVideo={(clip) => {
+                      if (loaded?.value.filePath === clip.path) {
+                        openMapStudio();
+                        return;
+                      }
                       openFromArchive(clip.path);
-                      openMapStudio();
+                      setPendingStudioClipPath(clip.path);
                     }}
                     onExportFlightTrack={openFlightTrackExport}
                     onBoundsChange={setMapBounds}
@@ -1018,7 +1047,11 @@ export function ArchiveWorkspace({
                 onSelectClip={(clipPath) => openFromArchive(clipPath)}
                 onOpenRecording={onOpen}
                 onExportTelemetry={onExportTelemetry}
-                inspectorRequest={studioRequest.nonce > 0 ? studioRequest : null}
+                inspectorRequest={
+                  studioRequest !== null && studioRequest.loadedId === loaded.id
+                    ? { tab: studioRequest.tab, nonce: studioRequest.nonce }
+                    : null
+                }
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

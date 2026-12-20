@@ -983,12 +983,19 @@ describe('recording switch modal safety (#392, #393)', () => {
         },
       ],
     };
+    const archiveClipPath = 'E:\\Drone\\Flights\\DJI_0001.MP4';
+    const archiveSession = {
+      ...SESSION,
+      fileName: 'DJI_0001.MP4',
+      filePath: archiveClipPath,
+    };
     const harness = installBridge();
     Object.assign(harness.bridge, {
+      getSession: vi.fn(async () => archiveSession),
       listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
       queryArchive: vi.fn(async () => queryResult),
       scanArchive: vi.fn(async () => ({ ok: true, scanned: 1 })),
-      openArchiveClip: vi.fn(async () => ({ ok: true })),
+      openArchiveClip: vi.fn(async () => ({ ok: true as const })),
     });
 
     openWorkspace();
