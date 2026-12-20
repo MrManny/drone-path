@@ -50,15 +50,30 @@ export function formatJsonConfigSnippet(input: AssistantSnippetInput): string {
   ].join('\n');
 }
 
-export function quoteShellToken(token: string): string {
+function isWindowsCommand(command: string): boolean {
+  return (
+    /^[A-Za-z]:[\\/]/.test(command) ||
+    command.startsWith('\\\\') ||
+    command.toLowerCase().endsWith('.exe')
+  );
+}
+
+export function quoteShellToken(token: string, windowsStyle = false): string {
+  if (windowsStyle) {
+    if (/^[A-Za-z0-9_./:=+\\-]+$/.test(token)) return token;
+    if (/[$`%";&|!']/.test(token)) {
+      return `'${token.replaceAll("'", "''")}'`;
+    }
+    return `"${token}"`;
+  }
   if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(token)) return token;
-  const escaped = token.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-  return `"${escaped}"`;
+  return `'${token.replaceAll("'", "'\\''")}'`;
 }
 
 export function formatCodexSnippet(input: AssistantSnippetInput): string {
-  const commandToken = quoteShellToken(input.launcher.command);
-  const argTokens = buildLauncherArgs(input).map(quoteShellToken);
+  const windowsStyle = isWindowsCommand(input.launcher.command);
+  const commandToken = quoteShellToken(input.launcher.command, windowsStyle);
+  const argTokens = buildLauncherArgs(input).map((arg) => quoteShellToken(arg, windowsStyle));
   return ['codex', 'mcp', 'add', MCP_SERVER_NAME, '--', commandToken, ...argTokens].join(' ');
 }
 

@@ -56,10 +56,22 @@ describe('aiassistants snippet builders', () => {
     expect(formatAssistantSnippet('codex', input)).toContain('codex mcp add drone-path --');
   });
 
-  it('quotes shell tokens containing spaces or quotes while leaving simple flags bare', () => {
+  it('single-quotes POSIX shell metacharacters so copied Codex commands cannot execute substitutions', () => {
     expect(quoteShellToken('--allow-root')).toBe('--allow-root');
     expect(quoteShellToken('/footage/austria')).toBe('/footage/austria');
-    expect(quoteShellToken('/footage/my trip')).toBe('"/footage/my trip"');
-    expect(quoteShellToken('a"b')).toBe('"a\\"b"');
+    expect(quoteShellToken('/footage/my trip')).toBe("'/footage/my trip'");
+    expect(quoteShellToken('/footage/$(whoami)')).toBe("'/footage/$(whoami)'");
+    expect(quoteShellToken('/footage/`id`')).toBe("'/footage/`id`'");
+    expect(quoteShellToken("/footage/o'hare")).toBe("'/footage/o'\\''hare'");
+  });
+
+  it('preserves Windows UNC network paths without doubling backslashes and neutralizes metacharacters', () => {
+    const snippet = formatCodexSnippet({
+      launcher: PACKAGED_LAUNCHER,
+      allowedFolders: ['\\\\nas\\drone\\austria', '\\\\nas\\drone\\My Trips', '\\\\nas\\drone\\$(calc)'],
+    });
+    expect(snippet).toContain('--allow-root \\\\nas\\drone\\austria');
+    expect(snippet).toContain('--allow-root "\\\\nas\\drone\\My Trips"');
+    expect(snippet).toContain("--allow-root '\\\\nas\\drone\\$(calc)'");
   });
 });
