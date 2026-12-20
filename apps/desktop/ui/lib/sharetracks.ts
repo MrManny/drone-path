@@ -176,6 +176,29 @@ function mergeBbox(a: Bbox | null, b: Bbox | null): Bbox | null {
   };
 }
 
+function bboxesOverlap(a: Bbox, b: Bbox): boolean {
+  return (
+    a.minLat <= b.maxLat &&
+    a.maxLat >= b.minLat &&
+    a.minLon <= b.maxLon &&
+    a.maxLon >= b.minLon
+  );
+}
+
+function segmentBbox(segment: readonly LatLon[]): Bbox | null {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const { lat, lon } of segment) {
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+  }
+  return Number.isFinite(minLat) ? { minLat, maxLat, minLon, maxLon } : null;
+}
+
 export function buildPrivacyPreview(
   flights: readonly ArchiveFlightDto[],
   radiusM: number,
@@ -201,23 +224,52 @@ export function buildPrivacyPreview(
     return { endpoints: [], keptSegments, omittedSegments, bounds };
   }
 
-  const redact = launchRedactor(
-    endpoints.map(({ point }) => point),
-    effectiveRadiusM,
-  );
+  const endpointBoxes = endpoints.map(({ point }) => ({
+    point,
+    box: radiusBbox(point, effectiveRadiusM),
+  }));
 
   for (const flight of flights) {
     for (const clip of flight.clips) {
       const split = splitTrackAtAntimeridian(clip.track);
+      const validSegments: LatLon[][] = [];
+      let clipBox: Bbox | null = clip.bbox;
       for (const rawSegment of split) {
         const segment = rawSegment
           .filter(isValidLatLon)
           .map(({ lat, lon }): LatLon => ({ lat, lon }));
         if (segment.length === 0) continue;
+        validSegments.push(segment);
+        if (!clip.bbox) {
+          clipBox = mergeBbox(clipBox, segmentBbox(segment));
+        }
+      }
+      if (validSegments.length === 0) continue;
 
+      const nearbyEndpoints = clipBox
+        ? endpointBoxes
+            .filter(({ box }) => bboxesOverlap(clipBox, box))
+            .map(({ point }) => point)
+        : endpointBoxes.map(({ point }) => point);
+
+      if (nearbyEndpoints.length === 0) {
+        for (const segment of validSegments) {
+          if (segment.length >= 2) keptSegments.push(segment);
+        }
+        continue;
+      }
+
+      const redact = launchRedactor(nearbyEndpoints, effectiveRadiusM);
+
+      for (const segment of validSegments) {
         const kept = redact([segment]);
         for (const run of kept) {
           if (run.length >= 2) keptSegments.push(run);
+        }
+
+        // Fast path: if every vertex survived as a single contiguous run, no edges were omitted.
+        if (kept.length === 1 && kept[0].length === segment.length) {
+          continue;
         }
 
         // Collect contiguous omitted edges so the preview draws dashed lines only where geometry is redacted.
@@ -247,8 +299,8 @@ export function buildPrivacyPreview(
   }
 
   let bounds = computeItemsBounds(extractClipSpatialItems(flights));
-  for (const { point } of endpoints) {
-    bounds = mergeBbox(bounds, radiusBbox(point, effectiveRadiusM));
+  for (const { box } of endpointBoxes) {
+    bounds = mergeBbox(bounds, box);
   }
 
   return { endpoints, keptSegments, omittedSegments, bounds };
