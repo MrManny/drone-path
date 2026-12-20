@@ -708,6 +708,9 @@ function installElectronFallbackBrowser() {
  * @param {string[]} args
  */
 async function runDesktopMcp(args) {
+  // Closing a hidden offscreen fallback render window must not trigger
+  // Electron's default quit-on-last-window-closed behavior while stdio MCP is active.
+  app.on('window-all-closed', () => {});
   try {
     const appState = readAppState(appStateFile(), log);
     const verifiedRoots = enforceDesktopMcpAllowedRoots(args, appState.aiAllowedFolders);
