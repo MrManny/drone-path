@@ -392,6 +392,9 @@ export function createLeafletFake() {
     circleMarker: vi.fn((_pt: [number, number], opts: Record<string, unknown>) =>
       makeLayer('circleMarker', opts),
     ),
+    circle: vi.fn((_pt: [number, number], opts: Record<string, unknown>) =>
+      makeLayer('circleMarker', opts),
+    ),
     DomEvent: {
       stopPropagation: vi.fn(),
     },
