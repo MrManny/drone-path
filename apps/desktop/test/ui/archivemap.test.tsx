@@ -598,9 +598,48 @@ describe('ArchiveMap', () => {
       leafletMock.triggerMap('click', { latlng: { lat: 46.7554, lng: 14.4532 } });
     });
 
-    expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.7554, lon: 14.4532 }, 250);
+    await waitFor(() =>
+      expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.7554, lon: 14.4532 }, 250),
+    );
     expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(setViewBefore);
     expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(fitBoundsBefore);
+  });
+
+  it('cancels the landmark query when the user double-clicks to zoom', async () => {
+    vi.useFakeTimers();
+    try {
+      const onPointQuery = vi.fn();
+      render(
+        <LibraryArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onPointQuery={onPointQuery}
+        />,
+      );
+
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
+
+      act(() => {
+        leafletMock.triggerMap('click', {
+          latlng: { lat: 46.7554, lng: 14.4532 },
+          originalEvent: { detail: 1 },
+        });
+        leafletMock.triggerMap('click', {
+          latlng: { lat: 46.7554, lng: 14.4532 },
+          originalEvent: { detail: 2 },
+        });
+        leafletMock.triggerMap('dblclick', { latlng: { lat: 46.7554, lng: 14.4532 } });
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(onPointQuery).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.for(['Enter', ' '])('queries the map center at 250 m when %j is pressed on the map canvas', async (key) => {

@@ -29,6 +29,8 @@ export interface PointQueryOverlayOptions {
 }
 
 /** Drops a coordinate pin on empty map clicks and draws the pin, camera view cones, and hovered shot track section. */
+const SINGLE_CLICK_DELAY_MS = 220;
+
 export function usePointQueryOverlays(
   { leafletRef, mapRef, colorsRef, rendererRef, mapReady }: LeafletMapHandles,
   {
@@ -50,15 +52,37 @@ export function usePointQueryOverlays(
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelPending = () => {
+      if (pendingTimer !== null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+    };
     const handleClick = (event: Leaflet.LeafletMouseEvent) => {
       if (!onPointQueryRef.current) return;
+      if (event?.originalEvent && event.originalEvent.detail > 1) {
+        cancelPending();
+        return;
+      }
       const latlng = event?.latlng;
       if (!latlng) return;
-      onPointQueryRef.current(latLonOf(latlng), LANDMARK_PROXIMITY_RADIUS_M);
+      cancelPending();
+      const point = latLonOf(latlng);
+      // Wait briefly so double-click zoom gestures cancel the pin drop instead of opening Landmark Shots.
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null;
+        onPointQueryRef.current?.(point, LANDMARK_PROXIMITY_RADIUS_M);
+      }, SINGLE_CLICK_DELAY_MS);
     };
     map.on('click', handleClick);
+    map.on('dblclick', cancelPending);
+    map.on('zoomstart', cancelPending);
     return () => {
+      cancelPending();
       map.off('click', handleClick);
+      map.off('dblclick', cancelPending);
+      map.off('zoomstart', cancelPending);
     };
   }, [mapReady, mapRef, onPointQueryRef]);
 
