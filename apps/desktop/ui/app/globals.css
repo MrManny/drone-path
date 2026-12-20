@@ -3036,6 +3036,108 @@ input[type='radio']:disabled {
   display: flex;
   flex-direction: column;
 }
+.player-workspace-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+.player-main-column {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.offline-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 360px;
+  padding: 24px;
+  border-radius: var(--radius-panel);
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  text-align: center;
+}
+.offline-stage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: rgba(240, 169, 103, 0.16);
+  color: var(--warning);
+}
+.offline-stage-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.offline-stage-file {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  word-break: break-all;
+}
+.offline-stage-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.transport-actions {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.transport-actions .transport-end {
+  max-width: none;
+  flex: none;
+}
+.transport-actions .transport-credits {
+  max-width: none;
+  gap: 4px;
+}
+.transport-actions .map-credits-trigger {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.transport-still-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.transport-still-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+}
+.transport-still-btn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
 .archive-pane-header {
   display: flex;
   flex-wrap: nowrap;

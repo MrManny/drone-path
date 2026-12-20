@@ -35,18 +35,18 @@ function renderBar(
 }
 
 describe('TransportBar', () => {
-  it('dispatches the skip actions from the transport buttons', () => {
+  it('dispatches frame step actions from the transport buttons', () => {
     const { dispatch } = renderBar();
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to start' }));
-    expect(dispatch).toHaveBeenLastCalledWith({ type: 'seekStart' });
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to end' }));
-    expect(dispatch).toHaveBeenLastCalledWith({ type: 'seekEnd' });
-    expect(screen.getByRole('button', { name: 'Jump to start' }).getAttribute('title')).toBe(
-      'Jump to start (Home)',
+    fireEvent.click(screen.getByRole('button', { name: 'Step back one frame' }));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'step', frames: -1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Step forward one frame' }));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'step', frames: 1 });
+    expect(screen.getByRole('button', { name: 'Step back one frame' }).getAttribute('title')).toBe(
+      'Previous frame (Left / ,)',
     );
-    expect(screen.getByRole('button', { name: 'Jump to end' }).getAttribute('title')).toBe(
-      'Jump to end (End)',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Step forward one frame' }).getAttribute('title'),
+    ).toBe('Next frame (Right / .)');
   });
 
   it('toggles playback from the play button', () => {
@@ -82,22 +82,22 @@ describe('TransportBar', () => {
 describe('TransportBar arrangement', () => {
   function regions() {
     const children = Array.from((document.querySelector('.transport') as HTMLElement).children);
-    return { children, readout: children[0], cluster: children[1] };
+    return { children, cluster: children[0], actions: children[1] };
   }
 
-  it('places the time readout and the control cluster left to center', () => {
+  it('places the control cluster with time readout and the right-hand actions region', () => {
     renderBar();
-    const { children, readout, cluster } = regions();
+    const { children, cluster } = regions();
     expect(children.map((region) => region.className)).toEqual([
-      'readout transport-time',
       'transport-group transport-cluster',
+      'transport-actions',
     ]);
-    expect(readout.textContent).toBe('0:00 / 0:03');
+    expect(document.querySelector('.transport-time')?.textContent).toBe('0:00 / 0:03');
     expect(
       within(cluster as HTMLElement)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Jump to start', 'Play', 'Jump to end']);
+    ).toEqual(['Step back one frame', 'Play', 'Step forward one frame']);
   });
 
   it('holds the two regions while playback is not ready', () => {
@@ -108,7 +108,27 @@ describe('TransportBar arrangement', () => {
       within(cluster as HTMLElement)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Jump to start', 'Play', 'Jump to end']);
+    ).toEqual(['Step back one frame', 'Play', 'Step forward one frame']);
+  });
+
+  it('renders an icon-only Save Still Frame button with tooltip and no speed selector', () => {
+    const onSaveStillFrame = vi.fn();
+    renderBar({ onSaveStillFrame });
+    expect(screen.queryByRole('combobox', { name: 'Playback speed' })).toBeNull();
+    const stillBtn = screen.getByRole('button', { name: 'Save Still Frame' });
+    expect(stillBtn.textContent).toBe('');
+    expect(stillBtn.querySelector('svg')).toBeTruthy();
+    expect(stillBtn.getAttribute('title')).toBe('Save current video frame as PNG or JPEG');
+    fireEvent.click(stillBtn);
+    expect(onSaveStillFrame).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Play and Save Still Frame in Offline Metadata Mode', () => {
+    renderBar({ offline: true, onSaveStillFrame: vi.fn() });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save Still Frame' }).disabled,
+    ).toBe(true);
   });
 });
 
@@ -207,7 +227,7 @@ describe('TransportBar centering contract', () => {
 describe('TransportBar disabled mode', () => {
   it('disables the whole cluster while nothing is loaded', () => {
     renderBar({ disabled: true, ready: false, fps: 0, durationSec: 0 });
-    for (const name of ['Jump to start', 'Play', 'Jump to end']) {
+    for (const name of ['Step back one frame', 'Play', 'Step forward one frame']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     }
     expect(screen.queryByRole('group', { name: 'Playback speed' })).toBeNull();
@@ -220,8 +240,8 @@ describe('TransportBar disabled mode', () => {
       (region) => region.className,
     );
     expect(regions).toEqual([
-      'readout transport-time readout-off',
       'transport-group transport-cluster',
+      'transport-actions',
     ]);
     expect(screen.getByRole('button', { name: 'Play' }).textContent).toBe('');
   });

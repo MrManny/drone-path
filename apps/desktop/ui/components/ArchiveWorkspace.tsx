@@ -596,7 +596,15 @@ export function ArchiveWorkspace({
               togglePlay: () => playerControlsRef.current?.togglePlay(),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
               scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
+              prevShot: () => playerControlsRef.current?.prevShot(),
+              nextShot: () => playerControlsRef.current?.nextShot(),
               swap: hasGps ? () => setMapMode((m) => (m === 'pip' ? 'sidebar' : 'pip')) : undefined,
+              cycleMapLayout: hasGps
+                ? () =>
+                    setMapMode((m) =>
+                      m === 'sidebar' ? 'pip' : m === 'pip' ? 'off' : 'sidebar',
+                    )
+                : undefined,
               zoomStep: (delta) => {
                 if (hasGps) playerControlsRef.current?.zoomStep(delta);
               },
@@ -983,7 +991,22 @@ export function ArchiveWorkspace({
               <PlayerPane
                 key={loaded.id}
                 session={loaded.value}
+                flight={
+                  flights.find((flight) =>
+                    flight.clips.some((clip) => clip.path === loaded.value.filePath),
+                  ) ?? null
+                }
                 mapMode={mapMode}
+                onChangeMapMode={setMapMode}
+                onReturnToAtlas={() => {
+                  onReturnToMap();
+                  setMode('atlas');
+                }}
+                onSelectClip={(clipPath) => openFromArchive(clipPath)}
+                onOpenRecording={onOpen}
+                onExportTelemetry={onExportTelemetry}
+                onExportVideo={onExportVideo}
+                onOpenMapAppearance={() => dialogs.dispatchDialog({ type: 'openSettings' })}
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

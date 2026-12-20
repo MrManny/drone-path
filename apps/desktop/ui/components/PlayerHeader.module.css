@@ -1,0 +1,201 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
+}
+
+.backBtn:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+}
+
+.sep {
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+.flightName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clipCount {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.navBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--motion) var(--ease);
+}
+
+.navBtn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.navBtn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.clipSelect {
+  height: 30px;
+  max-width: 260px;
+  min-width: 140px;
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.clipFileName {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.layoutSelectWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  padding-inline-start: 10px;
+  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
+}
+
+.layoutSelectWrap:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+}
+
+.layoutIcon {
+  color: var(--text-2);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.layoutSelect {
+  height: 100%;
+  padding: 0 26px 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.layoutSelect option {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.inspectorToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease), color var(--motion) var(--ease);
+}
+
+.inspectorToggle:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+  color: var(--text);
+}
+
+.inspectorToggle[aria-pressed='true'] {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+  color: var(--text);
+}
+
+@media (max-width: 1080px) {
+  .flightName {
+    max-width: 140px;
+  }
+}

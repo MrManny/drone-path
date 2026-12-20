@@ -2,7 +2,8 @@
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PointerEvent, RefObject } from 'react';
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Activity, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import type { SharpnessProgress } from '../../shared/ipc.js';
 
 import { timelinePointerFraction, useTimelineViewport } from '../hooks/useTimelineViewport.js';
 import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
@@ -29,6 +30,7 @@ import styles from './TimelinePanel.module.css';
 
 export interface TimelinePanelProps {
   disabled?: boolean;
+  offline?: boolean;
   fps?: number;
   frames?: number;
   durationSec?: number;
@@ -40,10 +42,14 @@ export interface TimelinePanelProps {
   data?: TimelineData;
   highlightRange?: TimelineInitialRange | null;
   scrubReadout?: (index: number) => string;
+  sharpnessProgress?: SharpnessProgress | null;
+  onAnalyzeSharpness?: () => void;
+  onCancelSharpness?: () => void;
 }
 
 export function TimelinePanel({
   disabled = false,
+  offline = false,
   fps = 0,
   frames = 0,
   durationSec = 0,
@@ -55,6 +61,9 @@ export function TimelinePanel({
   data,
   highlightRange = null,
   scrubReadout = (index) => formatTimeReadout(index, fps, durationSec),
+  sharpnessProgress = null,
+  onAnalyzeSharpness,
+  onCancelSharpness,
 }: TimelinePanelProps) {
   const t = useTranslation();
   const locale = useLocale();
@@ -69,6 +78,17 @@ export function TimelinePanel({
   const { hostRef, rulerRef, view, fitted, canZoom, canZoomIn, zoomBy, fit, onKeyDown } =
     useTimelineViewport(src, maxFrame, fps, disabled, highlightRange);
   const hasData = !disabled && data !== undefined && (data.lanes.length > 0 || data.shots.length > 0);
+  const hasSharpnessLane = Boolean(data?.lanes.some((lane) => lane.metric === 'sharpness'));
+  const showSharpnessOptIn = !disabled && !hasSharpnessLane && Boolean(onAnalyzeSharpness);
+  const hasPlot = hasData || showSharpnessOptIn;
+  const sharpnessRunning = sharpnessProgress?.phase === 'running';
+  const sharpnessPct =
+    sharpnessRunning &&
+    sharpnessProgress?.currentSec !== undefined &&
+    sharpnessProgress?.durationSec &&
+    sharpnessProgress.durationSec > 0
+      ? Math.max(0, Math.min(100, Math.round((sharpnessProgress.currentSec / sharpnessProgress.durationSec) * 100)))
+      : null;
   const hasCenterDistance = Boolean(data?.lanes.some((lane) => lane.metric === 'centerDistance'));
   const shotCount = data?.shots.length ?? 0;
   useLayoutEffect(() => {
@@ -147,8 +167,8 @@ export function TimelinePanel({
   );
   const track = (
       <div className="track">
-        {disabled ? null : <Filmstrip src={src} frames={frames} fps={fps} view={fitted ? undefined : view} />}
-        {!hasData && playhead}
+        {disabled || offline || !src ? null : <Filmstrip src={src} frames={frames} fps={fps} view={fitted ? undefined : view} />}
+        {!hasPlot && playhead}
         <input
           ref={scrubRef}
           type="range"
@@ -216,7 +236,7 @@ export function TimelinePanel({
 
   const timelineClasses = [
     'timeline',
-    hasData ? 'timeline-with-data' : '',
+    hasPlot ? 'timeline-with-data' : '',
     hasCenterDistance ? 'timeline-has-center-distance' : '',
   ]
     .filter(Boolean)
@@ -279,7 +299,7 @@ export function TimelinePanel({
           </button>
         </div>
       </div>
-      {hasData ? (
+      {hasPlot ? (
         <div
           className="timeline-plot"
           onPointerMove={(event) => {
@@ -301,7 +321,7 @@ export function TimelinePanel({
           ) : null}
           {ruler}
           {track}
-          {data.shots.length > 0 && (
+          {data && data.shots.length > 0 && (
             <div
               ref={shotsLaneRef}
               className="timeline-lane timeline-shots"
@@ -365,7 +385,7 @@ export function TimelinePanel({
               })}
             </div>
           )}
-          {data.lanes.map(({ metric }, index) => {
+          {(data?.lanes ?? []).map(({ metric }, index) => {
             const isCenterDistance = metric === 'centerDistance';
             return (
               <div
@@ -389,6 +409,65 @@ export function TimelinePanel({
               </div>
             );
           })}
+          {showSharpnessOptIn ? (
+            <div className={`timeline-lane ${styles.sharpnessOptInLane}`} data-metric="sharpness-opt-in">
+              <span className="timeline-lane-label">{t('timelinePanel.sharpness')}</span>
+              <div className={styles.sharpnessOptInBody}>
+                {sharpnessRunning ? (
+                  <>
+                    <div className={styles.sharpnessProgressTrack} aria-hidden="true">
+                      <div
+                        className={styles.sharpnessProgressFill}
+                        style={{ width: sharpnessPct !== null ? `${sharpnessPct}%` : '35%' }}
+                      />
+                    </div>
+                    <span className={styles.sharpnessStatus} role="status">
+                      {sharpnessPct !== null
+                        ? t('timelinePanel.sharpnessProgressPct', {
+                            percent: sharpnessPct,
+                            samples: sharpnessProgress?.samples ?? 0,
+                          })
+                        : t('timelinePanel.sharpnessProgress', {
+                            samples: sharpnessProgress?.samples ?? 0,
+                          })}
+                    </span>
+                    {onCancelSharpness ? (
+                      <button
+                        type="button"
+                        className={styles.sharpnessCancelBtn}
+                        onClick={onCancelSharpness}
+                      >
+                        <X size={12} aria-hidden="true" />
+                        <span>{t('scanStrip.cancel')}</span>
+                      </button>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.sharpnessAnalyzeBtn}
+                      disabled={offline}
+                      title={
+                        offline
+                          ? t('timelinePanel.sharpnessOfflineHint')
+                          : t('timelinePanel.analyzeSharpnessHint')
+                      }
+                      onClick={onAnalyzeSharpness}
+                    >
+                      <Activity size={13} aria-hidden="true" />
+                      <span>{t('timelinePanel.analyzeSharpness')}</span>
+                    </button>
+                    <span className={styles.sharpnessHint}>
+                      {offline
+                        ? t('timelinePanel.sharpnessOfflineHint')
+                        : t('timelinePanel.analyzeSharpnessHint')}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
           {playhead}
           {tooltipFraction !== null && tooltipTime !== null && (
             <>

@@ -43,7 +43,7 @@ function clipButton(clip: Clip, actions: ClipActions, t: ReturnType<typeof useTr
   const offline = clip.availability === 'offline';
   return {
     type: 'button' as const,
-    disabled: actions.opening || offline,
+    disabled: actions.opening,
     'aria-label': offline ? t('archiveWorkspace.offlineClipLabel', { name }) : t('archiveWorkspace.openClip', { name }),
     'data-selected': actions.selectedClipPath === clip.path ? 'true' : undefined,
     'data-archive-clip': clip.path,

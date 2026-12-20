@@ -15,7 +15,10 @@ export interface PlaybackActionHandlers {
   togglePlay: () => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
+  prevShot?: () => void;
+  nextShot?: () => void;
   swap: () => void;
+  cycleMapLayout?: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
 
@@ -52,8 +55,17 @@ export function usePlayerHotkeys(
       case 'seekEnd':
         handlers.scrubTo?.(frames - 1);
         return;
+      case 'prevShot':
+        handlers.prevShot?.();
+        return;
+      case 'nextShot':
+        handlers.nextShot?.();
+        return;
       case 'swapView':
         handlers.swap?.();
+        return;
+      case 'cycleMapLayout':
+        (handlers.cycleMapLayout ?? handlers.swap)?.();
         return;
       case 'openRecording':
         handlers.openRecording();
@@ -77,8 +89,14 @@ export function usePlayerHotkeys(
       case 'seekStart':
       case 'seekEnd':
         return Boolean(handlers.scrubTo);
+      case 'prevShot':
+        return Boolean(handlers.prevShot);
+      case 'nextShot':
+        return Boolean(handlers.nextShot);
       case 'swapView':
         return Boolean(handlers.swap);
+      case 'cycleMapLayout':
+        return Boolean(handlers.cycleMapLayout ?? handlers.swap);
       case 'zoomStep':
         return Boolean(handlers.zoomStep);
       case 'openRecording':
