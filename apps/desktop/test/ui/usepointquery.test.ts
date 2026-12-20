@@ -6,7 +6,7 @@ import type { StructuredError } from '../../shared/errors.js';
 import type { ArchiveNearHit, ArchivePointShotMatch } from '../../shared/ipc.js';
 import { useBridgeCall } from '../../ui/hooks/useBridgeCall.js';
 import { usePointQuery } from '../../ui/hooks/usePointQuery.js';
-import { DEFAULT_POINT_SHOT_FILTERS } from '../../ui/lib/pointshots.js';
+import { DEFAULT_POINT_SHOT_FILTERS, LANDMARK_PROXIMITY_RADIUS_M } from '../../ui/lib/pointshots.js';
 
 afterEach(() => {
   cleanup();
@@ -73,8 +73,8 @@ function setupHook(bridgeOverrides: {
   return { result, findArchiveAtPoint, findArchiveShotsAtPoint, setError };
 }
 
-describe('usePointQuery lazy Shots loading and client-side filtering', () => {
-  it('queries only findArchiveAtPoint on Recordings tab, then lazy-loads unfiltered shots once when switching to Shots', async () => {
+describe('usePointQuery landmark shot loading and client-side sorting', () => {
+  it('fetches both gaze shots and proximity hits in parallel on queryAtPoint, then sorts client-side with zero extra IPC calls', async () => {
     const shotsA = [
       makeShot({ clipKey: 'k-short', startSec: 1, endSec: 3, durationSec: 2, motionType: 'orbit', smoothness: 0.9, meanCenterDistancePct: 40 }),
       makeShot({ clipKey: 'k-long', startSec: 10, endSec: 16, durationSec: 6, motionType: 'smooth-glide', smoothness: 0.75, meanCenterDistancePct: 10 }),
@@ -83,31 +83,21 @@ describe('usePointQuery lazy Shots loading and client-side filtering', () => {
     const { result, findArchiveAtPoint } = setupHook({ findArchiveShotsAtPoint });
 
     await act(async () => {
-      await result.current.queryAtPoint(POINT_A, 120);
+      await result.current.queryAtPoint(POINT_A);
     });
 
     expect(findArchiveAtPoint).toHaveBeenCalledTimes(1);
-    expect(findArchiveAtPoint).toHaveBeenCalledWith(POINT_A, 120, true);
-    expect(findArchiveShotsAtPoint).not.toHaveBeenCalled();
-    expect(result.current.pointShots).toBeNull();
+    expect(findArchiveAtPoint).toHaveBeenCalledWith(POINT_A, LANDMARK_PROXIMITY_RADIUS_M, true);
+    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+    expect(findArchiveShotsAtPoint).toHaveBeenCalledWith(POINT_A, {
+      sortBy: 'closest-to-center',
+      includeTrack: true,
+    });
+    // Default sort is Centered (closest-to-center): k-long (10%) before k-short (40%).
+    expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['k-long', 'k-short']);
     expect(result.current.pointShotsLoading).toBe(false);
 
-    await act(async () => {
-      result.current.setPointTrayTab('shots');
-    });
-
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledWith(POINT_A, { sortBy: 'duration', includeTrack: true });
-    expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['k-long', 'k-short']);
-
-    // Switching Recordings -> Shots on the same point reuses cached shots with zero extra IPC calls.
-    await act(async () => {
-      result.current.setPointTrayTab('recordings');
-      result.current.setPointTrayTab('shots');
-    });
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
-
-    // Changing filters and sort updates derived pointShots client-side with zero extra IPC calls.
+    // Changing sort updates derived pointShots client-side with zero extra IPC calls.
     act(() => {
       result.current.setPointShotFilters({
         ...DEFAULT_POINT_SHOT_FILTERS,
@@ -118,26 +108,23 @@ describe('usePointQuery lazy Shots loading and client-side filtering', () => {
 
     act(() => {
       result.current.setPointShotFilters({
-        minDurationSec: 4,
-        segmentType: 'smooth-glide',
-        minSmoothness: 0.7,
-        sortBy: 'closest-to-center',
+        ...DEFAULT_POINT_SHOT_FILTERS,
+        sortBy: 'duration',
       });
-    });
-    expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['k-long']);
-
-    act(() => {
-      result.current.clearPointShotFilters();
-    });
-    expect(result.current.pointShotFilters).toEqual({
-      ...DEFAULT_POINT_SHOT_FILTERS,
-      sortBy: 'closest-to-center',
     });
     expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['k-long', 'k-short']);
     expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
+
+    // Triggering loadNearbyClips re-queries proximity hits and opens nearby clips view.
+    await act(async () => {
+      await result.current.loadNearbyClips();
+    });
+    expect(result.current.nearbyClipsOpen).toBe(true);
+    expect(findArchiveAtPoint).toHaveBeenCalledTimes(2);
+    expect(findArchiveAtPoint).toHaveBeenLastCalledWith(POINT_A, LANDMARK_PROXIMITY_RADIUS_M, true);
   });
 
-  it('clears cached shots without eagerly fetching when clicking a new point on Recordings, and ignores stale in-flight responses', async () => {
+  it('ignores stale in-flight shot responses when clicking a new point and resets on clearPointQuery', async () => {
     let resolveA!: (shots: ArchivePointShotMatch[]) => void;
     let resolveB!: (shots: ArchivePointShotMatch[]) => void;
     const findArchiveShotsAtPoint = vi
@@ -146,24 +133,21 @@ describe('usePointQuery lazy Shots loading and client-side filtering', () => {
       .mockImplementationOnce(() => new Promise<ArchivePointShotMatch[]>((r) => { resolveB = r; }));
     const { result } = setupHook({ findArchiveShotsAtPoint });
 
-    await act(async () => {
-      await result.current.queryAtPoint(POINT_A);
-    });
+    // Start Point A without awaiting its slow shot promise.
     act(() => {
-      result.current.setPointTrayTab('shots');
+      void result.current.queryAtPoint(POINT_A);
     });
     expect(result.current.pointShotsLoading).toBe(true);
 
-    // Switch back to Recordings and click Point B while Point A shots are still in flight.
+    // Immediately click Point B while Point A shots are still in flight.
     act(() => {
-      result.current.setPointTrayTab('recordings');
+      void result.current.queryAtPoint(POINT_B);
     });
-    await act(async () => {
-      await result.current.queryAtPoint(POINT_B);
+    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(2);
+    expect(findArchiveShotsAtPoint).toHaveBeenLastCalledWith(POINT_B, {
+      sortBy: 'closest-to-center',
+      includeTrack: true,
     });
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
-    expect(result.current.pointShots).toBeNull();
-    expect(result.current.pointShotsLoading).toBe(false);
 
     // Late resolution for Point A must be discarded.
     await act(async () => {
@@ -171,46 +155,20 @@ describe('usePointQuery lazy Shots loading and client-side filtering', () => {
     });
     expect(result.current.pointShots).toBeNull();
 
-    // Switching to Shots for Point B triggers a fresh fetch; clicking Point A while on Shots discards Point B if still pending.
-    act(() => {
-      result.current.setPointTrayTab('shots');
-    });
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(2);
-    expect(findArchiveShotsAtPoint).toHaveBeenLastCalledWith(POINT_B, { sortBy: 'duration', includeTrack: true });
+    // Resolution for Point B populates shots.
     await act(async () => {
       resolveB([makeShot({ clipKey: 'fresh-b', startSec: 2, endSec: 8 })]);
     });
     expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['fresh-b']);
 
-    // Clearing point query resets activeTab, cached shots, and loading state.
+    // Clearing point query resets state.
     act(() => {
       result.current.clearPointQuery();
     });
-    expect(result.current.pointTrayTab).toBe('recordings');
+    expect(result.current.pointTrayTab).toBe('shots');
     expect(result.current.pointShots).toBeNull();
+    expect(result.current.pointHits).toBeNull();
     expect(result.current.pointQueryCoord).toBeNull();
-  });
-
-  it('does not start duplicate shot requests while in-flight on repeated tab toggles', async () => {
-    let resolveShots!: (shots: ArchivePointShotMatch[]) => void;
-    const findArchiveShotsAtPoint = vi.fn(
-      () => new Promise<ArchivePointShotMatch[]>((r) => { resolveShots = r; }),
-    );
-    const { result } = setupHook({ findArchiveShotsAtPoint });
-
-    await act(async () => {
-      await result.current.queryAtPoint(POINT_A);
-    });
-    act(() => {
-      result.current.setPointTrayTab('shots');
-      result.current.setPointTrayTab('recordings');
-      result.current.setPointTrayTab('shots');
-    });
-    expect(findArchiveShotsAtPoint).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveShots([makeShot({ clipKey: 'k1', startSec: 0, endSec: 5 })]);
-    });
-    expect(result.current.pointShots?.map((s) => s.clipKey)).toEqual(['k1']);
+    expect(result.current.nearbyClipsOpen).toBe(false);
   });
 });

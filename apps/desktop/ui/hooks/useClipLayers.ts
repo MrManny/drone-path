@@ -4,10 +4,9 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type * as Leaflet from 'leaflet';
 
-import type { LatLon } from 'drone-path-core/geo';
 import { ARCHIVE_CLUSTER_MAX_ZOOM } from '../lib/archivecluster.js';
 import type { ArchiveClusterResult, ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
-import { latLonOf, queryRadiusForZoom, sameClipGeometry, toLeafletBounds } from '../lib/archivemapgeometry.js';
+import { sameClipGeometry, toLeafletBounds } from '../lib/archivemapgeometry.js';
 import { pathStyleFor, pointStyleFor } from '../lib/archivemapstyle.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
@@ -19,7 +18,6 @@ export interface ClipLayerOptions {
   setHoveredClipPath: Dispatch<SetStateAction<string | null>>;
   setHoveredCluster: Dispatch<SetStateAction<ArchiveMapCluster | null>>;
   onSelectClip: (clipPath: string) => void;
-  onPointQuery?: (point: LatLon, radiusM: number) => void;
 }
 
 /** Draws cluster markers and clip tracks, restyling only the clips whose selected or hovered state changed. */
@@ -32,7 +30,6 @@ export function useClipLayers(
     setHoveredClipPath,
     setHoveredCluster,
     onSelectClip,
-    onPointQuery,
   }: ClipLayerOptions,
 ): void {
   const clipLayersRef = useRef<Map<string, { item: ArchiveMapClipItem; layers: Leaflet.Path[] }>>(
@@ -40,7 +37,6 @@ export function useClipLayers(
   );
   const clusterLayersRef = useRef<Leaflet.CircleMarker[]>([]);
   const onSelectClipRef = useLatestRef(onSelectClip);
-  const onPointQueryRef = useLatestRef(onPointQuery);
 
   const selectedRef = useLatestRef(selectedClipPath);
   const hoveredRef = useLatestRef(hoveredClipPath);
@@ -160,11 +156,6 @@ export function useClipLayers(
         layer.on('click', (event) => {
           L.DomEvent?.stopPropagation?.(event);
           onSelectClipRef.current(clipPath);
-          if (onPointQueryRef.current) {
-            const latlng = event?.latlng;
-            const point: LatLon = latlng ? latLonOf(latlng) : { lat: item.lat, lon: item.lon };
-            onPointQueryRef.current(point, queryRadiusForZoom(map.getZoom()));
-          }
         });
         layer.addTo(group);
       }
@@ -192,7 +183,6 @@ export function useClipLayers(
     leafletRef,
     mapReady,
     mapRef,
-    onPointQueryRef,
     onSelectClipRef,
     rendererRef,
     selectedRef,

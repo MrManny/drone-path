@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArchivePointShotMatch } from '../../shared/ipc.js';
+import { tEnglish } from '../../shared/desktop-i18n/loader.js';
+import type { ArchiveNearHit, ArchivePointShotMatch } from '../../shared/ipc.js';
 import {
   DEFAULT_POINT_SHOT_FILTERS,
   countActivePointShotFilters,
   filterAndSortPointShots,
+  formatLandmarkCoords,
+  formatLandmarkTimestamp,
+  landmarkShotKeyframeSec,
+  partitionLandmarkProximityHits,
   sliceTrackSection,
   toShotsAtPointOptions,
 } from '../../ui/lib/pointshots.js';
@@ -92,7 +97,7 @@ describe('pointshots helpers', () => {
   it('builds ShotsAtPointOptions from PointShotFilterState', () => {
     expect(countActivePointShotFilters(DEFAULT_POINT_SHOT_FILTERS)).toBe(0);
     expect(toShotsAtPointOptions(DEFAULT_POINT_SHOT_FILTERS)).toEqual({
-      sortBy: 'duration',
+      sortBy: 'closest-to-center',
       includeTrack: true,
     });
     const active = {
@@ -202,5 +207,71 @@ describe('pointshots helpers', () => {
         (s) => `${s.clipKey}:${s.startSec}-${s.endSec}`,
       ),
     ).toEqual(['clip-b:1-7', 'clip-a:2-5', 'clip-a:2-6', 'clip-a:10-14', 'clip-c:0-4']);
+  });
+
+  it('formats landmark coordinates with N/S/E/W hemispheres and 4 decimal places', () => {
+    expect(formatLandmarkCoords({ lat: 46.7554, lon: 14.4532 }, tEnglish)).toBe('46.7554° N, 14.4532° E');
+    expect(formatLandmarkCoords({ lat: -33.8688, lon: -151.2093 }, tEnglish)).toBe('33.8688° S, 151.2093° W');
+  });
+
+  it('formats landmark timestamps and resolves keyframe seek seconds', () => {
+    expect(formatLandmarkTimestamp(0)).toBe('00:00');
+    expect(formatLandmarkTimestamp(94)).toBe('01:34');
+    expect(formatLandmarkTimestamp(3661)).toBe('1:01:01');
+    expect(landmarkShotKeyframeSec({ closestSampleTimeSec: 16, startSec: 10, endSec: 20 })).toBe(16);
+    expect(landmarkShotKeyframeSec({ closestSampleTimeSec: null, startSec: 10, endSec: 20 })).toBe(15);
+  });
+
+  it('partitions gaze cones, SRT proximity clips, and nearby track fallbacks', () => {
+    const shotA = makeShot({ clipKey: 'dvtm-a', startSec: 10, endSec: 20 });
+    const footprint = [
+      { lat: 46.75, lon: 14.45 },
+      { lat: 46.76, lon: 14.45 },
+      { lat: 46.76, lon: 14.46 },
+      { lat: 46.75, lon: 14.46 },
+    ];
+    const gazeHit = {
+      clip: shotA.clip,
+      tSec: 15,
+      distanceM: 0,
+      matchType: 'gaze',
+      footprint,
+    } as unknown as ArchiveNearHit;
+    const srtHit = {
+      clip: {
+        ...shotA.clip,
+        path: '/clips/srt-1.mp4',
+        telemetry: { source: 'srt' },
+      },
+      tSec: 22,
+      distanceM: 95,
+      matchType: 'track',
+    } as unknown as ArchiveNearHit;
+    const otherTrackHit = {
+      clip: {
+        ...shotA.clip,
+        path: '/clips/other-track.mp4',
+        telemetry: { source: 'dvtm' },
+      },
+      tSec: 8,
+      distanceM: 40,
+      matchType: 'track',
+    } as unknown as ArchiveNearHit;
+
+    const summary = partitionLandmarkProximityHits([gazeHit, srtHit, otherTrackHit], [shotA]);
+    expect(summary.gazeCones).toHaveLength(1);
+    expect(summary.gazeCones[0].clipPath).toBe('/clips/dvtm-a.mp4');
+    expect(summary.srtNearbyHits.map((h) => h.clip.path)).toEqual(['/clips/srt-1.mp4']);
+    expect(summary.allNearbyTrackHits.map((h) => h.clip.path)).toEqual([
+      '/clips/other-track.mp4',
+      '/clips/srt-1.mp4',
+    ]);
+    expect(summary.showFallbackBanner).toBe(true);
+
+    // Zero gaze shots with a non-SRT nearby track still triggers fallback banner.
+    const zeroGaze = partitionLandmarkProximityHits([otherTrackHit], []);
+    expect(zeroGaze.srtNearbyHits).toHaveLength(0);
+    expect(zeroGaze.allNearbyTrackHits).toHaveLength(1);
+    expect(zeroGaze.showFallbackBanner).toBe(true);
   });
 });

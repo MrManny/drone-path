@@ -19,7 +19,14 @@ import {
 import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
-import type { ArchiveFlightClipDto, ArchiveFlightDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
+import type {
+  ArchiveFlightClipDto,
+  ArchiveFlightDto,
+  ArchivePointShotMatch,
+  ArchiveShotsAtPointSort,
+  ReviewTelemetryPlacement,
+  UiSession,
+} from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { ReviewMapMode } from '../lib/layout.js';
@@ -29,6 +36,8 @@ import { countPopoverFilters } from '../lib/archivefilters.js';
 import type { ArchiveAvailabilityFilter } from '../lib/archivefilters.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
+import { partitionLandmarkProximityHits } from '../lib/pointshots.js';
+import type { PreviewTrackSection } from '../lib/pointshots.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
 import type { ShareScopeKind } from '../lib/sharetracks.js';
@@ -37,6 +46,7 @@ import { ArchiveMap } from './ArchiveMap.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
 import { AtlasFilterPopover } from './AtlasFilterPopover.js';
+import { AtlasLandmarkPanel } from './AtlasLandmarkPanel.js';
 import { AtlasScanStrip } from './AtlasScanStrip.js';
 import { DesktopTopBar } from './DesktopTopBar.js';
 import type { WorkspaceMode } from './DesktopTopBar.js';
@@ -135,7 +145,16 @@ export function ArchiveWorkspace({
   }
 
   const filterToggleRef = useRef<HTMLButtonElement>(null);
+  const flightsTabRef = useRef<HTMLButtonElement>(null);
+  const landmarkTabRef = useRef<HTMLButtonElement>(null);
   const sidebarId = useId();
+  const flightsTabId = useId();
+  const landmarkTabId = useId();
+  const flightsPanelId = useId();
+  const landmarkPanelId = useId();
+  const [railTab, setRailTab] = useState<'flights' | 'landmark'>('flights');
+  const [showCameraCones, setShowCameraCones] = useState(true);
+  const [hoveredShot, setHoveredShot] = useState<ArchivePointShotMatch | null>(null);
   const [cameraViewEnabled, setCameraViewEnabled] = useState(false);
   const toggleCameraView = useCallback(() => {
     setCameraViewEnabled((enabled) => !enabled);
@@ -178,9 +197,8 @@ export function ArchiveWorkspace({
     pointQueryCoord,
     pointQueryLoading,
     pointShotsLoading,
-    pointQueryActive,
-    pointTrayTab,
     pointShotFilters,
+    nearbyClipsOpen,
     search,
     exactTags,
     tagSuggestions,
@@ -193,11 +211,10 @@ export function ArchiveWorkspace({
     setMapBounds,
     setSelectedClipPath,
     setFiltersOpen,
-    togglePointQuery,
-    setPointTrayTab,
     queryAtPoint,
+    loadNearbyClips,
+    setNearbyClipsOpen,
     setPointShotFilters,
-    clearPointShotFilters,
     clearPointQuery,
     setSearch,
     addExactTag,
@@ -221,9 +238,7 @@ export function ArchiveWorkspace({
     clip: string | undefined;
     result: string | undefined;
     listTop: number;
-    trayTop: number;
-    panelTop: number;
-    shotsLeft: number;
+    landmarkTop: number;
   } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const returning = useRef(false);
@@ -236,9 +251,7 @@ export function ArchiveWorkspace({
         clip: origin?.archiveClip,
         result: origin?.pointResult,
         listTop: listRef.current?.scrollTop ?? 0,
-        trayTop: stage?.querySelector('.archive-point-tray')?.scrollTop ?? 0,
-        panelTop: stage?.querySelector('.archive-point-tray-panel')?.scrollTop ?? 0,
-        shotsLeft: stage?.querySelector('.archive-point-shot-list')?.scrollLeft ?? 0,
+        landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
       };
       onOpenClip(...args);
     },
@@ -253,12 +266,8 @@ export function ArchiveWorkspace({
     reviewOrigin.current = null;
     if (!stage) return;
     if (origin && listRef.current) listRef.current.scrollTop = origin.listTop;
-    const tray = stage.querySelector('.archive-point-tray');
-    const panel = stage.querySelector('.archive-point-tray-panel');
-    const shots = stage.querySelector('.archive-point-shot-list');
-    if (tray && origin) tray.scrollTop = origin.trayTop;
-    if (panel && origin) panel.scrollTop = origin.panelTop;
-    if (shots && origin) shots.scrollLeft = origin.shotsLeft;
+    const landmarkBody = stage.querySelector('.atlas-landmark-body');
+    if (landmarkBody && origin) landmarkBody.scrollTop = origin.landmarkTop;
     const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]')).find(
       ({ dataset }) =>
         (origin?.result !== undefined && dataset.pointResult === origin.result) ||
@@ -453,6 +462,49 @@ export function ArchiveWorkspace({
       </Notice>
     ) : null;
 
+  const handleMapPointQuery = useCallback(
+    (point: LatLon, radiusM: number) => {
+      setHoveredShot(null);
+      setShowCameraCones(true);
+      setRailTab('landmark');
+      void queryAtPoint(point, radiusM);
+    },
+    [queryAtPoint],
+  );
+
+  const handleClearPin = useCallback(() => {
+    setHoveredShot(null);
+    clearPointQuery();
+  }, [clearPointQuery]);
+
+  const handleLandmarkSortChange = useCallback(
+    (sortBy: ArchiveShotsAtPointSort) => {
+      setPointShotFilters({ ...pointShotFilters, sortBy });
+    },
+    [pointShotFilters, setPointShotFilters],
+  );
+
+  const landmarkProximity = useMemo(
+    () => partitionLandmarkProximityHits(pointHits, pointShots),
+    [pointHits, pointShots],
+  );
+
+  const previewTrackSection: PreviewTrackSection | null = hoveredShot
+    ? {
+        track: hoveredShot.clip.track,
+        startSec: hoveredShot.startSec,
+        endSec: hoveredShot.endSec,
+      }
+    : null;
+
+  const handleRailTabKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = railTab === 'flights' ? 'landmark' : 'flights';
+    setRailTab(next);
+    (next === 'flights' ? flightsTabRef : landmarkTabRef).current?.focus();
+  }, [railTab]);
+
   const playerHotkeysActive = mode === 'player' && loaded !== null && !foldersOpen;
   const isFiltered = activeFilterCount > 0 || hasSearch;
 
@@ -562,7 +614,83 @@ export function ArchiveWorkspace({
               <aside id={sidebarId} className="archive-sidebar">
                 <section className="archive-clips" aria-label={t('archiveWorkspace.title')}>
                   {hasFolders ? (
-                    <div className="atlas-toolbar">
+                    <div
+                      className="atlas-rail-tabs"
+                      role="tablist"
+                      aria-label={t('atlasLandmark.railTabsLabel')}
+                    >
+                      <button
+                        ref={flightsTabRef}
+                        id={flightsTabId}
+                        type="button"
+                        role="tab"
+                        className={`atlas-rail-tab${railTab === 'flights' ? ' is-active' : ''}`}
+                        aria-selected={railTab === 'flights'}
+                        aria-controls={flightsPanelId}
+                        tabIndex={railTab === 'flights' ? 0 : -1}
+                        onClick={() => setRailTab('flights')}
+                        onKeyDown={handleRailTabKeyDown}
+                      >
+                        {isFiltered
+                          ? t('atlasLandmark.flightsTabFiltered', {
+                              shown: items.length,
+                              total: totalLibraryFlights,
+                            })
+                          : t('atlasLandmark.flightsTabCount', { count: items.length })}
+                      </button>
+                      <button
+                        ref={landmarkTabRef}
+                        id={landmarkTabId}
+                        type="button"
+                        role="tab"
+                        className={`atlas-rail-tab${railTab === 'landmark' ? ' is-active' : ''}`}
+                        aria-selected={railTab === 'landmark'}
+                        aria-controls={landmarkPanelId}
+                        tabIndex={railTab === 'landmark' ? 0 : -1}
+                        onClick={() => setRailTab('landmark')}
+                        onKeyDown={handleRailTabKeyDown}
+                      >
+                        {pointQueryCoord !== null && pointShots !== null
+                          ? t('atlasLandmark.landmarkTabCount', { count: pointShots.length })
+                          : t('atlasLandmark.landmarkTab')}
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {hasFolders && railTab === 'landmark' ? (
+                    <div
+                      id={landmarkPanelId}
+                      role="tabpanel"
+                      aria-labelledby={landmarkTabId}
+                      className="atlas-rail-tabpanel"
+                    >
+                      {openNotice}
+                      <AtlasLandmarkPanel
+                        coord={pointQueryCoord}
+                        shots={pointShots}
+                        hits={pointHits}
+                        shotsLoading={pointShotsLoading}
+                        hitsLoading={pointQueryLoading}
+                        shotFilters={pointShotFilters}
+                        nearbyClipsOpen={nearbyClipsOpen}
+                        selectedShotKey={null}
+                        onSortChange={handleLandmarkSortChange}
+                        onClearPin={handleClearPin}
+                        onShowNearbyClips={() => void loadNearbyClips()}
+                        onHideNearbyClips={() => setNearbyClipsOpen(false)}
+                        onHoverShot={setHoveredShot}
+                        onOpenClip={openFromArchive}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      id={flightsPanelId}
+                      role={hasFolders ? 'tabpanel' : undefined}
+                      aria-labelledby={hasFolders ? flightsTabId : undefined}
+                      className="atlas-rail-tabpanel"
+                    >
+                      {hasFolders ? (
+                        <div className="atlas-toolbar">
                       <div className="atlas-toolbar-search-row">
                         <ArchiveTagCombobox
                           inputRef={searchInput}
@@ -811,6 +939,8 @@ export function ArchiveWorkspace({
                       </ul>
                     )}
                   </div>
+                    </div>
+                  )}
                 </section>
               </aside>
 
@@ -832,20 +962,13 @@ export function ArchiveWorkspace({
                     initialMapView={mapView}
                     onMapViewChange={setMapView}
                     onStyleChange={(style) => onSettingsChange({ ...settings, style })}
-                    pointQueryActive={hasFolders && pointQueryActive}
-                    onTogglePointQuery={hasFolders ? togglePointQuery : undefined}
                     pointQueryCoord={pointQueryCoord}
-                    pointHits={pointHits}
-                    pointShots={pointShots}
-                    pointQueryLoading={pointQueryLoading}
-                    pointShotsLoading={pointShotsLoading}
-                    pointTrayTab={pointTrayTab}
-                    onPointTrayTabChange={setPointTrayTab}
-                    pointShotFilters={pointShotFilters}
-                    onPointShotFiltersChange={setPointShotFilters}
-                    onClearPointShotFilters={clearPointShotFilters}
-                    onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
-                    onClearPointQuery={clearPointQuery}
+                    gazeCones={landmarkProximity.gazeCones}
+                    showCameraCones={showCameraCones}
+                    onToggleCameraCones={() => setShowCameraCones((on) => !on)}
+                    hoveredShotClipPath={hoveredShot?.clip.path ?? null}
+                    previewTrackSection={previewTrackSection}
+                    onPointQuery={hasFolders ? handleMapPointQuery : undefined}
                   />
                 </section>
               </div>
