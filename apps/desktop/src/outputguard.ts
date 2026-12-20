@@ -42,6 +42,8 @@ export interface OutputGuard {
   approveArchiveExport(outPath: string): void;
   consumeArchiveExport(outPath: string): string;
   recordArchiveExportOut(outPath: string): void;
+  approveRenderDir(dirPath: string): void;
+  isApprovedRenderDir(dirPath: string): boolean;
   knownOutputOf(payload: unknown): string;
 }
 
@@ -54,7 +56,7 @@ function assertApproved(expected: string | null, outPath: string): string {
 
 function createApprovalSlot() {
   let pending: string | null = null;
-  let last: string | null = null;
+  const recorded = new Set<string>();
   return {
     clearPending: (): void => {
       pending = null;
@@ -68,9 +70,9 @@ function createApprovalSlot() {
       return assertApproved(expected, outPath);
     },
     record: (outPath: string): void => {
-      last = outPath;
+      recorded.add(outPath);
     },
-    matches: (outPath: string): boolean => outPath === last,
+    matches: (outPath: string): boolean => recorded.has(outPath),
   };
 }
 
@@ -81,6 +83,7 @@ export function createOutputGuard(): OutputGuard {
   const stillSlot = createApprovalSlot();
   const nleSlot = createApprovalSlot();
   const archiveExportSlot = createApprovalSlot();
+  const approvedRenderDirs = new Set<string>();
 
   return {
     clearPending(): void {
@@ -110,6 +113,12 @@ export function createOutputGuard(): OutputGuard {
     approveArchiveExport: archiveExportSlot.approve,
     consumeArchiveExport: archiveExportSlot.consume,
     recordArchiveExportOut: archiveExportSlot.record,
+    approveRenderDir(dirPath: string): void {
+      if (path.isAbsolute(dirPath)) approvedRenderDirs.add(path.resolve(dirPath));
+    },
+    isApprovedRenderDir(dirPath: string): boolean {
+      return path.isAbsolute(dirPath) && approvedRenderDirs.has(path.resolve(dirPath));
+    },
     knownOutputOf(payload: unknown): string {
       const out = isRecord(payload) ? payload.out : null;
       if (

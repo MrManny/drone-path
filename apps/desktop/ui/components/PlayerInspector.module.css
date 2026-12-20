@@ -258,35 +258,6 @@
   color: var(--text);
 }
 
-.studioPlaceholder {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: var(--radius-panel);
-  background: var(--surface-2);
-}
-
-.studioTitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.studioBody {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-2);
-}
-
-.studioActions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 @media (max-width: 1120px) {
   .inspector {
     width: 268px;

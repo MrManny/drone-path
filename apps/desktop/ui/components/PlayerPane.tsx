@@ -65,8 +65,6 @@ export function PlayerPane({
   onSelectClip,
   onOpenRecording,
   onExportTelemetry,
-  onExportVideo,
-  onOpenMapAppearance,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -294,13 +292,14 @@ export function PlayerPane({
           <PlayerInspector
             key={session.filePath}
             session={session}
+            flight={flight}
+            settings={settings}
+            onSettingsChange={onSettingsChange}
             frame={view.stageProps.frame}
             onSeekToSec={handleSeekToSec}
             onExportNleMarkers={handleExportNleMarkers}
             exportingNle={exportingNle}
             onExportTelemetry={onExportTelemetry}
-            onOpenMapAppearance={onOpenMapAppearance}
-            onExportVideo={onExportVideo}
           />
         </div>
       </div>

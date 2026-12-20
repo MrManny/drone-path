@@ -176,6 +176,53 @@ function registerExportHandlers(controller, devUrl) {
     const error = await shell.openPath(controller.resolveKnownOutput(payload));
     return error ? { ok: false, code: 'OPEN_FAILED', detail: error } : { ok: true };
   });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.listMapPresets, () => controller.listMapPresets());
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveMapPreset, (raw) => ({
+    ok: true,
+    ...controller.saveMapPreset(raw),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.deleteMapPreset, (id) => ({
+    ok: true,
+    presets: controller.deleteMapPreset(id),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickRenderOutputDir, async (currentDir) => {
+    const { defaultPath, t } = controller.beginRenderOutputDirPick(currentDir);
+    /** @type {Electron.OpenDialogOptions} */
+    const dialogOptions = {
+      title: t('native.pickRenderOutputDir'),
+      properties: ['openDirectory', 'createDirectory'],
+      ...(defaultPath ? { defaultPath } : {}),
+    };
+    const { canceled, filePaths } = await showDialogWithParent(
+      controller.liveWindow(),
+      dialog.showOpenDialog.bind(dialog),
+      dialogOptions,
+    );
+    if (canceled || !filePaths[0]) return { canceled: true };
+    controller.approveRenderOutputDir(filePaths[0]);
+    return { ok: true, dir: filePaths[0] };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.planBatchRender, (raw) => ({
+    ok: true,
+    ...controller.planBatchRender(raw),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.startBatchRender, (raw) => {
+    controller.startBatchRender(raw);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.cancelBatchRender, () => {
+    controller.cancelBatchRender();
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.retryBatchRenderItem, (itemId) => {
+    controller.retryBatchRenderItem(itemId);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.clearBatchRenderQueue, () => {
+    controller.clearBatchRenderQueue();
+    return { ok: true };
+  });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.getRenderQueue, () => controller.getRenderQueue());
 }
 
 // Labels stay literal t() calls so the catalog test can see every key.
