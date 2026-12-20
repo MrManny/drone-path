@@ -602,15 +602,11 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         ? archiveService.clipAvailability(resolved) !== 'offline' &&
           (!isRecordingName(resolved) || archiveService.fileExists(resolved))
         : true;
-      const result = await session.openFile(resolved, { settings: request.settings });
+      const result = await session.openFile(resolved, {
+        settings: request.settings,
+        offlineOnly: !isOnlineFile,
+      });
       if (result.ok) {
-        if (!isOnlineFile && !session.getSession()?.offline) {
-          throw codedDesktopError(
-            'ARCHIVE_CLIP_OFFLINE',
-            `recording is offline or missing: ${resolved}`,
-            { name: path.basename(resolved), path: resolved },
-          );
-        }
         outputs.clearPending();
         pendingExportVideo = undefined;
         return result;

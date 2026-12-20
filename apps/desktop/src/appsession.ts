@@ -456,9 +456,13 @@ export interface AppSessionOptions {
   readSharpness?: (videoPath: string) => UiSession['sharpness'];
 }
 
+export interface OpenFileRequest extends PickRequest {
+  offlineOnly?: boolean;
+}
+
 export interface AppSession {
   pick(request: PickRequest): Promise<PickResult>;
-  openFile(filePath: string, request: PickRequest): Promise<PickResult>;
+  openFile(filePath: string, request: OpenFileRequest): Promise<PickResult>;
   previewFile?(filePath: string, request: PickRequest): Promise<UiSession>;
   getSession(): UiSession | null;
   videoPath(): string | null;
@@ -482,9 +486,9 @@ export function createAppSession(options: AppSessionOptions): AppSession {
   let videoPath: string | null = null;
   let picking = false;
 
-  async function loadResolvedVideo(targetPath: string, request: PickRequest): Promise<PickResult> {
+  async function loadResolvedVideo(targetPath: string, request: OpenFileRequest): Promise<PickResult> {
     const resolved = path.resolve(targetPath);
-    if (!isReadableVideo(resolved, io.isFile)) {
+    if (request.offlineOnly || !isReadableVideo(resolved, io.isFile)) {
       const offlinePrepared = options.loadOfflineSession?.(resolved, {
         ...config,
         ...request?.settings,
@@ -543,7 +547,7 @@ export function createAppSession(options: AppSessionOptions): AppSession {
         return loadResolvedVideo(picked, request);
       });
     },
-    openFile(filePath: string, request: PickRequest): Promise<PickResult> {
+    openFile(filePath: string, request: OpenFileRequest): Promise<PickResult> {
       return runExclusive(() => loadResolvedVideo(filePath, request));
     },
     async previewFile(filePath: string, request: PickRequest): Promise<UiSession> {
