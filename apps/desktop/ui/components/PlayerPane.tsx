@@ -281,7 +281,7 @@ export function PlayerPane({
         />
       </div>
       {replacePromptPath ? (
-        <ConfirmReplaceDialog filePath={replacePromptPath} onDecision={answerReplace} />
+        <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />
       ) : null}
     </div>
   );
