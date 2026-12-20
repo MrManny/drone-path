@@ -80,6 +80,7 @@ export function TimelinePanel({
   const hasData = !disabled && data !== undefined && (data.lanes.length > 0 || data.shots.length > 0);
   const hasSharpnessLane = Boolean(data?.lanes.some((lane) => lane.metric === 'sharpness'));
   const showSharpnessOptIn = !disabled && !hasSharpnessLane && Boolean(onAnalyzeSharpness);
+  const hasPlot = hasData || showSharpnessOptIn;
   const sharpnessRunning = sharpnessProgress?.phase === 'running';
   const sharpnessPct =
     sharpnessRunning &&
@@ -167,7 +168,7 @@ export function TimelinePanel({
   const track = (
       <div className="track">
         {disabled || offline || !src ? null : <Filmstrip src={src} frames={frames} fps={fps} view={fitted ? undefined : view} />}
-        {!hasData && playhead}
+        {!hasPlot && playhead}
         <input
           ref={scrubRef}
           type="range"
@@ -235,7 +236,7 @@ export function TimelinePanel({
 
   const timelineClasses = [
     'timeline',
-    hasData ? 'timeline-with-data' : '',
+    hasPlot ? 'timeline-with-data' : '',
     hasCenterDistance ? 'timeline-has-center-distance' : '',
   ]
     .filter(Boolean)
@@ -298,7 +299,7 @@ export function TimelinePanel({
           </button>
         </div>
       </div>
-      {hasData ? (
+      {hasPlot ? (
         <div
           className="timeline-plot"
           onPointerMove={(event) => {
@@ -320,7 +321,7 @@ export function TimelinePanel({
           ) : null}
           {ruler}
           {track}
-          {data.shots.length > 0 && (
+          {data && data.shots.length > 0 && (
             <div
               ref={shotsLaneRef}
               className="timeline-lane timeline-shots"
@@ -384,7 +385,7 @@ export function TimelinePanel({
               })}
             </div>
           )}
-          {data.lanes.map(({ metric }, index) => {
+          {(data?.lanes ?? []).map(({ metric }, index) => {
             const isCenterDistance = metric === 'centerDistance';
             return (
               <div
