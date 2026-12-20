@@ -92,6 +92,23 @@ export function PlayerPane({
   );
   const { promptPath: replacePromptPath, confirmReplace, answerReplace } = useReplaceConfirm();
 
+  useEffect(() => {
+    if (!replacePromptPath) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        answerReplace(false);
+        return;
+      }
+      if (event.key !== 'Tab' && event.key !== 'Enter' && event.key !== ' ') {
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [answerReplace, replacePromptPath]);
+
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
