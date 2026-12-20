@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/fs.js';
+import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import {
   DESKTOP_MCP_FLAG,
   parseDesktopMcpArgs,
