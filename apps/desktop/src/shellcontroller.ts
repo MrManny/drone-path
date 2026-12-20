@@ -493,6 +493,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     startExport(raw: unknown, clipPath?: unknown): void {
       if (!exportRunner) throw new Error('export runner not initialized');
+      if (renderQueue?.running()) {
+        throw codedDesktopError('EXPORT_ALREADY_RUNNING', 'a render is already running');
+      }
       const video = resolveExportVideo(clipPath);
       const request = parseExportRequest(raw, config);
       const targetKey = clipPath === undefined ? null : video;
