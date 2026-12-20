@@ -491,6 +491,7 @@ export function ShareConnectView({
           <div className="share-preview-column">
             <SharePrivacyMap
               flights={resolvedScope.flights}
+              allFlights={allFlights}
               scope={scope}
               scopeSummary={scopeSummary}
               redactRadiusM={redactRadiusM}

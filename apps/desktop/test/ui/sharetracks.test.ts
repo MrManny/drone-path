@@ -158,6 +158,22 @@ describe('sharetracks pure helpers', () => {
     expect(unredactedPreview.keptSegments[0]).toHaveLength(6);
   });
 
+  it('uses full-flight endpoints when previewing a clip-filtered flight', () => {
+    const middleClipOnly = makeFlight('flight-austria', [
+      { lat: 46.753, lon: 14.45, tSec: 15 },
+      { lat: 46.755, lon: 14.45, tSec: 25 },
+      { lat: 46.757, lon: 14.45, tSec: 32 },
+    ]);
+    const preview = buildPrivacyPreview([middleClipOnly], 150, [AUSTRIA_FLIGHT]);
+    expect(preview.endpoints).toEqual([
+      { flightId: 'flight-austria', kind: 'takeoff', point: { lat: 46.75, lon: 14.45 } },
+      { flightId: 'flight-austria', kind: 'landing', point: { lat: 46.76, lon: 14.45 } },
+    ]);
+    // Middle clip is >300 m from both real endpoints, so nothing is omitted.
+    expect(preview.omittedSegments).toEqual([]);
+    expect(preview.keptSegments).toHaveLength(1);
+  });
+
   it('detects coincident takeoff and landing points', () => {
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.75005, lon: 14.45 })).toBe(true);
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.76, lon: 14.45 })).toBe(false);

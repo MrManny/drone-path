@@ -179,9 +179,10 @@ function mergeBbox(a: Bbox | null, b: Bbox | null): Bbox | null {
 export function buildPrivacyPreview(
   flights: readonly ArchiveFlightDto[],
   radiusM: number,
+  endpointFlights: readonly ArchiveFlightDto[] = flights,
 ): PrivacyPreviewData {
   const effectiveRadiusM = clampPrivacyRadiusM(radiusM);
-  const endpoints = extractFlightEndpoints(flights);
+  const endpoints = extractFlightEndpoints(endpointFlights);
   const keptSegments: LatLon[][] = [];
   const omittedSegments: LatLon[][] = [];
 

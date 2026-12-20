@@ -13,6 +13,7 @@ import type { ShareScopeKind } from '../lib/sharetracks.js';
 
 export interface SharePrivacyMapProps {
   flights: readonly ArchiveFlightDto[];
+  allFlights?: readonly ArchiveFlightDto[];
   scope: ShareScopeKind;
   scopeSummary: string;
   redactRadiusM: number;
@@ -26,6 +27,7 @@ const PERMANENT_LABEL_FLIGHT_LIMIT = 3;
 
 export function SharePrivacyMap({
   flights,
+  allFlights,
   scope,
   scopeSummary,
   redactRadiusM,
@@ -39,9 +41,15 @@ export function SharePrivacyMap({
   const { leafletRef, mapRef, colorsRef, rendererRef, vectorGroupRef, mapReady } =
     useLeafletMap(hostRef, style);
 
+  const endpointFlights = useMemo(() => {
+    if (!allFlights) return flights;
+    const byId = new Map(allFlights.map((flight) => [flight.flightId, flight]));
+    return flights.map((flight) => byId.get(flight.flightId) ?? flight);
+  }, [allFlights, flights]);
+
   const preview = useMemo(
-    () => buildPrivacyPreview(flights, redactRadiusM),
-    [flights, redactRadiusM],
+    () => buildPrivacyPreview(flights, redactRadiusM, endpointFlights),
+    [endpointFlights, flights, redactRadiusM],
   );
 
   const scopeFitKey = useMemo(
