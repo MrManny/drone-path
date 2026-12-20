@@ -129,19 +129,14 @@ export function MapStudioPanel({
   const [sidecarFormat, setSidecarFormat] = useState<SidecarTrackFormat>('none');
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [customSizeMode, setCustomSizeMode] = useState(false);
-  const [widthDraft, setWidthDraft] = useState(() => String(settings.width));
-  const [heightDraft, setHeightDraft] = useState(() => String(settings.height));
+  const [widthDraft, setWidthDraft] = useState<string | null>(null);
+  const [heightDraft, setHeightDraft] = useState<string | null>(null);
   const [queue, setQueue] = useState<RenderQueueStateDto>(EMPTY_QUEUE);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [pendingOverwrite, setPendingOverwrite] = useState<{
     request: BatchRenderRequest;
     existingCount: number;
   } | null>(null);
-
-  useEffect(() => {
-    setWidthDraft(String(settings.width));
-    setHeightDraft(String(settings.height));
-  }, [settings.height, settings.width]);
 
   useEffect(() => {
     let active = true;
@@ -654,7 +649,7 @@ export function MapStudioPanel({
                 max={3840}
                 step={2}
                 aria-label={t('exportForm.width')}
-                value={widthDraft}
+                value={widthDraft ?? String(settings.width)}
                 onChange={(e) => {
                   const raw = e.target.value;
                   setWidthDraft(raw);
@@ -664,11 +659,12 @@ export function MapStudioPanel({
                   }
                 }}
                 onBlur={() => {
-                  const n = Number(widthDraft);
-                  if (widthDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                    updateSettings({ width: Math.round(n) });
-                  } else {
-                    setWidthDraft(String(settings.width));
+                  if (widthDraft !== null) {
+                    const n = Number(widthDraft);
+                    if (widthDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
+                      updateSettings({ width: Math.round(n) });
+                    }
+                    setWidthDraft(null);
                   }
                 }}
               />
@@ -680,7 +676,7 @@ export function MapStudioPanel({
                 max={3840}
                 step={2}
                 aria-label={t('exportForm.height')}
-                value={heightDraft}
+                value={heightDraft ?? String(settings.height)}
                 onChange={(e) => {
                   const raw = e.target.value;
                   setHeightDraft(raw);
@@ -690,11 +686,12 @@ export function MapStudioPanel({
                   }
                 }}
                 onBlur={() => {
-                  const n = Number(heightDraft);
-                  if (heightDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                    updateSettings({ height: Math.round(n) });
-                  } else {
-                    setHeightDraft(String(settings.height));
+                  if (heightDraft !== null) {
+                    const n = Number(heightDraft);
+                    if (heightDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
+                      updateSettings({ height: Math.round(n) });
+                    }
+                    setHeightDraft(null);
                   }
                 }}
               />
