@@ -218,12 +218,15 @@ export function buildPrivacyPreview(
   if (effectiveRadiusM <= 0) {
     for (const flight of flights) {
       for (const clip of flight.clips) {
+        for (const raw of clip.track) {
+          const recorded = raw.filter(isValidLatLon).length;
+          totalPoints += recorded;
+          keptPointCount += recorded;
+        }
         for (const segment of splitTrackAtAntimeridian(clip.track)) {
           const valid = segment
             .filter(isValidLatLon)
             .map(({ lat, lon }): LatLon => ({ lat, lon }));
-          totalPoints += valid.length;
-          keptPointCount += valid.length;
           if (valid.length >= 2) keptSegments.push(valid);
           else if (valid.length === 1) keptPoints.push(valid[0]);
         }
@@ -248,6 +251,20 @@ export function buildPrivacyPreview(
 
   for (const flight of flights) {
     for (const clip of flight.clips) {
+      // Count recorded points before antimeridian splitting so synthetic ±180° vertices
+      // never inflate totalPoints or mask a zero-trackpoint export.
+      const recordedSegments: LatLon[][] = [];
+      let recordedCount = 0;
+      for (const raw of clip.track) {
+        const recorded = raw
+          .filter(isValidLatLon)
+          .map(({ lat, lon }): LatLon => ({ lat, lon }));
+        if (recorded.length === 0) continue;
+        recordedCount += recorded.length;
+        recordedSegments.push(recorded);
+      }
+      totalPoints += recordedCount;
+
       const split = splitTrackAtAntimeridian(clip.track);
       const validSegments: LatLon[][] = [];
       let clipBox: Bbox | null = clip.bbox;
@@ -256,7 +273,6 @@ export function buildPrivacyPreview(
           .filter(isValidLatLon)
           .map(({ lat, lon }): LatLon => ({ lat, lon }));
         if (segment.length === 0) continue;
-        totalPoints += segment.length;
         validSegments.push(segment);
         if (!clip.bbox) {
           clipBox = mergeBbox(clipBox, segmentBbox(segment));
@@ -271,8 +287,8 @@ export function buildPrivacyPreview(
         : endpointBoxes.map(({ point }) => point);
 
       if (nearbyEndpoints.length === 0) {
+        keptPointCount += recordedCount;
         for (const segment of validSegments) {
-          keptPointCount += segment.length;
           if (segment.length >= 2) keptSegments.push(segment);
           else if (segment.length === 1) keptPoints.push(segment[0]);
         }
@@ -280,11 +296,13 @@ export function buildPrivacyPreview(
       }
 
       const redact = launchRedactor(nearbyEndpoints, effectiveRadiusM);
+      for (const run of redact(recordedSegments)) {
+        keptPointCount += run.length;
+      }
 
       for (const segment of validSegments) {
         const kept = redact([segment]);
         for (const run of kept) {
-          keptPointCount += run.length;
           if (run.length >= 2) keptSegments.push(run);
           else if (run.length === 1) keptPoints.push(run[0]);
         }

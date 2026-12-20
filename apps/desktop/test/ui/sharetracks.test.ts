@@ -290,4 +290,19 @@ describe('sharetracks pure helpers', () => {
       offline: false,
     });
   });
+
+  it('counts unsplit recorded points so antimeridian split vertices cannot mask zero kept trackpoints', () => {
+    const datelineFlight = makeFlight('flight-dateline', [
+      { lat: 0, lon: 179.999, tSec: 0 },
+      { lat: 0, lon: -179.999, tSec: 5 },
+    ]);
+
+    const redacted = buildPrivacyPreview([datelineFlight], 50);
+    expect(redacted.totalPoints).toBe(2);
+    expect(redacted.keptPointCount).toBe(0);
+
+    const unredacted = buildPrivacyPreview([datelineFlight], 0);
+    expect(unredacted.totalPoints).toBe(2);
+    expect(unredacted.keptPointCount).toBe(2);
+  });
 });
