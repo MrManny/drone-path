@@ -15,11 +15,13 @@ import type {
 } from '../../shared/ipc.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import { usePlayerView } from '../hooks/usePlayerView.js';
+import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { tryAppBridge, tryBridgeMethod } from '../lib/backend.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReviewMapMode } from '../lib/layout.js';
+import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { Notice } from './Notice.js';
 import { PlayerHeader } from './PlayerHeader.js';
 import { PlayerInspector } from './PlayerInspector.js';
@@ -88,6 +90,7 @@ export function PlayerPane({
   const [actionNotice, setActionNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(
     null,
   );
+  const { promptPath: replacePromptPath, confirmReplace, answerReplace } = useReplaceConfirm();
 
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -154,6 +157,7 @@ export function PlayerPane({
         session.video.fps > 0 ? view.stageProps.frame.get() / session.video.fps : 0;
       const picked = await pick(tSec);
       if (!picked.ok) return;
+      if (picked.exists && !(await confirmReplace(picked.path))) return;
       const saved = await save({ outPath: picked.path, tSec });
       if (saved.ok) {
         setActionNotice({ kind: 'info', text: t('playerPane.stillSaved') });
@@ -163,7 +167,7 @@ export function PlayerPane({
     } finally {
       setSavingStill(false);
     }
-  }, [session.video.fps, t, view.stageProps.frame]);
+  }, [confirmReplace, session.video.fps, t, view.stageProps.frame]);
 
   const handleExportNleMarkers = useCallback(
     async (format: NleMarkerFormat, markers: NleMarkerInput[]) => {
@@ -175,6 +179,7 @@ export function PlayerPane({
       try {
         const picked = await pick(format);
         if (!picked.ok) return;
+        if (picked.exists && !(await confirmReplace(picked.path))) return;
         const saved = await save({ outPath: picked.path, format, markers });
         if (saved.ok) {
           setActionNotice({ kind: 'info', text: t('playerPane.nleExported') });
@@ -185,7 +190,7 @@ export function PlayerPane({
         setExportingNle(false);
       }
     },
-    [t],
+    [confirmReplace, t],
   );
 
   const handleAnalyzeSharpness = useCallback(async () => {
@@ -275,6 +280,9 @@ export function PlayerPane({
           onExportVideo={onExportVideo}
         />
       </div>
+      {replacePromptPath ? (
+        <ConfirmReplaceDialog filePath={replacePromptPath} onDecision={answerReplace} />
+      ) : null}
     </div>
   );
 }
