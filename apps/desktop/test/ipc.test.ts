@@ -609,7 +609,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(58);
+    expect(new Set(allChannels).size).toBe(61);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -1245,5 +1245,41 @@ describe('archive IPC handlers (#326)', () => {
         settings: settingsPatchOf(DEFAULT_CONFIG),
       }),
     ).rejects.toThrow(`recording is offline or missing: ${archiveClip}`);
+  });
+
+  it('persists AI Allowed Folders and returns launcher config via IPC', async () => {
+    const { controller } = makeController();
+    setup(controller);
+
+    const initial = await invoke(IPC_INVOKE_CHANNELS.getAiAssistantConfig);
+    expect(initial).toEqual({
+      allowedFolders: [],
+      launcher: { command: process.execPath, baseArgs: ['--mcp'] },
+    });
+
+    const folderA = path.join(tmpDir(), 'austria');
+    harness.dialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: [folderA],
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickAiAllowedFolder)).toEqual({
+      ok: true,
+      folder: folderA,
+      allowedFolders: [folderA],
+    });
+
+    harness.dialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: true,
+      filePaths: [],
+    });
+    expect(await invoke(IPC_INVOKE_CHANNELS.pickAiAllowedFolder)).toEqual({
+      ok: false,
+      canceled: true,
+    });
+
+    expect(await invoke(IPC_INVOKE_CHANNELS.removeAiAllowedFolder, folderA)).toEqual({
+      ok: true,
+      allowedFolders: [],
+    });
   });
 });

@@ -403,6 +403,36 @@ function registerArchiveHandlers(controller, devUrl, log) {
 
 /**
  * @param {IpcController} controller
+ * @param {string | null} devUrl
+ */
+function registerAiAssistantHandlers(controller, devUrl) {
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.getAiAssistantConfig, () =>
+    controller.getAiAssistantConfig(),
+  );
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickAiAllowedFolder, async () => {
+    const t = controller.translator();
+    /** @type {Electron.OpenDialogOptions} */
+    const options = {
+      title: t('native.chooseAiAllowedFolder'),
+      properties: ['openDirectory'],
+    };
+    const result = await showDialogWithParent(
+      controller.liveWindow(),
+      dialog.showOpenDialog.bind(dialog),
+      options,
+    );
+    const chosen = result.canceled ? null : (result.filePaths?.[0] ?? null);
+    if (!chosen) return { ok: false, canceled: true };
+    return { ok: true, ...controller.addAiAllowedFolder(chosen) };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.removeAiAllowedFolder, (dir) => ({
+    ok: true,
+    allowedFolders: controller.removeAiAllowedFolder(dir),
+  }));
+}
+
+/**
+ * @param {IpcController} controller
  * @param {IpcHandlersOptions} options
  */
 export function registerIpcHandlers(
@@ -420,4 +450,5 @@ export function registerIpcHandlers(
   registerUpdateHandlers(controller, devUrl);
   registerWindowHandlers(controller, devUrl, onStopExportResponse, onStopExportAck);
   registerArchiveHandlers(controller, devUrl, log);
+  registerAiAssistantHandlers(controller, devUrl);
 }

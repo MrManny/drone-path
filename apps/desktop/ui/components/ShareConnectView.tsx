@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Bot, Check, ChevronDown, FolderOpen, X } from 'lucide-react';
+import { Check, ChevronDown, FolderOpen, X } from 'lucide-react';
 
 import type { MapStyle } from 'drone-path-engine/config';
 import { classifyError, fromIpcFailure, leafName } from '../../shared/errors.js';
@@ -26,6 +26,7 @@ import {
 } from '../lib/sharetracks.js';
 import type { CombinedTrackFormat, ShareScopeKind } from '../lib/sharetracks.js';
 import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
+import { ConnectAiAssistantsView } from './ConnectAiAssistantsView.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { SharePrivacyMap } from './SharePrivacyMap.js';
 
@@ -484,7 +485,9 @@ export function ShareConnectView({
               </div>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <p className="share-ai-subbar-note">{t('shareConnect.aiSubbarNote')}</p>
+        )}
       </div>
 
       {subTab === 'tracks' ? (
@@ -698,15 +701,7 @@ export function ShareConnectView({
           </div>
         </div>
       ) : (
-        <section className="mode-empty-pane" aria-label={t('shareConnect.tabAssistants')}>
-          <div className="mode-empty-card">
-            <div className="mode-empty-icon" aria-hidden="true">
-              <Bot size={22} />
-            </div>
-            <h2 className="mode-empty-title">{t('shareConnect.tabAssistants')}</h2>
-            <p className="mode-empty-body">{t('shareConnect.assistantsPlaceholderBody')}</p>
-          </div>
-        </section>
+        <ConnectAiAssistantsView />
       )}
 
       {replacePromptPath ? (
