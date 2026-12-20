@@ -22,6 +22,7 @@ describe('readArchiveMapColors', () => {
       track: 'rgba(232, 232, 232, 0.75)',
       offlineTrack: 'rgba(232, 232, 232, 0.68)',
       info: '#7fa3c4',
+      danger: '#df5441',
     });
   });
 

@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ArchiveFlightDto } from '../../shared/ipc.js';
+import {
+  buildPrivacyPreview,
+  buildShareExportRequest,
+  clampPrivacyRadiusM,
+  countFlightTags,
+  endpointsAreCoincident,
+  extractFlightEndpoints,
+  filterFlightsByTag,
+  formatFromOutputPath,
+  resolveShareScope,
+} from '../../ui/lib/sharetracks.js';
+
+function makeFlight(
+  flightId: string,
+  points: readonly { lat: number; lon: number; tSec: number }[],
+  tags: string[] = [],
+): ArchiveFlightDto {
+  return {
+    flightId,
+    startMs: 1_770_000_000_000,
+    clips: [
+      {
+        path: `/footage/${flightId}.MP4`,
+        size: 1024,
+        mtimeMs: 1000,
+        status: 'ok',
+        availability: 'online',
+        video: {
+          fps: { num: 30, den: 1, value: 30, str: '30' },
+          frames: 900,
+          width: 1920,
+          height: 1080,
+          durationSec: 30,
+        },
+        cameraCreationTime: '2026-06-01T10:00:00Z',
+        telemetry: { source: 'dvtm', method: 'dvtm', fixCount: points.length, noLock: 0, trackDistanceM: 1000 },
+        bbox: points.length
+          ? {
+              minLat: Math.min(...points.map((p) => p.lat)),
+              maxLat: Math.max(...points.map((p) => p.lat)),
+              minLon: Math.min(...points.map((p) => p.lon)),
+              maxLon: Math.max(...points.map((p) => p.lon)),
+            }
+          : null,
+        track: points.length ? [[...points]] : [],
+        tags,
+        error: null,
+        splitFromKey: null,
+      },
+    ],
+  };
+}
+
+// ~1.1 km north-south track so 150 m redaction leaves a clear middle section.
+const AUSTRIA_FLIGHT = makeFlight(
+  'flight-austria',
+  [
+    { lat: 46.75, lon: 14.45, tSec: 0 },
+    { lat: 46.751, lon: 14.45, tSec: 5 },
+    { lat: 46.753, lon: 14.45, tSec: 15 },
+    { lat: 46.755, lon: 14.45, tSec: 25 },
+    { lat: 46.758, lon: 14.45, tSec: 35 },
+    { lat: 46.76, lon: 14.45, tSec: 45 },
+  ],
+  ['Austria 2026', 'Castle'],
+);
+
+const OTHER_FLIGHT = makeFlight(
+  'flight-other',
+  [
+    { lat: 47.2, lon: 11.4, tSec: 0 },
+    { lat: 47.205, lon: 11.4, tSec: 20 },
+    { lat: 47.21, lon: 11.4, tSec: 40 },
+  ],
+  ['Other'],
+);
+
+describe('sharetracks pure helpers', () => {
+  it('counts distinct flights per tag and sorts by flight count then name', () => {
+    const secondAustria = makeFlight('flight-austria-2', [{ lat: 46.8, lon: 14.5, tSec: 0 }], ['austria 2026']);
+    expect(countFlightTags([AUSTRIA_FLIGHT, OTHER_FLIGHT, secondAustria])).toEqual([
+      { tag: 'Austria 2026', flightCount: 2 },
+      { tag: 'Castle', flightCount: 1 },
+      { tag: 'Other', flightCount: 1 },
+    ]);
+  });
+
+  it('filters flights by tag case-insensitively', () => {
+    expect(filterFlightsByTag([AUSTRIA_FLIGHT, OTHER_FLIGHT], 'austria 2026')).toEqual([AUSTRIA_FLIGHT]);
+    expect(filterFlightsByTag([AUSTRIA_FLIGHT, OTHER_FLIGHT], null)).toEqual([]);
+  });
+
+  it('resolves all, atlas, tag, and selected scopes cleanly', () => {
+    const allFlights = [AUSTRIA_FLIGHT, OTHER_FLIGHT];
+    expect(
+      resolveShareScope({
+        scope: 'all',
+        allFlights,
+        atlasFlights: [OTHER_FLIGHT],
+        atlasExportFlightIds: ['flight-other'],
+        selectedTag: 'Austria 2026',
+        selectedFlightIds: new Set(['flight-austria']),
+      }),
+    ).toEqual({ flights: allFlights });
+
+    expect(
+      resolveShareScope({
+        scope: 'atlas',
+        allFlights,
+        atlasFlights: [OTHER_FLIGHT],
+        atlasExportFlightIds: ['flight-other'],
+        selectedTag: 'Austria 2026',
+        selectedFlightIds: new Set(['flight-austria']),
+      }),
+    ).toEqual({ flights: [OTHER_FLIGHT], flightIds: ['flight-other'] });
+
+    expect(
+      resolveShareScope({
+        scope: 'tag',
+        allFlights,
+        atlasFlights: allFlights,
+        selectedTag: 'Austria 2026',
+        selectedFlightIds: new Set(),
+      }),
+    ).toEqual({ flights: [AUSTRIA_FLIGHT], flightIds: ['flight-austria'] });
+
+    expect(
+      resolveShareScope({
+        scope: 'selected',
+        allFlights,
+        atlasFlights: allFlights,
+        selectedTag: null,
+        selectedFlightIds: new Set(['flight-other']),
+      }),
+    ).toEqual({ flights: [OTHER_FLIGHT], flightIds: ['flight-other'] });
+  });
+
+  it('extracts takeoff and landing endpoints per flight and builds kept vs omitted geometry', () => {
+    const endpoints = extractFlightEndpoints([AUSTRIA_FLIGHT]);
+    expect(endpoints).toEqual([
+      { flightId: 'flight-austria', kind: 'takeoff', point: { lat: 46.75, lon: 14.45 } },
+      { flightId: 'flight-austria', kind: 'landing', point: { lat: 46.76, lon: 14.45 } },
+    ]);
+
+    const redactedPreview = buildPrivacyPreview([AUSTRIA_FLIGHT], 150);
+    expect(redactedPreview.endpoints).toHaveLength(2);
+    expect(redactedPreview.keptSegments.length).toBeGreaterThan(0);
+    expect(redactedPreview.omittedSegments.length).toBeGreaterThan(0);
+    expect(redactedPreview.bounds).not.toBeNull();
+
+    const unredactedPreview = buildPrivacyPreview([AUSTRIA_FLIGHT], 0);
+    expect(unredactedPreview.endpoints).toEqual([]);
+    expect(unredactedPreview.omittedSegments).toEqual([]);
+    expect(unredactedPreview.keptSegments).toHaveLength(1);
+    expect(unredactedPreview.keptSegments[0]).toHaveLength(6);
+  });
+
+  it('detects coincident takeoff and landing points', () => {
+    expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.75005, lon: 14.45 })).toBe(true);
+    expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.76, lon: 14.45 })).toBe(false);
+  });
+
+  it('clamps privacy radius and builds export requests disabling gaze when redacted', () => {
+    expect(clampPrivacyRadiusM(-20)).toBe(0);
+    expect(clampPrivacyRadiusM(999)).toBe(500);
+    expect(clampPrivacyRadiusM(150)).toBe(150);
+    expect(formatFromOutputPath('/out/trip.kmz', 'gpx')).toBe('kmz');
+    expect(formatFromOutputPath('/out/trip.unknown', 'geojson')).toBe('geojson');
+
+    const resolvedScope = { flights: [AUSTRIA_FLIGHT], flightIds: ['flight-austria'] };
+    expect(
+      buildShareExportRequest({
+        outPath: '/out/austria.gpx',
+        format: 'gpx',
+        resolvedScope,
+        redactRadiusM: 150,
+      }),
+    ).toEqual({
+      outPath: '/out/austria.gpx',
+      format: 'gpx',
+      flightIds: ['flight-austria'],
+      redactLaunchM: 150,
+    });
+
+    expect(
+      buildShareExportRequest({
+        outPath: '/out/map.html',
+        format: 'html',
+        resolvedScope,
+        redactRadiusM: 150,
+        offline: true,
+        includeGaze: true,
+      }),
+    ).toEqual({
+      outPath: '/out/map.html',
+      format: 'html',
+      flightIds: ['flight-austria'],
+      redactLaunchM: 150,
+      includeGaze: false,
+      offline: true,
+    });
+
+    expect(
+      buildShareExportRequest({
+        outPath: '/out/map.html',
+        format: 'html',
+        resolvedScope,
+        redactRadiusM: 0,
+        offline: false,
+        includeGaze: true,
+      }),
+    ).toEqual({
+      outPath: '/out/map.html',
+      format: 'html',
+      flightIds: ['flight-austria'],
+      includeGaze: true,
+      offline: false,
+    });
+  });
+});

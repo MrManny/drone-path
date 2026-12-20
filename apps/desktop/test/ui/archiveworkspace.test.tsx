@@ -248,7 +248,7 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Share & Connect' }));
     expect(screen.getByRole('tab', { name: 'Share & Connect', selected: true })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Share & Connect' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Combined Flight Tracks' })).toBeTruthy();
   });
 
   it('keeps the persistent Folders popover accessible across modes with add, rescan, remove, and cleanup', async () => {

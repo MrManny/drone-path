@@ -40,6 +40,7 @@ export interface ArchiveWorkspaceState extends PointQueryState {
   roots: string[];
   offlineRoots: ReadonlySet<string>;
   folderClipCounts: ReadonlyMap<string, number>;
+  allFlights: readonly ArchiveFlightDto[];
   flights: ArchiveFlightDto[];
   mapFlights: readonly ArchiveFlightDto[];
   libraryBounds: Bbox | null;
@@ -465,6 +466,17 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     return { recordings, offline };
   }, [activeFilterCount, offlineCount, totalCount, visibleFlights]);
 
+  const allDisplayFlights = useMemo(() => {
+    if (detailTracksByPath.size === 0) return flights;
+    return flights.map((flight) => ({
+      ...flight,
+      clips: flight.clips.map((clip) => {
+        const detailTrack = detailTracksByPath.get(clip.path);
+        return detailTrack ? { ...clip, track: detailTrack } : clip;
+      }),
+    }));
+  }, [detailTracksByPath, flights]);
+
   const displayFlights = useMemo(() => {
     if (detailTracksByPath.size === 0) return visibleFlights;
     return visibleFlights.map((flight) => ({
@@ -497,6 +509,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     roots,
     offlineRoots,
     folderClipCounts,
+    allFlights: allDisplayFlights,
     flights: displayFlights,
     mapFlights,
     libraryBounds,
