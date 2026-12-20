@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
+  assertWritablePathInAllowedRoots,
   canonicalizePath,
   findAllowedRoot,
   isPathInAllowedRoots,
@@ -129,5 +130,23 @@ describe('assertNotArchiveDb', () => {
       /output path cannot overwrite the archive database/,
     );
     expect(() => assertNotArchiveDb(path.join(root, 'markers.csv'), db)).not.toThrow();
+  });
+});
+
+describe('assertWritablePathInAllowedRoots', () => {
+  it('allows writes inside mounted roots and rejects writes targeting disconnected roots', () => {
+    const base = tmpDir();
+    const online = path.join(base, 'online');
+    const offline = path.join(base, 'offline-ssd', 'trips');
+    fs.mkdirSync(online, { recursive: true });
+    const allowedRoots = resolveAllowedRoots([online, offline]);
+
+    expect(
+      assertWritablePathInAllowedRoots(path.join(online, 'nested', 'markers.csv'), allowedRoots),
+    ).toBe(path.join(fs.realpathSync(online), 'nested', 'markers.csv'));
+
+    expect(() =>
+      assertWritablePathInAllowedRoots(path.join(offline, 'markers.csv'), allowedRoots),
+    ).toThrow(/currently offline or unavailable for writing/);
   });
 });

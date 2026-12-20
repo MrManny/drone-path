@@ -138,6 +138,34 @@ export function assertPathInAllowedRoots(
   return canonical;
 }
 
+/**
+ * Verifies that `targetPath` is inside an allowed root AND that the containing
+ * allowed root currently exists as a directory on disk, so writes never create
+ * phantom folders under an unmounted external drive mount point.
+ */
+export function assertWritablePathInAllowedRoots(
+  targetPath: string,
+  allowedRoots: readonly string[],
+): string {
+  const canonical = canonicalizePath(targetPath);
+  const root = findAllowedRoot(canonical, allowedRoots);
+  if (root === undefined) {
+    throw new Error(`path is outside allowed roots: ${targetPath}`);
+  }
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(root);
+  } catch (err) {
+    throw new Error(`allowed root is currently offline or unavailable for writing: ${root}`, {
+      cause: err,
+    });
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`allowed root is not a directory: ${root}`);
+  }
+  return canonical;
+}
+
 export function assertNotArchiveDb(outputPath: string, archiveDb: string): void {
   assertNotArchiveFiles(outputPath, archiveDb, 'output path cannot overwrite the archive database');
 }
