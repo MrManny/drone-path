@@ -127,13 +127,21 @@ export function MapStudioPanel({
 
   const [outDir, setOutDir] = useState<string | null>(null);
   const [sidecarFormat, setSidecarFormat] = useState<SidecarTrackFormat>('none');
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [customSizeMode, setCustomSizeMode] = useState(false);
+  const [widthDraft, setWidthDraft] = useState(() => String(settings.width));
+  const [heightDraft, setHeightDraft] = useState(() => String(settings.height));
   const [queue, setQueue] = useState<RenderQueueStateDto>(EMPTY_QUEUE);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [pendingOverwrite, setPendingOverwrite] = useState<{
     request: BatchRenderRequest;
     existingCount: number;
   } | null>(null);
+
+  useEffect(() => {
+    setWidthDraft(String(settings.width));
+    setHeightDraft(String(settings.height));
+  }, [settings.height, settings.width]);
 
   useEffect(() => {
     let active = true;
@@ -166,19 +174,26 @@ export function MapStudioPanel({
   }, []);
 
   const updateSettings = useCallback(
-    (patch: ConfigOverrides): boolean => {
+    (patch: ConfigOverrides, preservePreset = false): boolean => {
       const next = patchConfig(settings, patch);
       if (!next) return false;
+      if (!preservePreset) setSelectedPresetId(null);
+      setPendingOverwrite(null);
       onSettingsChange(next);
       return true;
     },
     [onSettingsChange, settings],
   );
 
-  const matchedPreset = useMemo(
-    () => presets.find((preset) => settingsMatchPreset(settings, preset.settings)) ?? null,
-    [presets, settings],
-  );
+  const activePreset = useMemo(() => {
+    if (selectedPresetId) {
+      const chosen = presets.find(
+        (preset) => preset.id === selectedPresetId && settingsMatchPreset(settings, preset.settings),
+      );
+      if (chosen) return chosen;
+    }
+    return presets.find((preset) => settingsMatchPreset(settings, preset.settings)) ?? null;
+  }, [presets, selectedPresetId, settings]);
 
   const matchedSizePreset = SIZE_PRESETS.find(
     (p) => p.width === settings.width && p.height === settings.height,
@@ -196,7 +211,8 @@ export function MapStudioPanel({
     setPresetError(null);
     const chosen = presets.find((preset) => preset.id === id);
     if (!chosen) return;
-    updateSettings(chosen.settings);
+    setSelectedPresetId(chosen.id);
+    updateSettings(chosen.settings, true);
   };
 
   const handleSavePreset = async () => {
@@ -214,20 +230,22 @@ export function MapStudioPanel({
       return;
     }
     setPresets(result.presets);
+    setSelectedPresetId(result.preset.id);
     setPresetName('');
     setSavingPreset(false);
   };
 
   const handleDeletePreset = async () => {
-    if (!matchedPreset || matchedPreset.builtIn) return;
+    if (!activePreset || activePreset.builtIn) return;
     const remove = tryBridgeMethod('deleteMapPreset');
     if (!remove) return;
     setPresetError(null);
-    const result = await remove(matchedPreset.id);
+    const result = await remove(activePreset.id);
     if (!result.ok) {
       setPresetError(describeError(result, t).text);
       return;
     }
+    setSelectedPresetId(null);
     setPresets(result.presets);
   };
 
@@ -241,6 +259,7 @@ export function MapStudioPanel({
       setRenderError(describeError(result, t).text);
       return;
     }
+    setPendingOverwrite(null);
     setOutDir(result.dir);
   };
 
@@ -382,7 +401,7 @@ export function MapStudioPanel({
         <div className={styles.sectionHeader}>
           <h3 className={styles.sectionTitle}>{t('mapStudio.presetsHeading')}</h3>
           <div className={styles.inlineActions}>
-            {matchedPreset && !matchedPreset.builtIn ? (
+            {activePreset && !activePreset.builtIn ? (
               <button
                 type="button"
                 className={styles.iconBtn}
@@ -410,10 +429,10 @@ export function MapStudioPanel({
         <select
           className={styles.select}
           aria-label={t('mapStudio.presetSelectLabel')}
-          value={matchedPreset ? matchedPreset.id : 'custom'}
+          value={activePreset ? activePreset.id : 'custom'}
           onChange={(e) => handleSelectPreset(e.target.value)}
         >
-          {!matchedPreset ? (
+          {!activePreset ? (
             <option value="custom">{t('mapStudio.customPreset')}</option>
           ) : null}
           {presets.map((preset) => (
@@ -635,11 +654,21 @@ export function MapStudioPanel({
                 max={3840}
                 step={2}
                 aria-label={t('exportForm.width')}
-                value={settings.width}
+                value={widthDraft}
                 onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 320 && n <= 3840) {
+                  const raw = e.target.value;
+                  setWidthDraft(raw);
+                  const n = Number(raw);
+                  if (raw !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
                     updateSettings({ width: Math.round(n) });
+                  }
+                }}
+                onBlur={() => {
+                  const n = Number(widthDraft);
+                  if (widthDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
+                    updateSettings({ width: Math.round(n) });
+                  } else {
+                    setWidthDraft(String(settings.width));
                   }
                 }}
               />
@@ -651,11 +680,21 @@ export function MapStudioPanel({
                 max={3840}
                 step={2}
                 aria-label={t('exportForm.height')}
-                value={settings.height}
+                value={heightDraft}
                 onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isFinite(n) && n >= 320 && n <= 3840) {
+                  const raw = e.target.value;
+                  setHeightDraft(raw);
+                  const n = Number(raw);
+                  if (raw !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
                     updateSettings({ height: Math.round(n) });
+                  }
+                }}
+                onBlur={() => {
+                  const n = Number(heightDraft);
+                  if (heightDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
+                    updateSettings({ height: Math.round(n) });
+                  } else {
+                    setHeightDraft(String(settings.height));
                   }
                 }}
               />
@@ -699,7 +738,10 @@ export function MapStudioPanel({
                 className={styles.iconBtn}
                 title={t('mapStudio.outputFolderReset')}
                 aria-label={t('mapStudio.outputFolderReset')}
-                onClick={() => setOutDir(null)}
+                onClick={() => {
+                  setPendingOverwrite(null);
+                  setOutDir(null);
+                }}
               >
                 <X size={13} aria-hidden="true" />
               </button>
@@ -722,7 +764,10 @@ export function MapStudioPanel({
             id="map-studio-sidecar"
             className={styles.select}
             value={sidecarFormat}
-            onChange={(e) => setSidecarFormat(e.target.value as SidecarTrackFormat)}
+            onChange={(e) => {
+              setPendingOverwrite(null);
+              setSidecarFormat(e.target.value as SidecarTrackFormat);
+            }}
           >
             {SIDECAR_TRACK_FORMATS.map((format) => (
               <option key={format} value={format}>
