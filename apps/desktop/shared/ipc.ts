@@ -422,6 +422,7 @@ export interface ArchivePointShotMatch {
   meanCenterDistancePct: number | null;
   framingStability: number | null;
   closestSampleTimeSec: number | null;
+  footprint?: GroundFootprint;
 }
 
 export type ArchivePointFramingOptions = PointFramingOptions;

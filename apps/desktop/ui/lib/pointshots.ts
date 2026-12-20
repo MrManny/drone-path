@@ -38,8 +38,15 @@ export interface PreviewTrackSection {
 }
 
 export interface LandmarkGazeCone {
+  key: string;
   clipPath: string;
   footprint: GroundFootprint;
+}
+
+export function landmarkShotKey(
+  shot: Pick<ArchivePointShotMatch, 'startSec' | 'endSec'> & { clip: { path: string } },
+): string {
+  return `${shot.clip.path}#${shot.startSec}-${shot.endSec}`;
 }
 
 export interface LandmarkProximitySummary {
@@ -81,22 +88,37 @@ export function landmarkShotKeyframeSec(
   return (shot.startSec + shot.endSec) / 2;
 }
 
-/** Extracts camera view cones and nearby SRT/track fallback hits from `findArchiveAtPoint` results. */
+/** Extracts per-pass camera view cones and nearby SRT/track fallback hits from landmark query results. */
 export function partitionLandmarkProximityHits(
   hits: readonly ArchiveNearHit[] | null,
   shots: readonly ArchivePointShotMatch[] | null,
 ): LandmarkProximitySummary {
   const gazeCones: LandmarkGazeCone[] = [];
-  const seenCones = new Set<string>();
+  const seenConeKeys = new Set<string>();
+  const shotConeClipPaths = new Set<string>();
   const shotClipPaths = new Set((shots ?? []).map((shot) => shot.clip.path));
   const seenTrackPaths = new Set<string>();
   const srtNearbyHits: ArchiveNearHit[] = [];
   const allNearbyTrackHits: ArchiveNearHit[] = [];
 
+  for (const shot of shots ?? []) {
+    if (!shot.footprint) continue;
+    const key = landmarkShotKey(shot);
+    if (seenConeKeys.has(key)) continue;
+    seenConeKeys.add(key);
+    shotConeClipPaths.add(shot.clip.path);
+    gazeCones.push({ key, clipPath: shot.clip.path, footprint: shot.footprint });
+  }
+
   for (const hit of hits ?? []) {
-    if (hit.matchType === 'gaze' && hit.footprint && !seenCones.has(hit.clip.path)) {
-      seenCones.add(hit.clip.path);
-      gazeCones.push({ clipPath: hit.clip.path, footprint: hit.footprint });
+    if (
+      hit.matchType === 'gaze' &&
+      hit.footprint &&
+      !shotConeClipPaths.has(hit.clip.path) &&
+      !seenConeKeys.has(hit.clip.path)
+    ) {
+      seenConeKeys.add(hit.clip.path);
+      gazeCones.push({ key: hit.clip.path, clipPath: hit.clip.path, footprint: hit.footprint });
     } else if (hit.matchType === 'track' && !seenTrackPaths.has(hit.clip.path)) {
       seenTrackPaths.add(hit.clip.path);
       if (!shotClipPaths.has(hit.clip.path)) {

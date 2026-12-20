@@ -21,7 +21,7 @@ export interface PointQueryOverlayOptions {
   pointCoordLabel?: string | null;
   gazeCones?: readonly LandmarkGazeCone[];
   showCameraCones?: boolean;
-  hoveredShotClipPath?: string | null;
+  hoveredShotKey?: string | null;
   previewTrackSection?: PreviewTrackSection | null;
   /** The shared-start chooser hides overlays while it is open. */
   sharedStartId: string | null;
@@ -38,7 +38,7 @@ export function usePointQueryOverlays(
     pointCoordLabel = null,
     gazeCones = [],
     showCameraCones = true,
-    hoveredShotClipPath = null,
+    hoveredShotKey = null,
     previewTrackSection = null,
     sharedStartId,
     onPointQuery,
@@ -154,8 +154,8 @@ export function usePointQueryOverlays(
     const renderer = rendererRef.current ?? undefined;
     const created: Leaflet.Polygon[] = [];
     const ordered = [...gazeCones].sort((a, b) => {
-      const aHot = a.clipPath === hoveredShotClipPath ? 1 : 0;
-      const bHot = b.clipPath === hoveredShotClipPath ? 1 : 0;
+      const aHot = a.key === hoveredShotKey ? 1 : 0;
+      const bHot = b.key === hoveredShotKey ? 1 : 0;
       return aHot - bHot;
     });
 
@@ -166,7 +166,7 @@ export function usePointQueryOverlays(
       ) {
         continue;
       }
-      const isActive = hoveredShotClipPath !== null && cone.clipPath === hoveredShotClipPath;
+      const isActive = hoveredShotKey !== null && cone.key === hoveredShotKey;
       const vertices: Leaflet.LatLngTuple[] = cone.footprint.map(({ lat, lon }) => [
         lat,
         unwrapLongitude(lon, pointQueryCoord.lon),
@@ -204,7 +204,7 @@ export function usePointQueryOverlays(
   }, [
     colorsRef,
     gazeCones,
-    hoveredShotClipPath,
+    hoveredShotKey,
     leafletRef,
     mapReady,
     mapRef,

@@ -274,4 +274,42 @@ describe('pointshots helpers', () => {
     expect(zeroGaze.allNearbyTrackHits).toHaveLength(1);
     expect(zeroGaze.showFallbackBanner).toBe(true);
   });
+
+  it('emits distinct per-pass gaze cones when a single clip frames the landmark in multiple passes', () => {
+    const pass1Footprint = [
+      { lat: 46.75, lon: 14.45 },
+      { lat: 46.76, lon: 14.45 },
+      { lat: 46.76, lon: 14.46 },
+    ];
+    const pass2Footprint = [
+      { lat: 46.74, lon: 14.44 },
+      { lat: 46.755, lon: 14.44 },
+      { lat: 46.755, lon: 14.455 },
+    ];
+    const pass1 = makeShot({
+      clipKey: 'multi-pass',
+      startSec: 10,
+      endSec: 18,
+      footprint: pass1Footprint,
+    });
+    const pass2 = makeShot({
+      clipKey: 'multi-pass',
+      startSec: 45,
+      endSec: 54,
+      footprint: pass2Footprint,
+    });
+    const nearHit = {
+      clip: pass1.clip,
+      tSec: 10,
+      distanceM: 0,
+      matchType: 'gaze',
+      footprint: pass1Footprint,
+    } as unknown as ArchiveNearHit;
+
+    const summary = partitionLandmarkProximityHits([nearHit], [pass1, pass2]);
+    expect(summary.gazeCones).toEqual([
+      { key: '/clips/multi-pass.mp4#10-18', clipPath: '/clips/multi-pass.mp4', footprint: pass1Footprint },
+      { key: '/clips/multi-pass.mp4#45-54', clipPath: '/clips/multi-pass.mp4', footprint: pass2Footprint },
+    ]);
+  });
 });
