@@ -12,6 +12,7 @@ import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import { appBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import {
+  buildPrivacyPreview,
   buildShareExportRequest,
   clampPrivacyRadiusM,
   COMBINED_TRACK_FORMATS,
@@ -28,6 +29,7 @@ import type { CombinedTrackFormat, ShareScopeKind } from '../lib/sharetracks.js'
 import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { ConnectAiAssistantsView } from './ConnectAiAssistantsView.js';
 import { ErrorNotice } from './ErrorNotice.js';
+import { Notice } from './Notice.js';
 import { SharePrivacyMap } from './SharePrivacyMap.js';
 
 export type ShareSubTab = 'tracks' | 'assistants';
@@ -215,6 +217,16 @@ export function ShareConnectView({
   }, []);
 
   const redacted = redactRadiusM > 0;
+  const endpointFlights = useMemo(() => {
+    const byId = new Map(allFlights.map((flight) => [flight.flightId, flight]));
+    return resolvedScope.flights.map((flight) => byId.get(flight.flightId) ?? flight);
+  }, [allFlights, resolvedScope.flights]);
+  const privacyPreview = useMemo(
+    () => buildPrivacyPreview(resolvedScope.flights, redactRadiusM, endpointFlights),
+    [endpointFlights, redactRadiusM, resolvedScope.flights],
+  );
+  const allPointsRedacted =
+    redacted && privacyPreview.totalPoints > 0 && privacyPreview.keptPointCount === 0;
   const exportBlockedReason = scanning
     ? t('archiveWorkspace.exportWaitForScan')
     : resolvedScope.flights.length === 0
@@ -496,6 +508,7 @@ export function ShareConnectView({
             <SharePrivacyMap
               flights={resolvedScope.flights}
               allFlights={allFlights}
+              preview={privacyPreview}
               scope={scope}
               scopeSummary={scopeSummary}
               redactRadiusM={redactRadiusM}
@@ -560,6 +573,11 @@ export function ShareConnectView({
                   {t('shareConnect.privacyTickMax', { radius: MAX_PRIVACY_RADIUS_M })}
                 </button>
               </div>
+              {allPointsRedacted ? (
+                <Notice tone="warning">
+                  {t('shareConnect.privacyAllRedacted', { radius: redactRadiusM })}
+                </Notice>
+              ) : null}
             </div>
           </div>
 

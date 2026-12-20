@@ -307,4 +307,50 @@ describe('ShareConnectView', () => {
       screen.getByText('Add a footage folder to preview and export combined flight tracks.'),
     ).toBeTruthy();
   });
+
+  it('warns inline when privacy redaction removes every trackpoint and clears when lowered', () => {
+    installBridge();
+    const shortFlight: ArchiveFlightDto = {
+      ...AUSTRIA_FLIGHT,
+      flightId: 'flight-short',
+      name: 'Short Hover',
+      clips: [
+        {
+          ...AUSTRIA_FLIGHT.clips[0],
+          path: '/flights/short/DJI_0001.MP4',
+          track: [
+            [
+              { lat: 46.75, lon: 14.45, tSec: 0 },
+              { lat: 46.7503, lon: 14.45, tSec: 5 },
+              { lat: 46.7505, lon: 14.45, tSec: 10 },
+            ],
+          ],
+        },
+      ],
+    };
+
+    render(
+      <LanguageProvider locale="en">
+        <ShareConnectView
+          allFlights={[shortFlight]}
+          atlasFlights={[shortFlight]}
+          selectedClipPath={null}
+          scanning={false}
+          hasFolders={true}
+          mapStyle="satellite"
+          dateFormat={DATE_FORMAT}
+          onAddFolder={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+
+    expect(
+      screen.getByText(/150 m privacy radius removes every trackpoint in this scope/i),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Off (0 m)' }));
+    expect(
+      screen.queryByText(/privacy radius removes every trackpoint in this scope/i),
+    ).toBeNull();
+  });
 });

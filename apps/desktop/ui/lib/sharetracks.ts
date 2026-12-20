@@ -34,6 +34,8 @@ export interface PrivacyPreviewData {
   keptSegments: LatLon[][];
   keptPoints: LatLon[];
   omittedSegments: LatLon[][];
+  totalPoints: number;
+  keptPointCount: number;
   bounds: Bbox | null;
 }
 
@@ -210,6 +212,8 @@ export function buildPrivacyPreview(
   const keptSegments: LatLon[][] = [];
   const keptPoints: LatLon[] = [];
   const omittedSegments: LatLon[][] = [];
+  let totalPoints = 0;
+  let keptPointCount = 0;
 
   if (effectiveRadiusM <= 0) {
     for (const flight of flights) {
@@ -218,13 +222,23 @@ export function buildPrivacyPreview(
           const valid = segment
             .filter(isValidLatLon)
             .map(({ lat, lon }): LatLon => ({ lat, lon }));
+          totalPoints += valid.length;
+          keptPointCount += valid.length;
           if (valid.length >= 2) keptSegments.push(valid);
           else if (valid.length === 1) keptPoints.push(valid[0]);
         }
       }
     }
     const bounds = computeItemsBounds(extractClipSpatialItems(flights));
-    return { endpoints: [], keptSegments, keptPoints, omittedSegments, bounds };
+    return {
+      endpoints: [],
+      keptSegments,
+      keptPoints,
+      omittedSegments,
+      totalPoints,
+      keptPointCount,
+      bounds,
+    };
   }
 
   const endpointBoxes = endpoints.map(({ point }) => ({
@@ -242,6 +256,7 @@ export function buildPrivacyPreview(
           .filter(isValidLatLon)
           .map(({ lat, lon }): LatLon => ({ lat, lon }));
         if (segment.length === 0) continue;
+        totalPoints += segment.length;
         validSegments.push(segment);
         if (!clip.bbox) {
           clipBox = mergeBbox(clipBox, segmentBbox(segment));
@@ -257,6 +272,7 @@ export function buildPrivacyPreview(
 
       if (nearbyEndpoints.length === 0) {
         for (const segment of validSegments) {
+          keptPointCount += segment.length;
           if (segment.length >= 2) keptSegments.push(segment);
           else if (segment.length === 1) keptPoints.push(segment[0]);
         }
@@ -268,6 +284,7 @@ export function buildPrivacyPreview(
       for (const segment of validSegments) {
         const kept = redact([segment]);
         for (const run of kept) {
+          keptPointCount += run.length;
           if (run.length >= 2) keptSegments.push(run);
           else if (run.length === 1) keptPoints.push(run[0]);
         }
@@ -308,7 +325,15 @@ export function buildPrivacyPreview(
     bounds = mergeBbox(bounds, box);
   }
 
-  return { endpoints, keptSegments, keptPoints, omittedSegments, bounds };
+  return {
+    endpoints,
+    keptSegments,
+    keptPoints,
+    omittedSegments,
+    totalPoints,
+    keptPointCount,
+    bounds,
+  };
 }
 
 /** Deduplicates nearby takeoff/landing labels on the same flight so permanent tooltips never collide. */
