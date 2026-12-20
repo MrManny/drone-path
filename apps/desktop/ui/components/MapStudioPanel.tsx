@@ -169,10 +169,9 @@ export function MapStudioPanel({
   }, []);
 
   const updateSettings = useCallback(
-    (patch: ConfigOverrides, preservePreset = false): boolean => {
+    (patch: ConfigOverrides): boolean => {
       const next = patchConfig(settings, patch);
       if (!next) return false;
-      if (!preservePreset) setSelectedPresetId(null);
       setPendingOverwrite(null);
       onSettingsChange(next);
       return true;
@@ -207,7 +206,7 @@ export function MapStudioPanel({
     const chosen = presets.find((preset) => preset.id === id);
     if (!chosen) return;
     setSelectedPresetId(chosen.id);
-    updateSettings(chosen.settings, true);
+    updateSettings(chosen.settings);
   };
 
   const handleSavePreset = async () => {
@@ -650,14 +649,7 @@ export function MapStudioPanel({
                 step={2}
                 aria-label={t('exportForm.width')}
                 value={widthDraft ?? String(settings.width)}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setWidthDraft(raw);
-                  const n = Number(raw);
-                  if (raw !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                    updateSettings({ width: Math.round(n) });
-                  }
-                }}
+                onChange={(e) => setWidthDraft(e.target.value)}
                 onBlur={() => {
                   if (widthDraft !== null) {
                     const n = Number(widthDraft);
@@ -666,6 +658,9 @@ export function MapStudioPanel({
                     }
                     setWidthDraft(null);
                   }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
               <span className={styles.sizeTimes} aria-hidden="true">×</span>
@@ -677,14 +672,7 @@ export function MapStudioPanel({
                 step={2}
                 aria-label={t('exportForm.height')}
                 value={heightDraft ?? String(settings.height)}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setHeightDraft(raw);
-                  const n = Number(raw);
-                  if (raw !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                    updateSettings({ height: Math.round(n) });
-                  }
-                }}
+                onChange={(e) => setHeightDraft(e.target.value)}
                 onBlur={() => {
                   if (heightDraft !== null) {
                     const n = Number(heightDraft);
@@ -693,6 +681,9 @@ export function MapStudioPanel({
                     }
                     setHeightDraft(null);
                   }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
             </div>
