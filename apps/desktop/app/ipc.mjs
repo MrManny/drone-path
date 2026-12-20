@@ -255,19 +255,13 @@ function registerTrackHandlers(controller, devUrl, log) {
     const { defaultPath, format: targetFormat, t } = controller.beginNleMarkersPick(format);
     const filters =
       targetFormat === 'fcpxml'
-        ? [
-            { name: 'Final Cut Pro XML (*.fcpxml)', extensions: ['fcpxml'] },
-            { name: 'DaVinci Resolve CSV (*.csv)', extensions: ['csv'] },
-          ]
-        : [
-            { name: 'DaVinci Resolve CSV (*.csv)', extensions: ['csv'] },
-            { name: 'Final Cut Pro XML (*.fcpxml)', extensions: ['fcpxml'] },
-          ];
+        ? [{ name: 'Final Cut Pro XML (*.fcpxml)', extensions: ['fcpxml'] }]
+        : [{ name: 'DaVinci Resolve CSV (*.csv)', extensions: ['csv'] }];
     const result = await pickSavePath(controller, {
       title: t('native.exportNleMarkers'),
       defaultPath,
       filters,
-      extensions: ['csv', 'fcpxml'],
+      extensions: [targetFormat],
       defaultExtension: targetFormat,
     });
     if (result.ok) controller.approveNleOut(result.path);
