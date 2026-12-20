@@ -21,7 +21,11 @@ import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/deskto
 import { archiveDbPath } from 'drone-path-archive/paths';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { createExportRunner } from '../dist/exportjob.js';
-import { parseDesktopMcpArgs, resolveBundledMcpLauncher } from '../dist/mcplauncher.js';
+import {
+  parseDesktopMcpArgs,
+  resolveBundledMcpLauncher,
+  resolveBundledMcpModulePath,
+} from '../dist/mcplauncher.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { planByteRange } from 'drone-path-engine/range';
@@ -646,7 +650,8 @@ async function startup() {
  */
 async function runDesktopMcp(args) {
   try {
-    const { runMcp } = await import('drone-path/mcp');
+    const mcpModulePath = resolveBundledMcpModulePath(import.meta.dirname);
+    const { runMcp } = await import(pathToFileURL(mcpModulePath).href);
     await runMcp(args);
     app.exit(0);
   } catch (e) {

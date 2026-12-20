@@ -1,11 +1,14 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/fs.js';
 import {
   DESKTOP_MCP_FLAG,
   parseDesktopMcpArgs,
   resolveBundledMcpLauncher,
+  resolveBundledMcpModulePath,
 } from '../src/mcplauncher.js';
 
 describe('parseDesktopMcpArgs', () => {
@@ -118,5 +121,21 @@ describe('resolveBundledMcpLauncher', () => {
       baseArgs: ['--mcp'],
       archiveDb: customDb,
     });
+  });
+});
+
+describe('resolveBundledMcpModulePath', () => {
+  afterEach(cleanupTmpDirs);
+
+  it('finds node_modules/drone-path/dist/mcp-cli.js even when app package.json is named drone-path', () => {
+    const appRoot = tmpDir();
+    const appDir = path.join(appRoot, 'app');
+    const mcpEntry = path.join(appRoot, 'node_modules', 'drone-path', 'dist', 'mcp-cli.js');
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.mkdirSync(path.dirname(mcpEntry), { recursive: true });
+    fs.writeFileSync(path.join(appRoot, 'package.json'), JSON.stringify({ name: 'drone-path' }));
+    fs.writeFileSync(mcpEntry, 'export async function runMcp() {}\n');
+
+    expect(resolveBundledMcpModulePath(appDir)).toBe(mcpEntry);
   });
 });

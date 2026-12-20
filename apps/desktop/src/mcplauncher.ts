@@ -1,9 +1,29 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { pathKey } from 'drone-path-core/paths';
 import type { AiAssistantLauncher } from '#shared/ipc.js';
 
 export const DESKTOP_MCP_FLAG = '--mcp';
+
+/**
+ * Resolves the bundled `drone-path` MCP entrypoint directly from `node_modules`
+ * instead of bare-specifier `drone-path/mcp`, because packaged Desktop builds
+ * set `extraMetadata.name = "drone-path"` on the app's own `package.json`
+ * (which would otherwise self-reference and fail with ERR_PACKAGE_PATH_NOT_EXPORTED).
+ */
+export function resolveBundledMcpModulePath(startDir: string): string {
+  let dir = path.resolve(startDir);
+  for (;;) {
+    const candidate = path.join(dir, 'node_modules', 'drone-path', 'dist', 'mcp-cli.js');
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      throw new Error('bundled MCP server module (drone-path/dist/mcp-cli.js) was not found');
+    }
+    dir = parent;
+  }
+}
 
 export interface BundledMcpLauncherOptions {
   execPath: string;
