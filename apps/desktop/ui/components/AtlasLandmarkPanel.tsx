@@ -234,7 +234,7 @@ export function AtlasLandmarkPanel({
               const isOffline =
                 shot.availability === 'offline' || shot.clip.availability === 'offline';
               const cannotOpen = isOffline || !onOpenClip;
-              const thumbnailPosterId = shot.posterId ?? shot.clip.posterId;
+              const thumbnailPosterId = shot.posterId;
               const isSelected = selectedShotKey === shotKey;
 
               return (
