@@ -157,7 +157,10 @@ export function ArchiveWorkspace({
       setStudioRequest(null);
     }
   }
-  if (pendingStudioClipPath !== null && openState.phase === 'failed') {
+  if (
+    pendingStudioClipPath !== null &&
+    (openState.kind === 'error' || openState.kind === 'canceled')
+  ) {
     setPendingStudioClipPath(null);
   }
 
@@ -999,7 +1002,7 @@ export function ArchiveWorkspace({
                     onSelectClip={handleSelectClipFromMap}
                     onOpenClip={openFromArchive}
                     onExportMapVideo={(clip) => {
-                      if (loaded?.value.filePath === clip.path) {
+                      if (loaded?.value.filePath === clip.path && !loaded.value.offline) {
                         openMapStudio();
                         return;
                       }
