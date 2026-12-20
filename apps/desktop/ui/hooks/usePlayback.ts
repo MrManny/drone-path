@@ -49,6 +49,7 @@ export function usePlayback(
   const timeRef = useRef<HTMLSpanElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const replayFrameRef = useRef<((frame: number) => void) | null>(null);
+  const scrubReadoutRef = useRef(scrubReadout);
   const latestIndexRef = useRef(initialFrame);
   const driverRef = useRef<ReturnType<typeof createFrameDriver> | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
@@ -56,6 +57,10 @@ export function usePlayback(
   const [playing, setPlaying] = useState(false);
   const [playbackRate, setPlaybackRateState] = useState(1);
   const [frameStore] = useState(() => createFrameStore(initialFrame));
+
+  useEffect(() => {
+    scrubReadoutRef.current = scrubReadout;
+  }, [scrubReadout]);
 
   const publishFrame = useCallback(
     (i: number) => {
@@ -66,11 +71,11 @@ export function usePlayback(
       const readout = formatTimeReadout(i, video.fps, durationSec);
       if (scrubRef.current) {
         scrubRef.current.value = String(i);
-        scrubRef.current.setAttribute('aria-valuetext', scrubReadout?.(i) ?? readout);
+        scrubRef.current.setAttribute('aria-valuetext', scrubReadoutRef.current?.(i) ?? readout);
       }
       if (timeRef.current) timeRef.current.textContent = readout;
     },
-    [durationSec, frameStore, scrubReadout, video.fps],
+    [durationSec, frameStore, video.fps],
   );
 
   const handleScene = useCallback((scene: Scene) => {
@@ -106,7 +111,7 @@ export function usePlayback(
         const readout = formatTimeReadout(i, video.fps, durationSec);
         if (scrubRef.current) {
           scrubRef.current.value = String(i);
-          scrubRef.current.setAttribute('aria-valuetext', scrubReadout?.(i) ?? readout);
+          scrubRef.current.setAttribute('aria-valuetext', scrubReadoutRef.current?.(i) ?? readout);
         }
         if (timeRef.current) timeRef.current.textContent = readout;
       },
@@ -118,7 +123,7 @@ export function usePlayback(
       driver.stop();
       driverRef.current = null;
     };
-  }, [video, durationSec, initialFrame, frameStore, offline, publishFrame, scrubReadout]);
+  }, [video, durationSec, initialFrame, frameStore, offline, publishFrame]);
 
   const setPlaybackRate = useCallback((rate: number) => {
     const clamped = Math.max(0.25, Math.min(4, rate));
