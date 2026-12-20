@@ -149,6 +149,9 @@ export function ArchiveMap({
   });
   useFlightHoverOverlay(leaflet, spatialItems, hoveredFlightId);
 
+  const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
+  const hoveredStart = startResult.clusters.find((cluster) => cluster.id === hoveredCluster?.id);
+
   const formattedPinCoord = useMemo(
     () => (pointQueryCoord ? formatLandmarkCoords(pointQueryCoord, t) : null),
     [pointQueryCoord, t],
@@ -161,7 +164,7 @@ export function ArchiveMap({
     showCameraCones,
     hoveredShotClipPath,
     previewTrackSection,
-    sharedStartId,
+    sharedStartId: sharedStart?.id ?? null,
     onPointQuery,
   });
 
@@ -181,9 +184,6 @@ export function ArchiveMap({
     activeClipItem && (onExportFlightTrack || onExportMapVideo)
       ? (exportFlights ?? flights).find(({ flightId }) => flightId === activeClipItem.flightId)
       : undefined;
-
-  const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
-  const hoveredStart = startResult.clusters.find((cluster) => cluster.id === hoveredCluster?.id);
 
   // Keyboard users aim with the map center and press Enter/Space to drop a landmark pin.
   const handleCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
