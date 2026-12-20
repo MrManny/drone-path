@@ -4,11 +4,8 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Columns2,
-  EyeOff,
-  HardDrive,
-  PictureInPicture2,
-  WifiOff,
+  Map,
+  PanelRight,
 } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
@@ -20,7 +17,6 @@ import styles from './PlayerHeader.module.css';
 export interface PlayerHeaderProps {
   fileName: string;
   filePath: string;
-  offline: boolean;
   flight?: ArchiveFlightDto | null;
   onReturnToAtlas?: () => void;
   onSelectClip?: (clipPath: string) => void;
@@ -29,12 +25,13 @@ export interface PlayerHeaderProps {
   narrowWindow: boolean;
   hasMap: boolean;
   onChangeMapMode?: (mode: ReviewMapMode) => void;
+  inspectorOpen: boolean;
+  onToggleInspector?: () => void;
 }
 
 export function PlayerHeader({
   fileName,
   filePath,
-  offline,
   flight = null,
   onReturnToAtlas,
   onSelectClip,
@@ -43,6 +40,8 @@ export function PlayerHeader({
   narrowWindow,
   hasMap,
   onChangeMapMode,
+  inspectorOpen,
+  onToggleInspector,
 }: PlayerHeaderProps) {
   const t = useTranslation();
   const clips = flight?.clips ?? [];
@@ -158,72 +157,54 @@ export function PlayerHeader({
       </div>
 
       <div className={styles.controls}>
-        <span
-          className={`${styles.statusPill} ${offline ? styles.statusOffline : styles.statusOnline}`}
-          title={offline ? t('playerHeader.offlineHint') : t('playerHeader.onlineHint')}
-        >
-          {offline ? (
-            <>
-              <WifiOff size={13} aria-hidden="true" />
-              <span>{t('playerHeader.offline')}</span>
-            </>
-          ) : (
-            <>
-              <HardDrive size={13} aria-hidden="true" />
-              <span>{t('playerHeader.online')}</span>
-            </>
-          )}
-        </span>
-
         {hasMap && onChangeMapMode ? (
-          <div
-            className={styles.layoutGroup}
-            role="group"
-            aria-label={t('playerHeader.mapLayout')}
+          <label
+            className={styles.layoutSelectWrap}
+            title={
+              narrowWindow && mapMode === 'sidebar'
+                ? t('playerHeader.sideBySideCollapsedHint')
+                : undefined
+            }
           >
-            <button
-              type="button"
-              className={styles.layoutBtn}
-              aria-pressed={effectiveMapMode === 'sidebar'}
-              disabled={narrowWindow}
-              title={
-                narrowWindow
-                  ? t('playerHeader.sideBySideCollapsedHint')
-                  : t('playerHeader.sideBySideHint')
+            <Map size={14} aria-hidden="true" className={styles.layoutIcon} />
+            <select
+              className={styles.layoutSelect}
+              aria-label={t('playerHeader.mapLayout')}
+              value={effectiveMapMode}
+              onChange={(event) =>
+                onChangeMapMode(event.currentTarget.value as ReviewMapMode)
               }
-              aria-label={t('playerHeader.sideBySide')}
-              onClick={() => onChangeMapMode('sidebar')}
             >
-              <Columns2 size={14} aria-hidden="true" />
-              <span className={styles.layoutLabel}>{t('playerHeader.sideBySide')}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.layoutBtn}
-              aria-pressed={effectiveMapMode === 'pip'}
-              title={
-                narrowWindow && mapMode === 'sidebar'
-                  ? t('playerHeader.sideBySideCollapsedHint')
-                  : t('playerHeader.pipHint')
-              }
-              aria-label={t('playerHeader.pip')}
-              onClick={() => onChangeMapMode('pip')}
-            >
-              <PictureInPicture2 size={14} aria-hidden="true" />
-              <span className={styles.layoutLabel}>{t('playerHeader.pip')}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.layoutBtn}
-              aria-pressed={effectiveMapMode === 'off'}
-              title={t('playerHeader.mapOffHint')}
-              aria-label={t('playerHeader.mapOff')}
-              onClick={() => onChangeMapMode('off')}
-            >
-              <EyeOff size={14} aria-hidden="true" />
-              <span className={styles.layoutLabel}>{t('playerHeader.mapOff')}</span>
-            </button>
-          </div>
+              <option value="sidebar" disabled={narrowWindow}>
+                {t('playerHeader.sideBySide')}
+              </option>
+              <option value="pip">{t('playerHeader.pip')}</option>
+              <option value="off">{t('playerHeader.mapOff')}</option>
+            </select>
+          </label>
+        ) : null}
+
+        {onToggleInspector ? (
+          <button
+            type="button"
+            className={styles.inspectorToggle}
+            aria-expanded={inspectorOpen}
+            aria-pressed={inspectorOpen}
+            aria-label={
+              inspectorOpen
+                ? t('playerHeader.hideInspector')
+                : t('playerHeader.showInspector')
+            }
+            title={
+              inspectorOpen
+                ? t('playerHeader.hideInspector')
+                : t('playerHeader.showInspector')
+            }
+            onClick={onToggleInspector}
+          >
+            <PanelRight size={14} aria-hidden="true" />
+            <span className={styles.inspectorLabel}>{t('playerHeader.inspector')}</span>
+          </button>
         ) : null}
       </div>
     </header>

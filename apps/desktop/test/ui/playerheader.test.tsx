@@ -48,7 +48,6 @@ describe('PlayerHeader', () => {
       <PlayerHeader
         fileName="DJI_0002.MP4"
         filePath="/clips/DJI_0002.MP4"
-        offline
         flight={makeFlight()}
         onReturnToAtlas={onReturnToAtlas}
         onSelectClip={onSelectClip}
@@ -56,11 +55,12 @@ describe('PlayerHeader', () => {
         effectiveMapMode="sidebar"
         narrowWindow={false}
         hasMap
+        inspectorOpen={false}
       />,
     );
 
     expect(screen.getByText('2/3')).toBeTruthy();
-    expect(screen.getByText('Offline')).toBeTruthy();
+    expect(screen.queryByText('Online')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous clip' }));
     expect(onSelectClip).toHaveBeenLastCalledWith('/clips/DJI_0001.MP4');
@@ -77,30 +77,34 @@ describe('PlayerHeader', () => {
     expect(onReturnToAtlas).toHaveBeenCalledTimes(1);
   });
 
-  it('switches map layout modes and reflects narrow-window Side-by-Side collapse to PiP', () => {
+  it('switches map layout via dropdown, disables Side-by-Side on narrow windows, and toggles Inspector', () => {
     const onChangeMapMode = vi.fn();
+    const onToggleInspector = vi.fn();
     render(
       <PlayerHeader
         fileName="DJI_0001.MP4"
         filePath="/clips/DJI_0001.MP4"
-        offline={false}
         mapMode="sidebar"
         effectiveMapMode="pip"
         narrowWindow
         hasMap
         onChangeMapMode={onChangeMapMode}
+        inspectorOpen={false}
+        onToggleInspector={onToggleInspector}
       />,
     );
 
-    expect(screen.getByText('Online')).toBeTruthy();
-    const sbs = screen.getByRole('button', { name: 'Side-by-Side' });
-    const pip = screen.getByRole('button', { name: 'PiP' });
-    const off = screen.getByRole('button', { name: 'Off' });
-    expect(sbs.getAttribute('aria-pressed')).toBe('false');
-    expect(pip.getAttribute('aria-pressed')).toBe('true');
-    expect(sbs.getAttribute('title')).toContain('PiP');
+    const layoutSelect = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Map layout' });
+    expect(layoutSelect.value).toBe('pip');
+    const sbsOption = screen.getByRole<HTMLOptionElement>('option', { name: 'Side-by-Side' });
+    expect(sbsOption.disabled).toBe(true);
 
-    fireEvent.click(off);
+    fireEvent.change(layoutSelect, { target: { value: 'off' } });
     expect(onChangeMapMode).toHaveBeenCalledWith('off');
+
+    const toggle = screen.getByRole('button', { name: 'Show inspector' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(onToggleInspector).toHaveBeenCalledTimes(1);
   });
 });

@@ -83,6 +83,7 @@ export function PlayerPane({
   const t = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const [narrowWindow, setNarrowWindow] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sharpnessOverride, setSharpnessOverride] = useState<UiSession['sharpness']>(undefined);
   const [sharpnessProgress, setSharpnessProgress] = useState<SharpnessProgress | null>(null);
   const [savingStill, setSavingStill] = useState(false);
@@ -259,7 +260,6 @@ export function PlayerPane({
       <PlayerHeader
         fileName={session.fileName}
         filePath={session.filePath}
-        offline={Boolean(session.offline)}
         flight={flight}
         onReturnToAtlas={onReturnToAtlas}
         onSelectClip={onSelectClip}
@@ -268,6 +268,8 @@ export function PlayerPane({
         narrowWindow={narrowWindow}
         hasMap={session.scene !== null}
         onChangeMapMode={onChangeMapMode}
+        inspectorOpen={inspectorOpen}
+        onToggleInspector={() => setInspectorOpen((open) => !open)}
       />
       <div className="player-workspace-body">
         <div className="player-main-column">
@@ -285,17 +287,19 @@ export function PlayerPane({
             onCancelSharpness={handleCancelSharpness}
           />
         </div>
-        <PlayerInspector
-          key={session.filePath}
-          session={session}
-          frame={view.stageProps.frame}
-          onSeekToSec={handleSeekToSec}
-          onExportNleMarkers={handleExportNleMarkers}
-          exportingNle={exportingNle}
-          onExportTelemetry={onExportTelemetry}
-          onOpenMapAppearance={onOpenMapAppearance}
-          onExportVideo={onExportVideo}
-        />
+        {inspectorOpen ? (
+          <PlayerInspector
+            key={session.filePath}
+            session={session}
+            frame={view.stageProps.frame}
+            onSeekToSec={handleSeekToSec}
+            onExportNleMarkers={handleExportNleMarkers}
+            exportingNle={exportingNle}
+            onExportTelemetry={onExportTelemetry}
+            onOpenMapAppearance={onOpenMapAppearance}
+            onExportVideo={onExportVideo}
+          />
+        ) : null}
       </div>
       {replacePromptPath ? (
         <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />

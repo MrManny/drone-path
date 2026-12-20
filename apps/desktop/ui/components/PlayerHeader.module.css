@@ -123,72 +123,77 @@
 .controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.statusPill {
+.layoutSelectWrap {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
+  height: 32px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
   background: var(--surface-2);
-  color: var(--text-2);
+  color: var(--text);
+  padding-inline-start: 10px;
+  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
 }
 
-.statusOnline {
+.layoutSelectWrap:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+}
+
+.layoutIcon {
+  color: var(--text-2);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.layoutSelect {
+  height: 100%;
+  padding: 0 26px 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.layoutSelect option {
+  background: var(--surface-2);
   color: var(--text);
 }
 
-.statusOffline {
-  background: rgba(240, 169, 103, 0.16);
-  color: var(--warning);
-}
-
-.layoutGroup {
+.inspectorToggle {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
-  border-radius: var(--radius-control);
-  background: var(--page);
-  border: 1px solid var(--hairline);
-}
-
-.layoutBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
+  gap: 6px;
+  height: 32px;
   padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
   color: var(--text-2);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--motion) var(--ease), color var(--motion) var(--ease);
+  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease), color var(--motion) var(--ease);
 }
 
-.layoutBtn:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.layoutBtn[aria-pressed='true'] {
+.inspectorToggle:hover {
   background: var(--surface-3);
+  border-color: var(--hairline-strong);
   color: var(--text);
 }
 
-.layoutBtn:disabled {
-  opacity: var(--disabled-opacity);
-  cursor: default;
+.inspectorToggle[aria-pressed='true'] {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+  color: var(--text);
 }
 
 @media (max-width: 1080px) {
@@ -196,7 +201,7 @@
     max-width: 140px;
   }
 
-  .layoutLabel {
+  .inspectorLabel {
     display: none;
   }
 }
