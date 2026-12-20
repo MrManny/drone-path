@@ -20,7 +20,6 @@ import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type {
-  ArchiveFlightClipDto,
   ArchiveFlightDto,
   ArchivePointShotMatch,
   ArchiveShotsAtPointSort,
@@ -84,8 +83,6 @@ interface ArchiveWorkspaceProps {
     referencePoint?: LatLon,
     highlightRange?: TimelineInitialRange,
   ) => void;
-  onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
-  onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
   onOpenUpdate?: () => void;
@@ -121,8 +118,6 @@ export function ArchiveWorkspace({
   onOpen,
   onOpenFolder,
   onOpenClip,
-  onExportMapVideo,
-  onExportVideo,
   onExportTelemetry,
   onHelp,
   onOpenUpdate,
@@ -134,14 +129,39 @@ export function ArchiveWorkspace({
   const t = useTranslation();
   const [mode, setMode] = useState<WorkspaceMode>('atlas');
   const [prevLoadedId, setPrevLoadedId] = useState<number | null>(loaded?.id ?? null);
+  const [studioRequest, setStudioRequest] = useState<{
+    tab: 'studio';
+    nonce: number;
+    loadedId: number;
+  } | null>(null);
+  const [pendingStudioClipPath, setPendingStudioClipPath] = useState<string | null>(null);
   const currentLoadedId = loaded?.id ?? null;
   if (currentLoadedId !== prevLoadedId) {
     setPrevLoadedId(currentLoadedId);
     if (currentLoadedId !== null) {
       setMode('player');
+      if (pendingStudioClipPath !== null && loaded?.value.filePath === pendingStudioClipPath) {
+        setPendingStudioClipPath(null);
+        setStudioRequest((prev) => ({
+          tab: 'studio',
+          nonce: (prev?.nonce ?? 0) + 1,
+          loadedId: currentLoadedId,
+        }));
+      } else {
+        setPendingStudioClipPath(null);
+        setStudioRequest(null);
+      }
     } else if (mode === 'player') {
       setMode('atlas');
+      setPendingStudioClipPath(null);
+      setStudioRequest(null);
     }
+  }
+  if (
+    pendingStudioClipPath !== null &&
+    (openState.kind === 'error' || openState.kind === 'canceled')
+  ) {
+    setPendingStudioClipPath(null);
   }
 
   const filterToggleRef = useRef<HTMLButtonElement>(null);
@@ -171,6 +191,16 @@ export function ArchiveWorkspace({
     scope: 'all',
     nonce: 0,
   });
+  const openMapStudio = useCallback(() => {
+    if (loaded === null) return;
+    setPendingStudioClipPath(null);
+    setMode('player');
+    setStudioRequest((prev) => ({
+      tab: 'studio',
+      nonce: (prev?.nonce ?? 0) + 1,
+      loadedId: loaded.id,
+    }));
+  }, [loaded]);
 
   const {
     roots,
@@ -255,6 +285,7 @@ export function ArchiveWorkspace({
         listTop: listRef.current?.scrollTop ?? 0,
         landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
       };
+      setPendingStudioClipPath(null);
       onOpenClip(...args);
     },
     [onOpenClip],
@@ -576,7 +607,8 @@ export function ArchiveWorkspace({
       extraActions={{
         ...(hasGps
           ? {
-              exportVideo: onExportVideo,
+              exportVideo: openMapStudio,
+              settings: openMapStudio,
               exportTelemetry: onExportTelemetry,
               mapSidebar: () => setMapMode('sidebar'),
               mapPip: () => setMapMode('pip'),
@@ -969,7 +1001,14 @@ export function ArchiveWorkspace({
                     selectedClipPath={selectedClipPath}
                     onSelectClip={handleSelectClipFromMap}
                     onOpenClip={openFromArchive}
-                    onExportMapVideo={onExportMapVideo}
+                    onExportMapVideo={(clip) => {
+                      if (loaded?.value.filePath === clip.path && !loaded.value.offline) {
+                        openMapStudio();
+                        return;
+                      }
+                      openFromArchive(clip.path);
+                      setPendingStudioClipPath(clip.path);
+                    }}
                     onExportFlightTrack={openFlightTrackExport}
                     onBoundsChange={setMapBounds}
                     onDetailViewportChange={setDetailViewportBbox}
@@ -1011,8 +1050,11 @@ export function ArchiveWorkspace({
                 onSelectClip={(clipPath) => openFromArchive(clipPath)}
                 onOpenRecording={onOpen}
                 onExportTelemetry={onExportTelemetry}
-                onExportVideo={onExportVideo}
-                onOpenMapAppearance={() => dialogs.dispatchDialog({ type: 'openSettings' })}
+                inspectorRequest={
+                  studioRequest !== null && studioRequest.loadedId === loaded.id
+                    ? { tab: studioRequest.tab, nonce: studioRequest.nonce }
+                    : null
+                }
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

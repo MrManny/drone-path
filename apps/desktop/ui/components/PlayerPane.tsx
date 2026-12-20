@@ -25,6 +25,7 @@ import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { Notice } from './Notice.js';
 import { PlayerHeader } from './PlayerHeader.js';
 import { PlayerInspector } from './PlayerInspector.js';
+import type { PlayerInspectorTab } from './PlayerInspector.js';
 import { PlayerStage } from './PlayerStage.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TransportBar } from './TransportBar.js';
@@ -40,8 +41,7 @@ export interface PlayerPaneProps {
   onSelectClip?: (clipPath: string) => void;
   onOpenRecording?: () => void;
   onExportTelemetry?: () => void;
-  onExportVideo?: () => void;
-  onOpenMapAppearance?: () => void;
+  inspectorRequest?: { tab: PlayerInspectorTab; nonce: number } | null;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
   initialSeekSec?: number;
@@ -65,6 +65,7 @@ export function PlayerPane({
   onSelectClip,
   onOpenRecording,
   onExportTelemetry,
+  inspectorRequest = null,
   settings,
   onSettingsChange,
   initialSeekSec,
@@ -81,7 +82,12 @@ export function PlayerPane({
   const t = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const [narrowWindow, setNarrowWindow] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(inspectorRequest !== null && inspectorRequest.nonce > 0);
+  const [appliedInspectorNonce, setAppliedInspectorNonce] = useState(inspectorRequest?.nonce ?? 0);
+  if (inspectorRequest && inspectorRequest.nonce !== appliedInspectorNonce) {
+    setAppliedInspectorNonce(inspectorRequest.nonce);
+    setInspectorOpen(true);
+  }
   const [sharpnessOverride, setSharpnessOverride] = useState<UiSession['sharpness']>(undefined);
   const [sharpnessProgress, setSharpnessProgress] = useState<SharpnessProgress | null>(null);
   const [savingStill, setSavingStill] = useState(false);
@@ -300,6 +306,8 @@ export function PlayerPane({
             onExportNleMarkers={handleExportNleMarkers}
             exportingNle={exportingNle}
             onExportTelemetry={onExportTelemetry}
+            requestedTab={inspectorRequest?.tab}
+            requestedTabNonce={inspectorRequest?.nonce}
           />
         </div>
       </div>

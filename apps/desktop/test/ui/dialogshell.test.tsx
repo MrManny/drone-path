@@ -50,17 +50,17 @@ describe('DialogShell focus management', () => {
 describe('DialogShell panel class', () => {
   it('keeps the panel recipe alone by default', () => {
     render(<DialogShell title="Export" onClose={() => {}}>body</DialogShell>);
-    expect(screen.getByRole('dialog', { name: 'Export' }).className).toBe('settings-panel');
+    expect(screen.getByRole('dialog', { name: 'Export' }).className).toBe('dialog-panel');
   });
 
   it('adds the extra class beside the panel recipe', () => {
     render(
-      <DialogShell title="Export" onClose={() => {}} panelClass="export-panel">
+      <DialogShell title="Export" onClose={() => {}} panelClass="help-panel">
         body
       </DialogShell>,
     );
     expect(screen.getByRole('dialog', { name: 'Export' }).className).toBe(
-      'settings-panel export-panel',
+      'dialog-panel help-panel',
     );
   });
 });

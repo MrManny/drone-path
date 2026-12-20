@@ -76,13 +76,8 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { active, dispatchDialog } = dialogs;
+  const { dispatchDialog } = dialogs;
   const modalOpen = dialogs.modalOpen || onCloseLocalOverlay !== undefined;
-  const mapAppearanceOpen = active === 'map-appearance';
-
-  const toggleMapAppearance = useCallback(() => {
-    dispatchDialog({ type: mapAppearanceOpen ? 'close' : 'openMapAppearance' });
-  }, [mapAppearanceOpen, dispatchDialog]);
 
   // Escape answers a prompt stacked over a dialog without closing the dialog
   // beneath it, which still holds the user's export.
@@ -110,7 +105,6 @@ export function WorkspaceShell({
     open: onOpen,
     openFolder: onOpenFolder,
     appSettings: () => dispatchDialog({ type: 'openSettings' }),
-    settings: toggleMapAppearance,
     documentation: onHelp,
     about: () => dispatchDialog({ type: 'openAbout' }),
     exit: onExit,

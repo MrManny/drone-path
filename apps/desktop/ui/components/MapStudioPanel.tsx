@@ -41,7 +41,6 @@ import { tryAppBridge, tryBridgeMethod } from '../lib/backend.js';
 import { chipReadoutsAt } from '../lib/chipreadouts.js';
 import type { HudChipId } from '../lib/chipreadouts.js';
 import { describeError } from '../lib/errortext.js';
-import { previewFrame } from '../lib/exportstate.js';
 import { useTranslation } from '../lib/i18n.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import {
@@ -54,6 +53,11 @@ import {
 import { HudChips } from './HudChips.js';
 import { TrailColorSwatches } from './TrailColorSwatches.js';
 import styles from './MapStudioPanel.module.css';
+
+function previewFrame(frames: number): number {
+  const maxFrame = Math.max(0, frames - 1);
+  return Math.max(0, Math.min(maxFrame, Math.round(maxFrame / 2)));
+}
 
 export interface MapStudioPanelProps {
   session: UiSession;

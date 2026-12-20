@@ -2,21 +2,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import { ModalHost } from '../../ui/components/ModalHost.js';
 import { useAppModals } from '../../ui/hooks/useAppModals.js';
 import type { DialogEvent } from '../../ui/lib/dialogstate.js';
-import { SESSION } from './harness.js';
-
-vi.mock('../../ui/components/MapIsland.js', async () => {
-  const { createFakeScene, immediateMapIslandMock } = await import('./harness.js');
-  return immediateMapIslandMock(createFakeScene());
-});
-
-vi.mock('../../ui/components/ExportPreview.js', async () => {
-  const { stubExportPreviewMock } = await import('./harness.js');
-  return stubExportPreviewMock();
-});
 
 afterEach(() => {
   cleanup();
@@ -26,19 +14,15 @@ afterEach(() => {
 function HostHarness({
   onReady,
 }: {
-  onReady: (api: { open: (event: DialogEvent) => void; openExport: () => void }) => void;
+  onReady: (api: { open: (event: DialogEvent) => void }) => void;
 }) {
   const modals = useAppModals();
   onReady({
     open: modals.dialogs.dispatchDialog,
-    openExport: () => modals.openExport(DEFAULT_CONFIG),
   });
   return (
     <ModalHost
       modals={modals}
-      session={SESSION}
-      settings={DEFAULT_CONFIG}
-      onSettingsChange={() => {}}
       language={{
         locale: 'en',
         preference: null,
@@ -52,7 +36,7 @@ function HostHarness({
 
 describe('ModalHost', () => {
   it('renders nothing when closed and mounts only the active modal', () => {
-    let api!: { open: (event: DialogEvent) => void; openExport: () => void };
+    let api!: { open: (event: DialogEvent) => void };
     render(<HostHarness onReady={(next) => (api = next)} />);
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -63,8 +47,8 @@ describe('ModalHost', () => {
     expect(screen.queryByRole('dialog', { name: 'About' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
 
-    act(() => api.openExport());
+    act(() => api.open({ type: 'openHelp' }));
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Help' })).toBeTruthy();
   });
 });

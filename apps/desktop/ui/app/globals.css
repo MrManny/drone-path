@@ -2164,7 +2164,7 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 }
 
 /* Dialogs share one anchor: the top edge stays fixed as the phase changes. */
-.settings-overlay {
+.dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
@@ -2176,10 +2176,10 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   background: var(--scrim);
   backdrop-filter: blur(2px);
 }
-.settings-overlay:has(.confirm-overlay-top) {
+.dialog-overlay:has(.confirm-overlay-top) {
   z-index: 2020;
 }
-.settings-panel {
+.dialog-panel {
   width: min(460px, 100%);
   max-height: calc(100vh - var(--dialog-top) - 24px);
   overflow-y: auto;
@@ -2192,37 +2192,37 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   scrollbar-width: thin;
   scrollbar-color: var(--surface-4) transparent;
 }
-.settings-panel button:not(:where(.hud-readout)),
-.settings-panel button:hover:not(:disabled):not([aria-disabled='true']):not(:where(.hud-readout)) {
+.dialog-panel button:not(:where(.hud-readout)),
+.dialog-panel button:hover:not(:disabled):not([aria-disabled='true']):not(:where(.hud-readout)) {
   border-color: transparent;
 }
-.settings-panel .segmented {
+.dialog-panel .segmented {
   border: 0;
 }
-.settings-panel.settings-dialog-panel {
-  width: min(520px, 100%);
-}
-.settings-panel.confirm-panel {
+.dialog-panel.settings-dialog-panel {
   width: min(440px, 100%);
 }
-.settings-header {
+.dialog-panel.confirm-panel {
+  width: min(440px, 100%);
+}
+.dialog-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
 }
-.settings-header-titles {
+.dialog-header-titles {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.settings-header h2 {
+.dialog-header h2 {
   margin: 0;
   font-size: 18px;
 }
-.settings-subtitle {
+.dialog-subtitle {
   margin: 0;
   font-size: 13px;
   line-height: 1.4;
@@ -2777,7 +2777,7 @@ input[type='radio']:disabled {
 }
 
 /* Help: manual reading surface with pinned page nav, jump menu, and scrollable article. */
-.settings-panel.help-panel {
+.dialog-panel.help-panel {
   width: min(980px, 100%);
   height: min(720px, calc(100vh - var(--dialog-top) - 24px));
   display: flex;
@@ -5254,22 +5254,7 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
 
 /* Stack multi-column dialogs under narrow viewports or 200% zoom. */
 @media (max-width: 680px) {
-  .settings-panel.export-panel {
-    overflow-y: auto;
-  }
-  .export-body {
-    flex: 0 0 auto;
-    overflow: visible;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-  }
-  .export-phase {
-    max-height: none;
-    overflow-y: visible;
-    padding: 0;
-    margin: 0;
-  }
-  .settings-panel.help-panel {
+  .dialog-panel.help-panel {
     height: auto;
     overflow-y: auto;
   }

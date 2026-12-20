@@ -98,7 +98,7 @@ describe('itemEnabled', () => {
       flags: { hasRecording: true, opening: false },
       want: true,
     },
-    ...(['exportVideo', 'exportTelemetry', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
+    ...(['exportVideo', 'exportTelemetry', 'settings', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
       (id): FlagCase => ({
         name: `${id} needs a recording`,
         id,
@@ -106,7 +106,7 @@ describe('itemEnabled', () => {
         want: false,
       }),
     ),
-    ...(['exportVideo', 'exportTelemetry'] as const).map(
+    ...(['exportVideo', 'exportTelemetry', 'settings'] as const).map(
       (id): FlagCase => ({
         name: `${id} disables while a recording is preparing`,
         id,
@@ -121,21 +121,9 @@ describe('itemEnabled', () => {
       want: true,
     },
     {
-      name: 'Map appearance is live with no recording (#236)',
-      id: 'settings',
-      flags: { hasRecording: false, opening: false },
-      want: true,
-    },
-    {
       name: 'Live telemetry is live with no recording (#570)',
       id: 'reviewTelemetry',
       flags: { hasRecording: false, opening: false },
-      want: true,
-    },
-    {
-      name: 'Map appearance stays live while a recording is opening',
-      id: 'settings',
-      flags: { hasRecording: false, opening: true },
       want: true,
     },
     {
@@ -180,7 +168,7 @@ describe('itemEnabled', () => {
       flags: { hasRecording: false, opening: true },
       want: true,
     },
-    ...(['exportVideo', 'exportTelemetry', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
+    ...(['exportVideo', 'exportTelemetry', 'settings', 'mapLayout', 'mapSidebar', 'mapPip', 'mapOff'] as const).map(
       (id): FlagCase => ({
         name: `${id} disables when recording has no GPS (#684)`,
         id,
@@ -188,7 +176,7 @@ describe('itemEnabled', () => {
         want: false,
       }),
     ),
-    ...(['open', 'openFolder', 'settings', 'reviewTelemetry', 'appSettings', 'documentation', 'about', 'exit'] as const).map(
+    ...(['open', 'openFolder', 'reviewTelemetry', 'appSettings', 'documentation', 'about', 'exit'] as const).map(
       (id): FlagCase => ({
         name: `${id} stays live when recording has no GPS (#684)`,
         id,

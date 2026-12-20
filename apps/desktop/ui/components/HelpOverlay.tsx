@@ -157,7 +157,7 @@ export function HelpOverlay({ bundle, onClose }: HelpOverlayProps) {
         </div>
       </div>
       <div className="dialog-actions">
-        <button type="button" onClick={onClose}>
+        <button type="button" className="dialog-primary" onClick={onClose}>
           {t('dialogClose.close')}
         </button>
       </div>

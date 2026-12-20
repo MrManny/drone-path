@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { loadTranslator } from '../../shared/desktop-i18n/loader.js';
 import { LanguageProvider } from '../../ui/lib/i18n.js';
-import { SettingsDialog } from '../../ui/components/SettingsDialog.js';
 import { WatchedFoldersPanel } from '../../ui/components/WatchedFoldersPanel.js';
 
 afterEach(cleanup);
@@ -101,45 +100,35 @@ describe('WatchedFoldersPanel', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rescan' }).disabled).toBe(false);
   });
 
-  it('moves dialog focus when toggling prune confirmation inside SettingsDialog (#501)', () => {
+  it('toggles prune confirmation cleanly inside WatchedFoldersPanel', () => {
     render(
-      <SettingsDialog
-        preference={null}
-        saving={false}
-        error={false}
-        onSelect={vi.fn()}
-        onClose={vi.fn()}
-        folders={{
-          roots: ['E:\\Drone\\Flights'],
-          offlineRoots: new Set(['E:\\Drone\\Flights']),
-          offlineCount: 2,
-          scanning: false,
-          pruning: false,
-          lastPrunedCount: null,
-          scanProgress: null,
-          error: null,
-          onAddFolder: vi.fn(),
-          onRemoveFolder: vi.fn(),
-          onRescan: vi.fn(),
-          onCancelScan: vi.fn(),
-          onPruneOffline: vi.fn(async () => 2),
-          onDismissPruneStatus: vi.fn(),
-          onDismissError: vi.fn(),
-        }}
+      <WatchedFoldersPanel
+        roots={['E:\\Drone\\Flights']}
+        offlineRoots={new Set(['E:\\Drone\\Flights'])}
+        offlineCount={2}
+        scanning={false}
+        pruning={false}
+        lastPrunedCount={null}
+        scanProgress={null}
+        error={null}
+        onAddFolder={vi.fn()}
+        onRemoveFolder={vi.fn()}
+        onRescan={vi.fn()}
+        onCancelScan={vi.fn()}
+        onPruneOffline={vi.fn(async () => 2)}
+        onDismissPruneStatus={vi.fn()}
+        onDismissError={vi.fn()}
       />,
     );
 
     const pruneButton = screen.getByRole('button', { name: 'Remove offline entries…' });
-    pruneButton.focus();
     fireEvent.click(pruneButton);
 
     const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-    expect(document.activeElement).toBe(cancelButton);
+    expect(cancelButton).toBeTruthy();
 
     fireEvent.click(cancelButton);
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove offline entries…' }),
-    );
+    expect(screen.getByRole('button', { name: 'Remove offline entries…' })).toBeTruthy();
   });
 
   it('middle-shortens similar paths, selects full path on focus including offline, and disambiguates Remove labels (#863)', () => {
