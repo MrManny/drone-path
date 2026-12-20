@@ -102,26 +102,38 @@ function bboxOfPoints(points: readonly SamplePoint[]): Bbox | null {
 
 function buildOfflineTelemetry(
   sourceRaw: string | undefined,
-  channels: FrameChannels,
+  trackSegments: readonly (readonly SamplePoint[])[],
+  frameCount: number,
   fps: number,
 ): { telemetry: TelemetryDocumentInput; track: TrackStream } | null {
-  const frameCount = channels.lat.length;
   if (frameCount === 0) return null;
   const source: 'srt' | 'cammeta' = sourceRaw === 'srt' ? 'srt' : 'cammeta';
-  const frames: TelemetryFrameInput[] = [];
+  const frames: TelemetryFrameInput[] = Array.from({ length: frameCount }, () => ({
+    lat: null,
+    lng: null,
+  }));
+  const headingDeg: (number | null)[] = new Array<number | null>(frameCount).fill(null);
   const records: TrackRecord[] = [];
-  for (let i = 0; i < frameCount; i++) {
-    const lat = channels.lat[i];
-    const lng = channels.lon[i];
-    frames.push({ lat, lng });
-    records.push({ tSec: i / fps, lat, lng });
+  for (let segIdx = 0; segIdx < trackSegments.length; segIdx++) {
+    const seg = trackSegments[segIdx];
+    if (seg.length === 0) continue;
+    if (records.length > 0) {
+      records.push({ tSec: seg[0].tSec, lat: null, lng: null });
+    }
+    for (const pt of seg) {
+      if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) continue;
+      records.push({ tSec: pt.tSec, lat: pt.lat, lng: pt.lon });
+      const idx = Math.max(0, Math.min(frameCount - 1, Math.round(pt.tSec * fps)));
+      frames[idx] = { lat: pt.lat, lng: pt.lon };
+    }
   }
+  if (records.length === 0) return null;
   const telemetry: TelemetryDocumentInput = {
     source,
     headingMode: 'cog',
     frameCount,
     frames,
-    headingDeg: channels.headingDeg,
+    headingDeg,
   };
   const track: TrackStream = {
     records,
@@ -186,7 +198,12 @@ export function loadOfflineArchiveSession(
       frames: channels,
     });
     scene = buildSceneData(pageOpts, TILE_BASE);
-    telemetryExport = buildOfflineTelemetry(record.telemetry?.source, channels, fps);
+    telemetryExport = buildOfflineTelemetry(
+      record.telemetry?.source,
+      record.track ?? [],
+      frames,
+      fps,
+    );
   }
 
   return {
