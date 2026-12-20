@@ -1,7 +1,12 @@
 import { comparePointShots } from 'drone-path-archive/point-shots';
+import type { LatLon } from 'drone-path-core/geo';
+import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
+import { fixed } from '../../shared/desktop-i18n/loader.js';
+import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import type {
+  ArchiveNearHit,
   ArchivePointShotMatch,
   ArchiveShotsAtPointOptions,
   ArchiveShotsAtPointSort,
@@ -9,6 +14,8 @@ import type {
 } from '../../shared/ipc.js';
 
 export type PointTrayTab = 'recordings' | 'shots';
+
+export const LANDMARK_PROXIMITY_RADIUS_M = 250;
 
 export interface PointShotFilterState {
   minDurationSec: number;
@@ -21,13 +28,98 @@ export const DEFAULT_POINT_SHOT_FILTERS: PointShotFilterState = {
   minDurationSec: 0,
   segmentType: '',
   minSmoothness: null,
-  sortBy: 'duration',
+  sortBy: 'closest-to-center',
 };
 
 export interface PreviewTrackSection {
   track: readonly (readonly ArchiveTrackPoint[])[];
   startSec: number;
   endSec: number;
+}
+
+export interface LandmarkGazeCone {
+  clipPath: string;
+  footprint: GroundFootprint;
+}
+
+export interface LandmarkProximitySummary {
+  gazeCones: LandmarkGazeCone[];
+  srtNearbyHits: ArchiveNearHit[];
+  allNearbyTrackHits: ArchiveNearHit[];
+  showFallbackBanner: boolean;
+}
+
+/** Formats coordinates as e.g. `46.7554° N, 14.4532° E` without implying reverse geocoding. */
+export function formatLandmarkCoords(coord: LatLon, t: Translate): string {
+  const latDir = coord.lat < 0 ? 'S' : 'N';
+  const lonDir = coord.lon < 0 ? 'W' : 'E';
+  return t('atlasLandmark.coordinate', {
+    lat: fixed(Math.abs(coord.lat), 4),
+    latDir,
+    lon: fixed(Math.abs(coord.lon), 4),
+    lonDir,
+  });
+}
+
+/** Formats a shot timestamp as `MM:SS` (e.g. `00:30`), or `H:MM:SS` for clips >= 1 hour. */
+export function formatLandmarkTimestamp(sec: number): string {
+  const total = Math.max(0, Math.round(Number.isFinite(sec) ? sec : 0));
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(mins).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+export function landmarkShotKeyframeSec(
+  shot: Pick<ArchivePointShotMatch, 'closestSampleTimeSec' | 'startSec' | 'endSec'>,
+): number {
+  if (shot.closestSampleTimeSec !== null && Number.isFinite(shot.closestSampleTimeSec)) {
+    return shot.closestSampleTimeSec;
+  }
+  return (shot.startSec + shot.endSec) / 2;
+}
+
+/** Extracts camera view cones and nearby SRT/track fallback hits from `findArchiveAtPoint` results. */
+export function partitionLandmarkProximityHits(
+  hits: readonly ArchiveNearHit[] | null,
+  shots: readonly ArchivePointShotMatch[] | null,
+): LandmarkProximitySummary {
+  const gazeCones: LandmarkGazeCone[] = [];
+  const seenCones = new Set<string>();
+  const shotClipPaths = new Set((shots ?? []).map((shot) => shot.clip.path));
+  const seenTrackPaths = new Set<string>();
+  const srtNearbyHits: ArchiveNearHit[] = [];
+  const allNearbyTrackHits: ArchiveNearHit[] = [];
+
+  for (const hit of hits ?? []) {
+    if (hit.matchType === 'gaze' && hit.footprint && !seenCones.has(hit.clip.path)) {
+      seenCones.add(hit.clip.path);
+      gazeCones.push({ clipPath: hit.clip.path, footprint: hit.footprint });
+    } else if (hit.matchType === 'track' && !seenTrackPaths.has(hit.clip.path)) {
+      seenTrackPaths.add(hit.clip.path);
+      if (!shotClipPaths.has(hit.clip.path)) {
+        allNearbyTrackHits.push(hit);
+        if (hit.clip.telemetry?.source === 'srt') {
+          srtNearbyHits.push(hit);
+        }
+      }
+    }
+  }
+
+  allNearbyTrackHits.sort((a, b) => a.distanceM - b.distanceM);
+  srtNearbyHits.sort((a, b) => a.distanceM - b.distanceM);
+
+  const showFallbackBanner =
+    srtNearbyHits.length > 0 || (shots !== null && shots.length === 0 && allNearbyTrackHits.length > 0);
+
+  return {
+    gazeCones,
+    srtNearbyHits,
+    allNearbyTrackHits,
+    showFallbackBanner,
+  };
 }
 
 export function countActivePointShotFilters(filters: PointShotFilterState): number {

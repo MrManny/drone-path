@@ -4,12 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type * as Leaflet from 'leaflet';
 
-import type { LatLon } from 'drone-path-core/geo';
 import { leafName } from '../../shared/errors.js';
 import { clusterArchiveClips } from '../lib/archivecluster.js';
 import type { ArchiveClusterResult, ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
 import {
-  queryRadiusForZoom,
   recordedStart,
   startClusterCanExpand,
   toLeafletBounds,
@@ -29,7 +27,6 @@ export interface StartMarkerOptions {
   setHoveredClipPath: Dispatch<SetStateAction<string | null>>;
   setHoveredCluster: Dispatch<SetStateAction<ArchiveMapCluster | null>>;
   onSelectClip: (clipPath: string) => void;
-  onPointQuery?: (point: LatLon, radiusM: number) => void;
   t: Translate;
 }
 
@@ -53,7 +50,6 @@ export function useStartMarkers(
     setHoveredClipPath,
     setHoveredCluster,
     onSelectClip,
-    onPointQuery,
     t,
   }: StartMarkerOptions,
 ): StartMarkers {
@@ -63,7 +59,6 @@ export function useStartMarkers(
   const startDragRef = useRef(false);
   const pendingStartFocusRef = useRef<{ button: HTMLButtonElement; clipPaths: string[] } | null>(null);
   const onSelectClipRef = useLatestRef(onSelectClip);
-  const onPointQueryRef = useLatestRef(onPointQuery);
   const [sharedStartId, setSharedStartId] = useState<string | null>(null);
 
   const startItems = useMemo(() => clusterResult.items.flatMap((item) => {
@@ -87,8 +82,7 @@ export function useStartMarkers(
     if (!first) return;
     setSharedStartId(null);
     onSelectClipRef.current(item.clip.path);
-    onPointQueryRef.current?.({ lat: first.lat, lon: first.lon }, queryRadiusForZoom(mapRef.current?.getZoom() ?? 14));
-  }, [mapRef, onSelectClipRef, onPointQueryRef]);
+  }, [onSelectClipRef]);
 
   useEffect(() => {
     const L = leafletRef.current;
