@@ -63,6 +63,7 @@ export const IPC_INVOKE_CHANNELS = {
   queryArchive: 'dronepath:archive:query',
   archiveTagState: 'dronepath:archive:tag-state',
   editArchiveTag: 'dronepath:archive:edit-tag',
+  setArchiveFlightName: 'dronepath:archive:set-flight-name',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
   findArchiveShotsAtPoint: 'dronepath:archive:find-shots-at-point',
   readArchivePointFraming: 'dronepath:archive:point-framing',
@@ -265,6 +266,7 @@ export interface ArchiveFlightClipDto extends ArchiveClipDto {
 
 export interface ArchiveFlightDto {
   flightId: string;
+  name?: string;
   clips: ArchiveFlightClipDto[];
   startMs?: number | null;
 }
@@ -311,6 +313,11 @@ export interface ArchiveTagEdit {
   path: string;
   operation: 'add' | 'remove';
   tag: string;
+}
+
+export interface ArchiveFlightNameEdit {
+  flightId: string;
+  name: string | null;
 }
 
 export interface ArchiveNearHit {
@@ -527,6 +534,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   };
   [IPC_INVOKE_CHANNELS.editArchiveTag]: {
     args: [edit: ArchiveTagEdit];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.setArchiveFlightName]: {
+    args: [edit: ArchiveFlightNameEdit];
     result: IpcAck;
   };
   [IPC_INVOKE_CHANNELS.findArchiveAtPoint]: {

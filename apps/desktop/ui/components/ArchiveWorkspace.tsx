@@ -164,6 +164,7 @@ export function ArchiveWorkspace({
   const [sort, setSort] = useState<ArchiveSort>('newest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [tagEditorPath, setTagEditorPath] = useState<string | null>(null);
+  const [renamingFlightId, setRenamingFlightId] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
   const [shareLaunch, setShareLaunch] = useState<ShareLaunchRequest>({
@@ -220,6 +221,7 @@ export function ArchiveWorkspace({
     addExactTag,
     removeExactTag,
     editTag,
+    renameFlight,
     setFilters,
     clearFilters,
     removeFolder,
@@ -941,6 +943,10 @@ export function ArchiveWorkspace({
                               editor={null}
                               exactTags={exactTags}
                               onFilterTag={toggleExactTag}
+                              renaming={renamingFlightId === flight.flightId}
+                              onStartRename={setRenamingFlightId}
+                              onCancelRename={() => setRenamingFlightId(null)}
+                              onRenameFlight={renameFlight}
                             />
                           );
                         })}

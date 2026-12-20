@@ -609,7 +609,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(57);
+    expect(new Set(allChannels).size).toBe(58);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -922,6 +922,7 @@ describe('archive IPC handlers (#326)', () => {
       query,
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
+      setFlightName: vi.fn(),
       findAtPoint,
       findShotsAtPoint,
       readPointFraming,
@@ -1090,6 +1091,7 @@ describe('archive IPC handlers (#326)', () => {
       query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
+      setFlightName: vi.fn(),
       findAtPoint: () => [],
       findShotsAtPoint: () => [],
       readPointFraming: () => [],
@@ -1214,6 +1216,7 @@ describe('archive IPC handlers (#326)', () => {
       query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
+      setFlightName: vi.fn(),
       findAtPoint: () => [],
       findShotsAtPoint: () => [],
       readPointFraming: () => [],

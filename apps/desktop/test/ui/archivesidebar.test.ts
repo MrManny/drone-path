@@ -82,4 +82,22 @@ describe('archivesidebar', () => {
     expect(result.matchCount).toBe(1);
     expect([...(result.dates[0][1][0].matches ?? [])]).toEqual(['E:\\Drone\\a\\DJI_0002.MP4']);
   });
+
+  it('matches and sorts flights by custom flight name and falls back when unnamed', () => {
+    const flights: ArchiveFlightDto[] = [
+      { ...makeFlight('a', ['2026-01-05T08:00:00Z', null]), name: 'Hochosterwitz Castle' },
+      { ...makeFlight('b', ['2026-01-06T08:00:00Z']), name: 'Dolomites Pass' },
+      makeFlight('c', ['2026-01-07T08:00:00Z']),
+    ];
+    const searched = archiveSidebar(flights, 'hochosterwitz', 'newest');
+    expect(searched.items.map(({ flight }) => flight.flightId)).toEqual(['a']);
+    expect(searched.matchCount).toBe(2);
+
+    const byName = archiveSidebar(flights, '', 'name');
+    expect(byName.items.map(({ flight, name }) => [flight.flightId, name])).toEqual([
+      ['c', 'DJI_0001.MP4'],
+      ['b', 'Dolomites Pass'],
+      ['a', 'Hochosterwitz Castle'],
+    ]);
+  });
 });

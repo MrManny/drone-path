@@ -1,9 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { memo, useId } from 'react';
-import { ArrowRight, ChevronDown, FolderOpen, Tag } from 'lucide-react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, FolderOpen, MoreHorizontal, Pencil, Tag, X } from 'lucide-react';
 
+import { MAX_FLIGHT_NAME_LENGTH } from 'drone-path-archive/flight-names';
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
@@ -143,6 +144,101 @@ interface ArchiveFlightCardProps extends ClipActions {
   onHover: (flightId: string | null) => void;
   onFilterTag: (tag: string) => void;
   exactTags: readonly string[];
+  renaming?: boolean;
+  onStartRename?: (flightId: string) => void;
+  onCancelRename?: () => void;
+  onRenameFlight?: (flightId: string, name: string | null) => Promise<boolean>;
+}
+
+function FlightRenameForm({
+  flightId,
+  initialName,
+  fallbackName,
+  onSave,
+  onCancel,
+}: {
+  flightId: string;
+  initialName: string | undefined;
+  fallbackName: string;
+  onSave: (flightId: string, name: string | null) => Promise<boolean>;
+  onCancel: () => void;
+}) {
+  const t = useTranslation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(initialName ?? '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, []);
+
+  async function submit() {
+    if (saving) return;
+    const trimmed = draft.trim();
+    const next = trimmed.length > 0 ? trimmed : null;
+    if (next === (initialName ?? null)) {
+      onCancel();
+      return;
+    }
+    setSaving(true);
+    try {
+      if (await onSave(flightId, next)) onCancel();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="archive-flight-rename-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onCancel();
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.stopPropagation();
+        }
+      }}
+    >
+      <input
+        ref={inputRef}
+        type="text"
+        className="archive-flight-rename-input"
+        value={draft}
+        maxLength={MAX_FLIGHT_NAME_LENGTH}
+        disabled={saving}
+        placeholder={fallbackName}
+        aria-label={t('archiveWorkspace.flightNameInputLabel', { flight: fallbackName })}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+      <button
+        type="submit"
+        className="archive-flight-rename-btn is-save"
+        disabled={saving}
+        aria-label={t('archiveWorkspace.saveFlightName')}
+        title={t('archiveWorkspace.saveFlightName')}
+      >
+        <Check size={13} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="archive-flight-rename-btn"
+        disabled={saving}
+        aria-label={t('archiveWorkspace.cancelFlightRename')}
+        title={t('archiveWorkspace.cancelFlightRename')}
+        onClick={onCancel}
+      >
+        <X size={13} aria-hidden="true" />
+      </button>
+    </form>
+  );
 }
 
 export const ArchiveFlightCard = memo(function ArchiveFlightCard({
@@ -155,17 +251,25 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   onHover,
   onFilterTag,
   exactTags,
+  renaming = false,
+  onStartRename,
+  onCancelRename,
+  onRenameFlight,
   ...actions
 }: ArchiveFlightCardProps) {
   const t = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuWrapRef = useRef<HTMLDivElement>(null);
   const { clips } = flight;
   const tags = [...new Map(clips.flatMap(({ tags: clipTags }) => clipTags ?? []).map((tag) => [archiveTagKey(tag), tag])).values()];
   const primaryTag = tags[0] ?? null;
   const extraTagCount = tags.length > 1 ? tags.length - 1 : 0;
   const candidates = matches ? clips.filter(({ path }) => matches.has(path)) : clips;
   const representative = candidates[0] ?? clips[0];
-  const name = leafName(clips[0].path);
-  const nameCharacters = Array.from(name);
+  const fallbackName = leafName(clips[0].path);
+  const customName = flight.name;
+  const displayName = customName ?? fallbackName;
+  const nameCharacters = Array.from(fallbackName);
   const suffixLength = Math.min(8, Math.floor(nameCharacters.length / 2));
   const suffixStart = nameCharacters.length - suffixLength;
   const namePrefix = nameCharacters.slice(0, suffixStart).join('');
@@ -183,10 +287,32 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const primaryTagActive = primaryTag
     ? exactTags.some((exactTag) => archiveTagKey(exactTag) === archiveTagKey(primaryTag))
     : false;
+  const canRename = onStartRename !== undefined && onRenameFlight !== undefined;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
     <li
-      className={`archive-flight${selected ? ' is-selected' : ''}${expanded ? ' is-expanded' : ''}${allOffline ? ' is-offline-flight' : ''}`}
+      className={`archive-flight${selected ? ' is-selected' : ''}${expanded ? ' is-expanded' : ''}${allOffline ? ' is-offline-flight' : ''}${menuOpen ? ' has-menu-open' : ''}`}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch') onHover(flight.flightId);
       }}
@@ -194,116 +320,199 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
     >
       <div
         className="archive-flight-summary"
-        tabIndex={offlineSummary ? 0 : undefined}
-        role={offlineSummary ? 'group' : undefined}
-        aria-describedby={offlineSummary ? metaId : undefined}
-        aria-label={offlineSummary ? t('archiveWorkspace.offlineClipLabel', { name }) : undefined}
+        tabIndex={offlineSummary && !renaming ? 0 : undefined}
+        role={offlineSummary && !renaming ? 'group' : undefined}
+        aria-describedby={offlineSummary && !renaming ? metaId : undefined}
+        aria-label={offlineSummary && !renaming ? t('archiveWorkspace.offlineClipLabel', { name: displayName }) : undefined}
       >
-        <button
-          className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
-          {...(multiple
-            ? {
-                type: 'button' as const,
-                'aria-label': t('archiveWorkspace.flightClips', { flight: name }),
-                'aria-expanded': expanded,
-                onFocus: () => actions.onSelectClip(representative.path),
-                onMouseEnter: () => actions.onSelectClip(representative.path),
-                onClick: () => {
-                  actions.onSelectClip(representative.path);
-                  onToggle(flight.flightId);
-                },
-              }
-            : clipButton(representative, actions, t))}
-          aria-describedby={metaId}
-        >
-          <span className="archive-flight-details">
-            <span className="archive-flight-line-1">
-              <span className="archive-flight-title" title={name} aria-hidden="true">
-                <span className="archive-flight-name-prefix">{namePrefix}</span>
-                <span>{nameSuffix}</span>
-              </span>
-              {allOffline ? (
-                <span className="archive-badge archive-badge-offline">
-                  {t('archiveWorkspace.offlineBadge')}
-                </span>
-              ) : null}
-              {!multiple && !allOffline && representative.status === 'error' ? (
-                <span className="archive-badge archive-badge-error">
-                  {t('archiveWorkspace.errorBadge')}
-                </span>
-              ) : null}
-              {multiple && matches ? (
-                <span className="archive-flight-match">
-                  {t('archiveWorkspace.filenameMatches', { count: matches.size })}
-                </span>
-              ) : null}
-            </span>
-
-            <span className="archive-flight-line-2" id={metaId}>
-              <span className="archive-flight-meta readout">
-                {showDate && recordingDate ? (
-                  <>
-                    <span className="archive-flight-date">{recordingDate}</span>
-                    <span aria-hidden="true">{' · '}</span>
-                  </>
-                ) : null}
-                {multiple ? (
-                  <>
-                    <span>{t('shell.clipCount', { count: clips.length })}</span>
-                    <span aria-hidden="true">{' · '}</span>
-                  </>
-                ) : null}
-                {gpsClips.length > 0 ? (
-                  <>
-                    <span>{formatArchiveDistance(totalDistance, t)}</span>
-                    <span aria-hidden="true">{' · '}</span>
-                  </>
-                ) : null}
-                <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
-              </span>
-            </span>
-          </span>
-          {multiple ? (
-            <ChevronDown size={14} className="archive-flight-chevron" aria-hidden="true" />
-          ) : !allOffline ? (
-            <span className="archive-flight-open-btn" aria-hidden="true">
-              <span>{t('atlasToolbar.openFlight')}</span>
-              <ArrowRight size={12} />
-            </span>
-          ) : null}
-        </button>
-
-        <div className="archive-flight-row-trailing">
-          {primaryTag ? (
+        {renaming && onRenameFlight && onCancelRename ? (
+          <FlightRenameForm
+            key={flight.flightId}
+            flightId={flight.flightId}
+            initialName={customName}
+            fallbackName={fallbackName}
+            onSave={onRenameFlight}
+            onCancel={onCancelRename}
+          />
+        ) : (
+          <>
             <button
-              type="button"
-              className={`archive-tag-chip${primaryTagActive ? ' is-active' : ''}`}
-              aria-label={t('archiveTags.filterTag', { tag: primaryTag })}
-              title={tags.join(', ')}
-              aria-pressed={primaryTagActive}
-              onClick={() => onFilterTag(primaryTag)}
+              className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
+              {...(multiple
+                ? {
+                    type: 'button' as const,
+                    'aria-label': t('archiveWorkspace.flightClips', { flight: displayName }),
+                    'aria-expanded': expanded,
+                    onFocus: () => actions.onSelectClip(representative.path),
+                    onMouseEnter: () => actions.onSelectClip(representative.path),
+                    onClick: () => {
+                      actions.onSelectClip(representative.path);
+                      onToggle(flight.flightId);
+                    },
+                  }
+                : {
+                    ...clipButton(representative, actions, t),
+                    'aria-label': allOffline
+                      ? t('archiveWorkspace.offlineClipLabel', { name: displayName })
+                      : t('archiveWorkspace.openClip', { name: displayName }),
+                  })}
+              aria-describedby={metaId}
             >
-              <span>{primaryTag}</span>
-              {extraTagCount > 0 ? <span className="archive-tag-more">+{extraTagCount}</span> : null}
+              <span className="archive-flight-details">
+                <span className="archive-flight-line-1">
+                  {customName ? (
+                    <span className="archive-flight-title is-custom-name" title={customName} aria-hidden="true">
+                      {customName}
+                    </span>
+                  ) : (
+                    <span className="archive-flight-title" title={fallbackName} aria-hidden="true">
+                      <span className="archive-flight-name-prefix">{namePrefix}</span>
+                      <span>{nameSuffix}</span>
+                    </span>
+                  )}
+                  {allOffline ? (
+                    <span className="archive-badge archive-badge-offline">
+                      {t('archiveWorkspace.offlineBadge')}
+                    </span>
+                  ) : null}
+                  {!multiple && !allOffline && representative.status === 'error' ? (
+                    <span className="archive-badge archive-badge-error">
+                      {t('archiveWorkspace.errorBadge')}
+                    </span>
+                  ) : null}
+                  {multiple && matches ? (
+                    <span className="archive-flight-match">
+                      {t('archiveWorkspace.filenameMatches', { count: matches.size })}
+                    </span>
+                  ) : null}
+                </span>
+
+                <span className="archive-flight-line-2" id={metaId}>
+                  <span className="archive-flight-meta readout">
+                    {showDate && recordingDate ? (
+                      <>
+                        <span className="archive-flight-date">{recordingDate}</span>
+                        <span aria-hidden="true">{' · '}</span>
+                      </>
+                    ) : null}
+                    {multiple ? (
+                      <>
+                        <span>{t('shell.clipCount', { count: clips.length })}</span>
+                        <span aria-hidden="true">{' · '}</span>
+                      </>
+                    ) : null}
+                    {gpsClips.length > 0 ? (
+                      <>
+                        <span>{formatArchiveDistance(totalDistance, t)}</span>
+                        <span aria-hidden="true">{' · '}</span>
+                      </>
+                    ) : null}
+                    <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
+                  </span>
+                </span>
+              </span>
+              {multiple ? (
+                <ChevronDown size={14} className="archive-flight-chevron" aria-hidden="true" />
+              ) : !allOffline ? (
+                <span className="archive-flight-open-btn" aria-hidden="true">
+                  <span>{t('atlasToolbar.openFlight')}</span>
+                  <ArrowRight size={12} />
+                </span>
+              ) : null}
             </button>
-          ) : null}
-          {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
-          {multiple && !allOffline ? (
-            <button
-              type="button"
-              className="archive-flight-open-btn"
-              disabled={actions.opening}
-              aria-label={t('archiveWorkspace.openClip', { name })}
-              onClick={() => {
-                actions.onSelectClip(representative.path);
-                actions.onOpenClip(representative.path);
-              }}
-            >
-              <span>{t('atlasToolbar.openFlight')}</span>
-              <ArrowRight size={12} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+
+            <div className="archive-flight-row-trailing">
+              {primaryTag ? (
+                <button
+                  type="button"
+                  className={`archive-tag-chip${primaryTagActive ? ' is-active' : ''}`}
+                  aria-label={t('archiveTags.filterTag', { tag: primaryTag })}
+                  title={tags.join(', ')}
+                  aria-pressed={primaryTagActive}
+                  onClick={() => onFilterTag(primaryTag)}
+                >
+                  <span>{primaryTag}</span>
+                  {extraTagCount > 0 ? <span className="archive-tag-more">+{extraTagCount}</span> : null}
+                </button>
+              ) : null}
+              {canRename ? (
+                <>
+                  <button
+                    type="button"
+                    className="archive-flight-action archive-flight-rename"
+                    aria-label={t('archiveWorkspace.renameFlightLabel', { flight: displayName })}
+                    title={t('archiveWorkspace.renameFlight')}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onStartRename(flight.flightId);
+                    }}
+                  >
+                    <Pencil size={13} aria-hidden="true" />
+                  </button>
+                  <div className="archive-flight-menu-wrap" ref={menuWrapRef}>
+                    <button
+                      type="button"
+                      className="archive-flight-action archive-flight-more"
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      aria-label={t('archiveWorkspace.flightActionsLabel', { flight: displayName })}
+                      title={t('archiveWorkspace.flightActions')}
+                      onClick={() => setMenuOpen((open) => !open)}
+                    >
+                      <MoreHorizontal size={13} aria-hidden="true" />
+                    </button>
+                    {menuOpen ? (
+                      <div className="archive-flight-menu" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="archive-flight-menu-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onStartRename(flight.flightId);
+                          }}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          <span>{t('archiveWorkspace.renameFlight')}</span>
+                        </button>
+                        {customName ? (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="archive-flight-menu-item"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              void onRenameFlight(flight.flightId, null);
+                            }}
+                          >
+                            <X size={13} aria-hidden="true" />
+                            <span>{t('archiveWorkspace.clearFlightName')}</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+              {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
+              {multiple && !allOffline ? (
+                <button
+                  type="button"
+                  className="archive-flight-open-btn"
+                  disabled={actions.opening}
+                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
+                  onClick={() => {
+                    actions.onSelectClip(representative.path);
+                    actions.onOpenClip(representative.path);
+                  }}
+                >
+                  <span>{t('atlasToolbar.openFlight')}</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
 
       {!multiple ? actions.editor : null}

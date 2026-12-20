@@ -22,6 +22,7 @@ import {
   pruneArchiveOffline,
   readArchivePointFraming,
   readArchiveVideos,
+  setArchiveFlightName,
   updateArchiveClipTags,
 } from '../src/query.js';
 import { decimateSegments } from '../src/scan-track.js';
@@ -253,6 +254,28 @@ it('assembles filtered flight members in recording order with their split predec
   const [remaining] = listArchiveFlights(db);
   expect(remaining.flightId).not.toBe(flight.flightId);
   expect(remaining.clips).toEqual([{ ...next.record, availability: 'online', splitFromKey: null, tags: [] }]);
+});
+
+it('exposes custom flight names on flight queries and matches them in query filters', () => {
+  const first = clip('DJI_0001.MP4', [{ lat: 46, lon: 14, tSec: 0, segment: 0 }], 'online');
+  const second = clip('DJI_0002.MP4', [{ lat: 46.5, lon: 14.5, tSec: 0, segment: 0 }], 'offline', '2025-02-03T10:00:00Z');
+  const db = index(first, second);
+  const [flight1, flight2] = listArchiveFlights(db);
+
+  expect(setArchiveFlightName(db, flight1.flightId, 'Hochosterwitz Castle')).toBe('Hochosterwitz Castle');
+  expect(setArchiveFlightName(db, flight2.flightId, 'Dolomites Pass')).toBe('Dolomites Pass');
+
+  expect(listArchiveFlights(db).map(({ flightId, name }) => ({ flightId, name }))).toEqual([
+    { flightId: flight1.flightId, name: 'Hochosterwitz Castle' },
+    { flightId: flight2.flightId, name: 'Dolomites Pass' },
+  ]);
+  expect(listArchiveFlightOverviews(db, { query: 'dolomites' }).map(({ flightId, name }) => ({ flightId, name }))).toEqual([
+    { flightId: flight2.flightId, name: 'Dolomites Pass' },
+  ]);
+
+  expect(setArchiveFlightName(db, flight2.flightId, null)).toBeNull();
+  const afterClear = listArchiveFlights(db).find(({ flightId }) => flightId === flight2.flightId);
+  expect(afterClear?.name).toBeUndefined();
 });
 it('finds a gaze match outside the track radius without adding gaze to SRT clips', () => {
   const point = { lat: 45, lon: -180 };
