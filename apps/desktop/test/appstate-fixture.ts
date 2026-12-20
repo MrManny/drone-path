@@ -21,6 +21,7 @@ export function stateFixture(overrides: Partial<AppState> = {}): AppState {
     lastOpenDir: null,
     language: null,
     archiveRoots: [],
+    aiAllowedFolders: [],
     reviewTelemetry: true,
     reviewTelemetryPlacement: 'outside',
     ...overrides,

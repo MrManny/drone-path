@@ -21,8 +21,14 @@ import { createArchiveService, readArchiveSharpness } from '../dist/archiveservi
 import { createAppSession } from '../dist/appsession.js';
 import { loadOfflineArchiveSession } from '../dist/offlinesession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
+import { archiveDbPath } from 'drone-path-archive/paths';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { createExportRunner } from '../dist/exportjob.js';
+import {
+  parseDesktopMcpArgs,
+  resolveBundledMcpLauncher,
+  resolveBundledMcpModulePath,
+} from '../dist/mcplauncher.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { planByteRange } from 'drone-path-engine/range';
@@ -73,13 +79,17 @@ const SCHEME = 'app';
 /** @param {string} msg */
 const log = (msg) => process.stderr.write(`[drone-path] ${msg}\n`);
 
+const mcpArgs = parseDesktopMcpArgs(process.argv);
+
 // Must run before app ready so the scheme gets standard/secure semantics.
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: SCHEME,
-    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
-  },
-]);
+if (mcpArgs === null) {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+    },
+  ]);
+}
 
 // Resolved against this script's directory (works in a checkout and in
 // app.asar); app.getAppPath() does not point at the repo root when Electron
@@ -604,6 +614,15 @@ async function startup() {
       dismissStopExportPrompt: () => stopExportPrompter.answer(false),
       quitApp: () => app.quit(),
       log,
+      aiLauncher: resolveBundledMcpLauncher({
+        execPath: process.execPath,
+        isPackaged: app.isPackaged,
+        mainScriptPath: path.join(import.meta.dirname, 'main.mjs'),
+        platform: process.platform,
+        appImagePath: process.env.APPIMAGE,
+        portableExecutablePath: process.env.PORTABLE_EXECUTABLE_FILE,
+        defaultArchiveDbPath: archiveDbPath(),
+      }),
     });
     const tileTraffic = await initServices(controller);
     controller.attachUpdates(
@@ -641,4 +660,25 @@ async function startup() {
   }
 }
 
-app.whenReady().then(startup);
+/**
+ * Runs the bundled headless stdio MCP server without creating any window.
+ * @param {string[]} args
+ */
+async function runDesktopMcp(args) {
+  try {
+    const mcpModulePath = resolveBundledMcpModulePath(import.meta.dirname);
+    const { runMcp } = await import(pathToFileURL(mcpModulePath).href);
+    await runMcp(args);
+    app.exit(0);
+  } catch (e) {
+    process.stderr.write(`${ERROR_PREFIX}${errorMessage(e)}\n`);
+    app.exit(1);
+  }
+}
+
+if (mcpArgs !== null) {
+  app.dock?.hide?.();
+  void runDesktopMcp(mcpArgs);
+} else {
+  app.whenReady().then(startup);
+}

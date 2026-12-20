@@ -18,6 +18,8 @@ import {
   isReviewTelemetryPlacement,
 } from '#shared/ipc.js';
 import type {
+  AiAssistantConfig,
+  AiAssistantLauncher,
   AnalyzeSharpnessResult,
   ArchiveExportFormat,
   ArchiveNearHit,
@@ -45,10 +47,12 @@ import {
   parseTrackSaveRequest,
 } from './appsession.js';
 import {
+  addAiAllowedFolder,
   addArchiveRoot,
   applyAppState,
   emptyAppState,
   rememberOpenedFile,
+  removeAiAllowedFolder,
   removeArchiveRoot,
 } from './appstate.js';
 import type { AppState } from './appstate.js';
@@ -116,6 +120,7 @@ export interface ShellControllerOptions {
   dismissStopExportPrompt?: () => void;
   quitApp: () => void;
   log: (message: string) => void;
+  aiLauncher?: AiAssistantLauncher;
 }
 
 export interface IpcController {
@@ -171,6 +176,9 @@ export interface IpcController {
   exportArchive(raw: unknown): string;
   pruneArchiveOffline(): number;
   resetArchiveIndex(): void;
+  getAiAssistantConfig(): AiAssistantConfig;
+  addAiAllowedFolder(dir: string): { folder: string; allowedFolders: string[] };
+  removeAiAllowedFolder(dir: unknown): string[];
   liveWindow(): ShellWindow | null;
   translator(): Translate;
 }
@@ -683,6 +691,36 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     resetArchiveIndex(): void {
       requireArchiveService().resetIndex();
+    },
+    getAiAssistantConfig(): AiAssistantConfig {
+      const launcher = options.aiLauncher ?? {
+        command: process.execPath,
+        baseArgs: ['--mcp'],
+      };
+      return {
+        allowedFolders: [...appState.aiAllowedFolders],
+        launcher: {
+          command: launcher.command,
+          baseArgs: [...launcher.baseArgs],
+          ...(launcher.archiveDb ? { archiveDb: launcher.archiveDb } : {}),
+        },
+      };
+    },
+    addAiAllowedFolder(dir: string): { folder: string; allowedFolders: string[] } {
+      const resolved = path.resolve(dir);
+      const nextState = addAiAllowedFolder(appState, resolved);
+      options.stateStore.write(nextState);
+      appState = nextState;
+      return { folder: resolved, allowedFolders: [...appState.aiAllowedFolders] };
+    },
+    removeAiAllowedFolder(dir: unknown): string[] {
+      if (typeof dir !== 'string' || dir.trim().length === 0) {
+        throw codedDesktopError('INVALID_REQUEST', 'allowed folder must be a non-empty path');
+      }
+      const nextState = removeAiAllowedFolder(appState, dir);
+      options.stateStore.write(nextState);
+      appState = nextState;
+      return [...appState.aiAllowedFolders];
     },
     liveWindow,
     translator: currentTranslator,
