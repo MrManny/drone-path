@@ -51,6 +51,7 @@ export interface ShareConnectViewProps {
 type OpenPopover = 'tag' | 'selected' | null;
 
 function flightLabel(flight: ArchiveFlightDto): string {
+  if (flight.name) return flight.name;
   const first = flight.clips[0];
   return first ? leafName(first.path) : flight.flightId;
 }

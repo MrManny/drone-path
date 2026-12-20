@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('dronepath', {
   queryArchive: (...args) => ipcRenderer.invoke('dronepath:archive:query', ...args),
   archiveTagState: (...args) => ipcRenderer.invoke('dronepath:archive:tag-state', ...args),
   editArchiveTag: (...args) => ipcRenderer.invoke('dronepath:archive:edit-tag', ...args),
+  setArchiveFlightName: (...args) => ipcRenderer.invoke('dronepath:archive:set-flight-name', ...args),
   findArchiveAtPoint: (...args) => ipcRenderer.invoke('dronepath:archive:find-at-point', ...args),
   findArchiveShotsAtPoint: (...args) => ipcRenderer.invoke('dronepath:archive:find-shots-at-point', ...args),
   readArchivePointFraming: (...args) => ipcRenderer.invoke('dronepath:archive:point-framing', ...args),

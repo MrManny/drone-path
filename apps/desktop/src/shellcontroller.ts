@@ -161,6 +161,7 @@ export interface IpcController {
   queryArchive(filters?: unknown): ArchiveQueryResult;
   archiveTagState(knownRevision?: unknown): ReturnType<ArchiveService['tagState']>;
   editArchiveTag(raw: unknown): void;
+  setArchiveFlightName(raw: unknown): void;
   findArchiveAtPoint(point: unknown, radiusM?: unknown, includeGaze?: unknown): ArchiveNearHit[];
   findArchiveShotsAtPoint(point: unknown, options?: unknown): ArchivePointShotMatch[];
   readArchivePointFraming(clipPath: unknown, point: unknown, options?: unknown): ArchivePointFramingSample[];
@@ -570,6 +571,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     editArchiveTag(raw: unknown): void {
       requireArchiveService().editTag(raw);
+    },
+    setArchiveFlightName(raw: unknown): void {
+      requireArchiveService().setFlightName(raw);
     },
     findArchiveAtPoint(
       point: unknown,

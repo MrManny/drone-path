@@ -28,6 +28,7 @@ export type FlightListClip = ArchiveClip & { splitFromKey: string | null };
 
 export interface ArchiveFlight {
   flightId: string;
+  name?: string;
   clips: FlightListClip[];
   startMs?: number | null;
 }
@@ -117,15 +118,24 @@ export function toClip({ record, availability, tags }: TaggedIndexedClip): Archi
   return { ...record, availability, tags };
 }
 
-function matchingClips(store: ArchiveStore, filters: ListFilters, overview = false) {
+function matchingClips(
+  store: ArchiveStore,
+  filters: ListFilters,
+  overview = false,
+  flightNames?: ReadonlyMap<string, string>,
+) {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   const clips = overview
     ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter, filters.tags)
     : store.listClips(filters.bbox, filters.availability, segmentFilter, filters.tags);
+  const needle = filters.query?.trim().toLowerCase() ?? '';
   return clips.flatMap((indexed) => {
     const clip = toClip(indexed);
-    return matchesMetadata(clip, filters) ? [{ clip, flight: indexed.flight }] : [];
+    const flightNameMatches = needle.length > 0 &&
+      (flightNames?.get(indexed.flight.flightId)?.toLowerCase().includes(needle) ?? false);
+    const effectiveFilters = flightNameMatches ? { ...filters, query: undefined } : filters;
+    return matchesMetadata(clip, effectiveFilters) ? [{ clip, flight: indexed.flight }] : [];
   });
 }
 
@@ -152,25 +162,33 @@ export function listArchiveVideos(db: string): { path: string; video: ScanRecord
   return withArchiveStore(db, (store) => store.indexedVideos());
 }
 
+export function setArchiveFlightName(db: string, flightId: string, name: string | null): string | null {
+  return withArchiveStore(db, (store) => store.setFlightName(flightId, name));
+}
+
 export function listArchiveFlights(
   db: string,
   filters: ListFilters = {},
   options: { overview?: boolean } = {},
 ): ArchiveFlight[] {
   return withArchiveStore(db, (store) => {
-    const flights = [...groupFlightMembers(matchingClips(store, filters, options.overview === true))];
+    const allNames = filters.query?.trim() ? store.readFlightNames() : undefined;
+    const flights = [...groupFlightMembers(matchingClips(store, filters, options.overview === true, allNames))];
+    const names = allNames ?? store.readFlightNames(flights.map(([id]) => id));
     // Filters can omit the clip that started a flight.
     const starts = options.overview
       ? store.readFlightStartTimes(flights.flatMap(([id, members]) => members[0].flight.order === 0 ? [] : [id]))
       : undefined;
     return flights.map(([flightId, members]) => {
       const clips = members.map(({ clip, flight }) => ({ ...clip, splitFromKey: flight.splitFromKey }));
-      if (!options.overview) return { flightId, clips };
+      const name = names.get(flightId);
+      const base: ArchiveFlight = name !== undefined ? { flightId, name, clips } : { flightId, clips };
+      if (!options.overview) return base;
       const start = members[0].flight.order === 0
         ? clips[0].cameraCreationTime
         : starts?.get(flightId);
       const startMs = start ? zonedTimeMs(start) : NaN;
-      return { flightId, clips, startMs: Number.isFinite(startMs) ? startMs : null };
+      return { ...base, startMs: Number.isFinite(startMs) ? startMs : null };
     });
   });
 }

@@ -107,4 +107,22 @@ describe('PlayerHeader', () => {
     fireEvent.click(toggle);
     expect(onToggleInspector).toHaveBeenCalledTimes(1);
   });
+
+  it('displays custom flight name in the breadcrumb when set', () => {
+    render(
+      <PlayerHeader
+        fileName="DJI_0001.MP4"
+        filePath="/clips/DJI_0001.MP4"
+        flight={{ ...makeFlight(), name: 'Hochosterwitz Castle' }}
+        onReturnToAtlas={vi.fn()}
+        mapMode="sidebar"
+        effectiveMapMode="sidebar"
+        narrowWindow={false}
+        hasMap
+        inspectorOpen={false}
+      />,
+    );
+
+    expect(screen.getByText('Hochosterwitz Castle')).toBeTruthy();
+  });
 });

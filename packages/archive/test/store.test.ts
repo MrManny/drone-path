@@ -1221,4 +1221,56 @@ describe('ArchiveStore flight refresh', () => {
     }
     expect(flightRows(incremental)).toEqual(flightRows(full));
   });
+
+  it('stores, updates, clears, and preserves flight names across rescan membership changes', () => {
+    const base = tmpDir();
+    const file = path.join(base, 'archive.sqlite');
+    const dir = path.join(base, 'castle');
+    const clip0 = flightClip(path.join(dir, 'DJI_0000.MP4'), '2026-01-01T09:59:57Z', 4_000_000_000);
+    const clip1 = flightClip(path.join(dir, 'DJI_0001.MP4'), '2026-01-01T10:00:00Z', 4_000_000_000);
+    const clip2 = flightClip(path.join(dir, 'DJI_0002.MP4'), '2026-01-01T10:00:03Z', 4_000_000_000);
+    const clip3 = flightClip(path.join(dir, 'DJI_0003.MP4'), '2026-01-01T10:00:06Z', 100);
+    const store = new ArchiveStore(file);
+    try {
+      store.commit(0, [clip1, clip2, clip3], [], [], []);
+      const initialFlightId = store.listClips()[0].flight.flightId;
+      expect(store.readFlightNames([initialFlightId]).size).toBe(0);
+
+      const revBefore = store.currentRevision();
+      expect(store.setFlightName(initialFlightId, '  Hochosterwitz Castle  ')).toBe('Hochosterwitz Castle');
+      expect(store.currentRevision()).toBe(revBefore + 1);
+      expect(store.readFlightNames([initialFlightId]).get(initialFlightId)).toBe('Hochosterwitz Castle');
+
+      // Pruning clip 1 changes the inferred flightId, but surviving members inherit the name.
+      store.commit(store.currentIndexRevision(), [], [], [], [clip1.key]);
+      const afterPruneId = store.listClips()[0].flight.flightId;
+      expect(afterPruneId).not.toBe(initialFlightId);
+      expect(store.readFlightNames([afterPruneId]).get(afterPruneId)).toBe('Hochosterwitz Castle');
+      expect(store.readFlightNames([initialFlightId]).size).toBe(0);
+
+      // Adding an earlier clip also changes the inferred flightId while keeping the custom name.
+      store.commit(store.currentIndexRevision(), [clip0, clip1], [], [], []);
+      const afterPrependId = store.listClips()[0].flight.flightId;
+      expect(afterPrependId).not.toBe(afterPruneId);
+      expect(store.readFlightNames([afterPrependId]).get(afterPrependId)).toBe('Hochosterwitz Castle');
+
+      // Offline availability preserves the flight name.
+      store.commit(store.currentIndexRevision(), [], [], [clip0.key, clip1.key, clip2.key, clip3.key], []);
+      expect(store.readFlightNames([afterPrependId]).get(afterPrependId)).toBe('Hochosterwitz Castle');
+
+      // Clearing the name removes it and bumps revision.
+      expect(store.setFlightName(afterPrependId, '   ')).toBeNull();
+      expect(store.readFlightNames([afterPrependId]).size).toBe(0);
+
+      // Setting a name on an unknown flight fails.
+      expect(() => store.setFlightName('missing-flight', 'Nope')).toThrow(/not indexed/);
+
+      // Re-naming and then removing all clips cleans up orphaned flight_names rows.
+      store.setFlightName(afterPrependId, 'Temporary Name');
+      store.removeClipsUnder(dir);
+      expect(store.readFlightNames().size).toBe(0);
+    } finally {
+      store.close();
+    }
+  });
 });

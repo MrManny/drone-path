@@ -289,6 +289,14 @@ it('keeps --group-by flight routing when combined with segment filters', async (
   expect(output.mock.calls).toEqual([[JSON.stringify(grouped) + '\n']]);
 });
 
+it('prints custom flight names in --group-by flight text and JSON output', async () => {
+  const grouped = [{ flightId: 'first', name: 'Hochosterwitz Castle', clips: [{ ...clip, splitFromKey: null }] }];
+  vi.mocked(listArchiveFlights).mockReturnValue(grouped);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  await main(['node', 'drone-path', 'archive', 'list', '--group-by', 'flight']);
+  expect(output.mock.calls[0]?.[0]).toBe('Flight Hochosterwitz Castle (first)\n');
+});
+
 it('routes archive export-markers through all list filters', async () => {
   await main([
     'node', 'drone-path', 'archive', 'export-markers', 'shots.fcpxml',

@@ -309,7 +309,7 @@ export function ArchiveMap({
                   {leafName(activeClipItem.clip.path)}
                 </span>
                 <span className="archive-map-readout-meta readout">
-                  {t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
+                  {activeFlight?.name ?? t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
                   {' · '}
                   {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
                   {' · '}

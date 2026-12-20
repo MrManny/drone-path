@@ -51,13 +51,14 @@ export function PlayerHeader({
   const nextClip =
     hasMultipleClips && currentIndex < clips.length - 1 ? clips[currentIndex + 1] : null;
   const flightLabel = flight
-    ? flight.startMs
-      ? new Date(flight.startMs).toLocaleDateString(undefined, {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-        })
-      : flight.flightId
+    ? (flight.name ??
+      (flight.startMs
+        ? new Date(flight.startMs).toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          })
+        : flight.flightId))
     : null;
 
   return (

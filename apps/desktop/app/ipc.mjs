@@ -353,6 +353,10 @@ function registerArchiveHandlers(controller, devUrl, log) {
     controller.editArchiveTag(edit);
     return { ok: true };
   });
+  handle(devUrl, IPC_INVOKE_CHANNELS.setArchiveFlightName, (edit) => {
+    controller.setArchiveFlightName(edit);
+    return { ok: true };
+  });
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.findArchiveAtPoint, (point, radiusM, includeGaze) =>
     controller.findArchiveAtPoint(point, radiusM, includeGaze),
   );
