@@ -7121,6 +7121,291 @@ button.share-format-card.is-selected:hover {
   color: var(--text);
 }
 
+/* ── Share & Connect: Connect AI Assistants ─────────────────────────────────── */
+
+.share-ai-subbar-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+  line-height: 1.4;
+}
+
+.share-ai-body {
+  display: grid;
+  grid-template-columns: minmax(310px, 410px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+  align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.share-ai-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.share-ai-card,
+.share-ai-connect-card {
+  gap: 12px;
+}
+
+.share-ai-folder-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--choice-gap);
+}
+
+.share-ai-folder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.share-ai-folder-path {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.share-ai-remove-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.share-ai-remove-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.share-ai-remove-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.share-ai-empty {
+  margin: 4px 0 0;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.share-ai-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--control-h);
+  margin-top: 2px;
+  padding: 0 14px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.share-ai-add-btn:hover:not(:disabled) {
+  background: var(--menu-active-tint);
+}
+.share-ai-add-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.share-ai-guardrails {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-ai-guardrail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.share-ai-guardrail-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--info);
+}
+
+.share-ai-connect-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.share-ai-connect-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.share-ai-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--page);
+  flex: none;
+}
+
+.share-ai-tab {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.share-ai-tab:hover:not(.is-active) {
+  color: var(--text);
+}
+.share-ai-tab.is-active {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.share-ai-code-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  border-radius: var(--radius-panel);
+  background: var(--page);
+  padding: 14px 14px 16px 18px;
+  min-height: 196px;
+}
+
+.share-ai-code-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.share-ai-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.share-ai-code {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.share-ai-code-empty {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding-top: 2px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.share-ai-status-line {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.share-ai-copy-error {
+  color: var(--danger-text);
+}
+
+.share-ai-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-ai-prompts-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.share-ai-prompts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.share-ai-prompt-card {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@media (max-width: 1080px) {
+  .share-ai-body {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 960px) {
   .desktop-folders-trigger-summary {
     display: none;
@@ -7130,6 +7415,9 @@ button.share-format-card.is-selected:hover {
     min-width: 300px;
   }
   .share-tracks-grid {
+    grid-template-columns: 1fr;
+  }
+  .share-ai-prompts-grid {
     grid-template-columns: 1fr;
   }
 }

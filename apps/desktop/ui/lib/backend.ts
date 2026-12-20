@@ -1,5 +1,9 @@
 import { codedDesktopError } from '../../shared/errors.js';
 import type {
+  AiAssistantConfig,
+  AiAssistantLauncher,
+  AiPickFolderResult,
+  AiRemoveFolderResult,
   AppBridge as SharedAppBridge,
   ArchiveAvailability,
   ArchiveClipDto,
@@ -38,6 +42,10 @@ import type {
 import type { Locale } from '../../shared/desktop-i18n/loader.js';
 
 export type {
+  AiAssistantConfig,
+  AiAssistantLauncher,
+  AiPickFolderResult,
+  AiRemoveFolderResult,
   ArchiveAvailability,
   ArchiveClipDto,
   ArchiveExportFormat,

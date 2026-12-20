@@ -230,7 +230,8 @@ describe('ShareConnectView', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Connect AI Assistants' }));
-    expect(screen.getByRole('heading', { name: 'Connect AI Assistants' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Allowed Folders' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Connect Your Assistant' })).toBeTruthy();
   });
 
   it('prompts before replacing an existing file and shows empty state when library has no folders', async () => {

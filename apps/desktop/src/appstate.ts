@@ -25,6 +25,7 @@ export interface AppState {
   lastOpenDir: string | null;
   language: string | null;
   archiveRoots: string[];
+  aiAllowedFolders: string[];
   /** Whether Review live telemetry readouts are enabled (default true, independent of export HUD). */
   reviewTelemetry: boolean;
   /** Where Review live telemetry readouts appear (default 'outside', independent of export HUD). */
@@ -37,6 +38,7 @@ export function emptyAppState(): AppState {
     lastOpenDir: null,
     language: null,
     archiveRoots: [],
+    aiAllowedFolders: [],
     reviewTelemetry: true,
     reviewTelemetryPlacement: DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   };
@@ -71,28 +73,34 @@ const APP_STATE_SHAPE = {
   lastOpenDir: z.unknown().optional(),
   language: z.unknown().optional(),
   archiveRoots: z.unknown().optional(),
+  aiAllowedFolders: z.unknown().optional(),
   reviewTelemetry: z.unknown().optional(),
   reviewTelemetryPlacement: z.unknown().optional(),
 } as z.ZodRawShape;
 
-const ARCHIVE_ROOTS = z
-  .optional(
-    z.array(
-      z
-        .string({
+function folderListSchema(fieldName: string) {
+  return z
+    .optional(
+      z.array(
+        z
+          .string({
+            error: (issue) =>
+              `invalid app state: ${fieldName}: ${String(issue.input)}`,
+          })
+          .refine((value) => value.trim().length > 0, {
+            error: () => `invalid app state: ${fieldName} entries must be non-empty strings`,
+          }),
+        {
           error: (issue) =>
-            `invalid app state: archiveRoots: ${String(issue.input)}`,
-        })
-        .refine((value) => value.trim().length > 0, {
-          error: () => 'invalid app state: archiveRoots entries must be non-empty strings',
-        }),
-      {
-        error: (issue) =>
-          `invalid app state: archiveRoots: ${String(issue.input)}`,
-      },
-    ),
-  )
-  .transform((value) => normalizeArchiveRoots(value ?? []));
+            `invalid app state: ${fieldName}: ${String(issue.input)}`,
+        },
+      ),
+    )
+    .transform((value) => normalizeArchiveRoots(value ?? []));
+}
+
+const ARCHIVE_ROOTS = folderListSchema('archiveRoots');
+const AI_ALLOWED_FOLDERS = folderListSchema('aiAllowedFolders');
 
 const LAST_OPEN_DIR = z
   .optional(
@@ -146,6 +154,7 @@ export function parseAppState(raw: unknown): AppState {
     lastOpenDir: parseValue(LAST_OPEN_DIR, state.lastOpenDir),
     language: typeof state.language === 'string' ? state.language : null,
     archiveRoots: parseValue(ARCHIVE_ROOTS, state.archiveRoots),
+    aiAllowedFolders: parseValue(AI_ALLOWED_FOLDERS, state.aiAllowedFolders),
     reviewTelemetry: parseValue(REVIEW_TELEMETRY, state.reviewTelemetry),
     reviewTelemetryPlacement: parseValue(
       REVIEW_TELEMETRY_PLACEMENT,
@@ -167,6 +176,7 @@ export function serializeAppState(state: AppState): string {
   if (state.lastOpenDir !== null) out.lastOpenDir = state.lastOpenDir;
   if (state.language !== null) out.language = state.language;
   if (state.archiveRoots.length > 0) out.archiveRoots = state.archiveRoots;
+  if (state.aiAllowedFolders.length > 0) out.aiAllowedFolders = state.aiAllowedFolders;
   if (!state.reviewTelemetry) out.reviewTelemetry = false;
   if (state.reviewTelemetryPlacement !== DEFAULT_REVIEW_TELEMETRY_PLACEMENT) {
     out.reviewTelemetryPlacement = state.reviewTelemetryPlacement;
@@ -205,6 +215,29 @@ export function removeArchiveRoot(state: AppState, dir: string): AppState {
   return {
     ...state,
     archiveRoots: normalizeArchiveRoots(state.archiveRoots).filter(
+      (existing) => pathKey(existing) !== target,
+    ),
+  };
+}
+
+export function addAiAllowedFolder(state: AppState, dir: string): AppState {
+  if (typeof dir !== 'string' || dir.trim().length === 0) {
+    throw new Error('allowed folder must be a non-empty path');
+  }
+  return {
+    ...state,
+    aiAllowedFolders: normalizeArchiveRoots([...state.aiAllowedFolders, dir]),
+  };
+}
+
+export function removeAiAllowedFolder(state: AppState, dir: string): AppState {
+  if (typeof dir !== 'string' || dir.trim().length === 0) {
+    throw new Error('allowed folder must be a non-empty path');
+  }
+  const target = pathKey(dir);
+  return {
+    ...state,
+    aiAllowedFolders: normalizeArchiveRoots(state.aiAllowedFolders).filter(
       (existing) => pathKey(existing) !== target,
     ),
   };
