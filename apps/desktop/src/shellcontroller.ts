@@ -602,10 +602,12 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         ? archiveService.clipAvailability(resolved) !== 'offline' &&
           (!isRecordingName(resolved) || archiveService.fileExists(resolved))
         : true;
-      const result = await session.openFile(resolved, {
-        settings: request.settings,
-        offlineOnly: !isOnlineFile,
-      });
+      const result = await session.openFile(
+        resolved,
+        isOnlineFile
+          ? { settings: request.settings }
+          : { settings: request.settings, offlineOnly: true },
+      );
       if (result.ok) {
         outputs.clearPending();
         pendingExportVideo = undefined;
