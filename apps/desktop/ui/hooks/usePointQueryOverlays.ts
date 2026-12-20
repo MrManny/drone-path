@@ -1,60 +1,66 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type * as Leaflet from 'leaflet';
 
 import { unwrapLongitude } from 'drone-path-core/geo';
 import type { LatLon } from 'drone-path-core/geo';
-import type { GroundFootprint } from 'drone-path-core/ground-footprint';
-import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
-import { latLonOf, queryRadiusForZoom } from '../lib/archivemapgeometry.js';
-import { sliceTrackSection } from '../lib/pointshots.js';
-import type { PreviewTrackSection } from '../lib/pointshots.js';
+import { latLonOf } from '../lib/archivemapgeometry.js';
+import {
+  LANDMARK_PROXIMITY_RADIUS_M,
+  sliceTrackSection,
+} from '../lib/pointshots.js';
+import type { LandmarkGazeCone, PreviewTrackSection } from '../lib/pointshots.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
 const GAZE_PREVIEW_HALO = 'rgba(10, 14, 20, 0.82)';
 
 export interface PointQueryOverlayOptions {
-  pointQueryActive: boolean;
   pointQueryCoord: LatLon | null;
-  /** The shared-start chooser hides the camera footprint preview while it is open. */
+  pointCoordLabel?: string | null;
+  gazeCones?: readonly LandmarkGazeCone[];
+  showCameraCones?: boolean;
+  hoveredShotClipPath?: string | null;
+  previewTrackSection?: PreviewTrackSection | null;
+  /** The shared-start chooser hides overlays while it is open. */
   sharedStartId: string | null;
   onPointQuery?: (point: LatLon, radiusM: number) => void;
 }
 
-export interface PointQueryOverlays {
-  setPreviewFootprint: (footprint: GroundFootprint | null) => void;
-  setPreviewTrackSection: (section: PreviewTrackSection | null) => void;
-}
-
-/** Queries clicked map points while searching, and marks the queried point, previewed footprint, and shot track section. */
+/** Drops a coordinate pin on empty map clicks and draws the pin, camera view cones, and hovered shot track section. */
 export function usePointQueryOverlays(
   { leafletRef, mapRef, colorsRef, rendererRef, mapReady }: LeafletMapHandles,
-  { pointQueryActive, pointQueryCoord, sharedStartId, onPointQuery }: PointQueryOverlayOptions,
-): PointQueryOverlays {
+  {
+    pointQueryCoord,
+    pointCoordLabel = null,
+    gazeCones = [],
+    showCameraCones = true,
+    hoveredShotClipPath = null,
+    previewTrackSection = null,
+    sharedStartId,
+    onPointQuery,
+  }: PointQueryOverlayOptions,
+): void {
   const queryMarkerRef = useRef<Leaflet.CircleMarker | null>(null);
-  const previewFootprintLayersRef = useRef<Leaflet.Polygon[]>([]);
+  const coneLayersRef = useRef<Leaflet.Polygon[]>([]);
   const previewTrackLayersRef = useRef<Leaflet.Path[]>([]);
-  const [previewFootprint, setPreviewFootprint] = useState<GroundFootprint | null>(null);
-  const [previewTrackSection, setPreviewTrackSection] = useState<PreviewTrackSection | null>(null);
   const onPointQueryRef = useLatestRef(onPointQuery);
-  const pointQueryActiveRef = useLatestRef(pointQueryActive);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
     const handleClick = (event: Leaflet.LeafletMouseEvent) => {
-      if (!pointQueryActiveRef.current || !onPointQueryRef.current) return;
+      if (!onPointQueryRef.current) return;
       const latlng = event?.latlng;
       if (!latlng) return;
-      onPointQueryRef.current(latLonOf(latlng), queryRadiusForZoom(map.getZoom()));
+      onPointQueryRef.current(latLonOf(latlng), LANDMARK_PROXIMITY_RADIUS_M);
     };
     map.on('click', handleClick);
     return () => {
       map.off('click', handleClick);
     };
-  }, [mapReady, mapRef, onPointQueryRef, pointQueryActiveRef]);
+  }, [mapReady, mapRef, onPointQueryRef]);
 
   useEffect(() => () => {
     queryMarkerRef.current?.remove();
@@ -73,16 +79,23 @@ export function usePointQueryOverlays(
       renderer: rendererRef.current ?? undefined,
       radius: 8,
       color: colors.marker,
-      weight: 2,
+      weight: 2.5,
       fillColor: colors.selected,
-      fillOpacity: 0.9,
+      fillOpacity: 1,
       interactive: false,
     });
+    if (pointCoordLabel && typeof marker.bindTooltip === 'function') {
+      marker.bindTooltip(pointCoordLabel, {
+        permanent: true,
+        direction: 'right',
+        offset: [12, 0],
+        interactive: false,
+        className: 'atlas-landmark-pin-tooltip',
+      });
+    }
     marker.addTo(map);
     marker.bringToFront?.();
     queryMarkerRef.current = marker;
-    // The tray shares vertical space with Leaflet. Keep the pin clear of both control bars
-    // without changing zoom or recentering a point that already fits.
     const revealPoint = () => {
       const size = map.getSize();
       const inset = Math.min(64, Math.max(0, Math.floor(size.y / 2) - 1));
@@ -93,13 +106,13 @@ export function usePointQueryOverlays(
     revealPoint();
     map.on('resize', revealPoint);
     return () => { map.off('resize', revealPoint); };
-  }, [colorsRef, leafletRef, mapReady, mapRef, pointQueryCoord, rendererRef]);
+  }, [colorsRef, leafletRef, mapReady, mapRef, pointCoordLabel, pointQueryCoord, rendererRef]);
 
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    for (const layer of previewFootprintLayersRef.current) layer.remove();
-    previewFootprintLayersRef.current = [];
+    for (const layer of coneLayersRef.current) layer.remove();
+    coneLayersRef.current = [];
     const colors = colorsRef.current;
     if (
       !mapReady ||
@@ -108,47 +121,74 @@ export function usePointQueryOverlays(
       !colors ||
       !pointQueryCoord ||
       sharedStartId !== null ||
-      !previewFootprint ||
-      previewFootprint.length < 3 ||
-      !previewFootprint.every(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon))
+      !showCameraCones ||
+      gazeCones.length === 0
     ) {
       return;
     }
 
-    const vertices: Leaflet.LatLngTuple[] = previewFootprint.map(({ lat, lon }) => [
-      lat,
-      unwrapLongitude(lon, pointQueryCoord.lon),
-    ]);
-    const infoColor = colors.info || CAMERA_VIEW_COLOR;
     const renderer = rendererRef.current ?? undefined;
-    const casing = L.polygon(vertices, {
-      renderer,
-      color: GAZE_PREVIEW_HALO,
-      weight: 4.4,
-      opacity: 0.9,
-      fill: false,
-      lineJoin: 'round',
-      interactive: false,
+    const created: Leaflet.Polygon[] = [];
+    const ordered = [...gazeCones].sort((a, b) => {
+      const aHot = a.clipPath === hoveredShotClipPath ? 1 : 0;
+      const bHot = b.clipPath === hoveredShotClipPath ? 1 : 0;
+      return aHot - bHot;
     });
-    const polygon = L.polygon(vertices, {
-      renderer,
-      color: infoColor,
-      weight: 2.2,
-      opacity: 0.95,
-      fillColor: infoColor,
-      fillOpacity: 0.22,
-      lineJoin: 'round',
-      interactive: false,
-    });
-    casing.addTo(map);
-    polygon.addTo(map);
+
+    for (const cone of ordered) {
+      if (
+        cone.footprint.length < 3 ||
+        !cone.footprint.every(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon))
+      ) {
+        continue;
+      }
+      const isActive = hoveredShotClipPath !== null && cone.clipPath === hoveredShotClipPath;
+      const vertices: Leaflet.LatLngTuple[] = cone.footprint.map(({ lat, lon }) => [
+        lat,
+        unwrapLongitude(lon, pointQueryCoord.lon),
+      ]);
+      const casing = L.polygon(vertices, {
+        renderer,
+        color: GAZE_PREVIEW_HALO,
+        weight: isActive ? 4.2 : 3,
+        opacity: isActive ? 0.9 : 0.6,
+        fill: false,
+        lineJoin: 'round',
+        interactive: false,
+      });
+      const polygon = L.polygon(vertices, {
+        renderer,
+        color: colors.selected,
+        weight: isActive ? 2.4 : 1.5,
+        opacity: isActive ? 1 : 0.85,
+        fillColor: colors.selected,
+        fillOpacity: isActive ? 0.32 : 0.16,
+        lineJoin: 'round',
+        interactive: false,
+      });
+      casing.addTo(map);
+      polygon.addTo(map);
+      created.push(casing, polygon);
+    }
+
     queryMarkerRef.current?.bringToFront?.();
-    previewFootprintLayersRef.current = [casing, polygon];
+    coneLayersRef.current = created;
     return () => {
-      for (const layer of previewFootprintLayersRef.current) layer.remove();
-      previewFootprintLayersRef.current = [];
+      for (const layer of coneLayersRef.current) layer.remove();
+      coneLayersRef.current = [];
     };
-  }, [colorsRef, leafletRef, mapReady, mapRef, pointQueryCoord, previewFootprint, rendererRef, sharedStartId]);
+  }, [
+    colorsRef,
+    gazeCones,
+    hoveredShotClipPath,
+    leafletRef,
+    mapReady,
+    mapRef,
+    pointQueryCoord,
+    rendererRef,
+    sharedStartId,
+    showCameraCones,
+  ]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -240,6 +280,4 @@ export function usePointQueryOverlays(
       previewTrackLayersRef.current = [];
     };
   }, [colorsRef, leafletRef, mapReady, mapRef, pointQueryCoord, previewTrackSection, rendererRef, sharedStartId]);
-
-  return { setPreviewFootprint, setPreviewTrackSection };
 }

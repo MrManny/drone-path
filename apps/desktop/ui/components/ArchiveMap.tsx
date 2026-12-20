@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, LocateFixed, Minus, Plus } from 'lucide-react';
+import { LocateFixed, Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
@@ -11,8 +11,6 @@ import { leafName } from '../../shared/errors.js';
 import type {
   ArchiveFlightClipDto,
   ArchiveFlightDto,
-  ArchiveNearHit,
-  ArchivePointShotMatch,
 } from '../../shared/ipc.js';
 import {
   ARCHIVE_CLUSTER_MAX_ZOOM,
@@ -21,7 +19,7 @@ import {
   extractClipSpatialItems,
 } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
-import { latLonOf, queryRadiusForZoom, startClusterCanExpand } from '../lib/archivemapgeometry.js';
+import { latLonOf, startClusterCanExpand } from '../lib/archivemapgeometry.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -33,10 +31,10 @@ import { usePointQueryOverlays } from '../hooks/usePointQueryOverlays.js';
 import { useStartMarkers } from '../hooks/useStartMarkers.js';
 import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
 import { useViewportSync } from '../hooks/useViewportSync.js';
-import type { PointShotFilterState, PointTrayTab } from '../lib/pointshots.js';
+import { formatLandmarkCoords, LANDMARK_PROXIMITY_RADIUS_M } from '../lib/pointshots.js';
+import type { LandmarkGazeCone, PreviewTrackSection } from '../lib/pointshots.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
 import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
-import { ArchivePointPopover } from './ArchivePointPopover.js';
 import { BusyStatus } from './BusyStatus.js';
 
 export interface ArchiveMapProps {
@@ -61,20 +59,13 @@ export interface ArchiveMapProps {
   initialMapView?: ArchiveMapView | null;
   onMapViewChange?: (view: ArchiveMapView) => void;
   onStyleChange?: (style: MapStyle) => void;
-  pointQueryActive?: boolean;
-  onTogglePointQuery?: () => void;
   pointQueryCoord?: LatLon | null;
-  pointHits?: readonly ArchiveNearHit[] | null;
-  pointShots?: readonly ArchivePointShotMatch[] | null;
-  pointQueryLoading?: boolean;
-  pointShotsLoading?: boolean;
-  pointTrayTab?: PointTrayTab;
-  onPointTrayTabChange?: (tab: PointTrayTab) => void;
-  pointShotFilters?: PointShotFilterState;
-  onPointShotFiltersChange?: (next: PointShotFilterState) => void;
-  onClearPointShotFilters?: () => void;
+  gazeCones?: readonly LandmarkGazeCone[];
+  showCameraCones?: boolean;
+  onToggleCameraCones?: () => void;
+  hoveredShotClipPath?: string | null;
+  previewTrackSection?: PreviewTrackSection | null;
   onPointQuery?: (point: LatLon, radiusM: number) => void;
-  onClearPointQuery?: () => void;
 }
 
 export function ArchiveMap({
@@ -93,29 +84,16 @@ export function ArchiveMap({
   initialMapView = null,
   onMapViewChange,
   onStyleChange,
-  pointQueryActive = false,
-  onTogglePointQuery,
   pointQueryCoord = null,
-  pointHits = null,
-  pointShots,
-  pointQueryLoading = false,
-  pointShotsLoading = false,
-  pointTrayTab,
-  onPointTrayTabChange,
-  pointShotFilters,
-  onPointShotFiltersChange,
-  onClearPointShotFilters,
+  gazeCones = [],
+  showCameraCones = true,
+  onToggleCameraCones,
+  hoveredShotClipPath = null,
+  previewTrackSection = null,
   onPointQuery,
-  onClearPointQuery,
 }: ArchiveMapProps) {
   const t = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
-  const pointToggleRef = useRef<HTMLButtonElement>(null);
-  const pointPromptId = useId();
-  const [changingFrom, setChangingFrom] = useState<LatLon | null>(null);
-  const changingPoint = changingFrom !== null && changingFrom === pointQueryCoord;
-  const choosingPoint = changingPoint || (pointQueryActive && !pointQueryCoord);
-  const [keyboardPointing, setKeyboardPointing] = useState(false);
   const [hoveredClipPath, setHoveredClipPath] = useState<string | null>(null);
   const [hoveredCluster, setHoveredCluster] = useState<ArchiveMapCluster | null>(null);
 
@@ -159,7 +137,6 @@ export function ArchiveMap({
     setHoveredClipPath,
     setHoveredCluster,
     onSelectClip,
-    onPointQuery,
     t,
   });
   useClipLayers(leaflet, {
@@ -169,12 +146,21 @@ export function ArchiveMap({
     setHoveredClipPath,
     setHoveredCluster,
     onSelectClip,
-    onPointQuery,
   });
   useFlightHoverOverlay(leaflet, spatialItems, hoveredFlightId);
-  const { setPreviewFootprint, setPreviewTrackSection } = usePointQueryOverlays(leaflet, {
-    pointQueryActive: pointQueryActive || changingPoint,
+
+  const formattedPinCoord = useMemo(
+    () => (pointQueryCoord ? formatLandmarkCoords(pointQueryCoord, t) : null),
+    [pointQueryCoord, t],
+  );
+
+  usePointQueryOverlays(leaflet, {
     pointQueryCoord,
+    pointCoordLabel: formattedPinCoord,
+    gazeCones,
+    showCameraCones,
+    hoveredShotClipPath,
+    previewTrackSection,
     sharedStartId,
     onPointQuery,
   });
@@ -199,122 +185,82 @@ export function ArchiveMap({
   const sharedStart = startResult.clusters.find((cluster) => cluster.id === sharedStartId);
   const hoveredStart = startResult.clusters.find((cluster) => cluster.id === hoveredCluster?.id);
 
-  const togglePointQuery = () => {
-    if (!onTogglePointQuery) return;
-    const starting = !pointQueryActive;
-    onTogglePointQuery();
-    if (!starting) return;
-    // Close existing map results so the reticle stays visible and Escape cancels the new search.
-    setSharedStartId(null);
-    if (pointQueryCoord) onClearPointQuery?.();
-    hostRef.current?.focus({ preventScroll: true });
-  };
-
-  // Returning from Review can leave restored results with focus on the page body.
-  // Move focus from the body or closing results to the map so Escape can still end the search.
-  const closePointResults = () => {
-    const active = document.activeElement;
-    const focusInResults = !active || active === document.body || Boolean(active.closest('.archive-point-popover'));
-    onClearPointQuery?.();
-    if (pointQueryActive && focusInResults) hostRef.current?.focus({ preventScroll: true });
-  };
-
-  const cancelPointQuery = () => {
-    if (changingPoint) {
-      setChangingFrom(null);
-      return;
-    }
-    onTogglePointQuery?.();
-    pointToggleRef.current?.focus();
-  };
-
-  // Keyboard users aim with the map center: arrow keys pan under a fixed reticle.
-  const queryMapCenter = () => {
-    const map = mapRef.current;
-    if (!map || !onPointQuery) return;
-    onPointQuery(latLonOf(map.getCenter()), queryRadiusForZoom(map.getZoom()));
-  };
-
+  // Keyboard users aim with the map center and press Enter/Space to drop a landmark pin.
   const handleCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!choosingPoint || event.target !== event.currentTarget) return;
+    if (!onPointQuery || event.target !== event.currentTarget) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
+    const map = mapRef.current;
+    if (!map) return;
     event.preventDefault();
-    queryMapCenter();
-  };
-
-  const handleContainerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!choosingPoint || sharedStart) return;
-    event.stopPropagation();
-    event.preventDefault();
-    cancelPointQuery();
+    onPointQuery(latLonOf(map.getCenter()), LANDMARK_PROXIMITY_RADIUS_M);
   };
 
   return (
-    <div className={`archive-map-container${choosingPoint ? ' is-searching' : ''}`} role="region"
-      aria-label={t('archiveMap.regionLabel')} onKeyDown={handleContainerKeyDown}>
+    <div
+      className="archive-map-container"
+      role="region"
+      aria-label={t('archiveMap.regionLabel')}
+    >
       <div className="archive-map-stage">
         <div
           ref={hostRef}
-          className={`archive-map-canvas${choosingPoint ? ' is-point-query' : ''}`}
+          className="archive-map-canvas"
           data-testid="archive-map-canvas"
           tabIndex={0}
-          aria-describedby={choosingPoint ? pointPromptId : undefined}
           onKeyDown={handleCanvasKeyDown}
-          onFocus={(event) => {
-            if (event.target === event.currentTarget) setKeyboardPointing(event.currentTarget.matches(':focus-visible'));
-          }}
-          onBlur={(event) => {
-            if (event.target === event.currentTarget) setKeyboardPointing(false);
-          }}
         />
-        {choosingPoint && keyboardPointing ? (
-          <span className="archive-map-reticle" aria-hidden="true" />
-        ) : null}
 
         {sharedStart ? (
-          <section className="archive-point-popover archive-start-chooser" aria-label={t('archiveMap.sharedStart')}
-            onKeyDown={(event) => { if (event.key === 'Escape') setSharedStartId(null); }}>
+          <section
+            className="archive-point-popover archive-start-chooser"
+            aria-label={t('archiveMap.sharedStart')}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setSharedStartId(null);
+            }}
+          >
             <header>
               <strong>{t('archiveMap.sharedStart')}</strong>
-              <button type="button" onClick={() => setSharedStartId(null)}>{t('archivePointPopover.close')}</button>
+              <button type="button" onClick={() => setSharedStartId(null)}>
+                {t('archivePointPopover.close')}
+              </button>
             </header>
             {sharedStart.clipPaths.map((path) => {
               const item = itemByPath.get(path);
-              return item ? <button key={path} type="button" aria-pressed={selectedClipPath === path}
-                onClick={() => selectStart(item)}>{leafName(path)}</button> : null;
+              return item ? (
+                <button
+                  key={path}
+                  type="button"
+                  aria-pressed={selectedClipPath === path}
+                  onClick={() => selectStart(item)}
+                >
+                  {leafName(path)}
+                </button>
+              ) : null;
             })}
           </section>
         ) : null}
 
         <div className="archive-map-toolbar">
+          {pointQueryCoord && onToggleCameraCones ? (
+            <button
+              type="button"
+              className={`archive-map-btn atlas-cones-toggle${showCameraCones ? ' is-active' : ''}`}
+              aria-pressed={showCameraCones}
+              onClick={onToggleCameraCones}
+            >
+              {t('atlasLandmark.cameraViewCones')}
+            </button>
+          ) : null}
           {onStyleChange ? (
             <ArchiveMapStyleMenu style={style} onStyleChange={onStyleChange} />
           ) : null}
-
-            {onTogglePointQuery ? (
-              <button
-                type="button"
-                ref={pointToggleRef}
-                className="archive-map-btn archive-map-point-toggle"
-                aria-pressed={Boolean(pointQueryActive)}
-                title={t('archiveMap.whatFilmedHereHint')}
-                onClick={togglePointQuery}
-              >
-                <Crosshair aria-hidden="true" />
-                <span>{t('archiveMap.whatFilmedHere')}</span>
-              </button>
-            ) : null}
-          {choosingPoint && onTogglePointQuery ? (
-            <div className="archive-map-point-prompt">
-              <span role="status" id={pointPromptId}>
-                {keyboardPointing ? t('archiveMap.selectPointKeyboard') : t('archiveMap.selectPoint')}
-              </span>
-              <button type="button" className="archive-map-btn" onClick={cancelPointQuery}>{t('native.cancel')}</button>
-            </div>
-          ) : null}
         </div>
         <div className="archive-map-bottom">
+          {formattedPinCoord ? (
+            <div className="atlas-map-coord-pill readout" role="status">
+              {formattedPinCoord}
+            </div>
+          ) : null}
           <div className="archive-map-nav" role="group" aria-label={t('archiveMap.controls')}>
             <button
               type="button"
@@ -350,8 +296,11 @@ export function ArchiveMap({
               <span className="archive-map-readout-title">
                 {t('archiveWorkspace.recordingCount', { count: hoveredCluster.count })}
               </span>
-              <span className="hint">{hoveredStart && !startClusterCanExpand(hoveredStart, zoom)
-                ? t('archiveMap.chooseRecordingHint') : t('archiveMap.clusterZoomHint')}</span>
+              <span className="hint">
+                {hoveredStart && !startClusterCanExpand(hoveredStart, zoom)
+                  ? t('archiveMap.chooseRecordingHint')
+                  : t('archiveMap.clusterZoomHint')}
+              </span>
             </div>
           ) : !pointQueryCoord && activeClipItem ? (
             <div className="archive-map-readout" role="status" aria-live="polite">
@@ -407,30 +356,6 @@ export function ArchiveMap({
 
         {!mapReady || tilesLoading ? <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus> : null}
       </div>
-
-      {pointQueryCoord && !sharedStart ? (
-        <ArchivePointPopover
-          changingPoint={changingPoint}
-          coord={pointQueryCoord}
-          hits={pointHits}
-          loading={pointQueryLoading}
-          shots={pointShots}
-          shotsLoading={pointShotsLoading}
-          activeTab={pointTrayTab}
-          onTabChange={onPointTrayTabChange}
-          shotFilters={pointShotFilters}
-          onShotFiltersChange={onPointShotFiltersChange}
-          onClearShotFilters={onClearPointShotFilters}
-          onOpenClip={onOpenClip}
-          onPreviewFootprint={setPreviewFootprint}
-          onPreviewTrackSection={setPreviewTrackSection}
-          onChangePoint={onPointQuery && onTogglePointQuery ? () => {
-            setChangingFrom(pointQueryCoord);
-            hostRef.current?.focus({ preventScroll: true });
-          } : undefined}
-          onClose={closePointResults}
-        />
-      ) : null}
     </div>
   );
 }

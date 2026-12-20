@@ -7,13 +7,13 @@ import type { ArchiveNearHit, ArchivePointShotMatch } from '../../shared/ipc.js'
 import {
   DEFAULT_POINT_SHOT_FILTERS,
   filterAndSortPointShots,
+  LANDMARK_PROXIMITY_RADIUS_M,
   toShotsAtPointOptions,
 } from '../lib/pointshots.js';
 import type { PointShotFilterState, PointTrayTab } from '../lib/pointshots.js';
 import { createRequestSequence } from '../lib/requestsequence.js';
 import type { BridgeCalls } from './useBridgeCall.js';
 
-const DEFAULT_POINT_QUERY_RADIUS_M = 100;
 const UNFILTERED_SHOTS_OPTIONS = toShotsAtPointOptions(DEFAULT_POINT_SHOT_FILTERS);
 
 type ShotsLoadStatus = 'idle' | 'loading' | 'loaded';
@@ -27,10 +27,13 @@ export interface PointQueryState {
   pointQueryActive: boolean;
   pointTrayTab: PointTrayTab;
   pointShotFilters: PointShotFilterState;
+  nearbyClipsOpen: boolean;
   setPointQueryActive: (active: boolean) => void;
   togglePointQuery: () => void;
   setPointTrayTab: (tab: PointTrayTab) => void;
   queryAtPoint: (point: LatLon, radiusM?: number) => Promise<void>;
+  loadNearbyClips: () => Promise<void>;
+  setNearbyClipsOpen: (open: boolean) => void;
   setPointShotFilters: (next: PointShotFilterState) => void;
   clearPointShotFilters: () => void;
   clearPointQuery: () => void;
@@ -43,14 +46,15 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
   const [pointQueryLoading, setPointQueryLoading] = useState(false);
   const [pointShotsLoading, setPointShotsLoading] = useState(false);
   const [pointQueryActive, setPointQueryActive] = useState(false);
-  const [pointTrayTab, setPointTrayTabState] = useState<PointTrayTab>('recordings');
+  const [pointTrayTab, setPointTrayTabState] = useState<PointTrayTab>('shots');
+  const [nearbyClipsOpen, setNearbyClipsOpen] = useState(false);
   const [pointShotFilters, setPointShotFiltersState] = useState<PointShotFilterState>(
     DEFAULT_POINT_SHOT_FILTERS,
   );
   const [hitsSequence] = useState(createRequestSequence);
   const [shotsSequence] = useState(createRequestSequence);
   const coordRef = useRef<LatLon | null>(null);
-  const pointTrayTabRef = useRef<PointTrayTab>('recordings');
+  const pointTrayTabRef = useRef<PointTrayTab>('shots');
   const shotsStatusRef = useRef<ShotsLoadStatus>('idle');
   const filtersRef = useRef<PointShotFilterState>(pointShotFilters);
 
@@ -88,8 +92,9 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
     hitsSequence.invalidate();
     resetShots();
     coordRef.current = null;
-    pointTrayTabRef.current = 'recordings';
-    setPointTrayTabState('recordings');
+    pointTrayTabRef.current = 'shots';
+    setPointTrayTabState('shots');
+    setNearbyClipsOpen(false);
     setPointQueryCoord(null);
     setPointHits(null);
     setPointQueryLoading(false);
@@ -112,28 +117,38 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
   );
 
   const queryAtPoint = useCallback(
-    async (point: LatLon, radiusM: number = DEFAULT_POINT_QUERY_RADIUS_M): Promise<void> => {
+    async (point: LatLon, radiusM: number = LANDMARK_PROXIMITY_RADIUS_M): Promise<void> => {
       coordRef.current = point;
-      const shouldFetchShots = pointTrayTabRef.current === 'shots';
-      if (!shouldFetchShots) resetShots();
+      setNearbyClipsOpen(false);
       const hitsPromise = bridgeCalls.run('findArchiveAtPoint', [point, radiusM, true], {
         clearError: true,
         isLatest: hitsSequence.next(),
         onStart: () => {
           setPointQueryCoord(point);
           setPointHits(null);
-          if (!shouldFetchShots) setRawPointShots(null);
           setPointQueryLoading(true);
         },
         onValue: setPointHits,
         onThrow: clearPointQuery,
         onSettled: () => setPointQueryLoading(false),
       });
-      const shotsPromise = shouldFetchShots ? runShotsQuery(point) : Promise.resolve();
+      const shotsPromise = runShotsQuery(point);
       await Promise.all([hitsPromise, shotsPromise]);
     },
-    [bridgeCalls, clearPointQuery, hitsSequence, resetShots, runShotsQuery],
+    [bridgeCalls, clearPointQuery, hitsSequence, runShotsQuery],
   );
+
+  const loadNearbyClips = useCallback(async (): Promise<void> => {
+    const point = coordRef.current;
+    if (!point) return;
+    setNearbyClipsOpen(true);
+    await bridgeCalls.run('findArchiveAtPoint', [point, LANDMARK_PROXIMITY_RADIUS_M, true], {
+      isLatest: hitsSequence.next(),
+      onStart: () => setPointQueryLoading(true),
+      onValue: setPointHits,
+      onSettled: () => setPointQueryLoading(false),
+    });
+  }, [bridgeCalls, hitsSequence]);
 
   const setPointShotFilters = useCallback((next: PointShotFilterState) => {
     filtersRef.current = next;
@@ -161,10 +176,13 @@ export function usePointQuery(bridgeCalls: BridgeCalls): PointQueryState {
     pointQueryActive,
     pointTrayTab,
     pointShotFilters,
+    nearbyClipsOpen,
     setPointQueryActive,
     togglePointQuery,
     setPointTrayTab,
     queryAtPoint,
+    loadNearbyClips,
+    setNearbyClipsOpen,
     setPointShotFilters,
     clearPointShotFilters,
     clearPointQuery,
