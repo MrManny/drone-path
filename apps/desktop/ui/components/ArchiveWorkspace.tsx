@@ -240,9 +240,7 @@ export function ArchiveWorkspace({
     clip: string | undefined;
     result: string | undefined;
     listTop: number;
-    trayTop: number;
-    panelTop: number;
-    shotsLeft: number;
+    landmarkTop: number;
   } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const returning = useRef(false);
@@ -255,9 +253,7 @@ export function ArchiveWorkspace({
         clip: origin?.archiveClip,
         result: origin?.pointResult,
         listTop: listRef.current?.scrollTop ?? 0,
-        trayTop: stage?.querySelector('.archive-point-tray')?.scrollTop ?? 0,
-        panelTop: stage?.querySelector('.archive-point-tray-panel')?.scrollTop ?? 0,
-        shotsLeft: stage?.querySelector('.archive-point-shot-list')?.scrollLeft ?? 0,
+        landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
       };
       onOpenClip(...args);
     },
@@ -272,12 +268,8 @@ export function ArchiveWorkspace({
     reviewOrigin.current = null;
     if (!stage) return;
     if (origin && listRef.current) listRef.current.scrollTop = origin.listTop;
-    const tray = stage.querySelector('.archive-point-tray');
-    const panel = stage.querySelector('.archive-point-tray-panel');
-    const shots = stage.querySelector('.archive-point-shot-list');
-    if (tray && origin) tray.scrollTop = origin.trayTop;
-    if (panel && origin) panel.scrollTop = origin.panelTop;
-    if (shots && origin) shots.scrollLeft = origin.shotsLeft;
+    const landmarkBody = stage.querySelector('.atlas-landmark-body');
+    if (landmarkBody && origin) landmarkBody.scrollTop = origin.landmarkTop;
     const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]')).find(
       ({ dataset }) =>
         (origin?.result !== undefined && dataset.pointResult === origin.result) ||
