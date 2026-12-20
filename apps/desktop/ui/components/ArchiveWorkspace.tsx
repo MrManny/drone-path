@@ -12,15 +12,12 @@ import {
   Play,
   RefreshCw,
   Search,
-  Share2,
-  SlidersHorizontal,
   Tag,
   X,
 } from 'lucide-react';
 
 import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
-import { leafName } from '../../shared/errors.js';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type {
   ArchiveFlightClipDto,
@@ -43,8 +40,7 @@ import { partitionLandmarkProximityHits } from '../lib/pointshots.js';
 import type { PreviewTrackSection } from '../lib/pointshots.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
-import { ArchiveExportModal } from './ArchiveExportModal.js';
-import type { ArchiveExportScope } from './ArchiveExportModal.js';
+import type { ShareScopeKind } from '../lib/sharetracks.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveMap } from './ArchiveMap.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
@@ -58,6 +54,7 @@ import { ErrorNotice } from './ErrorNotice.js';
 import { Notice } from './Notice.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerPane } from './PlayerPane.js';
+import { ShareConnectView } from './ShareConnectView.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
 export interface LoadedPlayerSession {
@@ -98,12 +95,11 @@ interface ArchiveWorkspaceProps {
   dialogs: Dialogs;
 }
 
-type ArchiveExportTarget = {
-  scope: ArchiveExportScope;
-  flightIds: string[] | undefined;
-  clipPaths?: string[];
-  label?: string;
-};
+interface ShareLaunchRequest {
+  scope: ShareScopeKind;
+  flightIds?: readonly string[];
+  nonce: number;
+}
 
 function ownClipPath(flight: ArchiveFlightDto, path: string | null): string | null {
   return path !== null && flight.clips.some((clip) => clip.path === path) ? path : null;
@@ -169,15 +165,17 @@ export function ArchiveWorkspace({
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [tagEditorPath, setTagEditorPath] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const [exportModalBusy, setExportModalBusy] = useState(false);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
-  const [exportTarget, setExportTarget] = useState<ArchiveExportTarget | null>(null);
-  const exportModalOpen = exportTarget !== null;
+  const [shareLaunch, setShareLaunch] = useState<ShareLaunchRequest>({
+    scope: 'all',
+    nonce: 0,
+  });
 
   const {
     roots,
     offlineRoots,
     folderClipCounts,
+    allFlights,
     totalLibraryFlights,
     totalLibraryClips,
     flights,
@@ -393,17 +391,20 @@ export function ArchiveWorkspace({
     [addExactTag, exactTags, removeExactTag],
   );
 
+  const openShareView = useCallback((nextScope: ShareScopeKind, flightIds?: readonly string[]) => {
+    setShareLaunch((prev) => ({
+      scope: nextScope,
+      flightIds,
+      nonce: prev.nonce + 1,
+    }));
+    setMode('share');
+  }, []);
+
   const openFlightTrackExport = useCallback(
     (flightId: string) => {
-      const flight = flights.find((item) => item.flightId === flightId);
-      if (!flight) return;
-      setExportTarget({
-        scope: 'flight',
-        flightIds: [flight.flightId],
-        label: leafName(flight.clips[0].path),
-      });
+      openShareView('selected', [flightId]);
     },
-    [flights],
+    [openShareView],
   );
 
   const handleModeChange = useCallback(
@@ -418,10 +419,6 @@ export function ArchiveWorkspace({
     },
     [mode],
   );
-
-  const closeExportDialog = useCallback(() => {
-    if (!exportModalBusy) setExportTarget(null);
-  }, [exportModalBusy]);
 
   const resetAllFilters = useCallback(() => {
     clearFilters();
@@ -508,7 +505,7 @@ export function ArchiveWorkspace({
     (next === 'flights' ? flightsTabRef : landmarkTabRef).current?.focus();
   }, [railTab]);
 
-  const playerHotkeysActive = mode === 'player' && loaded !== null && !exportModalOpen && !foldersOpen;
+  const playerHotkeysActive = mode === 'player' && loaded !== null && !foldersOpen;
   const isFiltered = activeFilterCount > 0 || hasSearch;
 
   return (
@@ -522,11 +519,9 @@ export function ArchiveWorkspace({
       onCloseLocalOverlay={
         foldersOpen
           ? () => setFoldersOpen(false)
-          : exportModalOpen
-            ? closeExportDialog
-            : filtersOpen
-              ? () => setFiltersOpen(false)
-              : undefined
+          : filtersOpen
+            ? () => setFiltersOpen(false)
+            : undefined
       }
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
@@ -758,11 +753,7 @@ export function ArchiveWorkspace({
                           title={exportBlocker ?? exportLabel}
                           onClick={() => {
                             if (exportBlocker !== undefined) return;
-                            setExportTarget({
-                              scope: exportFiltered ? 'filtered' : 'all',
-                              flightIds: exportFlightIds,
-                              clipPaths: exportClipPaths,
-                            });
+                            openShareView(exportFiltered ? 'atlas' : 'all');
                           }}
                         >
                           <Download size={14} aria-hidden="true" />
@@ -1040,54 +1031,22 @@ export function ArchiveWorkspace({
           ) : null}
           {mode === 'share' ? (
             <div className="explorer-main">
-              <section className="mode-empty-pane" aria-label={t('shell.modeShare')}>
-                <div className="mode-empty-card">
-                  <div className="mode-empty-icon" aria-hidden="true">
-                    <Share2 size={22} />
-                  </div>
-                  <h2 className="mode-empty-title">{t('shell.shareTitle')}</h2>
-                  <p className="mode-empty-body">{t('shell.shareBody')}</p>
-                  {openNotice ?? archiveErrorNotice}
-                  <div className="mode-empty-actions">
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={exportBlocker !== undefined}
-                      title={exportBlocker ?? exportLabel}
-                      onClick={() => {
-                        if (exportBlocker !== undefined) return;
-                        setExportTarget({
-                          scope: exportFiltered ? 'filtered' : 'all',
-                          flightIds: exportFlightIds,
-                          clipPaths: exportClipPaths,
-                        });
-                      }}
-                    >
-                      <Download size={15} aria-hidden="true" />
-                      <span>{exportLabel}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => dialogs.dispatchDialog({ type: 'openSettings' })}
-                    >
-                      <SlidersHorizontal size={15} aria-hidden="true" />
-                      <span>{t('settings.title')}</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
+              <ShareConnectView
+                allFlights={allFlights}
+                atlasFlights={mapFlights}
+                atlasExportFlightIds={exportFlightIds}
+                atlasExportClipPaths={exportClipPaths}
+                selectedClipPath={selectedClipPath}
+                initialScope={shareLaunch.scope}
+                initialSelectedFlightIds={shareLaunch.flightIds}
+                initialRequestNonce={shareLaunch.nonce}
+                scanning={scanning}
+                hasFolders={hasFolders}
+                mapStyle={settings.style}
+                dateFormat={dateFormat}
+                onAddFolder={onOpenFolder}
+              />
             </div>
-          ) : null}
-
-          {exportTarget ? (
-            <ArchiveExportModal
-              flightIds={exportTarget.flightIds}
-              clipPaths={exportTarget.clipPaths}
-              scope={exportTarget.scope}
-              scopeLabel={exportTarget.label}
-              onClose={closeExportDialog}
-              onBusyChange={setExportModalBusy}
-            />
           ) : null}
         </div>
       )}
