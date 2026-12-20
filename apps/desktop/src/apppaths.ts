@@ -17,3 +17,7 @@ export function archivePosterCacheDir(): string {
 export function replayBuildingCacheDir(): string {
   return path.join(userDataDir(), 'cache', 'replay-buildings');
 }
+
+export function mapPresetsDir(): string {
+  return path.join(userDataDir(), 'presets');
+}

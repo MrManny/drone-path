@@ -50,6 +50,16 @@ export const IPC_INVOKE_CHANNELS = {
   cancelExport: 'dronepath:export:cancel',
   revealExportOutput: 'dronepath:export:reveal',
   openExportOutput: 'dronepath:export:open',
+  listMapPresets: 'dronepath:presets:list',
+  saveMapPreset: 'dronepath:presets:save',
+  deleteMapPreset: 'dronepath:presets:delete',
+  pickRenderOutputDir: 'dronepath:render-queue:pick-dir',
+  planBatchRender: 'dronepath:render-queue:plan',
+  startBatchRender: 'dronepath:render-queue:start',
+  cancelBatchRender: 'dronepath:render-queue:cancel',
+  retryBatchRenderItem: 'dronepath:render-queue:retry-item',
+  clearBatchRenderQueue: 'dronepath:render-queue:clear',
+  getRenderQueue: 'dronepath:render-queue:state',
   getUpdateState: 'dronepath:update:state',
   restartToUpdate: 'dronepath:update:restart',
   closeWindow: 'dronepath:window:close',
@@ -78,6 +88,7 @@ export const IPC_INVOKE_CHANNELS = {
 export const IPC_EVENT_CHANNELS = {
   onExportCapture: 'dronepath:export:capture',
   onExportDone: 'dronepath:export:done',
+  onRenderQueueUpdate: 'dronepath:render-queue:update',
   onPreparing: 'dronepath:preparing',
   onPrepareProgress: 'dronepath:preparing:progress',
   onUpdateReady: 'dronepath:update:ready',
@@ -221,6 +232,69 @@ export type ExportOutcome =
   | { status: 'ok'; summary: RecordingSummary }
   | ({ status: 'error' } & StructuredError)
   | { status: 'canceled' };
+
+export const SIDECAR_TRACK_FORMATS = ['none', 'gpx', 'kml', 'kmz', 'geojson'] as const;
+export type SidecarTrackFormat = (typeof SIDECAR_TRACK_FORMATS)[number];
+
+export interface MapPresetDto {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  settings: SettingsPatch;
+}
+
+export interface SaveMapPresetRequest {
+  name: string;
+  settings: SettingsPatch;
+}
+
+export type SaveMapPresetResult = { ok: true; preset: MapPresetDto; presets: MapPresetDto[] } | IpcFailure;
+export type DeleteMapPresetResult = { ok: true; presets: MapPresetDto[] } | IpcFailure;
+
+export type RenderQueueItemStatus = 'queued' | 'rendering' | 'done' | 'error' | 'canceled';
+
+export interface RenderQueueItemDto {
+  id: string;
+  clipPath: string;
+  fileName: string;
+  outPath: string;
+  sidecarPath: string | null;
+  status: RenderQueueItemStatus;
+  fraction: number;
+  doneFrames?: number;
+  totalFrames?: number;
+  error?: StructuredError;
+}
+
+export interface RenderQueueStateDto {
+  running: boolean;
+  canceling: boolean;
+  outDir: string | null;
+  items: RenderQueueItemDto[];
+}
+
+export interface BatchRenderRequest {
+  clipPaths: string[];
+  outDir: string | null;
+  sidecarTrackFormat: SidecarTrackFormat;
+  config: RenderConfig;
+}
+
+export interface BatchRenderPlanItem {
+  clipPath: string;
+  fileName: string;
+  outPath: string;
+  sidecarPath: string | null;
+}
+
+export interface BatchRenderPlan {
+  outDir: string;
+  items: BatchRenderPlanItem[];
+  existingPaths: string[];
+}
+
+export type PlanBatchRenderResult = ({ ok: true } & BatchRenderPlan) | IpcFailure;
+export type PickRenderOutputDirResult = { ok: true; dir: string } | IpcCanceled | IpcFailure;
 
 export type ArchiveAvailability = 'online' | 'offline';
 export type ArchiveScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
@@ -477,6 +551,46 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [payload: ExportOutputPayload];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.listMapPresets]: {
+    args: [];
+    result: MapPresetDto[];
+  };
+  [IPC_INVOKE_CHANNELS.saveMapPreset]: {
+    args: [request: SaveMapPresetRequest];
+    result: SaveMapPresetResult;
+  };
+  [IPC_INVOKE_CHANNELS.deleteMapPreset]: {
+    args: [id: string];
+    result: DeleteMapPresetResult;
+  };
+  [IPC_INVOKE_CHANNELS.pickRenderOutputDir]: {
+    args: [currentDir?: string | null];
+    result: PickRenderOutputDirResult;
+  };
+  [IPC_INVOKE_CHANNELS.planBatchRender]: {
+    args: [request: BatchRenderRequest];
+    result: PlanBatchRenderResult;
+  };
+  [IPC_INVOKE_CHANNELS.startBatchRender]: {
+    args: [request: BatchRenderRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.cancelBatchRender]: {
+    args: [];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.retryBatchRenderItem]: {
+    args: [itemId: string];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.clearBatchRenderQueue]: {
+    args: [];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getRenderQueue]: {
+    args: [];
+    result: RenderQueueStateDto;
+  };
   [IPC_INVOKE_CHANNELS.getUpdateState]: {
     args: [];
     result: UpdateState;
@@ -574,6 +688,7 @@ export interface IpcInvokeMap<TLocale extends string = string> {
 export interface IpcEventMap {
   [IPC_EVENT_CHANNELS.onExportCapture]: CaptureProgress;
   [IPC_EVENT_CHANNELS.onExportDone]: ExportOutcome;
+  [IPC_EVENT_CHANNELS.onRenderQueueUpdate]: RenderQueueStateDto;
   [IPC_EVENT_CHANNELS.onPreparing]: void;
   [IPC_EVENT_CHANNELS.onPrepareProgress]: PrepareProgress;
   [IPC_EVENT_CHANNELS.onUpdateReady]: void;

@@ -15,6 +15,7 @@ import type { StructuredError } from '#shared/errors.js';
 import {
   ARCHIVE_EXPORT_FORMATS,
   IPC_EVENT_CHANNELS,
+  SIDECAR_TRACK_FORMATS,
   isReviewTelemetryPlacement,
 } from '#shared/ipc.js';
 import type {
@@ -27,11 +28,17 @@ import type {
   ArchiveQueryFilters,
   ArchiveQueryResult,
   ArchiveShotsAtPointOptions,
+  BatchRenderPlan,
   ExportOutcome,
   IpcAck,
+  MapPresetDto,
   NleMarkerFormat,
+  RenderQueueStateDto,
   ReviewTelemetryPlacement,
+  SidecarTrackFormat,
 } from '#shared/ipc.js';
+import type { MapPresetsStore } from './mappresets.js';
+import type { RenderQueue, RenderQueueBatchInput } from './renderqueue.js';
 import type { ArchivePosters } from './archiveposters.js';
 import { parseArchiveExportRequest } from './archiveservice.js';
 import type { ArchiveService } from './archiveservice.js';
@@ -133,6 +140,17 @@ export interface IpcController {
   approveExportOut(outPath: string): void;
   startExport(raw: unknown, clipPath?: unknown): void;
   cancelExport(): void;
+  listMapPresets(): MapPresetDto[];
+  saveMapPreset(raw: unknown): { preset: MapPresetDto; presets: MapPresetDto[] };
+  deleteMapPreset(id: unknown): MapPresetDto[];
+  beginRenderOutputDirPick(currentDir?: unknown): { defaultPath: string | undefined; t: Translate };
+  approveRenderOutputDir(dirPath: string): void;
+  planBatchRender(raw: unknown): BatchRenderPlan;
+  startBatchRender(raw: unknown): void;
+  cancelBatchRender(): void;
+  retryBatchRenderItem(itemId: unknown): void;
+  clearBatchRenderQueue(): void;
+  getRenderQueue(): RenderQueueStateDto;
   beginTrackPick(): { defaultPath: string; t: Translate };
   approveTrackOut(outPath: string): void;
   saveTrack(raw: unknown): string;
@@ -190,6 +208,8 @@ export interface ShellController {
   removeArchiveRootState(dir: string): string[];
   videoPath(): string | null;
   attachExportRunner(runner: ExportRunnerPort | null): void;
+  attachRenderQueue(queue: RenderQueue | null): void;
+  attachPresetsStore(store: MapPresetsStore | null): void;
   attachUpdates(updates: UpdateController | null): void;
   markUpdateReady(): void;
   rememberPickedFile(filePath: string): void;
@@ -198,6 +218,8 @@ export interface ShellController {
   translator(): Translate;
   sendToWindow(channel: string, payload?: unknown): void;
   handleExportDone(outcome: ExportOutcome): void;
+  handleRenderQueueItemDone(outPath: string, sidecarPath: string | null): void;
+  handleRenderQueueUpdate(state: RenderQueueStateDto): void;
   getConfig(): RenderConfig;
 }
 
@@ -208,6 +230,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
   let archiveService: ArchiveService | null = null;
   let archivePosters: ArchivePosters | null = null;
   let exportRunner: ExportRunnerPort | null = null;
+  let renderQueue: RenderQueue | null = null;
+  let presetsStore: MapPresetsStore | null = null;
+  let wasRenderQueueRunning = false;
   let updates: UpdateController | null = null;
   let updateReady = false;
   let appState: AppState = options.appState ?? emptyAppState();
@@ -315,8 +340,12 @@ export function createShellController(options: ShellControllerOptions): ShellCon
   }
 
   const closeGuard = createCloseGuard({
-    isExportRunning: () => Boolean(exportRunner?.running()),
-    cancelExport: () => exportRunner?.cancel(),
+    isExportRunning: () =>
+      exportRunner?.running() === true || renderQueue?.running() === true,
+    cancelExport: () => {
+      exportRunner?.cancel();
+      renderQueue?.cancel();
+    },
     confirmStopExport: () => options.confirmStopExport(liveWindow(), currentTranslator()),
     dismissStopExportPrompt: () => options.dismissStopExportPrompt?.(),
     closeWindow: () => {
@@ -334,6 +363,67 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     closeGuard.onExportSettled(outcome, (result) =>
       sendToWindow(IPC_EVENT_CHANNELS.onExportDone, result),
     );
+  }
+
+  function handleRenderQueueItemDone(outPath: string, sidecarPath: string | null): void {
+    outputs.recordExportOut(outPath);
+    if (sidecarPath) outputs.recordTrackOut(sidecarPath);
+  }
+
+  function handleRenderQueueUpdate(state: RenderQueueStateDto): void {
+    sendToWindow(IPC_EVENT_CHANNELS.onRenderQueueUpdate, state);
+    if (wasRenderQueueRunning && !state.running) {
+      closeGuard.onExportSettled({ status: 'canceled' }, () => {});
+    }
+    wasRenderQueueRunning = state.running;
+  }
+
+  function parseBatchRenderInput(raw: unknown): RenderQueueBatchInput {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw codedDesktopError('INVALID_REQUEST', 'invalid batch render request');
+    }
+    const obj = raw as Record<string, unknown>;
+    if (!Array.isArray(obj.clipPaths) || obj.clipPaths.length === 0) {
+      throw codedDesktopError('INVALID_REQUEST', 'at least one clip is required to render');
+    }
+    const seen = new Set<string>();
+    const clipPaths: string[] = [];
+    for (const candidate of obj.clipPaths) {
+      const resolved = resolveExportVideo(candidate);
+      if (!seen.has(resolved)) {
+        seen.add(resolved);
+        clipPaths.push(resolved);
+      }
+    }
+    const sidecarRaw = obj.sidecarTrackFormat ?? 'none';
+    if (
+      typeof sidecarRaw !== 'string' ||
+      !(SIDECAR_TRACK_FORMATS as readonly string[]).includes(sidecarRaw)
+    ) {
+      throw codedDesktopError('INVALID_REQUEST', `unsupported sidecar track format: ${String(sidecarRaw)}`);
+    }
+    let outDir: string | null = null;
+    if (obj.outDir !== null && obj.outDir !== undefined && obj.outDir !== '') {
+      if (typeof obj.outDir !== 'string' || !path.isAbsolute(obj.outDir)) {
+        throw codedDesktopError('OUTPUT_NOT_APPROVED', 'render output folder must be an absolute path');
+      }
+      const resolvedDir = path.resolve(obj.outDir);
+      const isDefaultClipDir = clipPaths.some((clip) => path.dirname(clip) === resolvedDir);
+      if (!isDefaultClipDir && !outputs.isApprovedRenderDir(resolvedDir)) {
+        throw codedDesktopError('OUTPUT_NOT_APPROVED', 'output folder was not approved by folder picker');
+      }
+      outDir = resolvedDir;
+    }
+    const parsed = parseExportRequest(
+      { outPath: path.join(outDir ?? path.dirname(clipPaths[0]), 'placeholder.mp4'), config: obj.config },
+      config,
+    );
+    return {
+      clipPaths,
+      outDir,
+      sidecarTrackFormat: sidecarRaw as SidecarTrackFormat,
+      config: parsed.config,
+    };
   }
 
   const ipc: IpcController = {
@@ -407,6 +497,62 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     cancelExport(): void {
       if (!exportRunner) throw new Error('export runner not initialized');
       exportRunner.cancel();
+    },
+    listMapPresets(): MapPresetDto[] {
+      return presetsStore ? presetsStore.list() : [];
+    },
+    saveMapPreset(raw: unknown): { preset: MapPresetDto; presets: MapPresetDto[] } {
+      if (!presetsStore) throw new Error('presets store not initialized');
+      return presetsStore.save(raw);
+    },
+    deleteMapPreset(id: unknown): MapPresetDto[] {
+      if (!presetsStore) throw new Error('presets store not initialized');
+      return presetsStore.remove(id);
+    },
+    beginRenderOutputDirPick(currentDir?: unknown): { defaultPath: string | undefined; t: Translate } {
+      const candidate =
+        typeof currentDir === 'string' && path.isAbsolute(currentDir) && options.dirExists(currentDir)
+          ? currentDir
+          : session?.videoPath()
+            ? path.dirname(session.videoPath()!)
+            : appState.lastOpenDir && options.dirExists(appState.lastOpenDir)
+              ? appState.lastOpenDir
+              : undefined;
+      return { defaultPath: candidate, t: currentTranslator() };
+    },
+    approveRenderOutputDir(dirPath: string): void {
+      outputs.approveRenderDir(dirPath);
+    },
+    planBatchRender(raw: unknown): BatchRenderPlan {
+      if (!renderQueue) throw new Error('render queue not initialized');
+      return renderQueue.plan(parseBatchRenderInput(raw));
+    },
+    startBatchRender(raw: unknown): void {
+      if (!renderQueue) throw new Error('render queue not initialized');
+      if (exportRunner?.running()) {
+        throw codedDesktopError('EXPORT_ALREADY_RUNNING', 'a render is already running');
+      }
+      renderQueue.start(parseBatchRenderInput(raw));
+    },
+    cancelBatchRender(): void {
+      if (!renderQueue) throw new Error('render queue not initialized');
+      renderQueue.cancel();
+    },
+    retryBatchRenderItem(itemId: unknown): void {
+      if (!renderQueue) throw new Error('render queue not initialized');
+      if (typeof itemId !== 'string' || itemId.trim().length === 0) {
+        throw codedDesktopError('INVALID_REQUEST', 'render queue item id is required');
+      }
+      renderQueue.retryItem(itemId);
+    },
+    clearBatchRenderQueue(): void {
+      if (!renderQueue) throw new Error('render queue not initialized');
+      renderQueue.clearCompleted();
+    },
+    getRenderQueue(): RenderQueueStateDto {
+      return renderQueue
+        ? renderQueue.state()
+        : { running: false, canceling: false, outDir: null, items: [] };
     },
     beginTrackPick(): { defaultPath: string; t: Translate } {
       outputs.clearPendingTrack();
@@ -727,6 +873,12 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     attachExportRunner(runner: ExportRunnerPort | null): void {
       exportRunner = runner;
     },
+    attachRenderQueue(queue: RenderQueue | null): void {
+      renderQueue = queue;
+    },
+    attachPresetsStore(store: MapPresetsStore | null): void {
+      presetsStore = store;
+    },
     attachUpdates(nextUpdates: UpdateController | null): void {
       updates = nextUpdates;
     },
@@ -745,6 +897,8 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     translator: currentTranslator,
     sendToWindow,
     handleExportDone,
+    handleRenderQueueItemDone,
+    handleRenderQueueUpdate,
     getConfig: () => config,
   };
 }

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { UiSession } from '../../shared/ipc.js';
 import { PlayerInspector } from '../../ui/components/PlayerInspector.js';
 import { createFrameStore } from '../../ui/lib/framestore.js';
@@ -55,6 +56,8 @@ describe('PlayerInspector', () => {
     render(
       <PlayerInspector
         session={makeSession()}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
         frame={frame}
         onSeekToSec={onSeekToSec}
         onExportNleMarkers={onExportNleMarkers}
@@ -92,21 +95,20 @@ describe('PlayerInspector', () => {
   });
 
   it('switches to the Map Studio tab', () => {
-    const onOpenMapAppearance = vi.fn();
-    const onExportVideo = vi.fn();
+    const onSettingsChange = vi.fn();
     render(
       <PlayerInspector
-        session={makeSession()}
+        session={makeSession({ scene: null })}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={onSettingsChange}
         onSeekToSec={vi.fn()}
-        onOpenMapAppearance={onOpenMapAppearance}
-        onExportVideo={onExportVideo}
       />,
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'Map Studio' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Map appearance & settings' }));
-    expect(onOpenMapAppearance).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Export map video' }));
-    expect(onExportVideo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('radio', { name: 'Topographic' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Topographic' }));
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ style: 'topo' }));
+    expect(screen.getByRole('button', { name: 'Render Map Video' })).toBeTruthy();
   });
 });

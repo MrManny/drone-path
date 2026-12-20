@@ -14,7 +14,7 @@ import { promisify } from 'node:util';
 import { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } from 'electron';
 
 import { resolveAppAsset } from '../dist/appassets.js';
-import { appStateFile, archivePosterCacheDir, uiExportRoot } from '../dist/apppaths.js';
+import { appStateFile, archivePosterCacheDir, mapPresetsDir, uiExportRoot } from '../dist/apppaths.js';
 import { createArchivePosters } from '../dist/archiveposters.js';
 import { APP_ORIGIN, isAllowedAppUrl, resolveDevUrl } from '../dist/shared/appurls.js';
 import { createArchiveService, readArchiveSharpness } from '../dist/archiveservice.js';
@@ -23,6 +23,8 @@ import { loadOfflineArchiveSession } from '../dist/offlinesession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { createExportRunner } from '../dist/exportjob.js';
+import { createMapPresetsStore } from '../dist/mappresets.js';
+import { createRenderQueue } from '../dist/renderqueue.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { planByteRange } from 'drone-path-engine/range';
@@ -37,6 +39,7 @@ import { createShellController } from '../dist/shellcontroller.js';
 import {
   createAppStateStore,
   nodeExportIo,
+  nodeRenderQueueIo,
   nodeSessionIo,
   resolveDesktopConfig,
 } from '../dist/shellio.js';
@@ -460,6 +463,17 @@ async function initServices(controller) {
         controller.sendToWindow(IPC_EVENT_CHANNELS.onExportCapture, progress),
       onDone: (outcome) => controller.handleExportDone(outcome),
       // An export warms tiles next to the live app: same queue, same budget.
+      deps: { prefetchTiles: tilePrefetch },
+    }),
+  );
+  controller.attachPresetsStore(createMapPresetsStore(mapPresetsDir(), log));
+  controller.attachRenderQueue(
+    createRenderQueue({
+      io: nodeRenderQueueIo,
+      log,
+      onUpdate: (state) => controller.handleRenderQueueUpdate(state),
+      onItemDone: (outPath, sidecarPath) =>
+        controller.handleRenderQueueItemDone(outPath, sidecarPath),
       deps: { prefetchTiles: tilePrefetch },
     }),
   );

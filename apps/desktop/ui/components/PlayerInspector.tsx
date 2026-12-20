@@ -1,14 +1,16 @@
 'use client';
 
 import { useCallback, useState, useSyncExternalStore } from 'react';
-import { Download, FileJson, Film, Layers, Map as MapIcon, SlidersHorizontal } from 'lucide-react';
+import { Download, FileJson, Layers, Map as MapIcon } from 'lucide-react';
 
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
-import type { NleMarkerFormat, NleMarkerInput, UiSession } from '../../shared/ipc.js';
+import type { RenderConfig } from 'drone-path-engine/config';
+import type { ArchiveFlightDto, NleMarkerFormat, NleMarkerInput, UiSession } from '../../shared/ipc.js';
 import type { FrameSource } from '../lib/framestore.js';
 import { formatTime } from '../lib/frametime.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 import { shotIndexAt, shotLabel, timelineTime } from '../lib/timelinedata.js';
+import { MapStudioPanel } from './MapStudioPanel.js';
 import { ShotMotionIcon } from './ShotMotionIcon.js';
 import styles from './PlayerInspector.module.css';
 
@@ -16,13 +18,14 @@ export type PlayerInspectorTab = 'shots' | 'studio';
 
 export interface PlayerInspectorProps {
   session: UiSession;
+  flight?: ArchiveFlightDto | null;
+  settings: RenderConfig;
+  onSettingsChange: (config: RenderConfig) => void;
   frame?: FrameSource;
   onSeekToSec: (sec: number) => void;
   onExportNleMarkers?: (format: NleMarkerFormat, markers: NleMarkerInput[]) => void;
   exportingNle?: boolean;
   onExportTelemetry?: () => void;
-  onOpenMapAppearance?: () => void;
-  onExportVideo?: () => void;
 }
 
 function formatDistance(meters: number | null | undefined, locale: string): string {
@@ -40,13 +43,14 @@ function formatAltitude(meters: number | null | undefined, locale: string): stri
 
 export function PlayerInspector({
   session,
+  flight = null,
+  settings,
+  onSettingsChange,
   frame,
   onSeekToSec,
   onExportNleMarkers,
   exportingNle = false,
   onExportTelemetry,
-  onOpenMapAppearance,
-  onExportVideo,
 }: PlayerInspectorProps) {
   const t = useTranslation();
   const locale = useLocale();
@@ -261,24 +265,12 @@ export function PlayerInspector({
             </section>
           </>
         ) : (
-          <div className={styles.studioPlaceholder}>
-            <h3 className={styles.studioTitle}>{t('playerInspector.mapStudioHeading')}</h3>
-            <p className={styles.studioBody}>{t('playerInspector.mapStudioBody')}</p>
-            <div className={styles.studioActions}>
-              {onOpenMapAppearance ? (
-                <button type="button" onClick={onOpenMapAppearance}>
-                  <SlidersHorizontal size={14} aria-hidden="true" />
-                  <span>{t('playerInspector.openMapAppearance')}</span>
-                </button>
-              ) : null}
-              {onExportVideo && !session.offline ? (
-                <button type="button" className="primary" onClick={onExportVideo}>
-                  <Film size={14} aria-hidden="true" />
-                  <span>{t('playerInspector.exportMapVideo')}</span>
-                </button>
-              ) : null}
-            </div>
-          </div>
+          <MapStudioPanel
+            session={session}
+            flight={flight}
+            settings={settings}
+            onSettingsChange={onSettingsChange}
+          />
         )}
       </div>
     </aside>
