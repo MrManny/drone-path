@@ -32,13 +32,17 @@ import { useLocale, useTranslation } from '../lib/i18n.js';
 export interface PlayerViewControls {
   pause: () => void;
   togglePlay: () => void;
+  shuttle: (direction: -1 | 1) => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
+  prevShot: () => void;
+  nextShot: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
 
 export interface UsePlayerViewOptions {
   session: UiSession;
+  sharpnessOverride?: UiSession['sharpness'];
   mapMode: ReviewMapMode;
   settings: RenderConfig;
   onSettingsChange: (config: RenderConfig) => void;
@@ -49,6 +53,7 @@ export interface UsePlayerViewOptions {
   telemetryPlacement?: ReviewTelemetryPlacement;
   cameraViewEnabled?: boolean;
   onToggleCameraView?: () => void;
+  onOpenRecording?: () => void;
 }
 
 export interface PlayerViewModel {
@@ -58,6 +63,9 @@ export interface PlayerViewModel {
   mainStyle: CSSProperties | undefined;
   stageProps: {
     video: UiSession['video'];
+    offline: boolean;
+    fileName: string;
+    onOpenRecording?: () => void;
     sceneData: (ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false }) | null;
     telemetrySource?: Partial<LiveHudSource> | null;
     layout: StageLayout;
@@ -89,6 +97,7 @@ export interface PlayerViewModel {
 
 export function usePlayerView({
   session,
+  sharpnessOverride,
   mapMode,
   settings,
   onSettingsChange,
@@ -99,10 +108,12 @@ export function usePlayerView({
   telemetryPlacement = DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   cameraViewEnabled = false,
   onToggleCameraView,
+  onOpenRecording,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
   const locale = useLocale();
   const { video, durationSec } = session;
+  const offline = Boolean(session.offline);
   const { style } = settings;
   const hasMap = session.scene !== null;
   const sceneData = useMemo(
@@ -157,16 +168,26 @@ export function usePlayerView({
     };
   }, [framingKey, framingSequence, refLat, refLon, session.filePath]);
 
+  const effectiveSession = useMemo(
+    () =>
+      sharpnessOverride !== undefined
+        ? { ...session, sharpness: sharpnessOverride }
+        : session,
+    [session, sharpnessOverride],
+  );
   const activePointFraming =
     framingKey !== null && framingState?.key === framingKey ? framingState.samples : undefined;
   const data = useMemo(
-    () => timelineData(session, activePointFraming),
-    [activePointFraming, session],
+    () => timelineData(effectiveSession, activePointFraming),
+    [activePointFraming, effectiveSession],
   );
   const scrubReadout = (index: number) => timelineScrubReadout(index, video.fps, durationSec, data, t, locale);
   const {
     ready,
     playing,
+    playbackRate,
+    setPlaybackRate,
+    shuttle,
     setPlaying,
     frame,
     scrubTo,
@@ -177,7 +198,7 @@ export function usePlayerView({
     videoRef,
     scrubRef,
     timeRef,
-  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap);
+  } = usePlayback(video, durationSec, initialSeekSec, scrubReadout, hasMap, offline);
 
   const layout: StageLayout = hasMap && mapMode === 'pip' ? 'overlay' : 'split';
   const [railWidth, setRailWidth] = useState<number | null>(null);
@@ -241,12 +262,35 @@ export function usePlayerView({
 
   const trackSeek = useMemo(() => ({ fps: video.fps, seekTo: scrubTo }), [video.fps, scrubTo]);
 
+  const jumpToShot = useCallback(
+    (direction: -1 | 1) => {
+      const shots = data.shots;
+      if (shots.length === 0 || !(video.fps > 0)) return;
+      const nowSec = frame.get() / video.fps;
+      if (direction > 0) {
+        const next = shots.find((shot) => shot.startSec > nowSec + 0.15);
+        if (next) scrubTo(Math.round(next.startSec * video.fps));
+      } else {
+        let prev = null;
+        for (const shot of shots) {
+          if (shot.startSec < nowSec - 0.35) prev = shot;
+          else break;
+        }
+        if (prev) scrubTo(Math.round(prev.startSec * video.fps));
+      }
+    },
+    [data.shots, frame, scrubTo, video.fps],
+  );
+
   const maxFrame = Math.max(0, video.frames - 1);
   const controls: PlayerViewControls = {
     pause: () => videoRef.current?.pause(),
     togglePlay,
+    shuttle,
     stepBy,
     scrubTo,
+    prevShot: () => jumpToShot(-1),
+    nextShot: () => jumpToShot(1),
     zoomStep: hasMap ? stepReviewZoom : () => {},
   };
 
@@ -257,6 +301,9 @@ export function usePlayerView({
     mainStyle: hasMap && railWidth !== null ? ({ '--rail-w': `${railWidth}px` } as CSSProperties) : undefined,
     stageProps: {
       video,
+      offline,
+      fileName: session.fileName,
+      onOpenRecording,
       sceneData,
       telemetrySource,
       layout,
@@ -282,13 +329,17 @@ export function usePlayerView({
     },
     transport: {
       ready,
+      offline,
       playing,
+      playbackRate,
+      onPlaybackRateChange: setPlaybackRate,
       fps: video.fps,
       durationSec,
       timeRef,
       ...(hasMap ? { mapCredits } : {}),
     },
     timeline: {
+      offline,
       fps: video.fps,
       frames: video.frames,
       durationSec,

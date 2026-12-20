@@ -18,6 +18,7 @@ import {
   isReviewTelemetryPlacement,
 } from '#shared/ipc.js';
 import type {
+  AnalyzeSharpnessResult,
   ArchiveExportFormat,
   ArchiveNearHit,
   ArchivePointFramingOptions,
@@ -28,6 +29,7 @@ import type {
   ArchiveShotsAtPointOptions,
   ExportOutcome,
   IpcAck,
+  NleMarkerFormat,
   ReviewTelemetryPlacement,
 } from '#shared/ipc.js';
 import type { ArchivePosters } from './archiveposters.js';
@@ -35,8 +37,11 @@ import { parseArchiveExportRequest } from './archiveservice.js';
 import type { ArchiveService } from './archiveservice.js';
 import type { AppSession, PickResult, UiSession } from './appsession.js';
 import {
+  parseNleMarkerFormat,
   parseOpenArchiveClipRequest,
   parsePickRequest,
+  parseSaveNleMarkersRequest,
+  parseStillFrameSaveRequest,
   parseTrackSaveRequest,
 } from './appsession.js';
 import {
@@ -131,6 +136,14 @@ export interface IpcController {
   beginTrackPick(): { defaultPath: string; t: Translate };
   approveTrackOut(outPath: string): void;
   saveTrack(raw: unknown): string;
+  beginStillFramePick(): { defaultPath: string; t: Translate };
+  approveStillOut(outPath: string): void;
+  saveStillFrame(raw: unknown): Promise<string>;
+  beginNleMarkersPick(format?: unknown): { defaultPath: string; format: NleMarkerFormat; t: Translate };
+  approveNleOut(outPath: string): void;
+  saveNleMarkers(raw: unknown): string;
+  analyzeClipSharpness(clipPath?: unknown): Promise<AnalyzeSharpnessResult>;
+  cancelSharpnessAnalysis(): void;
   resolveKnownOutput(payload: unknown): string;
   getUpdateState(): { ready: boolean };
   restartUpdate(): IpcAck;
@@ -419,6 +432,92 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       outputs.recordTrackOut(approved);
       return approved;
     },
+    beginStillFramePick(): { defaultPath: string; t: Translate } {
+      outputs.clearPendingStill();
+      const video = requireVideo();
+      const current = session?.getSession();
+      if (current?.offline) {
+        throw codedDesktopError(
+          'ARCHIVE_CLIP_OFFLINE',
+          `recording is offline or missing: ${video}`,
+          { name: path.basename(video), path: video },
+        );
+      }
+      const exportDefault = exportDefaultFor(video);
+      return {
+        defaultPath: path.join(path.dirname(exportDefault), `${videoBaseName(video)}_still.png`),
+        t: currentTranslator(),
+      };
+    },
+    approveStillOut(outPath: string): void {
+      outputs.approveStill(outPath);
+    },
+    async saveStillFrame(raw: unknown): Promise<string> {
+      if (!session?.saveStillFrame) throw new Error('still frame export not initialized');
+      requireVideo();
+      const request = parseStillFrameSaveRequest(raw);
+      const approved = outputs.consumeStill(request.outPath);
+      await session.saveStillFrame(approved, request.tSec);
+      outputs.recordStillOut(approved);
+      return approved;
+    },
+    beginNleMarkersPick(format?: unknown): {
+      defaultPath: string;
+      format: NleMarkerFormat;
+      t: Translate;
+    } {
+      outputs.clearPendingNle();
+      const video = requireVideo();
+      const targetFormat: NleMarkerFormat =
+        format === undefined ? 'csv' : parseNleMarkerFormat(format);
+      const exportDefault = exportDefaultFor(video);
+      const base = `${videoBaseName(video)}_markers.${targetFormat}`;
+      const baseDir = options.dirExists(path.dirname(exportDefault))
+        ? path.dirname(exportDefault)
+        : (appState.lastOpenDir && options.dirExists(appState.lastOpenDir)
+            ? appState.lastOpenDir
+            : os.homedir());
+      return {
+        defaultPath: path.join(baseDir, base),
+        format: targetFormat,
+        t: currentTranslator(),
+      };
+    },
+    approveNleOut(outPath: string): void {
+      outputs.approveNle(outPath);
+    },
+    saveNleMarkers(raw: unknown): string {
+      if (!session?.saveNleMarkers) throw new Error('NLE marker export not initialized');
+      requireVideo();
+      const request = parseSaveNleMarkersRequest(raw);
+      const approved = outputs.consumeNle(request.outPath);
+      session.saveNleMarkers({ ...request, outPath: approved });
+      outputs.recordNleOut(approved);
+      return approved;
+    },
+    async analyzeClipSharpness(clipPath?: unknown): Promise<AnalyzeSharpnessResult> {
+      const target =
+        clipPath === undefined
+          ? requireVideo()
+          : typeof clipPath === 'string' && clipPath.trim().length > 0
+            ? path.resolve(clipPath)
+            : (() => {
+                throw codedDesktopError('INVALID_REQUEST', 'clip path must not be empty');
+              })();
+      assertClipAvailable(target, { requireFile: true });
+      const service = requireArchiveService();
+      if (!service.analyzeSharpness) {
+        throw new Error('sharpness analysis not initialized');
+      }
+      const result = await service.analyzeSharpness(target);
+      if (result.ok) {
+        session?.updateSharpness?.(target, result.samples);
+      }
+      return result;
+    },
+    cancelSharpnessAnalysis(): void {
+      archiveService?.cancelSharpness?.();
+    },
     resolveKnownOutput: (payload: unknown): string => outputs.knownOutputOf(payload),
     getUpdateState: () => ({ ready: updateReady }),
     restartUpdate(): IpcAck {
@@ -496,11 +595,32 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       );
     },
     async openArchiveClip(raw: unknown): Promise<PickResult> {
-      const { session, resolved, settings } = resolveArchivePlayback(raw);
-      const result = await session.openFile(resolved, { settings });
+      if (!session) throw new Error('session not initialized');
+      const request = parseOpenArchiveClipRequest(raw);
+      const resolved = path.resolve(request.path);
+      const isOnlineFile = archiveService
+        ? archiveService.clipAvailability(resolved) !== 'offline' &&
+          (!isRecordingName(resolved) || archiveService.fileExists(resolved))
+        : true;
+      const result = await session.openFile(resolved, { settings: request.settings });
       if (result.ok) {
+        if (!isOnlineFile && !session.getSession()?.offline) {
+          throw codedDesktopError(
+            'ARCHIVE_CLIP_OFFLINE',
+            `recording is offline or missing: ${resolved}`,
+            { name: path.basename(resolved), path: resolved },
+          );
+        }
         outputs.clearPending();
         pendingExportVideo = undefined;
+        return result;
+      }
+      if (!isOnlineFile) {
+        throw codedDesktopError(
+          'ARCHIVE_CLIP_OFFLINE',
+          `recording is offline or missing: ${resolved}`,
+          { name: path.basename(resolved), path: resolved },
+        );
       }
       return result;
     },

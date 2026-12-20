@@ -32,6 +32,7 @@ import type { FrameSource } from '../lib/framestore.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
+import { HardDrive, WifiOff } from 'lucide-react';
 import { BusyStatus } from './BusyStatus.js';
 import { MapCard } from './MapCard.js';
 import type { PipLayoutControls, ReplayDisplayState } from './MapCard.js';
@@ -106,6 +107,9 @@ function beginWindowDrag(
 
 interface PlayerStageProps {
   video: PageVideo;
+  offline?: boolean;
+  fileName?: string;
+  onOpenRecording?: () => void;
   sceneData: SceneData | null;
   telemetrySource?: Partial<LiveHudSource> | null;
   layout: StageLayout;
@@ -133,6 +137,9 @@ interface PlayerStageProps {
 
 export function PlayerStage({
   video,
+  offline = false,
+  fileName,
+  onOpenRecording,
   sceneData,
   telemetrySource,
   layout,
@@ -319,33 +326,50 @@ export function PlayerStage({
     >
       <div className="pane-video" ref={videoPaneRef}>
         <div className="review-video-frame" style={frameStyle}>
-          <video
-            ref={videoRef}
-            src={video.src}
-            preload="auto"
-            playsInline
-            onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
-              if (videoWidth > 0 && videoHeight > 0) {
-                setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
-              }
-            }}
-            onCanPlay={() => setVideoLoading(false)}
-            onLoadedData={() => setVideoLoading(false)}
-            onError={() => setVideoLoading(false)}
-            onPlay={() => onPlayState(true)}
-            onPause={() => onPlayState(false)}
-            onEnded={() => onPlayState(false)}
-          />
+          {offline ? (
+            <div className="offline-stage-card" role="status">
+              <div className="offline-stage-icon" aria-hidden="true">
+                <WifiOff size={24} />
+              </div>
+              <h3 className="offline-stage-title">{t('playerStage.offlineTitle')}</h3>
+              {fileName ? <p className="offline-stage-file">{fileName}</p> : null}
+              <p className="offline-stage-body">{t('playerStage.offlineBody')}</p>
+              {onOpenRecording ? (
+                <button type="button" onClick={onOpenRecording}>
+                  <HardDrive size={14} aria-hidden="true" />
+                  <span>{t('playerStage.locateRecording')}</span>
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <video
+              ref={videoRef}
+              src={video.src}
+              preload="auto"
+              playsInline
+              onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
+                if (videoWidth > 0 && videoHeight > 0) {
+                  setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
+                }
+              }}
+              onCanPlay={() => setVideoLoading(false)}
+              onLoadedData={() => setVideoLoading(false)}
+              onError={() => setVideoLoading(false)}
+              onPlay={() => onPlayState(true)}
+              onPause={() => onPlayState(false)}
+              onEnded={() => onPlayState(false)}
+            />
+          )}
           <ReviewTelemetryOverlay
             source={telemetrySource ?? sceneData}
             frame={frame}
-            enabled={showTelemetry && telemetryPlacement === 'footage'}
+            enabled={!offline && showTelemetry && telemetryPlacement === 'footage'}
             style={sceneData?.style}
             trailColor={sceneData?.trailColor}
             headingFormat={sceneData?.headingFormat}
           />
         </div>
-        {videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
+        {!offline && videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
       </div>
       {hasMap && mapOpen && effectiveLayout === 'split' ? (
         <div

@@ -1127,6 +1127,16 @@ export class ArchiveStore {
     return rows.map(decodeSharpnessSample);
   }
 
+  readClipSegments(key: string): KinematicShot[] {
+    const rows = this.all<SegmentRow>(`
+      SELECT ${SEGMENT_COLUMNS}
+      FROM segments
+      WHERE clip_key = ?
+      ORDER BY segment_index ASC
+    `, key);
+    return rows.map(decodeSegment);
+  }
+
   /** With `tracklessOnly`, each result's `clip.record.track` is empty. */
   listSegments(
     filters: Omit<ClipFilter, 'segmentFilter'> & SegmentFilter & Pick<ClipQuery, 'tracklessOnly'> = {},

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { z } from 'zod';
@@ -7,12 +8,22 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
 import { ERR_NO_TELEMETRY, codedError, errorMessage } from 'drone-path-core/errors';
+import { haversineM } from 'drone-path-core/geo';
+import {
+  serializeDaVinciResolveCsv,
+  serializeFcpxmlMarkers,
+} from 'drone-path-core/nle-markers';
+import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
+import { NLE_MARKER_FORMATS } from '#shared/ipc.js';
 import type {
+  NleMarkerFormat,
   OpenArchiveClipRequest,
   PageVideo,
   PickRequest,
   PickResult,
+  SaveNleMarkersRequest,
+  StillFrameSaveRequest,
   TrackSaveRequest,
   UiSession,
 } from '#shared/ipc.js';
@@ -118,6 +129,124 @@ export function parseTrackSaveRequest(raw: unknown): TrackSaveRequest {
     );
   }
   return { outPath };
+}
+
+const STILL_FRAME_SAVE_SHAPE = {
+  outPath: z.unknown().optional(),
+  tSec: z.unknown().optional(),
+} as z.ZodRawShape;
+
+export function parseStillFrameSaveRequest(raw: unknown): StillFrameSaveRequest {
+  const request = parseValue(
+    strictShape(STILL_FRAME_SAVE_SHAPE, {
+      invalid: 'invalid still frame save request',
+      unknownKey: (key) => `unknown still frame save request key ${key}`,
+    }),
+    raw,
+  );
+  const outPath = parseValue(
+    z
+      .string({ error: () => 'invalid still frame save request: outPath' })
+      .min(1, { error: () => 'invalid still frame save request: outPath' }),
+    request.outPath,
+  );
+  if (!path.isAbsolute(outPath)) {
+    throw codedDesktopError('OUTPUT_PATH_ABSOLUTE', `output path must be absolute: ${outPath}`);
+  }
+  const ext = path.extname(outPath).toLowerCase();
+  if (ext !== '.png' && ext !== '.jpg' && ext !== '.jpeg') {
+    throw codedDesktopError(
+      'INVALID_REQUEST',
+      `invalid still frame save request: outPath must be a .png or .jpg file: ${outPath}`,
+    );
+  }
+  const tSec = parseValue(
+    z.number({ error: () => 'invalid still frame save request: tSec' }).finite().min(0),
+    request.tSec,
+  );
+  return { outPath, tSec };
+}
+
+const NLE_MARKER_ITEM_SCHEMA = strictShape(
+  {
+    startSec: z.number().finite().min(0),
+    endSec: z.number().finite().min(0),
+    label: z.string().min(1),
+    note: z.string().optional(),
+    color: z.string().optional(),
+  },
+  {
+    invalid: 'invalid NLE marker item',
+    unknownKey: (key) => `unknown NLE marker item key ${key}`,
+  },
+);
+
+const SAVE_NLE_MARKERS_SCHEMA = strictShape(
+  {
+    outPath: z.string().min(1, { error: () => 'invalid NLE marker export request: outPath' }),
+    format: z.enum(NLE_MARKER_FORMATS),
+    markers: z.array(NLE_MARKER_ITEM_SCHEMA).min(1, { error: () => 'at least one marker is required' }),
+  },
+  {
+    invalid: 'invalid NLE marker export request',
+    unknownKey: (key) => `unknown NLE marker export request key ${key}`,
+  },
+);
+
+export function parseSaveNleMarkersRequest(raw: unknown): SaveNleMarkersRequest {
+  const parsed = parseValue(SAVE_NLE_MARKERS_SCHEMA, raw);
+  if (!path.isAbsolute(parsed.outPath)) {
+    throw codedDesktopError('OUTPUT_PATH_ABSOLUTE', `output path must be absolute: ${parsed.outPath}`);
+  }
+  const ext = path.extname(parsed.outPath).toLowerCase();
+  if (ext !== `.${parsed.format}`) {
+    throw codedDesktopError(
+      'INVALID_REQUEST',
+      `NLE marker path extension (${ext || 'none'}) does not match format ${parsed.format}`,
+    );
+  }
+  return parsed;
+}
+
+export function parseNleMarkerFormat(raw: unknown): NleMarkerFormat {
+  return parseValue(z.enum(NLE_MARKER_FORMATS), raw);
+}
+
+function computeTrackDistanceM(records: readonly TrackRecord[]): number | null {
+  let distance = 0;
+  let prevLat: number | null = null;
+  let prevLon: number | null = null;
+  let fixes = 0;
+  for (const record of records) {
+    if (
+      typeof record.lat === 'number' &&
+      Number.isFinite(record.lat) &&
+      typeof record.lng === 'number' &&
+      Number.isFinite(record.lng)
+    ) {
+      if (prevLat !== null && prevLon !== null) {
+        distance += haversineM({ lat: prevLat, lon: prevLon }, { lat: record.lat, lon: record.lng });
+      }
+      prevLat = record.lat;
+      prevLon = record.lng;
+      fixes += 1;
+    } else {
+      prevLat = null;
+      prevLon = null;
+    }
+  }
+  return fixes >= 2 ? distance : null;
+}
+
+function computeMaxAltitudeM(records: readonly TrackRecord[]): number | null {
+  let maxAlt = -Infinity;
+  for (const record of records) {
+    const alt = record.altRel ?? record.altAbs ?? null;
+    if (typeof alt === 'number' && Number.isFinite(alt) && alt > maxAlt) {
+      maxAlt = alt;
+    }
+  }
+  return Number.isFinite(maxAlt) ? maxAlt : null;
 }
 
 const MAX_ALTITUDE_GAP_SEC = 3;
@@ -249,11 +378,15 @@ export const prepareUiSession: PrepareUiSessionFn = async (
       session: {
         fileName: path.basename(videoPath),
         filePath: path.resolve(videoPath),
+        offline: false,
         recordingDate: prep.probe.creationTime,
         scene,
         replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
         ...(cameraView ? { cameraView } : {}),
         shots: segmentFlightShots(prep.trackValues),
+        trackDistanceM: computeTrackDistanceM(prep.trackValues),
+        maxAltitudeM: computeMaxAltitudeM(prep.trackValues),
+        fpsSpec: prep.probe.fps,
         video: {
           src: mediaUrlFor(videoPath),
           fps: prep.probe.fps.value,
@@ -280,9 +413,13 @@ export const prepareUiSession: PrepareUiSessionFn = async (
       session: {
         fileName: path.basename(videoPath),
         filePath: path.resolve(videoPath),
+        offline: false,
         recordingDate: probe.creationTime,
         scene: null,
         ...(altitude ? { altitude } : {}),
+        trackDistanceM: null,
+        maxAltitudeM: samples ? computeMaxAltitudeM(samples.trackValues) : null,
+        fpsSpec: probe.fps,
         video: {
           src: mediaUrlFor(videoPath),
           fps: probe.fps.value,
@@ -303,6 +440,7 @@ export const prepareUiSession: PrepareUiSessionFn = async (
 export interface SessionIo {
   isFile(filePath: string): boolean;
   writeTrack(file: string, input: TrackExportInput): void;
+  writeTextFile?: (file: string, content: string) => void;
 }
 
 export interface AppSessionOptions {
@@ -310,6 +448,8 @@ export interface AppSessionOptions {
   pickFile: () => Promise<string | null>;
   io: SessionIo;
   prepare?: PrepareUiSessionFn;
+  loadOfflineSession?: (videoPath: string, config: RenderConfig) => PreparedUiSession | null;
+  extractStillFrame?: (videoPath: string, outPath: string, tSec: number) => Promise<void>;
   log?: (msg: string) => void;
   onPreparing?: (videoPath: string) => void;
   onPrepareProgress?: PrepareProgressFn;
@@ -323,6 +463,9 @@ export interface AppSession {
   getSession(): UiSession | null;
   videoPath(): string | null;
   saveTrack(file: string): void;
+  saveStillFrame?(outPath: string, tSec: number): Promise<void>;
+  saveNleMarkers?(request: SaveNleMarkersRequest): void;
+  updateSharpness?(clipPath: string, samples: UiSession['sharpness']): void;
 }
 
 function isReadableVideo(filePath: string, isFile: (path: string) => boolean): boolean {
@@ -342,6 +485,16 @@ export function createAppSession(options: AppSessionOptions): AppSession {
   async function loadResolvedVideo(targetPath: string, request: PickRequest): Promise<PickResult> {
     const resolved = path.resolve(targetPath);
     if (!isReadableVideo(resolved, io.isFile)) {
+      const offlinePrepared = options.loadOfflineSession?.(resolved, {
+        ...config,
+        ...request?.settings,
+      });
+      if (offlinePrepared) {
+        prepared = offlinePrepared;
+        videoPath = resolved;
+        log(`loaded offline metadata: ${resolved}`);
+        return { ok: true };
+      }
       log(`rejected: ${resolved}`);
       return {
         ok: false,
@@ -416,6 +569,69 @@ export function createAppSession(options: AppSessionOptions): AppSession {
         );
       }
       io.writeTrack(file, { document: prepared.telemetry, track: prepared.track });
+    },
+    async saveStillFrame(outPath: string, tSec: number): Promise<void> {
+      if (!prepared || !videoPath) throw codedDesktopError('NO_RECORDING', 'no recording loaded');
+      if (prepared.session.offline) {
+        throw codedDesktopError(
+          'ARCHIVE_CLIP_OFFLINE',
+          `recording is offline or missing: ${videoPath}`,
+          { name: path.basename(videoPath), path: videoPath },
+        );
+      }
+      if (!options.extractStillFrame) {
+        throw new Error('still frame extraction is not configured');
+      }
+      const clampedSec = Math.max(0, Math.min(prepared.session.durationSec, tSec));
+      await options.extractStillFrame(videoPath, outPath, clampedSec);
+    },
+    saveNleMarkers(request: SaveNleMarkersRequest): void {
+      if (!prepared) throw codedDesktopError('NO_RECORDING', 'no recording loaded');
+      const current = prepared.session;
+      const fps = current.fpsSpec ?? {
+        num: Math.max(1, Math.round(current.video.fps || 30)),
+        den: 1,
+        value: current.video.fps > 0 ? current.video.fps : 30,
+        str: String(current.video.fps > 0 ? current.video.fps : 30),
+      };
+      const durationSec = current.durationSec > 0 ? current.durationSec : 1;
+      const ranges: MarkerRange[] = request.markers.map((marker) => {
+        const startSec = Math.max(0, Math.min(durationSec, marker.startSec));
+        const endSec = Math.max(startSec, Math.min(durationSec, marker.endSec));
+        return {
+          clipPath: current.filePath,
+          clipName: current.fileName,
+          fps,
+          durationSec,
+          startSec,
+          endSec,
+          label: marker.label,
+          ...(marker.note !== undefined ? { note: marker.note } : {}),
+          ...(marker.color !== undefined ? { color: marker.color } : {}),
+        };
+      });
+      const content =
+        request.format === 'csv'
+          ? serializeDaVinciResolveCsv(ranges)
+          : serializeFcpxmlMarkers(ranges);
+      const writeText =
+        io.writeTextFile ??
+        ((file: string, text: string) => {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, text, 'utf8');
+        });
+      writeText(request.outPath, content);
+    },
+    updateSharpness(clipPath: string, samples: UiSession['sharpness']): void {
+      if (!prepared || !videoPath) return;
+      if (path.resolve(clipPath) !== path.resolve(videoPath)) return;
+      prepared = {
+        ...prepared,
+        session: {
+          ...prepared.session,
+          sharpness: samples,
+        },
+      };
     },
   };
 }

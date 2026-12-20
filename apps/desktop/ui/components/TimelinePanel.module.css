@@ -111,3 +111,83 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+
+.sharpnessOptInLane {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.sharpnessOptInBody {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-start: 88px;
+  padding-inline-end: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sharpnessAnalyzeBtn,
+.sharpnessCancelBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+:global(.timeline-lane) .sharpnessAnalyzeBtn svg,
+:global(.timeline-lane) .sharpnessCancelBtn svg {
+  position: static;
+  inset: auto;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  display: block;
+}
+
+.sharpnessAnalyzeBtn:hover:not(:disabled),
+.sharpnessCancelBtn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.sharpnessAnalyzeBtn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.sharpnessHint,
+.sharpnessStatus {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sharpnessProgressTrack {
+  width: 120px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sharpnessProgressFill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+  transition: width 120ms linear;
+}

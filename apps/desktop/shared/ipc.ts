@@ -40,6 +40,12 @@ export const IPC_INVOKE_CHANNELS = {
   pickExportOutput: 'dronepath:export:pick-output',
   pickTrackOutput: 'dronepath:track:pick-output',
   saveTrack: 'dronepath:track:save',
+  pickStillFrameOutput: 'dronepath:still:pick-output',
+  saveStillFrame: 'dronepath:still:save',
+  pickNleMarkersOutput: 'dronepath:nle:pick-output',
+  saveNleMarkers: 'dronepath:nle:save',
+  analyzeClipSharpness: 'dronepath:sharpness:analyze',
+  cancelSharpnessAnalysis: 'dronepath:sharpness:cancel',
   startExport: 'dronepath:export:start',
   cancelExport: 'dronepath:export:cancel',
   revealExportOutput: 'dronepath:export:reveal',
@@ -77,6 +83,7 @@ export const IPC_EVENT_CHANNELS = {
   onUpdateReady: 'dronepath:update:ready',
   onUpdateRestartFailed: 'dronepath:update:restart-failed',
   onArchiveScanProgress: 'dronepath:archive:scan-progress',
+  onSharpnessProgress: 'dronepath:sharpness:progress',
   onConfirmStopExport: 'dronepath:window:confirm-stop-export',
 } as const;
 
@@ -103,6 +110,7 @@ export interface PageVideo {
 export interface UiSession {
   fileName: string;
   filePath: string;
+  offline?: boolean;
   recordingDate?: string;
   scene: SceneData | null;
   altitude?: (number | null)[];
@@ -110,6 +118,9 @@ export interface UiSession {
   cameraView?: (CameraViewSample | null)[];
   shots?: KinematicShot[];
   sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
+  trackDistanceM?: number | null;
+  maxAltitudeM?: number | null;
+  fpsSpec?: { num: number; den: number; value: number; str: string };
   video: PageVideo;
   tileBase: string;
   bbox: Bbox | null;
@@ -140,6 +151,41 @@ export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData; trees:
 export interface TrackSaveRequest {
   outPath: string;
 }
+
+export interface StillFrameSaveRequest {
+  outPath: string;
+  tSec: number;
+}
+
+export const NLE_MARKER_FORMATS = ['csv', 'fcpxml'] as const;
+export type NleMarkerFormat = (typeof NLE_MARKER_FORMATS)[number];
+
+export interface NleMarkerInput {
+  startSec: number;
+  endSec: number;
+  label: string;
+  note?: string;
+  color?: string;
+}
+
+export interface SaveNleMarkersRequest {
+  outPath: string;
+  format: NleMarkerFormat;
+  markers: NleMarkerInput[];
+}
+
+export interface SharpnessProgress {
+  clipPath: string;
+  phase: 'running' | 'done' | 'canceled' | 'error';
+  samples: number;
+  currentSec?: number;
+  durationSec?: number;
+}
+
+export type AnalyzeSharpnessResult =
+  | { ok: true; samples: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[]; cached: boolean }
+  | IpcCanceled
+  | IpcFailure;
 
 export type IpcFailure = { ok: false; canceled?: false } & StructuredError;
 export interface IpcCanceled {
@@ -391,6 +437,30 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [request: TrackSaveRequest];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.pickStillFrameOutput]: {
+    args: [tSec: number];
+    result: PickOutputResult;
+  };
+  [IPC_INVOKE_CHANNELS.saveStillFrame]: {
+    args: [request: StillFrameSaveRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.pickNleMarkersOutput]: {
+    args: [format: NleMarkerFormat];
+    result: PickOutputResult;
+  };
+  [IPC_INVOKE_CHANNELS.saveNleMarkers]: {
+    args: [request: SaveNleMarkersRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.analyzeClipSharpness]: {
+    args: [clipPath: string];
+    result: AnalyzeSharpnessResult;
+  };
+  [IPC_INVOKE_CHANNELS.cancelSharpnessAnalysis]: {
+    args: [];
+    result: IpcAck;
+  };
   [IPC_INVOKE_CHANNELS.startExport]: {
     args: [request: ExportRequest, clipPath?: string];
     result: IpcAck;
@@ -509,6 +579,7 @@ export interface IpcEventMap {
   [IPC_EVENT_CHANNELS.onUpdateReady]: void;
   [IPC_EVENT_CHANNELS.onUpdateRestartFailed]: StructuredError;
   [IPC_EVENT_CHANNELS.onArchiveScanProgress]: ArchiveScanProgress;
+  [IPC_EVENT_CHANNELS.onSharpnessProgress]: SharpnessProgress;
   [IPC_EVENT_CHANNELS.onConfirmStopExport]: void;
 }
 

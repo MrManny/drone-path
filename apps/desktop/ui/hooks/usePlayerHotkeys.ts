@@ -13,9 +13,13 @@ export interface ShellActionHandlers {
 
 export interface PlaybackActionHandlers {
   togglePlay: () => void;
+  shuttle?: (direction: -1 | 1) => void;
   stepBy: (deltaFrames: number) => void;
   scrubTo: (i: number) => void;
+  prevShot?: () => void;
+  nextShot?: () => void;
   swap: () => void;
+  cycleMapLayout?: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
 
@@ -40,6 +44,9 @@ export function usePlayerHotkeys(
       case 'togglePlay':
         handlers.togglePlay?.();
         return;
+      case 'shuttle':
+        handlers.shuttle?.(action.direction);
+        return;
       case 'step':
         handlers.stepBy?.(action.frames);
         return;
@@ -52,8 +59,17 @@ export function usePlayerHotkeys(
       case 'seekEnd':
         handlers.scrubTo?.(frames - 1);
         return;
+      case 'prevShot':
+        handlers.prevShot?.();
+        return;
+      case 'nextShot':
+        handlers.nextShot?.();
+        return;
       case 'swapView':
         handlers.swap?.();
+        return;
+      case 'cycleMapLayout':
+        (handlers.cycleMapLayout ?? handlers.swap)?.();
         return;
       case 'openRecording':
         handlers.openRecording();
@@ -71,14 +87,22 @@ export function usePlayerHotkeys(
     switch (action.type) {
       case 'togglePlay':
         return Boolean(handlers.togglePlay);
+      case 'shuttle':
+        return Boolean(handlers.shuttle);
       case 'step':
       case 'jump':
         return Boolean(handlers.stepBy);
       case 'seekStart':
       case 'seekEnd':
         return Boolean(handlers.scrubTo);
+      case 'prevShot':
+        return Boolean(handlers.prevShot);
+      case 'nextShot':
+        return Boolean(handlers.nextShot);
       case 'swapView':
         return Boolean(handlers.swap);
+      case 'cycleMapLayout':
+        return Boolean(handlers.cycleMapLayout ?? handlers.swap);
       case 'zoomStep':
         return Boolean(handlers.zoomStep);
       case 'openRecording':
