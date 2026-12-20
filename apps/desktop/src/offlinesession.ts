@@ -102,7 +102,8 @@ function bboxOfPoints(points: readonly SamplePoint[]): Bbox | null {
 
 function buildOfflineTelemetry(
   sourceRaw: string | undefined,
-  trackSegments: readonly (readonly SamplePoint[])[],
+  trackSegments: readonly (readonly { tSec: number; lat: number; lon: number }[])[],
+  headingDeg: readonly number[],
   frameCount: number,
   fps: number,
 ): { telemetry: TelemetryDocumentInput; track: TrackStream } | null {
@@ -112,7 +113,6 @@ function buildOfflineTelemetry(
     lat: null,
     lng: null,
   }));
-  const headingDeg: (number | null)[] = new Array<number | null>(frameCount).fill(null);
   const records: TrackRecord[] = [];
   for (let segIdx = 0; segIdx < trackSegments.length; segIdx++) {
     const seg = trackSegments[segIdx];
@@ -201,6 +201,7 @@ export function loadOfflineArchiveSession(
     telemetryExport = buildOfflineTelemetry(
       record.telemetry?.source,
       record.track ?? [],
+      channels.headingDeg,
       frames,
       fps,
     );
