@@ -26,6 +26,8 @@ export interface PlayerInspectorProps {
   onExportNleMarkers?: (format: NleMarkerFormat, markers: NleMarkerInput[]) => void;
   exportingNle?: boolean;
   onExportTelemetry?: () => void;
+  requestedTab?: PlayerInspectorTab;
+  requestedTabNonce?: number;
 }
 
 function formatDistance(meters: number | null | undefined, locale: string): string {
@@ -51,10 +53,17 @@ export function PlayerInspector({
   onExportNleMarkers,
   exportingNle = false,
   onExportTelemetry,
+  requestedTab,
+  requestedTabNonce = 0,
 }: PlayerInspectorProps) {
   const t = useTranslation();
   const locale = useLocale();
-  const [tab, setTab] = useState<PlayerInspectorTab>('shots');
+  const [tab, setTab] = useState<PlayerInspectorTab>(requestedTab ?? 'shots');
+  const [appliedTabNonce, setAppliedTabNonce] = useState(requestedTabNonce);
+  if (requestedTabNonce !== appliedTabNonce) {
+    setAppliedTabNonce(requestedTabNonce);
+    if (requestedTab) setTab(requestedTab);
+  }
   const shots: readonly KinematicShot[] = session.shots ?? [];
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
     () => new Set(shots.map((_, i) => i)),

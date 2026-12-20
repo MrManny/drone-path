@@ -3,7 +3,6 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
-import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { ExportAck, PickOutputResult } from '../../ui/lib/backend.js';
 import { useAppModals } from '../../ui/hooks/useAppModals.js';
 
@@ -196,30 +195,15 @@ describe('useAppModals', () => {
     expect(result.current.dialogs.modalOpen).toBe(false);
   });
 
-  it('clears export state when closing via dispatchDialog', () => {
-    const { result } = renderHook(() => useAppModals());
-    act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
-    });
-    expect(result.current.dialogs.active).toBe('export');
-    expect(result.current.exportFlow.state).not.toBeNull();
-
-    act(() => {
-      result.current.dialogs.dispatchDialog({ type: 'close' });
-    });
-    expect(result.current.dialogs.active).toBe('closed');
-    expect(result.current.exportFlow.state).toBeNull();
-  });
-
-  it('keeps update readiness passive when resetting player dialogs and preserves non-player dialogs', () => {
+  it('keeps update readiness passive when resetting player dialogs and preserves non-player dialogs', async () => {
     const { emitUpdateReady } = installBridge();
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
+      result.current.openTrackSave();
     });
+    await waitFor(() => expect(result.current.dialogs.active).toBe('track-save'));
     emitUpdateReady();
-    expect(result.current.dialogs.active).toBe('export');
     expect(result.current.update.phase).toBe('ready');
 
     act(() => {
@@ -227,14 +211,13 @@ describe('useAppModals', () => {
     });
     expect(result.current.dialogs.active).toBe('closed');
     expect(result.current.update.phase).toBe('ready');
-    expect(result.current.exportFlow.state).toBeNull();
+    expect(result.current.trackSave.phase).toBeNull();
 
     // Opening player modals is blocked while the update prompt is active.
     act(() => {
       result.current.dialogs.dispatchDialog({ type: 'openUpdate' });
     });
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
       result.current.openTrackSave();
     });
     expect(result.current.dialogs.active).toBe('update');
@@ -243,15 +226,15 @@ describe('useAppModals', () => {
       result.current.dialogs.dispatchDialog({ type: 'close' });
     });
     act(() => {
-      result.current.dialogs.dispatchDialog({ type: 'openMapAppearance' });
+      result.current.dialogs.dispatchDialog({ type: 'openSettings' });
     });
     act(() => {
       result.current.resetForRecording();
     });
-    expect(result.current.dialogs.active).toBe('map-appearance');
+    expect(result.current.dialogs.active).toBe('settings');
   });
 
-  it('closes an idle export dialog when track-save opens and blocks switches while track-save is busy', async () => {
+  it('blocks dialog switches while track-save is busy and allows switching once settled', async () => {
     let resolveSave: (ack: ExportAck) => void = () => {};
     const { bridge } = installBridge();
     bridge.saveTrack.mockImplementationOnce(
@@ -263,19 +246,13 @@ describe('useAppModals', () => {
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
-    });
-    expect(result.current.dialogs.active).toBe('export');
-
-    act(() => {
       result.current.openTrackSave();
     });
     await waitFor(() => expect(result.current.dialogs.active).toBe('track-save'));
-    expect(result.current.exportFlow.state).toBeNull();
 
-    // Cannot switch to export while track-save is still saving.
+    // Cannot switch to settings while track-save is still saving.
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
+      result.current.dialogs.dispatchDialog({ type: 'openSettings' });
     });
     expect(result.current.dialogs.active).toBe('track-save');
 
@@ -284,9 +261,9 @@ describe('useAppModals', () => {
     });
     expect(result.current.dialogs.dismissible).toBe(true);
     act(() => {
-      result.current.openExport(DEFAULT_CONFIG);
+      result.current.dialogs.dispatchDialog({ type: 'openSettings' });
     });
-    expect(result.current.dialogs.active).toBe('export');
+    expect(result.current.dialogs.active).toBe('settings');
     expect(result.current.trackSave.phase).toBeNull();
   });
 

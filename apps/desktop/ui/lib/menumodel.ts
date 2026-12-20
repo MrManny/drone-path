@@ -155,6 +155,7 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
       return !flags.opening;
     case 'exportVideo':
     case 'exportTelemetry':
+    case 'settings':
       return hasGps && !flags.opening;
     case 'mapLayout':
     case 'mapSidebar':
@@ -166,8 +167,7 @@ export function itemEnabled(id: MenuItemId, flags: MenuFlags): boolean {
     case 'reviewTelemetryOutside':
     case 'reviewTelemetryFootage':
     case 'reviewTelemetryMap':
-    case 'settings':
-      // Map appearance and Review telemetry preferences are live from startup.
+      // Settings and Review telemetry preferences are live from startup.
       return true;
     case 'exit':
     case 'documentation':

@@ -66,7 +66,7 @@ describe('TrackSaveModal saving phase', () => {
     const headerClose = screen.getByRole<HTMLButtonElement>('button', { name: 'Close' });
     expect(headerClose.disabled).toBe(true);
     expect(headerClose.title).toBe('Exporting telemetry. Wait for it to finish.');
-    fireEvent.click(document.querySelector('.settings-overlay') as HTMLElement);
+    fireEvent.click(document.querySelector('.dialog-overlay') as HTMLElement);
     expect(onClose).not.toHaveBeenCalled();
   });
 });

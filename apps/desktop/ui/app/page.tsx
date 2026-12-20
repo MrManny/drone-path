@@ -9,7 +9,7 @@ import {
   DEFAULT_REVIEW_TELEMETRY_PLACEMENT,
   isReviewTelemetryPlacement,
 } from '../../shared/ipc.js';
-import type { ArchiveClipDto, PickResult, ReviewTelemetryPlacement } from '../../shared/ipc.js';
+import type { PickResult, ReviewTelemetryPlacement } from '../../shared/ipc.js';
 import { ArchiveWorkspace } from '../components/ArchiveWorkspace.js';
 import type { LoadedPlayerSession } from '../components/ArchiveWorkspace.js';
 import { ModalHost } from '../components/ModalHost.js';
@@ -57,7 +57,7 @@ export default function Page() {
   );
   const modals = useAppModals();
   const language = useLanguageSettings();
-  const { dialogs, openExport, openTrackSave, resetForRecording } = modals;
+  const { dialogs, openTrackSave, resetForRecording } = modals;
   const { dispatchDialog } = dialogs;
   const nextId = useRef(0);
   const picking = useRef(false);
@@ -153,14 +153,6 @@ export default function Page() {
     void archive.addFolder();
   }, [archive]);
 
-  const handleExportArchiveClip = useCallback(
-    (clip: ArchiveClipDto) => {
-      if (picking.current) return;
-      openExport(settings, clip);
-    },
-    [openExport, settings],
-  );
-
   const dismissOpen = useCallback(() => dispatch({ type: 'dismiss' }), []);
   const openHelp = useCallback(() => dispatchDialog({ type: 'openHelp' }), [dispatchDialog]);
   const openUpdate = useCallback(() => dispatchDialog({ type: 'openUpdate' }), [dispatchDialog]);
@@ -190,8 +182,6 @@ export default function Page() {
         onOpenFolder={handleOpenFolder}
         onReturnToMap={() => setLoaded(null)}
         onOpenClip={handleOpenArchiveClip}
-        onExportMapVideo={handleExportArchiveClip}
-        onExportVideo={() => openExport(settings)}
         onExportTelemetry={openTrackSave}
         onHelp={openHelp}
         onOpenUpdate={modals.update.phase === 'idle' ? undefined : openUpdate}
@@ -201,27 +191,7 @@ export default function Page() {
       />
       <ModalHost
         modals={modals}
-        session={loaded?.value ?? null}
-        settings={settings}
-        onSettingsChange={handleSettingsChange}
         language={language}
-        folders={{
-          roots: archive.roots,
-          offlineRoots: archive.offlineRoots,
-          offlineCount: archive.offlineCount,
-          scanning: archive.scanning,
-          pruning: archive.pruning,
-          lastPrunedCount: archive.lastPrunedCount,
-          scanProgress: archive.scanProgress,
-          error: archive.error,
-          onAddFolder: handleOpenFolder,
-          onRemoveFolder: (dir) => void archive.removeFolder(dir),
-          onRescan: () => void archive.rescan(),
-          onCancelScan: () => void archive.cancelScan(),
-          onPruneOffline: archive.pruneOffline,
-          onDismissPruneStatus: archive.dismissPruneStatus,
-          onDismissError: archive.dismissError,
-        }}
       />
     </LanguageProvider>
   );

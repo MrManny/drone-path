@@ -130,12 +130,11 @@ describe('selection-state style contract (#285)', () => {
   );
 
   it('keeps dialog panels, secondary buttons, status badges, and path boxes borderless', () => {
-    expect(cssText).toMatch(rulePattern('.settings-panel', 'border: 0'));
-    expect(cssText).toMatch(rulePattern('.settings-panel button', 'border-color: transparent'));
+    expect(cssText).toMatch(rulePattern('.dialog-panel', 'border: 0'));
+    expect(cssText).toMatch(rulePattern('.dialog-panel button', 'border-color: transparent'));
     expect(cssText).toMatch(rulePattern('button.dialog-danger', 'border-color: transparent'));
     expect(cssText).toMatch(rulePattern('.dialog-status-badge', 'border: 0'));
     expect(cssText).toMatch(rulePattern('.dialog-path-box', 'border: 0'));
-    expect(cssText).toMatch(rulePattern('.export-output-card', 'border: 0'));
   });
 
   it('wraps form rows and allows messages and hints to wrap under zoom (#410)', () => {
@@ -146,10 +145,8 @@ describe('selection-state style contract (#285)', () => {
     expect(cssText).not.toMatch(rulePattern('.settings-row .hint', 'white-space: nowrap'));
   });
 
-  it('stacks Export and Help dialog columns on narrow viewports (#410)', () => {
+  it('stacks Help dialog columns on narrow viewports (#410)', () => {
     const mediaBlock = /@media \(max-width: 680px\) \{([\s\S]*?)\n\}/.exec(cssText)?.[1] ?? '';
-    expect(mediaBlock).toContain('.export-body');
-    expect(mediaBlock).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(mediaBlock).toContain('.help-body');
     expect(mediaBlock).toContain('flex-direction: column');
     expect(mediaBlock).toContain('.help-nav');

@@ -20,7 +20,6 @@ import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
 import type {
-  ArchiveFlightClipDto,
   ArchiveFlightDto,
   ArchivePointShotMatch,
   ArchiveShotsAtPointSort,
@@ -84,8 +83,6 @@ interface ArchiveWorkspaceProps {
     referencePoint?: LatLon,
     highlightRange?: TimelineInitialRange,
   ) => void;
-  onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
-  onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
   onOpenUpdate?: () => void;
@@ -121,8 +118,6 @@ export function ArchiveWorkspace({
   onOpen,
   onOpenFolder,
   onOpenClip,
-  onExportMapVideo,
-  onExportVideo,
   onExportTelemetry,
   onHelp,
   onOpenUpdate,
@@ -171,6 +166,14 @@ export function ArchiveWorkspace({
     scope: 'all',
     nonce: 0,
   });
+  const [studioRequest, setStudioRequest] = useState<{ tab: 'studio'; nonce: number }>({
+    tab: 'studio',
+    nonce: 0,
+  });
+  const openMapStudio = useCallback(() => {
+    setMode('player');
+    setStudioRequest((prev) => ({ tab: 'studio', nonce: prev.nonce + 1 }));
+  }, []);
 
   const {
     roots,
@@ -576,7 +579,8 @@ export function ArchiveWorkspace({
       extraActions={{
         ...(hasGps
           ? {
-              exportVideo: onExportVideo,
+              exportVideo: openMapStudio,
+              settings: openMapStudio,
               exportTelemetry: onExportTelemetry,
               mapSidebar: () => setMapMode('sidebar'),
               mapPip: () => setMapMode('pip'),
@@ -969,7 +973,10 @@ export function ArchiveWorkspace({
                     selectedClipPath={selectedClipPath}
                     onSelectClip={handleSelectClipFromMap}
                     onOpenClip={openFromArchive}
-                    onExportMapVideo={onExportMapVideo}
+                    onExportMapVideo={(clip) => {
+                      openFromArchive(clip.path);
+                      openMapStudio();
+                    }}
                     onExportFlightTrack={openFlightTrackExport}
                     onBoundsChange={setMapBounds}
                     onDetailViewportChange={setDetailViewportBbox}
@@ -1011,8 +1018,7 @@ export function ArchiveWorkspace({
                 onSelectClip={(clipPath) => openFromArchive(clipPath)}
                 onOpenRecording={onOpen}
                 onExportTelemetry={onExportTelemetry}
-                onExportVideo={onExportVideo}
-                onOpenMapAppearance={() => dialogs.dispatchDialog({ type: 'openSettings' })}
+                inspectorRequest={studioRequest.nonce > 0 ? studioRequest : null}
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}

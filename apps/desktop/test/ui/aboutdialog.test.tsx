@@ -58,7 +58,7 @@ describe('AboutDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(closeButtons[1]);
     expect(onClose).toHaveBeenCalledTimes(2);
-    fireEvent.click(container.querySelector('.settings-overlay') as Element);
+    fireEvent.click(container.querySelector('.dialog-overlay') as Element);
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

@@ -7,9 +7,7 @@ const STATES: DialogId[] = [
   'closed',
   'help',
   'about',
-  'map-appearance',
   'settings',
-  'export',
   'track-save',
   'update',
 ];
@@ -17,9 +15,7 @@ const STATES: DialogId[] = [
 const EVENTS: DialogEvent[] = [
   { type: 'openHelp' },
   { type: 'openAbout' },
-  { type: 'openMapAppearance' },
   { type: 'openSettings' },
-  { type: 'openExport' },
   { type: 'openTrackSave' },
   { type: 'openUpdate' },
   { type: 'close' },
@@ -35,10 +31,6 @@ function expected(state: DialogId, event: DialogEvent, busy: boolean): DialogId 
       return pinned ? state : 'about';
     case 'openSettings':
       return pinned ? state : 'settings';
-    case 'openMapAppearance':
-      return pinned ? state : 'map-appearance';
-    case 'openExport':
-      return pinned ? state : 'export';
     case 'openTrackSave':
       return pinned ? state : 'track-save';
     case 'openUpdate':
@@ -70,12 +62,10 @@ describe.each(TABLE)('dialogReducer: $when from $from (busy=$busy)', ({ from, bu
 
 describe('isPlayerDialog', () => {
   it('identifies recording-bound modals only', () => {
-    expect(isPlayerDialog('export')).toBe(true);
     expect(isPlayerDialog('track-save')).toBe(true);
     expect(isPlayerDialog('closed')).toBe(false);
     expect(isPlayerDialog('help')).toBe(false);
     expect(isPlayerDialog('about')).toBe(false);
-    expect(isPlayerDialog('map-appearance')).toBe(false);
     expect(isPlayerDialog('settings')).toBe(false);
     expect(isPlayerDialog('update')).toBe(false);
   });
@@ -84,16 +74,15 @@ describe('isPlayerDialog', () => {
 describe('dialog round trips', () => {
   it('pins the active modal while busy and lets close through once idle', () => {
     let state: DialogId = 'closed';
-    state = dialogReducer(state, { type: 'openExport' }, false);
-    expect(state).toBe('export');
-    expect(dialogReducer(state, { type: 'close' }, true)).toBe('export');
-    expect(dialogReducer(state, { type: 'openAbout' }, true)).toBe('export');
+    state = dialogReducer(state, { type: 'openTrackSave' }, false);
+    expect(state).toBe('track-save');
+    expect(dialogReducer(state, { type: 'close' }, true)).toBe('track-save');
+    expect(dialogReducer(state, { type: 'openAbout' }, true)).toBe('track-save');
     expect(dialogReducer(state, { type: 'close' }, false)).toBe('closed');
   });
 
   it('closes recording-bound dialogs on resetPlayerDialogs even if busy, while keeping app dialogs', () => {
     expect(dialogReducer('track-save', { type: 'resetPlayerDialogs' }, true)).toBe('closed');
-    expect(dialogReducer('export', { type: 'resetPlayerDialogs' }, true)).toBe('closed');
     expect(dialogReducer('help', { type: 'resetPlayerDialogs' }, false)).toBe('help');
     expect(dialogReducer('update', { type: 'resetPlayerDialogs' }, true)).toBe('update');
   });
@@ -105,7 +94,7 @@ describe('dialog round trips', () => {
     state = dialogReducer(state, { type: 'close' }, false);
     state = dialogReducer(state, { type: 'openUpdate' }, false);
     expect(state).toBe('update');
-    expect(dialogReducer(state, { type: 'openMapAppearance' }, false)).toBe('update');
+    expect(dialogReducer(state, { type: 'openSettings' }, false)).toBe('update');
     expect(dialogReducer(state, { type: 'close' }, true)).toBe('update');
     expect(dialogReducer(state, { type: 'close' }, false)).toBe('closed');
   });
