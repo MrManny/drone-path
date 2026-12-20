@@ -93,11 +93,7 @@ function resolveItemOutputs(
   config: RenderConfig,
 ): BatchRenderPlanItem {
   const resolvedClip = path.resolve(clipPath);
-  const effectiveOutDir = outDir
-    ? path.resolve(outDir)
-    : config.outDir
-      ? path.resolve(path.dirname(resolvedClip), config.outDir)
-      : path.dirname(resolvedClip);
+  const effectiveOutDir = outDir ? path.resolve(outDir) : path.dirname(resolvedClip);
   const outPath = outputPathFor(resolvedClip, { ...config, outDir: effectiveOutDir });
   if (samePath(outPath, resolvedClip)) {
     throw codedDesktopError(
@@ -167,29 +163,31 @@ export function createRenderQueue(options: RenderQueueOptions): RenderQueue {
     dto.error = undefined;
     emit();
 
-    io.mkdir(path.dirname(dto.outPath));
-    const workingVideo = workingVideoPathFor(dto.outPath, io.exists);
-    const workingSidecar = dto.sidecarPath
-      ? workingSidecarPathFor(dto.sidecarPath, io.exists)
-      : null;
-
-    const itemConfig: RenderConfig = {
-      ...config,
-      trackOut: workingSidecar,
-    };
-
-    const onCapture = (progress: CaptureProgress): void => {
-      if (controller.signal.aborted) return;
-      const fraction =
-        progress.total > 0 ? Math.max(0, Math.min(1, progress.done / progress.total)) : 0;
-      dto.fraction = fraction;
-      dto.doneFrames = progress.done;
-      dto.totalFrames = progress.total;
-      emit();
-    };
-
+    let workingVideo: string | null = null;
+    let workingSidecar: string | null = null;
     let summary: RecordingSummary;
     try {
+      io.mkdir(path.dirname(dto.outPath));
+      workingVideo = workingVideoPathFor(dto.outPath, io.exists);
+      workingSidecar = dto.sidecarPath
+        ? workingSidecarPathFor(dto.sidecarPath, io.exists)
+        : null;
+
+      const itemConfig: RenderConfig = {
+        ...config,
+        trackOut: workingSidecar,
+      };
+
+      const onCapture = (progress: CaptureProgress): void => {
+        if (controller.signal.aborted) return;
+        const fraction =
+          progress.total > 0 ? Math.max(0, Math.min(1, progress.done / progress.total)) : 0;
+        dto.fraction = fraction;
+        dto.doneFrames = progress.done;
+        dto.totalFrames = progress.total;
+        emit();
+      };
+
       summary = await run(
         dto.clipPath,
         { outPath: dto.outPath, config: itemConfig },
@@ -220,18 +218,21 @@ export function createRenderQueue(options: RenderQueueOptions): RenderQueue {
     }
 
     try {
-      io.rename(workingVideo, dto.outPath);
       if (workingSidecar && dto.sidecarPath && io.exists(workingSidecar)) {
         io.rename(workingSidecar, dto.sidecarPath);
       }
+      io.rename(workingVideo, dto.outPath);
     } catch (e) {
       removeQuietly(workingSidecar, io.remove);
       dto.status = 'error';
+      const hasRecovery = io.exists(workingVideo);
       dto.error = classifyError(
         codedDesktopError(
           'COULD_NOT_REPLACE_OUTPUT',
-          `could not replace ${dto.outPath}: ${errorMessage(e)} (the finished render is at ${workingVideo})`,
-          { path: workingVideo },
+          hasRecovery
+            ? `could not replace ${dto.outPath}: ${errorMessage(e)} (the finished render is at ${workingVideo})`
+            : `could not replace ${dto.outPath}: ${errorMessage(e)}`,
+          hasRecovery ? { path: workingVideo } : undefined,
           e,
         ),
       );
