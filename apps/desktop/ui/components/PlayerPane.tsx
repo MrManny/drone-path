@@ -287,7 +287,10 @@ export function PlayerPane({
             onCancelSharpness={handleCancelSharpness}
           />
         </div>
-        {inspectorOpen ? (
+        <div
+          hidden={!inspectorOpen}
+          style={inspectorOpen ? { display: 'contents' } : { display: 'none' }}
+        >
           <PlayerInspector
             key={session.filePath}
             session={session}
@@ -299,7 +302,7 @@ export function PlayerPane({
             onOpenMapAppearance={onOpenMapAppearance}
             onExportVideo={onExportVideo}
           />
-        ) : null}
+        </div>
       </div>
       {replacePromptPath ? (
         <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />
