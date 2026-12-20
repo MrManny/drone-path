@@ -40,11 +40,6 @@ vi.mock('drone-path-engine/renderer/boot', async () => {
 
 vi.mock('leaflet', () => ({ default: {} }));
 
-vi.mock('../../ui/components/ExportPreview.js', async () => {
-  const { stubExportPreviewMock } = await import('./harness.js');
-  return stubExportPreviewMock();
-});
-
 beforeAll(() => {
   const stylesheet = mountDesktopStyles();
   return () => stylesheet.remove();

@@ -51,11 +51,6 @@ vi.mock('leaflet', async (importOriginal) => {
   return leafletModuleMock(workspaceLeafletMock, (await importOriginal<{ default: typeof Leaflet }>()).default);
 });
 
-vi.mock('../../ui/components/ExportPreview.js', async () => {
-  const { stubExportPreviewMock } = await import('./harness.js');
-  return stubExportPreviewMock();
-});
-
 const ONLINE_ROOT = 'E:\\Drone\\Local';
 const OFFLINE_ROOT = 'F:\\Drone\\External';
 

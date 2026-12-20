@@ -122,10 +122,6 @@ export function delayedMapIslandMock(scene: Scene): MapIslandModule {
   };
 }
 
-export function immediateMapIslandMock(scene: Scene): MapIslandModule {
-  return slotMapIslandMock(() => scene);
-}
-
 export function slotMapIslandMock(getScene: () => Scene): MapIslandModule {
   return {
     MapIsland: ({ onScene }) => {
@@ -137,10 +133,6 @@ export function slotMapIslandMock(getScene: () => Scene): MapIslandModule {
       return <div data-testid="map-island" />;
     },
   };
-}
-
-export function stubExportPreviewMock(): { ExportPreview: () => ReactElement } {
-  return { ExportPreview: () => <div data-testid="export-preview" /> };
 }
 
 export function pointer(
