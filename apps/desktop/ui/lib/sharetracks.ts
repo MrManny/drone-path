@@ -32,6 +32,7 @@ export interface FlightPrivacyEndpoint {
 export interface PrivacyPreviewData {
   endpoints: FlightPrivacyEndpoint[];
   keptSegments: LatLon[][];
+  keptPoints: LatLon[];
   omittedSegments: LatLon[][];
   bounds: Bbox | null;
 }
@@ -207,6 +208,7 @@ export function buildPrivacyPreview(
   const effectiveRadiusM = clampPrivacyRadiusM(radiusM);
   const endpoints = extractFlightEndpoints(endpointFlights);
   const keptSegments: LatLon[][] = [];
+  const keptPoints: LatLon[] = [];
   const omittedSegments: LatLon[][] = [];
 
   if (effectiveRadiusM <= 0) {
@@ -217,11 +219,12 @@ export function buildPrivacyPreview(
             .filter(isValidLatLon)
             .map(({ lat, lon }): LatLon => ({ lat, lon }));
           if (valid.length >= 2) keptSegments.push(valid);
+          else if (valid.length === 1) keptPoints.push(valid[0]);
         }
       }
     }
     const bounds = computeItemsBounds(extractClipSpatialItems(flights));
-    return { endpoints: [], keptSegments, omittedSegments, bounds };
+    return { endpoints: [], keptSegments, keptPoints, omittedSegments, bounds };
   }
 
   const endpointBoxes = endpoints.map(({ point }) => ({
@@ -255,6 +258,7 @@ export function buildPrivacyPreview(
       if (nearbyEndpoints.length === 0) {
         for (const segment of validSegments) {
           if (segment.length >= 2) keptSegments.push(segment);
+          else if (segment.length === 1) keptPoints.push(segment[0]);
         }
         continue;
       }
@@ -265,6 +269,7 @@ export function buildPrivacyPreview(
         const kept = redact([segment]);
         for (const run of kept) {
           if (run.length >= 2) keptSegments.push(run);
+          else if (run.length === 1) keptPoints.push(run[0]);
         }
 
         // Fast path: if every vertex survived as a single contiguous run, no edges were omitted.
@@ -303,7 +308,7 @@ export function buildPrivacyPreview(
     bounds = mergeBbox(bounds, box);
   }
 
-  return { endpoints, keptSegments, omittedSegments, bounds };
+  return { endpoints, keptSegments, keptPoints, omittedSegments, bounds };
 }
 
 /** Deduplicates nearby takeoff/landing labels on the same flight so permanent tooltips never collide. */

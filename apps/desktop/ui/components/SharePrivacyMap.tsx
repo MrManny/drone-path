@@ -95,6 +95,18 @@ export function SharePrivacyMap({
       ).addTo(group);
     }
 
+    for (const point of preview.keptPoints) {
+      L.circleMarker([point.lat, point.lon], {
+        radius: 4,
+        color: colors.selected,
+        fillColor: colors.selected,
+        fillOpacity: 0.96,
+        weight: 1.5,
+        interactive: false,
+        renderer,
+      }).addTo(group);
+    }
+
     if (redactRadiusM > 0 && preview.endpoints.length > 0) {
       const permanentLabels = flights.length <= PERMANENT_LABEL_FLIGHT_LIMIT;
       const takeoffByFlight = new Map<string, { lat: number; lon: number }>();
@@ -184,6 +196,7 @@ export function SharePrivacyMap({
 
   const hasPreviewGeometry =
     preview.keptSegments.length > 0 ||
+    preview.keptPoints.length > 0 ||
     preview.omittedSegments.length > 0 ||
     preview.endpoints.length > 0;
 

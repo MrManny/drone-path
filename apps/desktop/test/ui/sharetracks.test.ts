@@ -174,6 +174,21 @@ describe('sharetracks pure helpers', () => {
     expect(preview.keptSegments).toHaveLength(1);
   });
 
+  it('preserves isolated surviving GPS fixes in keptPoints', () => {
+    const singleFixFlight = makeFlight('flight-single', [{ lat: 46.755, lon: 14.45, tSec: 0 }]);
+    const unredacted = buildPrivacyPreview([singleFixFlight], 0);
+    expect(unredacted.keptPoints).toEqual([{ lat: 46.755, lon: 14.45 }]);
+
+    // Isolated middle fix survives redaction when endpoints are >150 m away.
+    const isolatedSurviving = makeFlight('flight-isolated', [
+      { lat: 46.75, lon: 14.45, tSec: 0 },
+      { lat: 46.755, lon: 14.45, tSec: 20 },
+      { lat: 46.76, lon: 14.45, tSec: 40 },
+    ]);
+    const redacted = buildPrivacyPreview([isolatedSurviving], 150);
+    expect(redacted.keptPoints).toEqual([{ lat: 46.755, lon: 14.45 }]);
+  });
+
   it('detects coincident takeoff and landing points', () => {
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.75005, lon: 14.45 })).toBe(true);
     expect(endpointsAreCoincident({ lat: 46.75, lon: 14.45 }, { lat: 46.76, lon: 14.45 })).toBe(false);
