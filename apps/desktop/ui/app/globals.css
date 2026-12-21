@@ -110,6 +110,9 @@ select {
   .inline-status-spinner {
     animation: none;
   }
+  .prepare-status-dot {
+    animation: none;
+  }
 }
 
 button:focus-visible,
@@ -306,15 +309,40 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   padding: 0 8px;
 }
 
-/* Preparation status: the loading bar with the notice naming the stage. */
+/* Preparation status: compact borderless strip matching Atlas chrome. */
 .prepare-status {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-top: 16px;
+  padding: 10px 12px;
+  background: var(--surface-1);
+  border-radius: var(--radius-control);
 }
-.prepare-status .notice {
-  margin-top: 0;
+.prepare-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.prepare-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  flex: none;
+  animation: atlas-scan-pulse 1.2s ease-in-out infinite;
+}
+.prepare-status-label {
+  min-width: 0;
+  font-size: var(--type-readout);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text);
+}
+.prepare-status .progress-track {
+  height: 4px;
+  background: var(--surface-3);
 }
 
 /* The review workspace: menu bar, header, stage, transport and timeline
@@ -797,6 +825,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 }
 .player-notices .prepare-status {
   margin-top: 0;
+  box-shadow: var(--shadow-float);
 }
 .player-notices .archive-scan-status,
 .explorer-notices .archive-scan-status {
@@ -3574,9 +3603,11 @@ button.inline-status-action:active:not(:disabled):not([aria-disabled='true']) {
 .archive-list-scroll:has(> .prepare-status) {
   overflow-anchor: none;
 }
-.archive-list-scroll > .notice,
-.archive-list-scroll > .prepare-status {
+.archive-list-scroll > .notice {
   margin: 10px 16px 0;
+}
+.archive-list-scroll > .prepare-status {
+  margin: 8px 12px 4px;
 }
 .archive-filter-toggle {
   min-height: 36px;
@@ -6572,6 +6603,13 @@ button.desktop-mode-tab.is-active:focus-visible {
   text-align: center;
   gap: 12px;
 }
+.mode-empty-card .prepare-status {
+  width: 100%;
+  margin-top: 0;
+  box-sizing: border-box;
+  background: var(--surface-2);
+  text-align: left;
+}
 
 .mode-empty-icon {
   display: inline-flex;
@@ -6646,6 +6684,9 @@ button.desktop-mode-tab.is-active:focus-visible {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+}
+.atlas-rail-tabpanel > .prepare-status {
+  margin: 8px 12px 0;
 }
 
 .atlas-landmark-panel {
