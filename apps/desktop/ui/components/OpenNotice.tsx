@@ -18,8 +18,13 @@ export function OpenNotice({ state, onDismiss }: OpenNoticeProps) {
     case 'preparing':
       return (
         <div className="prepare-status">
+          <div className="prepare-status-row">
+            <span className="prepare-status-dot" aria-hidden="true" />
+            <span className="prepare-status-label" role="status" aria-live="polite">
+              {prepareNoticeText(state.progress, t)}
+            </span>
+          </div>
           <ProgressBar label={t('openNotice.preparationProgress')} percent={preparePercent(state.progress)} />
-          <Notice tone="info">{prepareNoticeText(state.progress, t)}</Notice>
         </div>
       );
     case 'canceled':
