@@ -1,20 +1,13 @@
 .studio {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.section:last-child {
-  padding-bottom: 0;
-  border-bottom: none;
 }
 
 .sectionHeader {
@@ -64,7 +57,7 @@
   min-width: 0;
   padding: 6px 8px;
   border-radius: var(--radius-control);
-  border: 1px solid transparent;
+  border: none;
   background: var(--surface-3);
   color: var(--text);
   font: inherit;
@@ -78,8 +71,8 @@
 
 .select:focus-visible,
 .input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .segmented {
@@ -93,7 +86,7 @@
 
 .segmentBtn {
   padding: 5px 8px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: calc(var(--radius-control) - 2px);
   background: transparent;
   color: var(--text-2);
@@ -109,9 +102,9 @@
 }
 
 .segmentBtn[aria-checked='true'] {
-  background: var(--surface-4);
-  color: var(--text);
-  border-color: var(--accent);
+  background: var(--menu-active-tint);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .segmentBtn:disabled {
@@ -301,8 +294,7 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-control);
-  background: var(--surface-3);
-  border: 1px solid var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, var(--surface-2));
 }
 
 .confirmText {

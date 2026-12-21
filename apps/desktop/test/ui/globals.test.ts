@@ -62,7 +62,7 @@ describe('selection-state style contract (#285)', () => {
     {
       control: 'HUD chips',
       selector: ".hud-chip[aria-pressed='true']:hover",
-      marker: ['border-color: var(--accent)'],
+      marker: ['background: var(--menu-active-tint)'],
     },
     {
       control: 'map style choices',
