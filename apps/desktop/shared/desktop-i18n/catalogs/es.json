@@ -485,7 +485,7 @@
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "Estado de indexación",
   "scanStrip.toggleWarnings": "Mostrar u ocultar advertencias de indexación",
-  "scanStrip.unreadableSummary": "No se pudo leer esta grabación. Se omitió durante la indexación; las demás grabaciones no se ven afectadas.",
+  "scanStrip.unreadableSummary": "No se pudo leer esta grabación. Aparece como ilegible; las demás grabaciones no se ven afectadas.",
   "scanStrip.warningCount": {
     "one": "{count} Advertencia",
     "other": "{count} Advertencias"

@@ -6,7 +6,7 @@ import { AtlasScanStrip, formatScanWarning } from '../../ui/components/AtlasScan
 
 afterEach(cleanup);
 
-const FALLBACK = 'Could not read this recording. Skipped during indexing; other recordings are unaffected.';
+const FALLBACK = 'Could not read this recording. It is listed as unreadable; other recordings are unaffected.';
 
 describe('formatScanWarning', () => {
   it.each([

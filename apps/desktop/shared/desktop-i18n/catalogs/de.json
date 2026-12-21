@@ -485,7 +485,7 @@
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "Indizierungsstatus",
   "scanStrip.toggleWarnings": "Indizierungswarnungen umschalten",
-  "scanStrip.unreadableSummary": "Diese Aufnahme konnte nicht gelesen werden und wurde beim Indizieren übersprungen. Andere Aufnahmen sind nicht betroffen.",
+  "scanStrip.unreadableSummary": "Diese Aufnahme konnte nicht gelesen werden. Sie wird als nicht lesbar aufgeführt; andere Aufnahmen sind nicht betroffen.",
   "scanStrip.warningCount": {
     "one": "{count} Warnung",
     "other": "{count} Warnungen"

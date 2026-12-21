@@ -485,7 +485,7 @@
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "Indexing status",
   "scanStrip.toggleWarnings": "Toggle indexing warnings",
-  "scanStrip.unreadableSummary": "Could not read this recording. Skipped during indexing; other recordings are unaffected.",
+  "scanStrip.unreadableSummary": "Could not read this recording. It is listed as unreadable; other recordings are unaffected.",
   "scanStrip.warningCount": {
     "one": "{count} Warning",
     "other": "{count} Warnings"

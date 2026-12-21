@@ -485,7 +485,7 @@
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "État de l’indexation",
   "scanStrip.toggleWarnings": "Afficher ou masquer les avertissements d’indexation",
-  "scanStrip.unreadableSummary": "Impossible de lire cet enregistrement. Ignoré lors de l’indexation ; les autres enregistrements ne sont pas affectés.",
+  "scanStrip.unreadableSummary": "Impossible de lire cet enregistrement. Il est répertorié comme illisible ; les autres enregistrements ne sont pas affectés.",
   "scanStrip.warningCount": {
     "one": "{count} Avertissement",
     "other": "{count} Avertissements"

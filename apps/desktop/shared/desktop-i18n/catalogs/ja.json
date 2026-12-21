@@ -469,7 +469,7 @@
   "scanStrip.okCount": "正常 {count}",
   "scanStrip.regionLabel": "インデックス状況",
   "scanStrip.toggleWarnings": "インデックス警告を切り替え",
-  "scanStrip.unreadableSummary": "この録画を読み込めなかったため、インデックス作成をスキップしました。他の録画には影響しません。",
+  "scanStrip.unreadableSummary": "この録画を読み込めませんでした。読み込み不可として一覧に表示されますが、他の録画には影響しません。",
   "scanStrip.warningCount": {
     "other": "{count} 件の警告"
   },
