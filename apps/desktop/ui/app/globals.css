@@ -110,9 +110,6 @@ select {
   .inline-status-spinner {
     animation: none;
   }
-  .prepare-status-dot {
-    animation: none;
-  }
 }
 
 button:focus-visible,
@@ -332,6 +329,11 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent);
   flex: none;
   animation: atlas-scan-pulse 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prepare-status-dot {
+    animation: none;
+  }
 }
 .prepare-status-label {
   min-width: 0;
