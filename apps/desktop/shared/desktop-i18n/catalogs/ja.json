@@ -463,16 +463,17 @@
   "replay.loading": "3D 地図を読み込み中…",
   "replay.mapLabel": "3D フライト再生",
   "scanStrip.cancel": "キャンセル",
-  "scanStrip.errorCount": {
-    "other": "{count} 件のエラー"
-  },
-  "scanStrip.errorsListLabel": "読み込めない録画",
   "scanStrip.indexingFolder": "{folder} をインデックス中…",
   "scanStrip.indexingLibrary": "フォルダーをインデックス中…",
   "scanStrip.noGpsCount": "GPSなし {count}",
   "scanStrip.okCount": "正常 {count}",
   "scanStrip.regionLabel": "インデックス状況",
-  "scanStrip.toggleErrors": "インデックスエラーを切り替え",
+  "scanStrip.toggleWarnings": "インデックス警告を切り替え",
+  "scanStrip.unreadableSummary": "この録画を読み込めませんでした。読み込み不可として一覧に表示されますが、他の録画には影響しません。",
+  "scanStrip.warningCount": {
+    "other": "{count} 件の警告"
+  },
+  "scanStrip.warningsListLabel": "インデックス警告",
   "settings.displayLanguage": "表示言語",
   "settings.follow": "追従",
   "settings.headingArrow": "矢印",

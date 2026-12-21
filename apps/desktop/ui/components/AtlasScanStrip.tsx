@@ -1,11 +1,39 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, X } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveScanProgress } from '../../shared/ipc.js';
 import { useTranslation } from '../lib/i18n.js';
+
+export interface FormattedScanWarning {
+  summary: string;
+  technical: string | null;
+}
+
+const RAW_COMMAND_PATTERN = /^Command failed:|(?:^|[\s\\/])ff(?:probe|mpeg)(?:\.exe)?\b/i;
+
+export function formatScanWarning(
+  rawMessage: string,
+  fallbackSummary: string,
+): FormattedScanWarning {
+  const trimmed = rawMessage.trim();
+  if (!trimmed) {
+    return { summary: fallbackSummary, technical: null };
+  }
+  if (RAW_COMMAND_PATTERN.test(trimmed)) {
+    return { summary: fallbackSummary, technical: trimmed };
+  }
+  return { summary: trimmed, technical: null };
+}
+
+function parentDirPath(filePath: string): string | null {
+  const normalized = filePath.replace(/[\\/]+$/, '');
+  const splitIdx = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'));
+  if (splitIdx <= 0) return null;
+  return normalized.slice(0, splitIdx);
+}
 
 export interface AtlasScanStripProps {
   scanning: boolean;
@@ -21,14 +49,14 @@ export function AtlasScanStrip({
   onDismiss,
 }: AtlasScanStripProps) {
   const t = useTranslation();
-  const [errorsExpanded, setErrorsExpanded] = useState(false);
+  const [warningsExpanded, setWarningsExpanded] = useState(false);
 
-  const errorCount = scanProgress?.errorCount ?? 0;
-  const errors = scanProgress?.errors ?? [];
+  const warningCount = scanProgress?.errorCount ?? 0;
+  const warnings = scanProgress?.errors ?? [];
   const visible =
     scanning ||
     scanProgress?.phase === 'canceled' ||
-    (scanProgress?.phase === 'done' && errorCount > 0);
+    (scanProgress?.phase === 'done' && warningCount > 0);
 
   if (!visible) return null;
 
@@ -56,7 +84,7 @@ export function AtlasScanStrip({
       <div className="atlas-scan-strip" role="status" aria-live="polite">
         <div className="atlas-scan-strip-lead">
           <span
-            className={`atlas-scan-dot${scanning ? ' is-scanning' : errorCount > 0 ? ' has-errors' : ''}`}
+            className={`atlas-scan-dot${scanning ? ' is-scanning' : warningCount > 0 ? ' has-warnings' : ''}`}
             aria-hidden="true"
           />
           <span className="atlas-scan-label" title={scanProgress?.currentPath ?? scanProgress?.rootPath}>
@@ -76,16 +104,17 @@ export function AtlasScanStrip({
         <div className="atlas-scan-counts">
           <span className="atlas-scan-count-ok">{t('scanStrip.okCount', { count: okCount })}</span>
           <span className="atlas-scan-count-nogps">{t('scanStrip.noGpsCount', { count: noGpsCount })}</span>
-          {errorCount > 0 ? (
+          {warningCount > 0 ? (
             <button
               type="button"
-              className="atlas-scan-error-toggle"
-              aria-expanded={errorsExpanded}
-              aria-label={t('scanStrip.toggleErrors')}
-              onClick={() => setErrorsExpanded((open) => !open)}
+              className="atlas-scan-warning-toggle"
+              aria-expanded={warningsExpanded}
+              aria-label={t('scanStrip.toggleWarnings')}
+              onClick={() => setWarningsExpanded((open) => !open)}
             >
-              <span>{t('scanStrip.errorCount', { count: errorCount })}</span>
-              {errorsExpanded ? (
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{t('scanStrip.warningCount', { count: warningCount })}</span>
+              {warningsExpanded ? (
                 <ChevronUp size={13} aria-hidden="true" />
               ) : (
                 <ChevronDown size={13} aria-hidden="true" />
@@ -113,21 +142,46 @@ export function AtlasScanStrip({
         </div>
       </div>
 
-      {errorsExpanded && errorCount > 0 ? (
+      {warningsExpanded && warningCount > 0 ? (
         <div
-          className="atlas-scan-errors-drawer"
+          className="atlas-scan-warnings-drawer"
           role="region"
-          aria-label={t('scanStrip.errorsListLabel')}
+          aria-label={t('scanStrip.warningsListLabel')}
         >
-          <ul className="atlas-scan-errors-list">
-            {errors.map((item) => (
-              <li key={item.path} className="atlas-scan-error-item">
-                <span className="atlas-scan-error-file" title={item.path}>
-                  {leafName(item.path)}
-                </span>
-                <span className="atlas-scan-error-msg">{item.message}</span>
-              </li>
-            ))}
+          <ul className="atlas-scan-warnings-list">
+            {warnings.map((item) => {
+              const { summary, technical } = formatScanWarning(
+                item.message,
+                t('scanStrip.unreadableSummary'),
+              );
+              const dir = parentDirPath(item.path);
+              return (
+                <li key={item.path} className="atlas-scan-warning-item">
+                  <div className="atlas-scan-warning-header">
+                    <AlertTriangle
+                      size={13}
+                      className="atlas-scan-warning-icon"
+                      aria-hidden="true"
+                    />
+                    <span className="atlas-scan-warning-file" title={item.path}>
+                      {leafName(item.path)}
+                    </span>
+                    {dir ? (
+                      <span className="atlas-scan-warning-path" title={item.path}>
+                        {dir}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="atlas-scan-warning-msg">{summary}</p>
+                  {technical ? (
+                    <details className="atlas-scan-warning-details">
+                      <summary>{t('notice.technicalDetails')}</summary>
+                      <pre lang="en">{technical}</pre>
+                    </details>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

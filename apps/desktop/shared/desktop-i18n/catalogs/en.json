@@ -479,17 +479,18 @@
   "replay.loading": "Loading 3D map…",
   "replay.mapLabel": "3D flight replay",
   "scanStrip.cancel": "Cancel",
-  "scanStrip.errorCount": {
-    "one": "{count} Error",
-    "other": "{count} Errors"
-  },
-  "scanStrip.errorsListLabel": "Unreadable recordings",
   "scanStrip.indexingFolder": "Indexing {folder}…",
   "scanStrip.indexingLibrary": "Indexing folders…",
   "scanStrip.noGpsCount": "{count} No GPS",
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "Indexing status",
-  "scanStrip.toggleErrors": "Toggle indexing errors",
+  "scanStrip.toggleWarnings": "Toggle indexing warnings",
+  "scanStrip.unreadableSummary": "Could not read this recording. It is listed as unreadable; other recordings are unaffected.",
+  "scanStrip.warningCount": {
+    "one": "{count} Warning",
+    "other": "{count} Warnings"
+  },
+  "scanStrip.warningsListLabel": "Indexing warnings",
   "settings.displayLanguage": "Display language",
   "settings.follow": "Follow",
   "settings.headingArrow": "Arrow",

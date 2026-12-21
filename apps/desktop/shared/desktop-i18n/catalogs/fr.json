@@ -479,17 +479,18 @@
   "replay.loading": "Chargement de la carte 3D…",
   "replay.mapLabel": "Relecture du vol en 3D",
   "scanStrip.cancel": "Annuler",
-  "scanStrip.errorCount": {
-    "one": "{count} Erreur",
-    "other": "{count} Erreurs"
-  },
-  "scanStrip.errorsListLabel": "Enregistrements illisibles",
   "scanStrip.indexingFolder": "Indexation de {folder}…",
   "scanStrip.indexingLibrary": "Indexation des dossiers…",
   "scanStrip.noGpsCount": "{count} Sans GPS",
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "État de l’indexation",
-  "scanStrip.toggleErrors": "Afficher ou masquer les erreurs d’indexation",
+  "scanStrip.toggleWarnings": "Afficher ou masquer les avertissements d’indexation",
+  "scanStrip.unreadableSummary": "Impossible de lire cet enregistrement. Il est répertorié comme illisible ; les autres enregistrements ne sont pas affectés.",
+  "scanStrip.warningCount": {
+    "one": "{count} Avertissement",
+    "other": "{count} Avertissements"
+  },
+  "scanStrip.warningsListLabel": "Avertissements d’indexation",
   "settings.displayLanguage": "Langue d’affichage",
   "settings.follow": "Suivi",
   "settings.headingArrow": "Flèche",
