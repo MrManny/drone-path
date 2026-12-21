@@ -479,17 +479,18 @@
   "replay.loading": "3D-Karte wird geladen…",
   "replay.mapLabel": "3D-Flugwiedergabe",
   "scanStrip.cancel": "Abbrechen",
-  "scanStrip.errorCount": {
-    "one": "{count} Fehler",
-    "other": "{count} Fehler"
-  },
-  "scanStrip.errorsListLabel": "Nicht lesbare Aufnahmen",
   "scanStrip.indexingFolder": "Indiziere {folder}…",
   "scanStrip.indexingLibrary": "Indiziere Ordner…",
   "scanStrip.noGpsCount": "{count} Ohne GPS",
   "scanStrip.okCount": "{count} OK",
   "scanStrip.regionLabel": "Indizierungsstatus",
-  "scanStrip.toggleErrors": "Indizierungsfehler umschalten",
+  "scanStrip.toggleWarnings": "Indizierungswarnungen umschalten",
+  "scanStrip.unreadableSummary": "Diese Aufnahme konnte nicht gelesen werden und wurde beim Indizieren übersprungen. Andere Aufnahmen sind nicht betroffen.",
+  "scanStrip.warningCount": {
+    "one": "{count} Warnung",
+    "other": "{count} Warnungen"
+  },
+  "scanStrip.warningsListLabel": "Indizierungswarnungen",
   "settings.displayLanguage": "Anzeigesprache",
   "settings.follow": "Folgen",
   "settings.headingArrow": "Pfeil",

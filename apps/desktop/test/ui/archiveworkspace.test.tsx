@@ -284,7 +284,7 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('shows non-blocking indexing strip with OK, No GPS, and expandable Errors drawer', async () => {
+  it('shows non-blocking indexing strip with OK, No GPS, and expandable Warnings drawer', async () => {
     let resolveScan!: (result: ArchiveScanResult) => void;
     const { bridge, emitProgress } = installArchiveBridge({ initialRoots: [ONLINE_ROOT] });
     bridge.scanArchive.mockImplementation(
@@ -313,9 +313,9 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(within(strip).getByText('12 OK')).toBeTruthy();
     expect(within(strip).getByText('2 No GPS')).toBeTruthy();
 
-    const errorBtn = within(strip).getByRole('button', { name: 'Toggle indexing errors' });
-    expect(errorBtn.textContent).toContain('1 Error');
-    fireEvent.click(errorBtn);
+    const warningBtn = within(strip).getByRole('button', { name: 'Toggle indexing warnings' });
+    expect(warningBtn.textContent).toContain('1 Warning');
+    fireEvent.click(warningBtn);
     expect(screen.getByText('CORRUPT_0099.MP4')).toBeTruthy();
     expect(screen.getByText('Unreadable container')).toBeTruthy();
 
