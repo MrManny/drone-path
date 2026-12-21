@@ -10,6 +10,21 @@ When('I expand the flight sidepane', async function (this: DesktopWorld) {
   await this.driver.expandSidepane();
 });
 
+When('I return to Atlas', async function (this: DesktopWorld) {
+  await this.driver.returnToAtlas();
+});
+
+When('I switch to {string} mode', async function (this: DesktopWorld, mode: string) {
+  if (mode !== 'Atlas' && mode !== 'Player' && mode !== 'Share & Connect') {
+    throw new Error(`unknown workspace mode '${mode}'`);
+  }
+  await this.driver.switchMode(mode);
+});
+
+Then('the library summary shows {string}', async function (this: DesktopWorld, text: string) {
+  await this.driver.assertLibrarySummary(text);
+});
+
 Then('the Archive map is visible beside the flight sidepane', async function (this: DesktopWorld) {
   await this.driver.assertMainPaneBesideSidepane('map');
 });

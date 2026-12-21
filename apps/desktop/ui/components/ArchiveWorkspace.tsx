@@ -6,10 +6,10 @@ import {
   ChevronDown,
   Download,
   Film,
-  Folder,
   FolderPlus,
   Funnel,
   Map as MapIcon,
+  Play,
   RefreshCw,
   Search,
   Tag,
@@ -18,32 +18,42 @@ import {
 
 import type { LatLon } from 'drone-path-core/geo';
 import type { RenderConfig } from 'drone-path-engine/config';
-import { leafName } from '../../shared/errors.js';
 import { DEFAULT_REVIEW_TELEMETRY_PLACEMENT } from '../../shared/ipc.js';
-import type { ArchiveFlightClipDto, ArchiveFlightDto, ReviewTelemetryPlacement, UiSession } from '../../shared/ipc.js';
+import type {
+  ArchiveFlightDto,
+  ArchivePointShotMatch,
+  ArchiveShotsAtPointSort,
+  ReviewTelemetryPlacement,
+  UiSession,
+} from '../../shared/ipc.js';
 import type { Dialogs } from '../hooks/useDialogs.js';
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { ReviewMapMode } from '../lib/layout.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
+import { countPopoverFilters } from '../lib/archivefilters.js';
+import type { ArchiveAvailabilityFilter } from '../lib/archivefilters.js';
 import { archiveSidebar } from '../lib/archivesidebar.js';
-import type { ArchiveGrouping, ArchiveSort } from '../lib/archivesidebar.js';
+import type { ArchiveSort } from '../lib/archivesidebar.js';
+import { landmarkShotKey, partitionLandmarkProximityHits } from '../lib/pointshots.js';
+import type { PreviewTrackSection } from '../lib/pointshots.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
-import { ArchiveExportModal } from './ArchiveExportModal.js';
-import type { ArchiveExportScope } from './ArchiveExportModal.js';
+import type { ShareScopeKind } from '../lib/sharetracks.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
-import { ArchiveFilterChips, ArchiveFilterRail } from './ArchiveFilterRail.js';
 import { ArchiveMap } from './ArchiveMap.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
-import { DialogShell } from './DialogShell.js';
+import { AtlasFilterPopover } from './AtlasFilterPopover.js';
+import { AtlasLandmarkPanel } from './AtlasLandmarkPanel.js';
+import { AtlasScanStrip } from './AtlasScanStrip.js';
+import { DesktopTopBar } from './DesktopTopBar.js';
+import type { WorkspaceMode } from './DesktopTopBar.js';
 import { ErrorNotice } from './ErrorNotice.js';
-import { InlineStatus } from './InlineStatus.js';
 import { Notice } from './Notice.js';
 import { OpenNotice } from './OpenNotice.js';
 import { PlayerPane } from './PlayerPane.js';
-import { describeArchiveScan, WatchedFoldersPanel } from './WatchedFoldersPanel.js';
+import { ShareConnectView } from './ShareConnectView.js';
 import { WorkspaceShell } from './WorkspaceShell.js';
 
 export interface LoadedPlayerSession {
@@ -73,8 +83,6 @@ interface ArchiveWorkspaceProps {
     referencePoint?: LatLon,
     highlightRange?: TimelineInitialRange,
   ) => void;
-  onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
-  onExportVideo: () => void;
   onExportTelemetry: () => void;
   onHelp: () => void;
   onOpenUpdate?: () => void;
@@ -84,18 +92,17 @@ interface ArchiveWorkspaceProps {
   dialogs: Dialogs;
 }
 
-type ArchiveExportTarget = {
-  scope: ArchiveExportScope;
-  flightIds: string[] | undefined;
-  clipPaths?: string[];
-  label?: string;
-};
+interface ShareLaunchRequest {
+  scope: ShareScopeKind;
+  flightIds?: readonly string[];
+  nonce: number;
+}
 
-// Passes a shared path to a card only when it names one of that card's clips,
-// so memoized cards skip re-rendering when the path moves between other cards.
 function ownClipPath(flight: ArchiveFlightDto, path: string | null): string | null {
   return path !== null && flight.clips.some((clip) => clip.path === path) ? path : null;
 }
+
+const AVAILABILITY_OPTIONS: readonly ArchiveAvailabilityFilter[] = ['all', 'online', 'offline'];
 
 export function ArchiveWorkspace({
   archive,
@@ -111,8 +118,6 @@ export function ArchiveWorkspace({
   onOpen,
   onOpenFolder,
   onOpenClip,
-  onExportMapVideo,
-  onExportVideo,
   onExportTelemetry,
   onHelp,
   onOpenUpdate,
@@ -122,44 +127,93 @@ export function ArchiveWorkspace({
   dialogs,
 }: ArchiveWorkspaceProps) {
   const t = useTranslation();
-  const [compact, setCompact] = useState(false);
-  useLayoutEffect(() => {
-    const resize = () => setCompact(window.innerHeight <= 720);
-    resize();
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
-  const filterToggle = useRef<HTMLButtonElement>(null);
+  const [mode, setMode] = useState<WorkspaceMode>('atlas');
+  const [prevLoadedId, setPrevLoadedId] = useState<number | null>(loaded?.id ?? null);
+  const [studioRequest, setStudioRequest] = useState<{
+    tab: 'studio';
+    nonce: number;
+    loadedId: number;
+  } | null>(null);
+  const [pendingStudioClipPath, setPendingStudioClipPath] = useState<string | null>(null);
+  const currentLoadedId = loaded?.id ?? null;
+  if (currentLoadedId !== prevLoadedId) {
+    setPrevLoadedId(currentLoadedId);
+    if (currentLoadedId !== null) {
+      setMode('player');
+      if (pendingStudioClipPath !== null && loaded?.value.filePath === pendingStudioClipPath) {
+        setPendingStudioClipPath(null);
+        setStudioRequest((prev) => ({
+          tab: 'studio',
+          nonce: (prev?.nonce ?? 0) + 1,
+          loadedId: currentLoadedId,
+        }));
+      } else {
+        setPendingStudioClipPath(null);
+        setStudioRequest(null);
+      }
+    } else if (mode === 'player') {
+      setMode('atlas');
+      setPendingStudioClipPath(null);
+      setStudioRequest(null);
+    }
+  }
+  if (
+    pendingStudioClipPath !== null &&
+    (openState.kind === 'error' || openState.kind === 'canceled')
+  ) {
+    setPendingStudioClipPath(null);
+  }
+
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
+  const flightsTabRef = useRef<HTMLButtonElement>(null);
+  const landmarkTabRef = useRef<HTMLButtonElement>(null);
   const sidebarId = useId();
-  const [mapSidebarCollapsed, setMapSidebarCollapsed] = useState(false);
+  const flightsTabId = useId();
+  const landmarkTabId = useId();
+  const flightsPanelId = useId();
+  const landmarkPanelId = useId();
+  const [railTab, setRailTab] = useState<'flights' | 'landmark'>('flights');
+  const [showCameraCones, setShowCameraCones] = useState(true);
+  const [hoveredShot, setHoveredShot] = useState<ArchivePointShotMatch | null>(null);
   const [cameraViewEnabled, setCameraViewEnabled] = useState(false);
   const toggleCameraView = useCallback(() => {
     setCameraViewEnabled((enabled) => !enabled);
   }, []);
-  const [expandedRecordingId, setExpandedRecordingId] = useState<number | null>(null);
   const [mapMode, setMapMode] = useState<ReviewMapMode>('sidebar');
-  const sidebarCollapsed = loaded ? expandedRecordingId !== loaded.id : mapSidebarCollapsed;
   const [foldersOpen, setFoldersOpen] = useState(false);
-  const [sort, setSort] = useState<ArchiveSort>('oldest');
-  const [grouping, setGrouping] = useState<ArchiveGrouping>('date');
+  const [sort, setSort] = useState<ArchiveSort>('newest');
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [tagEditorPath, setTagEditorPath] = useState<string | null>(null);
+  const [renamingFlightId, setRenamingFlightId] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const [confirmPruneOpen, setConfirmPruneOpen] = useState(false);
-  const [exportModalBusy, setExportModalBusy] = useState(false);
   const playerControlsRef = useRef<PlayerViewControls | null>(null);
-  const [exportTarget, setExportTarget] = useState<ArchiveExportTarget | null>(null);
-  const exportModalOpen = exportTarget !== null;
+  const [shareLaunch, setShareLaunch] = useState<ShareLaunchRequest>({
+    scope: 'all',
+    nonce: 0,
+  });
+  const openMapStudio = useCallback(() => {
+    if (loaded === null) return;
+    setPendingStudioClipPath(null);
+    setMode('player');
+    setStudioRequest((prev) => ({
+      tab: 'studio',
+      nonce: (prev?.nonce ?? 0) + 1,
+      loadedId: loaded.id,
+    }));
+  }, [loaded]);
+
   const {
     roots,
     offlineRoots,
+    folderClipCounts,
+    allFlights,
+    totalLibraryFlights,
+    totalLibraryClips,
     flights,
     mapFlights,
     libraryBounds,
-    durationLimitSec,
     totalCount,
     offlineCount,
-    visibleOfflineCount,
     scanning,
     resettingIndex,
     pruning,
@@ -174,9 +228,8 @@ export function ArchiveWorkspace({
     pointQueryCoord,
     pointQueryLoading,
     pointShotsLoading,
-    pointQueryActive,
-    pointTrayTab,
     pointShotFilters,
+    nearbyClipsOpen,
     search,
     exactTags,
     tagSuggestions,
@@ -189,16 +242,16 @@ export function ArchiveWorkspace({
     setMapBounds,
     setSelectedClipPath,
     setFiltersOpen,
-    togglePointQuery,
-    setPointTrayTab,
     queryAtPoint,
+    loadNearbyClips,
+    setNearbyClipsOpen,
     setPointShotFilters,
-    clearPointShotFilters,
     clearPointQuery,
     setSearch,
     addExactTag,
     removeExactTag,
     editTag,
+    renameFlight,
     setFilters,
     clearFilters,
     removeFolder,
@@ -217,80 +270,96 @@ export function ArchiveWorkspace({
     clip: string | undefined;
     result: string | undefined;
     listTop: number;
-    trayTop: number;
-    panelTop: number;
-    shotsLeft: number;
+    landmarkTop: number;
   } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const returning = useRef(false);
-  const openFromArchive = useCallback<ArchiveWorkspaceProps['onOpenClip']>((...args) => {
-    const stage = stageRef.current;
-    const origin = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : undefined;
-    reviewOrigin.current = {
-      clip: origin?.archiveClip,
-      result: origin?.pointResult,
-      listTop: listRef.current?.scrollTop ?? 0,
-      trayTop: stage?.querySelector('.archive-point-tray')?.scrollTop ?? 0,
-      panelTop: stage?.querySelector('.archive-point-tray-panel')?.scrollTop ?? 0,
-      shotsLeft: stage?.querySelector('.archive-point-shot-list')?.scrollLeft ?? 0,
-    };
-    onOpenClip(...args);
-  }, [onOpenClip]);
 
-  // The point tray mounts again on return and takes focus in its own effect.
+  const openFromArchive = useCallback<ArchiveWorkspaceProps['onOpenClip']>(
+    (...args) => {
+      const stage = stageRef.current;
+      const origin = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : undefined;
+      reviewOrigin.current = {
+        clip: origin?.archiveClip,
+        result: origin?.pointResult,
+        listTop: listRef.current?.scrollTop ?? 0,
+        landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
+      };
+      setPendingStudioClipPath(null);
+      onOpenClip(...args);
+    },
+    [onOpenClip],
+  );
+
   useEffect(() => {
-    if (loaded || !returning.current) return;
+    if (mode !== 'atlas' || !returning.current) return;
     returning.current = false;
     const stage = stageRef.current;
     const origin = reviewOrigin.current;
     reviewOrigin.current = null;
     if (!stage) return;
     if (origin && listRef.current) listRef.current.scrollTop = origin.listTop;
-    const tray = stage.querySelector('.archive-point-tray');
-    const panel = stage.querySelector('.archive-point-tray-panel');
-    const shots = stage.querySelector('.archive-point-shot-list');
-    if (tray && origin) tray.scrollTop = origin.trayTop;
-    if (panel && origin) panel.scrollTop = origin.panelTop;
-    if (shots && origin) shots.scrollLeft = origin.shotsLeft;
-    const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]'))
-      .find(({ dataset }) => (origin?.result !== undefined && dataset.pointResult === origin.result)
-        || (origin?.clip !== undefined && dataset.archiveClip === origin.clip));
+    const landmarkBody = stage.querySelector('.atlas-landmark-body');
+    if (landmarkBody && origin) landmarkBody.scrollTop = origin.landmarkTop;
+    const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]')).find(
+      ({ dataset }) =>
+        (origin?.result !== undefined && dataset.pointResult === origin.result) ||
+        (origin?.clip !== undefined && dataset.archiveClip === origin.clip),
+    );
     (target ?? stage.querySelector<HTMLElement>('.archive-map-canvas'))?.focus({ preventScroll: true });
-  }, [loaded]);
+  }, [mode]);
 
-  const [expandedFlights, setExpandedFlights] = useState<ReadonlySet<string>>(() => new Set(
-    flights.filter((flight) => flight.clips.some(({ path }) => path === selectedClipPath))
-      .map(({ flightId }) => flightId),
-  ));
+  const [expandedFlights, setExpandedFlights] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        flights
+          .filter((flight) => flight.clips.some(({ path }) => path === selectedClipPath))
+          .map(({ flightId }) => flightId),
+      ),
+  );
   const [scrollTarget, setScrollTarget] = useState<{ path: string } | null>(null);
   const opening = openState.kind === 'preparing';
   const hasRecording = loaded !== null;
   const hasGps = loaded !== null && loaded.value.scene !== null;
-  const { dates, items, matchCount } = useMemo(
-    () => archiveSidebar(flights, search, sort, exactTags), [exactTags, flights, search, sort],
+
+  const { items } = useMemo(
+    () => archiveSidebar(flights, search, sort, exactTags),
+    [exactTags, flights, search, sort],
   );
   const hasFolders = roots.length > 0;
-  const dismissFilters = () => {
-    setFiltersOpen(false);
-    filterToggle.current?.focus();
-  };
   const hasSearch = search.trim() !== '' || exactTags.length > 0;
-  const tagEditorClip = tagEditorPath === null ? undefined
-    : flights.flatMap(({ clips }) => clips).find(({ path }) => path === tagEditorPath);
+  const popoverFilterCount = countPopoverFilters(filters) + exactTags.length;
+
+  const tagEditorClip =
+    tagEditorPath === null
+      ? undefined
+      : flights.flatMap(({ clips }) => clips).find(({ path }) => path === tagEditorPath);
+
   const editor = tagEditorClip ? (
-    <ArchiveTagEditor key={tagEditorClip.path} clip={tagEditorClip} suggestions={tagSuggestions}
-      onEdit={editTag} onClose={() => {
+    <ArchiveTagEditor
+      key={tagEditorClip.path}
+      clip={tagEditorClip}
+      suggestions={tagSuggestions}
+      onEdit={editTag}
+      onClose={() => {
         setTagEditorPath(null);
-        const row = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-archive-clip]') ?? [])
-          .find(({ dataset }) => dataset.archiveClip === tagEditorClip.path);
+        const row = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-archive-clip]') ?? []).find(
+          ({ dataset }) => dataset.archiveClip === tagEditorClip.path,
+        );
         if (row?.disabled) row.closest<HTMLElement>('[tabindex="0"]')?.focus();
         else row?.focus();
-      }} />
+      }}
+    />
   ) : null;
+
   if (hoveredFlightId !== null && !items.some(({ flight }) => flight.flightId === hoveredFlightId)) {
     setHoveredFlightId(null);
   }
-  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
+
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+    [locale],
+  );
 
   const handleSelectClipFromMap = useCallback(
     (clipPath: string) => {
@@ -313,15 +382,17 @@ export function ArchiveWorkspace({
 
   const handleClipListKeyDown = useCallback((event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>(
-      '.archive-flight-button:not(:disabled), .archive-clip-row:not(:disabled), .archive-clip-card[tabindex="0"]',
-    )];
-    const currentIndex = items.findIndex((item) => item === document.activeElement);
+    const rows = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        '.archive-flight-button:not(:disabled), .archive-clip-row:not(:disabled), .archive-clip-card[tabindex="0"]',
+      ),
+    ];
+    const currentIndex = rows.findIndex((item) => item === document.activeElement);
     if (currentIndex === -1) return;
     event.preventDefault();
     const delta = event.key === 'ArrowDown' ? 1 : -1;
-    const nextIndex = (currentIndex + delta + items.length) % items.length;
-    items[nextIndex].focus();
+    const nextIndex = (currentIndex + delta + rows.length) % rows.length;
+    rows[nextIndex].focus();
   }, []);
 
   const toggleFlight = useCallback((flightId: string) => {
@@ -334,36 +405,62 @@ export function ArchiveWorkspace({
 
   const revealClipPath = useCallback((path: string) => void revealClip(path), [revealClip]);
 
-  const toggleClipTagEditor = useCallback((path: string) => {
-    setSelectedClipPath(path);
-    setTagEditorPath((previous) => previous === path ? null : path);
-  }, [setSelectedClipPath]);
+  const toggleClipTagEditor = useCallback(
+    (path: string) => {
+      setSelectedClipPath(path);
+      setTagEditorPath((previous) => (previous === path ? null : path));
+    },
+    [setSelectedClipPath],
+  );
+
+  const toggleExactTag = useCallback(
+    (tag: string) => {
+      if (exactTags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) {
+        removeExactTag(tag);
+      } else {
+        addExactTag(tag);
+      }
+    },
+    [addExactTag, exactTags, removeExactTag],
+  );
+
+  const openShareView = useCallback((nextScope: ShareScopeKind, flightIds?: readonly string[]) => {
+    setShareLaunch((prev) => ({
+      scope: nextScope,
+      flightIds,
+      nonce: prev.nonce + 1,
+    }));
+    setMode('share');
+  }, []);
 
   const openFlightTrackExport = useCallback(
     (flightId: string) => {
-      const flight = flights.find((item) => item.flightId === flightId);
-      if (!flight) return;
-      setExportTarget({
-        scope: 'flight',
-        flightIds: [flight.flightId],
-        label: leafName(flight.clips[0].path),
-      });
+      openShareView('selected', [flightId]);
     },
-    [flights],
+    [openShareView],
   );
 
-  function closeFoldersDialog() {
-    if (pruning) return;
-    if (confirmPruneOpen) setConfirmPruneOpen(false);
-    else setFoldersOpen(false);
-  }
+  const handleModeChange = useCallback(
+    (nextMode: WorkspaceMode) => {
+      if (nextMode !== 'player' && mode === 'player') {
+        playerControlsRef.current?.pause();
+        if (nextMode === 'atlas') {
+          returning.current = true;
+        }
+      }
+      setMode(nextMode);
+    },
+    [mode],
+  );
 
-  function closeExportDialog() {
-    if (!exportModalBusy) setExportTarget(null);
-  }
+  const resetAllFilters = useCallback(() => {
+    clearFilters();
+    setSearch('');
+    for (const tag of exactTags) {
+      removeExactTag(tag);
+    }
+  }, [clearFilters, exactTags, removeExactTag, setSearch]);
 
-  const foldersPanelVisible = foldersOpen || dialogs.active === 'settings';
-  const scanDisplay = describeArchiveScan(scanning, scanProgress, t);
   const exportFiltered = exportClipPaths !== undefined || exportFlightIds !== undefined;
   const exportLabel = exportFiltered ? t('archiveWorkspace.exportFiltered') : t('archiveWorkspace.exportArchive');
   const exportBlocker = scanning
@@ -378,69 +475,71 @@ export function ArchiveWorkspace({
     openState.kind === 'preparing' || openState.kind === 'canceled' || openState.kind === 'error' ? (
       <OpenNotice state={openState} onDismiss={onDismissOpenState} />
     ) : null;
+
   const errorAction =
     error?.code === 'ARCHIVE_SCHEMA_UNSUPPORTED'
       ? {
-          label: resettingIndex
-            ? t('archiveWorkspace.resettingIndex')
-            : t('archiveWorkspace.resetIndex'),
+          label: resettingIndex ? t('archiveWorkspace.resettingIndex') : t('archiveWorkspace.resetIndex'),
           onClick: () => void resetIndex(),
           disabled: resettingIndex || scanning,
         }
       : undefined;
+
   const archiveErrorNotice =
-    error && !foldersPanelVisible ? (
-      <ErrorNotice error={error} action={errorAction} onDismiss={dismissError} />
+    error && !foldersOpen ? <ErrorNotice error={error} action={errorAction} onDismiss={dismissError} /> : null;
+
+  const pruneNotice =
+    lastPrunedCount !== null && lastPrunedCount > 0 && !foldersOpen ? (
+      <Notice tone="info" onDismiss={dismissPruneStatus}>
+        {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
+      </Notice>
     ) : null;
-  const scanNotice = !foldersPanelVisible && scanDisplay?.kind === 'scanning' ? (
-    <InlineStatus
-      divider={!sidebarCollapsed}
-      className="archive-scan-status"
-      label={scanDisplay.label}
-      count={scanDisplay.count}
-      detail={scanDisplay.detail}
-      action={{
-        label: t('archiveWorkspace.cancelScan'),
-        onClick: () => void cancelScan(),
-      }}
-    />
-  ) : !foldersPanelVisible && scanDisplay?.kind === 'canceled' ? (
-    <InlineStatus
-      busy={false}
-      divider={!sidebarCollapsed}
-      className="archive-scan-status"
-      label={scanDisplay.label}
-      action={{ ariaLabel: t('notice.dismiss'), onClick: dismissScanStatus }}
-    />
-  ) : null;
-  const pruneNotice = lastPrunedCount !== null && lastPrunedCount > 0 && !foldersPanelVisible ? (
-    <Notice tone="info" onDismiss={dismissPruneStatus}>
-      {t('archiveWorkspace.prunedOffline', { count: lastPrunedCount })}
-    </Notice>
-  ) : null;
-  const sidebarNotices = archiveErrorNotice || pruneNotice ? (
-    <>
-      {archiveErrorNotice}
-      {pruneNotice}
-    </>
-  ) : null;
-  const collapsedArchiveNotices = archiveErrorNotice || scanNotice || pruneNotice ? (
-    <>
-      {archiveErrorNotice}
-      {scanNotice}
-      {pruneNotice}
-    </>
-  ) : null;
-  const mainOpenNotice = loaded || sidebarCollapsed ? openNotice : null;
-  const mainArchiveNotices = sidebarCollapsed ? collapsedArchiveNotices : null;
-  const mainNotices =
-    mainOpenNotice || mainArchiveNotices ? (
-      <>
-        {mainOpenNotice}
-        {mainArchiveNotices}
-      </>
-    ) : null;
-  const playerHotkeysActive = loaded !== null && !exportModalOpen && !foldersOpen;
+
+  const handleMapPointQuery = useCallback(
+    (point: LatLon, radiusM: number) => {
+      setHoveredShot(null);
+      setShowCameraCones(true);
+      setRailTab('landmark');
+      void queryAtPoint(point, radiusM);
+    },
+    [queryAtPoint],
+  );
+
+  const handleClearPin = useCallback(() => {
+    setHoveredShot(null);
+    clearPointQuery();
+  }, [clearPointQuery]);
+
+  const handleLandmarkSortChange = useCallback(
+    (sortBy: ArchiveShotsAtPointSort) => {
+      setPointShotFilters({ ...pointShotFilters, sortBy });
+    },
+    [pointShotFilters, setPointShotFilters],
+  );
+
+  const landmarkProximity = useMemo(
+    () => partitionLandmarkProximityHits(pointHits, pointShots),
+    [pointHits, pointShots],
+  );
+
+  const previewTrackSection: PreviewTrackSection | null = hoveredShot
+    ? {
+        track: hoveredShot.clip.track,
+        startSec: hoveredShot.startSec,
+        endSec: hoveredShot.endSec,
+      }
+    : null;
+
+  const handleRailTabKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = railTab === 'flights' ? 'landmark' : 'flights';
+    setRailTab(next);
+    (next === 'flights' ? flightsTabRef : landmarkTabRef).current?.focus();
+  }, [railTab]);
+
+  const playerHotkeysActive = mode === 'player' && loaded !== null && !foldersOpen;
+  const isFiltered = activeFilterCount > 0 || hasSearch;
 
   return (
     <WorkspaceShell
@@ -451,20 +550,51 @@ export function ArchiveWorkspace({
       dateFormat={dateFormat}
       dialogs={dialogs}
       onCloseLocalOverlay={
-        foldersOpen ? closeFoldersDialog : exportModalOpen ? closeExportDialog
-          : compact && filtersOpen && hasFolders && !sidebarCollapsed ? dismissFilters : undefined
+        foldersOpen
+          ? () => setFoldersOpen(false)
+          : filtersOpen
+            ? () => setFiltersOpen(false)
+            : undefined
       }
       onOpen={onOpen}
       onOpenFolder={onOpenFolder}
       onHelp={onHelp}
       onOpenUpdate={onOpenUpdate}
       onExit={onExit}
-      sidebarCollapsed={sidebarCollapsed}
-      sidebarId={sidebarId}
-      onToggleSidebar={() => {
-        if (loaded) setExpandedRecordingId((id) => id === loaded.id ? null : loaded.id);
-        else setMapSidebarCollapsed((collapsed) => !collapsed);
-      }}
+      topBar={
+        <DesktopTopBar
+          mode={mode}
+          onModeChange={handleModeChange}
+          roots={roots}
+          offlineRoots={offlineRoots}
+          folderClipCounts={folderClipCounts}
+          totalLibraryFlights={totalLibraryFlights}
+          totalLibraryClips={totalLibraryClips}
+          offlineCount={offlineCount}
+          scanning={scanning}
+          pruning={pruning}
+          lastPrunedCount={lastPrunedCount}
+          error={error}
+          errorAction={errorAction}
+          foldersOpen={foldersOpen}
+          onToggleFolders={() => setFoldersOpen((open) => !open)}
+          onCloseFolders={() => setFoldersOpen(false)}
+          onAddFolder={onOpenFolder}
+          onRemoveFolder={(root) => void removeFolder(root)}
+          onRescan={(targetRoots) => void rescan(targetRoots)}
+          onPruneOffline={pruneOffline}
+          onDismissPruneStatus={dismissPruneStatus}
+          onDismissError={dismissError}
+        />
+      }
+      subBar={
+        <AtlasScanStrip
+          scanning={scanning}
+          scanProgress={scanProgress}
+          onCancel={() => void cancelScan()}
+          onDismiss={dismissScanStatus}
+        />
+      }
       checkedItems={{
         mapSidebar: mapMode === 'sidebar',
         mapPip: mapMode === 'pip',
@@ -477,7 +607,8 @@ export function ArchiveWorkspace({
       extraActions={{
         ...(hasGps
           ? {
-              exportVideo: onExportVideo,
+              exportVideo: openMapStudio,
+              settings: openMapStudio,
               exportTelemetry: onExportTelemetry,
               mapSidebar: () => setMapMode('sidebar'),
               mapPip: () => setMapMode('pip'),
@@ -499,7 +630,15 @@ export function ArchiveWorkspace({
               togglePlay: () => playerControlsRef.current?.togglePlay(),
               stepBy: (delta) => playerControlsRef.current?.stepBy(delta),
               scrubTo: (frame) => playerControlsRef.current?.scrubTo(frame),
-              swap: hasGps ? () => setMapMode((mode) => mode === 'pip' ? 'sidebar' : 'pip') : undefined,
+              prevShot: () => playerControlsRef.current?.prevShot(),
+              nextShot: () => playerControlsRef.current?.nextShot(),
+              swap: hasGps ? () => setMapMode((m) => (m === 'pip' ? 'sidebar' : 'pip')) : undefined,
+              cycleMapLayout: hasGps
+                ? () =>
+                    setMapMode((m) =>
+                      m === 'sidebar' ? 'pip' : m === 'pip' ? 'off' : 'sidebar',
+                    )
+                : undefined,
               zoomStep: (delta) => {
                 if (hasGps) playerControlsRef.current?.zoomStep(delta);
               },
@@ -507,299 +646,415 @@ export function ArchiveWorkspace({
           : undefined
       }
       hotkeyTiming={
-        playerHotkeysActive
-          ? { fps: loaded.value.video.fps, frames: loaded.value.video.frames }
-          : undefined
+        playerHotkeysActive ? { fps: loaded.value.video.fps, frames: loaded.value.video.frames } : undefined
       }
       showFooterControls={false}
       stage={(dispatch) => (
         <div className="archive-stage" ref={stageRef}>
-          <aside
-            id={sidebarId}
-            className={`archive-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}
-            hidden={sidebarCollapsed}
-          >
-            <section className="archive-clips" aria-label={t('archiveWorkspace.title')}>
-              {hasFolders ? (
-                <div className="archive-clips-summary">
-                  <div className="archive-pane-header">
-                    <div>
-                      <h2 className="archive-sidebar-title">{t('archiveWorkspace.title')}</h2>
-                      <div className="archive-clips-counts" role="status">
-                        <span className="readout">
-                          {hasSearch
-                            ? t('archiveWorkspace.searchCount', { count: matchCount, total: totalCount })
-                            : t('archiveWorkspace.recordingCount', { count: totalCount })}
-                        </span>
-                        {visibleOfflineCount > 0 ? (
-                          <span className="hint">{t('archiveWorkspace.offlineCount', { count: visibleOfflineCount })}</span>
-                        ) : null}
-                      </div>
+          {mode === 'atlas' ? (
+            <>
+              <aside id={sidebarId} className="archive-sidebar">
+                <section className="archive-clips" aria-label={t('archiveWorkspace.title')}>
+                  {hasFolders ? (
+                    <div
+                      className="atlas-rail-tabs"
+                      role="tablist"
+                      aria-label={t('atlasLandmark.railTabsLabel')}
+                    >
+                      <button
+                        ref={flightsTabRef}
+                        id={flightsTabId}
+                        type="button"
+                        role="tab"
+                        className={`atlas-rail-tab${railTab === 'flights' ? ' is-active' : ''}`}
+                        aria-selected={railTab === 'flights'}
+                        aria-controls={flightsPanelId}
+                        tabIndex={railTab === 'flights' ? 0 : -1}
+                        onClick={() => setRailTab('flights')}
+                        onKeyDown={handleRailTabKeyDown}
+                      >
+                        {isFiltered
+                          ? t('atlasLandmark.flightsTabFiltered', {
+                              shown: items.length,
+                              total: totalLibraryFlights,
+                            })
+                          : t('atlasLandmark.flightsTabCount', { count: items.length })}
+                      </button>
+                      <button
+                        ref={landmarkTabRef}
+                        id={landmarkTabId}
+                        type="button"
+                        role="tab"
+                        className={`atlas-rail-tab${railTab === 'landmark' ? ' is-active' : ''}`}
+                        aria-selected={railTab === 'landmark'}
+                        aria-controls={landmarkPanelId}
+                        tabIndex={railTab === 'landmark' ? 0 : -1}
+                        onClick={() => setRailTab('landmark')}
+                        onKeyDown={handleRailTabKeyDown}
+                      >
+                        {pointQueryCoord !== null && pointShots !== null
+                          ? t('atlasLandmark.landmarkTabCount', { count: pointShots.length })
+                          : t('atlasLandmark.landmarkTab')}
+                      </button>
                     </div>
-                    <div className="archive-header-actions">
-                      {roots.length > 0 && !foldersOpen ? (
+                  ) : null}
+
+                  {hasFolders && railTab === 'landmark' ? (
+                    <div
+                      id={landmarkPanelId}
+                      role="tabpanel"
+                      aria-labelledby={landmarkTabId}
+                      className="atlas-rail-tabpanel"
+                    >
+                      {openNotice}
+                      <AtlasLandmarkPanel
+                        coord={pointQueryCoord}
+                        shots={pointShots}
+                        hits={pointHits}
+                        shotsLoading={pointShotsLoading}
+                        hitsLoading={pointQueryLoading}
+                        shotFilters={pointShotFilters}
+                        nearbyClipsOpen={nearbyClipsOpen}
+                        selectedShotKey={null}
+                        onSortChange={handleLandmarkSortChange}
+                        onClearPin={handleClearPin}
+                        onShowNearbyClips={() => void loadNearbyClips()}
+                        onHideNearbyClips={() => setNearbyClipsOpen(false)}
+                        onHoverShot={setHoveredShot}
+                        onOpenClip={openFromArchive}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      id={flightsPanelId}
+                      role={hasFolders ? 'tabpanel' : undefined}
+                      aria-labelledby={hasFolders ? flightsTabId : undefined}
+                      className="atlas-rail-tabpanel"
+                    >
+                      {hasFolders ? (
+                        <div className="atlas-toolbar">
+                      <div className="atlas-toolbar-search-row">
+                        <ArchiveTagCombobox
+                          inputRef={searchInput}
+                          type="search"
+                          label={t('atlasToolbar.searchPlaceholder')}
+                          value={search}
+                          suggestions={tagSuggestions}
+                          excluded={exactTags}
+                          leadingIcon={<Search size={14} />}
+                          onChange={setSearch}
+                          onPick={addExactTag}
+                        />
+                        <div className="atlas-sort-select">
+                          <select
+                            aria-label={t('archiveWorkspace.sortFlights')}
+                            value={sort}
+                            onChange={(event) => setSort(event.target.value as ArchiveSort)}
+                          >
+                            <option value="newest">{t('atlasToolbar.sortNewest')}</option>
+                            <option value="oldest">{t('atlasToolbar.sortOldest')}</option>
+                            <option value="longest">{t('atlasToolbar.sortLongest')}</option>
+                            <option value="name">{t('atlasToolbar.sortName')}</option>
+                          </select>
+                          <ChevronDown size={13} className="atlas-sort-chevron" aria-hidden="true" />
+                        </div>
+                        <div className="atlas-filter-anchor">
+                          <button
+                            ref={filterToggleRef}
+                            type="button"
+                            className={`atlas-filter-btn${filtersOpen || popoverFilterCount > 0 ? ' is-active' : ''}`}
+                            aria-haspopup="dialog"
+                            aria-expanded={filtersOpen}
+                            onClick={() => setFiltersOpen((open) => !open)}
+                          >
+                            <Funnel size={13} aria-hidden="true" />
+                            <span>{t('archiveFilters.toggle')}</span>
+                            {popoverFilterCount > 0 ? (
+                              <span className="atlas-filter-badge">{popoverFilterCount}</span>
+                            ) : null}
+                          </button>
+                          {filtersOpen ? (
+                            <AtlasFilterPopover
+                              filters={filters}
+                              onFiltersChange={setFilters}
+                              exactTags={exactTags}
+                              tagSuggestions={tagSuggestions}
+                              onToggleTag={toggleExactTag}
+                              roots={roots}
+                              anchorRef={filterToggleRef}
+                              onReset={resetAllFilters}
+                              onClose={() => setFiltersOpen(false)}
+                            />
+                          ) : null}
+                        </div>
                         <button
                           type="button"
-                          className="archive-rescan-icon"
-                          disabled={scanning}
-                          aria-label={t('archiveWorkspace.rescan')}
-                          title={t('archiveWorkspace.rescan')}
-                          onClick={() => void rescan()}
-                        >
-                          <RefreshCw aria-hidden="true" />
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="archive-export-trigger archive-header-icon"
-                        aria-disabled={exportBlocker !== undefined || undefined}
-                        aria-label={exportLabel}
-                        title={exportBlocker ?? exportLabel}
-                        onClick={() => {
-                          if (exportBlocker !== undefined) return;
-                          setExportTarget({
-                            scope: exportFiltered ? 'filtered' : 'all',
-                            flightIds: exportFlightIds,
-                            clipPaths: exportClipPaths,
-                          });
-                        }}
-                      >
-                        <Download aria-hidden="true" />
-                      </button>
-                      <button type="button" className="archive-folders-button" aria-haspopup="dialog" onClick={() => setFoldersOpen(true)}>
-                        <Folder aria-hidden="true" />
-                        {t('archiveWorkspace.folders', { count: roots.length })}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="archive-clips-actions">
-                    <ArchiveTagCombobox
-                      inputRef={searchInput}
-                      type="search"
-                      label={t('archiveWorkspace.searchFilenames')}
-                      value={search}
-                      suggestions={tagSuggestions}
-                      excluded={exactTags}
-                      leadingIcon={<Search size={15} />}
-                      onChange={setSearch}
-                      onPick={addExactTag}
-                    />
-                    <button
-                      type="button"
-                      className={`archive-filter-toggle${filtersOpen || activeFilterCount > 0 ? ' is-active' : ''}`}
-                      ref={filterToggle}
-                      aria-expanded={filtersOpen}
-                      onClick={() => setFiltersOpen((open) => !open)}
-                    >
-                      <Funnel aria-hidden="true" />
-                      <span>{t('archiveFilters.toggle')}</span>
-                      {activeFilterCount > 0 ? (
-                        <span className="archive-filter-count">{activeFilterCount}</span>
-                      ) : null}
-                    </button>
-                  </div>
-                  {compact && activeFilterCount > 0 ? (
-                    <ArchiveFilterChips filters={filters} onChange={setFilters} onClear={clearFilters} />
-                  ) : null}
-                  {exactTags.length > 0 ? (
-                    <div className="archive-tag-filter">
-                      {exactTags.map((tag) => (
-                        <button key={tag} type="button" className="archive-tag-chip archive-tag-chip-active"
-                          aria-label={t('archiveTags.clearFilter', { tag })}
-                          title={t('archiveTags.clearFilter', { tag })}
+                          className="atlas-export-icon"
+                          aria-disabled={exportBlocker !== undefined || undefined}
+                          aria-label={exportLabel}
+                          title={exportBlocker ?? exportLabel}
                           onClick={() => {
-                            removeExactTag(tag);
-                            searchInput.current?.focus();
-                          }}>
-                          <Tag aria-hidden="true" /><span>{tag}</span><X aria-hidden="true" />
+                            if (exportBlocker !== undefined) return;
+                            openShareView(exportFiltered ? 'atlas' : 'all');
+                          }}
+                        >
+                          <Download size={14} aria-hidden="true" />
                         </button>
-                      ))}
+                      </div>
+
+                      <div className="atlas-toolbar-controls-row">
+                        <div
+                          className="atlas-availability-pills"
+                          role="group"
+                          aria-label={t('atlasToolbar.availabilityLabel')}
+                        >
+                          {AVAILABILITY_OPTIONS.map((opt) => {
+                            const active = filters.availability === opt;
+                            const label =
+                              opt === 'all'
+                                ? t('atlasToolbar.availabilityAll')
+                                : opt === 'online'
+                                  ? t('atlasToolbar.availabilityOnline')
+                                  : t('atlasToolbar.availabilityOffline');
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                className={`atlas-availability-pill${active ? ' is-active' : ''}`}
+                                aria-pressed={active}
+                                onClick={() => setFilters({ ...filters, availability: opt })}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <button
+                          type="button"
+                          className={`atlas-sync-map-btn${filters.inMapView ? ' is-active' : ''}`}
+                          aria-pressed={filters.inMapView}
+                          onClick={() => setFilters({ ...filters, inMapView: !filters.inMapView })}
+                        >
+                          <MapIcon size={13} aria-hidden="true" />
+                          <span>{t('atlasToolbar.syncWithMap')}</span>
+                        </button>
+
+                        <span className="atlas-result-count readout" role="status">
+                          {isFiltered
+                            ? t('atlasToolbar.showingOf', { shown: items.length, total: totalLibraryFlights })
+                            : t('shell.flightCount', { count: items.length })}
+                        </span>
+                      </div>
+
+                      {exactTags.length > 0 ? (
+                        <div className="archive-tag-filter">
+                          {exactTags.map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              className="archive-tag-chip archive-tag-chip-active"
+                              aria-label={t('archiveTags.clearFilter', { tag })}
+                              title={t('archiveTags.clearFilter', { tag })}
+                              onClick={() => {
+                                removeExactTag(tag);
+                                searchInput.current?.focus();
+                              }}
+                            >
+                              <Tag size={11} aria-hidden="true" />
+                              <span>{tag}</span>
+                              <X size={11} aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
-                  <div className="archive-clips-view-actions">
-                    <div className="archive-quiet-select archive-quiet-select-start">
-                      <select aria-label={t('archiveWorkspace.sortFlights')} value={sort}
-                        onChange={(event) => setSort(event.target.value === 'newest' ? 'newest' : 'oldest')}>
-                        <option value="oldest">{t('archiveWorkspace.oldestFirst')}</option>
-                        <option value="newest">{t('archiveWorkspace.newestFirst')}</option>
-                      </select>
-                      <ChevronDown className="archive-quiet-select-chevron" aria-hidden="true" />
-                    </div>
-                    <div className="archive-quiet-select archive-quiet-select-end">
-                      <select aria-label={t('archiveWorkspace.groupFlights')} value={grouping}
-                        onChange={(event) => setGrouping(event.target.value === 'none' ? 'none' : 'date')}>
-                        <option value="date">{t('archiveWorkspace.groupByDate')}</option>
-                        <option value="none">{t('archiveWorkspace.noGrouping')}</option>
-                      </select>
-                      <ChevronDown className="archive-quiet-select-chevron" aria-hidden="true" />
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-              {hasFolders && filtersOpen ? (
-                <ArchiveFilterRail
-                  filters={filters}
-                  durationLimitSec={durationLimitSec}
-                  activeCount={activeFilterCount}
-                  hasSearch={hasSearch}
-                  onDismiss={compact ? dismissFilters : undefined}
-                  resultCount={matchCount}
-                  onChange={setFilters}
-                  onClear={clearFilters}
-                />
-              ) : null}
-              {!sidebarCollapsed ? scanNotice : null}
-              <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
-                {!loaded && !sidebarCollapsed ? openNotice : null}
-                {!sidebarCollapsed ? sidebarNotices : null}
-                {!compact ? editor : null}
-                {dates.length === 0 ? (
-                  roots.length > 0 && !hasSearch && activeFilterCount === 0 && scanning ? null : (
-                    <div className="archive-empty">
-                      {roots.length === 0 ? (
-                        <div className="archive-onboarding">
-                          <h3 className="archive-onboarding-title">
-                            {t('archiveWorkspace.emptyOnboardingTitle')}
-                          </h3>
-                          <p>{t('archiveWorkspace.emptyPrompt')}</p>
-                          <div className="archive-onboarding-actions">
-                            <p className="hint">{t('archiveWorkspace.emptyIndexHint')}</p>
-                            <button
-                              type="button"
-                              className="primary"
-                              onClick={(event) => {
-                                event.currentTarget.focus();
-                                onOpenFolder();
-                              }}
-                              disabled={opening}
-                            >
-                              <FolderPlus aria-hidden="true" />
-                              {t('archiveWorkspace.addFolder')}
-                            </button>
-                            <p className="hint">{t('archiveWorkspace.emptyOpenPrompt')}</p>
-                            <button type="button" onClick={(event) => {
-                              event.currentTarget.focus();
-                              onOpen();
-                            }} disabled={opening}>
-                              <Film aria-hidden="true" />
-                              {opening ? t('archiveWorkspace.preparing') : t('archiveWorkspace.openSingleFile')}
-                            </button>
-                          </div>
-                        </div>
-                      ) : hasSearch ? (
-                        <>
-                          <p className="hint">{exactTags.length > 0 || tagSuggestions.length > 0
-                            ? t('archiveTags.noMatches')
-                            : t('archiveWorkspace.noFilenameMatches')}</p>
-                          {search.trim() ? (
-                            <button type="button" onClick={() => {
-                              setSearch('');
-                              searchInput.current?.focus();
-                            }}>{t('archiveFilters.clearSearch')}</button>
-                          ) : null}
-                        </>
-                      ) : activeFilterCount > 0 ? (
-                        <p className="hint">{t('archiveFilters.noMatches')}</p>
-                      ) : (
-                        <div className="archive-onboarding">
-                          <p>{t('archiveWorkspace.noRecordings')}</p>
-                          <div className="archive-onboarding-actions">
-                            <button
-                              type="button"
-                              className="primary"
-                              onClick={onOpenFolder}
-                              disabled={opening}
-                            >
-                              <FolderPlus aria-hidden="true" />
-                              {t('archiveWorkspace.addFolder')}
-                            </button>
-                            <button type="button" onClick={() => void rescan()}>
-                              <RefreshCw aria-hidden="true" />
-                              {t('archiveWorkspace.rescan')}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                ) : (
-                  <div className="archive-flights">
-                    {(() => {
-                      const renderFlightCard = (
-                        { flight, matches, day }: (typeof items)[number],
-                        recordingDate: string = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated'),
-                        showDate = grouping === 'none',
-                      ) => (
-                        <ArchiveFlightCard
-                          key={flight.flightId}
-                          flight={flight}
-                          recordingDate={recordingDate}
-                          showDate={showDate}
-                          onHover={setHoveredFlightId}
-                          matches={matches}
-                          expanded={expandedFlights.has(flight.flightId)}
-                          onToggle={toggleFlight}
-                          opening={opening}
-                          selectedClipPath={ownClipPath(flight, selectedClipPath)}
-                          onSelectClip={setSelectedClipPath}
-                          onOpenClip={openFromArchive}
-                          onRevealClip={revealClipPath}
-                          onEditTags={toggleClipTagEditor}
-                          tagEditorPath={ownClipPath(flight, tagEditorPath)}
-                          editor={compact && ownClipPath(flight, tagEditorPath) ? editor : null}
-                          exactTags={exactTags}
-                          onFilterTag={addExactTag}
-                        />
-                      );
 
-                      if (grouping === 'none') {
-                        return <ul className="archive-flight-list">{items.map((item) => renderFlightCard(item))}</ul>;
-                      }
-                      return dates.map(([day, groupItems]) => {
-                        const recordingDate = day ? dateFormat.format(new Date(day)) : t('archiveWorkspace.undated');
-                        const groupClipCount = groupItems.reduce(
-                          (sum, item) => sum + (item.matches?.size ?? item.flight.clips.length),
-                          0,
-                        );
-                        return (
-                          <section key={day ?? 'undated'} className="archive-date-group">
-                            <div className="archive-date-header">
-                              <ChevronDown className="archive-date-chevron" aria-hidden="true" />
-                              <h3 className="archive-date-heading">{recordingDate}</h3>
-                              <span className="archive-date-count">{groupClipCount}</span>
+                  <div className="archive-list-scroll" ref={listRef} onKeyDown={handleClipListKeyDown}>
+                    {openNotice}
+                    {archiveErrorNotice}
+                    {pruneNotice}
+                    {editor}
+
+                    {items.length === 0 ? (
+                      roots.length > 0 && !isFiltered && scanning ? null : (
+                        <div className="archive-empty">
+                          {roots.length === 0 ? (
+                            <div className="archive-onboarding">
+                              <h3 className="archive-onboarding-title">
+                                {t('archiveWorkspace.emptyOnboardingTitle')}
+                              </h3>
+                              <p>{t('archiveWorkspace.emptyPrompt')}</p>
+                              <div className="archive-onboarding-actions">
+                                <p className="hint">{t('archiveWorkspace.emptyIndexHint')}</p>
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  onClick={(event) => {
+                                    event.currentTarget.focus();
+                                    onOpenFolder();
+                                  }}
+                                  disabled={opening}
+                                >
+                                  <FolderPlus size={15} aria-hidden="true" />
+                                  {t('archiveWorkspace.addFolder')}
+                                </button>
+                                <p className="hint">{t('archiveWorkspace.emptyOpenPrompt')}</p>
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.currentTarget.focus();
+                                    onOpen();
+                                  }}
+                                  disabled={opening}
+                                >
+                                  <Film size={15} aria-hidden="true" />
+                                  {opening ? t('archiveWorkspace.preparing') : t('archiveWorkspace.openSingleFile')}
+                                </button>
+                              </div>
                             </div>
-                            <ul className="archive-flight-list">
-                              {groupItems.map((item) => renderFlightCard(item, recordingDate, false))}
-                            </ul>
-                          </section>
-                        );
-                      });
-                    })()}
+                          ) : isFiltered ? (
+                            <div className="archive-onboarding">
+                              <p className="hint">
+                                {hasSearch
+                                  ? exactTags.length > 0 || tagSuggestions.length > 0
+                                    ? t('archiveTags.noMatches')
+                                    : t('archiveWorkspace.noFilenameMatches')
+                                  : t('archiveFilters.noMatches')}
+                              </p>
+                              <button type="button" onClick={resetAllFilters}>
+                                {t('archiveFilters.clearAll')}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="archive-onboarding">
+                              <p>{t('archiveWorkspace.noRecordings')}</p>
+                              <div className="archive-onboarding-actions">
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  onClick={onOpenFolder}
+                                  disabled={opening}
+                                >
+                                  <FolderPlus size={15} aria-hidden="true" />
+                                  {t('archiveWorkspace.addFolder')}
+                                </button>
+                                <button type="button" onClick={() => void rescan()}>
+                                  <RefreshCw size={15} aria-hidden="true" />
+                                  {t('archiveWorkspace.rescan')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    ) : (
+                      <ul className="archive-flight-list">
+                        {items.map(({ flight, matches, day }) => {
+                          const recordingDate = day
+                            ? dateFormat.format(new Date(day))
+                            : t('archiveWorkspace.undated');
+                          return (
+                            <ArchiveFlightCard
+                              key={flight.flightId}
+                              flight={flight}
+                              recordingDate={recordingDate}
+                              showDate
+                              onHover={setHoveredFlightId}
+                              matches={matches}
+                              expanded={expandedFlights.has(flight.flightId)}
+                              onToggle={toggleFlight}
+                              opening={opening}
+                              selectedClipPath={ownClipPath(flight, selectedClipPath)}
+                              onSelectClip={setSelectedClipPath}
+                              onOpenClip={openFromArchive}
+                              onRevealClip={revealClipPath}
+                              onEditTags={toggleClipTagEditor}
+                              tagEditorPath={ownClipPath(flight, tagEditorPath)}
+                              editor={null}
+                              exactTags={exactTags}
+                              onFilterTag={toggleExactTag}
+                              renaming={renamingFlightId === flight.flightId}
+                              onStartRename={setRenamingFlightId}
+                              onCancelRename={() => setRenamingFlightId(null)}
+                              onRenameFlight={renameFlight}
+                            />
+                          );
+                        })}
+                      </ul>
+                    )}
                   </div>
-                )}
-              </div>
-            </section>
-            {loaded ? (
-              <div className="archive-return">
-                <button type="button" disabled={opening} onClick={() => {
-                  playerControlsRef.current?.pause();
-                  returning.current = true;
-                  setMapSidebarCollapsed(false);
-                  onReturnToMap();
-                }}>
-                  <MapIcon aria-hidden="true" />
-                  {t('archiveWorkspace.returnToMap')}
-                </button>
-              </div>
-            ) : null}
-          </aside>
+                    </div>
+                  )}
+                </section>
+              </aside>
 
-          <div className="explorer-main">
-            {loaded ? (
+              <div className="explorer-main">
+                <section className="archive-map-pane">
+                  <ArchiveMap
+                    flights={mapFlights}
+                    exportFlights={flights}
+                    libraryBounds={libraryBounds}
+                    hoveredFlightId={hoveredFlightId}
+                    style={settings.style}
+                    selectedClipPath={selectedClipPath}
+                    onSelectClip={handleSelectClipFromMap}
+                    onOpenClip={openFromArchive}
+                    onExportMapVideo={(clip) => {
+                      if (loaded?.value.filePath === clip.path && !loaded.value.offline) {
+                        openMapStudio();
+                        return;
+                      }
+                      openFromArchive(clip.path);
+                      setPendingStudioClipPath(clip.path);
+                    }}
+                    onExportFlightTrack={openFlightTrackExport}
+                    onBoundsChange={setMapBounds}
+                    onDetailViewportChange={setDetailViewportBbox}
+                    initialMapView={mapView}
+                    onMapViewChange={setMapView}
+                    onStyleChange={(style) => onSettingsChange({ ...settings, style })}
+                    pointQueryCoord={pointQueryCoord}
+                    gazeCones={landmarkProximity.gazeCones}
+                    showCameraCones={showCameraCones}
+                    onToggleCameraCones={() => setShowCameraCones((on) => !on)}
+                    hoveredShotKey={hoveredShot ? landmarkShotKey(hoveredShot) : null}
+                    previewTrackSection={previewTrackSection}
+                    onPointQuery={hasFolders ? handleMapPointQuery : undefined}
+                  />
+                </section>
+              </div>
+            </>
+          ) : null}
+          {loaded ? (
+            <div
+              className="explorer-main"
+              hidden={mode !== 'player'}
+              style={mode !== 'player' ? { display: 'none' } : undefined}
+            >
               <PlayerPane
                 key={loaded.id}
                 session={loaded.value}
+                flight={
+                  flights.find((flight) =>
+                    flight.clips.some((clip) => clip.path === loaded.value.filePath),
+                  ) ?? null
+                }
                 mapMode={mapMode}
+                onChangeMapMode={setMapMode}
+                onReturnToAtlas={() => {
+                  onReturnToMap();
+                  setMode('atlas');
+                }}
+                onSelectClip={(clipPath) => openFromArchive(clipPath)}
+                onOpenRecording={onOpen}
+                onExportTelemetry={onExportTelemetry}
+                inspectorRequest={
+                  studioRequest !== null && studioRequest.loadedId === loaded.id
+                    ? { tab: studioRequest.tab, nonce: studioRequest.nonce }
+                    : null
+                }
                 settings={settings}
                 onSettingsChange={onSettingsChange}
                 initialSeekSec={loaded.initialSeekSec}
@@ -809,92 +1064,60 @@ export function ArchiveWorkspace({
                 telemetryPlacement={reviewTelemetryPlacement}
                 cameraViewEnabled={cameraViewEnabled}
                 onToggleCameraView={toggleCameraView}
-                notice={mainNotices}
+                notice={openNotice ?? archiveErrorNotice}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}
               />
-            ) : (
-              <section className="archive-map-pane">
-                <ArchiveMap
-                  flights={mapFlights}
-                  exportFlights={flights}
-                  libraryBounds={libraryBounds}
-                  hoveredFlightId={sidebarCollapsed ? null : hoveredFlightId}
-                  style={settings.style}
-                  selectedClipPath={selectedClipPath}
-                  onSelectClip={handleSelectClipFromMap}
-                  onOpenClip={openFromArchive}
-                  onExportMapVideo={onExportMapVideo}
-                  onExportFlightTrack={openFlightTrackExport}
-                  onBoundsChange={setMapBounds}
-                  onDetailViewportChange={setDetailViewportBbox}
-                  initialMapView={mapView}
-                  onMapViewChange={setMapView}
-                  onStyleChange={(style) => onSettingsChange({ ...settings, style })}
-                  pointQueryActive={hasFolders && pointQueryActive}
-                  onTogglePointQuery={hasFolders ? togglePointQuery : undefined}
-                  pointQueryCoord={pointQueryCoord}
-                  pointHits={pointHits}
-                  pointShots={pointShots}
-                  pointQueryLoading={pointQueryLoading}
-                  pointShotsLoading={pointShotsLoading}
-                  pointTrayTab={pointTrayTab}
-                  onPointTrayTabChange={setPointTrayTab}
-                  pointShotFilters={pointShotFilters}
-                  onPointShotFiltersChange={setPointShotFilters}
-                  onClearPointShotFilters={clearPointShotFilters}
-                  onPointQuery={(point, radiusM) => void queryAtPoint(point, radiusM)}
-                  onClearPointQuery={clearPointQuery}
-                />
-                {mainNotices ? (
-                  <div className="explorer-notices">{mainNotices}</div>
-                ) : null}
+            </div>
+          ) : mode === 'player' ? (
+            <div className="explorer-main">
+              <section className="mode-empty-pane" aria-label={t('shell.modePlayer')}>
+                <div className="mode-empty-card">
+                  <div className="mode-empty-icon" aria-hidden="true">
+                    <Play size={22} />
+                  </div>
+                  <h2 className="mode-empty-title">{t('shell.playerEmptyTitle')}</h2>
+                  <p className="mode-empty-body">{t('shell.playerEmptyBody')}</p>
+                  {openNotice ?? archiveErrorNotice}
+                  <div className="mode-empty-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        onReturnToMap();
+                        setMode('atlas');
+                      }}
+                    >
+                      <MapIcon size={15} aria-hidden="true" />
+                      <span>{t('shell.browseAtlas')}</span>
+                    </button>
+                    <button type="button" onClick={onOpen} disabled={opening}>
+                      <Film size={15} aria-hidden="true" />
+                      <span>{t('archiveWorkspace.openSingleFile')}</span>
+                    </button>
+                  </div>
+                </div>
               </section>
-            )}
-          </div>
-          {foldersOpen ? (
-            <DialogShell
-              title={confirmPruneOpen
-                ? t('archiveWorkspace.pruneOfflineTitle')
-                : t('archiveWorkspace.watchedFolders')}
-              panelClass={confirmPruneOpen ? 'confirm-panel' : 'settings-dialog-panel'}
-              focusKey={confirmPruneOpen ? 'prune' : 'folders'}
-              blockedReason={pruning ? t('archiveWorkspace.pruningOffline') : undefined}
-              closeOnBackdrop={!pruning}
-              onClose={closeFoldersDialog}
-            >
-              <WatchedFoldersPanel
-                roots={roots}
-                offlineRoots={offlineRoots}
-                offlineCount={offlineCount}
-                scanning={scanning}
-                pruning={pruning}
-                lastPrunedCount={lastPrunedCount}
-                scanProgress={scanProgress}
-                error={error}
-                errorAction={errorAction}
-                confirmPruneOpen={confirmPruneOpen}
-                onConfirmPruneChange={setConfirmPruneOpen}
-                onAddFolder={onOpenFolder}
-                onRemoveFolder={(root) => void removeFolder(root)}
-                onRescan={() => void rescan()}
-                onCancelScan={() => void cancelScan()}
-                onPruneOffline={pruneOffline}
-                onDismissPruneStatus={dismissPruneStatus}
-                onDismissError={dismissError}
-                onClose={closeFoldersDialog}
-              />
-            </DialogShell>
+            </div>
           ) : null}
-          {exportTarget ? (
-            <ArchiveExportModal
-              flightIds={exportTarget.flightIds}
-              clipPaths={exportTarget.clipPaths}
-              scope={exportTarget.scope}
-              scopeLabel={exportTarget.label}
-              onClose={closeExportDialog}
-              onBusyChange={setExportModalBusy}
-            />
+          {mode === 'share' ? (
+            <div className="explorer-main">
+              <ShareConnectView
+                allFlights={allFlights}
+                atlasFlights={mapFlights}
+                atlasExportFlightIds={exportFlightIds}
+                atlasExportClipPaths={exportClipPaths}
+                selectedClipPath={selectedClipPath}
+                initialScope={shareLaunch.scope}
+                initialSelectedFlightIds={shareLaunch.flightIds}
+                initialRequestNonce={shareLaunch.nonce}
+                scanning={scanning}
+                hasFolders={hasFolders}
+                mapStyle={settings.style}
+                dateFormat={dateFormat}
+                onAddFolder={onOpenFolder}
+              />
+            </div>
           ) : null}
         </div>
       )}

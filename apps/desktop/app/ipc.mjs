@@ -176,6 +176,53 @@ function registerExportHandlers(controller, devUrl) {
     const error = await shell.openPath(controller.resolveKnownOutput(payload));
     return error ? { ok: false, code: 'OPEN_FAILED', detail: error } : { ok: true };
   });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.listMapPresets, () => controller.listMapPresets());
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveMapPreset, (raw) => ({
+    ok: true,
+    ...controller.saveMapPreset(raw),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.deleteMapPreset, (id) => ({
+    ok: true,
+    presets: controller.deleteMapPreset(id),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickRenderOutputDir, async (currentDir) => {
+    const { defaultPath, t } = controller.beginRenderOutputDirPick(currentDir);
+    /** @type {Electron.OpenDialogOptions} */
+    const dialogOptions = {
+      title: t('native.pickRenderOutputDir'),
+      properties: ['openDirectory', 'createDirectory'],
+      ...(defaultPath ? { defaultPath } : {}),
+    };
+    const { canceled, filePaths } = await showDialogWithParent(
+      controller.liveWindow(),
+      dialog.showOpenDialog.bind(dialog),
+      dialogOptions,
+    );
+    if (canceled || !filePaths[0]) return { canceled: true };
+    controller.approveRenderOutputDir(filePaths[0]);
+    return { ok: true, dir: filePaths[0] };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.planBatchRender, (raw) => ({
+    ok: true,
+    ...controller.planBatchRender(raw),
+  }));
+  handle(devUrl, IPC_INVOKE_CHANNELS.startBatchRender, (raw) => {
+    controller.startBatchRender(raw);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.cancelBatchRender, () => {
+    controller.cancelBatchRender();
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.retryBatchRenderItem, (itemId) => {
+    controller.retryBatchRenderItem(itemId);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.clearBatchRenderQueue, () => {
+    controller.clearBatchRenderQueue();
+    return { ok: true };
+  });
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.getRenderQueue, () => controller.getRenderQueue());
 }
 
 // Labels stay literal t() calls so the catalog test can see every key.
@@ -230,6 +277,53 @@ function registerTrackHandlers(controller, devUrl, log) {
     const approved = controller.saveTrack(raw);
     log(`track: wrote ${approved}`);
     return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickStillFrameOutput, async () => {
+    const { defaultPath, t } = controller.beginStillFramePick();
+    const result = await pickSavePath(controller, {
+      title: t('native.saveStillFrame'),
+      defaultPath,
+      filters: [
+        { name: 'PNG Image (*.png)', extensions: ['png'] },
+        { name: 'JPEG Image (*.jpg)', extensions: ['jpg', 'jpeg'] },
+      ],
+      extensions: ['png', 'jpg', 'jpeg'],
+      defaultExtension: 'png',
+    });
+    if (result.ok) controller.approveStillOut(result.path);
+    return result;
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveStillFrame, async (raw) => {
+    const approved = await controller.saveStillFrame(raw);
+    log(`still: wrote ${approved}`);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickNleMarkersOutput, async (format) => {
+    const { defaultPath, format: targetFormat, t } = controller.beginNleMarkersPick(format);
+    const filters =
+      targetFormat === 'fcpxml'
+        ? [{ name: 'Final Cut Pro XML (*.fcpxml)', extensions: ['fcpxml'] }]
+        : [{ name: 'DaVinci Resolve CSV (*.csv)', extensions: ['csv'] }];
+    const result = await pickSavePath(controller, {
+      title: t('native.exportNleMarkers'),
+      defaultPath,
+      filters,
+      extensions: [targetFormat],
+      defaultExtension: targetFormat,
+    });
+    if (result.ok) controller.approveNleOut(result.path);
+    return result;
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.saveNleMarkers, (raw) => {
+    const approved = controller.saveNleMarkers(raw);
+    log(`nle: wrote ${approved}`);
+    return { ok: true };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.analyzeClipSharpness, (clipPath) =>
+    controller.analyzeClipSharpness(clipPath),
+  );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.cancelSharpnessAnalysis, () => {
+    controller.cancelSharpnessAnalysis();
   });
 }
 
@@ -306,6 +400,10 @@ function registerArchiveHandlers(controller, devUrl, log) {
     controller.editArchiveTag(edit);
     return { ok: true };
   });
+  handle(devUrl, IPC_INVOKE_CHANNELS.setArchiveFlightName, (edit) => {
+    controller.setArchiveFlightName(edit);
+    return { ok: true };
+  });
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.findArchiveAtPoint, (point, radiusM, includeGaze) =>
     controller.findArchiveAtPoint(point, radiusM, includeGaze),
   );
@@ -352,6 +450,36 @@ function registerArchiveHandlers(controller, devUrl, log) {
 
 /**
  * @param {IpcController} controller
+ * @param {string | null} devUrl
+ */
+function registerAiAssistantHandlers(controller, devUrl) {
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.getAiAssistantConfig, () =>
+    controller.getAiAssistantConfig(),
+  );
+  handle(devUrl, IPC_INVOKE_CHANNELS.pickAiAllowedFolder, async () => {
+    const t = controller.translator();
+    /** @type {Electron.OpenDialogOptions} */
+    const options = {
+      title: t('native.chooseAiAllowedFolder'),
+      properties: ['openDirectory'],
+    };
+    const result = await showDialogWithParent(
+      controller.liveWindow(),
+      dialog.showOpenDialog.bind(dialog),
+      options,
+    );
+    const chosen = result.canceled ? null : (result.filePaths?.[0] ?? null);
+    if (!chosen) return { ok: false, canceled: true };
+    return { ok: true, ...controller.addAiAllowedFolder(chosen) };
+  });
+  handle(devUrl, IPC_INVOKE_CHANNELS.removeAiAllowedFolder, (dir) => ({
+    ok: true,
+    allowedFolders: controller.removeAiAllowedFolder(dir),
+  }));
+}
+
+/**
+ * @param {IpcController} controller
  * @param {IpcHandlersOptions} options
  */
 export function registerIpcHandlers(
@@ -369,4 +497,5 @@ export function registerIpcHandlers(
   registerUpdateHandlers(controller, devUrl);
   registerWindowHandlers(controller, devUrl, onStopExportResponse, onStopExportAck);
   registerArchiveHandlers(controller, devUrl, log);
+  registerAiAssistantHandlers(controller, devUrl);
 }

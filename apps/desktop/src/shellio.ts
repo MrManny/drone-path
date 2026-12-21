@@ -13,6 +13,7 @@ import type { SessionIo } from './appsession.js';
 import { emptyAppState, parseAppState, serializeAppState } from './appstate.js';
 import type { AppState } from './appstate.js';
 import type { ExportIo } from './exportjob.js';
+import type { RenderQueueIo } from './renderqueue.js';
 import type { AppStateStore } from './shellcontroller.js';
 
 // A missing file is a fresh install; anything else means saved state is about
@@ -76,12 +77,21 @@ export function createAppStateStore(
 export const nodeSessionIo: SessionIo = {
   isFile: isRegularFile,
   writeTrack: writeTrackFile,
+  writeTextFile: (file, content) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content, 'utf8');
+  },
 };
 
 export const nodeExportIo: ExportIo = {
   exists: (filePath) => fs.existsSync(filePath),
   remove: (filePath) => fs.rmSync(filePath, { force: true }),
   rename: (from, to) => fs.renameSync(from, to),
+};
+
+export const nodeRenderQueueIo: RenderQueueIo = {
+  ...nodeExportIo,
+  mkdir: (dirPath) => fs.mkdirSync(dirPath, { recursive: true }),
 };
 
 // Desktop never walks process.cwd() upward for .dronepath.json; only a

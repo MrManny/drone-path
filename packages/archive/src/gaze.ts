@@ -45,6 +45,7 @@ export interface PointShotRange {
   meanCenterDistancePct: number | null;
   framingStability: number | null;
   closestSampleTimeSec: number | null;
+  footprint: GroundFootprint;
 }
 
 interface EvaluatedGazeSample {
@@ -151,6 +152,7 @@ function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: Kin
   let meanCenterDistancePct: number | null = null;
   let framingStability: number | null = null;
   let closestSampleTimeSec: number | null = null;
+  let representative = run[Math.floor(run.length / 2)];
 
   if (run.every((entry) => entry.projection !== null)) {
     const projections = run.map((entry) => entry.projection!);
@@ -166,6 +168,7 @@ function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: Kin
       }
     }
     closestSampleTimeSec = best.sample.tSec;
+    representative = best;
   }
 
   return {
@@ -177,6 +180,7 @@ function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: Kin
     meanCenterDistancePct,
     framingStability,
     closestSampleTimeSec,
+    footprint: representative.sample.polygon,
   };
 }
 

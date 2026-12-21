@@ -26,10 +26,6 @@ export function toLeafletBounds(L: typeof Leaflet, bbox: Bbox): Leaflet.LatLngBo
   return L.latLngBounds([bbox.minLat, bbox.minLon], [bbox.maxLat, east]);
 }
 
-export function queryRadiusForZoom(zoom: number): number {
-  return Math.round(Math.min(500, Math.max(50, 100 * Math.pow(2, 14 - zoom))));
-}
-
 export function recordedStart(item: ArchiveMapClipItem) {
   for (const segment of item.track) {
     const point = segment.find(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon)

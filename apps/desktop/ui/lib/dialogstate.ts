@@ -2,18 +2,14 @@ export type DialogId =
   | 'closed'
   | 'help'
   | 'about'
-  | 'map-appearance'
   | 'settings'
-  | 'export'
   | 'track-save'
   | 'update';
 
 export type DialogEvent =
   | { type: 'openHelp' }
   | { type: 'openAbout' }
-  | { type: 'openMapAppearance' }
   | { type: 'openSettings' }
-  | { type: 'openExport' }
   | { type: 'openTrackSave' }
   | { type: 'openUpdate' }
   | { type: 'close' }
@@ -24,7 +20,7 @@ function pinned(state: DialogId, busy: boolean): boolean {
 }
 
 export function isPlayerDialog(state: DialogId): boolean {
-  return state === 'export' || state === 'track-save';
+  return state === 'track-save';
 }
 
 export function dialogReducer(
@@ -39,10 +35,6 @@ export function dialogReducer(
       return pinned(state, busy) ? state : 'about';
     case 'openSettings':
       return pinned(state, busy) ? state : 'settings';
-    case 'openMapAppearance':
-      return pinned(state, busy) ? state : 'map-appearance';
-    case 'openExport':
-      return pinned(state, busy) ? state : 'export';
     case 'openTrackSave':
       return pinned(state, busy) ? state : 'track-save';
     case 'openUpdate':

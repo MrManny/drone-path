@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   APP_STATE_VERSION,
+  addAiAllowedFolder,
   addArchiveRoot,
   applyAppState,
   emptyAppState,
   parseAppState,
   rememberOpenedFile,
+  removeAiAllowedFolder,
   removeArchiveRoot,
   serializeAppState,
 } from '../src/appstate.js';
@@ -263,5 +265,35 @@ describe('archiveRoots persistence and helpers', () => {
     const s4 = removeArchiveRoot(s3, dirA);
     expect(s4.archiveRoots).toEqual([dirB]);
     expect(() => addArchiveRoot(emptyAppState(), '  ')).toThrow('archive root must be a non-empty path');
+  });
+});
+
+describe('aiAllowedFolders persistence and helpers', () => {
+  it('omits aiAllowedFolders when empty and round-trips normalized folders', () => {
+    const emptyText = serializeAppState(emptyAppState());
+    expect(JSON.parse(emptyText)).not.toHaveProperty('aiAllowedFolders');
+
+    const dirA = path.resolve('footage', 'austria');
+    const dirB = path.resolve('footage', 'trips');
+    const state = stateFixture({ aiAllowedFolders: [dirA, dirB] });
+    const serialized = serializeAppState(state);
+    expect(JSON.parse(serialized).aiAllowedFolders).toEqual([dirA, dirB]);
+    expect(parseAppState(JSON.parse(serialized))).toEqual(state);
+  });
+
+  it('adds, deduplicates, and removes aiAllowedFolders purely', () => {
+    const dirA = path.resolve('footage', 'austria');
+    const dirB = path.resolve('footage', 'trips');
+    const s1 = addAiAllowedFolder(emptyAppState(), dirA);
+    expect(s1.aiAllowedFolders).toEqual([dirA]);
+    const s2 = addAiAllowedFolder(s1, `${dirA}${path.sep}`);
+    expect(s2.aiAllowedFolders).toEqual([dirA]);
+    const s3 = addAiAllowedFolder(s2, dirB);
+    expect(s3.aiAllowedFolders).toEqual([dirA, dirB]);
+    const s4 = removeAiAllowedFolder(s3, dirA);
+    expect(s4.aiAllowedFolders).toEqual([dirB]);
+    expect(() => addAiAllowedFolder(emptyAppState(), '  ')).toThrow(
+      'allowed folder must be a non-empty path',
+    );
   });
 });

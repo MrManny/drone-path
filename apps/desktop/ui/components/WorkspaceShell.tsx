@@ -32,6 +32,8 @@ interface WorkspaceShellProps {
   sidebarCollapsed?: boolean;
   sidebarId?: string;
   onToggleSidebar?: () => void;
+  topBar?: ReactNode;
+  subBar?: ReactNode;
   showFooterControls?: boolean;
   checkedItems?: Partial<Record<MenuItemId, boolean>>;
   extraActions?: Partial<Record<MenuItemId, () => void>>;
@@ -60,6 +62,8 @@ export function WorkspaceShell({
   sidebarCollapsed,
   sidebarId,
   onToggleSidebar,
+  topBar,
+  subBar,
   showFooterControls = true,
   checkedItems,
   extraActions,
@@ -72,13 +76,8 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { active, dispatchDialog } = dialogs;
+  const { dispatchDialog } = dialogs;
   const modalOpen = dialogs.modalOpen || onCloseLocalOverlay !== undefined;
-  const mapAppearanceOpen = active === 'map-appearance';
-
-  const toggleMapAppearance = useCallback(() => {
-    dispatchDialog({ type: mapAppearanceOpen ? 'close' : 'openMapAppearance' });
-  }, [mapAppearanceOpen, dispatchDialog]);
 
   // Escape answers a prompt stacked over a dialog without closing the dialog
   // beneath it, which still holds the user's export.
@@ -106,7 +105,6 @@ export function WorkspaceShell({
     open: onOpen,
     openFolder: onOpenFolder,
     appSettings: () => dispatchDialog({ type: 'openSettings' }),
-    settings: toggleMapAppearance,
     documentation: onHelp,
     about: () => dispatchDialog({ type: 'openAbout' }),
     exit: onExit,
@@ -125,13 +123,16 @@ export function WorkspaceShell({
         onActivate={(item) => menuActions[item]?.()}
         onMenuOpenChange={setMenuOpen}
       />
-      <WorkspaceHeader
-        recording={recording}
-        dateFormat={dateFormat}
-        sidebarCollapsed={sidebarCollapsed}
-        sidebarId={sidebarId}
-        onToggleSidebar={onToggleSidebar}
-      />
+      {topBar ?? (
+        <WorkspaceHeader
+          recording={recording}
+          dateFormat={dateFormat}
+          sidebarCollapsed={sidebarCollapsed}
+          sidebarId={sidebarId}
+          onToggleSidebar={onToggleSidebar}
+        />
+      )}
+      {subBar ?? null}
       <main className="workspace-main" style={mainStyle}>
         {typeof stage === 'function' ? stage(dispatch) : stage}
         {showFooterControls ? (

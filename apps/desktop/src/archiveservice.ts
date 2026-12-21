@@ -18,7 +18,10 @@ import {
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
-import { sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
+import {
+  analyzeArchiveSharpness as defaultAnalyzeArchiveSharpness,
+  sharpnessFingerprintKey,
+} from 'drone-path-archive/sharpness';
 import { ArchiveStore, archiveClipKey, withArchiveStore as defaultWithArchiveStore } from 'drone-path-archive/store';
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -29,6 +32,7 @@ import { parseValue, strictShape } from 'drone-path-core/validation';
 import { classifyError, codedDesktopError } from '#shared/errors.js';
 import { ARCHIVE_EXPORT_FORMATS, ARCHIVE_SHOTS_SORT_VALUES } from '#shared/ipc.js';
 import type {
+  AnalyzeSharpnessResult,
   ArchiveAvailability,
   ArchiveExportRequest,
   ArchiveFlightDto,
@@ -40,6 +44,7 @@ import type {
   ArchiveQueryResult,
   ArchiveScanProgress,
   ArchiveShotsAtPointOptions,
+  SharpnessProgress,
   UiSession,
 } from '#shared/ipc.js';
 import { isRegularFile } from './file-status.js';
@@ -64,6 +69,7 @@ export interface ArchiveServiceDeps {
   readArchivePointFraming?: typeof defaultReadArchivePointFraming;
   exportArchiveTracks?: typeof defaultExportArchiveTracks;
   exportArchiveMap?: typeof defaultExportArchiveMap;
+  analyzeArchiveSharpness?: typeof defaultAnalyzeArchiveSharpness;
   withArchiveStore?: typeof defaultWithArchiveStore;
   openArchiveStore?: (dbPath: string) => ArchiveStore;
   registerPoster?: (clip: PosterRegistration) => string;
@@ -74,6 +80,7 @@ export interface ArchiveServiceOptions {
   addRootState: (dir: string) => readonly string[];
   removeRootState: (dir: string) => readonly string[];
   onScanProgress?: (progress: ArchiveScanProgress) => void;
+  onSharpnessProgress?: (progress: SharpnessProgress) => void;
   log?: (message: string) => void;
   deps?: ArchiveServiceDeps;
 }
@@ -87,6 +94,7 @@ export interface ArchiveService {
   query(filters?: ArchiveQueryFilters): ArchiveQueryResult;
   tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
   editTag(raw: unknown): void;
+  setFlightName(raw: unknown): string | null;
   findAtPoint(point: LatLon, radiusM?: number, includeGaze?: boolean): ArchiveNearHit[];
   findShotsAtPoint(point: LatLon, options?: ArchiveShotsAtPointOptions): ArchivePointShotMatch[];
   readPointFraming(
@@ -99,6 +107,8 @@ export interface ArchiveService {
   resetIndex(): void;
   clipAvailability(clipPath: string): ArchiveAvailability | null;
   fileExists(filePath: string): boolean;
+  analyzeSharpness?(clipPath: string): Promise<AnalyzeSharpnessResult>;
+  cancelSharpness?(): void;
 }
 
 const BBOX_SCHEMA = strictShape(
@@ -279,12 +289,14 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
   const readArchivePointFramingFn = deps.readArchivePointFraming ?? defaultReadArchivePointFraming;
   const exportArchiveTracksFn = deps.exportArchiveTracks ?? defaultExportArchiveTracks;
   const exportArchiveMapFn = deps.exportArchiveMap ?? defaultExportArchiveMap;
+  const analyzeArchiveSharpnessFn = deps.analyzeArchiveSharpness ?? defaultAnalyzeArchiveSharpness;
   const withArchiveStoreFn = deps.withArchiveStore ?? defaultWithArchiveStore;
   const openArchiveStoreFn = deps.openArchiveStore ?? ((file: string) => new ArchiveStore(file));
   const registerPoster =
     deps.registerPoster ??
     ((clip: PosterRegistration): string => posterIdFor(clip.path, clip.mtimeMs, clip.size, clip.seekSec));
   const onScanProgress = options.onScanProgress ?? ((): void => {});
+  const onSharpnessProgress = options.onSharpnessProgress ?? ((): void => {});
   const log = options.log ?? ((): void => {});
   const getTools =
     deps.getTools ??
@@ -293,6 +305,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
     });
 
   let activeScan: AbortController | null = null;
+  let activeSharpness: AbortController | null = null;
   // The renderer polls tagState every few seconds; reuse one connection instead of
   // reopening and re-validating the archive on every tick.
   let tagReader: ArchiveStore | null = null;
@@ -349,14 +362,40 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
             );
 
       if (targets.length === 0) {
-        onScanProgress({ phase: 'done', scanned: 0, total: 0, status: 'done' });
+        onScanProgress({
+          phase: 'done',
+          scanned: 0,
+          total: 0,
+          okCount: 0,
+          noGpsCount: 0,
+          errorCount: 0,
+          status: 'done',
+        });
         return { scanned: 0 };
       }
 
       const controller = new AbortController();
       activeScan = controller;
       let scanned = 0;
-      onScanProgress({ phase: 'scanning', scanned: 0, status: 'running' });
+      let okCount = 0;
+      let noGpsCount = 0;
+      let errorCount = 0;
+      const scanErrors: Array<{ path: string; message: string }> = [];
+      const MAX_REPORTED_SCAN_ERRORS = 50;
+      const activeRootPath = targets.length === 1 ? targets[0] : undefined;
+      const countsPayload = () => ({
+        ...(activeRootPath ? { rootPath: activeRootPath } : {}),
+        okCount,
+        noGpsCount,
+        errorCount,
+        ...(scanErrors.length > 0 ? { errors: [...scanErrors] } : {}),
+      });
+      onScanProgress({
+        phase: 'scanning',
+        scanned: 0,
+        ...countsPayload(),
+        status: 'running',
+      });
       const recordProgress = createProgressThrottle(onScanProgress, SCAN_PROGRESS_INTERVAL_MS);
 
       try {
@@ -382,10 +421,24 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         let totalScanned = 0;
         const onRecord = (record: ScanRecord) => {
           scanned += 1;
+          if (record.status === 'ok') {
+            okCount += 1;
+          } else if (record.status === 'no-gps' || record.status === 'no-telemetry') {
+            noGpsCount += 1;
+          } else if (record.status === 'error') {
+            errorCount += 1;
+            if (scanErrors.length < MAX_REPORTED_SCAN_ERRORS) {
+              scanErrors.push({
+                path: record.path,
+                message: record.error ?? 'Unreadable recording',
+              });
+            }
+          }
           recordProgress.push({
             phase: 'scanning',
             scanned,
             currentPath: record.path,
+            ...countsPayload(),
             status: 'running',
           });
         };
@@ -422,6 +475,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           phase: 'done',
           scanned: totalScanned,
           total: totalScanned,
+          ...countsPayload(),
           status: 'done',
         });
         log(`archive scan complete: ${totalScanned} recording(s)`);
@@ -429,11 +483,11 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       } catch (error) {
         recordProgress.flush();
         if (controller.signal.aborted || isAbortError(error)) {
-          onScanProgress({ phase: 'canceled', scanned, status: 'canceled' });
+          onScanProgress({ phase: 'canceled', scanned, ...countsPayload(), status: 'canceled' });
           log('archive scan canceled');
           throw codedDesktopError('ARCHIVE_SCAN_CANCELED', 'archive scan canceled', undefined, error);
         }
-        onScanProgress({ phase: 'error', scanned, status: 'error' });
+        onScanProgress({ phase: 'error', scanned, ...countsPayload(), status: 'error' });
         throw error;
       } finally {
         recordProgress.cancel();
@@ -480,6 +534,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         });
         flights.push({
           flightId: flight.flightId,
+          ...(flight.name !== undefined ? { name: flight.name } : {}),
           clips: mappedClips,
           ...(flight.startMs !== undefined ? { startMs: flight.startMs } : {}),
         });
@@ -508,6 +563,18 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         withArchiveStoreFn(dbPath, (store) => store.updateClipTags(archiveClipKey(edit.path), edit.operation, [edit.tag]));
       } catch (cause) {
         throw codedDesktopError('ARCHIVE_TAG_FAILED', errorMessage(cause), undefined, cause);
+      }
+    },
+
+    setFlightName(raw: unknown): string | null {
+      const edit = parseValue(z.strictObject({
+        flightId: z.string().min(1),
+        name: z.string().nullable(),
+      }), raw);
+      try {
+        return withArchiveStoreFn(dbPath, (store) => store.setFlightName(edit.flightId, edit.name));
+      } catch (cause) {
+        throw codedDesktopError('ARCHIVE_FLIGHT_NAME_FAILED', errorMessage(cause), undefined, cause);
       }
     },
 
@@ -651,6 +718,91 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
 
     fileExists(filePath: string): boolean {
       return isFile(path.resolve(filePath));
+    },
+
+    async analyzeSharpness(clipPath: string): Promise<AnalyzeSharpnessResult> {
+      const resolved = path.resolve(clipPath);
+      if (activeSharpness !== null) {
+        activeSharpness.abort();
+        activeSharpness = null;
+      }
+      const controller = new AbortController();
+      activeSharpness = controller;
+      let sampleCount = 0;
+      const emitProgress = createProgressThrottle(onSharpnessProgress, SCAN_PROGRESS_INTERVAL_MS);
+      const indexed = withArchiveStoreFn(dbPath, (store) => store.getClipByKey(archiveClipKey(resolved)));
+      const durationSec = indexed?.record.video?.durationSec ?? undefined;
+
+      onSharpnessProgress({
+        clipPath: resolved,
+        phase: 'running',
+        samples: 0,
+        ...(durationSec !== undefined ? { durationSec } : {}),
+      });
+
+      try {
+        const result = await analyzeArchiveSharpnessFn(dbPath, resolved, {
+          signal: controller.signal,
+          getTools,
+          onSample: (sample) => {
+            sampleCount += 1;
+            emitProgress.push({
+              clipPath: resolved,
+              phase: 'running',
+              samples: sampleCount,
+              currentSec: sample.tSec,
+              ...(durationSec !== undefined ? { durationSec } : {}),
+            });
+          },
+        });
+        emitProgress.flush();
+        const samples = withArchiveStoreFn(dbPath, (store) =>
+          store
+            .readSharpnessSamples(result.run.runId)
+            .map(({ tSec, sharpnessScore }) => ({ tSec, sharpnessScore })),
+        );
+        onSharpnessProgress({
+          clipPath: resolved,
+          phase: 'done',
+          samples: samples.length,
+          ...(durationSec !== undefined ? { durationSec } : {}),
+        });
+        return { ok: true, samples, cached: result.cached };
+      } catch (error) {
+        emitProgress.flush();
+        if (controller.signal.aborted) {
+          onSharpnessProgress({
+            clipPath: resolved,
+            phase: 'canceled',
+            samples: sampleCount,
+            ...(durationSec !== undefined ? { durationSec } : {}),
+          });
+          return { ok: false, canceled: true };
+        }
+        onSharpnessProgress({
+          clipPath: resolved,
+          phase: 'error',
+          samples: sampleCount,
+          ...(durationSec !== undefined ? { durationSec } : {}),
+        });
+        const classified = classifyError(error);
+        return {
+          ok: false,
+          code: classified.code,
+          detail: classified.detail,
+          ...(classified.params ? { params: classified.params } : {}),
+        };
+      } finally {
+        if (activeSharpness === controller) {
+          activeSharpness = null;
+        }
+      }
+    },
+
+    cancelSharpness(): void {
+      if (activeSharpness !== null) {
+        activeSharpness.abort();
+      }
     },
   };
 }

@@ -40,10 +40,26 @@ export const IPC_INVOKE_CHANNELS = {
   pickExportOutput: 'dronepath:export:pick-output',
   pickTrackOutput: 'dronepath:track:pick-output',
   saveTrack: 'dronepath:track:save',
+  pickStillFrameOutput: 'dronepath:still:pick-output',
+  saveStillFrame: 'dronepath:still:save',
+  pickNleMarkersOutput: 'dronepath:nle:pick-output',
+  saveNleMarkers: 'dronepath:nle:save',
+  analyzeClipSharpness: 'dronepath:sharpness:analyze',
+  cancelSharpnessAnalysis: 'dronepath:sharpness:cancel',
   startExport: 'dronepath:export:start',
   cancelExport: 'dronepath:export:cancel',
   revealExportOutput: 'dronepath:export:reveal',
   openExportOutput: 'dronepath:export:open',
+  listMapPresets: 'dronepath:presets:list',
+  saveMapPreset: 'dronepath:presets:save',
+  deleteMapPreset: 'dronepath:presets:delete',
+  pickRenderOutputDir: 'dronepath:render-queue:pick-dir',
+  planBatchRender: 'dronepath:render-queue:plan',
+  startBatchRender: 'dronepath:render-queue:start',
+  cancelBatchRender: 'dronepath:render-queue:cancel',
+  retryBatchRenderItem: 'dronepath:render-queue:retry-item',
+  clearBatchRenderQueue: 'dronepath:render-queue:clear',
+  getRenderQueue: 'dronepath:render-queue:state',
   getUpdateState: 'dronepath:update:state',
   restartToUpdate: 'dronepath:update:restart',
   closeWindow: 'dronepath:window:close',
@@ -57,6 +73,7 @@ export const IPC_INVOKE_CHANNELS = {
   queryArchive: 'dronepath:archive:query',
   archiveTagState: 'dronepath:archive:tag-state',
   editArchiveTag: 'dronepath:archive:edit-tag',
+  setArchiveFlightName: 'dronepath:archive:set-flight-name',
   findArchiveAtPoint: 'dronepath:archive:find-at-point',
   findArchiveShotsAtPoint: 'dronepath:archive:find-shots-at-point',
   readArchivePointFraming: 'dronepath:archive:point-framing',
@@ -67,16 +84,21 @@ export const IPC_INVOKE_CHANNELS = {
   exportArchive: 'dronepath:archive:export',
   pruneArchiveOffline: 'dronepath:archive:prune-offline',
   resetArchiveIndex: 'dronepath:archive:reset-index',
+  getAiAssistantConfig: 'dronepath:ai:config',
+  pickAiAllowedFolder: 'dronepath:ai:pick-folder',
+  removeAiAllowedFolder: 'dronepath:ai:remove-folder',
 } as const;
 
 export const IPC_EVENT_CHANNELS = {
   onExportCapture: 'dronepath:export:capture',
   onExportDone: 'dronepath:export:done',
+  onRenderQueueUpdate: 'dronepath:render-queue:update',
   onPreparing: 'dronepath:preparing',
   onPrepareProgress: 'dronepath:preparing:progress',
   onUpdateReady: 'dronepath:update:ready',
   onUpdateRestartFailed: 'dronepath:update:restart-failed',
   onArchiveScanProgress: 'dronepath:archive:scan-progress',
+  onSharpnessProgress: 'dronepath:sharpness:progress',
   onConfirmStopExport: 'dronepath:window:confirm-stop-export',
 } as const;
 
@@ -103,6 +125,7 @@ export interface PageVideo {
 export interface UiSession {
   fileName: string;
   filePath: string;
+  offline?: boolean;
   recordingDate?: string;
   scene: SceneData | null;
   altitude?: (number | null)[];
@@ -110,6 +133,9 @@ export interface UiSession {
   cameraView?: (CameraViewSample | null)[];
   shots?: KinematicShot[];
   sharpness?: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[];
+  trackDistanceM?: number | null;
+  maxAltitudeM?: number | null;
+  fpsSpec?: { num: number; den: number; value: number; str: string };
   video: PageVideo;
   tileBase: string;
   bbox: Bbox | null;
@@ -140,6 +166,41 @@ export type ReplayBuildingsResult = { ok: true; data: ReplayBuildingData; trees:
 export interface TrackSaveRequest {
   outPath: string;
 }
+
+export interface StillFrameSaveRequest {
+  outPath: string;
+  tSec: number;
+}
+
+export const NLE_MARKER_FORMATS = ['csv', 'fcpxml'] as const;
+export type NleMarkerFormat = (typeof NLE_MARKER_FORMATS)[number];
+
+export interface NleMarkerInput {
+  startSec: number;
+  endSec: number;
+  label: string;
+  note?: string;
+  color?: string;
+}
+
+export interface SaveNleMarkersRequest {
+  outPath: string;
+  format: NleMarkerFormat;
+  markers: NleMarkerInput[];
+}
+
+export interface SharpnessProgress {
+  clipPath: string;
+  phase: 'running' | 'done' | 'canceled' | 'error';
+  samples: number;
+  currentSec?: number;
+  durationSec?: number;
+}
+
+export type AnalyzeSharpnessResult =
+  | { ok: true; samples: Pick<ClipSharpnessSample, 'tSec' | 'sharpnessScore'>[]; cached: boolean }
+  | IpcCanceled
+  | IpcFailure;
 
 export type IpcFailure = { ok: false; canceled?: false } & StructuredError;
 export interface IpcCanceled {
@@ -175,6 +236,69 @@ export type ExportOutcome =
   | { status: 'ok'; summary: RecordingSummary }
   | ({ status: 'error' } & StructuredError)
   | { status: 'canceled' };
+
+export const SIDECAR_TRACK_FORMATS = ['none', 'gpx', 'kml', 'kmz', 'geojson'] as const;
+export type SidecarTrackFormat = (typeof SIDECAR_TRACK_FORMATS)[number];
+
+export interface MapPresetDto {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  settings: SettingsPatch;
+}
+
+export interface SaveMapPresetRequest {
+  name: string;
+  settings: SettingsPatch;
+}
+
+export type SaveMapPresetResult = { ok: true; preset: MapPresetDto; presets: MapPresetDto[] } | IpcFailure;
+export type DeleteMapPresetResult = { ok: true; presets: MapPresetDto[] } | IpcFailure;
+
+export type RenderQueueItemStatus = 'queued' | 'rendering' | 'done' | 'error' | 'canceled';
+
+export interface RenderQueueItemDto {
+  id: string;
+  clipPath: string;
+  fileName: string;
+  outPath: string;
+  sidecarPath: string | null;
+  status: RenderQueueItemStatus;
+  fraction: number;
+  doneFrames?: number;
+  totalFrames?: number;
+  error?: StructuredError;
+}
+
+export interface RenderQueueStateDto {
+  running: boolean;
+  canceling: boolean;
+  outDir: string | null;
+  items: RenderQueueItemDto[];
+}
+
+export interface BatchRenderRequest {
+  clipPaths: string[];
+  outDir: string | null;
+  sidecarTrackFormat: SidecarTrackFormat;
+  config: RenderConfig;
+}
+
+export interface BatchRenderPlanItem {
+  clipPath: string;
+  fileName: string;
+  outPath: string;
+  sidecarPath: string | null;
+}
+
+export interface BatchRenderPlan {
+  outDir: string;
+  items: BatchRenderPlanItem[];
+  existingPaths: string[];
+}
+
+export type PlanBatchRenderResult = ({ ok: true } & BatchRenderPlan) | IpcFailure;
+export type PickRenderOutputDirResult = { ok: true; dir: string } | IpcCanceled | IpcFailure;
 
 export type ArchiveAvailability = 'online' | 'offline';
 export type ArchiveScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
@@ -219,6 +343,7 @@ export interface ArchiveFlightClipDto extends ArchiveClipDto {
 
 export interface ArchiveFlightDto {
   flightId: string;
+  name?: string;
   clips: ArchiveFlightClipDto[];
   startMs?: number | null;
 }
@@ -267,6 +392,11 @@ export interface ArchiveTagEdit {
   tag: string;
 }
 
+export interface ArchiveFlightNameEdit {
+  flightId: string;
+  name: string | null;
+}
+
 export interface ArchiveNearHit {
   clip: ArchiveClipDto;
   tSec: number;
@@ -292,16 +422,27 @@ export interface ArchivePointShotMatch {
   meanCenterDistancePct: number | null;
   framingStability: number | null;
   closestSampleTimeSec: number | null;
+  footprint?: GroundFootprint;
 }
 
 export type ArchivePointFramingOptions = PointFramingOptions;
 export type ArchivePointFramingSample = PointFramingSample;
+
+export interface ArchiveScanErrorItem {
+  path: string;
+  message: string;
+}
 
 export interface ArchiveScanProgress {
   phase: 'scanning' | 'done' | 'canceled' | 'error';
   scanned: number;
   total?: number;
   currentPath?: string;
+  rootPath?: string;
+  okCount?: number;
+  noGpsCount?: number;
+  errorCount?: number;
+  errors?: ArchiveScanErrorItem[];
   status: 'running' | 'done' | 'canceled' | 'error';
 }
 
@@ -319,6 +460,26 @@ export type ArchivePickFolderResult =
 export type ArchiveRemoveRootResult = { ok: true; roots: string[] } | IpcFailure;
 export type ArchiveScanResult = { ok: true; scanned: number } | IpcFailure;
 export type ArchivePruneOfflineResult = { ok: true; removed: number } | IpcFailure;
+
+export interface AiAssistantLauncher {
+  command: string;
+  baseArgs: string[];
+  archiveDb?: string;
+}
+
+export interface AiAssistantConfig {
+  allowedFolders: string[];
+  launcher: AiAssistantLauncher;
+}
+
+export type AiPickFolderResult =
+  | { ok: true; folder: string; allowedFolders: string[] }
+  | IpcCanceled
+  | IpcFailure;
+
+export type AiRemoveFolderResult =
+  | { ok: true; allowedFolders: string[] }
+  | IpcFailure;
 
 export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.pickRecording]: {
@@ -381,6 +542,30 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [request: TrackSaveRequest];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.pickStillFrameOutput]: {
+    args: [tSec: number];
+    result: PickOutputResult;
+  };
+  [IPC_INVOKE_CHANNELS.saveStillFrame]: {
+    args: [request: StillFrameSaveRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.pickNleMarkersOutput]: {
+    args: [format: NleMarkerFormat];
+    result: PickOutputResult;
+  };
+  [IPC_INVOKE_CHANNELS.saveNleMarkers]: {
+    args: [request: SaveNleMarkersRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.analyzeClipSharpness]: {
+    args: [clipPath: string];
+    result: AnalyzeSharpnessResult;
+  };
+  [IPC_INVOKE_CHANNELS.cancelSharpnessAnalysis]: {
+    args: [];
+    result: IpcAck;
+  };
   [IPC_INVOKE_CHANNELS.startExport]: {
     args: [request: ExportRequest, clipPath?: string];
     result: IpcAck;
@@ -396,6 +581,46 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.openExportOutput]: {
     args: [payload: ExportOutputPayload];
     result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.listMapPresets]: {
+    args: [];
+    result: MapPresetDto[];
+  };
+  [IPC_INVOKE_CHANNELS.saveMapPreset]: {
+    args: [request: SaveMapPresetRequest];
+    result: SaveMapPresetResult;
+  };
+  [IPC_INVOKE_CHANNELS.deleteMapPreset]: {
+    args: [id: string];
+    result: DeleteMapPresetResult;
+  };
+  [IPC_INVOKE_CHANNELS.pickRenderOutputDir]: {
+    args: [currentDir?: string | null];
+    result: PickRenderOutputDirResult;
+  };
+  [IPC_INVOKE_CHANNELS.planBatchRender]: {
+    args: [request: BatchRenderRequest];
+    result: PlanBatchRenderResult;
+  };
+  [IPC_INVOKE_CHANNELS.startBatchRender]: {
+    args: [request: BatchRenderRequest];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.cancelBatchRender]: {
+    args: [];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.retryBatchRenderItem]: {
+    args: [itemId: string];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.clearBatchRenderQueue]: {
+    args: [];
+    result: IpcAck;
+  };
+  [IPC_INVOKE_CHANNELS.getRenderQueue]: {
+    args: [];
+    result: RenderQueueStateDto;
   };
   [IPC_INVOKE_CHANNELS.getUpdateState]: {
     args: [];
@@ -449,6 +674,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [edit: ArchiveTagEdit];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.setArchiveFlightName]: {
+    args: [edit: ArchiveFlightNameEdit];
+    result: IpcAck;
+  };
   [IPC_INVOKE_CHANNELS.findArchiveAtPoint]: {
     args: [point: LatLon, radiusM?: number, includeGaze?: boolean];
     result: ArchiveNearHit[];
@@ -489,16 +718,30 @@ export interface IpcInvokeMap<TLocale extends string = string> {
     args: [];
     result: IpcAck;
   };
+  [IPC_INVOKE_CHANNELS.getAiAssistantConfig]: {
+    args: [];
+    result: AiAssistantConfig;
+  };
+  [IPC_INVOKE_CHANNELS.pickAiAllowedFolder]: {
+    args: [];
+    result: AiPickFolderResult;
+  };
+  [IPC_INVOKE_CHANNELS.removeAiAllowedFolder]: {
+    args: [dir: string];
+    result: AiRemoveFolderResult;
+  };
 }
 
 export interface IpcEventMap {
   [IPC_EVENT_CHANNELS.onExportCapture]: CaptureProgress;
   [IPC_EVENT_CHANNELS.onExportDone]: ExportOutcome;
+  [IPC_EVENT_CHANNELS.onRenderQueueUpdate]: RenderQueueStateDto;
   [IPC_EVENT_CHANNELS.onPreparing]: void;
   [IPC_EVENT_CHANNELS.onPrepareProgress]: PrepareProgress;
   [IPC_EVENT_CHANNELS.onUpdateReady]: void;
   [IPC_EVENT_CHANNELS.onUpdateRestartFailed]: StructuredError;
   [IPC_EVENT_CHANNELS.onArchiveScanProgress]: ArchiveScanProgress;
+  [IPC_EVENT_CHANNELS.onSharpnessProgress]: SharpnessProgress;
   [IPC_EVENT_CHANNELS.onConfirmStopExport]: void;
 }
 

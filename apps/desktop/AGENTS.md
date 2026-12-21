@@ -7,9 +7,9 @@
 
 ## UI design
 
-Before changing anything under `ui/`, read
-[docs/design-guidelines.md](../../docs/design-guidelines.md), the source of truth
-for UI tokens and design principles.
+Before changing anything under `ui/`, load the
+[`design` skill](../../.agents/skills/design/SKILL.md), the source of truth for
+UI principles, tokens, and interaction rules.
 
 ## Desktop localization
 

@@ -11,23 +11,23 @@ Feature: Keep my place while reviewing recordings
     And I select the flight path for "harbor-pass.mp4" on the Archive map
     When I open the selected recording from the Archive map
     Then the main pane shows the player for "harbor-pass.mp4"
-    When I expand the flight sidepane
+    When I return to Atlas
     Then the filename search is still "harbor"
     And the GPS filter is still "Yes"
     And "harbor-pass.mp4" is selected in the Archive workspace
 
   Scenario: Switch clips directly from the flight sidepane
-    Given 12 indexed GPS flights named "survey-01.mp4" through "survey-12.mp4", recorded one day apart in that order
+    Given 20 indexed GPS flights named "survey-01.mp4" through "survey-20.mp4", recorded one day apart in that order
     And I launch Drone Path Desktop
     And I search filenames for "survey"
     And I set the GPS filter to "Yes"
     And I scroll the flight sidepane until "survey-07.mp4" and "survey-08.mp4" are visible
     When I open "survey-07.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-07.mp4"
-    When I expand the flight sidepane
+    When I return to Atlas
     And I open "survey-08.mp4" from the flight sidepane
     Then the main pane shows the player for "survey-08.mp4"
-    When I expand the flight sidepane
+    When I return to Atlas
     Then the flight sidepane keeps its scroll position
     And the filename search is still "survey"
     And the GPS filter is still "Yes"
@@ -43,7 +43,7 @@ Feature: Keep my place while reviewing recordings
     And I select the flight path for "harbor-pass.mp4" on the Archive map
     When I open "standalone.mp4" using "File → Open…"
     Then the main pane shows the player for "standalone.mp4"
-    When I expand the flight sidepane
+    When I return to Atlas
     Then the configured watched folders and indexed recordings are the same as before
     And the GPS filter is still "Yes"
     And "harbor-pass.mp4" is selected in the Archive workspace

@@ -30,10 +30,20 @@ export interface OutputGuard {
   approveTrack(outPath: string): void;
   consumeTrack(outPath: string): string;
   recordTrackOut(outPath: string): void;
+  clearPendingStill(): void;
+  approveStill(outPath: string): void;
+  consumeStill(outPath: string): string;
+  recordStillOut(outPath: string): void;
+  clearPendingNle(): void;
+  approveNle(outPath: string): void;
+  consumeNle(outPath: string): string;
+  recordNleOut(outPath: string): void;
   clearPendingArchiveExport(): void;
   approveArchiveExport(outPath: string): void;
   consumeArchiveExport(outPath: string): string;
   recordArchiveExportOut(outPath: string): void;
+  approveRenderDir(dirPath: string): void;
+  isApprovedRenderDir(dirPath: string): boolean;
   knownOutputOf(payload: unknown): string;
 }
 
@@ -46,7 +56,7 @@ function assertApproved(expected: string | null, outPath: string): string {
 
 function createApprovalSlot() {
   let pending: string | null = null;
-  let last: string | null = null;
+  const recorded = new Set<string>();
   return {
     clearPending: (): void => {
       pending = null;
@@ -60,22 +70,27 @@ function createApprovalSlot() {
       return assertApproved(expected, outPath);
     },
     record: (outPath: string): void => {
-      last = outPath;
+      recorded.add(outPath);
     },
-    matches: (outPath: string): boolean => outPath === last,
+    matches: (outPath: string): boolean => recorded.has(outPath),
   };
 }
 
-/** Tracks dialog-approved export/track/archive save paths and the reveal/open output allowlist. */
+/** Tracks dialog-approved export/track/still/nle/archive save paths and the reveal/open output allowlist. */
 export function createOutputGuard(): OutputGuard {
   const exportSlot = createApprovalSlot();
   const trackSlot = createApprovalSlot();
+  const stillSlot = createApprovalSlot();
+  const nleSlot = createApprovalSlot();
   const archiveExportSlot = createApprovalSlot();
+  const approvedRenderDirs = new Set<string>();
 
   return {
     clearPending(): void {
       exportSlot.clearPending();
       trackSlot.clearPending();
+      stillSlot.clearPending();
+      nleSlot.clearPending();
       archiveExportSlot.clearPending();
     },
     clearPendingExport: exportSlot.clearPending,
@@ -86,15 +101,33 @@ export function createOutputGuard(): OutputGuard {
     approveTrack: trackSlot.approve,
     consumeTrack: trackSlot.consume,
     recordTrackOut: trackSlot.record,
+    clearPendingStill: stillSlot.clearPending,
+    approveStill: stillSlot.approve,
+    consumeStill: stillSlot.consume,
+    recordStillOut: stillSlot.record,
+    clearPendingNle: nleSlot.clearPending,
+    approveNle: nleSlot.approve,
+    consumeNle: nleSlot.consume,
+    recordNleOut: nleSlot.record,
     clearPendingArchiveExport: archiveExportSlot.clearPending,
     approveArchiveExport: archiveExportSlot.approve,
     consumeArchiveExport: archiveExportSlot.consume,
     recordArchiveExportOut: archiveExportSlot.record,
+    approveRenderDir(dirPath: string): void {
+      if (path.isAbsolute(dirPath)) approvedRenderDirs.add(path.resolve(dirPath));
+    },
+    isApprovedRenderDir(dirPath: string): boolean {
+      return path.isAbsolute(dirPath) && approvedRenderDirs.has(path.resolve(dirPath));
+    },
     knownOutputOf(payload: unknown): string {
       const out = isRecord(payload) ? payload.out : null;
       if (
         typeof out !== 'string' ||
-        (!exportSlot.matches(out) && !trackSlot.matches(out) && !archiveExportSlot.matches(out))
+        (!exportSlot.matches(out) &&
+          !trackSlot.matches(out) &&
+          !stillSlot.matches(out) &&
+          !nleSlot.matches(out) &&
+          !archiveExportSlot.matches(out))
       ) {
         throw codedDesktopError('UNKNOWN_OUTPUT', 'unknown output');
       }

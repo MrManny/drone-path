@@ -4,8 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 
 import { classifyError, fromIpcFailure } from '../../shared/errors.js';
 import type { StructuredError } from '../../shared/errors.js';
-import type { RenderConfig } from 'drone-path-engine/config';
-import type { ArchiveClipDto } from '../../shared/ipc.js';
 import { appBridge, tryAppBridge } from '../lib/backend.js';
 import type { DialogEvent, DialogId } from '../lib/dialogstate.js';
 import { isPlayerDialog } from '../lib/dialogstate.js';
@@ -13,19 +11,15 @@ import type { UpdateEvent, UpdateState } from '../lib/updatestate.js';
 import { INITIAL_UPDATE, updateReducer } from '../lib/updatestate.js';
 import type { Dialogs } from './useDialogs.js';
 import { useDialogs } from './useDialogs.js';
-import type { ExportController } from './useExport.js';
-import { useExport } from './useExport.js';
 import { useLatestRef } from './useLatestRef.js';
 import type { TrackSaveController } from './useTrackSave.js';
 import { useTrackSave } from './useTrackSave.js';
 
 export interface AppModals {
   dialogs: Dialogs;
-  exportFlow: ExportController;
   trackSave: TrackSaveController;
   update: UpdateState;
   stopExportPrompt: boolean;
-  openExport: (settings: RenderConfig, clip?: ArchiveClipDto | null) => void;
   openTrackSave: () => void;
   restartUpdate: () => void;
   answerStopExport: (stop: boolean) => void;
@@ -34,29 +28,22 @@ export interface AppModals {
 
 export function useAppModals(): AppModals {
   const [stopExportPrompt, setStopExportPrompt] = useState(false);
-  const clearStopExportPrompt = useCallback(() => setStopExportPrompt(false), []);
-  const exportFlow = useExport(null, null, clearStopExportPrompt);
   const [update, dispatchUpdate] = useReducer(updateReducer, INITIAL_UPDATE);
   // Mirrors the reducer synchronously so same-tick notifications see the
   // transition before React commits it.
   const updateRef = useRef<UpdateState>(INITIAL_UPDATE);
   const rawDispatchRef = useRef<(event: DialogEvent) => void>(() => {});
   const activeRef = useRef<DialogId>('closed');
-  const exportClose = exportFlow.close;
-  const exportReset = exportFlow.reset;
-  const exportOpen = exportFlow.open;
 
   const onTrackSaveOpen = useCallback(() => {
-    if (activeRef.current === 'export') exportClose();
     rawDispatchRef.current({ type: 'openTrackSave' });
-  }, [exportClose]);
+  }, []);
 
   const trackSave = useTrackSave({ onOpen: onTrackSaveOpen });
   const trackSaveSave = trackSave.save;
   const trackSaveReset = trackSave.reset;
 
   const isBusy = (active: DialogId): boolean =>
-    (active === 'export' && exportFlow.busy) ||
     (active === 'track-save' && trackSave.busy) ||
     (active === 'update' && update.phase === 'restarting');
 
@@ -124,7 +111,6 @@ export function useAppModals(): AppModals {
       if (event.type === 'close') {
         if (busy) return;
         if (active === 'update') transitionUpdate({ type: 'dismiss' });
-        if (active === 'export') exportClose();
         if (active === 'track-save') trackSaveReset();
         rawDispatchDialog(event);
         return;
@@ -139,22 +125,10 @@ export function useAppModals(): AppModals {
         return;
       }
       if (busy || active === 'update') return;
-      if (active === 'export' && event.type !== 'openExport') exportClose();
       if (active === 'track-save' && event.type !== 'openTrackSave') trackSaveReset();
       rawDispatchDialog(event);
     },
-    [rawDispatchDialog, exportClose, trackSaveReset, transitionUpdate, isBusyRef],
-  );
-
-  const openExport = useCallback(
-    (settings: RenderConfig, clip: ArchiveClipDto | null = null): void => {
-      const active = activeRef.current;
-      if (isBusyRef.current(active) || active === 'update') return;
-      if (active === 'track-save') trackSaveReset();
-      exportOpen(settings, clip);
-      rawDispatchDialog({ type: 'openExport' });
-    },
-    [exportOpen, trackSaveReset, rawDispatchDialog, isBusyRef],
+    [rawDispatchDialog, trackSaveReset, transitionUpdate, isBusyRef],
   );
 
   const openTrackSave = useCallback((): void => {
@@ -178,10 +152,9 @@ export function useAppModals(): AppModals {
   }, [transitionUpdate, handleRestartFailed]);
 
   const resetForRecording = useCallback((): void => {
-    exportReset();
     trackSaveReset();
     dispatchDialog({ type: 'resetPlayerDialogs' });
-  }, [exportReset, trackSaveReset, dispatchDialog]);
+  }, [trackSaveReset, dispatchDialog]);
 
   const dialogs = useMemo<Dialogs>(
     () => ({
@@ -195,11 +168,9 @@ export function useAppModals(): AppModals {
 
   return {
     dialogs,
-    exportFlow,
     trackSave,
     update,
     stopExportPrompt,
-    openExport,
     openTrackSave,
     restartUpdate,
     answerStopExport,

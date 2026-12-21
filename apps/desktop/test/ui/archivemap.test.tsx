@@ -5,7 +5,7 @@ import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { project, unproject } from 'drone-path-core/geo';
 
-import type { ArchiveFlightDto, ArchiveNearHit } from '../../shared/ipc.js';
+import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import { ArchiveMap } from '../../ui/components/ArchiveMap.js';
 import type { ArchiveMapProps } from '../../ui/components/ArchiveMap.js';
 import { computeItemsBounds, extractClipSpatialItems } from '../../ui/lib/archivecluster.js';
@@ -262,7 +262,7 @@ describe('ArchiveMap', () => {
     expect(onPointQuery).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(onSelectClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
-    expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6, lon: 14.2 }, 50);
+    expect(onPointQuery).not.toHaveBeenCalled();
     rerender(
       <LibraryArchiveMap flights={FLIGHTS} style="satellite" selectedClipPath={FLIGHTS[0].clips[0].path}
         onSelectClip={onSelectClip} onPointQuery={onPointQuery} />,
@@ -403,29 +403,27 @@ describe('ArchiveMap', () => {
     expect(leafletMock.startMarkers[0].point).toEqual([46.6, 14.2]);
   });
 
-  it.each([false, true])('keeps coincident starts reachable with point results open: %s', async (pointResultsOpen) => {
+  it.each([false, true])('keeps coincident starts reachable with a landmark pin dropped: %s', async (pinDropped) => {
     const clip = FLIGHTS[0].clips[0];
     const onSelectClip = vi.fn();
     render(<LibraryArchiveMap flights={[{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }]}
       style="satellite" selectedClipPath={null} onSelectClip={onSelectClip}
-      pointQueryCoord={pointResultsOpen ? { lat: 46.6, lon: 14.2 } : null}
+      pointQueryCoord={pinDropped ? { lat: 46.6, lon: 14.2 } : null}
       initialMapView={{ center: { lat: 46.6, lon: 14.2 }, zoom: 19 }} />);
     await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
     const button = (leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html;
     expect(button.textContent).toBe('2');
     fireEvent.focus(button);
-    if (pointResultsOpen) {
-      expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
+    if (pinDropped) {
+      expect(screen.getByText('46.6000° N, 14.2000° E')).toBeTruthy();
     } else {
       expect(screen.getByRole('status').textContent).toContain('Click to choose a recording');
     }
     fireEvent.click(button);
     expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'second.mp4' }));
     expect(onSelectClip).toHaveBeenCalledWith('second.mp4');
     expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
-    if (pointResultsOpen) expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
   });
 
   it('does not overlap start-count bubbles when greedy cluster centers coincide', async () => {
@@ -580,498 +578,153 @@ describe('ArchiveMap', () => {
     expect(second).toBeLessThan(first);
   });
 
-  it('exposes the point search toggle, prompt, and cancel control in keyboard order', async () => {
-    const onToggle = vi.fn();
+  it('drops a landmark pin on empty map click and queries at 250 m without resetting the view', async () => {
+    const onPointQuery = vi.fn();
     render(
       <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onStyleChange={vi.fn()}
-        pointQueryActive
-        onTogglePointQuery={onToggle}
+        onPointQuery={onPointQuery}
       />,
     );
 
-    const canvas = await screen.findByTestId('archive-map-canvas');
-    const toggle = screen.getByRole('button', { name: 'What filmed here?' });
-    const cancel = screen.getByRole('button', { name: 'Cancel' });
-    expect(canvas.classList.contains('is-point-query')).toBe(true);
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Select a point on the map')).toBeTruthy();
-    const toolbar = toggle.parentElement!;
-    expect([...toolbar.querySelectorAll('button')]).toEqual([
-      screen.getByRole('button', { name: 'Map style' }),
-      toggle,
-      cancel,
-    ]);
-    fireEvent.click(cancel);
-    expect(onToggle).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(toggle);
+    await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+    const setViewBefore = leafletMock.fakeMap.setView.mock.calls.length;
+    const fitBoundsBefore = leafletMock.fakeMap.fitBounds.mock.calls.length;
+
+    act(() => {
+      leafletMock.triggerMap('click', { latlng: { lat: 46.7554, lng: 14.4532 } });
+    });
+
+    await waitFor(() =>
+      expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.7554, lon: 14.4532 }, 250),
+    );
+    expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(setViewBefore);
+    expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(fitBoundsBefore);
   });
 
-  describe('point search from the keyboard', () => {
-    function renderPointSearch(props: Partial<Parameters<typeof ArchiveMap>[0]> = {}) {
+  it('cancels the landmark query when the user double-clicks to zoom', async () => {
+    vi.useFakeTimers();
+    try {
       const onPointQuery = vi.fn();
-      const onTogglePointQuery = vi.fn();
-      const element = (overrides: Partial<Parameters<typeof ArchiveMap>[0]>) => (
+      render(
         <LibraryArchiveMap
           flights={FLIGHTS}
           style="satellite"
           selectedClipPath={null}
           onSelectClip={vi.fn()}
-          onTogglePointQuery={onTogglePointQuery}
           onPointQuery={onPointQuery}
-          {...props}
-          {...overrides}
-        />
+        />,
       );
-      const view = render(element({}));
-      return { ...view, onPointQuery, onTogglePointQuery, rerenderWith: (overrides: Partial<Parameters<typeof ArchiveMap>[0]>) => view.rerender(element(overrides)) };
-    }
 
-    it('moves focus to the map when the search starts', async () => {
-      const { rerenderWith } = renderPointSearch({ pointQueryActive: false });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
 
-      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
-      rerenderWith({ pointQueryActive: true });
-
-      expect(document.activeElement).toBe(canvas);
-      expect(canvas.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
-    });
-
-    it('shows the keyboard instructions and center reticle only while the map has keyboard focus', async () => {
-      renderPointSearch({ pointQueryActive: true });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-      const reticle = () => document.querySelector('.archive-map-reticle');
-      expect(screen.getByRole('status').textContent).toBe('Select a point on the map');
-      expect(reticle()).toBeNull();
-
-      act(() => canvas.focus());
-      expect(screen.getByRole('status').textContent).toBe('Aim with the arrow keys, then press Enter');
-      expect(reticle()).not.toBeNull();
-
-      act(() => canvas.blur());
-      expect(screen.getByRole('status').textContent).toBe('Select a point on the map');
-      expect(reticle()).toBeNull();
-    });
-
-    it.for(['Enter', ' '])('searches at the map center when %j is pressed on the map', async (key) => {
-      const { onPointQuery } = renderPointSearch({ pointQueryActive: true });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
-      act(() => leafletMock.fakeMap.setView([46.6195, 14.2635], 17));
-
-      fireEvent.keyDown(canvas, { key });
-
-      expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6195, lon: 14.2635 }, 50);
-    });
-
-    it('ignores Enter on the map while the search is off or a map control has focus', async () => {
-      const { onPointQuery, rerenderWith } = renderPointSearch({ pointQueryActive: false });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-      await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
-      fireEvent.keyDown(canvas, { key: 'Enter' });
-
-      rerenderWith({ pointQueryActive: true });
-      const control = document.createElement('button');
-      canvas.append(control);
-      fireEvent.keyDown(control, { key: 'Enter' });
+      act(() => {
+        leafletMock.triggerMap('click', {
+          latlng: { lat: 46.7554, lng: 14.4532 },
+          originalEvent: { detail: 1 },
+        });
+        leafletMock.triggerMap('click', {
+          latlng: { lat: 46.7554, lng: 14.4532 },
+          originalEvent: { detail: 2 },
+        });
+        leafletMock.triggerMap('dblclick', { latlng: { lat: 46.7554, lng: 14.4532 } });
+        vi.advanceTimersByTime(300);
+      });
 
       expect(onPointQuery).not.toHaveBeenCalled();
-    });
-
-    it('closes open point results when the search starts', async () => {
-      const onClearPointQuery = vi.fn();
-      renderPointSearch({
-        pointQueryActive: false,
-        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
-        pointHits: [],
-        onClearPointQuery,
-      });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-
-      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
-
-      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
-      expect(document.activeElement).toBe(canvas);
-    });
-
-    it('closes the shared-start chooser when the search starts', async () => {
-      const clip = FLIGHTS[0].clips[0];
-      const { rerenderWith } = renderPointSearch({
-        flights: [{ flightId: 'shared', clips: [clip, { ...clip, path: 'second.mp4' }] }],
-        initialMapView: { center: { lat: 46.6, lon: 14.2 }, zoom: 19 },
-        pointQueryActive: false,
-      });
-      await waitFor(() => expect(leafletMock.startMarkers).toHaveLength(1));
-      fireEvent.click((leafletMock.startMarkers[0].options.icon as { html: HTMLButtonElement }).html);
-      expect(screen.getByRole('region', { name: 'Recordings at this start' })).toBeTruthy();
-
-      fireEvent.click(screen.getByRole('button', { name: 'What filmed here?' }));
-      rerenderWith({ pointQueryActive: true });
-
-      expect(screen.queryByRole('region', { name: 'Recordings at this start' })).toBeNull();
-      expect(document.activeElement).toBe(screen.getByTestId('archive-map-canvas'));
-    });
-
-    it('leaves the search with Escape before a point is chosen and returns focus to the toggle', async () => {
-      const { onTogglePointQuery } = renderPointSearch({ pointQueryActive: true });
-      const canvas = await screen.findByTestId('archive-map-canvas');
-      canvas.focus();
-
-      fireEvent.keyDown(canvas, { key: 'Escape' });
-
-      expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'What filmed here?' }));
-    });
-
-    it('closes only the results with Escape once a point is chosen', async () => {
-      const onClearPointQuery = vi.fn();
-      const { onTogglePointQuery } = renderPointSearch({
-        pointQueryActive: true,
-        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
-        pointHits: [],
-        onClearPointQuery,
-      });
-      const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
-
-      fireEvent.keyDown(popover, { key: 'Escape' });
-
-      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
-      expect(onTogglePointQuery).not.toHaveBeenCalled();
-    });
-
-    it('keeps focus on the map after closing restored results so Escape still leaves the search', async () => {
-      const onClearPointQuery = vi.fn();
-      const { onTogglePointQuery, rerenderWith } = renderPointSearch({
-        pointQueryActive: true,
-        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
-        pointHits: [],
-        onClearPointQuery,
-      });
-      const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
-      const canvas = screen.getByTestId('archive-map-canvas');
-
-      fireEvent.keyDown(popover, { key: 'Escape' });
-      rerenderWith({ pointQueryCoord: null, pointHits: null });
-
-      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
-      expect(document.activeElement).toBe(canvas);
-      fireEvent.keyDown(canvas, { key: 'Escape' });
-      expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves focus on another control when Escape closes the results from there', async () => {
-      const onClearPointQuery = vi.fn();
-      renderPointSearch({
-        pointQueryActive: true,
-        pointQueryCoord: { lat: 46.6195, lon: 14.2635 },
-        pointHits: [],
-        onClearPointQuery,
-      });
-      await screen.findByRole('region', { name: 'Recordings at selected point' });
-      const toggle = screen.getByRole('button', { name: 'What filmed here?' });
-      toggle.focus();
-
-      fireEvent.keyDown(toggle, { key: 'Escape' });
-
-      expect(onClearPointQuery).toHaveBeenCalledTimes(1);
-      expect(document.activeElement).toBe(toggle);
-    });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('queries point on track click without resetting view and toggles ground point-query mode', async () => {
-    const onSelectClip = vi.fn();
+  it.for(['Enter', ' '])('queries the map center at 250 m when %j is pressed on the map canvas', async (key) => {
     const onPointQuery = vi.fn();
-    const onTogglePointQuery = vi.fn();
-    const { rerender } = render(
-      <LibraryArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={onSelectClip}
-        pointQueryActive={false}
-        onTogglePointQuery={onTogglePointQuery}
-        onPointQuery={onPointQuery}
-      />,
-    );
-
-    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
-    const fitsBefore = leafletMock.fakeMap.fitBounds.mock.calls.length;
-
-    // Ground click does nothing while point-query mode is off.
-    act(() => {
-      leafletMock.triggerMap('click', { latlng: { lat: 46.602, lng: 14.202 } });
-    });
-    expect(onPointQuery).not.toHaveBeenCalled();
-
-    // Track polyline click selects the clip and queries the clicked coordinate.
-    act(() => {
-      leafletMock.polylines[0].trigger('click', { latlng: { lat: 46.603, lng: 14.203 } });
-    });
-    expect(onSelectClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4');
-    expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.603, lon: 14.203 }, expect.any(Number));
-    expect(leafletMock.fakeMap.fitBounds.mock.calls.length).toBe(fitsBefore);
-
-    const toggle = screen.getByRole('button', { name: 'What filmed here?' });
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(toggle);
-    expect(onTogglePointQuery).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <LibraryArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={onSelectClip}
-        pointQueryActive={true}
-        onTogglePointQuery={onTogglePointQuery}
-        onPointQuery={onPointQuery}
-        pointQueryCoord={{ lat: 46.604, lon: 14.204 }}
-        pointHits={[]}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'What filmed here?' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByText('Select a point on the map')).toBeNull();
-    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledWith(
-      [46.604, 14.204], { padding: [64, 49], animate: false },
-    );
-    leafletMock.fakeMap.panInside.mockClear();
-    act(() => leafletMock.triggerMap('resize', {}));
-    expect(leafletMock.fakeMap.panInside).toHaveBeenCalledOnce();
-    const tray = screen.getByRole('region', { name: 'Recordings at selected point' });
-    tray.scrollTop = 24;
-    fireEvent.click(screen.getByRole('button', { name: 'Change point' }));
-    expect(screen.queryByRole('region', { name: 'Recordings at selected point' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    fireEvent.keyDown(screen.getByTestId('archive-map-canvas'), { key: 'Escape' });
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change point' }));
-    expect(screen.getByRole('region', { name: 'Recordings at selected point' }).scrollTop).toBe(24);
-    expect(leafletMock.L.circleMarker).toHaveBeenCalledWith(
-      [46.604, 14.204],
-      expect.objectContaining({ interactive: false }),
-    );
-    const focusMarker = leafletMock.circleMarkers.at(-1)!;
-
-    act(() => {
-      leafletMock.triggerMap('click', { latlng: { lat: 46.608, lng: 14.208 } });
-    });
-    expect(onPointQuery).toHaveBeenLastCalledWith({ lat: 46.608, lon: 14.208 }, expect.any(Number));
-
-    rerender(
-      <LibraryArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={onSelectClip}
-        pointQueryActive={true}
-        onTogglePointQuery={onTogglePointQuery}
-        onPointQuery={onPointQuery}
-        pointQueryCoord={null}
-        pointHits={null}
-      />,
-    );
-    expect(focusMarker.remove).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders ranked track and gaze hits in popover, seeks on click, handles offline hits, and supports empty dismissal', async () => {
-    const onOpenClip = vi.fn();
-    const onClearPointQuery = vi.fn();
-    const hits: ArchiveNearHit[] = [
-      {
-        clip: FLIGHTS[0].clips[0],
-        tSec: 65,
-        distanceM: 0,
-        matchType: 'gaze',
-      },
-      {
-        clip: {
-          ...FLIGHTS[0].clips[0],
-          path: 'E:\\Flights\\DJI_0003.MP4',
-        },
-        tSec: 12,
-        distanceM: 42.4,
-        matchType: 'track',
-      },
-      {
-        clip: FLIGHTS[0].clips[1],
-        tSec: 8,
-        distanceM: 18,
-        matchType: 'track',
-      },
-    ];
-
-    const { rerender } = render(
-      <LibraryArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={vi.fn()}
-        onOpenClip={onOpenClip}
-        pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
-        pointHits={hits}
-        pointQueryLoading={false}
-        onClearPointQuery={onClearPointQuery}
-      />,
-    );
-
-    const popover = await screen.findByRole('region', { name: 'Recordings at selected point' });
-    expect(popover.textContent).toContain('Camera view');
-    expect(popover.textContent).toContain('Track');
-    expect(popover.textContent).toContain('1:05');
-    expect(popover.textContent).toContain('0:12');
-    expect(popover.textContent).toContain('0 m');
-    expect(popover.textContent).toContain('42 m');
-
-    const gazeHitBtn = screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 1:05 in Review' });
-    fireEvent.click(gazeHitBtn);
-    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4', 65, { lat: 46.605, lon: 14.205 });
-
-    const trackHitBtn = screen.getByRole('button', { name: 'Open DJI_0003.MP4 at 0:12 in Review' });
-    fireEvent.click(trackHitBtn);
-    expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0003.MP4', 12, { lat: 46.605, lon: 14.205 });
-
-    const offlineBtn = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'DJI_0002.MP4 at 0:08 (offline)',
-    });
-    expect(offlineBtn.getAttribute('aria-disabled')).toBe('true');
-    expect(offlineBtn.disabled).toBe(false);
-    fireEvent.click(offlineBtn);
-    expect(onOpenClip).toHaveBeenCalledTimes(2);
-    expect(offlineBtn.textContent).toContain('Offline');
-    expect(offlineBtn.textContent).toContain('Offline or missing. Reconnect the drive or rescan to open.');
-
-    // Escape closes popover.
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(onClearPointQuery).toHaveBeenCalledTimes(1);
-
-    // Empty hits show non-blocking feedback without clearing map polylines.
-    rerender(
-      <LibraryArchiveMap
-        flights={FLIGHTS}
-        style="satellite"
-        selectedClipPath={null}
-        onSelectClip={vi.fn()}
-        onOpenClip={onOpenClip}
-        pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
-        pointHits={[]}
-        pointQueryLoading={false}
-        onClearPointQuery={onClearPointQuery}
-      />,
-    );
-    expect(screen.getByText('No recordings passed near or filmed this spot.')).toBeTruthy();
-    expect(leafletMock.polylines).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClearPointQuery).toHaveBeenCalledTimes(2);
-  });
-
-  it('previews indexed gaze footprints on hover and focus (including offline clips) without panning or zooming', async () => {
-    const onOpenClip = vi.fn();
-    const onlineFootprint = [
-      { lat: 46.604, lon: 14.204 },
-      { lat: 46.604, lon: 14.206 },
-      { lat: 46.606, lon: 14.206 },
-      { lat: 46.606, lon: 14.204 },
-    ];
-    const offlineFootprint = [
-      { lat: 46.603, lon: 14.203 },
-      { lat: 46.603, lon: 14.207 },
-      { lat: 46.607, lon: 14.207 },
-      { lat: 46.607, lon: 14.203 },
-    ];
-    const hits: ArchiveNearHit[] = [
-      {
-        clip: FLIGHTS[0].clips[0],
-        tSec: 49,
-        distanceM: 0,
-        matchType: 'gaze',
-        footprint: onlineFootprint,
-      },
-      {
-        clip: { ...FLIGHTS[0].clips[0], path: 'E:\\Flights\\DJI_0003.MP4' },
-        tSec: 12,
-        distanceM: 25,
-        matchType: 'track',
-      },
-      {
-        clip: FLIGHTS[0].clips[1],
-        tSec: 19,
-        distanceM: 0,
-        matchType: 'gaze',
-        footprint: offlineFootprint,
-      },
-    ];
-
     render(
       <LibraryArchiveMap
         flights={FLIGHTS}
         style="satellite"
         selectedClipPath={null}
         onSelectClip={vi.fn()}
-        onOpenClip={onOpenClip}
-        pointQueryCoord={{ lat: 46.605, lon: 14.205 }}
-        pointHits={hits}
-        pointQueryLoading={false}
-        onClearPointQuery={vi.fn()}
+        onPointQuery={onPointQuery}
+      />,
+    );
+    const canvas = await screen.findByTestId('archive-map-canvas');
+    await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+    act(() => leafletMock.fakeMap.setView([46.6195, 14.2635], 17));
+
+    fireEvent.keyDown(canvas, { key });
+    expect(onPointQuery).toHaveBeenCalledWith({ lat: 46.6195, lon: 14.2635 }, 250);
+
+    const control = document.createElement('button');
+    canvas.append(control);
+    fireEvent.keyDown(control, { key });
+    expect(onPointQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders landmark pin, coordinate pill, and camera view cones with toggle control', async () => {
+    const onToggleCameraCones = vi.fn();
+    const coneFootprint = [
+      { lat: 46.604, lon: 14.204 },
+      { lat: 46.604, lon: 14.206 },
+      { lat: 46.606, lon: 14.206 },
+      { lat: 46.606, lon: 14.204 },
+    ];
+    const coneFootprint2 = [
+      { lat: 46.601, lon: 14.201 },
+      { lat: 46.601, lon: 14.207 },
+      { lat: 46.607, lon: 14.207 },
+      { lat: 46.607, lon: 14.201 },
+    ];
+    const gazeCones = [
+      { key: `${FLIGHTS[0].clips[0].path}#10-15`, clipPath: FLIGHTS[0].clips[0].path, footprint: coneFootprint },
+      { key: `${FLIGHTS[0].clips[0].path}#30-35`, clipPath: FLIGHTS[0].clips[0].path, footprint: coneFootprint2 },
+    ];
+
+    const { rerender } = render(
+      <LibraryArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={null}
+        onSelectClip={vi.fn()}
+        pointQueryCoord={{ lat: 46.7554, lon: 14.4532 }}
+        gazeCones={gazeCones}
+        hoveredShotKey={`${FLIGHTS[0].clips[0].path}#30-35`}
+        showCameraCones={true}
+        onToggleCameraCones={onToggleCameraCones}
       />,
     );
 
-    await screen.findByRole('region', { name: 'Recordings at selected point' });
-    await waitFor(() => expect(leafletMock.circleMarkers.length).toBeGreaterThan(0));
-    const queryPin = leafletMock.circleMarkers.at(-1)!;
-    const setViewCalls = leafletMock.fakeMap.setView.mock.calls.length;
-    const fitBoundsCalls = leafletMock.fakeMap.fitBounds.mock.calls.length;
+    await waitFor(() => expect(leafletMock.polygons.length).toBeGreaterThanOrEqual(4));
+    expect(screen.getByText('46.7554° N, 14.4532° E')).toBeTruthy();
+    const activeCones = leafletMock.polygons.filter((p) => p.options.fillOpacity === 0.32);
+    const inactiveCones = leafletMock.polygons.filter((p) => p.options.fillOpacity === 0.16);
+    expect(activeCones).toHaveLength(1);
+    expect(inactiveCones).toHaveLength(1);
 
-    const onlineGazeBtn = screen.getByRole('button', { name: 'Open DJI_0001.MP4 at 0:49 in Review' });
-    const trackBtn = screen.getByRole('button', { name: 'Open DJI_0003.MP4 at 0:12 in Review' });
-    const offlineGazeBtn = screen.getByRole('button', { name: 'DJI_0002.MP4 at 0:19 (offline)' });
+    const conesBtn = screen.getByRole('button', { name: 'Camera view cones' });
+    expect(conesBtn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(conesBtn);
+    expect(onToggleCameraCones).toHaveBeenCalledTimes(1);
 
-    // Keyboard focus on a Camera view match renders one non-interactive footprint (halo + fill) and keeps the pin on top.
-    fireEvent.focus(onlineGazeBtn);
-    expect(leafletMock.polygons).toHaveLength(2);
-    expect(leafletMock.polygons[0].options.interactive).toBe(false);
-    expect(leafletMock.polygons[1].options.interactive).toBe(false);
-    expect(leafletMock.polygons[1].options.color).toBe('#7fa3c4');
-    expect(queryPin.bringToFront).toHaveBeenCalled();
-    expect(leafletMock.fakeMap.setView).toHaveBeenCalledTimes(setViewCalls);
-    expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(fitBoundsCalls);
-    expect(onOpenClip).not.toHaveBeenCalled();
-
-    // Focusing a track-only match clears the preview while leaving the query pin intact.
-    const firstPreview = [...leafletMock.polygons];
-    fireEvent.focus(trackBtn);
-    expect(firstPreview[0].remove).toHaveBeenCalled();
-    expect(firstPreview[1].remove).toHaveBeenCalled();
-    expect(queryPin.remove).not.toHaveBeenCalled();
-
-    // Focusing an offline Camera view match previews its cached footprint without opening playback.
-    fireEvent.focus(offlineGazeBtn);
-    expect(leafletMock.polygons).toHaveLength(4);
-    expect(leafletMock.polygons[3].options._points).toEqual([
-      [46.603, 14.203],
-      [46.603, 14.207],
-      [46.607, 14.207],
-      [46.607, 14.203],
-    ]);
-    fireEvent.click(offlineGazeBtn);
-    expect(onOpenClip).not.toHaveBeenCalled();
-
-    // Pointer hover and mouse leave also show and clear the preview.
-    const offlinePreview = leafletMock.polygons.slice(2, 4);
-    fireEvent.mouseEnter(onlineGazeBtn);
-    expect(offlinePreview[0].remove).toHaveBeenCalled();
-    expect(leafletMock.polygons).toHaveLength(6);
-    const hoverPreview = leafletMock.polygons.slice(4, 6);
-    fireEvent.mouseLeave(onlineGazeBtn.closest('ul')!);
-    expect(hoverPreview[0].remove).toHaveBeenCalled();
-    expect(hoverPreview[1].remove).toHaveBeenCalled();
+    const renderedPolygons = [...leafletMock.polygons];
+    rerender(
+      <LibraryArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={null}
+        onSelectClip={vi.fn()}
+        pointQueryCoord={{ lat: 46.7554, lon: 14.4532 }}
+        gazeCones={gazeCones}
+        showCameraCones={false}
+        onToggleCameraCones={onToggleCameraCones}
+      />,
+    );
+    expect(renderedPolygons[0].remove).toHaveBeenCalled();
   });
 
   it('shows Preparing map… while map initializes or tile layer emits loading and hides it on load', async () => {

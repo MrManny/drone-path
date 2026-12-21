@@ -13,6 +13,7 @@ import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation'
 import { bboxIntersects, longitudeRanges, resolveTrackBbox } from 'drone-path-core/spatial';
 
 import { zonedTimeMs } from './camera-time.js';
+import { parseFlightName } from './flight-names.js';
 import { gazeBbox } from './gaze.js';
 import type { GazeSample, TrackSegmentBounds } from './gaze.js';
 import { groupSamples } from './scan-track.js';
@@ -22,7 +23,7 @@ import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 9;
+export const ARCHIVE_SCHEMA_VERSION = 10;
 export const CLIP_FINGERPRINT_VERSION = 1;
 
 export function archiveClipKey(filePath: string): string {
@@ -396,6 +397,14 @@ const TAGS_SCHEMA = `
   CREATE INDEX clip_tags_by_tag ON clip_tags(tag_key);
 `;
 
+const FLIGHT_NAMES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS flight_names (
+    flight_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+`;
+
 const CLIP_TAG_IDENTITY = 'clip_tags.file_name = clips.file_name AND clip_tags.size = clips.size';
 const CLIP_TAGS_COLUMN = `(SELECT json_group_array(tag ORDER BY tag_key) FROM clip_tags
   WHERE ${CLIP_TAG_IDENTITY}) AS tags_json`;
@@ -555,6 +564,7 @@ export class ArchiveStore {
       if (version < 2) {
         this.db.exec(FLIGHT_SCHEMA);
         if (version === 1) {
+          this.db.exec(FLIGHT_NAMES_SCHEMA);
           this.addListingColumns();
           this.refreshFlights();
         }
@@ -591,6 +601,9 @@ export class ArchiveStore {
         if (!columns.some((col) => col.name === 'camera_indexed')) {
           this.db.exec('ALTER TABLE clip_gaze ADD COLUMN camera_indexed INTEGER NOT NULL DEFAULT 0');
         }
+      }
+      if (version < 10) {
+        this.db.exec(FLIGHT_NAMES_SCHEMA);
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
@@ -1127,6 +1140,16 @@ export class ArchiveStore {
     return rows.map(decodeSharpnessSample);
   }
 
+  readClipSegments(key: string): KinematicShot[] {
+    const rows = this.all<SegmentRow>(`
+      SELECT ${SEGMENT_COLUMNS}
+      FROM segments
+      WHERE clip_key = ?
+      ORDER BY segment_index ASC
+    `, key);
+    return rows.map(decodeSegment);
+  }
+
   /** With `tracklessOnly`, each result's `clip.record.track` is empty. */
   listSegments(
     filters: Omit<ClipFilter, 'segmentFilter'> & SegmentFilter & Pick<ClipQuery, 'tracklessOnly'> = {},
@@ -1287,12 +1310,64 @@ export class ArchiveStore {
     return new Map(rows.map(({ flight_id, camera_time }) => [flight_id, camera_time]));
   }
 
+  readFlightNames(flightIds?: readonly string[]): Map<string, string> {
+    if (flightIds !== undefined && flightIds.length === 0) return new Map();
+    const rows = flightIds === undefined
+      ? this.all<{ flight_id: string; name: string }>('SELECT flight_id, name FROM flight_names')
+      : this.all<{ flight_id: string; name: string }>(`
+          SELECT flight_id, name FROM flight_names
+          WHERE flight_id IN (SELECT value FROM json_each(?))
+        `, JSON.stringify(flightIds));
+    return new Map(rows.map(({ flight_id, name }) => [flight_id, name]));
+  }
+
+  setFlightName(flightId: string, name: string | null): string | null {
+    const normalized = parseFlightName(name);
+    return this.transaction('BEGIN IMMEDIATE', () => {
+      const exists = this.get<{ present: number }>(
+        'SELECT 1 AS present FROM clip_flights WHERE flight_id = ? LIMIT 1',
+        flightId,
+      );
+      if (!exists) throw new Error(`flight is not indexed: ${flightId}`);
+      const existing = this.get<{ name: string }>(
+        'SELECT name FROM flight_names WHERE flight_id = ?',
+        flightId,
+      );
+      let changed = false;
+      if (normalized === null) {
+        if (existing !== undefined) {
+          this.statement('DELETE FROM flight_names WHERE flight_id = ?').run(flightId);
+          changed = true;
+        }
+      } else if (existing?.name !== normalized) {
+        this.statement(`
+          INSERT INTO flight_names (flight_id, name, updated_at) VALUES (?, ?, ?)
+          ON CONFLICT (flight_id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+        `).run(flightId, normalized, Date.now());
+        changed = true;
+      }
+      if (changed) this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      return normalized;
+    });
+  }
+
   /** Regroup the streams that hold `changedKeys` (every clip when omitted); other memberships cannot change. */
   private refreshFlights(changedKeys?: readonly string[]): void {
     const keys = changedKeys === undefined ? undefined : this.clipKeysInDirectories(changedKeys);
-    if (keys?.length === 0) return;
+    if (keys?.length === 0) {
+      this.pruneOrphanedFlightNames();
+      return;
+    }
     const filter = keys === undefined ? '' : 'WHERE clip_key IN (SELECT value FROM json_each(?))';
     const params = keys === undefined ? [] : [JSON.stringify(keys)];
+    const previousNameRows = this.all<{ clip_key: string; name: string; updated_at: number }>(`
+      SELECT clip_flights.clip_key, flight_names.name, flight_names.updated_at
+      FROM clip_flights JOIN flight_names USING (flight_id)
+      ${keys === undefined ? '' : 'WHERE clip_flights.clip_key IN (SELECT value FROM json_each(?))'}
+    `, ...params);
+    const previousNamesByClip = new Map(
+      previousNameRows.map(({ clip_key, name, updated_at }) => [clip_key, { name, updatedAt: updated_at }]),
+    );
     const rows = this.all<FlightInputRow>(`
       SELECT clip.clip_key, clip.size, clip.camera_time, clip.duration_sec,
         first_fix.lat AS first_lat, first_fix.lon AS first_lon, first_fix.t_sec AS first_t_sec,
@@ -1322,6 +1397,44 @@ export class ArchiveStore {
     else this.db.prepare('DELETE FROM clip_flights WHERE clip_key IN (SELECT value FROM json_each(?))').run(params[0]);
     const add = this.db.prepare('INSERT INTO clip_flights VALUES (?, ?, ?, ?)');
     for (const { key, flightId, order, splitFromKey } of memberships) add.run(key, flightId, order, splitFromKey);
+    if (previousNamesByClip.size > 0) {
+      this.inheritFlightNames(memberships, previousNamesByClip);
+    }
+    this.pruneOrphanedFlightNames();
+  }
+
+  private inheritFlightNames(
+    memberships: readonly FlightMembership[],
+    previousNamesByClip: ReadonlyMap<string, { name: string; updatedAt: number }>,
+  ): void {
+    const byFlight = new Map<string, FlightMembership[]>();
+    for (const membership of memberships) {
+      const list = byFlight.get(membership.flightId);
+      if (list) list.push(membership);
+      else byFlight.set(membership.flightId, [membership]);
+    }
+    const existingIds = new Set(this.readFlightNames([...byFlight.keys()]).keys());
+    const insertName = this.statement(
+      'INSERT OR IGNORE INTO flight_names (flight_id, name, updated_at) VALUES (?, ?, ?)',
+    );
+    for (const [flightId, members] of byFlight) {
+      if (existingIds.has(flightId)) continue;
+      members.sort((a, b) => a.order - b.order);
+      for (const member of members) {
+        const inherited = previousNamesByClip.get(member.key);
+        if (inherited) {
+          insertName.run(flightId, inherited.name, inherited.updatedAt);
+          break;
+        }
+      }
+    }
+  }
+
+  private pruneOrphanedFlightNames(): void {
+    this.db.exec(`
+      DELETE FROM flight_names
+      WHERE NOT EXISTS (SELECT 1 FROM clip_flights WHERE clip_flights.flight_id = flight_names.flight_id)
+    `);
   }
 
   /** Flight streams never span directories (`groupFlights` partitions by `path.dirname`). */

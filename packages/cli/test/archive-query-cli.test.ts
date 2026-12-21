@@ -90,6 +90,11 @@ it('collects each repeatable --tag for list and near', async () => {
 });
 
 it('routes shots-at filters, sort order, and repeatable tags as JSON', async () => {
+  const sampleFootprint = [
+    { lat: 46.755, lon: 14.453 },
+    { lat: 46.756, lon: 14.453 },
+    { lat: 46.756, lon: 14.454 },
+  ];
   const match: PointShotMatch = {
     clip: { ...clip, path: 'pier.mp4', availability: 'offline' },
     clipKey: 'pier.mp4',
@@ -102,6 +107,7 @@ it('routes shots-at filters, sort order, and repeatable tags as JSON', async () 
     meanCenterDistancePct: 10,
     framingStability: 0.98,
     closestSampleTimeSec: 32,
+    footprint: sampleFootprint,
   };
   vi.mocked(findShotsAtPoint).mockReturnValue([match]);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -151,6 +157,11 @@ it('supports negative shots-at coordinates, empty JSON arrays, and readable outp
   expect(output.mock.calls).toEqual([['[]\n']]);
 
   output.mockClear();
+  const sampleFootprint = [
+    { lat: 46.755, lon: 14.453 },
+    { lat: 46.756, lon: 14.453 },
+    { lat: 46.756, lon: 14.454 },
+  ];
   vi.mocked(findShotsAtPoint).mockReturnValueOnce([
     {
       clip: { ...clip, path: 'pier.mp4', availability: 'online' },
@@ -164,6 +175,7 @@ it('supports negative shots-at coordinates, empty JSON arrays, and readable outp
       meanCenterDistancePct: 12.34,
       framingStability: 0.95,
       closestSampleTimeSec: 13.5,
+      footprint: sampleFootprint,
     },
     {
       clip: { ...clip, path: 'legacy.mp4', availability: 'offline' },
@@ -177,6 +189,7 @@ it('supports negative shots-at coordinates, empty JSON arrays, and readable outp
       meanCenterDistancePct: null,
       framingStability: null,
       closestSampleTimeSec: null,
+      footprint: sampleFootprint,
     },
   ]);
 
@@ -287,6 +300,14 @@ it('keeps --group-by flight routing when combined with segment filters', async (
   expect(listArchiveFlights).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ segmentType: 'orbit' }));
   expect(listArchiveSegments).not.toHaveBeenCalled();
   expect(output.mock.calls).toEqual([[JSON.stringify(grouped) + '\n']]);
+});
+
+it('prints custom flight names in --group-by flight text and JSON output', async () => {
+  const grouped = [{ flightId: 'first', name: 'Hochosterwitz Castle', clips: [{ ...clip, splitFromKey: null }] }];
+  vi.mocked(listArchiveFlights).mockReturnValue(grouped);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  await main(['node', 'drone-path', 'archive', 'list', '--group-by', 'flight']);
+  expect(output.mock.calls[0]?.[0]).toBe('Flight Hochosterwitz Castle (first)\n');
 });
 
 it('routes archive export-markers through all list filters', async () => {

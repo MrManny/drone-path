@@ -3,26 +3,41 @@
 // dialog, the app:// scheme and process lifecycle only. All behavior lives in
 // the desktop backend and shared engine.
 
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 import { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } from 'electron';
 
 import { resolveAppAsset } from '../dist/appassets.js';
-import { appStateFile, archivePosterCacheDir, uiExportRoot } from '../dist/apppaths.js';
+import { appStateFile, archivePosterCacheDir, mapPresetsDir, uiExportRoot } from '../dist/apppaths.js';
 import { createArchivePosters } from '../dist/archiveposters.js';
 import { APP_ORIGIN, isAllowedAppUrl, resolveDevUrl } from '../dist/shared/appurls.js';
 import { createArchiveService, readArchiveSharpness } from '../dist/archiveservice.js';
 import { createAppSession } from '../dist/appsession.js';
+import { loadOfflineArchiveSession } from '../dist/offlinesession.js';
 import { DEFAULT_LOCALE, resolveLocale, translator } from '../dist/shared/desktop-i18n/messages.js';
+import { archiveDbPath } from 'drone-path-archive/paths';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
+import { createElectronRenderBrowser } from '../dist/electronbrowser.js';
 import { createExportRunner } from '../dist/exportjob.js';
+import { createMapPresetsStore } from '../dist/mappresets.js';
+import {
+  enforceDesktopMcpAllowedRoots,
+  parseDesktopMcpArgs,
+  resolveBundledMcpLauncher,
+  resolveBundledMcpModulePath,
+  rewriteDesktopMcpArgsWithAllowedRoots,
+} from '../dist/mcplauncher.js';
+import { createRenderQueue } from '../dist/renderqueue.js';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { planByteRange } from 'drone-path-engine/range';
+import { registerFallbackBrowserLauncher } from 'drone-path-engine/render';
 import {
   applySecurityHeaders,
   buildRendererCsp,
@@ -34,7 +49,9 @@ import { createShellController } from '../dist/shellcontroller.js';
 import {
   createAppStateStore,
   nodeExportIo,
+  nodeRenderQueueIo,
   nodeSessionIo,
+  readAppState,
   resolveDesktopConfig,
 } from '../dist/shellio.js';
 import { createTileTraffic } from 'drone-path-engine/tiles';
@@ -70,13 +87,17 @@ const SCHEME = 'app';
 /** @param {string} msg */
 const log = (msg) => process.stderr.write(`[drone-path] ${msg}\n`);
 
+const mcpArgs = parseDesktopMcpArgs(process.argv);
+
 // Must run before app ready so the scheme gets standard/secure semantics.
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: SCHEME,
-    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
-  },
-]);
+if (mcpArgs === null) {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+    },
+  ]);
+}
 
 // Resolved against this script's directory (works in a checkout and in
 // app.asar); app.getAppPath() does not point at the repo root when Electron
@@ -405,6 +426,7 @@ async function initServices(controller) {
   const tileTraffic = createTileTraffic(config.tileCache, app.isPackaged ? app.getVersion() : undefined);
   /** @type {(options: import('drone-path-engine/tiles').WarmOptions) => Promise<import('drone-path-engine/tiles').PrefetchStats>} */
   const tilePrefetch = (options) => tileTraffic.stream(options);
+  const execFileAsync = promisify(execFile);
   controller.attachSession(
     createAppSession({
       config,
@@ -415,6 +437,15 @@ async function initServices(controller) {
       onPrepareProgress: (progress) =>
         controller.sendToWindow(IPC_EVENT_CHANNELS.onPrepareProgress, progress),
       readSharpness: readArchiveSharpness,
+      loadOfflineSession: loadOfflineArchiveSession,
+      extractStillFrame: async (videoPath, outPath, tSec) => {
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        await execFileAsync(
+          tools.ffmpeg,
+          ['-hide_banner', '-loglevel', 'error', '-ss', String(tSec), '-i', videoPath, '-frames:v', '1', '-y', outPath],
+          { windowsHide: true },
+        );
+      },
     }),
   );
   const posters = createArchivePosters({
@@ -430,6 +461,8 @@ async function initServices(controller) {
       removeRootState: (dir) => controller.removeArchiveRootState(dir),
       onScanProgress: (progress) =>
         controller.sendToWindow(IPC_EVENT_CHANNELS.onArchiveScanProgress, progress),
+      onSharpnessProgress: (progress) =>
+        controller.sendToWindow(IPC_EVENT_CHANNELS.onSharpnessProgress, progress),
       log,
       deps: {
         getTools: async () => tools,
@@ -445,6 +478,17 @@ async function initServices(controller) {
         controller.sendToWindow(IPC_EVENT_CHANNELS.onExportCapture, progress),
       onDone: (outcome) => controller.handleExportDone(outcome),
       // An export warms tiles next to the live app: same queue, same budget.
+      deps: { prefetchTiles: tilePrefetch },
+    }),
+  );
+  controller.attachPresetsStore(createMapPresetsStore(mapPresetsDir(), log));
+  controller.attachRenderQueue(
+    createRenderQueue({
+      io: nodeRenderQueueIo,
+      log,
+      onUpdate: (state) => controller.handleRenderQueueUpdate(state),
+      onItemDone: (outPath, sidecarPath) =>
+        controller.handleRenderQueueItemDone(outPath, sidecarPath),
       deps: { prefetchTiles: tilePrefetch },
     }),
   );
@@ -518,12 +562,10 @@ function createWindow(controller, devUrl) {
   Menu.setApplicationMenu(null);
   const t = controller.translator();
   const win = new BrowserWindow({
-    width: 1600,
-    height: 950,
-    // The control bar needs ~1000px of min-content width; below this the
-    // right-hand buttons would become unreachable.
-    minWidth: 1024,
-    minHeight: 600,
+    width: 1620,
+    height: 960,
+    minWidth: 1000,
+    minHeight: 700,
     // Match --page in ui/app/globals.css so startup shows one background.
     backgroundColor: '#232323',
     // The loaded page's <title> takes over after load (ui/app/layout.tsx).
@@ -591,6 +633,15 @@ async function startup() {
       dismissStopExportPrompt: () => stopExportPrompter.answer(false),
       quitApp: () => app.quit(),
       log,
+      aiLauncher: resolveBundledMcpLauncher({
+        execPath: process.execPath,
+        isPackaged: app.isPackaged,
+        mainScriptPath: path.join(import.meta.dirname, 'main.mjs'),
+        platform: process.platform,
+        appImagePath: process.env.APPIMAGE,
+        portableExecutablePath: process.env.PORTABLE_EXECUTABLE_FILE,
+        defaultArchiveDbPath: archiveDbPath(),
+      }),
     });
     const tileTraffic = await initServices(controller);
     controller.attachUpdates(
@@ -628,4 +679,57 @@ async function startup() {
   }
 }
 
-app.whenReady().then(startup);
+function installElectronFallbackBrowser() {
+  registerFallbackBrowserLauncher({
+    label: 'electron-bundled',
+    launch: () =>
+      createElectronRenderBrowser({
+        whenReady: () => app.whenReady(),
+        createWindow: ({ width, height }) =>
+          new BrowserWindow({
+            width,
+            height,
+            useContentSize: true,
+            show: false,
+            frame: false,
+            webPreferences: {
+              offscreen: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          }),
+      }),
+  });
+}
+
+/**
+ * Runs the bundled headless stdio MCP server without creating any window.
+ * @param {string[]} args
+ */
+async function runDesktopMcp(args) {
+  // Closing a hidden offscreen fallback render window must not trigger
+  // Electron's default quit-on-last-window-closed behavior while stdio MCP is active.
+  app.on('window-all-closed', () => {});
+  try {
+    const appState = readAppState(appStateFile(), log);
+    const verifiedRoots = enforceDesktopMcpAllowedRoots(args, appState.aiAllowedFolders);
+    const canonicalArgs = rewriteDesktopMcpArgsWithAllowedRoots(args, verifiedRoots);
+    installElectronFallbackBrowser();
+    const mcpModulePath = resolveBundledMcpModulePath(import.meta.dirname);
+    const { runMcp } = await import(pathToFileURL(mcpModulePath).href);
+    await runMcp(canonicalArgs);
+    app.exit(0);
+  } catch (e) {
+    process.stderr.write(`${ERROR_PREFIX}${errorMessage(e)}\n`);
+    app.exit(1);
+  }
+}
+
+if (mcpArgs !== null) {
+  app.dock?.hide?.();
+  void runDesktopMcp(mcpArgs);
+} else {
+  installElectronFallbackBrowser();
+  app.whenReady().then(startup);
+}

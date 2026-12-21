@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/cli.d.ts",
       "default": "./dist/cli.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp-cli.d.ts",
+      "default": "./dist/mcp-cli.js"
     }
   },
   "bin": {

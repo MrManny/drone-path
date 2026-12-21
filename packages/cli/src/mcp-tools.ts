@@ -68,6 +68,7 @@ import { collectRecordings } from 'drone-path-engine/recordings';
 import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
+  assertWritablePathInAllowedRoots,
   canonicalizePath,
   createAllowedRootsFilter,
   findAllowedRoot,
@@ -171,7 +172,7 @@ function assertMcpCanOverwrite(file: string, kind: string): void {
 }
 
 function assertOutputPath(target: string, ctx: McpToolContext): string {
-  const resolved = assertPathInAllowedRoots(target, ctx.allowedRoots);
+  const resolved = assertWritablePathInAllowedRoots(target, ctx.allowedRoots);
   assertNotArchiveDb(resolved, ctx.archiveDb);
   return resolved;
 }
@@ -572,7 +573,7 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     'archive_list_flights',
     {
       description:
-        'List indexed recordings (without tracks) grouped into inferred flights matching optional filters, paginated by flight with limit and offset.',
+        'List indexed recordings (without tracks) grouped into inferred flights (including custom flight names when set) matching optional filters, paginated by flight with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
       annotations: {
         readOnlyHint: true,
@@ -1098,7 +1099,7 @@ function renderOverrides(
 function resolveRenderConfig(args: RenderMapVideoArgs, ctx: McpToolContext): RenderConfig {
   const outDir =
     args.outDir !== undefined
-      ? assertPathInAllowedRoots(args.outDir, ctx.allowedRoots)
+      ? assertWritablePathInAllowedRoots(args.outDir, ctx.allowedRoots)
       : undefined;
   const trackOut = args.trackOut !== undefined ? assertOutputPath(args.trackOut, ctx) : undefined;
   const { config } = resolveConfig({

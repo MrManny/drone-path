@@ -34,9 +34,7 @@ describe('useDialogs', () => {
   it.each<{ event: DialogEvent; active: DialogId }>([
     { event: { type: 'openHelp' }, active: 'help' },
     { event: { type: 'openAbout' }, active: 'about' },
-    { event: { type: 'openMapAppearance' }, active: 'map-appearance' },
     { event: { type: 'openSettings' }, active: 'settings' },
-    { event: { type: 'openExport' }, active: 'export' },
     { event: { type: 'openTrackSave' }, active: 'track-save' },
     { event: { type: 'openUpdate' }, active: 'update' },
   ])('opens $active on $event.type and closes back to closed', ({ event, active }) => {
@@ -53,7 +51,7 @@ describe('useDialogs', () => {
   it('derives dismissible from the active operation busy predicate and locks close while busy', () => {
     let busy = false;
     const { result, rerender, send } = mountDialogs(() => busy);
-    send({ type: 'openExport' });
+    send({ type: 'openTrackSave' });
     expect(result.current.dismissible).toBe(true);
 
     busy = true;
@@ -62,7 +60,7 @@ describe('useDialogs', () => {
 
     send({ type: 'close' });
     send({ type: 'openAbout' });
-    expect(result.current.active).toBe('export');
+    expect(result.current.active).toBe('track-save');
 
     busy = false;
     rerender({ busyFn: () => busy });
@@ -83,7 +81,7 @@ describe('useDialogs', () => {
     const { result, send } = mountDialogs();
     send({ type: 'openUpdate' });
     send({ type: 'openHelp' });
-    send({ type: 'openExport' });
+    send({ type: 'openTrackSave' });
     expect(result.current.active).toBe('update');
     send({ type: 'close' });
     expect(result.current.modalOpen).toBe(false);

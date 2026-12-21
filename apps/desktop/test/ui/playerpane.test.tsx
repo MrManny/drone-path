@@ -284,4 +284,55 @@ describe('PlayerPane', () => {
       delete (window as { dronepath?: unknown }).dronepath;
     }
   });
+
+  it('opens the right pane directly to Shots or Map Studio, switches tabs, collapses on active click, and stays in sync with inspector tabs', () => {
+    render(
+      <PlayerPane
+        mapMode="sidebar"
+        session={SESSION}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        notice={null}
+        dispatch={vi.fn()}
+        controlsRef={createRef<PlayerViewControls | null>()}
+      />,
+    );
+
+    const header = screen.getByRole('banner', { name: 'Player header' });
+    const shotsBtn = within(header).getByRole('button', { name: 'Shots' });
+    const studioBtn = within(header).getByRole('button', { name: 'Map Studio' });
+
+    // Collapsed by default.
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('complementary', { name: 'Player inspector' })).toBeNull();
+
+    // Clicking Map Studio opens straight to Map Studio.
+    fireEvent.click(studioBtn);
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    const inspector = screen.getByRole('complementary', { name: 'Player inspector' });
+    expect(
+      within(inspector).getByRole('tab', { name: 'Map Studio' }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    // Clicking Shots switches to Shots without collapsing.
+    fireEvent.click(shotsBtn);
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      within(inspector).getByRole('tab', { name: 'Shots & Markers' }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    // Switching tabs inside the inspector keeps the header buttons in sync.
+    fireEvent.click(within(inspector).getByRole('tab', { name: 'Map Studio' }));
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+
+    // Clicking the active header button collapses the pane.
+    fireEvent.click(studioBtn);
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('complementary', { name: 'Player inspector' })).toBeNull();
+  });
 });

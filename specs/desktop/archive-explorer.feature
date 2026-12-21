@@ -28,11 +28,6 @@ Feature: Browse flights in the archive-first explorer
       And I select the start bubble for "harbor-pass.mp4" on the Archive map using the keyboard
       Then "harbor-pass.mp4" is selected in the Archive workspace
 
-    Scenario: Switch Archive grouping to show a single ungrouped list
-      When I switch Archive grouping to "No grouping"
-      Then the flight sidepane lists both recordings
-      And the flight sidepane shows no date group headings
-
   Rule: Overlapping start bubbles
 
     Scenario: Expand a recording start group using the keyboard

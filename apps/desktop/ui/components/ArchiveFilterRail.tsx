@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef } from 'react';
 
-import { X } from 'lucide-react';
 import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { isDateRangeValid } from '../lib/archivefilters.js';
 import { formatTime } from '../lib/frametime.js';
@@ -17,37 +16,6 @@ export interface ArchiveFilterRailProps {
   resultCount?: number;
   onChange: (next: ArchiveFilterState) => void;
   onClear: () => void;
-}
-
-export function ArchiveFilterChips({
-  filters, onChange, onClear,
-}: Pick<ArchiveFilterRailProps, 'filters' | 'onChange' | 'onClear'>) {
-  const t = useTranslation();
-  const chips: [string, Partial<ArchiveFilterState>][] = [];
-  if (filters.minDurationSec || filters.maxDurationSec !== null) {
-    const max = filters.maxDurationSec === null ? '∞' : formatTime(filters.maxDurationSec);
-    chips.push([`${formatTime(filters.minDurationSec)}–${max}`, { minDurationSec: 0, maxDurationSec: null }]);
-  }
-  if (filters.gps !== 'any') {
-    chips.push([filters.gps === 'yes' ? t('archiveWorkspace.gpsTrack') : t('archiveWorkspace.noTelemetryBadge'), { gps: 'any' }]);
-  }
-  if (filters.fromDate || filters.toDate) {
-    chips.push([[filters.fromDate, filters.toDate].join(' – '), { fromDate: '', toDate: '' }]);
-  }
-  if (filters.location.trim()) chips.push([filters.location, { location: '' }]);
-  if (filters.inMapView) chips.push([t('archiveFilters.inMapView'), { inMapView: false }]);
-  return (
-    <div className="archive-filter-chips">
-      {chips.map(([label, reset]) => (
-        <button key={Object.keys(reset)[0]} type="button" className="archive-tag-chip archive-tag-chip-active"
-          title={label} aria-label={t('archiveFilters.remove', { label })}
-          onClick={() => onChange({ ...filters, ...reset })}>
-          <span>{label}</span><X aria-hidden="true" />
-        </button>
-      ))}
-      <button type="button" className="archive-filter-clear" onClick={onClear}>{t('archiveFilters.clearAll')}</button>
-    </div>
-  );
 }
 
 export function ArchiveFilterRail({

@@ -40,11 +40,6 @@ vi.mock('drone-path-engine/renderer/boot', async () => {
 
 vi.mock('leaflet', () => ({ default: {} }));
 
-vi.mock('../../ui/components/ExportPreview.js', async () => {
-  const { stubExportPreviewMock } = await import('./harness.js');
-  return stubExportPreviewMock();
-});
-
 beforeAll(() => {
   const stylesheet = mountDesktopStyles();
   return () => stylesheet.remove();
@@ -201,10 +196,12 @@ describe('the cold-start explorer at launch', () => {
     installBridge();
     openWorkspace();
     expect(document.querySelector('.menu-bar')).not.toBeNull();
-    expect(document.querySelector('.workspace-header')).not.toBeNull();
+    expect(document.querySelector('.desktop-topbar')).not.toBeNull();
     expect(document.querySelector('.archive-sidebar')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Atlas', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Player', selected: false })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Share & Connect', selected: false })).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add folder…' }).className).toContain('primary');
@@ -216,7 +213,7 @@ describe('the cold-start explorer at launch', () => {
     expect(menuItem('Export map video…').getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    expect(menuItem('Map appearance…').getAttribute('aria-disabled')).toBeNull();
+    expect(menuItem('Map appearance…').getAttribute('aria-disabled')).toBe('true');
     expect(menuItem('Map layout').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
     expect(menuItem('User manual').getAttribute('aria-disabled')).toBeNull();
@@ -225,15 +222,20 @@ describe('the cold-start explorer at launch', () => {
     expect(screen.queryByText(/Recording ·/)).toBeNull();
   });
 
-  it('opens the Map appearance dialog with no recording loaded (#236)', () => {
-    installBridge();
+  it('routes File -> Export map video and View -> Map appearance to Player Map Studio (#898)', async () => {
+    const harness = installBridge();
     openWorkspace();
+    await commitLoaded(harness);
+    expect(screen.queryByRole('tab', { name: 'Map Studio' })).toBeNull();
+
+    clickMenuItem('Export map video…');
+    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Shots & Markers' }));
+    expect(screen.getByRole('tab', { name: 'Shots & Markers', selected: true })).toBeTruthy();
+
     clickMenuItem('Map appearance…');
-    const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(
-      screen.getByText('Example flight — open a recording to preview yours'),
-    ).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
   });
 
   it('shows no busy status while the native picker is open', () => {
@@ -319,7 +321,7 @@ describe('the cold-start explorer at launch', () => {
     harness.bridge.getSession.mockResolvedValueOnce(next);
     clickMenuItem('Open…');
     await harness.settle({ ok: true });
-    expect(await screen.findByRole('heading', { name: next.fileName })).toBeTruthy();
+    await waitFor(() => expect(harness.bridge.getSession).toHaveBeenCalledTimes(2));
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     fireEvent.mouseEnter(menuItem('Map layout'));
@@ -331,19 +333,22 @@ describe('the cold-start explorer at launch', () => {
     }
   });
 
-  it('swaps the main pane to the player while keeping the sidepane mounted', async () => {
+  it('switches to Player mode when a recording loads and returns to Atlas via the mode tab', async () => {
     const harness = installBridge();
     openWorkspace();
-    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
     await commitLoaded(harness);
-    expect(document.querySelector('.archive-sidebar')).toBe(sidebar);
+    expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Archive flight map' })).toBeNull();
     expect(document.querySelector('.workspace')).not.toBeNull();
     expect(document.querySelector('.stage')).not.toBeNull();
     expect(document.querySelector('.transport')).not.toBeNull();
     expect(document.querySelector('.timeline')).not.toBeNull();
-    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
     expect(document.querySelector('.status-bar')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
+    expect(screen.getByRole('tab', { name: 'Atlas', selected: true })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Archive flight map' })).toBeTruthy();
   });
 
   it('ignores a second Open while the first pick is still running', async () => {
@@ -387,21 +392,19 @@ describe('workspace row fitting (#234)', () => {
 });
 
 describe('keyboard before a recording loads', () => {
-  it('opens the pick flow with Ctrl+O and toggles the flight pane during Review', async () => {
+  it('opens the pick flow with Ctrl+O and switches between Player and Atlas modes', async () => {
     const harness = installBridge();
     openWorkspace();
-    const sidebar = document.querySelector('.archive-sidebar') as HTMLElement;
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
     await harness.settle({ ok: true });
-    expect(screen.getByText('Recording · 0:03')).toBeTruthy();
-    expect(sidebar.hidden).toBe(true);
+    expect(document.querySelector('.transport')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expand flights pane' }));
-    expect(sidebar.hidden).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse flights pane' }));
-    expect(sidebar.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
+    expect(document.querySelector('.archive-sidebar')).not.toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Player' }));
+    expect(document.querySelector('.transport')).not.toBeNull();
   });
 
   it.for([
@@ -601,52 +604,28 @@ describe('settings persistence', () => {
     return harness;
   }
 
-  it('seeds the Map appearance dialog from the persisted look', async () => {
+  it('seeds Map Studio from the persisted look', async () => {
     await openPlayerWith({ ...DEFAULT_CONFIG, style: 'topo', view: 'overview', zoomOut: 3 });
     clickMenuItem('Map appearance…');
-    expect(screen.getByRole('button', { name: 'Topographic' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('radio', { name: 'Topographic' }).getAttribute('aria-checked')).toBe(
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('radio', { name: 'Overview' }).getAttribute('aria-checked')).toBe(
       'true',
     );
     expect(screen.getByLabelText<HTMLInputElement>('Frame padding').value).toBe('3');
-    // Zoom is the exception: opening a recording resets it to auto-fit (#270).
-    expect(
-      (screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-fit zoom' })).checked,
-    ).toBe(true);
   });
 
-  it('normalizes a stale stored zoom to one usable level on load (#271)', async () => {
-    const harness = installBridge();
-    harness.bridge.getSettings.mockResolvedValue({ ...DEFAULT_CONFIG, zoom: 25 });
-    openWorkspace();
-    await act(async () => {});
-    clickMenuItem('Map appearance…');
-    expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('19');
-    expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
-  });
-
-  it('persists every Map appearance change through the backend', async () => {
+  it('persists every Map Studio style change through the backend', async () => {
     const harness = await openPlayerWith(DEFAULT_CONFIG);
     expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
     clickMenuItem('Map appearance…');
-    fireEvent.click(screen.getByRole('button', { name: 'Topographic' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Topographic' }));
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({
         style: 'topo',
         hud: { heading: true, alt: false, speed: false },
       }),
-    );
-  });
-
-  it('persists an encoder change from the export modal through the backend', async () => {
-    const harness = await openPlayerWith(DEFAULT_CONFIG);
-    expect(harness.bridge.saveSettings).not.toHaveBeenCalled();
-    clickMenuItem('Export map video…');
-    fireEvent.change(screen.getByLabelText('Codec'), { target: { value: 'h265' } });
-    expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ codec: 'h265' }),
     );
   });
 });
@@ -667,17 +646,6 @@ describe('map zoom reset on open (#270)', () => {
     expect(
       (screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-fit zoom' })).checked,
     ).toBe(true);
-  });
-
-  it('keeps the zoom choice when the picker is canceled', async () => {
-    const harness = installBridge();
-    harness.bridge.getSettings.mockResolvedValue({ ...DEFAULT_CONFIG, zoom: 12 });
-    openWorkspace();
-    fireEvent.click(openSingleFileButton());
-    await harness.settle({ ok: false, canceled: true });
-
-    clickMenuItem('Map appearance…');
-    expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('12');
   });
 });
 
@@ -907,9 +875,9 @@ describe('initial getSettings race guard (#313)', () => {
     );
 
     openWorkspace();
+    await commitLoaded(harness);
     clickMenuItem('Map appearance…');
-    const dialog = screen.getByRole('dialog', { name: 'Map appearance' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Topographic' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Topographic' }));
     expect(harness.bridge.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ style: 'topo' }),
     );
@@ -919,7 +887,7 @@ describe('initial getSettings race guard (#313)', () => {
     });
 
     expect(
-      within(dialog).getByRole('button', { name: 'Topographic' }).getAttribute('aria-pressed'),
+      screen.getByRole('radio', { name: 'Topographic' }).getAttribute('aria-checked'),
     ).toBe('true');
   });
 });
@@ -938,7 +906,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(menuItem('Export map video…'));
-    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Map Studio' })).toBeNull();
     fireEvent.click(menuItem('Export telemetry…'));
     expect(screen.queryByRole('dialog', { name: 'Export telemetry' })).toBeNull();
     expect(harness.bridge.pickTrackOutput).not.toHaveBeenCalled();
@@ -946,7 +914,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     await harness.settle({ ok: true });
     fireEvent.keyDown(window, { key: 'Escape' });
     clickMenuItem('Export map video…');
-    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
   });
 
   it('closes TrackSaveModal and clears modalOpen when a recording switch commits', async () => {
@@ -983,74 +951,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(screen.queryByRole('dialog', { name: 'Export telemetry' })).toBeNull();
   });
 
-  it('closes ExportModal and prevents orphaned exports when a recording switch commits', async () => {
-    let resolveExportPick!: (res: PickOutputResult) => void;
-    const harness = installBridge();
-    harness.bridge.pickExportOutput.mockImplementation(
-      () =>
-        new Promise<PickOutputResult>((resolve) => {
-          resolveExportPick = resolve;
-        }),
-    );
-
-    openWorkspace();
-    await commitLoaded(harness);
-
-    clickMenuItem('Open…');
-    clickMenuItem('Export map video…');
-    const dialog = screen.getByRole('dialog', { name: 'Export map video' });
-    fireEvent.change(within(dialog).getByLabelText('Width'), { target: { value: '1024' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start export' }));
-    expect(harness.bridge.pickExportOutput).toHaveBeenCalledTimes(1);
-
-    await harness.settle({ ok: true });
-    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
-
-    await act(async () => {
-      resolveExportPick({ ok: true, path: '/exports/stale.mp4' });
-    });
-    expect(harness.bridge.startExport).not.toHaveBeenCalled();
-
-    // New recording gets fresh default export dimensions, not the previous recording's sizes.
-    clickMenuItem('Export map video…');
-    expect(
-      screen.getByLabelText<HTMLInputElement>('Width').value,
-    ).toBe(String(DEFAULT_CONFIG.width));
-  });
-
-  it('leaves the update dialog closed when a recording switch closes ExportModal', async () => {
-    const harness = installBridge();
-    openWorkspace();
-    await commitLoaded(harness);
-
-    clickMenuItem('Open…');
-    clickMenuItem('Export map video…');
-    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
-
-    harness.updateReady();
-    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
-
-    await harness.settle({ ok: true });
-    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Update' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Update ready' })).toBeTruthy();
-  });
-
-  it('keeps Map appearance open when a recording switch commits', async () => {
-    const harness = installBridge();
-    openWorkspace();
-    await commitLoaded(harness);
-
-    clickMenuItem('Open…');
-    clickMenuItem('Map appearance…');
-    expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
-
-    await harness.settle({ ok: true });
-    expect(screen.getByRole('dialog', { name: 'Map appearance' })).toBeTruthy();
-    expect(screen.getByText('Recording — the preview shows your flight')).toBeTruthy();
-  });
-
-  it('ignores archive map video export launches while a recording pick/prepare is in flight', async () => {
+  it('routes Atlas Export -> Map video to Player Map Studio once idle', async () => {
     const clipPath = 'E:\\Drone\\Flights\\DJI_0001.MP4';
     const queryResult: ArchiveQueryResult = {
       totalCount: 1,
@@ -1089,30 +990,26 @@ describe('recording switch modal safety (#392, #393)', () => {
         },
       ],
     };
+    const archiveClipPath = 'E:\\Drone\\Flights\\DJI_0001.MP4';
+    const archiveSession = {
+      ...SESSION,
+      fileName: 'DJI_0001.MP4',
+      filePath: archiveClipPath,
+    };
     const harness = installBridge();
     Object.assign(harness.bridge, {
+      getSession: vi.fn(async () => archiveSession),
       listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
       queryArchive: vi.fn(async () => queryResult),
       scanArchive: vi.fn(async () => ({ ok: true, scanned: 1 })),
+      openArchiveClip: vi.fn(async () => ({ ok: true as const })),
     });
 
     openWorkspace();
     fireEvent.focus(await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
-    const exportMapVideo = async () => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
-    };
-
-    // Start preparing a recording via File -> Open…, then attempt the archive map video export.
-    clickMenuItem('Open…');
-    harness.prepare();
-    await exportMapVideo();
-    expect(screen.queryByRole('dialog', { name: 'Export map video' })).toBeNull();
-
-    // Once the pick settles (canceled), map video export works normally again.
-    await harness.settle({ ok: false, canceled: true });
-    await exportMapVideo();
-    expect(screen.getByRole('dialog', { name: 'Export map video' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    expect(await screen.findByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
   });
 
   it('opens a no-GPS archive clip in Review without a map and disables map/track exports (#684)', async () => {

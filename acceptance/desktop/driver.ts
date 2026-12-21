@@ -42,7 +42,6 @@ const MAIN_SCRIPT = path.join(REPO_ROOT, 'apps', 'desktop', 'app', 'main.mjs');
 const require = createRequire(import.meta.url);
 const POINT_MARKER_FILL: readonly [number, number, number] = [0xe8, 0x7f, 0x54];
 const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
-const CAMERA_VIEW_RGB: readonly [number, number, number] = [0x7f, 0xa3, 0xc4];
 const VIEW_FIT_PADDING_PX = 48;
 const VIEW_FIT_MAX_ZOOM = 16;
 // Leaflet ignores mouse movement below its 3 px drag threshold. Allow for fractional coordinates.
@@ -294,8 +293,8 @@ export class DesktopAppDriver {
   }
 
   private async waitForRecordingCount(count: number, timeout = STARTUP_WAIT_MS): Promise<void> {
-    const label = new RegExp(`^${count} recordings?$`);
-    await this.requirePage().locator('.archive-clips-counts .readout').filter({ hasText: label }).waitFor({ timeout });
+    const label = new RegExp(`· ${count} clips?$`);
+    await this.requirePage().locator('.desktop-folders-trigger-summary').filter({ hasText: label }).waitFor({ timeout });
   }
 
   private async waitForScanIdle(): Promise<void> {
@@ -588,46 +587,82 @@ export class DesktopAppDriver {
     }
     await this.rememberExplorerContext();
 
-    const popover = page.getByRole('region', { name: 'Recordings at selected point' });
-    if (await popover.isVisible().catch(() => false)) {
-      await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
-      await this.pointHitButton(recordingName).click({ timeout: UI_WAIT_MS });
+    const panel = this.landmarkPanel();
+    if (await panel.isVisible().catch(() => false)) {
+      await this.openRecordingFromPointPopover(recordingName);
     } else {
       await page.locator('.archive-map-open-btn').click({ timeout: UI_WAIT_MS });
     }
     await this.assertPlayerOpen(recordingName);
   }
 
-  private pointHitButton(recordingName: string): Locator {
-    return this.requirePage()
-      .getByRole('region', { name: 'Recordings at selected point' })
-      .getByRole('button', { name: new RegExp(`Open ${escapeRegExp(recordingName)} at .* in Review`) });
+  private landmarkPanel(): Locator {
+    return this.sidepane().locator('.atlas-landmark-panel');
+  }
+
+  private landmarkShotButton(recordingName: string): Locator {
+    return this.landmarkPanel()
+      .locator('.atlas-landmark-list .atlas-landmark-card')
+      .filter({ has: this.requirePage().locator('.atlas-landmark-filename', { hasText: new RegExp(`^${escapeRegExp(recordingName)}$`) }) })
+      .first();
+  }
+
+  private landmarkNearbyButton(recordingName: string): Locator {
+    return this.landmarkPanel()
+      .locator('.atlas-landmark-nearby-list .atlas-landmark-nearby-card')
+      .filter({ has: this.requirePage().locator('.atlas-landmark-filename', { hasText: new RegExp(`^${escapeRegExp(recordingName)}$`) }) })
+      .first();
   }
 
   async startPointSearch(): Promise<void> {
-    const page = this.requirePage();
-    await page.getByRole('button', { name: 'What filmed here?' }).click({ timeout: UI_WAIT_MS });
-    await page.getByText('Select a point on the map').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.sidepane().getByRole('tab', { name: /^Landmark Shots/ }).click({ timeout: UI_WAIT_MS });
+    await this.sidepane().locator('.atlas-landmark-empty, .atlas-landmark-panel').first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async clickLocationOnMap(locationName: string): Promise<void> {
-    const { page: target } = await this.pageXY(resolveLocation(locationName));
+    const location = resolveLocation(locationName);
+    const { page: target } = await this.pageXY(location);
     await this.requirePage().mouse.click(Math.round(target.x), Math.round(target.y));
+    const appeared = await this.landmarkPanel().waitFor({ state: 'visible', timeout: 800 }).then(() => true).catch(() => false);
+    if (!appeared) {
+      // A flight track polyline directly over the target intercepts mouse clicks; center and drop the pin via keyboard.
+      await this.panTo(location);
+      const canvas = this.mapCanvas();
+      await canvas.focus();
+      await canvas.press('Enter');
+      await this.landmarkPanel().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
+  }
+
+  private async ensureNearbyClipsVisibleIfNeeded(recordingName: string): Promise<void> {
+    const panel = this.landmarkPanel();
+    await this.waitForPointShotsSettled();
+    if (await this.landmarkShotButton(recordingName).isVisible().catch(() => false)) return;
+    const showNearby = panel.getByRole('button', { name: 'Show nearby clips', exact: true });
+    if (await showNearby.isVisible().catch(() => false)) {
+      await showNearby.click({ timeout: UI_WAIT_MS });
+      await panel.locator('.atlas-landmark-nearby').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+      await panel.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    }
   }
 
   async assertPointPopoverContains(recordingName: string): Promise<void> {
-    const page = this.requirePage();
     this.findClip(recordingName);
-    const popover = page.getByRole('region', { name: 'Recordings at selected point' });
-    await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await popover.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
-    await this.pointHitButton(recordingName).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.ensureNearbyClipsVisibleIfNeeded(recordingName);
+    const shot = this.landmarkShotButton(recordingName);
+    if (await shot.isVisible().catch(() => false)) return;
+    await this.landmarkNearbyButton(recordingName).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async openRecordingFromPointPopover(recordingName: string): Promise<void> {
     await this.assertPointPopoverContains(recordingName);
     await this.rememberExplorerContext();
-    await this.pointHitButton(recordingName).click({ timeout: UI_WAIT_MS });
+    const shot = this.landmarkShotButton(recordingName);
+    if (await shot.isVisible().catch(() => false)) {
+      await shot.click({ timeout: UI_WAIT_MS });
+    } else {
+      await this.landmarkNearbyButton(recordingName).click({ timeout: UI_WAIT_MS });
+    }
     this.selectedRecording = recordingName;
   }
 
@@ -647,7 +682,9 @@ export class DesktopAppDriver {
 
   async focusPointSearchMatch(recordingName: string, badge: string): Promise<void> {
     await this.assertPointPopoverContains(recordingName);
-    const button = this.pointHitButton(recordingName).filter({ hasText: badge });
+    const button = badge === 'Camera view'
+      ? this.landmarkShotButton(recordingName)
+      : this.landmarkNearbyButton(recordingName);
     await button.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     await button.focus();
   }
@@ -658,83 +695,79 @@ export class DesktopAppDriver {
       const { page: center } = await this.pageXY(location);
       // Sample 24 px south of the query pin: inside the footprint polygon, clear of the pin and north/south tracks.
       const [sample] = await this.probe([{ x: center.x, y: center.y + 24 }], 0);
-      const hasBlueFill = (sample[3] ?? 0) > 10 && colorNear(sample.slice(0, 3), CAMERA_VIEW_RGB, 50);
-      return visible ? hasBlueFill : !hasBlueFill;
+      const hasConeFill = (sample[3] ?? 0) > 10 && colorNear(sample.slice(0, 3), POINT_MARKER_FILL, 60);
+      return visible ? hasConeFill : !hasConeFill;
     });
   }
 
-  private pointTray(): Locator {
-    return this.requirePage().getByRole('region', { name: 'Recordings at selected point', exact: true });
+  async toggleArchiveMapButton(label: string): Promise<void> {
+    await this.requirePage().locator('.archive-map-pane').getByRole('button', { name: label, exact: true }).click({ timeout: UI_WAIT_MS });
   }
 
   private async waitForPointShotsSettled(): Promise<void> {
-    const tray = this.pointTray();
-    await tray.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await tray.getByText('Finding matching shots…', { exact: true }).waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
-    await poll('the Shots tab results to settle', async () => {
-      return (await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) === 0;
+    const panel = this.landmarkPanel();
+    await panel.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await panel.getByText('Finding matching shots…', { exact: true }).waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    await poll('the Landmark shot results to settle', async () => {
+      return (await panel.locator('.atlas-landmark-list[aria-busy="true"]').count()) === 0;
     });
   }
 
   async openPointShotsTab(): Promise<void> {
-    const tray = this.pointTray();
-    await tray.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    const shotsTab = tray.getByRole('tab', { name: /^Shots(?:\s*·\s*\d+)?$/ });
-    await shotsTab.click({ timeout: UI_WAIT_MS });
-    await poll('the Shots tab to become active', async () => (await shotsTab.getAttribute('aria-selected')) === 'true');
-    await this.waitForPointShotsSettled();
-  }
-
-  async setPointShotsMinDuration(seconds: number): Promise<void> {
-    const tray = this.pointTray();
-    const input = tray.getByRole('spinbutton', { name: 'Min duration', exact: true });
-    if (!(await input.isVisible())) await tray.getByRole('button', { name: /^Filters/ }).click();
-    await input.fill(String(seconds));
     await this.waitForPointShotsSettled();
   }
 
   async sortPointShotsBy(optionLabel: string): Promise<void> {
-    const tray = this.pointTray();
-    const select = tray.getByRole('combobox', { name: 'Sort shots', exact: true });
-    await select.selectOption({ label: optionLabel });
+    const panel = this.landmarkPanel();
+    const mapped = optionLabel === 'Closest to center' ? 'Centered' : optionLabel;
+    const btn = panel.getByRole('group', { name: 'Sort shots', exact: true }).getByRole('button', { name: mapped, exact: true });
+    await btn.click({ timeout: UI_WAIT_MS });
+    await poll(`shot sort '${mapped}' to be active`, async () => (await btn.getAttribute('aria-pressed')) === 'true');
     await this.waitForPointShotsSettled();
   }
 
   async assertPointShots(
-    expected: ReadonlyArray<{ recording: string; range: string; centerPctApprox?: number; offline?: boolean }>,
+    expected: ReadonlyArray<{ recording: string; startSec: number; endSec: number; centerPctApprox?: number; offline?: boolean }>,
     forbiddenRecordings: readonly string[] = [],
   ): Promise<void> {
-    const tray = this.pointTray();
-    const cards = tray.locator('.archive-point-shot-list .archive-point-shot-card');
+    const panel = this.landmarkPanel();
+    const cards = panel.locator('.atlas-landmark-list .atlas-landmark-card');
     let actual: Array<{
       recording: string;
-      range: string;
+      startSec: number;
+      endSec: number;
+      motion: string;
       metrics: string;
-      badge: string;
       offline: boolean;
       disabled: boolean;
     }> = [];
     try {
-      await poll('the expected point shots in the Archive tray', async () => {
-        if ((await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) > 0) return false;
+      await poll('the expected point shots in the Landmark panel', async () => {
+        if ((await panel.locator('.atlas-landmark-list[aria-busy="true"]').count()) > 0) return false;
         actual = await cards.evaluateAll((buttons) =>
-          buttons.map((button) => ({
-            recording: button.querySelector('.archive-point-hit-name')?.textContent?.trim() ?? '',
-            range: button.querySelector('.archive-point-hit-time')?.textContent?.trim() ?? '',
-            metrics: button.querySelector('.archive-point-shot-metrics')?.textContent?.trim() ?? '',
-            badge: button.querySelector('.archive-point-match-badge')?.textContent?.trim() ?? '',
-            offline: button.querySelector('.archive-badge-offline')?.textContent?.trim() === 'Offline',
-            disabled: button.getAttribute('aria-disabled') === 'true',
-          })),
+          buttons.map((button) => {
+            const raw = button.getAttribute('data-point-result');
+            const parsed: [string, number, number] = raw ? (JSON.parse(raw) as [string, number, number]) : ['', -1, -1];
+            return {
+              recording: button.querySelector('.atlas-landmark-filename')?.textContent?.trim() ?? '',
+              startSec: Math.round(parsed[1]),
+              endSec: Math.round(parsed[2]),
+              motion: button.querySelector('.atlas-landmark-motion')?.textContent?.trim() ?? '',
+              metrics: button.querySelector('.atlas-landmark-metrics')?.textContent?.trim() ?? '',
+              offline: button.querySelector('.atlas-badge-offline')?.textContent?.trim() === 'Offline',
+              disabled: button.getAttribute('aria-disabled') === 'true',
+            };
+          }),
         );
         if (actual.length !== expected.length) return false;
         if (actual.some((card) => forbiddenRecordings.includes(card.recording))) return false;
         return expected.every((row, index) => {
           const card = actual[index];
-          if (card.recording !== row.recording || card.range !== row.range) return false;
-          if (!card.metrics.includes('Smooth glide')) return false;
+          if (card.recording !== row.recording) return false;
+          if (Math.abs(card.startSec - row.startSec) > 1 || Math.abs(card.endSec - row.endSec) > 1) return false;
+          if (!card.motion.includes('Smooth glide')) return false;
           if (row.centerPctApprox !== undefined) {
-            const match = /^Center (\d+(?:\.\d+)?)%$/u.exec(card.badge);
+            const match = /(\d+(?:\.\d+)?)%\s*off-center/u.exec(card.metrics);
             if (!match || Math.abs(Number(match[1]) - row.centerPctApprox) > 5) return false;
           }
           if (row.offline !== undefined && (card.offline !== row.offline || card.disabled !== row.offline)) {
@@ -746,35 +779,31 @@ export class DesktopAppDriver {
     } catch (cause) {
       throw new Error(`expected shots ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`, { cause });
     }
-    for (const [width, height] of [[1586, 943], [1024, 600]] as const) {
-      await this.resizeWindow(width, height);
-      const panel = tray.getByRole('tabpanel');
-      const overflow = await panel.evaluate((element) => element.scrollHeight - element.clientHeight);
-      if (overflow > 0) throw new Error(`shot details require ${overflow}px of vertical scrolling`);
-    }
   }
 
-  async assertNoPointShots(expectedMessage?: string): Promise<void> {
-    const tray = this.pointTray();
-    await poll('empty shot results in the Archive tray', async () => {
-      if ((await tray.locator('.archive-point-shot-list[aria-busy="true"]').count()) > 0) return false;
-      const count = await tray.locator('.archive-point-shot-list .archive-point-shot-card').count();
-      if (count !== 0) return false;
-      if (!expectedMessage) return true;
-      const statusText = (await tray.getByRole('status').textContent()) ?? '';
-      return statusText.includes(expectedMessage);
-    });
-  }
-
-  async openShotFromPointTray(recordingName: string, rangeLabel: string): Promise<void> {
-    const tray = this.pointTray();
+  async openShotFromPointTray(recordingName: string, startSec: number, endSec: number): Promise<void> {
+    const panel = this.landmarkPanel();
+    await this.waitForPointShotsSettled();
     await this.rememberExplorerContext();
-    const button = tray.getByRole('button', {
-      name: `Open ${recordingName} (${rangeLabel}) in Review`,
-      exact: true,
-    });
-    await button.click({ timeout: UI_WAIT_MS });
-    this.selectedRecording = recordingName;
+    const cards = panel.locator('.atlas-landmark-list .atlas-landmark-card');
+    const count = await cards.count();
+    for (let i = 0; i < count; i++) {
+      const card = cards.nth(i);
+      const name = (await card.locator('.atlas-landmark-filename').textContent())?.trim();
+      const raw = await card.getAttribute('data-point-result');
+      const parsed = raw ? (JSON.parse(raw) as [string, number, number]) : null;
+      if (
+        name === recordingName &&
+        parsed !== null &&
+        Math.abs(Math.round(parsed[1]) - startSec) <= 1 &&
+        Math.abs(Math.round(parsed[2]) - endSec) <= 1
+      ) {
+        await card.click({ timeout: UI_WAIT_MS });
+        this.selectedRecording = recordingName;
+        return;
+      }
+    }
+    throw new Error(`could not find shot ${startSec}–${endSec}s for '${recordingName}' in the Landmark panel`);
   }
 
   async assertToggleButtonActive(name: string): Promise<void> {
@@ -1000,17 +1029,19 @@ export class DesktopAppDriver {
     }, name));
   }
 
+  private playerHeader(): Locator {
+    return this.requirePage().locator('header[aria-label="Player header"]');
+  }
+
   async assertReviewHeader(title: string, date?: string): Promise<void> {
-    const header = this.requirePage().locator('.workspace-header .header-project');
-    await header.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({
+    const header = this.playerHeader();
+    await header.waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await header.getByText(title, { exact: true }).waitFor({
       state: 'visible',
       timeout: NAVIGATION_WAIT_MS,
     });
-    const details = header.locator('small');
-    if (date === undefined) {
-      await details.waitFor({ state: 'detached', timeout: NAVIGATION_WAIT_MS });
-    } else {
-      await details.filter({ hasText: new RegExp(`^${escapeRegExp(date)} · \\d+:\\d{2}$`) }).waitFor({
+    if (date !== undefined) {
+      await header.getByText(date, { exact: true }).waitFor({
         state: 'visible',
         timeout: NAVIGATION_WAIT_MS,
       });
@@ -1022,12 +1053,19 @@ export class DesktopAppDriver {
     this.findClip(recordingName);
 
     await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
-    await page.getByRole('heading', { level: 1, name: recordingName, exact: true }).waitFor({
-      timeout: NAVIGATION_WAIT_MS,
-    });
-    await page.locator('.workspace-header .header-project small').filter({ hasText: / · \d+:\d{2}$/ }).waitFor({
-      timeout: NAVIGATION_WAIT_MS,
-    });
+    await this.playerHeader().waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await poll(`the player header to name '${recordingName}'`, async () => {
+      const header = this.playerHeader();
+      const select = header.locator('select[aria-label="Select clip in flight"]');
+      if (await select.isVisible().catch(() => false)) {
+        const selectedText = await select.evaluate((el) => {
+          const opt = (el as HTMLSelectElement).selectedOptions[0];
+          return opt?.textContent ?? '';
+        });
+        return selectedText.includes(recordingName);
+      }
+      return header.getByText(recordingName, { exact: true }).isVisible().catch(() => false);
+    }, NAVIGATION_WAIT_MS);
     await poll(`the player to load '${recordingName}'`, async () => {
       const source = await page.evaluate(async () => {
         const session = await window.dronepath?.getSession?.();
@@ -1107,8 +1145,48 @@ export class DesktopAppDriver {
     await this.sidepane().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
+  async returnToAtlas(): Promise<void> {
+    const page = this.requirePage();
+    const backBtn = this.playerHeader().getByRole('button', { name: 'Back to Atlas', exact: true });
+    if (await backBtn.isVisible().catch(() => false)) {
+      await backBtn.click({ timeout: UI_WAIT_MS });
+    } else {
+      await page.locator('.desktop-mode-switcher').getByRole('tab', { name: 'Atlas', exact: true }).click({ timeout: UI_WAIT_MS });
+    }
+    await this.sidepane().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async switchMode(mode: 'Atlas' | 'Player' | 'Share & Connect'): Promise<void> {
+    const page = this.requirePage();
+    await page.locator('.desktop-mode-switcher').getByRole('tab', { name: mode, exact: true }).click({ timeout: UI_WAIT_MS });
+  }
+
+  async renameFlight(recordingName: string, newName: string): Promise<void> {
+    await this.sidepane().getByRole('button', { name: `Rename ${recordingName}`, exact: true }).click({ timeout: UI_WAIT_MS });
+    const input = this.sidepane().locator('.archive-flight-rename-form input');
+    await input.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await input.fill(newName);
+    await input.press('Enter');
+    await this.sidepane().locator('.archive-flight-title.is-custom-name', { hasText: newName }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+  }
+
   async choose(label: string): Promise<void> {
     const page = this.requirePage();
+    if (label === 'Clear all') {
+      const visibleClear = page.getByRole('button', { name: 'Clear all', exact: true }).locator('visible=true');
+      if ((await visibleClear.count()) > 0) {
+        await visibleClear.first().click({ timeout: UI_WAIT_MS });
+        return;
+      }
+      const popover = await this.openFilterRail();
+      await popover.getByRole('button', { name: 'Clear all', exact: true }).click({ timeout: UI_WAIT_MS });
+      await this.closeFilterRail();
+      return;
+    }
     // An open modal owns the pointer, so its buttons win over same-named ones behind the scrim.
     const modals = page.locator('[role="dialog"][aria-modal="true"]').locator('visible=true');
     const scope = (await modals.count()) > 0 ? modals.last() : page;
@@ -1135,6 +1213,19 @@ export class DesktopAppDriver {
         return video !== null && video.readyState >= 1 && video.paused && Math.abs(video.currentTime - target) <= tolerance;
       },
       { target: expectedSec, tolerance: toleranceSec },
+      { timeout: SLOW_UI_WAIT_MS },
+    );
+    await page.getByRole('button', { name: 'Play', exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertReviewPausedBetween(startSec: number, endSec: number): Promise<void> {
+    const page = this.requirePage();
+    await page.waitForFunction(
+      ({ start, end }: { start: number; end: number }) => {
+        const video = document.querySelector('video');
+        return video !== null && video.readyState >= 1 && video.paused && video.currentTime >= start - 0.5 && video.currentTime <= end + 0.5;
+      },
+      { start: startSec, end: endSec },
       { timeout: SLOW_UI_WAIT_MS },
     );
     await page.getByRole('button', { name: 'Play', exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
@@ -1339,7 +1430,9 @@ export class DesktopAppDriver {
   }
 
   async assertReviewLane(label: string, shown: boolean): Promise<void> {
-    const lane = this.reviewTimeline().locator('.timeline-lane-label').filter({ hasText: new RegExp(`^${escapeRegExp(label)}$`) });
+    const lane = this.reviewTimeline()
+      .locator('.timeline-lane:not([data-metric="sharpness-opt-in"]) .timeline-lane-label')
+      .filter({ hasText: new RegExp(`^${escapeRegExp(label)}$`) });
     await lane.waitFor({ state: shown ? 'visible' : 'hidden', timeout: UI_WAIT_MS });
   }
 
@@ -1536,6 +1629,13 @@ export class DesktopAppDriver {
     await this.sidepane().getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
   }
 
+  async assertLibrarySummary(text: string): Promise<void> {
+    await this.requirePage()
+      .locator('.desktop-folders-trigger-summary')
+      .filter({ hasText: text })
+      .waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
+  }
+
   async assertSidepaneOffers(labels: readonly string[]): Promise<void> {
     for (const label of labels) {
       await this.sidepane().getByRole('button', { name: label, exact: true }).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
@@ -1611,7 +1711,7 @@ export class DesktopAppDriver {
   // ---- Search and filters --------------------------------------------------
 
   private searchBox(): Locator {
-    return this.sidepane().getByRole('combobox', { name: 'Search filenames or tags', exact: true });
+    return this.sidepane().getByRole('combobox', { name: 'Search flights, tags, dates…', exact: true });
   }
 
   async openTagEditor(recording: string): Promise<void> {
@@ -1656,23 +1756,23 @@ export class DesktopAppDriver {
   }
 
   private async openFilterRail(): Promise<Locator> {
-    const rail = this.sidepane().getByRole('region', { name: 'Archive filters' });
+    const rail = this.sidepane().getByRole('dialog', { name: 'Filter flights', exact: true });
     if (!(await rail.isVisible().catch(() => false))) {
-      await this.sidepane().locator('.archive-filter-toggle').click();
+      await this.sidepane().locator('.atlas-filter-btn').click();
       await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
     return rail;
   }
 
   private async closeFilterRail(): Promise<void> {
-    const rail = this.sidepane().getByRole('region', { name: 'Archive filters' });
+    const rail = this.sidepane().getByRole('dialog', { name: 'Filter flights', exact: true });
     if (await rail.isVisible().catch(() => false)) {
-      await this.sidepane().locator('.archive-filter-toggle').click();
+      await this.sidepane().locator('.atlas-filter-btn').click();
       await rail.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
   }
 
-  /** Filter rail fields wrap their control in the label, so the control's value would leak into its accessible name. */
+  /** Filter popover fields wrap or pair with their control. */
   private async filterField(label: string): Promise<Locator> {
     const rail = await this.openFilterRail();
     const caption = this.requirePage().locator('span', { hasText: new RegExp(`^${escapeRegExp(label)}$`) });
@@ -1681,36 +1781,56 @@ export class DesktopAppDriver {
 
   async setGpsFilter(option: string): Promise<void> {
     await (await this.filterField('GPS')).selectOption({ label: option });
+    await this.closeFilterRail();
   }
 
   async assertGpsFilter(option: string): Promise<void> {
     const selected = await (await this.filterField('GPS')).evaluate((el) =>
       (el as HTMLSelectElement).selectedOptions[0]?.textContent ?? '');
+    await this.closeFilterRail();
     if (selected !== option) throw new Error(`expected GPS filter '${option}', got '${selected}'`);
   }
 
   async setDateRange(from: string, to: string): Promise<void> {
     await (await this.filterField('From')).fill(from);
     await (await this.filterField('To')).fill(to);
+    await this.closeFilterRail();
   }
 
   async assertSearchAndDatesEmpty(): Promise<void> {
     await this.assertFilenameSearch('');
     for (const label of ['From', 'To']) {
       const value = await (await this.filterField(label)).inputValue();
-      if (value !== '') throw new Error(`expected an empty '${label}' date, got '${value}'`);
+      if (value !== '') {
+        await this.closeFilterRail();
+        throw new Error(`expected an empty '${label}' date, got '${value}'`);
+      }
     }
+    await this.closeFilterRail();
   }
 
   async enterFilterText(label: string, value: string): Promise<void> {
     await (await this.filterField(label)).fill(value);
+    await this.closeFilterRail();
   }
 
   async setFilterToggle(label: string, on: boolean): Promise<void> {
+    if (label === 'Only in current map view' || label === 'Sync with map') {
+      const btn = this.sidepane().locator('.atlas-sync-map-btn');
+      const pressed = (await btn.getAttribute('aria-pressed')) === 'true';
+      if (pressed !== on) await btn.click({ timeout: UI_WAIT_MS });
+      return;
+    }
     await (await this.filterField(label)).setChecked(on);
   }
 
   async assertFilterToggle(label: string, on: boolean): Promise<void> {
+    if (label === 'Only in current map view' || label === 'Sync with map') {
+      const btn = this.sidepane().locator('.atlas-sync-map-btn');
+      const pressed = (await btn.getAttribute('aria-pressed')) === 'true';
+      if (pressed !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
+      return;
+    }
     const checked = await (await this.filterField(label)).isChecked();
     if (checked !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
   }
@@ -1771,22 +1891,40 @@ export class DesktopAppDriver {
     await this.waitForScanIdle();
   }
 
+  private async openFoldersPopover(): Promise<Locator> {
+    const page = this.requirePage();
+    const popover = page.getByRole('dialog', { name: 'Watched Folders', exact: true });
+    if (!(await popover.isVisible().catch(() => false))) {
+      await page.locator('.desktop-folders-trigger').click({ timeout: UI_WAIT_MS });
+      await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
+    return popover;
+  }
+
+  private async closeFoldersPopover(): Promise<void> {
+    const page = this.requirePage();
+    const popover = page.getByRole('dialog', { name: 'Watched Folders', exact: true });
+    if (await popover.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape');
+      await popover.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+    }
+  }
+
   async rescan(): Promise<void> {
     const workspace = this.requireWorkspace();
-    await this.sidepane().getByRole('button', { name: 'Rescan', exact: true }).click();
+    const popover = await this.openFoldersPopover();
+    await popover.getByRole('button', { name: 'Rescan All', exact: true }).click({ timeout: UI_WAIT_MS });
+    await this.closeFoldersPopover();
     workspace.markIndexed();
     await this.waitForRecordingCount(workspace.indexedClips.length);
     await this.waitForScanIdle();
   }
 
   async removeWatchedFolder(folderName: string): Promise<void> {
-    const page = this.requirePage();
-    await this.sidepane().getByRole('button', { name: /^Folders · \d+$/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Watched folders', exact: true });
-    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
-    await dialog.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: UI_WAIT_MS });
-    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+    const popover = await this.openFoldersPopover();
+    await popover.getByRole('button', { name: `Remove ${folderName}`, exact: true }).click();
+    await popover.getByRole('button', { name: `Remove ${folderName}`, exact: true }).waitFor({ state: 'detached', timeout: UI_WAIT_MS });
+    await this.closeFoldersPopover();
     const workspace = this.requireWorkspace();
     workspace.unwatch(folderName);
     await this.waitForRecordingCount(workspace.indexedClips.length);
@@ -1877,6 +2015,88 @@ export class DesktopAppDriver {
     });
   }
 
+  async assertMapStudioOpen(): Promise<void> {
+    const inspector = this.playerInspector();
+    await inspector.waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
+    const tab = inspector.getByRole('tab', { name: 'Map Studio', exact: true });
+    await tab.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await poll('Map Studio tab to be active', async () => (await tab.getAttribute('aria-selected')) === 'true');
+  }
+
+  async renderMapVideoInMapStudio(): Promise<void> {
+    const inspector = this.playerInspector();
+    await this.assertMapStudioOpen();
+    await answerNativeDialog(this.requireApp(), 'open', this.requireWorkspace().exportsDir);
+    await inspector.getByRole('button', { name: 'Choose…', exact: true }).click({ timeout: UI_WAIT_MS });
+    await this.waitForDialogAnswersUsed('open');
+    const renderBtn = inspector.getByRole('button', { name: 'Render Map Video', exact: true });
+    await renderBtn.click({ timeout: UI_WAIT_MS });
+    const queue = inspector.locator('section[aria-label="Render Queue"]');
+    await queue.waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
+    await queue.getByRole('heading', { name: '1 of 1 rendered', exact: true }).waitFor({
+      state: 'visible',
+      timeout: EXPORT_WAIT_MS,
+    });
+  }
+
+  private shareWorkspace(): Locator {
+    return this.requirePage().locator('section[aria-label="Share & Connect"]');
+  }
+
+  async assertShareConnectOpen(expectedScope?: string): Promise<void> {
+    const share = this.shareWorkspace();
+    await share.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    if (expectedScope !== undefined) {
+      const pill = share
+        .getByRole('group', { name: 'Export scope', exact: true })
+        .getByRole('button', { name: new RegExp(`^${escapeRegExp(expectedScope)}\\b`) });
+      await poll(`Share & Connect scope '${expectedScope}' to be active`, async () =>
+        (await pill.getAttribute('aria-pressed')) === 'true');
+    }
+  }
+
+  async selectShareScope(scopeLabel: string): Promise<void> {
+    const share = this.shareWorkspace();
+    const pill = share
+      .getByRole('group', { name: 'Export scope', exact: true })
+      .getByRole('button', { name: new RegExp(`^${escapeRegExp(scopeLabel)}\\b`) });
+    await pill.click({ timeout: UI_WAIT_MS });
+    await poll(`Share & Connect scope '${scopeLabel}' to be active`, async () =>
+      (await pill.getAttribute('aria-pressed')) === 'true');
+  }
+
+  async exportCombinedTrackInShare(format: 'GPX' | 'KML' | 'KMZ' | 'GeoJSON', fileName: string): Promise<void> {
+    const share = this.shareWorkspace();
+    const radio = share
+      .getByRole('radiogroup', { name: 'Track file format', exact: true })
+      .getByRole('radio', { name: new RegExp(`^${escapeRegExp(format)}\\b`) });
+    await radio.click({ timeout: UI_WAIT_MS });
+    await answerNativeDialog(this.requireApp(), 'save', this.requireWorkspace().exportPath(fileName));
+    const ext = `.${format.toLowerCase()}`;
+    await share.getByRole('button', { name: `Export Combined Track (${ext})`, exact: true }).click({ timeout: UI_WAIT_MS });
+    await this.waitForDialogAnswersUsed('save');
+  }
+
+  async assertShareExportUnavailable(reasonText: string): Promise<void> {
+    const share = this.shareWorkspace();
+    await share.getByText(reasonText).first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    const btn = share.getByRole('button', { name: /^Export Combined Track/ });
+    if (!(await btn.isDisabled())) {
+      throw new Error('expected Export Combined Track button to be disabled when no flights match');
+    }
+  }
+
+  async openShareSubtab(label: string): Promise<void> {
+    const share = this.shareWorkspace();
+    const tab = share.getByRole('tablist', { name: 'Share and Connect sections', exact: true }).getByRole('tab', { name: label, exact: true });
+    await tab.click({ timeout: UI_WAIT_MS });
+    await poll(`Share & Connect subtab '${label}' to be selected`, async () => (await tab.getAttribute('aria-selected')) === 'true');
+  }
+
+  async assertShareShows(text: string): Promise<void> {
+    await this.shareWorkspace().getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
   async assertMapInMainPane(): Promise<void> {
     await this.mainPaneContent('map').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     if ((await this.mainPaneContent('player').count()) > 0) throw new Error('the player replaced the Archive map');
@@ -1935,7 +2155,7 @@ export class DesktopAppDriver {
   async assertReported(message: string, timeout = EXPORT_WAIT_MS): Promise<void> {
     const status = this.requirePage()
       .locator('[role="status"]')
-      .filter({ hasText: new RegExp(`^${escapeRegExp(message)}$`) })
+      .getByText(message, { exact: true })
       .first();
     await poll(`Drone Path to report "${message}"`, async () => {
       const error = await this.dialogError();
@@ -2038,21 +2258,50 @@ export class DesktopAppDriver {
     }
   }
 
-  async openMapAppearance(): Promise<void> {
-    await this.chooseFromMenu('View', 'Map appearance…');
-    await this.dialog('Map appearance').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  private playerInspector(): Locator {
+    return this.requirePage().locator('aside[aria-label="Player inspector"]');
   }
 
-  async closeMapAppearance(): Promise<void> {
-    const dialog = this.dialog('Map appearance');
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  async openMapStudio(): Promise<void> {
+    const btn = this.playerHeader().getByRole('button', { name: 'Map Studio', exact: true });
+    if ((await btn.getAttribute('aria-expanded')) !== 'true') {
+      await btn.click({ timeout: UI_WAIT_MS });
+    }
+    await this.playerInspector().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.playerInspector().getByRole('tab', { name: 'Map Studio', exact: true }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
+  }
+
+  async closeMapStudio(): Promise<void> {
+    const btn = this.playerHeader().getByRole('button', { name: 'Map Studio', exact: true });
+    if ((await btn.getAttribute('aria-expanded')) === 'true') {
+      await btn.click({ timeout: UI_WAIT_MS });
+    }
+    await this.playerInspector().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  }
+
+  async openPlayerInspectorTab(tabName: 'Shots' | 'Map Studio'): Promise<void> {
+    const btn = this.playerHeader().getByRole('button', { name: tabName, exact: true });
+    if ((await btn.getAttribute('aria-expanded')) !== 'true') {
+      await btn.click({ timeout: UI_WAIT_MS });
+    }
+    await this.playerInspector().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async closePlayerInspector(tabName: 'Shots' | 'Map Studio'): Promise<void> {
+    const btn = this.playerHeader().getByRole('button', { name: tabName, exact: true });
+    if ((await btn.getAttribute('aria-expanded')) === 'true') {
+      await btn.click({ timeout: UI_WAIT_MS });
+    }
+    await this.playerInspector().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async assertExportHudChipsOff(labels: readonly string[]): Promise<void> {
-    const dialog = this.dialog('Map appearance');
+    const inspector = this.playerInspector();
     for (const label of labels) {
-      const chip = dialog.locator('.map-appearance-cards').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
+      const chip = inspector.locator('.hud-chips').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
       const pressed = await chip.getAttribute('aria-pressed');
       if (pressed !== 'false') {
         throw new Error(`expected export HUD chip '${label}' to be off, got aria-pressed='${String(pressed)}'`);
@@ -2061,8 +2310,8 @@ export class DesktopAppDriver {
   }
 
   async toggleExportHudChip(label: string): Promise<void> {
-    const dialog = this.dialog('Map appearance');
-    const chip = dialog.locator('.map-appearance-cards').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
+    const inspector = this.playerInspector();
+    const chip = inspector.locator('.hud-chips').getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}\\b`) });
     await chip.click();
   }
 

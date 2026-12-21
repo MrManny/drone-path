@@ -168,8 +168,9 @@ export function addArchiveQueries(program: Command): void {
       if (options.groupBy === 'flight') {
         const flights = listArchiveFlights(db, filters);
         if (options.json) writeJson(flights);
-        else for (const { flightId, clips } of flights) {
-          process.stdout.write(`Flight ${flightId}\n`);
+        else for (const { flightId, name, clips } of flights) {
+          const header = name ? `Flight ${name} (${flightId})` : `Flight ${flightId}`;
+          process.stdout.write(`${header}\n`);
           for (const clip of clips) {
             const continuation = clip.splitFromKey === null ? '' : ' (split continuation)';
             process.stdout.write(`  [${clip.availability}] ${clip.path}${continuation}\n`);

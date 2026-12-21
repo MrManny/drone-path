@@ -50,24 +50,24 @@ export function DialogShell({
 
   return (
     <div
-      className="settings-overlay"
+      className="dialog-overlay"
       onClick={() => {
         if (closeOnBackdrop) onClose();
       }}
     >
       <div
         ref={panelRef}
-        className={panelClass ? `settings-panel ${panelClass}` : 'settings-panel'}
+        className={panelClass ? `dialog-panel ${panelClass}` : 'dialog-panel'}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="settings-header">
-          <div className="settings-header-titles">
+        <div className="dialog-header">
+          <div className="dialog-header-titles">
             <h2>{title}</h2>
-            {subtitle ? <p className="settings-subtitle">{subtitle}</p> : null}
+            {subtitle ? <p className="dialog-subtitle">{subtitle}</p> : null}
             {headerNote}
           </div>
           <DialogClose onClose={onClose} blockedReason={blockedReason} />

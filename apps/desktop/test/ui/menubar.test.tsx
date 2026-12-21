@@ -182,7 +182,7 @@ describe('MenuBar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
     expect(
       screen.getByRole('menuitem', { name: 'Map appearance…' }).getAttribute('aria-disabled'),
-    ).toBeNull();
+    ).toBe('true');
     expect(
       screen.getByRole('menuitem', { name: 'Map layout' }).getAttribute('aria-disabled'),
     ).toBe('true');

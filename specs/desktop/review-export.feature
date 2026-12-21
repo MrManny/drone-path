@@ -7,16 +7,18 @@ Feature: Export map video and telemetry from the Review player
     And I launch Drone Path Desktop
     And I open "harbor-pass.mp4" from the flight sidepane
 
-  Scenario Outline: Export from the open player
-    When I choose "<action>" from the File menu
-    And I start the export and save it as "<output>"
-    Then "<output>" contains the <content> for "harbor-pass.mp4"
+  Scenario: Render a map video from the open player using Map Studio
+    When I choose "Export map video…" from the File menu
+    Then Map Studio is open in the Player
+    When I render the map video from Map Studio
+    Then "harbor-pass_map.mp4" contains the playable map video for "harbor-pass.mp4"
     And the main pane shows the player for "harbor-pass.mp4"
 
-    Examples:
-      | action            | output               | content            |
-      | Export map video… | review-map-video.mp4 | playable map video |
-      | Export telemetry… | review-track.gpx     | GPX track          |
+  Scenario: Export telemetry from the open player
+    When I choose "Export telemetry…" from the File menu
+    And I start the export and save it as "review-track.gpx"
+    Then "review-track.gpx" contains the GPX track for "harbor-pass.mp4"
+    And the main pane shows the player for "harbor-pass.mp4"
 
   Scenario: A failed telemetry export can be retried from its dialog
     Given the export folder contains a file named "blocked"

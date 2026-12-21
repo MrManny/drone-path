@@ -4,7 +4,10 @@ export type HotkeyAction =
   | { type: 'jump'; seconds: -1 | 1 }
   | { type: 'seekStart' }
   | { type: 'seekEnd' }
+  | { type: 'prevShot' }
+  | { type: 'nextShot' }
   | { type: 'swapView' }
+  | { type: 'cycleMapLayout' }
   | { type: 'openRecording' }
   | { type: 'closeOverlay' }
   | { type: 'zoomStep'; delta: 1 | -1 };
@@ -133,7 +136,7 @@ function mapAction(
     return null;
   }
 
-  const directional = key === 'ArrowLeft' || key === 'ArrowRight';
+  const directional = key === 'ArrowLeft' || key === 'ArrowRight' || key === ',' || key === '.';
   if (event.repeat === true && !directional) return null;
 
   switch (key) {
@@ -143,6 +146,14 @@ function mapAction(
     case 'k':
     case 'K':
       return { type: 'togglePlay' };
+    case ',':
+      return { type: 'step', frames: -1 };
+    case '.':
+      return { type: 'step', frames: 1 };
+    case '[':
+      return { type: 'prevShot' };
+    case ']':
+      return { type: 'nextShot' };
     case 'Home':
       return { type: 'seekStart' };
     case 'End':
@@ -150,6 +161,9 @@ function mapAction(
     case 'p':
     case 'P':
       return { type: 'swapView' };
+    case 'm':
+    case 'M':
+      return { type: 'cycleMapLayout' };
     case '+':
       return { type: 'zoomStep', delta: 1 };
     case '-':

@@ -10,7 +10,9 @@
   },
   "references": [
     { "path": "../../packages/core" },
+    { "path": "../../packages/archive" },
     { "path": "../../packages/engine" },
+    { "path": "../../packages/cli" },
     { "path": "./shared" }
   ],
   "include": [
