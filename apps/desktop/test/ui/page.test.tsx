@@ -503,6 +503,18 @@ describe('menu bar commands', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(screen.getByRole('dialog', { name: 'About' })).toBeTruthy();
   });
+
+  it('returns focus to the menu label after closing a dialog opened from that menu', () => {
+    openWorkspace();
+    fireEvent.keyDown(window, { key: 'h', altKey: true });
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(screen.getByRole('dialog', { name: 'About' })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'About' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Help' }));
+  });
 });
 
 describe.each<{
