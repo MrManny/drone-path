@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import type { RefObject } from 'react';
 
 import { enterModal, isTopModal } from '../lib/modalstack.js';
@@ -22,7 +22,10 @@ export function useModalFocus(
   onDismiss?: () => void,
 ): void {
   const onDismissRef = useLatestRef(onDismiss);
-  useEffect(() => {
+  // Register on the modal stack and focus synchronously during commit so a
+  // newly stacked dialog owns Tab/Escape immediately instead of leaving a
+  // window where the dialog beneath still traps keyboard events.
+  useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const opener = document.activeElement as HTMLElement | null;
