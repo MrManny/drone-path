@@ -1,7 +1,7 @@
 'use client';
 
 import { RotateCw } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { useMenuKeys } from '../hooks/useMenuKeys.js';
 import type { MenuFlags, MenuItemId, MenuId } from '../lib/menumodel.js';
@@ -73,8 +73,10 @@ export function MenuBar({
   }, [menus, state.label, state.open]);
 
   // Closing must not strand focus on a removed row: return it to the label of
-  // the menu that closed, unless an outside click already moved it away.
-  useEffect(() => {
+  // the menu that closed, unless an outside click already moved it away. Runs
+  // in a layout effect so a dialog opening in the same commit captures the
+  // menu label (not document.body) as its opener in useModalFocus.
+  useLayoutEffect(() => {
     const previous = wasOpen.current;
     wasOpen.current = state.open;
     if (state.open !== null || previous === null) return;
