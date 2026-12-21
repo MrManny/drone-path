@@ -82,12 +82,29 @@ export function PlayerPane({
   const t = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const [narrowWindow, setNarrowWindow] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(inspectorRequest !== null && inspectorRequest.nonce > 0);
+  const [inspectorState, setInspectorState] = useState<{
+    open: boolean;
+    tab: PlayerInspectorTab;
+  }>(() => ({
+    open: inspectorRequest !== null && inspectorRequest.nonce > 0,
+    tab: inspectorRequest?.tab ?? 'shots',
+  }));
   const [appliedInspectorNonce, setAppliedInspectorNonce] = useState(inspectorRequest?.nonce ?? 0);
   if (inspectorRequest && inspectorRequest.nonce !== appliedInspectorNonce) {
     setAppliedInspectorNonce(inspectorRequest.nonce);
-    setInspectorOpen(true);
+    setInspectorState({ open: true, tab: inspectorRequest.tab });
   }
+  const activeInspectorTab: PlayerInspectorTab | null = inspectorState.open
+    ? inspectorState.tab
+    : null;
+  const handleToggleInspectorTab = useCallback((tab: PlayerInspectorTab) => {
+    setInspectorState((prev) =>
+      prev.open && prev.tab === tab ? { open: false, tab } : { open: true, tab },
+    );
+  }, []);
+  const handleSelectInspectorTab = useCallback((tab: PlayerInspectorTab) => {
+    setInspectorState((prev) => (prev.tab === tab ? prev : { ...prev, tab }));
+  }, []);
   const [sharpnessOverride, setSharpnessOverride] = useState<UiSession['sharpness']>(undefined);
   const [sharpnessProgress, setSharpnessProgress] = useState<SharpnessProgress | null>(null);
   const [savingStill, setSavingStill] = useState(false);
@@ -272,8 +289,8 @@ export function PlayerPane({
         narrowWindow={narrowWindow}
         hasMap={session.scene !== null}
         onChangeMapMode={onChangeMapMode}
-        inspectorOpen={inspectorOpen}
-        onToggleInspector={() => setInspectorOpen((open) => !open)}
+        activeInspectorTab={activeInspectorTab}
+        onToggleInspectorTab={handleToggleInspectorTab}
       />
       <div className="player-workspace-body">
         <div className="player-main-column">
@@ -292,8 +309,8 @@ export function PlayerPane({
           />
         </div>
         <div
-          hidden={!inspectorOpen}
-          style={inspectorOpen ? { display: 'contents' } : { display: 'none' }}
+          hidden={!inspectorState.open}
+          style={inspectorState.open ? { display: 'contents' } : { display: 'none' }}
         >
           <PlayerInspector
             key={session.filePath}
@@ -306,6 +323,8 @@ export function PlayerPane({
             onExportNleMarkers={handleExportNleMarkers}
             exportingNle={exportingNle}
             onExportTelemetry={onExportTelemetry}
+            activeTab={inspectorState.tab}
+            onSelectTab={handleSelectInspectorTab}
             requestedTab={inspectorRequest?.tab}
             requestedTabNonce={inspectorRequest?.nonce}
           />

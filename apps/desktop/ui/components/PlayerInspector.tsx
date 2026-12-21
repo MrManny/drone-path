@@ -26,6 +26,8 @@ export interface PlayerInspectorProps {
   onExportNleMarkers?: (format: NleMarkerFormat, markers: NleMarkerInput[]) => void;
   exportingNle?: boolean;
   onExportTelemetry?: () => void;
+  activeTab?: PlayerInspectorTab;
+  onSelectTab?: (tab: PlayerInspectorTab) => void;
   requestedTab?: PlayerInspectorTab;
   requestedTabNonce?: number;
 }
@@ -53,17 +55,26 @@ export function PlayerInspector({
   onExportNleMarkers,
   exportingNle = false,
   onExportTelemetry,
+  activeTab,
+  onSelectTab,
   requestedTab,
   requestedTabNonce = 0,
 }: PlayerInspectorProps) {
   const t = useTranslation();
   const locale = useLocale();
-  const [tab, setTab] = useState<PlayerInspectorTab>(requestedTab ?? 'shots');
+  const [uncontrolledTab, setUncontrolledTab] = useState<PlayerInspectorTab>(
+    activeTab ?? requestedTab ?? 'shots',
+  );
   const [appliedTabNonce, setAppliedTabNonce] = useState(requestedTabNonce);
   if (requestedTabNonce !== appliedTabNonce) {
     setAppliedTabNonce(requestedTabNonce);
-    if (requestedTab) setTab(requestedTab);
+    if (requestedTab) setUncontrolledTab(requestedTab);
   }
+  const tab = activeTab ?? uncontrolledTab;
+  const selectTab = (next: PlayerInspectorTab) => {
+    setUncontrolledTab(next);
+    onSelectTab?.(next);
+  };
   const shots: readonly KinematicShot[] = session.shots ?? [];
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
     () => new Set(shots.map((_, i) => i)),
@@ -122,7 +133,7 @@ export function PlayerInspector({
           role="tab"
           aria-selected={tab === 'shots'}
           className={styles.tab}
-          onClick={() => setTab('shots')}
+          onClick={() => selectTab('shots')}
         >
           <Layers size={14} aria-hidden="true" />
           <span>{t('playerInspector.shotsTab')}</span>
@@ -132,7 +143,7 @@ export function PlayerInspector({
           role="tab"
           aria-selected={tab === 'studio'}
           className={styles.tab}
-          onClick={() => setTab('studio')}
+          onClick={() => selectTab('studio')}
         >
           <MapIcon size={14} aria-hidden="true" />
           <span>{t('playerInspector.mapStudioTab')}</span>
