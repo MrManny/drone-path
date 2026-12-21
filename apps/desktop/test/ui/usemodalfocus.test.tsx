@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { useRef } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useModalFocus } from '../../ui/hooks/useModalFocus.js';
@@ -252,6 +252,46 @@ describe('useModalFocus', () => {
       view.rerender(<Stacked prompt={false} onDismissDialog={onDismissDialog} />);
       expect(dismissStackedModal()).toBe(false);
       expect(onDismissDialog).not.toHaveBeenCalled();
+    });
+
+    it('claims the modal stack on commit before DOM observers fire', async () => {
+      function AsyncStacked() {
+        const [prompt, setPrompt] = useState(false);
+        return (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                void Promise.resolve().then(() => setPrompt(true));
+              }}
+            >
+              Open prompt
+            </button>
+            <Stacked prompt={prompt} />
+          </>
+        );
+      }
+
+      render(<AsyncStacked />);
+      let tabAllowed: boolean | undefined;
+      let activeAfterTab: Element | null = null;
+      await new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const promptPanel = screen.queryByTestId('prompt');
+          if (!promptPanel) return;
+          observer.disconnect();
+          const middle = within(promptPanel).getByRole('button', { name: 'prompt middle' });
+          middle.focus();
+          tabAllowed = fireEvent.keyDown(middle, { key: 'Tab' });
+          activeAfterTab = document.activeElement;
+          resolve();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        fireEvent.click(button('Open prompt'));
+      });
+
+      expect(tabAllowed).toBe(true);
+      expect(activeAfterTab).toBe(button('prompt middle'));
     });
   });
 });
