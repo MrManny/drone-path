@@ -39,5 +39,5 @@ End-to-end Desktop journeys mapped onto Drone Path's 3-mode architecture (Atlas,
 
 - **Trigger:** Pilot shares trip tracks publicly without exposing home takeoff coordinates, or connects Claude Desktop, Cursor, or Codex to their local archive.
 - **Flow:**
-  1. **Export Combined Tracks:** Pick a Scope (`All`, `Current Atlas filter`, `By tag`, `Selected flights`), adjust Hide Takeoff & Landing Zones (`0–500 m`) with live redaction halos on the map, and export `.gpx`, `.geojson`, `.kml`, or `.kmz` (with standalone `.html` map as a compact secondary option).
+  1. **Export Combined Tracks:** Pick a Scope (`All`, `Current Atlas filter`, `By tag`, `Selected flights`), adjust Hide Takeoff & Landing Zones (`0–250 m`) with live redaction halos on the map, and export `.gpx`, `.geojson`, `.kml`, or `.kmz` (with standalone `.html` map as a compact secondary option).
   2. **Connect AI Assistants:** Manage Allowed Folders and copy the setup snippet from JSON Config (Claude, Cursor & others) or Codex, powered by Drone Path's bundled offline Desktop MCP launcher emitting all Allowed Folders.

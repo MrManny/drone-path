@@ -7505,6 +7505,7 @@ button.share-scope-pill.is-active:hover:not(:disabled) {
 }
 
 .share-slider-card {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -7548,8 +7549,8 @@ button.share-scope-pill.is-active:hover:not(:disabled) {
   background: linear-gradient(
     to right,
     var(--accent) 0%,
-    var(--accent) var(--slider-fill, 30%),
-    var(--surface-3) var(--slider-fill, 30%),
+    var(--accent) var(--slider-fill, 0%),
+    var(--surface-3) var(--slider-fill, 0%),
     var(--surface-3) 100%
   );
   outline: none;
@@ -7594,6 +7595,7 @@ button.share-scope-pill.is-active:hover:not(:disabled) {
   background: transparent;
   color: var(--text-3);
   font-size: 11.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .share-slider-tick:hover {
@@ -7603,8 +7605,24 @@ button.share-scope-pill.is-active:hover:not(:disabled) {
 
 .share-slider-tick-recommended {
   position: absolute;
-  left: 30%;
+  left: var(--recommended-tick-pos, 20%);
   transform: translateX(-50%);
+}
+
+@container (max-width: 880px) {
+  .share-slider-ticks {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+
+  .share-slider-tick-recommended {
+    position: static;
+    transform: none;
+  }
+
+  .share-slider-tick-max {
+    margin-left: auto;
+  }
 }
 
 .share-export-column {

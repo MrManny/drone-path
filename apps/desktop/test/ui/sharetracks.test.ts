@@ -6,10 +6,13 @@ import {
   buildShareExportRequest,
   clampPrivacyRadiusM,
   countFlightTags,
+  DEFAULT_PRIVACY_RADIUS_M,
   endpointsAreCoincident,
   extractFlightEndpoints,
   filterFlightsByTag,
   formatFromOutputPath,
+  MAX_PRIVACY_RADIUS_M,
+  RECOMMENDED_PRIVACY_RADIUS_M,
   resolveShareScope,
 } from '../../ui/lib/sharetracks.js';
 
@@ -234,9 +237,14 @@ describe('sharetracks pure helpers', () => {
   });
 
   it('clamps privacy radius and builds export requests disabling gaze when redacted', () => {
+    expect(DEFAULT_PRIVACY_RADIUS_M).toBe(0);
+    expect(RECOMMENDED_PRIVACY_RADIUS_M).toBe(50);
+    expect(MAX_PRIVACY_RADIUS_M).toBe(250);
     expect(clampPrivacyRadiusM(-20)).toBe(0);
-    expect(clampPrivacyRadiusM(999)).toBe(500);
-    expect(clampPrivacyRadiusM(150)).toBe(150);
+    expect(clampPrivacyRadiusM(999)).toBe(250);
+    expect(clampPrivacyRadiusM(250)).toBe(250);
+    expect(clampPrivacyRadiusM(50)).toBe(50);
+    expect(clampPrivacyRadiusM(Number.NaN)).toBe(0);
     expect(formatFromOutputPath('/out/trip.kmz', 'gpx')).toBe('kmz');
     expect(formatFromOutputPath('/out/trip.unknown', 'geojson')).toBe('geojson');
 

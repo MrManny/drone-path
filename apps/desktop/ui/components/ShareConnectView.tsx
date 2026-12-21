@@ -23,6 +23,7 @@ import {
   MAX_PRIVACY_RADIUS_M,
   MIN_PRIVACY_RADIUS_M,
   PRIVACY_RADIUS_STEP_M,
+  RECOMMENDED_PRIVACY_RADIUS_M,
   resolveShareScope,
 } from '../lib/sharetracks.js';
 import type { CombinedTrackFormat, ShareScopeKind } from '../lib/sharetracks.js';
@@ -308,6 +309,10 @@ export function ShareConnectView({
 
   const sliderFillPercent =
     ((redactRadiusM - MIN_PRIVACY_RADIUS_M) / (MAX_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M)) * 100;
+  const recommendedTickPercent =
+    ((RECOMMENDED_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M) /
+      (MAX_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M)) *
+    100;
 
   return (
     <section className="share-workspace" aria-label={t('shell.modeShare')}>
@@ -561,9 +566,10 @@ export function ShareConnectView({
                 <button
                   type="button"
                   className="share-slider-tick share-slider-tick-recommended"
-                  onClick={() => setRedactRadiusM(DEFAULT_PRIVACY_RADIUS_M)}
+                  style={{ '--recommended-tick-pos': `${recommendedTickPercent}%` } as CSSProperties}
+                  onClick={() => setRedactRadiusM(RECOMMENDED_PRIVACY_RADIUS_M)}
                 >
-                  {t('shareConnect.privacyTickRecommended', { radius: DEFAULT_PRIVACY_RADIUS_M })}
+                  {t('shareConnect.privacyTickRecommended', { radius: RECOMMENDED_PRIVACY_RADIUS_M })}
                 </button>
                 <button
                   type="button"

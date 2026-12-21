@@ -13,9 +13,10 @@ export type ShareScopeKind = 'all' | 'atlas' | 'tag' | 'selected';
 export type CombinedTrackFormat = Exclude<ArchiveExportFormat, 'html'>;
 
 export const COMBINED_TRACK_FORMATS: readonly CombinedTrackFormat[] = ['gpx', 'geojson', 'kml', 'kmz'];
-export const DEFAULT_PRIVACY_RADIUS_M = 150;
+export const DEFAULT_PRIVACY_RADIUS_M = 0;
+export const RECOMMENDED_PRIVACY_RADIUS_M = 50;
 export const MIN_PRIVACY_RADIUS_M = 0;
-export const MAX_PRIVACY_RADIUS_M = 500;
+export const MAX_PRIVACY_RADIUS_M = 250;
 export const PRIVACY_RADIUS_STEP_M = 10;
 
 export interface ShareTagOption {

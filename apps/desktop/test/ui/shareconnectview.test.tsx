@@ -108,7 +108,7 @@ describe('ShareConnectView', () => {
     vi.clearAllMocks();
   });
 
-  it('defaults to 150 m privacy redaction, disables camera view cones, and exports scoped GPX tracks', async () => {
+  it('defaults to 0 m privacy redaction, keeps camera view cones enabled, and exports scoped GPX tracks', async () => {
     const bridge = installBridge();
     render(
       <LanguageProvider locale="en">
@@ -127,15 +127,21 @@ describe('ShareConnectView', () => {
     );
 
     expect(screen.getByText('Privacy Preview · All flights (2)')).toBeTruthy();
-    expect(screen.getByText('Hiding 150 m around takeoff & landing')).toBeTruthy();
-    expect(screen.getByText('150 m radius')).toBeTruthy();
+    expect(screen.getByText('No redaction (full tracks)')).toBeTruthy();
     expect(
       screen.getByText('Your local library stays untouched — redaction applies only to exported files.'),
     ).toBeTruthy();
 
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Hide Takeoff & Landing Zones' });
+    expect(slider.min).toBe('0');
+    expect(slider.max).toBe('250');
+    expect(slider.value).toBe('0');
+    expect(screen.getByRole('button', { name: '50 m (Recommended)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '250 m' })).toBeTruthy();
+
     const conesCheckbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Camera view cones' });
-    expect(conesCheckbox.disabled).toBe(true);
-    expect(conesCheckbox.checked).toBe(false);
+    expect(conesCheckbox.disabled).toBe(false);
+    expect(conesCheckbox.checked).toBe(true);
 
     // Choose Tag: Austria 2026
     fireEvent.click(screen.getByRole('button', { name: 'By tag…' }));
@@ -149,13 +155,12 @@ describe('ShareConnectView', () => {
         outPath: '/exports/combined.gpx',
         format: 'gpx',
         flightIds: ['flight-austria'],
-        redactLaunchM: 150,
       });
     });
     expect(screen.getByText('/exports/combined.gpx')).toBeTruthy();
   });
 
-  it('re-enables camera view cones when privacy radius is set to 0 m and exports standalone HTML map', async () => {
+  it('applies 50 m recommended and 250 m max redaction ticks, toggles camera view cones, and exports standalone HTML map', async () => {
     const bridge = installBridge();
     render(
       <LanguageProvider locale="en">
@@ -172,11 +177,30 @@ describe('ShareConnectView', () => {
       </LanguageProvider>,
     );
 
+    const conesCheckbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Camera view cones' });
+    fireEvent.click(screen.getByRole('button', { name: '50 m (Recommended)' }));
+    expect(screen.getByText('Hiding 50 m around takeoff & landing')).toBeTruthy();
+    expect(screen.getByText('50 m radius')).toBeTruthy();
+    expect(conesCheckbox.disabled).toBe(true);
+    expect(conesCheckbox.checked).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export Combined Track (.gpx)' }));
+    await waitFor(() => {
+      expect(bridge.exportArchive).toHaveBeenCalledWith({
+        outPath: '/exports/combined.gpx',
+        format: 'gpx',
+        redactLaunchM: 50,
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '250 m' }));
+    expect(screen.getByText('Hiding 250 m around takeoff & landing')).toBeTruthy();
+    expect(screen.getByText('250 m radius')).toBeTruthy();
+
     const slider = screen.getByRole('slider', { name: 'Hide Takeoff & Landing Zones' });
     fireEvent.change(slider, { target: { value: '0' } });
 
     expect(screen.getByText('No redaction (full tracks)')).toBeTruthy();
-    const conesCheckbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Camera view cones' });
     expect(conesCheckbox.disabled).toBe(false);
     expect(conesCheckbox.checked).toBe(true);
 
@@ -225,7 +249,6 @@ describe('ShareConnectView', () => {
         outPath: '/exports/combined.geojson',
         format: 'geojson',
         flightIds: ['flight-other'],
-        redactLaunchM: 150,
       });
     });
 
@@ -345,7 +368,12 @@ describe('ShareConnectView', () => {
     );
 
     expect(
-      screen.getByText(/150 m privacy radius removes every trackpoint in this scope/i),
+      screen.queryByText(/privacy radius removes every trackpoint in this scope/i),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '50 m (Recommended)' }));
+    expect(
+      screen.getByText(/50 m privacy radius removes every trackpoint in this scope/i),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Off (0 m)' }));
