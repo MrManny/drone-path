@@ -6340,7 +6340,9 @@ button.desktop-mode-tab.is-active:focus-visible {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 3px;
+  overflow: hidden;
 }
 
 .archive-flight-line-1 {
@@ -6348,15 +6350,23 @@ button.desktop-mode-tab.is-active:focus-visible {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .archive-flight-title {
   display: inline-flex;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
   line-height: 1.3;
+  overflow: hidden;
+}
+
+.archive-flight-title > :not(.archive-flight-name-prefix) {
+  flex: none;
 }
 
 .archive-flight-line-2 {
@@ -6364,9 +6374,16 @@ button.desktop-mode-tab.is-active:focus-visible {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   color: var(--text-2);
   line-height: 1.25;
+}
+
+.archive-flight-line-2 .archive-flight-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .archive-flight-row-trailing {
@@ -6385,9 +6402,10 @@ button.desktop-mode-tab.is-active:focus-visible {
 }
 
 .archive-flight-action {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -6404,6 +6422,7 @@ button.desktop-mode-tab.is-active:focus-visible {
 .archive-flight.is-selected .archive-flight-action,
 .archive-flight:focus-within .archive-flight-action,
 .archive-flight.has-menu-open .archive-flight-action {
+  display: inline-flex;
   opacity: 1;
 }
 
@@ -6415,6 +6434,14 @@ button.desktop-mode-tab.is-active:focus-visible {
 
 .archive-flight-menu-wrap {
   position: relative;
+  display: none;
+  flex: none;
+}
+
+.archive-flight:hover .archive-flight-menu-wrap,
+.archive-flight.is-selected .archive-flight-menu-wrap,
+.archive-flight:focus-within .archive-flight-menu-wrap,
+.archive-flight.has-menu-open .archive-flight-menu-wrap {
   display: inline-flex;
 }
 
@@ -6514,9 +6541,10 @@ button.desktop-mode-tab.is-active:focus-visible {
 }
 
 .archive-flight-open-btn {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 4px;
+  flex: none;
   min-height: 26px;
   padding: 0 9px;
   border: 0;
@@ -6525,6 +6553,7 @@ button.desktop-mode-tab.is-active:focus-visible {
   color: var(--accent-ink);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--motion) var(--ease), background var(--motion) var(--ease);
@@ -6532,7 +6561,9 @@ button.desktop-mode-tab.is-active:focus-visible {
 
 .archive-flight:hover .archive-flight-open-btn,
 .archive-flight.is-selected .archive-flight-open-btn,
-.archive-flight:focus-within .archive-flight-open-btn {
+.archive-flight:focus-within .archive-flight-open-btn,
+.archive-flight.has-menu-open .archive-flight-open-btn {
+  display: inline-flex;
   opacity: 1;
 }
 
