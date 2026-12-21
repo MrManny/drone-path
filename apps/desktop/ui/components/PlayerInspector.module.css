@@ -5,7 +5,6 @@
   min-width: 268px;
   max-width: 340px;
   background: var(--surface-1);
-  border-inline-start: 1px solid var(--hairline);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -15,7 +14,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
 }
 
@@ -194,18 +192,17 @@
   gap: 10px;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
   text-align: start;
   cursor: pointer;
-  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
+  transition: background var(--motion) var(--ease);
 }
 
 .exportCard:hover:not(:disabled) {
   background: var(--surface-3);
-  border-color: var(--hairline-strong);
 }
 
 .exportCard:disabled {

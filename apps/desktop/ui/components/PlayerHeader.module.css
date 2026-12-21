@@ -6,7 +6,6 @@
   min-height: 48px;
   padding: 6px 12px;
   background: var(--surface-1);
-  border-bottom: 1px solid var(--hairline);
   flex-shrink: 0;
 }
 
@@ -24,7 +23,7 @@
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
@@ -33,12 +32,11 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
+  transition: background var(--motion) var(--ease);
 }
 
 .backBtn:hover {
   background: var(--surface-3);
-  border-color: var(--hairline-strong);
 }
 
 .sep {
@@ -78,7 +76,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
@@ -101,13 +99,17 @@
   max-width: 260px;
   min-width: 140px;
   padding: 0 24px 0 10px;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 12px;
   cursor: pointer;
+}
+
+.clipSelect:hover {
+  background: var(--surface-3);
 }
 
 .clipFileName {
@@ -132,17 +134,16 @@
   display: inline-flex;
   align-items: center;
   height: 32px;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
   padding-inline-start: 10px;
-  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease);
+  transition: background var(--motion) var(--ease);
 }
 
 .layoutSelectWrap:hover {
   background: var(--surface-3);
-  border-color: var(--hairline-strong);
 }
 
 .layoutIcon {
@@ -174,24 +175,22 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid var(--hairline);
+  border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text-2);
   cursor: pointer;
-  transition: background var(--motion) var(--ease), border-color var(--motion) var(--ease), color var(--motion) var(--ease);
+  transition: background var(--motion) var(--ease), color var(--motion) var(--ease);
 }
 
 .inspectorToggle:hover {
   background: var(--surface-3);
-  border-color: var(--hairline-strong);
   color: var(--text);
 }
 
 .inspectorToggle[aria-pressed='true'] {
-  background: var(--surface-3);
-  border-color: var(--hairline-strong);
-  color: var(--text);
+  background: var(--menu-active-tint);
+  color: var(--accent-text);
 }
 
 @media (max-width: 1080px) {
