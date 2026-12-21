@@ -13,7 +13,7 @@ Feature: Review a recording at a spot found on the Archive map
     Then the main pane shows the player for "harbor-pass.mp4"
     And the Review playhead is positioned near 1 second
 
-  Scenario: Focusing a Camera view match previews its footprint and focusing a track match clears it
+  Scenario: Dropping a landmark pin previews camera view cones and lets me toggle them off
     Given a watched folder with a camera-view recording "harbor-gaze.mp4" filming "Lakeside Pier" and a track-only recording "harbor-pass.mp4" along "Harbor Promenade"
     When I launch Drone Path Desktop
     And I start a point-in-view search on the Archive map
@@ -22,7 +22,7 @@ Feature: Review a recording at a spot found on the Archive map
     Then the Archive map previews the camera footprint near "Lakeside Pier"
     And the point marker is still at "Lakeside Pier"
     And the Archive map is visible beside the flight sidepane
-    When I focus the "Track" match for "harbor-pass.mp4" in the point search results
+    When I toggle "Camera view cones" on the Archive map
     Then the Archive map clears the camera footprint preview near "Lakeside Pier"
     And the point marker is still at "Lakeside Pier"
 

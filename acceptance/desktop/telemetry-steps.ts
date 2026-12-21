@@ -26,12 +26,12 @@ Then('{string} in the {word} menu is unchecked', async function (this: DesktopWo
   await this.driver.assertMenuCheckboxState(menu, item, false);
 });
 
-When('I open Map appearance from the View menu', async function (this: DesktopWorld) {
-  await this.driver.openMapAppearance();
+When('I open Map Studio in the Player', async function (this: DesktopWorld) {
+  await this.driver.openMapStudio();
 });
 
-When('I close Map appearance', async function (this: DesktopWorld) {
-  await this.driver.closeMapAppearance();
+When('I close Map Studio in the Player', async function (this: DesktopWorld) {
+  await this.driver.closeMapStudio();
 });
 
 Then('the Speed and Altitude export HUD chips are off', async function (this: DesktopWorld) {

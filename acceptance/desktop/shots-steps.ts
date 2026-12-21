@@ -7,13 +7,10 @@ import type { DesktopWorld } from './world.js';
 
 const FIXTURE_TIMEOUT_MS = 180_000;
 
-function formatRange(startRaw: string, endRaw: string): string {
-  const parseSec = (raw: string) => {
-    const match = /^(\d+)\s*s$/u.exec(raw.trim());
-    if (!match) throw new Error(`unexpected time '${raw}'`);
-    return Number(match[1]);
-  };
-  return `${timelineLabel(parseSec(startRaw))}–${timelineLabel(parseSec(endRaw))}`;
+function parseSec(raw: string): number {
+  const match = /^(\d+)\s*s$/u.exec(raw.trim());
+  if (!match) throw new Error(`unexpected time '${raw}'`);
+  return Number(match[1]);
 }
 
 function parseApproxPct(raw: string): number {
@@ -53,28 +50,17 @@ Given(
   },
 );
 
-When('I switch to the {string} tab in the Archive bottom tray', async function (this: DesktopWorld, tabName: string) {
-  if (tabName !== 'Shots') throw new Error(`unsupported tray tab '${tabName}'`);
-  await this.driver.openPointShotsTab();
-});
-
-When(
-  'I filter shots to at least {int} seconds',
-  async function (this: DesktopWorld, minDurationSec: number) {
-    await this.driver.setPointShotsMinDuration(minDurationSec);
-  },
-);
-
 When('I sort the shots by {string}', async function (this: DesktopWorld, sortLabel: string) {
   await this.driver.sortPointShotsBy(sortLabel);
 });
 
 Then(
-  'the Shots tab lists only shots from {string} and never {string}:',
+  'the Landmark panel lists only shots from {string} and never {string}:',
   async function (this: DesktopWorld, recording: string, forbidden: string, table: DataTable) {
     const expected = table.hashes().map((row) => ({
       recording,
-      range: formatRange(row['start'], row['end']),
+      startSec: parseSec(row['start']),
+      endSec: parseSec(row['end']),
       centerPctApprox: parseApproxPct(row['mean center distance']),
     }));
     await this.driver.assertPointShots(expected, [forbidden]);
@@ -82,47 +68,52 @@ Then(
 );
 
 Then(
-  'the Shots tab puts the {int} to {int} second shot from {string} first',
+  'the Landmark panel puts the {int} to {int} second shot from {string} first',
   async function (this: DesktopWorld, startSec: number, endSec: number, recording: string) {
     await this.driver.assertPointShots([
-      { recording, range: formatRange(`${startSec} s`, `${endSec} s`), centerPctApprox: 10 },
-      { recording, range: formatRange('10 s', '13 s'), centerPctApprox: 40 },
+      { recording, startSec, endSec, centerPctApprox: 10 },
+      { recording, startSec: 10, endSec: 13, centerPctApprox: 40 },
     ]);
   },
 );
 
 Then(
-  'the Shots tab shows only the {int} to {int} second shot from {string} marked {string}',
-  async function (
-    this: DesktopWorld,
-    startSec: number,
-    endSec: number,
-    recording: string,
-    status: string,
-  ) {
-    if (status !== 'Offline') throw new Error(`unexpected status '${status}'`);
-    await this.driver.assertPointShots([
-      { recording, range: formatRange(`${startSec} s`, `${endSec} s`), offline: true },
-    ]);
+  'the Landmark panel lists offline shots from {string}:',
+  async function (this: DesktopWorld, recording: string, table: DataTable) {
+    const expected = table.hashes().map((row) => ({
+      recording,
+      startSec: parseSec(row['start']),
+      endSec: parseSec(row['end']),
+      offline: true,
+    }));
+    await this.driver.assertPointShots(expected);
   },
 );
 
-Then('the Shots tab shows no matching shots', async function (this: DesktopWorld) {
-  await this.driver.assertNoPointShots('No shots match your filters.');
-});
+Then(
+  'the Landmark panel lists shots from {string}:',
+  async function (this: DesktopWorld, recording: string, table: DataTable) {
+    const expected = table.hashes().map((row) => ({
+      recording,
+      startSec: parseSec(row['start']),
+      endSec: parseSec(row['end']),
+    }));
+    await this.driver.assertPointShots(expected);
+  },
+);
 
 When(
-  'I click the {int} to {int} second shot for {string} in the Archive bottom tray',
+  'I click the {int} to {int} second shot for {string} in the Landmark panel',
   async function (this: DesktopWorld, startSec: number, endSec: number, recording: string) {
-    await this.driver.openShotFromPointTray(recording, formatRange(`${startSec} s`, `${endSec} s`));
+    await this.driver.openShotFromPointTray(recording, startSec, endSec);
   },
 );
 
 Then(
-  'Review opens {string} paused at {int} seconds',
-  async function (this: DesktopWorld, recording: string, sec: number) {
+  'Review opens {string} paused between {int} and {int} seconds',
+  async function (this: DesktopWorld, recording: string, startSec: number, endSec: number) {
     await this.driver.assertPlayerOpen(recording);
-    await this.driver.assertReviewPausedAt(sec);
+    await this.driver.assertReviewPausedBetween(startSec, endSec);
   },
 );
 

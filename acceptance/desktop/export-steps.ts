@@ -73,6 +73,45 @@ Then(
   },
 );
 
+Then('Map Studio is open in the Player', async function (this: DesktopWorld) {
+  await this.driver.assertMapStudioOpen();
+});
+
+When('I render the map video from Map Studio', { timeout: EXPORT_TIMEOUT_MS }, async function (this: DesktopWorld) {
+  await this.driver.renderMapVideoInMapStudio();
+});
+
+Then('Share & Connect is open with the {string} scope', async function (this: DesktopWorld, scopeLabel: string) {
+  await this.driver.assertShareConnectOpen(scopeLabel);
+});
+
+When('I select the {string} scope in Share & Connect', async function (this: DesktopWorld, scopeLabel: string) {
+  await this.driver.selectShareScope(scopeLabel);
+});
+
+When('I export a combined {word} track to {string} from Share & Connect', { timeout: EXPORT_TIMEOUT_MS }, async function (
+  this: DesktopWorld,
+  format: string,
+  fileName: string,
+) {
+  if (format !== 'GPX' && format !== 'KML' && format !== 'KMZ' && format !== 'GeoJSON') {
+    throw new Error(`unsupported Share & Connect format '${format}'`);
+  }
+  await this.driver.exportCombinedTrackInShare(format, fileName);
+});
+
+Then('Share & Connect disables track export because {string}', async function (this: DesktopWorld, reason: string) {
+  await this.driver.assertShareExportUnavailable(reason);
+});
+
+When('I open the {string} tab in Share & Connect', async function (this: DesktopWorld, label: string) {
+  await this.driver.openShareSubtab(label);
+});
+
+Then('Share & Connect shows {string}', async function (this: DesktopWorld, text: string) {
+  await this.driver.assertShareShows(text);
+});
+
 Then('{string} contains only the tracks for {string}', { timeout: EXPORT_TIMEOUT_MS }, async function (
   this: DesktopWorld,
   fileName: string,
