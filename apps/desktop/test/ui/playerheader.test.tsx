@@ -55,7 +55,7 @@ describe('PlayerHeader', () => {
         effectiveMapMode="sidebar"
         narrowWindow={false}
         hasMap
-        inspectorOpen={false}
+        activeInspectorTab={null}
       />,
     );
 
@@ -77,10 +77,10 @@ describe('PlayerHeader', () => {
     expect(onReturnToAtlas).toHaveBeenCalledTimes(1);
   });
 
-  it('switches map layout via dropdown, disables Side-by-Side on narrow windows, and toggles Inspector', () => {
+  it('switches map layout via dropdown, disables Side-by-Side on narrow windows, and toggles Shots and Map Studio', () => {
     const onChangeMapMode = vi.fn();
-    const onToggleInspector = vi.fn();
-    render(
+    const onToggleInspectorTab = vi.fn();
+    const { rerender } = render(
       <PlayerHeader
         fileName="DJI_0001.MP4"
         filePath="/clips/DJI_0001.MP4"
@@ -89,8 +89,8 @@ describe('PlayerHeader', () => {
         narrowWindow
         hasMap
         onChangeMapMode={onChangeMapMode}
-        inspectorOpen={false}
-        onToggleInspector={onToggleInspector}
+        activeInspectorTab={null}
+        onToggleInspectorTab={onToggleInspectorTab}
       />,
     );
 
@@ -102,10 +102,35 @@ describe('PlayerHeader', () => {
     fireEvent.change(layoutSelect, { target: { value: 'off' } });
     expect(onChangeMapMode).toHaveBeenCalledWith('off');
 
-    const toggle = screen.getByRole('button', { name: 'Show inspector' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(toggle);
-    expect(onToggleInspector).toHaveBeenCalledTimes(1);
+    const shotsBtn = screen.getByRole('button', { name: 'Shots' });
+    const studioBtn = screen.getByRole('button', { name: 'Map Studio' });
+    expect(shotsBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(studioBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(shotsBtn);
+    expect(onToggleInspectorTab).toHaveBeenLastCalledWith('shots');
+
+    fireEvent.click(studioBtn);
+    expect(onToggleInspectorTab).toHaveBeenLastCalledWith('studio');
+
+    rerender(
+      <PlayerHeader
+        fileName="DJI_0001.MP4"
+        filePath="/clips/DJI_0001.MP4"
+        mapMode="sidebar"
+        effectiveMapMode="pip"
+        narrowWindow
+        hasMap
+        onChangeMapMode={onChangeMapMode}
+        activeInspectorTab="studio"
+        onToggleInspectorTab={onToggleInspectorTab}
+      />,
+    );
+    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(studioBtn.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('displays custom flight name in the breadcrumb when set', () => {
@@ -119,7 +144,7 @@ describe('PlayerHeader', () => {
         effectiveMapMode="sidebar"
         narrowWindow={false}
         hasMap
-        inspectorOpen={false}
+        activeInspectorTab={null}
       />,
     );
 

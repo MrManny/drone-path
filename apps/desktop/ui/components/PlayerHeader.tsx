@@ -4,14 +4,15 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Layers,
   Map,
-  PanelRight,
 } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import type { ReviewMapMode } from '../lib/layout.js';
 import { useTranslation } from '../lib/i18n.js';
+import type { PlayerInspectorTab } from './PlayerInspector.js';
 import styles from './PlayerHeader.module.css';
 
 export interface PlayerHeaderProps {
@@ -25,8 +26,8 @@ export interface PlayerHeaderProps {
   narrowWindow: boolean;
   hasMap: boolean;
   onChangeMapMode?: (mode: ReviewMapMode) => void;
-  inspectorOpen: boolean;
-  onToggleInspector?: () => void;
+  activeInspectorTab: PlayerInspectorTab | null;
+  onToggleInspectorTab?: (tab: PlayerInspectorTab) => void;
 }
 
 export function PlayerHeader({
@@ -40,8 +41,8 @@ export function PlayerHeader({
   narrowWindow,
   hasMap,
   onChangeMapMode,
-  inspectorOpen,
-  onToggleInspector,
+  activeInspectorTab,
+  onToggleInspectorTab,
 }: PlayerHeaderProps) {
   const t = useTranslation();
   const clips = flight?.clips ?? [];
@@ -185,26 +186,29 @@ export function PlayerHeader({
           </label>
         ) : null}
 
-        {onToggleInspector ? (
-          <button
-            type="button"
-            className={styles.inspectorToggle}
-            aria-expanded={inspectorOpen}
-            aria-pressed={inspectorOpen}
-            aria-label={
-              inspectorOpen
-                ? t('playerHeader.hideInspector')
-                : t('playerHeader.showInspector')
-            }
-            title={
-              inspectorOpen
-                ? t('playerHeader.hideInspector')
-                : t('playerHeader.showInspector')
-            }
-            onClick={onToggleInspector}
-          >
-            <PanelRight size={15} aria-hidden="true" />
-          </button>
+        {onToggleInspectorTab ? (
+          <div className={styles.inspectorToggles}>
+            <button
+              type="button"
+              className={styles.inspectorToggle}
+              aria-expanded={activeInspectorTab === 'shots'}
+              aria-pressed={activeInspectorTab === 'shots'}
+              onClick={() => onToggleInspectorTab('shots')}
+            >
+              <Layers size={14} aria-hidden="true" />
+              <span>{t('playerHeader.shots')}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.inspectorToggle}
+              aria-expanded={activeInspectorTab === 'studio'}
+              aria-pressed={activeInspectorTab === 'studio'}
+              onClick={() => onToggleInspectorTab('studio')}
+            >
+              <Map size={14} aria-hidden="true" />
+              <span>{t('playerHeader.mapStudio')}</span>
+            </button>
+          </div>
         ) : null}
       </div>
     </header>

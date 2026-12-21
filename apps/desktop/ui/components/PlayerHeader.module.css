@@ -168,17 +168,26 @@
   color: var(--text);
 }
 
+.inspectorToggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .inspectorToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
+  gap: 6px;
   height: 32px;
-  padding: 0;
+  padding: 0 10px;
   border: none;
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background var(--motion) var(--ease), color var(--motion) var(--ease);
 }
