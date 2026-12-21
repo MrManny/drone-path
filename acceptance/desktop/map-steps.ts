@@ -107,3 +107,7 @@ Then('the Archive map previews the camera footprint near {string}', async functi
 Then('the Archive map clears the camera footprint preview near {string}', async function (this: DesktopWorld, locationName: string) {
   await this.driver.assertArchiveGazePreview(locationName, false);
 });
+
+When('I toggle {string} on the Archive map', async function (this: DesktopWorld, label: string) {
+  await this.driver.toggleArchiveMapButton(label);
+});

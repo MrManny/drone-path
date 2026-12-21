@@ -26,4 +26,4 @@ Feature: Switch the Review layout from View → Map layout
     Examples:
       | width | height |
       | 1600  | 950    |
-      | 1024  | 600    |
+      | 1100  | 700    |

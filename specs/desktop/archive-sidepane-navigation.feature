@@ -1,6 +1,6 @@
-Feature: Navigate between the flight sidepane, Archive map, and Review player
+Feature: Navigate between Atlas, the Archive map, and the Review player
 
-  Rule: Sidepane toggling and map-path navigation with indexed recordings
+  Rule: Navigating between Atlas and Player with indexed recordings
 
     Background:
       Given a watched folder with these indexed recordings:
@@ -9,19 +9,15 @@ Feature: Navigate between the flight sidepane, Archive map, and Review player
         | ridge-survey.mp4 | Mountain Overlook |
       And I launch Drone Path Desktop
 
-    Scenario: Collapse and expand the flight sidepane beside the Archive map
-      When I collapse the flight sidepane
-      Then the Archive map fills the workspace width
-      When I expand the flight sidepane
+    Scenario: Navigate from Atlas to Player and back to Atlas
       Then the Archive map is visible beside the flight sidepane
-
-    Scenario: Collapse and expand the flight sidepane beside the player
-      Given I open "harbor-pass.mp4" from the flight sidepane
+      When I open "harbor-pass.mp4" from the flight sidepane
       Then the player fills the workspace width
-      When I expand the flight sidepane
-      Then the player is visible beside the flight sidepane
-      When I collapse the flight sidepane
-      Then the player fills the workspace width
+      When I switch to "Atlas" mode
+      Then the Archive map is visible beside the flight sidepane
+      When I switch to "Player" mode
+      Then the main pane shows the player for "harbor-pass.mp4"
+      And the player fills the workspace width
 
     Scenario: Open a recording from its map path
       When I select the flight path for "harbor-pass.mp4" on the Archive map

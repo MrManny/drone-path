@@ -10,7 +10,7 @@ Feature: Show live telemetry in Review by default
   Scenario: Live speed and altitude show by default when export HUD is off
     Then the Review map strip shows live speed and altitude readouts
     And "Live telemetry" in the View menu is checked
-    When I open Map appearance from the View menu
+    When I open Map Studio in the Player
     Then the Speed and Altitude export HUD chips are off
 
   Scenario: Hiding live telemetry leaves 2D zoom controls visible
@@ -21,9 +21,9 @@ Feature: Show live telemetry in Review by default
 
   Scenario: Toggling an export HUD chip does not re-enable Review live telemetry
     Given I toggle "Live telemetry" in the View menu
-    When I open Map appearance from the View menu
+    When I open Map Studio in the Player
     And I toggle the Speed export HUD chip
-    And I close Map appearance
+    And I close Map Studio in the Player
     Then the Review map strip hides live telemetry readouts
     When I toggle "Live telemetry" in the View menu
     Then the Review map strip shows live speed and altitude readouts
