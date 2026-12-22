@@ -1,7 +1,7 @@
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { haversineM } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
-import { launchRedactor } from 'drone-path-core/launch-redaction';
+import { launchRedactionMask } from 'drone-path-core/launch-redaction';
 import { radiusBbox } from 'drone-path-core/spatial';
 import { splitTrackAtAntimeridian } from 'drone-path-core/track-antimeridian';
 
@@ -254,27 +254,22 @@ export function buildPrivacyPreview(
     for (const clip of flight.clips) {
       // Count recorded points before antimeridian splitting so synthetic ±180° vertices
       // never inflate totalPoints or mask a zero-trackpoint export.
-      const recordedSegments: LatLon[][] = [];
       let recordedCount = 0;
       for (const raw of clip.track) {
-        const recorded = raw
-          .filter(isValidLatLon)
-          .map(({ lat, lon }): LatLon => ({ lat, lon }));
-        if (recorded.length === 0) continue;
-        recordedCount += recorded.length;
-        recordedSegments.push(recorded);
+        recordedCount += raw.filter(isValidLatLon).length;
       }
       totalPoints += recordedCount;
 
       const split = splitTrackAtAntimeridian(clip.track);
       const validSegments: LatLon[][] = [];
+      const validSources: LatLon[][] = [];
       let clipBox: Bbox | null = clip.bbox;
       for (const rawSegment of split) {
-        const segment = rawSegment
-          .filter(isValidLatLon)
-          .map(({ lat, lon }): LatLon => ({ lat, lon }));
-        if (segment.length === 0) continue;
+        const source = rawSegment.filter(isValidLatLon);
+        if (source.length === 0) continue;
+        const segment = source.map(({ lat, lon }): LatLon => ({ lat, lon }));
         validSegments.push(segment);
+        validSources.push(source);
         if (!clip.bbox) {
           clipBox = mergeBbox(clipBox, segmentBbox(segment));
         }
@@ -296,21 +291,18 @@ export function buildPrivacyPreview(
         continue;
       }
 
-      const redact = launchRedactor(nearbyEndpoints, effectiveRadiusM);
-      for (const run of redact(recordedSegments)) {
-        keptPointCount += run.length;
-      }
-
-      for (const segment of validSegments) {
-        const kept = redact([segment]);
-        for (const run of kept) {
+      // Splitting returns recorded fixes by reference and only allocates the synthetic ±180° vertices.
+      const recordedPoints = new Set<LatLon>(clip.track.flat());
+      const redactWithMask = launchRedactionMask(nearbyEndpoints, effectiveRadiusM);
+      validSegments.forEach((segment, segmentIndex) => {
+        const { runs, keptPoints: keptMask, cutEdges } = redactWithMask(segment);
+        const source = validSources[segmentIndex];
+        keptMask.forEach((kept, i) => {
+          if (kept && recordedPoints.has(source[i])) keptPointCount += 1;
+        });
+        for (const run of runs) {
           if (run.length >= 2) keptSegments.push(run);
           else if (run.length === 1) keptPoints.push(run[0]);
-        }
-
-        // Fast path: if every vertex survived as a single contiguous run, no edges were omitted.
-        if (kept.length === 1 && kept[0].length === segment.length) {
-          continue;
         }
 
         // Collect contiguous omitted edges so the preview draws dashed lines only where geometry is redacted.
@@ -319,23 +311,17 @@ export function buildPrivacyPreview(
           if (omittedRun.length >= 2) omittedSegments.push(omittedRun);
           omittedRun = [];
         };
-        for (let i = 1; i < segment.length; i += 1) {
-          const start = segment[i - 1];
-          const end = segment[i];
-          const edgeKept = redact([[start, end]]);
-          const isKeptEdge = edgeKept.length === 1 && edgeKept[0].length === 2;
-          if (!isKeptEdge) {
-            if (omittedRun.length === 0) {
-              omittedRun.push(start, end);
-            } else {
-              omittedRun.push(end);
-            }
-          } else {
+        cutEdges.forEach((cut, i) => {
+          if (!cut) {
             flushOmitted();
+          } else if (omittedRun.length === 0) {
+            omittedRun.push(segment[i], segment[i + 1]);
+          } else {
+            omittedRun.push(segment[i + 1]);
           }
-        }
+        });
         flushOmitted();
-      }
+      });
     }
   }
 

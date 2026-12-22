@@ -48,7 +48,16 @@ function nearbyZones(zones: readonly Zone[], segment: readonly LatLon[], radiusM
   return zones.filter(({ center, bbox }) => bboxIntersects(bbox, bounds) || haversineM(anchor, center) <= cullM);
 }
 
-export function launchRedactor(endpoints: readonly LatLon[], radiusM: number) {
+/** Kept runs of one segment plus which of its fixes and edges survived redaction. */
+export interface RedactionMask<T extends LatLon> {
+  runs: T[][];
+  /** `keptPoints[i]` is true when `segment[i]` survives. */
+  keptPoints: boolean[];
+  /** `cutEdges[i]` is true when the edge from `segment[i]` to `segment[i + 1]` does not survive intact. */
+  cutEdges: boolean[];
+}
+
+function zoneRedactor(endpoints: readonly LatLon[], radiusM: number) {
   const zones: Zone[] = radiusM > 0 ? endpoints.map((center) => ({ center, bbox: radiusBbox(center, radiusM) })) : [];
   const edgeStart: TimedPoint = { lat: 0, lon: 0, tSec: 0 };
   const edgeEnd: TimedPoint = { lat: 0, lon: 0, tSec: 1 };
@@ -62,30 +71,59 @@ export function launchRedactor(endpoints: readonly LatLon[], radiusM: number) {
     edgeEnd.lon = end.lon;
     return (nearestOnTrack(center, edge)?.distanceM ?? Infinity) <= radiusM;
   }
+  return function redactSegment<T extends LatLon>(
+    segment: readonly T[],
+    kept: T[][],
+    mask?: Pick<RedactionMask<T>, 'keptPoints' | 'cutEdges'>,
+  ): void {
+    const candidates = nearbyZones(zones, segment, radiusM);
+    let run: T[] = [];
+    const endRun = () => {
+      if (run.length > 0) kept.push(run);
+      run = [];
+    };
+    for (let i = 0; i < segment.length; i++) {
+      const point = segment[i];
+      if (candidates.some(({ center }) => haversineM(center, point) <= radiusM)) {
+        endRun();
+        if (mask) {
+          mask.keptPoints.push(false);
+          if (i > 0) mask.cutEdges.push(true);
+        }
+        continue;
+      }
+      const previous = run.at(-1);
+      // Treat the rectangular edge bounds as a conservative guard for readers
+      // that draw straight lines in their projection instead of great circles.
+      const edgeCut = previous !== undefined && candidates.some(({ center, bbox }) =>
+        projectedEdgeIntersects(previous, point, bbox) || edgeWithinRadius(center, previous, point)
+      );
+      if (edgeCut) endRun();
+      if (mask) {
+        mask.keptPoints.push(true);
+        if (i > 0) mask.cutEdges.push(previous === undefined || edgeCut);
+      }
+      run.push(point);
+    }
+    endRun();
+  };
+}
+
+export function launchRedactor(endpoints: readonly LatLon[], radiusM: number) {
+  const redactSegment = zoneRedactor(endpoints, radiusM);
   return function redact<T extends LatLon>(segments: readonly (readonly T[])[]): T[][] {
     const kept: T[][] = [];
-    for (const segment of segments) {
-      const candidates = nearbyZones(zones, segment, radiusM);
-      let run: T[] = [];
-      const endRun = () => {
-        if (run.length > 0) kept.push(run);
-        run = [];
-      };
-      for (const point of segment) {
-        if (candidates.some(({ center }) => haversineM(center, point) <= radiusM)) {
-          endRun();
-          continue;
-        }
-        const previous = run.at(-1);
-        // Treat the rectangular edge bounds as a conservative guard for readers
-        // that draw straight lines in their projection instead of great circles.
-        if (previous && candidates.some(({ center, bbox }) =>
-          projectedEdgeIntersects(previous, point, bbox) || edgeWithinRadius(center, previous, point)
-        )) endRun();
-        run.push(point);
-      }
-      endRun();
-    }
+    for (const segment of segments) redactSegment(segment, kept);
     return kept;
+  };
+}
+
+/** Redacts one segment like `launchRedactor`, also reporting which fixes and edges were cut. */
+export function launchRedactionMask(endpoints: readonly LatLon[], radiusM: number) {
+  const redactSegment = zoneRedactor(endpoints, radiusM);
+  return function redactWithMask<T extends LatLon>(segment: readonly T[]): RedactionMask<T> {
+    const mask: RedactionMask<T> = { runs: [], keptPoints: [], cutEdges: [] };
+    redactSegment(segment, mask.runs, mask);
+    return mask;
   };
 }

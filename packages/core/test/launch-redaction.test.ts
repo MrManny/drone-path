@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { launchRedactor } from '../src/launch-redaction.js';
+import { launchRedactionMask, launchRedactor } from '../src/launch-redaction.js';
 
 const fix = (lon: number, lat = 0) => ({ lat, lon });
 
@@ -25,4 +25,15 @@ it.each([
 
 it('drops a track contained entirely in the protected area', () => {
   expect(launchRedactor([fix(0)], 100)([[fix(0), fix(0.0003)]])).toEqual([]);
+});
+
+it('reports the kept runs with per-fix and per-edge cut flags in one pass', () => {
+  const privatePoint = fix(0);
+  const segment = [fix(-0.03), fix(-0.02), privatePoint, fix(0.02), fix(0.03)];
+  expect(launchRedactionMask([privatePoint], 100)(segment)).toEqual({
+    runs: launchRedactor([privatePoint], 100)([segment]),
+    keptPoints: [true, true, false, true, true],
+    cutEdges: [false, true, true, false],
+  });
+  expect(launchRedactionMask([fix(0)], 100)([fix(-0.02), fix(0.02)]).cutEdges).toEqual([true]);
 });
