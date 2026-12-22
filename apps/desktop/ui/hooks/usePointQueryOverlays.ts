@@ -16,6 +16,52 @@ import { useLatestRef } from './useLatestRef.js';
 
 const GAZE_PREVIEW_HALO = 'rgba(10, 14, 20, 0.82)';
 
+interface ConeLayers {
+  key: string;
+  casing: Leaflet.Polygon;
+  fill: Leaflet.Polygon;
+}
+
+function coneCasingStyle(isActive: boolean): Leaflet.PathOptions {
+  return { weight: isActive ? 4.2 : 3, opacity: isActive ? 0.9 : 0.6 };
+}
+
+function coneFillStyle(isActive: boolean): Leaflet.PathOptions {
+  return {
+    weight: isActive ? 2.4 : 1.5,
+    opacity: isActive ? 1 : 0.85,
+    fillOpacity: isActive ? 0.32 : 0.16,
+  };
+}
+
+function styleCone(cone: ConeLayers, isActive: boolean): void {
+  cone.casing.setStyle(coneCasingStyle(isActive));
+  cone.fill.setStyle(coneFillStyle(isActive));
+}
+
+function raiseCone(cone: ConeLayers): void {
+  cone.casing.bringToFront?.();
+  cone.fill.bringToFront?.();
+}
+
+/** Raises the cones from `fromIndex` on in list order, then every cone matching `activeKey` above them. */
+function raiseCones(cones: readonly ConeLayers[], fromIndex: number, activeKey: string | null): void {
+  for (const cone of cones.slice(fromIndex)) {
+    if (cone.key !== activeKey) raiseCone(cone);
+  }
+  if (activeKey === null) return;
+  for (const cone of cones) {
+    if (cone.key === activeKey) raiseCone(cone);
+  }
+}
+
+function removeConeLayers(cones: readonly ConeLayers[]): void {
+  for (const { casing, fill } of cones) {
+    casing.remove();
+    fill.remove();
+  }
+}
+
 export interface PointQueryOverlayOptions {
   pointQueryCoord: LatLon | null;
   pointCoordLabel?: string | null;
@@ -45,7 +91,9 @@ export function usePointQueryOverlays(
   }: PointQueryOverlayOptions,
 ): void {
   const queryMarkerRef = useRef<Leaflet.CircleMarker | null>(null);
-  const coneLayersRef = useRef<Leaflet.Polygon[]>([]);
+  const coneLayersRef = useRef<ConeLayers[]>([]);
+  const hoveredShotKeyRef = useLatestRef(hoveredShotKey);
+  const styledHoverKeyRef = useRef<string | null>(null);
   const previewTrackLayersRef = useRef<Leaflet.Path[]>([]);
   const onPointQueryRef = useLatestRef(onPointQuery);
 
@@ -135,8 +183,10 @@ export function usePointQueryOverlays(
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    for (const layer of coneLayersRef.current) layer.remove();
+    removeConeLayers(coneLayersRef.current);
     coneLayersRef.current = [];
+    const activeKey = hoveredShotKeyRef.current;
+    styledHoverKeyRef.current = activeKey;
     const colors = colorsRef.current;
     if (
       !mapReady ||
@@ -152,21 +202,15 @@ export function usePointQueryOverlays(
     }
 
     const renderer = rendererRef.current ?? undefined;
-    const created: Leaflet.Polygon[] = [];
-    const ordered = [...gazeCones].sort((a, b) => {
-      const aHot = a.key === hoveredShotKey ? 1 : 0;
-      const bHot = b.key === hoveredShotKey ? 1 : 0;
-      return aHot - bHot;
-    });
-
-    for (const cone of ordered) {
+    const created: ConeLayers[] = [];
+    for (const cone of gazeCones) {
       if (
         cone.footprint.length < 3 ||
         !cone.footprint.every(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon))
       ) {
         continue;
       }
-      const isActive = hoveredShotKey !== null && cone.key === hoveredShotKey;
+      const isActive = activeKey !== null && cone.key === activeKey;
       const vertices: Leaflet.LatLngTuple[] = cone.footprint.map(({ lat, lon }) => [
         lat,
         unwrapLongitude(lon, pointQueryCoord.lon),
@@ -174,37 +218,35 @@ export function usePointQueryOverlays(
       const casing = L.polygon(vertices, {
         renderer,
         color: GAZE_PREVIEW_HALO,
-        weight: isActive ? 4.2 : 3,
-        opacity: isActive ? 0.9 : 0.6,
+        ...coneCasingStyle(isActive),
         fill: false,
         lineJoin: 'round',
         interactive: false,
       });
-      const polygon = L.polygon(vertices, {
+      const fill = L.polygon(vertices, {
         renderer,
         color: colors.selected,
-        weight: isActive ? 2.4 : 1.5,
-        opacity: isActive ? 1 : 0.85,
         fillColor: colors.selected,
-        fillOpacity: isActive ? 0.32 : 0.16,
+        ...coneFillStyle(isActive),
         lineJoin: 'round',
         interactive: false,
       });
       casing.addTo(map);
-      polygon.addTo(map);
-      created.push(casing, polygon);
+      fill.addTo(map);
+      created.push({ key: cone.key, casing, fill });
     }
 
+    raiseCones(created, created.length, activeKey);
     queryMarkerRef.current?.bringToFront?.();
     coneLayersRef.current = created;
     return () => {
-      for (const layer of coneLayersRef.current) layer.remove();
+      removeConeLayers(coneLayersRef.current);
       coneLayersRef.current = [];
     };
   }, [
     colorsRef,
     gazeCones,
-    hoveredShotKey,
+    hoveredShotKeyRef,
     leafletRef,
     mapReady,
     mapRef,
@@ -213,6 +255,21 @@ export function usePointQueryOverlays(
     sharedStartId,
     showCameraCones,
   ]);
+
+  useEffect(() => {
+    const previousKey = styledHoverKeyRef.current;
+    styledHoverKeyRef.current = hoveredShotKey;
+    const cones = coneLayersRef.current;
+    if (previousKey === hoveredShotKey || cones.length === 0) return;
+    for (const cone of cones) {
+      if (cone.key === previousKey) styleCone(cone, false);
+      else if (cone.key === hoveredShotKey) styleCone(cone, true);
+    }
+    // Re-raise from the previous cone's slot so stacking matches a fresh build: list order, hovered on top.
+    const previousIndex = cones.findIndex((cone) => cone.key === previousKey);
+    raiseCones(cones, previousIndex === -1 ? cones.length : previousIndex, hoveredShotKey);
+    queryMarkerRef.current?.bringToFront?.();
+  }, [hoveredShotKey]);
 
   useEffect(() => {
     const L = leafletRef.current;
