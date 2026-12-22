@@ -1,5 +1,14 @@
 # drone-path-archive
 
+## 2.6.0
+
+- **New:** Store and query custom flight names in the local SQLite archive,
+  preserving them across inferred flight ID re-keying when earlier clips are
+  added or first clips are pruned.
+- **Updated:** Return per-pass camera view cone footprints from
+  `findShotsAtPoint` so callers can highlight individual camera passes rather
+  than whole clips.
+
 ## 2.5.1
 
 - **Updated:** Reuse shared basemap tile provider metadata from
