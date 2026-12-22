@@ -1,21 +1,21 @@
 # Archive workspace
 
-The Archive workspace lets you index folders of DJI drone recordings, browse inferred flights on a single map, search for clips that flew near or filmed a spot, filter by flight duration and GPS availability, and export combined tracks or interactive maps.
+**Atlas** (the Archive workspace) lets you index folders of DJI drone recordings, browse inferred flights on a single map, search for camera-gaze passes in **Landmark Shots**, filter by flight duration and GPS availability, and export combined tracks or interactive maps through **Share & Connect**.
 
 ## Adding, rescanning, and removing watched folders
 
-Launching the app always opens the archive-first workspace. When no watched folders are configured yet, the empty sidebar offers **Add folder…** and **Open file…**. To start an archive, choose **Add folder…** or **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar), then pick a folder containing your drone recordings.
+Launching the app opens **Atlas**. When no watched folders are configured yet, the empty sidebar offers **Add folder…** and **Open a single file…**. To start an archive, choose **Add folder…**, open **Folders** in the top-right bar, or choose **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar), then pick a folder containing your drone recordings.
 
-The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens the archive workspace and runs a background rescan.
+The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens Atlas and runs a background rescan.
 
-Click **Folders** above the Archive list (or open **View → App settings…**) to manage the watched folders, or use the quick **Rescan** button beside **Folders** to refresh in place:
+Click **Folders** in the top-right bar (or open **View → App settings…**) to manage watched folders:
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
-- While a scan runs, **Cancel scan** in the inline scan status or the **Folders** dialog stops it and keeps clips that are already indexed.
+- While a scan runs, **Cancel scan** stops it and keeps clips that are already indexed.
 - **Remove** stops watching a folder and deletes its records from the archive index. Your video files stay on disk.
 
-The Archive sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
+The Atlas sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
 
 ## Browsing and searching flights
 
@@ -84,31 +84,26 @@ The right-hand pane displays all matching GPS tracks on a Canvas-rendered map in
 - **Selection & readout:** Hovering or clicking a track or its start bubble highlights it and shows its filename, flight number, distance, and duration in the bottom-left readout bar, along with an **Open in Review** button for the selected online clip. Start bubbles also support keyboard focus and activation with `Enter` or `Space`. The selected start has a larger coral center; offline starts have a dashed ring.
 - **Map style & navigation:** Switch between **Satellite** and **Topographic** basemaps in the top-left toolbar (shared with [Map appearance](desktop-app.md#map-appearance) in Review). Use **Fit all**, `+`, and `−` at the bottom right to frame all matching tracks or step zoom levels. See [Tiles and attribution](tiles-and-attribution.md) for map sources and tile caching.
 
-![Compact Archive workspace with the map search prompt and Cancel control](../images/app-archive-compact.jpg)
+![Compact Atlas workspace at the minimum window width](../images/app-archive-compact.jpg)
 
-*At the minimum 1024 × 600 window size, the search prompt moves below the top map controls.*
+*At compact window sizes, the Atlas rail and satellite map stay side by side with full search, filter, and map controls.*
 
 ## Point-in-view search ("What filmed here?")
 
-Use point-in-view search to find every recording that flew near a coordinate or pointed its camera at that spot:
+Use **Landmark Shots** to find every recording whose camera pointed at a chosen spot (or flew nearby):
 
-1. Click **What filmed here?** at the top right of the map.
-2. When **Select a point on the map** appears, click a location. Click **Cancel** to exit search mode.
+1. Switch to the **Landmark Shots** tab in the left rail (beside **Flights**).
+2. Click any location on the map to drop an orange coordinate pin. Toggle **Camera view cones** at the top right of the map to preview estimated camera-gaze footprints.
 
-From the keyboard, press `Enter` on **What filmed here?** to start the search and move focus to the map. Center the spot under the reticle with the arrow keys (`+` / `-` zoom), then press `Enter`. Press `Esc` before searching to exit search mode.
+From the keyboard, focus the map, pan with the arrow keys (`+` / `-` zoom), and press `Enter` to pin the spot under the center reticle. Click **Clear pin** (or press `Esc`) to clear the pin.
 
-Clicking a flight track also searches that location.
+The **Landmark Shots** rail lists continuous camera-gaze passes that framed the pinned coordinates as thumbnail cards with filename, time range, duration, maneuver type, estimated off-center percentage, and steadiness percentage. Sort matches by **Centered**, **Smoothest**, or **Longest**. When no direct camera-gaze pass framed the pin, any clips that flew within `250 m` can be revealed via **Show nearby clips**.
 
-The **What filmed here?** tray docks along the bottom of the map (leaving the Archive sidebar visible) and presents **Recordings** (open first) and **Shots** tabs for the clicked coordinates:
+Hover over or focus a shot card to highlight its matching track section and estimated ground footprint on the map without moving the viewport. Click any online shot (or activate it from the keyboard) to open its recording in **Player** paused at the start of that pass, with the pass range highlighted on a zoomed timeline and the reference pin preserved on the map.
 
-- **Recordings** — recording-level **Camera view** (`0 m`) and **Track** proximity matches (within the zoom-scaled search radius of `50 m` to `500 m`), sorted by closest distance.
-- **Shots** — continuous camera-view passes covering the spot, displayed as a horizontal row of thumbnail cards (using the closest-to-center frame when available) with filename, time range, duration, motion type, smoothness, estimated mean distance from frame center, and framing stability in accessible details. Filter by minimum **Min duration**, **Motion**, and **Smoothness**, and sort by **Duration**, **Smoothness**, or **Closest to center**. Shots missing camera projection data (such as older offline records) report **Missing camera data**, and **Offline** shots remain focusable for map preview while explaining why playback is unavailable.
+![Atlas Landmark Shots rail showing four ranked camera-gaze passes beside the satellite map with the pinned coordinate and orange camera view footprint](../images/app-archive-point-search.jpg)
 
-Hover over or focus a shot card to highlight the matching track section on the map without moving the viewport; in **Recordings**, hovering or focusing a **Camera view** match previews its estimated ground footprint. Click any online shot (or activate it from the keyboard) to open its recording in Review paused at the start of that pass, with the pass range highlighted on a zoomed timeline and the reference pin preserved on the map. Press `Esc` or click **Close** to close the tray.
-
-![Point-in-view search with the Recordings at this spot popover over the satellite map](../images/app-archive-point-search.jpg)
-
-*Point-in-view search: **What filmed here?** shows ranked **Shots** and **Recordings** matches for the clicked spot in the bottom tray.*
+*Landmark Shots: clicking a spot on the Atlas map ranks every camera-gaze pass covering that coordinate and highlights its estimated ground footprint on the map.*
 
 ## Filtering recordings
 
@@ -139,13 +134,13 @@ For one flight, select it on the map and open the **Export** menu next to **Open
 
 Without GPS flight data, both items and the **Export** button itself are disabled with *No GPS flight data*.
 
-Click **Export archive…** (the download icon above the recording list) to open **Export archive**. While a filename or tag search or a filter is active, the button reads **Export filtered recordings…** and the export follows them.
+For multi-flight or archive-wide exports, switch to **Share & Connect** in the top bar (on the **Share Tracks** tab). Choose a scope (**All flights**, **Current Atlas view**, **By tag**, or **Selected flights**), preview the launch-privacy redaction zone live on the map, and export:
 
-- **Format:** Choose **GPX track (.gpx)**, **GeoJSON track (.geojson)**, **KML track (.kml)**, **KMZ track (.kmz)**, or **Interactive HTML map (.html)**.
-- **Redact launch area:** Trims geometry within the entered positive radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
-- **HTML map options:** When **Interactive HTML map (.html)** is selected, you can toggle **Include camera view** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
+- **Format:** Choose **GPX**, **GeoJSON**, **KML**, **KMZ**, or **Interactive HTML map (.html)**.
+- **Launch-privacy redaction:** Trims geometry within the selected radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
+- **HTML map options:** Toggle **Include camera view** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
 
-After you choose a destination, a progress bar shows while the export runs; the dialog stays open until it finishes. Then click **Reveal in folder** to open the exported file's location, or **Close** to close the dialog. See [Export the recording library](cli.md#export-the-recording-library) for full format and redaction policy details.
+After you choose a destination, progress appears while the export runs. Then click **Reveal in folder** to open the exported file's location. See [Export the recording library](cli.md#export-the-recording-library) for full format and redaction policy details.
 
 ## Offline drives and missing recordings
 

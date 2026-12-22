@@ -20,10 +20,11 @@ Drone Path reads geo-coordinates from DJI's telemetry in two ways:
 
 It is a CLI tool first so scripts and agents can drive it, paired with a
 [desktop app](docs/user/desktop-app.md) for humans to browse a multi-clip
-[recording archive](docs/user/archive.md), review flights, and export overlays
-on a synchronized timeline. The export HUD, Map Appearance preview, and Desktop
-Review use the same heading, altitude, and speed readout styling. Desktop
-playback and exports show the same stabilized GPS speed readout.
+[recording archive](docs/user/archive.md) in **Atlas**, review flights and
+render overlays in **Player** (**Map Studio**), and share redacted tracks or
+connect AI assistants in **Share & Connect**. The export HUD, Map Studio
+preview, and Player use the same heading, altitude, and speed readout styling
+and stabilized GPS speed readout.
 
 ![Desktop app: a drone recording beside the synchronized flight map](docs/images/app-main-window.jpg)
 
@@ -138,7 +139,7 @@ Grab the packaged desktop app (Windows NSIS installer or portable exe, Linux
 AppImage) from [GitHub Releases](https://github.com/MrManny/drone-path/releases),
 or run `npm run build && npm run app` from a checkout.
 
-In Review, use the **Map** menu to choose Sidebar, Picture-in-Picture, or Off.
+The app is organized into three modes: **Atlas** (flight library and landmark search), **Player** (synchronized video/map review, **Shots & Markers**, and **Map Studio**), and **Share & Connect** (combined track/HTML exports with launch-privacy redaction and MCP assistant setup). In **Player**, use the layout selector (or **View → Map layout**) to choose **Side-by-Side**, **PiP**, or **Hidden**.
 
 See the [Desktop app guide](docs/user/desktop-app.md) and
 [Archive workspace guide](docs/user/archive.md).
@@ -149,8 +150,8 @@ The user manual lives in [docs/user/](docs/user/README.md) and ships inside the
 desktop app as offline help:
 
 - [Getting started](docs/user/getting-started.md) — requirements, install options, and your first render.
-- [Desktop app](docs/user/desktop-app.md) — loading a recording, reviewing a flight, exporting video, and saving telemetry JSON.
-- [Archive workspace](docs/user/archive.md) — flight cards with recording dates, whole-flight totals, visible recording-start bubbles, map highlights, duration and GPS filters, filename search, watched folders, map search, and archive exports.
+- [Desktop app](docs/user/desktop-app.md) — Atlas, Player, Map Studio, Shots & Markers, Share & Connect, and telemetry export.
+- [Archive workspace](docs/user/archive.md) — Atlas flight cards, tags, filters, multi-flight map, Landmark Shots, Camera view cones, watched folders, and Share & Connect exports.
 - [Keyboard shortcuts](docs/user/keyboard-shortcuts.md) — every shortcut of the review player at a glance.
 - [CLI usage](docs/user/cli.md) — rendering, archive indexing/search, MCP server, and track exports.
 - [CLI and config reference](docs/user/cli-reference.md) — every option and config key with its default.

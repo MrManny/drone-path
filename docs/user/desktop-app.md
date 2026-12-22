@@ -14,46 +14,56 @@ Download the Windows installer or portable executable, or the Linux AppImage, fr
 
 Both export commands and the three map modes require an open recording with GPS. **Exit** asks for confirmation if an export is running. See [menu keyboard shortcuts](keyboard-shortcuts.md#menu-bar).
 
+## Workspace modes
+
+The top bar switches between three workspace modes:
+
+- **Atlas** — browse your indexed flight library, filter by tags or date/duration, and find clips by landmark in [Archive workspace](archive.md).
+- **Player** — watch a recording alongside its synchronized 2D or 3D flight map, inspect **Shots & Markers**, and configure or render map overlays in **Map Studio**.
+- **Share & Connect** — export combined tracks or standalone HTML maps with a live launch-privacy preview, or configure MCP connections for AI assistants.
+
+The **Folders** control on the right side of the top bar shows your watched-folder count, flight/clip totals, and lets you add, rescan, or remove watched folders from any mode.
+
 ## Changing the app language
 
-Choose a **Language** in **View → App settings…**. The change takes effect immediately and is saved. **System default** uses your operating system’s preferred language if supported, or English otherwise. The offline manual is in English.
+Choose a **Language** in **View → App settings…**. The change takes effect immediately and is saved. **System default** uses your operating system’s preferred language if supported, or English otherwise. The offline manual follows the active interface language.
 
 ## Loading a recording
 
-The app opens in the [Archive workspace](archive.md) and rescans any watched folders in the background.
+The app opens in **Atlas** (the [Archive workspace](archive.md)) and rescans any watched folders in the background.
 
-- **Review one recording:** Choose **Open file…** in the sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
-- **Build a library:** Choose **Add folder…** in the empty sidebar or **File → Open folder…** to index a folder of recordings.
+- **Review one recording:** Choose **Open a single file…** in the empty sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
+- **Build a library:** Choose **Add folder…** in the empty sidebar, use **Folders** in the top bar, or choose **File → Open folder…** to index a folder of recordings.
 
-![Empty archive workspace with the Add folder and Open file call to action](../images/app-empty-workspace.jpg)
+![Empty Atlas workspace with the Add folder and Open a single file actions](../images/app-empty-workspace.jpg)
 
 ## Reviewing a flight
 
-Review plays the recording and moves the drone along its flight trail on the same timeline. The Archive sidebar collapses when you open a recording. Use **Expand flights pane** or **Collapse flights pane** to show or hide the sidebar while Review stays open.
+Opening a recording switches to **Player**, which plays the recording and moves the drone along its flight trail on a shared timeline. Use **← Atlas** in the Player header (or click **Atlas** in the top bar) to return to the flight library at any time.
 
 ### Choose a layout
 
-Choose **View → Map layout** to see or change the current layout. Your selection carries across recordings until you close the app.
+Use the layout selector in the Player header or choose **View → Map layout** to change how the map is arranged. Your selection carries across recordings until you close the app.
 
-- **Beside video** places the map beside the video. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
-- **Picture-in-picture** places the map over the video. Drag the move handle to reposition it, drag any edge or corner to resize it, or choose **Reset PiP layout** to restore its default position and size.
+- **Side-by-Side** places the map beside the video. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
+- **PiP** (Picture-in-Picture) places the map as a floating overlay. Drag the move handle to reposition it, drag any edge or corner to resize it, or click the reset button to restore its default position and size.
 - **Hidden** hides the map.
 
-In both layouts, the toolbar below the map contains **2D/3D** and **Camera view**. In 2D, use **−** and **+** to zoom one level at a time. The scale bar shows the distance on the map.
+In both visible layouts, the toolbar below the map contains **2D/3D** and **Camera view**. In 2D, use **−** and **+** to zoom one level at a time. The scale bar shows the distance on the map.
 
-With **View → Live telemetry → On map**, Heading, Altitude, and Speed appear below the toolbar. A dash marks a missing reading. The row disappears when all three readings are unavailable or live telemetry is off.
+With **View → Live telemetry**, you can show live **Speed** and **Altitude** readouts below the map toolbar (default), on the map, or on the footage. A dash marks a missing reading.
 
 In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
 
-![Recording and synchronized flight map side by side in the review workspace](../images/app-review-split.jpg)
+![Recording and synchronized flight map in Side-by-Side Player layout](../images/app-review-split.jpg)
 
-![Flight map as a synchronized corner overlay on the recording](../images/app-review-overlay.jpg)
+![Flight map as a synchronized Picture-in-Picture overlay beside the recording](../images/app-review-overlay.jpg)
 
 ### Find a moment in the recording
 
 - **By location:** On the 2D map, hover over the trail for the playback time or click to jump there. At a crossing, the app picks the pass closest in time to the playhead. This works in either layout, paused or playing.
-- **By maneuver:** Hover over or focus a labeled shot segment to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start.
-- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Archive recordings with saved [sharpness analysis](cli.md#analyze-and-query-sharpness-timelines) also show a **Sharpness** lane. When opened from a **What filmed here?** search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
+- **By maneuver:** Hover over or focus a labeled shot segment on the timeline to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start. Click **Shots** in the Player header to open the **Shots & Markers** inspector for the full shot list, NLE timeline marker export (DaVinci Resolve, Premiere Pro, Final Cut Pro), and telemetry statistics.
+- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Click **Analyze Sharpness** in the **Sharpness** lane (or run the [CLI sharpness command](cli.md#analyze-and-query-sharpness-timelines)) to plot focus sharpness across the clip. When opened from a [Landmark Shots](archive.md#point-in-view-search-what-filmed-here) search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
 
 Use **Zoom in** or hold `Ctrl` and scroll over the timeline for a closer look. Horizontal scrolling or `Shift` and scrolling pans the visible time range while playback continues from its current position. Choose **Fit to recording** to show the full timeline again.
 
@@ -108,17 +118,17 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 
 > **Use the map as an overlay.** Export captures the map, not the source recording. Add the map video as a separate layer over the original footage in your video editor.
 
-1. With a recording open, choose **File → Export map video…**. Check the **Output preview** to see the map framed at the output size.
-2. Set width and height (at least 64 px each), codec (H.264 or H.265), quality, and encoding preset (**Balanced** or **Faster**). **Start export** is disabled if either dimension is invalid.
-3. Choose **Start export** and pick the destination. The dialog shows progress and names the file when export finishes.
+1. With a recording open in **Player**, click **Map Studio** in the Player header (or choose **File → Export map video…**) to open the **Map Studio** inspector beside the synchronized map.
+2. Under **Export**, choose **Size**, **Quality / Codec** (H.264 or H.265), **Output folder**, and an optional **Sidecar flight track**.
+3. Click **Render Map Video**. Progress appears in the inspector and names the output file when rendering finishes.
 
 Rendering requires Chrome, Edge, or Playwright Chromium; see [Requirements](getting-started.md#requirements).
 
-![The export dialog with the output preview beside the export form](../images/app-export-form.jpg)
+![Map Studio inspector scrolled to the Export section with Size, Quality / Codec, Output folder, Sidecar flight track, and Render Map Video](../images/app-export-form.jpg)
 
 ## Exporting telemetry
 
-Choose **File → Export telemetry…** to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
+Choose **File → Export telemetry…** (or use the telemetry export action in the **Shots & Markers** inspector) to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
 
 The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file. If the export fails, choose **Try again** to pick a location and save again.
 
@@ -131,24 +141,30 @@ Track formats use decoded GPS fixes, break the line at telemetry gaps, and repor
 
 ## Map appearance
 
-Open **View → Map appearance…** for a live 16:9 preview of the export frame. It uses the open recording or a bundled example flight. Changes apply immediately and are remembered between launches.
+Open **Map Studio** from the Player header (or **View → Map appearance…**) to style the live map and export frame side by side. Changes apply immediately and are remembered between launches.
 
-- **Map look:** Choose **Satellite** or **Topographic**. Keep the style’s default trail color, pick a swatch, or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.
-- **Camera:** Use **Overview** to keep the whole route in view, or **Follow** to keep the drone centered as it moves. **Auto-fit zoom** picks a zoom level for the flight path. Increase **Frame padding** to zoom out and show more surroundings, or turn off auto-fit to pin the current level and adjust it from 2 to 19.
-- **On-frame readouts:** Toggle **Heading**, **Altitude**, and **Speed** for export using the controls or their preview chips (**HDG**, **ALT**, **SPD**). When **Heading** is on, choose **Arrow** (default) or **Degrees** (such as `135°`) for the heading readout in both preview and export. Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
+- **Presets:** Switch between saved presets or click **Save preset** to store your current map look and HUD setup.
+- **Basemap & trail color:** Choose **Satellite** or **Topographic**. Keep **Style default**, pick a swatch (**Coral**, **White**, **Black**), or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.
+- **Camera & zoom:** Use **Follow** to keep the drone centered as it moves, or **Overview** to keep the whole route in view. **Auto-fit zoom** picks a zoom level for the flight path; turn it off to pin a manual zoom level from 2 to 19.
+- **HUD:** Toggle **Heading**, **Altitude**, and **Speed** for export. When **Heading** is on, choose **Arrow** (default) or **Degrees** (such as `135°`). Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
 
-Use **Restore defaults** to reset the settings. Close with **Done**, **Close**, or `Esc`. Playback shortcuts are paused while the dialog is open.
-
-![The Map appearance dialog: live export-frame preview beside the grouped map look, camera and readout settings](../images/app-review-map-appearance.jpg)
+![Player with the Map Studio inspector open showing Presets, Appearance, Trail Color, HUD, and Export controls](../images/app-review-map-appearance.jpg)
 
 ### Live telemetry and zoom
 
-- **Readouts:** **View → Live telemetry** shows or hides Review’s live **Speed** and **Altitude** independently of export readouts. It’s on by default, and the app remembers your choice. Only values available at the current frame appear.
-- **Speed:** Review and the export HUD show the same GPS-based horizontal speed to one decimal place in meters per second. The readout updates about five times per second of video. Pausing or scrubbing shows the readout for the selected frame immediately.
-- **2D zoom:** Use the `−` and `+` buttons in split view or the `-` and `+` keys in either layout. Each step pins that zoom for both Review and export. To frame automatically again, turn **Auto-fit zoom** back on. Opening a recording also resets zoom to auto-fit.
+- **Readouts:** **View → Live telemetry** controls where Player’s live **Speed** and **Altitude** readouts appear independently of export HUD settings. Only values available at the current frame appear.
+- **Speed:** Player and the export HUD show the same GPS-based horizontal speed to one decimal place in meters per second. The readout updates about five times per second of video. Pausing or scrubbing shows the readout for the selected frame immediately.
+- **2D zoom:** Use the `−` and `+` buttons below the map or the `-` and `+` keys in either layout. Each step pins that zoom for both Player and export. To frame automatically again, turn **Auto-fit zoom** back on. Opening a recording also resets zoom to auto-fit.
 - **3D zoom:** The `-` and `+` keys adjust the replay camera without changing the 2D or export zoom.
 
-![Live speed and altitude readouts beside the 2D zoom controls](../images/app-map-strip.jpg)
+![Live speed and altitude readouts below the 2D/3D, Camera view, and zoom controls](../images/app-map-strip.jpg)
+
+## Share & Connect
+
+Switch to **Share & Connect** in the top bar for multi-flight exports and AI assistant setup:
+
+- **Share Tracks:** Choose **All flights**, **Current Atlas view**, **By tag**, or **Selected flights**, adjust the launch-privacy redaction radius with a live map preview, and export combined tracks (GPX, GeoJSON, KML, KMZ) or a standalone interactive HTML map.
+- **Connect AI Assistants:** View ready-to-paste MCP server configuration for connecting local AI assistants to your recording library.
 
 ## Updates
 

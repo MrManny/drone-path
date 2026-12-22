@@ -36,21 +36,21 @@ Die Menüleiste oben im Arbeitsbereich folgt den Windows-Konventionen.
 - `Space` aktiviert eine fokussierte Schaltfläche, einen Link oder ein aufklappbares Element. Die Wiedergabe bleibt dabei unverändert.
 - Hat die Trennlinie der geteilten Ansicht den Fokus, ändern `Left`, `Right`, `Home` und `End` die Größe des Kartenbereichs. Mit `Shift+Left` und `Shift+Right` geht es schneller. Die Wiedergabeposition bleibt gleich.
 - Ein geöffnetes Menü übernimmt die Tastatur, bis du es schließt.
-- Bei geöffnetem Dialog funktioniert von den Wiedergabetasten nur `Esc` zum Schließen. Auch **Kartendarstellung** ist ein modaler Dialog. Eingaben in einem Feld verschieben die Wiedergabe nicht.
+- Bei einem geöffneten modalen Dialog (wie **App-Einstellungen** oder **Über Drone Path**) funktioniert von den Wiedergabetasten nur `Esc` zum Schließen. In den angedockten Inspektor-Bereichen **Map Studio** und **Shots** bleiben die Wiedergabekürzel außerhalb von Eingabefeldern aktiv.
 - Bei einer geöffneten Auswahlliste schließt das erste `Esc` die Liste und das zweite den Dialog.
 - Nur die Tasten für Einzelbilder und Zeitsprünge wiederholen sich beim Gedrückthalten. Andere Kürzel wirken einmal pro Tastendruck.
 
 ## Archiv
 
-Im [Archiv](archive.md) kannst du den Dauerfilter, die Aufnahmeliste, die Punktsuche und den unteren Bereich **Was wurde hier gefilmt?** per Tastatur bedienen.
+In **Atlas** (dem [Archiv](archive.md)) kannst du Dauerfilter, Flugliste und **Zielpunkt-Shots** per Tastatur bedienen.
 
 | Tasten | Aktion |
 | --- | --- |
 | Pfeiltasten | Fokussierten Griff am Regler für die Flugdauer verschieben |
 | `Home` / `End` | Fokussierten Griff auf den kleinsten oder größten zulässigen Wert setzen |
-| `Up` / `Down` | Fokus und Auswahl in der Aufnahmeliste verschieben |
-| `Left` / `Right` | Im Bereich **Was wurde hier gefilmt?** zwischen **Aufnahmen** und **Shots** wechseln |
-| `Enter` / `Space` | Fokussierte Aufnahme oder verfügbaren Shot zur Wiedergabe öffnen oder fokussiertes Steuerelement aktivieren |
-| Pfeiltasten / `+` / `-` | Fokussierte Archivkarte verschieben oder zoomen. Bei **Was wurde hier gefilmt?** das Fadenkreuz ausrichten |
-| `Enter` / `Space` | Bei **Was wurde hier gefilmt?** nach dem Ort unter dem Fadenkreuz suchen |
-| `Esc` | Den Bereich **Was wurde hier gefilmt?** oder einen offenen Dialog schließen. Vor der ersten Suche den Suchmodus verlassen |
+| `Up` / `Down` | Fokus und Auswahl in der Flugliste verschieben |
+| `Left` / `Right` | In der Atlas-Leiste zwischen **Flüge** und **Zielpunkt-Shots** wechseln |
+| `Enter` / `Space` | Fokussierte Aufnahme oder verfügbaren Shot im Player öffnen oder Steuerelement aktivieren |
+| Pfeiltasten / `+` / `-` | Fokussierte Atlas-Karte verschieben oder zoomen; in **Zielpunkt-Shots** das Fadenkreuz ausrichten |
+| `Enter` / `Space` | In **Zielpunkt-Shots** den Punkt unter dem Fadenkreuz markieren |
+| `Esc` | Aktiven Pin in **Zielpunkt-Shots** entfernen oder offenen Dialog schließen |

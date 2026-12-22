@@ -66,31 +66,26 @@ Rechts zeichnet die App alle passenden GPS-Spuren in neutraler Farbe auf eine Ca
 - **Auswahl und Anzeige** — Zeige oder klicke auf eine Spur oder ihren Anfangskreis. Die App hebt sie hervor und zeigt unten links Dateiname, Flugnummer, Entfernung und Dauer. Für einen ausgewählten verfügbaren Clip erscheint **In Prüfung öffnen**. Anfangskreise lassen sich per Tastatur fokussieren und mit `Enter` oder `Space` aktivieren. Der ausgewählte Anfang hat eine größere korallenfarbene Mitte, Offlineaufnahmen einen gestrichelten Ring.
 - **Kartenstil und Navigation** — Wechsle oben links zwischen **Satellit** und **Topografisch**. Die Einstellung gilt auch für die [Kartendarstellung](desktop-app.md#kartendarstellung) bei der Wiedergabe. Mit **Alle zeigen**, `+` und `−` unten rechts zeigst du alle passenden Spuren oder änderst die Zoomstufe. Siehe [Kartenkacheln und Quellenangaben](tiles-and-attribution.md).
 
-![Kompaktes Archiv mit Suchaufforderung und Abbrechen](../../images/app-archive-compact.jpg)
+![Kompakter Atlas-Arbeitsbereich bei minimaler Fensterbreite](../../images/app-archive-compact.jpg)
 
-*Bei der Mindestgröße von 1024 × 600 Pixeln rückt die Suchaufforderung unter die oberen Kartensteuerelemente.*
+*Bei kompakten Fenstergrößen bleiben Atlas-Leiste und Satellitenkarte mit Suche, Filtern und Kartensteuerung nebeneinander.*
 
 ## Punktsuche
 
-Mit **Was wurde hier gefilmt?** findest du alle Aufnahmen, bei denen die Drohne nahe einer Koordinate flog oder die Kamera auf diesen Ort gerichtet war.
+Mit **Zielpunkt-Shots** findest du alle Aufnahmen, bei denen die Kamera auf einen gewählten Ort gerichtet war (oder die Drohne in der Nähe vorbeiflog):
 
-1. Klicke rechts oben auf der Karte auf **Was wurde hier gefilmt?**.
-2. Klicke bei **Punkt auf der Karte auswählen** auf einen Ort. Mit **Abbrechen** verlässt du den Suchmodus.
+1. Wechsle in der linken Leiste zum Tab **Zielpunkt-Shots** (neben **Flüge**).
+2. Klicke auf eine beliebige Stelle der Karte, um einen orangefarbenen Koordinaten-Pin zu setzen. Über **Kamerasichtkegel** rechts oben auf der Karte blendest du die geschätzten Sichtflächen ein oder aus.
 
-Drücke auf **Was wurde hier gefilmt?** die Taste `Enter`, um die Suche zu starten und die Karte zu fokussieren. Richte das Fadenkreuz mit den Pfeiltasten auf den Ort (Zoom mit `+` / `-`) und drücke `Enter`. Vor dem Suchen beendet `Esc` den Suchmodus.
+Per Tastatur fokussierst du die Karte, verschiebst sie mit den Pfeiltasten (Zoom mit `+` / `-`) und drückst `Enter`, um den Punkt unter dem Fadenkreuz zu markieren. Mit **Pin entfernen** oder `Esc` entfernst du den Pin.
 
-Auch ein Klick auf eine Flugspur sucht an dieser Stelle.
+Die Leiste **Zielpunkt-Shots** listet zusammenhängende Kamerablick-Passagen als Vorschaubildkarten mit Dateiname, Zeitraum, Dauer, Bewegungsart, Abstand zur Bildmitte und Ruhigkeit. Sortiere nach **Zentriert**, **Ruhigste** oder **Längste**. Wenn keine direkte Kamerablick-Passage den Punkt erfasst hat, lassen sich nahe Clips im Umkreis von `250 m` über **Nahe Clips anzeigen** einblenden.
 
-Der Bereich **Was wurde hier gefilmt?** erscheint unten auf der Karte. Die Archivseitenleiste bleibt sichtbar. Für den gewählten Ort stehen zwei Registerkarten bereit.
+Zeige auf einen Shot oder fokussiere ihn, um den zugehörigen Spurabschnitt und die geschätzte Bodenfläche auf der Karte hervorzuheben. Klicke auf einen verfügbaren Shot (oder aktiviere ihn per Tastatur), um die Aufnahme im **Player** pausiert am Beginn der Passage zu öffnen.
 
-- **Aufnahmen** öffnet sich zuerst. Treffer beruhen auf der **Kameraansicht** (`0 m`) oder einer nahen **Spur** innerhalb eines zoomabhängigen Radius von `50 m` bis `500 m`. Der geringste Abstand steht zuerst.
-- **Shots** zeigt zusammenhängende Überflüge, bei denen die Kamera den Ort erfasst, als horizontale Reihe von Vorschaubildern. Wenn möglich zeigt das Bild den Ort möglichst nahe der Bildmitte. Barrierefrei abrufbare Details umfassen Dateiname, Zeitraum, Dauer, Bewegungsart, Ruhigkeit, geschätzten mittleren Abstand zur Bildmitte und Bildstabilität. Filtere nach **Mindestdauer**, **Bewegung** und **Ruhigkeit**. Sortiere nach **Dauer**, **Ruhigkeit** oder **Nächste zur Mitte**. Fehlen Projektionsdaten, etwa bei älteren Offlineeinträgen, erscheint **Kameradaten fehlen**. **Offline**-Shots bleiben für die Kartenvorschau fokussierbar und erklären, warum die Wiedergabe nicht verfügbar ist.
+![Atlas-Leiste Zielpunkt-Shots mit vier sortierten Kamerablick-Passagen neben der Satellitenkarte mit Koordinaten-Pin und orangefarbenem Sichtfeld](../../images/app-archive-point-search.jpg)
 
-Zeige auf einen Shot oder fokussiere ihn, um den zugehörigen Spurabschnitt ohne Verschieben der Karte hervorzuheben. Unter **Aufnahmen** siehst du bei einem Treffer der **Kameraansicht** die geschätzte Bodenfläche. Öffne einen verfügbaren Shot per Klick oder Tastatur. Die Wiedergabe pausiert am Anfang des Überflugs. Die vergrößerte Zeitleiste hebt den Abschnitt hervor und die Referenzmarkierung bleibt auf der Karte. Mit `Esc` oder **Schließen** schließt du den Bereich.
-
-![Punktsuche mit Aufnahmen am gewählten Ort über der Satellitenkarte](../../images/app-archive-point-search.jpg)
-
-*Unter **Was wurde hier gefilmt?** erscheinen sortierte Treffer für **Shots** und **Aufnahmen** am gewählten Ort.*
+*Zielpunkt-Shots: Ein Klick auf die Atlas-Karte sortiert alle Kamerablick-Passagen für diese Koordinate und hebt das geschätzte Sichtfeld auf der Karte hervor.*
 
 ## Aufnahmen filtern
 
@@ -121,13 +116,7 @@ Wähle für einen einzelnen Flug den Flug auf der Karte aus und öffne neben **I
 
 Ohne GPS-Flugdaten sind beide Einträge und die Schaltfläche **Export** deaktiviert. Der Hinweis lautet *Keine GPS-Flugdaten*.
 
-Klicke über der Liste auf das Downloadsymbol **Archiv exportieren…**, um **Archiv exportieren** zu öffnen. Bei aktiver Datei- oder Tag-Suche oder aktiven Filtern heißt die Schaltfläche **Gefilterte Aufnahmen exportieren…** und der Export berücksichtigt die Auswahl.
-
-- **Format** — Wähle GPX (`.gpx`), GeoJSON (`.geojson`), KML (`.kml`), KMZ (`.kmz`) oder eine interaktive HTML-Karte (`.html`).
-- **Startbereich unkenntlich machen** — Entfernt Geometrie im angegebenen positiven Radius in Metern (Standard `500 m`) um die erste und letzte indexierte GPS-Position jedes exportierten Flugs. HTML-Karten lassen dabei auch Kamerasichtflächen und Clipbeschriftungen weg.
-- **HTML-Kartenoptionen** — Bei einer interaktiven HTML-Karte kannst du die Kameraansicht einbeziehen (bei verborgenem Startbereich deaktiviert) und mit **Offline-Karte (ohne Online-Basiskarten)** externe Kachelanfragen verhindern.
-
-Nach der Zielwahl zeigt ein Balken den Fortschritt. Der Dialog bleibt bis zum Abschluss offen. Wähle anschließend **Im Ordner anzeigen** für den Speicherort oder **Schließen**. Weitere Angaben zu Formaten und Datenschutz findest du unter [Aufnahmebibliothek exportieren](cli.md#aufnahmebibliothek-exportieren).
+Für Exporte mehrerer Flüge oder des gesamten Archivs wechsle oben zu **Teilen & Verbinden** (**Kombinierte Tracks exportieren**). Wähle den Umfang (alle Flüge, aktuelle Atlas-Ansicht, nach Tag oder ausgewählte Flüge), prüfe den ausgeblendeten Start-/Landebereich live auf der Karte und exportiere als GPX, GeoJSON, KML, KMZ oder interaktive HTML-Karte (`.html`). Weitere Angaben zu Formaten und Datenschutz findest du unter [Aufnahmebibliothek exportieren](cli.md#aufnahmebibliothek-exportieren).
 
 ## Offlinelaufwerke und fehlende Aufnahmen
 

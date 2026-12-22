@@ -10,8 +10,8 @@ The review player in the desktop app is fully keyboard-operable, including the m
 | `[` / `]` | Jump to the previous / next detected shot |
 | `Home` / `End` | Jump to the start / end |
 | `Esc` | Close the open menu or dialog |
-| `M` | Cycle the map layout (`Side-by-Side` → `PiP` → `Off`) |
-| `P` | Switch between Beside video and Picture-in-picture, or show Picture-in-picture when the map is hidden |
+| `M` | Cycle the map layout (`Side-by-Side` → `PiP` → `Hidden`) |
+| `P` | Switch between Side-by-Side and PiP, or show PiP when the map is hidden |
 | `+` / `-` | Zoom the Review map in / out. In 2D, this pins the [map zoom level](desktop-app.md#map-appearance). In 3D, it adjusts only the current camera. Both character and numpad keys work. |
 | `Ctrl+O` | Open a recording — works in the empty workspace and while typing |
 | `Page Up` / `Page Down` | Pan the focused timeline backward / forward by one visible time range |
@@ -38,21 +38,21 @@ The menu bar at the top of the workspace follows the Windows menu conventions:
 - `Space` leaves activation to a focused button, link or disclosure instead of toggling playback.
 - `Left`, `Right`, `Home`, and `End` yield to the focused split-pane divider to resize the map pane (`Shift+Left` / `Shift+Right` step faster), instead of stepping frames or seeking playback.
 - While a menu is open it owns the keyboard: the player shortcuts wait until it closes.
-- While a dialog is open, only `Esc` works: it closes the dialog. This includes **Map appearance** — the dialog is modal, so the player shortcuts pause while it is open and keystrokes in a field never move the player.
+- While a modal dialog (such as **App settings** or **About**) is open, only `Esc` works: it closes the dialog. The docked **Map Studio** and **Shots & Markers** inspector panels keep playback shortcuts active whenever focus is outside text fields and selects.
 - The first `Esc` over a focused select closes its dropdown; the next one closes the dialog, as from anywhere else.
 - Held keys auto-repeat only for stepping and jumping; every other shortcut acts once per press.
 
 ## Archive workspace
 
-The [Archive workspace](archive.md) supports keyboard navigation in the duration filter, recording list, point-in-view search, and **What filmed here?** bottom tray:
+**Atlas** (the [Archive workspace](archive.md)) supports keyboard navigation in the duration filter, flight list, and **Landmark Shots** search:
 
 | Keys | Action |
 | --- | --- |
 | Arrow keys | Adjust the focused handle of the flight duration slider |
 | `Home` / `End` | Move the focused duration handle to its lowest or highest allowed value |
-| `Up` / `Down` | Move focus and selection through recordings in the Archive clip list |
-| `Left` / `Right` | Switch between **Recordings** and **Shots** tabs in the **What filmed here?** tray |
-| `Enter` / `Space` | Open the focused recording or online shot in Review, or activate the focused control |
-| Arrow keys / `+` / `-` | Pan / zoom the focused Archive map; during **What filmed here?**, aim the center reticle |
-| `Enter` / `Space` | During **What filmed here?**, search the spot under the center reticle |
-| `Esc` | Close the **What filmed here?** tray or an open dialog; before a spot is searched, leave **What filmed here?** |
+| `Up` / `Down` | Move focus and selection through recordings in the Atlas flight list |
+| `Left` / `Right` | Switch between **Flights** and **Landmark Shots** tabs in the Atlas rail |
+| `Enter` / `Space` | Open the focused recording or online shot in Player, or activate the focused control |
+| Arrow keys / `+` / `-` | Pan / zoom the focused Atlas map; in **Landmark Shots**, aim the center reticle |
+| `Enter` / `Space` | In **Landmark Shots**, search the spot under the center reticle |
+| `Esc` | Clear an active **Landmark Shots** pin or close an open dialog |

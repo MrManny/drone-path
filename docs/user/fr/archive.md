@@ -66,31 +66,24 @@ Les étiquettes dépendent du nom et de la taille du fichier, indépendamment du
 - **Sélection et détails** — Survole une trace ou son départ, ou clique dessus, pour la souligner et afficher en bas à gauche le nom du fichier, le numéro du vol, la distance et la durée. Pour un clip disponible sélectionné, tu peux aussi choisir **Ouvrir dans Examen**. Les départs sont accessibles au clavier avec `Entrée` ou `Espace`. Le centre corail du départ sélectionné s’agrandit. Les départs hors ligne ont un contour en pointillés.
 - **Fond et navigation** — En haut à gauche, alterne entre **Satellite** et **Topographique**. Le réglage est partagé avec [Apparence de la carte](desktop-app.md#apparence-de-la-carte) dans Examen. En bas à droite, **Tout afficher** cadre les traces correspondantes et `+` ou `−` modifie le zoom. Voir [Tuiles et attribution](tiles-and-attribution.md) pour les sources et le cache.
 
-![Archive compacte avec consigne de recherche et commande d’annulation](../../images/app-archive-compact.jpg)
+![Espace Atlas compact à la largeur minimale de fenêtre](../../images/app-archive-compact.jpg)
 
-*À la taille minimale de 1024 × 600, la consigne passe sous les commandes supérieures de la carte.*
+*Aux tailles compactes, le volet Atlas et la carte satellite restent côte à côte avec la recherche, les filtres et les commandes de carte.*
 
 ## Recherche par point
 
-Pour retrouver tous les enregistrements dont le drone est passé près d’un point ou dont la caméra visait cet endroit, procède ainsi.
+Utilise **Plans du point** pour retrouver chaque enregistrement dont la caméra visait un lieu choisi (ou passé à proximité) :
 
-1. Clique sur **Qu’est-ce qui a filmé ici ?** en haut à droite.
-2. À l’invite **Sélectionner un point sur la carte**, clique sur un lieu. **Annuler** quitte ce mode.
+1. Passe à l’onglet **Plans du point** dans le volet gauche (à côté de **Vols**).
+2. Clique n’importe où sur la carte pour poser un repère orange. Active **Cônes de vue caméra** en haut à droite pour prévisualiser les emprises estimées.
 
-Au clavier, appuie sur `Entrée` sur **Qu’est-ce qui a filmé ici ?** pour activer la carte. Place le lieu sous le réticule avec les flèches (`+` et `-` règlent le zoom), puis appuie sur `Entrée`. Avant de lancer la recherche, `Échap` permet de quitter ce mode.
+Au clavier, sélectionne la carte, déplace-toi avec les flèches (`+` / `-` pour zoomer) et appuie sur `Entrée` pour poser un repère sous le réticule. Clique sur **Effacer le repère** (ou appuie sur `Échap`) pour le retirer.
 
-Cliquer sur une trace lance aussi la recherche à cet endroit.
+Le volet **Plans du point** liste les passages continus sous forme de vignettes avec fichier, intervalle, durée, mouvement, pourcentage d’excentrage et stabilité. Trie par **Centrés**, **Plus fluides** ou **Plus longs**. Si aucun passage n’a cadré le point, affiche les clips dans un rayon de `250 m` avec **Afficher les clips proches**.
 
-Le volet **Qu’est-ce qui a filmé ici ?** s’ancre en bas de la carte en laissant la barre latérale visible. Deux onglets présentent les résultats aux coordonnées choisies.
+![Volet Plans du point d’Atlas affichant quatre passages classés à côté de la carte satellite et du repère avec emprise caméra](../../images/app-archive-point-search.jpg)
 
-- **Enregistrements** — Ouvert par défaut, il classe par distance croissante les correspondances **Vue caméra** (`0 m`) et **Trace** dans un rayon de `50 m` à `500 m` selon le zoom.
-- **Plans** — Une rangée horizontale de vignettes présente les passages continus où le point reste dans le champ. Chaque vignette utilise si possible l’image où il est le plus proche du centre. Les détails accessibles indiquent le fichier, l’intervalle, la durée, le mouvement, la fluidité, la distance moyenne estimée au centre et la stabilité du cadrage. Filtre par **Durée min.**, **Mouvement** et **Fluidité**, puis trie par **Durée**, **Fluidité** ou **Plus proche du centre**. En l’absence de projection, par exemple pour une ancienne entrée hors ligne, tu verras **Données caméra manquantes**. Les plans **Hors ligne** restent accessibles au clavier pour l’aperçu cartographique avec une explication de l’indisponibilité de la lecture.
-
-Survole un plan ou place le focus dessus pour souligner son trajet sans déplacer la carte. Dans **Enregistrements**, fais de même sur un résultat **Vue caméra** pour voir l’emprise estimée au sol. Clique sur un plan disponible ou active-le au clavier pour ouvrir Examen en pause au début du passage. La chronologie agrandie souligne l’intervalle et la carte conserve le repère. Appuie sur `Échap` ou clique sur **Fermer** pour fermer le volet.
-
-![Résultats de la recherche par point sur la carte satellite](../../images/app-archive-point-search.jpg)
-
-*Le volet inférieur de **Qu’est-ce qui a filmé ici ?** classe les **Plans** et **Enregistrements** correspondant au point choisi.*
+*Plans du point : cliquer sur la carte Atlas classe chaque passage cadrant cette coordonnée et souligne son emprise estimée.*
 
 ## Filtrer les enregistrements
 
@@ -121,13 +114,7 @@ Pour un seul vol, sélectionne-le sur la carte et ouvre **Exporter** à côté d
 
 Sans données GPS de vol, les deux choix et le bouton **Exporter** sont désactivés et indiquent *Aucune donnée GPS de vol*.
 
-Clique sur **Exporter l’archive…** (icône de téléchargement au-dessus de la liste) pour ouvrir **Exporter l’archive**. Si une recherche par nom ou étiquette ou un filtre est actif, le bouton devient **Exporter les enregistrements filtrés…** et l’exportation respecte ces critères.
-
-- **Format** — Choisis **Trace GPX (.gpx)**, **Trace GeoJSON (.geojson)**, **Trace KML (.kml)**, **Trace KMZ (.kmz)** ou **Carte HTML interactive (.html)**.
-- **Masquer la zone de décollage** — Retire les portions de trace dans un rayon positif en mètres (`500 m` par défaut) autour des première et dernière positions GPS indexées de chaque vol. Sur la carte HTML, cette option retire aussi les emprises de la caméra et les libellés des clips.
-- **Options HTML** — Avec **Carte HTML interactive (.html)**, active ou désactive **Inclure la vue caméra** (indisponible pendant le masquage) et **Carte hors ligne (sans fonds de carte en ligne)** pour bloquer les requêtes de tuiles externes.
-
-Après le choix de la destination, une barre de progression reste visible dans la fenêtre jusqu’à la fin de l’exportation. Clique ensuite sur **Afficher dans le dossier** pour retrouver le fichier ou sur **Fermer**. Voir [Exporter la bibliothèque](cli.md#exporter-la-bibliothèque) pour les formats et les règles de masquage.
+Pour exporter plusieurs vols ou l’ensemble de la bibliothèque, passe dans **Partager et connecter** en haut (**Exporter des traces combinées**). Choisis la portée (tous les vols, vue Atlas actuelle, par étiquette ou vols sélectionnés), règle le rayon de confidentialité au décollage/atterrissage sur la carte d’aperçu et exporte en GPX, GeoJSON, KML, KMZ ou carte HTML interactive (`.html`). Voir [Exporter la bibliothèque](cli.md#exporter-la-bibliothèque) pour les formats et les règles de masquage.
 
 ## Lecteurs hors ligne et enregistrements manquants
 
