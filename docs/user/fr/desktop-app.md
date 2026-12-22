@@ -14,6 +14,10 @@ Télécharge le programme d’installation Windows, l’exécutable portable Win
 
 Les deux commandes d’exportation et les trois modes de carte nécessitent un enregistrement ouvert avec GPS. **Quitter** demande confirmation pendant une exportation. Consulte les [raccourcis des menus](keyboard-shortcuts.md#barre-de-menus).
 
+## Modes de l’espace de travail
+
+La barre supérieure bascule entre trois modes : **Atlas** (bibliothèque de vols et **Plans du point**), **Lecteur** (vidéo et carte synchronisées, **Plans** et **Map Studio**) et **Partager et connecter** (exportation de traces combinées ou cartes HTML avec aperçu de confidentialité et configuration MCP pour assistants IA). Le contrôle **Dossiers** à droite gère les dossiers surveillés depuis n’importe quel mode.
+
 ## Changer la langue
 
 Choisis une **Langue** sous **Affichage → Paramètres de l’application…**. Le changement est immédiat et enregistré. **Langue du système** utilise la langue préférée du système si elle est prise en charge, sinon l’anglais. Le manuel hors ligne suit la langue choisie.
@@ -108,13 +112,13 @@ Active **Bâtiments et arbres** (désactivé par défaut) pour situer le vol par
 
 > **Utilise la carte en incrustation.** L’exportation produit uniquement la carte. Dans ton logiciel de montage, place cette vidéo sur une piste distincte au-dessus de l’enregistrement original.
 
-1. Ouvre un enregistrement et choisis **Fichier → Exporter la vidéo de la carte…**. Vérifie le cadrage aux dimensions de sortie dans **Aperçu du résultat**.
-2. Règle la largeur et la hauteur (64 px minimum chacune), le codec (H.264 ou H.265), la qualité et le préréglage d’encodage (**Équilibré** ou **Plus rapide**). **Lancer l’exportation** reste désactivé si une dimension est invalide.
-3. Choisis **Lancer l’exportation** puis la destination. La fenêtre indique la progression, puis le nom du fichier à la fin.
+1. Avec un enregistrement ouvert dans **Lecteur**, ouvre **Map Studio** dans l’en-tête (ou **Fichier → Exporter la vidéo de la carte…**).
+2. Sous **Exportation**, choisis la taille, **Qualité / Codec** (H.264 ou H.265), le **Dossier de sortie** et une éventuelle trace de vol annexe.
+3. Lance le rendu. La progression et le nom du fichier apparaissent directement dans le panneau.
 
 Le rendu nécessite Chrome, Edge ou Playwright Chromium. Consulte les [prérequis](getting-started.md#prérequis).
 
-![Fenêtre d’exportation avec aperçu à côté du formulaire](../../images/app-export-form.jpg)
+![Inspecteur Map Studio dans la section Exportation](../../images/app-export-form.jpg)
 
 ## Exporter la télémétrie
 
@@ -131,15 +135,14 @@ Les traces utilisent les positions GPS décodées, coupent la ligne aux interrup
 
 ## Apparence de la carte
 
-Ouvre **Affichage → Apparence de la carte…** pour afficher un aperçu en direct de l’image exportée au format 16:9. Il utilise l’enregistrement ouvert ou un vol d’exemple intégré. Chaque changement s’applique immédiatement et reste enregistré entre les sessions.
+Ouvre **Map Studio** depuis l’en-tête du **Lecteur** (ou **Affichage → Apparence de la carte…**) pour régler la carte en direct à côté de la vidéo. Chaque changement s’applique immédiatement et reste enregistré entre les sessions.
 
-- **Aspect de la carte** — Choisis **Satellite** ou **Topographique**. Conserve la couleur par défaut du style, sélectionne une pastille ou utilise **Personnalisée…** pour saisir une couleur hexadécimale comme `#e63946` ou `#e63946cc`.
-- **Caméra** — **Vue d’ensemble** garde tout le trajet visible. **Suivi** centre la carte sur le drone. **Zoom automatique** adapte le zoom à la trajectoire. Augmente **Marge du cadre** pour voir plus de terrain ou désactive le zoom automatique pour fixer le niveau actuel et le régler de 2 à 19.
-- **Données incrustées** — Active ou désactive **Cap**, **Altitude** et **Vitesse** pour l’exportation via les commandes ou les indicateurs de l’aperçu (**HDG**, **ALT**, **SPD**). Si le **Cap** est actif, choisis **Flèche** (par défaut) ou **Degrés** (comme `135°`) pour l’aperçu et le rendu. Altitude et vitesse sont désactivées par défaut. Sans données d’altitude, l’altitude reste désactivée.
+- **Préréglages** — Sélectionne un préréglage enregistré ou enregistre ton réglage actuel.
+- **Fond de carte et couleur de trace** — Choisis **Satellite** ou **Topographique**, la couleur par défaut du style, une pastille ou une couleur hexadécimale personnalisée (`#e63946` ou `#e63946cc`).
+- **Caméra et zoom** — **Suivi** centre la carte sur le drone et **Vue d’ensemble** garde tout le trajet visible. Active le zoom automatique ou fixe un niveau manuel de 2 à 19.
+- **HUD** — Active ou désactive **Cap** (**Flèche** ou **Degrés**), **Altitude** et **Vitesse** pour l’exportation.
 
-Choisis **Rétablir les valeurs par défaut** pour réinitialiser les paramètres. Ferme avec **Terminé**, **Fermer** ou `Esc`. Les raccourcis de lecture restent suspendus pendant que la fenêtre est ouverte.
-
-![Aperçu en direct à côté des réglages de la carte, de la caméra et des données incrustées](../../images/app-review-map-appearance.jpg)
+![Lecteur avec l’inspecteur Map Studio ouvert montrant Préréglages, Apparence, HUD et Exportation](../../images/app-review-map-appearance.jpg)
 
 ### Télémétrie en direct et zoom
 

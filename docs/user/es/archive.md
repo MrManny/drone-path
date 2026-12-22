@@ -66,31 +66,24 @@ El panel derecho dibuja con Canvas las rutas GPS coincidentes en un tono neutro 
 - **Selección e información.** Al apuntar o pulsar una ruta o su círculo se resaltan y aparecen nombre del archivo, número de vuelo, distancia y duración abajo a la izquierda. Si el clip seleccionado está disponible, aparece **Abrir en Revisión**. Puedes enfocar los círculos con el teclado y activarlos con `Intro` o `Espacio`. El inicio seleccionado tiene un centro coral mayor. El contorno discontinuo indica que falta conexión.
 - **Estilo y navegación.** Alterna entre **Satélite** y **Topográfico** en la barra superior izquierda, compartida con [Aspecto del mapa](desktop-app.md#aspecto-del-mapa) en Revisión. Abajo a la derecha, **Ajustar todo**, `+` y `−` permiten encuadrar todas las rutas coincidentes o cambiar el zoom por pasos. Consulta [Teselas y atribución](tiles-and-attribution.md) para conocer las fuentes y la caché.
 
-![Archivo compacto con el aviso de búsqueda y el botón Cancelar](../../images/app-archive-compact.jpg)
+![Atlas compacto con el ancho mínimo de ventana](../../images/app-archive-compact.jpg)
 
-*Con el tamaño mínimo de ventana de 1024 × 600, el aviso pasa debajo de los controles superiores del mapa.*
+*En tamaños compactos, la barra de Atlas y el mapa por satélite permanecen lado a lado con búsqueda, filtros y controles de mapa.*
 
 ## Búsqueda por punto
 
-Para encontrar grabaciones en las que el dron pasó cerca de unas coordenadas o apuntó la cámara hacia ellas:
+Usa **Tomas del punto** para encontrar cada grabación cuya cámara apuntó a un lugar elegido (o pasó cerca):
 
-1. Pulsa **¿Qué se grabó aquí?** arriba a la derecha del mapa.
-2. Cuando aparezca **Selecciona un punto en el mapa**, pulsa una ubicación. Usa **Cancelar** para salir.
+1. Cambia a la pestaña **Tomas del punto** en la barra izquierda (junto a **Vuelos**).
+2. Haz clic en cualquier punto del mapa para colocar un marcador naranja. Activa **Conos de vista de cámara** arriba a la derecha del mapa para previsualizar las huellas estimadas de la cámara.
 
-Con el teclado, pulsa `Intro` sobre **¿Qué se grabó aquí?** para enfocar el mapa. Centra el punto bajo la mira con las flechas (`+` / `-` para el zoom) y pulsa `Intro`. Antes de buscar puedes salir con `Esc`.
+Con el teclado, enfoca el mapa, desplázate con las flechas (`+` / `-` para el zoom) y pulsa `Intro` para fijar el punto bajo la mira. Usa **Quitar marcador** o `Esc` para borrarlo.
 
-Pulsar una ruta también busca en esa ubicación.
+El panel **Tomas del punto** muestra las pasadas continuas como tarjetas con miniatura, nombre, intervalo, duración, movimiento, porcentaje descentrado y estabilidad. Ordena por **Centradas**, **Más suaves** o **Más largas**. Si ninguna pasada encuadró el punto, puedes mostrar clips cercanos en `250 m` con **Mostrar clips cercanos**.
 
-El panel **¿Qué se grabó aquí?** aparece al pie del mapa y deja visible la barra lateral. Incluye dos pestañas para las coordenadas elegidas.
+![Panel Tomas del punto de Atlas con cuatro pasadas ordenadas junto al mapa por satélite y el marcador con huella de cámara](../../images/app-archive-point-search.jpg)
 
-- **Grabaciones** se abre primero. Ordena por proximidad las coincidencias de **Vista de cámara** (`0 m`) y **Trayectoria** (radio de `50 m` a `500 m` según el zoom).
-- **Tomas** muestra los pasos continuos con el punto en cuadro en una fila horizontal de tarjetas. La miniatura usa el fotograma más cercano al centro cuando está disponible. Los detalles accesibles incluyen nombre, intervalo, duración, movimiento, suavidad, distancia media estimada al centro y estabilidad del encuadre. Filtra por **Duración mín.**, **Movimiento** y **Suavidad** y ordena por **Duración**, **Suavidad** o **Más cerca del centro**. Si falta la proyección, como en registros antiguos sin conexión, aparece **Faltan datos de cámara**. Puedes enfocar tomas **Sin conexión** para verlas en el mapa y consultar por qué no se reproducen.
-
-Apunta o enfoca una toma para resaltar su tramo sin mover el mapa. En **Grabaciones**, haz lo mismo con una coincidencia de **Vista de cámara** para ver la superficie estimada que cubría en el suelo. Pulsa una toma disponible o actívala con el teclado para abrirla en Revisión, pausada al inicio del paso. El intervalo se resalta en la línea de tiempo ampliada y se conserva la marca de referencia en el mapa. Pulsa `Esc` o **Cerrar** para cerrar el panel.
-
-![Búsqueda por punto con las grabaciones de ese lugar sobre el mapa por satélite](../../images/app-archive-point-search.jpg)
-
-*El panel inferior de **¿Qué se grabó aquí?** muestra las **Tomas** y **Grabaciones** ordenadas para el punto elegido.*
+*Tomas del punto: al hacer clic en un punto del mapa de Atlas se ordenan las pasadas que encuadraron esa coordenada y se destaca su huella estimada.*
 
 ## Filtrar grabaciones
 
@@ -121,13 +114,7 @@ Para exportar un vuelo, selecciónalo en el mapa y abre **Exportar** junto a **A
 
 Si faltan datos GPS, tanto **Exportar** como las dos opciones se desactivan con el aviso *Sin datos GPS de vuelo*.
 
-Pulsa **Exportar archivo…** (icono de descarga sobre la lista) para abrir **Exportar archivo**. Si hay una búsqueda por nombre o etiqueta o un filtro activo, aparece **Exportar grabaciones filtradas…** y se respetan esos criterios.
-
-- **Formato.** Elige una ruta GPX (.gpx), GeoJSON (.geojson), KML (.kml) o KMZ (.kmz), o un mapa HTML interactivo (.html).
-- **Ocultar zona de despegue.** Recorta la geometría dentro del radio positivo en metros (`500 m` de forma predeterminada) alrededor de la primera y la última posición GPS indexadas de cada vuelo. En HTML también se omiten las áreas de cobertura de la cámara y los nombres de los clips.
-- **Opciones del mapa HTML.** Con **Mapa HTML interactivo (.html)** puedes activar **Incluir vista de cámara** (no disponible al ocultar el despegue) y **Mapa sin conexión (sin mapas base en línea)** para bloquear las solicitudes externas de teselas.
-
-Tras elegir el destino aparece una barra de progreso. El cuadro permanece abierto hasta terminar. Pulsa **Mostrar en la carpeta** para abrir la ubicación del resultado o **Cerrar** para salir. Consulta [Exportar la biblioteca](cli.md#exportar-la-biblioteca) para conocer los formatos y las reglas de ocultación.
+Para exportar varios vuelos o toda la biblioteca, cambia a **Compartir y conectar** en la barra superior (**Exportar trazas combinadas**). Elige el alcance (todos los vuelos, vista actual de Atlas, por etiqueta o vuelos seleccionados), ajusta el radio de privacidad de despegue/aterrizaje en la vista previa del mapa y exporta a GPX, GeoJSON, KML, KMZ o mapa HTML interactivo (`.html`). Consulta [Exportar la biblioteca](cli.md#exportar-la-biblioteca) para conocer los formatos y las reglas de ocultación.
 
 ## Unidades desconectadas y grabaciones ausentes
 

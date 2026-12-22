@@ -10,6 +10,10 @@ Descarga el instalador o ejecutable portátil de Windows o la AppImage de Linux 
 - **Ver** incluye disposición y aspecto del mapa, telemetría en directo y ajustes. Las tres disposiciones y ambas exportaciones necesitan una grabación abierta con GPS.
 - **Ayuda** contiene el manual y la información de la aplicación. Consulta los [atajos de menú](keyboard-shortcuts.md#barra-de-menús).
 
+## Modos del espacio de trabajo
+
+La barra superior alterna entre tres modos: **Atlas** (biblioteca de vuelos y **Tomas del punto**), **Reproductor** (vídeo y mapa sincronizados, **Tomas** y **Map Studio**) y **Compartir y conectar** (exportación combinada de rutas/HTML con vista previa de privacidad y configuración MCP para asistentes de IA). El control **Carpetas** a la derecha gestiona las carpetas vigiladas desde cualquier modo.
+
 ## Idioma
 
 Elige **Ver → Configuración de la aplicación → Idioma**. La interfaz y el manual sin conexión cambian de inmediato y recuerdan la selección al reiniciar. La opción predeterminada del sistema usa el idioma preferido del equipo si está disponible y, en caso contrario, el inglés.
@@ -74,11 +78,11 @@ Activa esta capa opcional de [OpenStreetMap](https://www.openstreetmap.org/copyr
 
 Se exporta solo el mapa. Superpón el vídeo resultante al original en una capa independiente del editor.
 
-1. Abre **Archivo → Exportar vídeo del mapa…** y comprueba la vista previa al tamaño de salida.
-2. Define ancho y alto válidos (mínimo 64 px cada uno para habilitar el inicio), H.264 o H.265, calidad y ajuste equilibrado o rápido.
-3. Inicia la exportación y elige el destino. El diálogo muestra progreso y nombre final. Requiere [Chrome, Edge o Chromium](getting-started.md#requisitos).
+1. Con una grabación abierta en **Reproductor**, abre **Map Studio** en el encabezado (o **Archivo → Exportar vídeo del mapa…**).
+2. En **Exportar**, elige tamaño, **Calidad / Códec** (H.264 o H.265), **Carpeta de salida** y pista de vuelo adicional opcional.
+3. Inicia el renderizado. El progreso y el nombre final aparecen en el panel. Requiere [Chrome, Edge o Chromium](getting-started.md#requisitos).
 
-![Vista previa y ajustes de exportación](../../images/app-export-form.jpg)
+![Inspector Map Studio en la sección Exportar](../../images/app-export-form.jpg)
 
 ## Exportar telemetría
 
@@ -88,15 +92,14 @@ Como en [`--track-out`](cli.md#exportar-rutas), las rutas usan posiciones GPS, s
 
 ## Aspecto del mapa
 
-En **Ver → Aspecto del mapa…** aparece una vista previa 16:9 con el vuelo abierto o un ejemplo. Los cambios se aplican y guardan al instante.
+Abre **Map Studio** desde el encabezado del **Reproductor** (o **Ver → Aspecto del mapa…**) para ajustar el mapa en vivo junto al reproductor. Los cambios se aplican y guardan al instante.
 
-- Elige satélite o topográfico, el color predeterminado del trazo, una muestra o un color personalizado como `#e63946` o `#e63946cc`.
-- Vista general muestra toda la ruta y seguimiento centra el dron. Aumenta el margen del ajuste automático para alejar o desactívalo para fijar un nivel de 2 a 19.
-- Alterna rumbo, altitud y velocidad con los controles o **HDG**, **ALT**, **SPD**. El rumbo usa flecha o grados (`135°`). Altitud y velocidad empiezan desactivadas y la altitud requiere datos.
+- **Preajustes:** selecciona un preajuste guardado o guarda tu configuración actual.
+- **Mapa base y color del trazo:** elige **Satélite** o **Topográfico**, el color predeterminado, una muestra o un color personalizado (`#e63946` o `#e63946cc`).
+- **Cámara y zoom:** **Seguir** centra el dron y **Vista general** muestra toda la ruta. Activa el ajuste automático de zoom o fija un nivel manual de 2 a 19.
+- **HUD:** alterna rumbo (**Flecha** o **Grados**), altitud y velocidad para la exportación.
 
-Restaura los valores predeterminados o cierra con **Listo**, **Cerrar** o `Esc`. Los atajos de reproducción quedan suspendidos.
-
-![Aspecto, cámara e indicadores junto a la vista previa](../../images/app-review-map-appearance.jpg)
+![Reproductor con Map Studio abierto mostrando Preajustes, Apariencia, HUD y Exportar](../../images/app-review-map-appearance.jpg)
 
 ### Telemetría y zoom
 

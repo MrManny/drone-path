@@ -14,6 +14,16 @@ Lade das Windows-Installationsprogramm, die portable Windows-Version oder das Li
 
 Beide Exportbefehle und die drei Kartenmodi erfordern eine geöffnete Aufnahme mit GPS. Während eines Exports fragt **Beenden** nach einer Bestätigung. Siehe [Tastenkürzel der Menüleiste](keyboard-shortcuts.md#menüleiste).
 
+## Arbeitsbereiche
+
+Über die obere Leiste wechselst du zwischen drei Arbeitsbereichen:
+
+- **Atlas** — durchsuche deine Aufnahmebibliothek, filtere nach Tags, Datum oder Dauer und finde Clips über **Zielpunkt-Shots** im [Archiv](archive.md).
+- **Player** — sieh eine Aufnahme neben der synchronisierten 2D- oder 3D-Karte an, prüfe **Shots** und gestalte oder rendere Kartenvideos im **Map Studio**.
+- **Teilen & Verbinden** — exportiere kombinierte Tracks oder eigenständige HTML-Karten mit Live-Vorschau für ausgeblendete Start-/Landezonen oder richte MCP-Verbindungen für KI-Assistenten ein.
+
+Über **Ordner** rechts in der oberen Leiste verwaltest du überwachte Ordner aus jedem Arbeitsbereich heraus.
+
 ## App-Sprache ändern
 
 Wähle unter **Ansicht → App-Einstellungen…** eine **Sprache**. Die App übernimmt und speichert die Änderung sofort. **Systemsprache** verwendet die bevorzugte Sprache des Betriebssystems, sofern unterstützt, andernfalls Englisch. Das Offlinehandbuch folgt der gewählten Sprache.
@@ -29,15 +39,15 @@ Die App startet im [Archiv](archive.md) und durchsucht überwachte Ordner im Hin
 
 ## Flug ansehen
 
-Während der Wiedergabe folgt die Drohne ihrer Flugspur auf derselben Zeitleiste wie das Video. Beim Öffnen einer Aufnahme klappt die Archivseitenleiste ein. Mit **Flugbereich ausklappen** und **Flugbereich einklappen** kannst du sie während der Wiedergabe ein- und ausblenden.
+Beim Öffnen einer Aufnahme wechselt die App in den **Player**, in dem die Drohne ihrer Flugspur auf derselben Zeitleiste folgt. Über **Zurück zum Atlas** in der Kopfzeile (oder **Atlas** oben) kehrst du jederzeit zur Flugbibliothek zurück.
 
 ### Layout wählen
 
-Unter **Ansicht → Kartenlayout** siehst und änderst du das aktuelle Layout. Deine Wahl gilt für alle Aufnahmen, bis du die App schließt.
+Wähle das Layout über die Auswahl in der Player-Kopfzeile oder unter **Ansicht → Kartenlayout**. Deine Wahl gilt für alle Aufnahmen, bis du die App schließt.
 
-- **Neben dem Video** zeigt die Karte neben dem Video. Ziehe die Trennlinie oder fokussiere sie und drücke `Left`, `Right`, `Home` oder `End`, um die Kartengröße zu ändern.
-- **Bild im Bild** legt die Karte über das Video. Ziehe den Verschiebegriff, um die Karte zu bewegen, oder eine Kante oder Ecke, um ihre Größe zu ändern. **Bild-im-Bild-Layout zurücksetzen** stellt Position und Größe wieder her.
-- **Ausgeblendet** verbirgt die Karte.
+- **Nebeneinander** zeigt die Karte neben dem Video. Ziehe die Trennlinie oder fokussiere sie und drücke `Left`, `Right`, `Home` oder `End`, um die Kartengröße zu ändern.
+- **PiP** (Bild im Bild) legt die Karte als schwebendes Fenster über oder neben das Video. Ziehe den Verschiebegriff zum Bewegen, eine Kante oder Ecke zum Skalieren oder setze Position und Größe über die Zurücksetzen-Schaltfläche zurück.
+- **Aus** verbirgt die Karte.
 
 In beiden sichtbaren Layouts findest du unter der Karte **2D/3D** und **Kameraansicht**. In 2D änderst du mit **−** und **+** den Zoom um jeweils eine Stufe. Der Maßstabsbalken zeigt die Entfernung auf der Karte.
 
@@ -108,13 +118,13 @@ Aktiviere **Gebäude & Bäume** (standardmäßig aus), um den Flug im Verhältni
 
 > **Verwende die Karte als Einblendung.** Der Export enthält nur die Karte. Lege das Kartenvideo in deinem Schnittprogramm als separate Ebene über die Originalaufnahme.
 
-1. Wähle bei geöffneter Aufnahme **Datei → Kartenvideo exportieren…**. Prüfe in der **Exportvorschau** den Kartenausschnitt in Ausgabegröße.
-2. Lege Breite und Höhe (je mindestens 64 px), Codec (H.264 oder H.265), Qualität und Kodierungsvorgabe (**Ausgewogen** oder **Schneller**) fest. Bei ungültigen Abmessungen bleibt **Export starten** deaktiviert.
-3. Wähle **Export starten** und gib das Ziel an. Der Dialog zeigt den Fortschritt und zum Abschluss den Dateinamen.
+1. Öffne bei geöffneter Aufnahme im **Player** über **Map Studio** in der Kopfzeile (oder **Datei → Kartenvideo exportieren…**) den angedockten **Map Studio**-Inspektor neben der Live-Karte.
+2. Wähle unter **Export** Größe, **Qualität / Codec** (H.264 oder H.265), **Ausgabeordner** und optional eine begleitende Flugspur.
+3. Starte den Rendervorgang. Der Fortschritt erscheint direkt im Inspektor und nennt nach Abschluss die Ausgabedatei.
 
 Zum Rendern brauchst du Chrome, Edge oder Playwright Chromium. Siehe [Voraussetzungen](getting-started.md#voraussetzungen).
 
-![Exportdialog mit Vorschau neben dem Formular](../../images/app-export-form.jpg)
+![Map-Studio-Inspektor im Exportbereich mit Größe, Qualität / Codec, Ausgabeordner und Render-Schaltfläche](../../images/app-export-form.jpg)
 
 ## Telemetrie exportieren
 
@@ -131,15 +141,14 @@ Spurformate verwenden dekodierte GPS-Positionen, unterbrechen die Linie bei Tele
 
 ## Kartendarstellung
 
-Öffne **Ansicht → Kartendarstellung…** für eine Live-Vorschau des Exportbilds im Format 16:9. Sie zeigt die geöffnete Aufnahme oder einen mitgelieferten Beispielflug. Änderungen gelten sofort und bleiben nach einem Neustart erhalten.
+Öffne **Map Studio** über die Player-Kopfzeile (oder **Ansicht → Kartendarstellung…**), um Live-Karte und Export nebeneinander zu gestalten. Änderungen gelten sofort und bleiben nach einem Neustart erhalten.
 
-- **Kartendesign** — Wähle **Satellit** oder **Topografisch**. Behalte die Standardspurfarbe des Stils, wähle ein Farbfeld oder gib unter **Benutzerdefiniert…** einen Hexwert wie `#e63946` oder `#e63946cc` ein.
-- **Kamera** — **Übersicht** zeigt die gesamte Route. **Folgen** hält die Drohne in der Mitte. **Automatischer Zoom** wählt eine passende Zoomstufe für die Flugspur. Erhöhe **Bildrand**, um mehr Umgebung zu sehen, oder schalte die Automatik aus, um die aktuelle Stufe festzuhalten und zwischen 2 und 19 anzupassen.
-- **Anzeigen im Bild** — Schalte **Kurs**, **Höhe** und **Tempo** für den Export über die Steuerelemente oder die Vorschauanzeigen (**HDG**, **ALT**, **SPD**) ein und aus. Bei aktivem **Kurs** wählst du **Pfeil** (Standard) oder **Grad** (etwa `135°`) für Vorschau und Export. Höhe und Tempo sind standardmäßig aus. Ohne Höhendaten bleibt die Höhenanzeige aus.
+- **Vorlagen** — Wähle eine gespeicherte Vorlage oder speichere dein aktuelles Karten- und HUD-Setup.
+- **Basiskarte & Spurfarbe** — Wähle **Satellit** oder **Topografisch**, behalte die Standardspurfarbe bei, wähle ein Farbfeld oder gib unter **Benutzerdefiniert…** einen Hexwert wie `#e63946` oder `#e63946cc` ein.
+- **Kamera & Zoom** — **Folgen** hält die Drohne in der Mitte, **Übersicht** zeigt die gesamte Route. **Automatischer Zoom** wählt eine passende Zoomstufe; schalte ihn aus, um die Stufe manuell zwischen 2 und 19 zu fixieren.
+- **HUD** — Schalte **Kurs**, **Höhe** und **Tempo** für den Export ein und aus. Bei aktivem **Kurs** wählst du **Pfeil** (Standard) oder **Grad** (etwa `135°`). Höhe und Tempo sind standardmäßig aus.
 
-**Zurücksetzen** stellt die Standardwerte wieder her. Schließe den Dialog mit **Fertig**, **Schließen** oder `Esc`. Bei geöffnetem Dialog ruhen die Wiedergabekürzel.
-
-![Kartendarstellung mit Live-Vorschau neben Kartendesign, Kamera und Anzeigen](../../images/app-review-map-appearance.jpg)
+![Player mit geöffnetem Map-Studio-Inspektor für Vorlagen, Darstellung, Spurfarbe, HUD und Export](../../images/app-review-map-appearance.jpg)
 
 ### Live-Telemetrie und Zoom
 

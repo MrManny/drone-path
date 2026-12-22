@@ -36,21 +36,21 @@ La barre de menus en haut de l’espace de travail suit les conventions de Windo
 - `Space` active le bouton, le lien ou le volet dépliable sélectionné sans modifier la lecture.
 - Quand le séparateur de la vue partagée a le focus, `Left`, `Right`, `Home` et `End` redimensionnent le panneau de la carte sans déplacer la lecture. `Shift+Left` et `Shift+Right` accélèrent le déplacement.
 - Un menu ouvert garde le contrôle du clavier jusqu’à sa fermeture.
-- Lorsqu’une boîte de dialogue est ouverte, seul `Esc` reste actif parmi les raccourcis du lecteur et ferme la boîte. Cela vaut aussi pour **Apparence de la carte**. La saisie dans un champ ne déplace jamais la lecture.
+- Lorsqu’une boîte de dialogue modale est ouverte, seul `Esc` reste actif parmi les raccourcis du lecteur et la ferme. Les panneaux ancrés **Map Studio** et **Plans** laissent les raccourcis actifs en dehors des champs de saisie.
 - Sur une liste déroulante ouverte, le premier `Esc` ferme la liste, le suivant ferme la boîte de dialogue.
 - Seuls les déplacements par image et les sauts se répètent quand tu maintiens une touche. Les autres raccourcis agissent une fois par pression.
 
 ## Archive
 
-Dans l’[archive](archive.md), le clavier permet de parcourir le filtre de durée, la liste des enregistrements, la recherche par point et le panneau inférieur **Qu’est-ce qui a filmé ici ?**.
+Dans **Atlas** (l’[archive](archive.md)), le clavier permet de parcourir le filtre de durée, la liste des vols et **Plans du point**.
 
 | Touches | Action |
 | --- | --- |
 | Flèches | Déplacer la poignée active du curseur de durée |
 | `Home` / `End` | Placer la poignée active à la valeur minimale ou maximale autorisée |
-| `Up` / `Down` | Déplacer le focus et la sélection dans la liste des enregistrements |
-| `Left` / `Right` | Alterner entre **Enregistrements** et **Plans** dans **Qu’est-ce qui a filmé ici ?** |
-| `Enter` / `Space` | Ouvrir l’enregistrement ou le plan disponible dans Examen ou activer la commande sélectionnée |
-| Flèches / `+` / `-` | Déplacer la carte active ou zoomer. Pendant la recherche, viser avec le réticule central |
-| `Enter` / `Space` | Rechercher le point sous le réticule dans **Qu’est-ce qui a filmé ici ?** |
-| `Esc` | Fermer le panneau de recherche ou une boîte de dialogue. Avant la recherche, quitter le mode de sélection |
+| `Up` / `Down` | Déplacer le focus et la sélection dans la liste des vols |
+| `Left` / `Right` | Alterner entre **Vols** et **Plans du point** dans le volet Atlas |
+| `Enter` / `Space` | Ouvrir l’enregistrement ou le plan disponible dans **Lecteur** ou activer la commande sélectionnée |
+| Flèches / `+` / `-` | Déplacer la carte active ou zoomer ; dans **Plans du point**, viser avec le réticule central |
+| `Enter` / `Space` | Dans **Plans du point**, poser un repère sous le réticule |
+| `Esc` | Effacer le repère actif de **Plans du point** ou fermer une boîte de dialogue |
