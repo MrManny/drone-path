@@ -290,8 +290,40 @@ export function flightMatchesFilters(
   return true;
 }
 
+const CLIP_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+};
+
+let clipDateFormatters: readonly Intl.DateTimeFormat[] | undefined;
+const clipDateSearchTextCache = new Map<string, string>();
+
+function clipDateFormattersOnce(): readonly Intl.DateTimeFormat[] {
+  if (clipDateFormatters) return clipDateFormatters;
+  const formatters: Intl.DateTimeFormat[] = [];
+  try {
+    formatters.push(new Intl.DateTimeFormat(undefined, CLIP_DATE_FORMAT_OPTIONS));
+    formatters.push(new Intl.DateTimeFormat('en-US', CLIP_DATE_FORMAT_OPTIONS));
+  } catch {
+    // Ignore locale formatting errors in restricted environments.
+  }
+  clipDateFormatters = formatters;
+  return formatters;
+}
+
 function clipDateSearchText(cameraCreationTime?: string | null): string {
   if (!cameraCreationTime) return '';
+  let text = clipDateSearchTextCache.get(cameraCreationTime);
+  if (text === undefined) {
+    text = buildClipDateSearchText(cameraCreationTime);
+    clipDateSearchTextCache.set(cameraCreationTime, text);
+  }
+  return text;
+}
+
+function buildClipDateSearchText(cameraCreationTime: string): string {
   const parts: string[] = [cameraCreationTime];
   const ms = zonedTimeMs(cameraCreationTime);
   if (Number.isFinite(ms)) {
@@ -299,22 +331,7 @@ function clipDateSearchText(cameraCreationTime?: string | null): string {
     if (!Number.isNaN(date.getTime())) {
       parts.push(date.toISOString().slice(0, 10));
       try {
-        parts.push(
-          new Intl.DateTimeFormat(undefined, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            timeZone: 'UTC',
-          }).format(date),
-        );
-        parts.push(
-          new Intl.DateTimeFormat('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            timeZone: 'UTC',
-          }).format(date),
-        );
+        for (const formatter of clipDateFormattersOnce()) parts.push(formatter.format(date));
       } catch {
         // Ignore locale formatting errors in restricted environments.
       }
