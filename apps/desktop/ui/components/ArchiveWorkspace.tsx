@@ -403,6 +403,8 @@ export function ArchiveWorkspace({
     });
   }, []);
 
+  const cancelRename = useCallback(() => setRenamingFlightId(null), []);
+
   const revealClipPath = useCallback((path: string) => void revealClip(path), [revealClip]);
 
   const toggleClipTagEditor = useCallback(
@@ -977,7 +979,7 @@ export function ArchiveWorkspace({
                               onFilterTag={toggleExactTag}
                               renaming={renamingFlightId === flight.flightId}
                               onStartRename={setRenamingFlightId}
-                              onCancelRename={() => setRenamingFlightId(null)}
+                              onCancelRename={cancelRename}
                               onRenameFlight={renameFlight}
                             />
                           );
