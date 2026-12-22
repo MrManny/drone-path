@@ -1,5 +1,74 @@
 # drone-path
 
+## 2.6.0
+
+### Core libraries
+
+- **New:** Store and query custom flight names in `drone-path-archive`,
+  preserving them across inferred flight ID re-keying when earlier clips are
+  added or first clips are pruned.
+- **New:** Export `launchRedactionMask` from `drone-path-core/launch-redaction`
+  to redact a track segment and report omitted fixes and edges in a single pass.
+- **Updated:** Return per-pass camera view cone footprints from
+  `findShotsAtPoint` in `drone-path-archive`, and use Electron's bundled browser
+  as a headless render fallback in `drone-path-engine` when no standalone
+  Chrome or Chromium binary is configured.
+
+### CLI
+
+- **New:** Include custom flight names in CLI and MCP flight queries.
+- **Fixed:** Tolerate disconnected `--allow-root` drives in `drone-path mcp`
+  instead of failing startup, and enforce Desktop's allowed-folder ceiling in
+  bundled `--mcp` mode.
+
+### Desktop
+
+- **New:** Redesigned three-mode Desktop workspace (**Atlas**, **Player**, and
+  **Share & Connect**) with Atlas as the landing view, a persistent **Folders**
+  popover across modes, a non-blocking indexing status strip with OK, No GPS,
+  and Error counters and expandable warning details, compact two-line flight
+  rows, and an Atlas toolbar with search, sort, availability pills, **Sync with
+  map**, and a floating filter popover.
+- **New:** **Landmark Shots** camera-gaze finder in Atlas: click any map point
+  to drop a pin, toggle per-pass camera view cones, browse keyframe thumbnail
+  pass cards sorted by Centered, Smoothest, or Longest (with offline
+  placeholders and preserved timestamps), and fall back to SRT proximity matches
+  within 250 m.
+- **New:** Unified **Player** workspace with a flight clip switcher breadcrumb,
+  responsive Side-by-Side, PiP, and Off map layouts, offline metadata mode for
+  disconnected drives, J/K/L playback speed and **Save Still Frame**, a unified
+  timeline with consistent motion icons and opt-in sharpness analysis, and
+  collapsible **Shots** (DaVinci Resolve CSV, Final Cut Pro FCPXML, telemetry
+  JSON) and **Map Studio** inspectors.
+- **New:** Integrated **Map Studio** inspector and sequential batch render queue
+  inside Player: reusable `.dronepath.json` presets, live basemap, camera, zoom,
+  trail color, HUD, and heading controls synced with the preview, sidecar track
+  exports (`.gpx`, `.kml`, `.kmz`, `.geojson`), and single-clip or whole-flight
+  batch rendering with per-clip progress, safe cancellation, and failed-item
+  retry.
+- **New:** **Share & Connect** workspace for multi-flight exports (All flights,
+  Current Atlas filter, By tag, Selected flights) to GPX, GeoJSON, KML, KMZ, and
+  standalone HTML web maps with a live launch-privacy redaction preview
+  (0–250 m slider, default 0 m, 50 m recommended, inline warning when all points
+  are redacted, and automatic camera-cone disabling while redaction is active).
+- **New:** **Connect AI Assistants** in Share & Connect with persistent Allowed
+  Folders management, built-in safety guardrails, one-click JSON Config and
+  Codex setup snippets backed by the bundled offline MCP launcher, and example
+  prompts.
+- **New:** Name flights directly in Atlas and see custom names consistently across
+  Atlas rows, search, map readouts, Player breadcrumbs, and Share & Connect
+  scope pickers.
+- **New:** Localize the offline user manual in all five Desktop languages
+  (English, German, Spanish, French, and Japanese) and regenerate all Desktop UI
+  screenshots to match the redesigned workspace.
+- **Updated:** Shorten long watched-folder paths in the middle, allow keyboard
+  focus and copying of offline folder paths, disambiguate duplicate folder names
+  on **Remove** buttons, preserve Atlas map and search state across Player
+  visits, and refine tonal surfaces and loading indicators across the UI.
+- **Fixed:** Register stacked modal dialogs on the focus stack synchronously
+  during commit so underlying dialogs cannot trap `Tab` or `Escape`, and prevent
+  the Atlas flight row **Open** button from overlapping long filenames.
+
 ## 2.5.1
 
 ### Core libraries

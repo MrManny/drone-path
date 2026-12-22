@@ -1,5 +1,10 @@
 # drone-path-engine
 
+## 2.6.0
+
+- **Updated:** Use Electron's bundled browser as a headless render fallback when
+  no standalone Chrome or Chromium binary is configured.
+
 ## 2.5.1
 
 - **Fixed:** Credit Esri World Imagery to "Esri, Vantor, Earthstar Geographics,

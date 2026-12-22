@@ -1,5 +1,10 @@
 # drone-path-core
 
+## 2.6.0
+
+- **New:** Export `launchRedactionMask` from `drone-path-core/launch-redaction`
+  to redact a track segment and report omitted fixes and edges in a single pass.
+
 ## 2.5.1
 
 - **Updated:** Share basemap tile provider metadata (`BASEMAPS`, `Basemap`,

@@ -1,5 +1,12 @@
 # drone-path
 
+## 2.6.0
+
+- **New:** Include custom flight names in CLI and MCP flight queries.
+- **Fixed:** Tolerate disconnected `--allow-root` drives in `drone-path mcp`
+  instead of failing startup, and enforce Desktop's allowed-folder ceiling in
+  bundled `--mcp` mode.
+
 ## 2.5.1
 
 - **Updated:** Format `drone-path archive sharpness` output the same way as

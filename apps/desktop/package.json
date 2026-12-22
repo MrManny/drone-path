@@ -1,6 +1,6 @@
 {
   "name": "drone-path-desktop",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "main": "app/main.mjs",
@@ -27,10 +27,10 @@
     "pack": "electron-builder --publish never"
   },
   "dependencies": {
-    "drone-path": "~2.5.1",
-    "drone-path-archive": "~2.5.1",
-    "drone-path-core": "~2.5.1",
-    "drone-path-engine": "~2.5.1",
+    "drone-path": "~2.6.0",
+    "drone-path-archive": "~2.6.0",
+    "drone-path-core": "~2.6.0",
+    "drone-path-engine": "~2.6.0",
     "electron-updater": "~6.8.11",
     "polyclip-ts": "~0.16.8",
     "zod": "~4.6.7"
