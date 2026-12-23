@@ -14,7 +14,7 @@ a Chromium browser (Chrome or Edge) and internet access for uncached map tiles.
 
 Drone Path reads `.mp4` recordings, not photos. Telemetry comes from the embedded
 DJI CAM-meta (DVTM) stream, or from a matching `.SRT` sidecar next to the video
-when that stream is absent. Do not parse either one yourself.
+when that stream is absent.
 
 ### Choose a command
 
