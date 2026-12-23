@@ -1,6 +1,6 @@
 ---
 name: drone-path
-description: Use Drone Path with local DJI footage via its MCP server or CLI to render flight-path map overlays and tracks, index and search a recording archive (by location, camera gaze, shots, tags, or sharpness), export NLE markers or maps, and extract JPEG keyframes.
+description: Use Drone Path with local DJI MP4 footage via its MCP server or CLI to find clips by date, place, camera view, or shot type; get GPS position, altitude, or camera direction at a timestamp; extract JPEG stills; render flight-path map overlays; and export tracks, NLE markers, or maps.
 ---
 
 ## Drone Path CLI
@@ -12,73 +12,114 @@ with npm; the first run may prompt to download the package). Drone Path uses
 FFmpeg and FFprobe from the npm package or your `PATH`. Map rendering also needs
 a Chromium browser (Chrome or Edge) and internet access for uncached map tiles.
 
+Drone Path reads `.mp4` recordings, not photos. Telemetry comes from the embedded
+DJI CAM-meta (DVTM) stream, or from a matching `.SRT` sidecar next to the video
+when that stream is absent. Do not parse either one yourself.
+
+### Choose a command
+
+Prefix each command with `npx drone-path@latest`.
+
+| Task | Command |
+| --- | --- |
+| Index folders | `archive scan <dirs...> --recurse` |
+| Find clips by date, area, or tag | `archive list --after <date> --before <date> --in-bbox <s,w,n,e> --tag <tag>` |
+| Find shot types | `archive list --segment-type <type> --min-smoothness <0-1>` |
+| Group clips into flights | `archive list --group-by flight` |
+| Find clips that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze` |
+| Find continuous shots of a point | `archive shots-at <lat,lon> --min-duration <sec> --sort closest-to-center` |
+| Get stills, or telemetry at given moments | `extract-frame <video> --at <specs> --out-dir <dir>` |
+| Export simplified tracks without rendering | `archive export-tracks <out.gpx>` (or `.geojson`, `.kml`, `.kmz`) |
+| Export shot markers for an editor | `archive export-markers <out.csv>` (or `.fcpxml`) |
+| Export an HTML map | `archive export-map <out.html> --include-gaze` (`--offline` blocks tile requests) |
+| Tag a clip | `archive tag add <video> <tag>` |
+| Measure sharpness across a clip | `archive analyze-sharpness <video>`, then `archive sharpness <video>` |
+| Render a map video | `<video>` (no subcommand) |
+| Serve MCP tools over stdio | `mcp --allow-root <dirs...>` |
+
+Segment types are `takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`,
+`gimbal-reveal`, and `reposition`. Add `--redact-launch <m>` to track and HTML
+map exports to hide launch and landing locations. Use `--help` only for options
+not shown here.
+
+### Find footage first
+
+Scan once, then query the archive instead of opening clips one by one. Rescans
+skip unchanged clips, and queries work even when the footage drive is offline.
+
 ```sh
-npx drone-path@latest --version
-npx drone-path@latest --help
-npx drone-path@latest archive --help
-npx drone-path@latest extract-frame --help
-npx drone-path@latest mcp --help
+npx drone-path@latest archive scan "./flights" --recurse --json
+npx drone-path@latest archive list --after 2026-07-01 --before 2026-08-01 --json
+npx drone-path@latest archive shots-at 46.7554,14.4532 --min-duration 4 --sort closest-to-center --json
 ```
 
-Run the examples from the folder containing `flights`, replacing paths with your
-own. Map overlays and telemetry tools read embedded DJI CAM-meta (DVTM) streams
-or a matching `.SRT` sidecar next to the video.
+- Commands share a per-user database by default. Pass `--archive-db <path>` only
+  to use a different one, and then pass it to every archive command. A wrong path
+  creates an empty database and returns no matches, not an error.
+- `--after` is inclusive and `--before` is exclusive. Both skip clips whose camera
+  timestamp is missing or has no time zone. If expected clips are missing, list
+  without date filters and check `path` and `cameraCreationTime`.
+- Camera-view matches (`--include-gaze`, `shots-at`) are estimates over flat
+  ground and need embedded DVTM telemetry. Clips with only an `.SRT` sidecar match
+  by drone track alone.
 
-**Render map overlays and tracks.** Writes `out/my-flight_map.mp4` synchronized
-to the source video (`--json` emits NDJSON summaries on stdout). Add
-`--track-out <file>` for single-clip `.gpx`, `.geojson`, `.kml`, `.kmz`, or
-per-frame telemetry `.json`.
+### Extract stills and telemetry
+
+`extract-frame --json` returns the telemetry nearest to each frame, without
+rendering a map:
 
 ```sh
-npx drone-path@latest "./flights/my-flight.mp4" --track-out "./my-flight.gpx" --json
+npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 --max-width 1280 --out-dir "./keyframes" --json
+```
+
+```json
+[{ "path": "keyframes/my-flight_f75_2500ms.jpg", "tSec": 2.5, "frame": 75, "width": 1280, "height": 720,
+   "telemetry": { "lat": 46.5, "lon": 14.3, "altRelM": 29.3, "altAbsM": 612.4, "speedMps": 1.8, "headingDeg": 191.8,
+     "gimbalPitchDeg": -19, "gimbalYawDeg": -167.9, "iso": 100, "shutterTime": 0.002 } }]
+```
+
+- Pass one video per call. `--at` takes comma-separated seconds or 0-based frame
+  numbers (`f900`), not ranges. One value past the end fails the whole call, so
+  check `video.durationSec` from `archive list --json` first.
+- Browse at `--max-width 1280`, then extract the chosen moments again without it
+  for full resolution before cropping or judging small details.
+- Always set `--out-dir`. Otherwise stills are written next to the source video.
+- To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
+  `clip.path` as the video.
+
+Read the telemetry with care:
+
+- `lat` and `lon` locate the drone, not the subject in the frame.
+- `altRelM` is height above the takeoff point, not above the ground below.
+- `gimbalYawDeg` is the camera's compass direction; add 360 to negative values.
+  `gimbalPitchDeg` is 0 at the horizon and negative when looking down.
+- `telemetry` or any field in it can be `null`. `.SRT` sidecars may lack gimbal
+  angles.
+
+### Render map videos
+
+This writes `out/my-flight_map.mp4`, synchronized to the source video:
+
+```sh
 npx drone-path@latest "./flights/my-flight.mp4" --track-out "./telemetry.json" --json
 ```
 
-**Index, search, and group footage.** Scan folders into a SQLite archive
-(rescans skip unchanged clips; `--json` emits NDJSON), then query flights,
-kinematic shot segments (`smooth-glide`, `orbit`, `hover`, `gimbal-reveal`,
-`takeoff`, `landing`, `reposition`), proximity, camera gaze footprints, or
-continuous camera-view shots. Queries work offline after scanning.
+`--track-out` adds a single-clip `.gpx`, `.geojson`, `.kml`, `.kmz`, or per-frame
+telemetry `.json` file, but still renders the whole video. For positions at given
+moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
 
-```sh
-npx drone-path@latest archive scan "./flights" --recurse --archive-db "./archive.sqlite" --json
-npx drone-path@latest archive list --archive-db "./archive.sqlite" --group-by flight --json
-npx drone-path@latest archive list --archive-db "./archive.sqlite" --segment-type smooth-glide --min-smoothness 0.8 --json
-npx drone-path@latest archive near 46.62,14.31 --radius 250 --include-gaze --archive-db "./archive.sqlite" --json
-npx drone-path@latest archive shots-at 46.7554,14.4532 --min-duration 4 --sort closest-to-center --archive-db "./archive.sqlite" --json
-```
+### Parse `--json` output
 
-**Analyze sharpness and extract stills.** Opt in to clip-wide luminance
-sharpness timelines (cached in SQLite, 1 sample/sec by default) and query them
-offline (`--ndjson` or `--out <file>` for the full timeline). Extract JPEG
-stills by seconds or 0-based frame numbers with optional downscaling and
-per-frame sharpness scoring.
+| Command | Output on stdout |
+| --- | --- |
+| Render, `archive scan` | NDJSON: one object per line |
+| `extract-frame`, `archive list` | One array |
+| `archive near`, `archive shots-at` | One array; the recording is under `clip` |
+| `archive analyze-sharpness`, `archive sharpness` | One object |
 
-```sh
-npx drone-path@latest archive analyze-sharpness "./flights/my-flight.mp4" --archive-db "./archive.sqlite" --json
-npx drone-path@latest archive sharpness "./flights/my-flight.mp4" --start-sec 5 --end-sec 20 --archive-db "./archive.sqlite" --json
-npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,f90 --max-width 640 --sharpness --out-dir "./keyframes" --json
-```
-
-**Tag and export from the archive.** Manage case-insensitive tags (works
-offline), then export DaVinci Resolve `.csv` / `.fcpxml` markers, standalone
-HTML maps (`--offline` blocks tile requests), or combined `.gpx`, `.geojson`,
-`.kml`, or `.kmz` tracks (with optional `--redact-launch <m>`).
-
-```sh
-npx drone-path@latest archive tag add "./flights/my-flight.mp4" "Golden hour" --archive-db "./archive.sqlite"
-npx drone-path@latest archive export-markers "./shots.csv" --segment-type smooth-glide --archive-db "./archive.sqlite"
-npx drone-path@latest archive export-map "./flights.html" --include-gaze --redact-launch 150 --archive-db "./archive.sqlite"
-npx drone-path@latest archive export-tracks "./flights.gpx" --redact-launch 150 --archive-db "./archive.sqlite"
-```
-
-**Run the stdio MCP server.** Expose archive, telemetry, keyframe, marker, and
-render tools over stdio JSON-RPC 2.0. `--allow-root` is required and confines
-all file and folder access to those directories.
-
-```sh
-npx drone-path@latest mcp --allow-root "./flights" --archive-db "./archive.sqlite"
-```
+Progress and errors go to stderr. Save each call to its own file: appending
+several arrays to one file produces invalid JSON. In Windows PowerShell 5.1, `>`
+writes UTF-16, so pipe to `Out-File -Encoding utf8` instead.
 
 See the [Drone Path CLI manual](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md)
 for all options, MCP tool schemas, and output formats.
