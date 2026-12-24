@@ -3,12 +3,14 @@ import { createRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Scene } from 'drone-path-engine/renderer/scene';
+import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { PlayerStage } from '../../ui/components/PlayerStage.js';
+import type { FrameSource } from '../../ui/lib/framestore.js';
 import type { PipRect } from '../../ui/lib/piplayout.js';
 import { PIP_DEFAULT_MARGIN, PIP_DEFAULT_MAX_SIZE, PIP_MIN_HEIGHT, PIP_MIN_WIDTH } from '../../ui/lib/piplayout.js';
 import type { FakeObserver } from './harness.js';
 import { SESSION, installResizeObserverStub, pointer } from './harness.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -35,16 +37,41 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const TELEMETRY_SCENE = {
+  ...SESSION.scene,
+  headingDeg: [135, 180],
+  alt: [42.4, 55.0],
+  speed: [11.2, 14.6],
+} as unknown as SceneData;
+
+const FRAME_ZERO: FrameSource = { get: () => 0, subscribe: () => () => {} };
+
 function StageHarness({
   layout = 'split',
   mapOpen = true,
   initialWidth = null,
   initialPipRect = null,
+  offline = false,
+  ready = false,
+  onTogglePlay,
+  onOpenRecording,
+  sceneData = SESSION.scene,
+  showTelemetry,
+  telemetryPlacement,
+  frame,
 }: {
   layout?: 'split' | 'overlay';
   mapOpen?: boolean;
   initialWidth?: number | null;
   initialPipRect?: PipRect | null;
+  offline?: boolean;
+  ready?: boolean;
+  onTogglePlay?: () => void;
+  onOpenRecording?: () => void;
+  sceneData?: SceneData | null;
+  showTelemetry?: boolean;
+  telemetryPlacement?: 'outside' | 'footage' | 'map';
+  frame?: FrameSource;
 }) {
   const [railWidth, setRailWidth] = useState<number | null>(initialWidth);
   const [pipRect, setPipRect] = useState<PipRect | null>(initialPipRect);
@@ -52,14 +79,22 @@ function StageHarness({
   return (
     <PlayerStage
       video={SESSION.video}
-      sceneData={SESSION.scene}
+      offline={offline}
+      ready={ready}
+      fileName={SESSION.fileName}
+      onOpenRecording={onOpenRecording}
+      sceneData={sceneData}
       layout={layout}
       mapOpen={mapOpen}
       videoRef={videoRef}
       onScene={() => {}}
       onReplayFrame={() => {}}
       onPlayState={() => {}}
+      onTogglePlay={onTogglePlay}
       notice={null}
+      frame={frame}
+      showTelemetry={showTelemetry}
+      telemetryPlacement={telemetryPlacement}
       railWidth={railWidth}
       onRailWidthChange={setRailWidth}
       pipRect={pipRect}
@@ -328,5 +363,99 @@ describe('PlayerStage movable and resizable PiP minimap (#659)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
     expect(pipBox(card)).toEqual(defaultBox);
+  });
+});
+
+describe('PlayerStage click-to-toggle playback (#926)', () => {
+  it('invokes onTogglePlay on primary video click and ignores non-primary clicks', () => {
+    const onTogglePlay = vi.fn();
+    const { container } = render(<StageHarness ready onTogglePlay={onTogglePlay} />);
+    const video = container.querySelector('video')!;
+
+    expect(getComputedStyle(video).cursor).toBe('pointer');
+
+    fireEvent.click(video);
+    expect(onTogglePlay).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(video, { button: 1 });
+    fireEvent.click(video, { button: 2 });
+    expect(onTogglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards click-to-toggle and uses default cursor until ready with a toggle handler', () => {
+    const onTogglePlay = vi.fn();
+    const { container, rerender } = render(<StageHarness ready={false} onTogglePlay={onTogglePlay} />);
+    const video = container.querySelector('video')!;
+
+    expect(getComputedStyle(video).cursor).toBe('default');
+    fireEvent.click(video);
+    expect(onTogglePlay).not.toHaveBeenCalled();
+
+    rerender(<StageHarness ready />);
+    expect(getComputedStyle(video).cursor).toBe('default');
+
+    rerender(<StageHarness ready onTogglePlay={onTogglePlay} />);
+    expect(getComputedStyle(video).cursor).toBe('pointer');
+    fireEvent.click(video);
+    expect(onTogglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the offline placeholder card isolated and never renders a clickable video', () => {
+    const onTogglePlay = vi.fn();
+    const onOpenRecording = vi.fn();
+    const { container } = render(
+      <StageHarness offline ready onTogglePlay={onTogglePlay} onOpenRecording={onOpenRecording} />,
+    );
+
+    expect(container.querySelector('video')).toBeNull();
+    const offlineHeading = screen.getByRole('heading', { name: 'Offline Metadata Mode' });
+    fireEvent.click(offlineHeading);
+    fireEvent.click(screen.getByRole('button', { name: 'Open local file…' }));
+
+    expect(onOpenRecording).toHaveBeenCalledTimes(1);
+    expect(onTogglePlay).not.toHaveBeenCalled();
+  });
+
+  it('lets telemetry HUD overlay clicks pass through to the video', () => {
+    const onTogglePlay = vi.fn();
+    const stylesheet = mountDesktopStyles();
+    try {
+      const { container } = render(
+        <StageHarness
+          ready
+          onTogglePlay={onTogglePlay}
+          sceneData={TELEMETRY_SCENE}
+          showTelemetry
+          telemetryPlacement="footage"
+          frame={FRAME_ZERO}
+        />,
+      );
+
+      const overlay = screen.getByRole('group', { name: 'Live telemetry' });
+      expect(getComputedStyle(overlay).pointerEvents).toBe('none');
+
+      const video = container.querySelector('video')!;
+      fireEvent.click(video);
+      expect(onTogglePlay).toHaveBeenCalledTimes(1);
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
+  it('isolates PiP map card clicks from video click-to-toggle', () => {
+    const onTogglePlay = vi.fn();
+    const { container } = render(
+      <StageHarness layout="overlay" ready onTogglePlay={onTogglePlay} />,
+    );
+
+    fireEvent.click(screen.getByTestId('map-island'));
+    fireEvent.click(screen.getByRole('group', { name: 'Move PiP map' }));
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset PiP layout' }));
+    expect(onTogglePlay).not.toHaveBeenCalled();
+
+    const video = container.querySelector('video')!;
+    fireEvent.click(video);
+    expect(onTogglePlay).toHaveBeenCalledTimes(1);
   });
 });
