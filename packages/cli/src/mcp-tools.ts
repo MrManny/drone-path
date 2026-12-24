@@ -177,7 +177,9 @@ function assertOutputPath(target: string, ctx: McpToolContext): string {
   return resolved;
 }
 
-function writeMcpOutput(file: string, content: string, kind: string): void {
+function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
+  // Re-checked at write time: the path may be relinked to the archive while marker clips are probed.
+  assertNotArchiveDb(file, archiveDb);
   assertMcpCanOverwrite(file, kind);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content, 'utf8');
@@ -1024,7 +1026,7 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
       const markers = args.ranges !== undefined
         ? await resolveMarkerRanges(args.ranges, ctx)
         : segmentMarkerRanges(args.filters, outputPath, ctx);
-      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker');
+      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
       return { outputPath, format, count: markers.length };
     }),
   );
