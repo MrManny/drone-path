@@ -177,12 +177,8 @@ function assertOutputPath(target: string, ctx: McpToolContext): string {
   return resolved;
 }
 
-function assertWritableOutput(file: string, kind: string, ctx: McpToolContext): void {
-  assertOutputPath(file, ctx);
-  assertMcpCanOverwrite(file, kind);
-}
-
 function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
+  // Re-checked at write time: the path may be relinked to the archive while marker clips are probed.
   assertNotArchiveDb(file, archiveDb);
   assertMcpCanOverwrite(file, kind);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1139,7 +1135,8 @@ function assertRenderOutputsWritable(
 ): void {
   if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
   for (const plan of planOutputs(videos, config)) {
-    assertWritableOutput(plan.out, 'render', ctx);
+    assertOutputPath(plan.out, ctx);
+    assertMcpCanOverwrite(plan.out, 'render');
   }
 }
 
