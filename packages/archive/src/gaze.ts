@@ -8,6 +8,7 @@ import type { FrameProjection, GroundCamera, GroundFootprint } from 'drone-path-
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import { roundTo } from 'drone-path-core/rounding';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
+import { mean, variance } from 'drone-path-core/stats';
 import type { TrackRecord } from 'drone-path-core/track';
 
 /**
@@ -124,20 +125,6 @@ function hasTelemetryBreakBetween(
     }
   }
   return false;
-}
-
-function mean(values: readonly number[]): number {
-  let sum = 0;
-  for (const value of values) sum += value;
-  return sum / values.length;
-}
-
-function variance(values: readonly number[]): number {
-  if (values.length < 2) return 0;
-  const avg = mean(values);
-  let sq = 0;
-  for (const value of values) sq += (value - avg) ** 2;
-  return sq / values.length;
 }
 
 function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: KinematicShot): PointShotRange | null {
