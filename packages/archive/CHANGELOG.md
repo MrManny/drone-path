@@ -1,5 +1,10 @@
 # drone-path-archive
 
+## 2.6.1
+
+- **Fixed:** Reject paths beneath existing regular files uniformly on Windows in
+  path canonicalization, matching POSIX `ENOTDIR` semantics.
+
 ## 2.6.0
 
 - **New:** Store and query custom flight names in the local SQLite archive,

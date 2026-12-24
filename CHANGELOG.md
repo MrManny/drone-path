@@ -1,5 +1,25 @@
 # drone-path
 
+## 2.6.1
+
+### Core libraries
+
+- **New:** Export `normalizeDeg` and `shortestAngleDiffDeg` from
+  `drone-path-core/geo` for wrapping headings into `[0, 360)` and computing the
+  signed shortest turn between two headings.
+- **Fixed:** Reject paths beneath existing regular files uniformly on Windows in
+  `drone-path-archive` path canonicalization, matching POSIX `ENOTDIR`
+  semantics.
+
+### Desktop
+
+- **New:** Click directly on the drone video in Player to pause and resume
+  playback.
+- **New:** Enter fullscreen playback in Player via the transport bar toggle or
+  `F11` (`Esc` to exit), with live footage telemetry and an auto-hiding bottom
+  control bar.
+- **Fixed:** Close the cached archive SQLite handle cleanly on Desktop shutdown.
+
 ## 2.6.0
 
 ### Core libraries

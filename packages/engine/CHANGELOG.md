@@ -1,5 +1,9 @@
 # drone-path-engine
 
+## 2.6.1
+
+No changes in this release.
+
 ## 2.6.0
 
 - **Updated:** Use Electron's bundled browser as a headless render fallback when
