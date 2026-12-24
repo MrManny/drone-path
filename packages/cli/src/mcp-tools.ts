@@ -177,13 +177,7 @@ function assertOutputPath(target: string, ctx: McpToolContext): string {
   return resolved;
 }
 
-function assertWritableOutput(file: string, kind: string, ctx: McpToolContext): void {
-  assertOutputPath(file, ctx);
-  assertMcpCanOverwrite(file, kind);
-}
-
-function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
-  assertNotArchiveDb(file, archiveDb);
+function writeMcpOutput(file: string, content: string, kind: string): void {
   assertMcpCanOverwrite(file, kind);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content, 'utf8');
@@ -1030,7 +1024,7 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
       const markers = args.ranges !== undefined
         ? await resolveMarkerRanges(args.ranges, ctx)
         : segmentMarkerRanges(args.filters, outputPath, ctx);
-      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
+      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker');
       return { outputPath, format, count: markers.length };
     }),
   );
@@ -1139,7 +1133,8 @@ function assertRenderOutputsWritable(
 ): void {
   if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
   for (const plan of planOutputs(videos, config)) {
-    assertWritableOutput(plan.out, 'render', ctx);
+    assertOutputPath(plan.out, ctx);
+    assertMcpCanOverwrite(plan.out, 'render');
   }
 }
 
