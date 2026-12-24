@@ -68,6 +68,7 @@ export interface PlayerViewModel {
   stageProps: {
     video: UiSession['video'];
     offline: boolean;
+    ready: boolean;
     fileName: string;
     onOpenRecording?: () => void;
     sceneData: (ReturnType<typeof restyleSession> & { hudPills: false; attributionOnMap: false }) | null;
@@ -90,6 +91,7 @@ export interface PlayerViewModel {
     onReplayDisplayChange: (display: ReplayDisplayState) => void;
     replayAltitude: UiSession['replayAltitude'];
     onPlayState: (playing: boolean) => void;
+    onTogglePlay: () => void;
     frame: ReturnType<typeof usePlayback>['frame'];
     showTelemetry: boolean;
     telemetryPlacement: ReviewTelemetryPlacement;
@@ -322,6 +324,7 @@ export function usePlayerView({
     stageProps: {
       video,
       offline,
+      ready,
       fileName: session.fileName,
       onOpenRecording,
       sceneData,
@@ -344,6 +347,7 @@ export function usePlayerView({
       onReplayDisplayChange: handleReplayDisplayChange,
       replayAltitude: session.replayAltitude,
       onPlayState: setPlaying,
+      onTogglePlay: togglePlay,
       frame,
       showTelemetry,
       telemetryPlacement,

@@ -335,4 +335,58 @@ describe('PlayerPane', () => {
     expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByRole('complementary', { name: 'Player inspector' })).toBeNull();
   });
+
+  it('toggles play and pause when clicking the video surface once ready, and stays inert offline (#926)', () => {
+    const { container, rerender } = render(
+      <PlayerPane
+        mapMode="sidebar"
+        session={{ ...SESSION, scene: null, bbox: null }}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        notice={null}
+        dispatch={vi.fn()}
+        controlsRef={createRef<PlayerViewControls | null>()}
+      />,
+    );
+
+    const video = container.querySelector<HTMLVideoElement>('.pane-video video')!;
+    let paused = true;
+    const play = vi.spyOn(video, 'play').mockImplementation(() => {
+      paused = false;
+      return Promise.resolve();
+    });
+    const pause = vi.spyOn(video, 'pause').mockImplementation(() => {
+      paused = true;
+    });
+    Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+
+    expect(getComputedStyle(video).cursor).toBe('pointer');
+    fireEvent.click(video);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(pause).not.toHaveBeenCalled();
+
+    fireEvent.click(video);
+    expect(pause).toHaveBeenCalledTimes(1);
+
+    const onOpenRecording = vi.fn();
+    rerender(
+      <PlayerPane
+        mapMode="sidebar"
+        session={{ ...SESSION, offline: true }}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={vi.fn()}
+        onOpenRecording={onOpenRecording}
+        notice={null}
+        dispatch={vi.fn()}
+        controlsRef={createRef<PlayerViewControls | null>()}
+      />,
+    );
+
+    expect(container.querySelector('.pane-video video')).toBeNull();
+    fireEvent.click(screen.getByRole('heading', { name: 'Offline Metadata Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open local file…' }));
+    expect(onOpenRecording).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(pause).toHaveBeenCalledTimes(1);
+  });
 });
