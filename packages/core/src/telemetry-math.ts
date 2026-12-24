@@ -1,5 +1,5 @@
 import { codedError } from './errors.js';
-import { bearingDeg, circularMeanDeg, haversineM, wrapLongitude } from './geo.js';
+import { bearingDeg, circularMeanDeg, haversineM, normalizeDeg, wrapLongitude } from './geo.js';
 import type { Bbox, LatLon } from './geo.js';
 import type { CamMetaMethod } from './cammeta-decode.js';
 import { timeAt } from './frametime.js';
@@ -283,7 +283,7 @@ function fillYawHeadings(
 ): void {
   for (let k = 0; k < fixes.length; k++) {
     const yaw = fixes[k].yawDeg;
-    if (yaw !== null && Number.isFinite(yaw)) rawHeading[k] = ((yaw % 360) + 360) % 360;
+    if (yaw !== null && Number.isFinite(yaw)) rawHeading[k] = normalizeDeg(yaw);
   }
 }
 

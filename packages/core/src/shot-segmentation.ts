@@ -1,4 +1,4 @@
-import { bearingDeg, gpsFixOrNull, haversineM } from './geo.js';
+import { bearingDeg, gpsFixOrNull, haversineM, normalizeDeg, shortestAngleDiffDeg } from './geo.js';
 import type { LatLon } from './geo.js';
 import { roundTo } from './rounding.js';
 import { absoluteAltitudeM } from './telemetry-math.js';
@@ -55,14 +55,6 @@ const EXPOSURE_REL_THRESHOLD = 0.25;
 const EXPOSURE_CCT_THRESHOLD_K = 200;
 const SHORT_CLIP_MAX_S = 4;
 const BLIP_MAX_DURATION_S = 2;
-
-function shortestAngleDiffDeg(fromDeg: number, toDeg: number): number {
-  return ((((toDeg - fromDeg + 540) % 360) + 360) % 360) - 180;
-}
-
-function normalizeDeg(deg: number): number {
-  return ((deg % 360) + 360) % 360;
-}
 
 function altitudeOf(record: TrackRecord): number | null {
   return finiteOrNull(record.altRel) ?? absoluteAltitudeM(record);

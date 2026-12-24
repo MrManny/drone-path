@@ -40,6 +40,15 @@ export function normalizeLongitude(lon: number): number {
   return ((lon + 180) % 360 + 360) % 360 - 180;
 }
 
+export function normalizeDeg(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+// Signed turn from `fromDeg` to `toDeg` in [-180, 180), taking the shorter way around.
+export function shortestAngleDiffDeg(fromDeg: number, toDeg: number): number {
+  return ((((toDeg - fromDeg + 540) % 360) + 360) % 360) - 180;
+}
+
 // Wraps map coordinates (e.g. Leaflet) that may lie any number of turns away into [-180, 180]:
 // in-range values keep ±180, eastward half turns become +180, and non-finite input becomes 0.
 export function wrapLongitudeAnyTurn(lon: number): number {

@@ -1,5 +1,11 @@
 import { timeAt } from 'drone-path-core/frametime';
-import { DEG_TO_RAD, isValidLatLon, offsetLatLon } from 'drone-path-core/geo';
+import {
+  DEG_TO_RAD,
+  isValidLatLon,
+  normalizeDeg,
+  offsetLatLon,
+  shortestAngleDiffDeg,
+} from 'drone-path-core/geo';
 import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
 import type { TrackRecord } from 'drone-path-core/track';
 import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
@@ -25,16 +31,11 @@ function lerpNullable(a: number | null, b: number | null, frac: number): number 
   return a + (b - a) * frac;
 }
 
-function normalizeDeg(deg: number): number {
-  return ((deg % 360) + 360) % 360;
-}
-
 function lerpYawNullable(a: number | null, b: number | null, frac: number): number | null {
   if (a === null && b === null) return null;
   if (a === null) return normalizeDeg(b as number);
   if (b === null) return normalizeDeg(a);
-  const delta = ((((b - a) % 360) + 540) % 360) - 180;
-  return normalizeDeg(a + delta * frac);
+  return normalizeDeg(a + shortestAngleDiffDeg(a, b) * frac);
 }
 
 function toCameraViewSample(
