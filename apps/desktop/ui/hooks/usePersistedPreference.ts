@@ -22,12 +22,6 @@ export interface PersistedPreference<T, Loaded = T> {
   save: (bridge: AppBridge, value: T) => Promise<IpcAck | void> | undefined;
 }
 
-/**
- * Holds a bridge-persisted preference: loads it once on mount and saves every
- * change. A load that resolves after the user already changed the value is
- * ignored. Load and save failures keep the in-memory value; save failures are
- * reported as warnings. The third element sets state without saving.
- */
 async function reportSaveFailure(pending: Promise<IpcAck | void>): Promise<void> {
   try {
     const ack = await pending;
@@ -37,6 +31,12 @@ async function reportSaveFailure(pending: Promise<IpcAck | void>): Promise<void>
   }
 }
 
+/**
+ * Holds a bridge-persisted preference: loads it once on mount and saves every
+ * change. A load that resolves after the user already changed the value is
+ * ignored. Load and save failures keep the in-memory value; save failures are
+ * reported as warnings. The third element sets state without saving.
+ */
 export function usePersistedPreference<T, Loaded = T>(
   preference: PersistedPreference<T, Loaded>,
 ): [T, (next: T) => void, Dispatch<SetStateAction<T>>] {
