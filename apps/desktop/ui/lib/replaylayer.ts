@@ -2,6 +2,7 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import type { CustomLayerInterface, Map } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { TRAIL_COLOR } from 'drone-path-engine/renderer/theme';
+import { hexRgb } from './replaycolor.js';
 import { createReplayProgram, projectFromReplayAnchor } from './replaygl.js';
 
 const VERTEX = `#version 300 es
@@ -33,8 +34,7 @@ void main() {
 
 function trailColor(hex: string | null): [number, number, number, number] {
   const color = /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex ?? '') && hex ? hex : TRAIL_COLOR;
-  const channel = (offset: number) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
-  return [channel(1), channel(3), channel(5), color.length === 9 ? channel(7) : 1];
+  return [...hexRgb(color), color.length === 9 ? Number.parseInt(color.slice(7), 16) / 255 : 1];
 }
 
 function flightVertices(

@@ -4,6 +4,7 @@ import { DEG_TO_RAD } from 'drone-path-core/geo';
 import { CAMERA_VIEW_COLOR } from 'drone-path-engine/renderer/cameraview';
 import type { CameraViewSample } from 'drone-path-engine/renderer/cameraview';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { hexRgb } from './replaycolor.js';
 import { createReplayProgram, projectFromReplayAnchor } from './replaygl.js';
 
 export const REPLAY_CAMERA_CUE = 'replay-camera-cue';
@@ -86,12 +87,7 @@ export function resolveReplayCameraOrientation(
   return { yawDeg: sample.yawDeg, pitchDeg, hasTilt };
 }
 
-function hexRgba(hex: string, alpha: number): [number, number, number, number] {
-  const channel = (offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-  return [channel(1), channel(3), channel(5), alpha];
-}
-
-const CORE_COLOR = hexRgba(CAMERA_VIEW_COLOR, 0.95);
+const CORE_COLOR: [number, number, number, number] = [...hexRgb(CAMERA_VIEW_COLOR), 0.95];
 
 function pushSegment(
   out: Float32Array,
