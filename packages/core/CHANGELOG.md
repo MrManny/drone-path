@@ -1,5 +1,11 @@
 # drone-path-core
 
+## 2.6.1
+
+- **New:** Export `normalizeDeg` and `shortestAngleDiffDeg` from
+  `drone-path-core/geo` for wrapping headings into `[0, 360)` and computing the
+  signed shortest turn between two headings.
+
 ## 2.6.0
 
 - **New:** Export `launchRedactionMask` from `drone-path-core/launch-redaction`

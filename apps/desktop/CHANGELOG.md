@@ -1,5 +1,14 @@
 # drone-path-desktop
 
+## 2.6.1
+
+- **New:** Click directly on the drone video in Player to pause and resume
+  playback.
+- **New:** Enter fullscreen playback in Player via the transport bar toggle or
+  `F11` (`Esc` to exit), with live footage telemetry and an auto-hiding bottom
+  control bar.
+- **Fixed:** Close the cached archive SQLite handle cleanly on Desktop shutdown.
+
 ## 2.6.0
 
 - **New:** Redesigned three-mode Desktop workspace (**Atlas**, **Player**, and
