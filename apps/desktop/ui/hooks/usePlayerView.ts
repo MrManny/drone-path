@@ -80,7 +80,6 @@ export interface PlayerViewModel {
     fullscreen: boolean;
     onToggleFullscreen: () => void;
     onScrubTo: (frameIndex: number) => void;
-    ready: boolean;
     playing: boolean;
     fps: number;
     frames: number;
@@ -336,7 +335,6 @@ export function usePlayerView({
       fullscreen: isFullscreen,
       onToggleFullscreen: toggleFullscreen,
       onScrubTo: scrubTo,
-      ready,
       playing,
       fps: video.fps,
       frames: video.frames,

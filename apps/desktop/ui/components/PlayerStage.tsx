@@ -124,7 +124,6 @@ interface PlayerStageProps {
   fullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onScrubTo?: (frameIndex: number) => void;
-  ready?: boolean;
   playing?: boolean;
   fps?: number;
   frames?: number;
@@ -168,7 +167,6 @@ export function PlayerStage({
   fullscreen = false,
   onToggleFullscreen,
   onScrubTo,
-  ready = false,
   playing = false,
   fps,
   frames,
