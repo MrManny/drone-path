@@ -330,11 +330,7 @@ function buildClipDateSearchText(cameraCreationTime: string): string {
     const date = new Date(ms);
     if (!Number.isNaN(date.getTime())) {
       parts.push(date.toISOString().slice(0, 10));
-      try {
-        for (const formatter of clipDateFormattersOnce()) parts.push(formatter.format(date));
-      } catch {
-        // Ignore locale formatting errors in restricted environments.
-      }
+      for (const formatter of clipDateFormattersOnce()) parts.push(formatter.format(date));
     }
   }
   return parts.join(' ').toLowerCase();
