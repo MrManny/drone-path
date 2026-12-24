@@ -27,6 +27,7 @@ import type { ReplayDisplayState } from '../components/MapCard.js';
 import type { TimelinePanelProps } from '../components/TimelinePanel.js';
 import type { TransportBarProps } from '../components/TransportBar.js';
 import { usePlayback } from './usePlayback.js';
+import { useReviewFullscreen } from './useReviewFullscreen.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
 
 export interface PlayerViewControls {
@@ -37,6 +38,8 @@ export interface PlayerViewControls {
   prevShot: () => void;
   nextShot: () => void;
   zoomStep: (delta: 1 | -1) => void;
+  toggleFullscreen: () => void;
+  exitFullscreen: () => void;
 }
 
 export interface UsePlayerViewOptions {
@@ -53,6 +56,8 @@ export interface UsePlayerViewOptions {
   cameraViewEnabled?: boolean;
   onToggleCameraView?: () => void;
   onOpenRecording?: () => void;
+  modalOpen?: boolean;
+  active?: boolean;
 }
 
 export interface PlayerViewModel {
@@ -70,6 +75,15 @@ export interface PlayerViewModel {
     layout: StageLayout;
     mapOpen: boolean;
     videoRef: RefObject<HTMLVideoElement | null>;
+    videoFrameRef: RefObject<HTMLDivElement | null>;
+    fullscreen: boolean;
+    onToggleFullscreen: () => void;
+    onScrubTo: (frameIndex: number) => void;
+    ready: boolean;
+    playing: boolean;
+    fps: number;
+    frames: number;
+    durationSec: number;
     onScene: ReturnType<typeof usePlayback>['handleScene'];
     onReplayFrame: ReturnType<typeof usePlayback>['handleReplayFrame'];
     onReplayCamera: (camera: ReplayCameraControls | null) => void;
@@ -108,6 +122,8 @@ export function usePlayerView({
   cameraViewEnabled = false,
   onToggleCameraView,
   onOpenRecording,
+  modalOpen = false,
+  active = true,
 }: UsePlayerViewOptions): PlayerViewModel {
   const t = useTranslation();
   const locale = useLocale();
@@ -199,6 +215,13 @@ export function usePlayerView({
   const layout: StageLayout = hasMap && mapMode === 'pip' ? 'overlay' : 'split';
   const [railWidth, setRailWidth] = useState<number | null>(null);
   const [pipRect, setPipRect] = useState<PipRect | null>(null);
+  const videoFrameRef = useRef<HTMLDivElement>(null);
+  const { isFullscreen, toggleFullscreen, exitFullscreen } = useReviewFullscreen({
+    targetRef: videoFrameRef,
+    offline,
+    modalOpen,
+    active,
+  });
 
   // One step pins the level the map shows as the fixed "Zoom" setting (#270).
   // A refusal reason is keyed to the level it was announced at, so it can
@@ -287,6 +310,8 @@ export function usePlayerView({
     prevShot: () => jumpToShot(-1),
     nextShot: () => jumpToShot(1),
     zoomStep: hasMap ? stepReviewZoom : () => {},
+    toggleFullscreen,
+    exitFullscreen,
   };
 
   return {
@@ -304,6 +329,15 @@ export function usePlayerView({
       layout,
       mapOpen: hasMap && mapMode !== 'off',
       videoRef,
+      videoFrameRef,
+      fullscreen: isFullscreen,
+      onToggleFullscreen: toggleFullscreen,
+      onScrubTo: scrubTo,
+      ready,
+      playing,
+      fps: video.fps,
+      frames: video.frames,
+      durationSec,
       onScene: handleScene,
       onReplayFrame: handleReplayFrame,
       onReplayCamera: handleReplayCamera,
@@ -326,6 +360,8 @@ export function usePlayerView({
       ready,
       offline,
       playing,
+      fullscreen: isFullscreen,
+      onToggleFullscreen: toggleFullscreen,
       fps: video.fps,
       durationSec,
       timeRef,

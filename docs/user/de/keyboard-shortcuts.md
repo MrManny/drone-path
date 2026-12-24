@@ -8,7 +8,8 @@ Du kannst die Wiedergabe in der Desktop-App einschließlich der Menüleiste voll
 | `Left` / `Right` | Ein Bild zurück oder vor |
 | `Shift+Left` / `Shift+Right` | Eine Sekunde zurück oder vor |
 | `Home` / `End` | Zum Anfang oder Ende springen |
-| `Esc` | Offenes Menü oder Dialogfeld schließen |
+| `Esc` | Offenes Menü oder Dialogfeld schließen oder Vollbild beenden |
+| `F11` | Vollbildwiedergabe ein- oder ausschalten |
 | `P` | Zwischen „Neben dem Video“ und „Bild im Bild“ wechseln oder die ausgeblendete Karte als Bild im Bild anzeigen |
 | `+` / `-` | Karte vergrößern oder verkleinern. In 2D legst du die [Zoomstufe der Karte](desktop-app.md#kartendarstellung) fest. In 3D änderst du nur die aktuelle Kamera. Die Tasten im Hauptfeld und auf dem Ziffernblock funktionieren gleichermaßen. |
 | `Ctrl+O` | Aufnahme öffnen, auch im leeren Arbeitsbereich und während der Texteingabe |

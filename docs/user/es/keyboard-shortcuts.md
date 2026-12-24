@@ -8,7 +8,8 @@ Puedes controlar el reproductor y los menús con el teclado.
 | `Left` / `Right` | Retroceder o avanzar un fotograma |
 | `Shift+Left` / `Shift+Right` | Saltar un segundo |
 | `Home` / `End` | Ir al inicio o al final |
-| `Esc` | Cerrar menú o diálogo |
+| `Esc` | Cerrar menú o diálogo, o salir de pantalla completa |
+| `F11` | Activar o desactivar la pantalla completa |
 | `P` | Alternar entre mapa al lado y superpuesto. Si está oculto, superponerlo |
 | `+` / `-` | Acercar o alejar el mapa. Fija el [zoom en 2D](desktop-app.md#aspecto-del-mapa) y solo modifica la cámara actual en 3D. Admite teclado numérico |
 | `Ctrl+O` | Abrir una grabación incluso al escribir o sin archivos abiertos |

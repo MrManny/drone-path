@@ -123,11 +123,63 @@ describe('TransportBar arrangement', () => {
     expect(onSaveStillFrame).toHaveBeenCalledTimes(1);
   });
 
-  it('disables Play and Save Still Frame in Offline Metadata Mode', () => {
+  it('disables Play, Save Still Frame, and Fullscreen in Offline Metadata Mode', () => {
     renderBar({ offline: true, onSaveStillFrame: vi.fn() });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(true);
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Save Still Frame' }).disabled,
+    ).toBe(true);
+    const fsBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Enter fullscreen' });
+    expect(fsBtn.disabled).toBe(true);
+    expect(fsBtn.getAttribute('title')).toBe('Connect drive to watch in fullscreen');
+  });
+
+  it('renders Enter/Exit fullscreen icon button in transport-actions and toggles on click (#927)', () => {
+    const onToggleFullscreen = vi.fn();
+    const { rerender } = render(
+      <TransportBar
+        ready
+        playing={false}
+        fps={30}
+        durationSec={3}
+        fullscreen={false}
+        onSaveStillFrame={vi.fn()}
+        onToggleFullscreen={onToggleFullscreen}
+      />,
+    );
+    const actions = document.querySelector('.transport-actions') as HTMLElement;
+    const enterBtn = within(actions).getByRole<HTMLButtonElement>('button', {
+      name: 'Enter fullscreen',
+    });
+    expect(enterBtn.textContent).toBe('');
+    expect(enterBtn.querySelector('svg')).toBeTruthy();
+    expect(enterBtn.getAttribute('title')).toBe('Enter fullscreen (F11)');
+    expect(enterBtn.disabled).toBe(false);
+    fireEvent.click(enterBtn);
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TransportBar
+        ready
+        playing={false}
+        fps={30}
+        durationSec={3}
+        fullscreen
+        onSaveStillFrame={vi.fn()}
+        onToggleFullscreen={onToggleFullscreen}
+      />,
+    );
+    const exitBtn = within(actions).getByRole<HTMLButtonElement>('button', {
+      name: 'Exit fullscreen',
+    });
+    expect(exitBtn.getAttribute('title')).toBe('Exit fullscreen (Esc / F11)');
+    expect(exitBtn.querySelector('svg')).toBeTruthy();
+  });
+
+  it('disables the fullscreen button when TransportBar is disabled', () => {
+    render(<TransportBar disabled />);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Enter fullscreen' }).disabled,
     ).toBe(true);
   });
 });

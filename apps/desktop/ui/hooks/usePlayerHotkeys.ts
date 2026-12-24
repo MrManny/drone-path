@@ -19,15 +19,18 @@ export interface PlaybackActionHandlers {
   nextShot?: () => void;
   swap: () => void;
   cycleMapLayout?: () => void;
+  toggleFullscreen?: () => void;
+  exitFullscreen?: () => void;
   zoomStep: (delta: 1 | -1) => void;
 }
 
 export type PlayerActionHandlers = ShellActionHandlers & PlaybackActionHandlers;
 export type HotkeyHandlers = ShellActionHandlers & Partial<PlaybackActionHandlers>;
 
-interface PlayerActionContext {
+export interface PlayerActionContext {
   modalOpen: boolean;
   menuOpen: boolean;
+  fullscreen?: boolean;
   fps?: number;
   frames?: number;
 }
@@ -67,6 +70,12 @@ export function usePlayerHotkeys(
       case 'cycleMapLayout':
         (handlers.cycleMapLayout ?? handlers.swap)?.();
         return;
+      case 'toggleFullscreen':
+        handlers.toggleFullscreen?.();
+        return;
+      case 'exitFullscreen':
+        handlers.exitFullscreen?.();
+        return;
       case 'openRecording':
         handlers.openRecording();
         return;
@@ -97,6 +106,10 @@ export function usePlayerHotkeys(
         return Boolean(handlers.swap);
       case 'cycleMapLayout':
         return Boolean(handlers.cycleMapLayout ?? handlers.swap);
+      case 'toggleFullscreen':
+        return Boolean(handlers.toggleFullscreen);
+      case 'exitFullscreen':
+        return Boolean(handlers.exitFullscreen);
       case 'zoomStep':
         return Boolean(handlers.zoomStep);
       case 'openRecording':
@@ -109,9 +122,11 @@ export function usePlayerHotkeys(
   const sessionRef = useRef<HotkeySession>(INITIAL_SESSION);
   useLayoutEffect(() => {
     hotkeyHandlerRef.current = (e: KeyboardEvent): void => {
+      const fullscreen =
+        ctx.fullscreen ?? (typeof document !== 'undefined' && document.fullscreenElement !== null);
       const { action, session } = mapKey(
         e,
-        { modalOpen: ctx.modalOpen, menuOpen: ctx.menuOpen },
+        { modalOpen: ctx.modalOpen, menuOpen: ctx.menuOpen, fullscreen },
         sessionRef.current,
       );
       sessionRef.current = session;

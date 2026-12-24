@@ -8,7 +8,8 @@ Tu peux utiliser tout le lecteur de l’application de bureau au clavier, y comp
 | `Left` / `Right` | Reculer ou avancer d’une image |
 | `Shift+Left` / `Shift+Right` | Reculer ou avancer d’une seconde |
 | `Home` / `End` | Aller au début ou à la fin |
-| `Esc` | Fermer le menu ou la boîte de dialogue |
+| `Esc` | Fermer le menu ou la boîte de dialogue, ou quitter le plein écran |
+| `F11` | Activer ou quitter la lecture en plein écran |
 | `P` | Alterner entre « À côté de la vidéo » et « Image dans l’image », ou afficher la carte masquée en incrustation |
 | `+` / `-` | Agrandir ou réduire la carte. En 2D, cela fixe le [niveau de zoom](desktop-app.md#apparence-de-la-carte). En 3D, seule la caméra actuelle change. Le clavier principal et le pavé numérique fonctionnent tous les deux. |
 | `Ctrl+O` | Ouvrir un enregistrement, même dans un espace vide ou pendant la saisie |

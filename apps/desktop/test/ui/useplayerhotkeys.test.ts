@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlayerActionHandlers } from '../../ui/hooks/usePlayerHotkeys.js';
+import type { PlayerActionContext, PlayerActionHandlers } from '../../ui/hooks/usePlayerHotkeys.js';
 import { usePlayerHotkeys } from '../../ui/hooks/usePlayerHotkeys.js';
 import type { HotkeyAction } from '../../ui/lib/hotkeys.js';
 
@@ -19,13 +19,15 @@ function fakeHandlers(): PlayerActionHandlers {
     stepBy: vi.fn(),
     scrubTo: vi.fn(),
     swap: vi.fn(),
+    toggleFullscreen: vi.fn(),
+    exitFullscreen: vi.fn(),
     openRecording: vi.fn(),
     closeOverlay: vi.fn(),
     zoomStep: vi.fn(),
   };
 }
 
-function mountHotkeys(handlers: PlayerActionHandlers, ctx = CTX) {
+function mountHotkeys(handlers: PlayerActionHandlers, ctx: PlayerActionContext = CTX) {
   return renderHook((h: PlayerActionHandlers) => usePlayerHotkeys(h, ctx), {
     initialProps: handlers,
   });
@@ -100,6 +102,16 @@ describe('usePlayerHotkeys action map', () => {
       name: 'zoomStep passes a zoom-out delta on (#270)',
       action: { type: 'zoomStep', delta: -1 },
       verify: (h) => expect(h.zoomStep).toHaveBeenCalledWith(-1),
+    },
+    {
+      name: 'toggleFullscreen toggles fullscreen playback (#927)',
+      action: { type: 'toggleFullscreen' },
+      verify: (h) => expect(h.toggleFullscreen).toHaveBeenCalledTimes(1),
+    },
+    {
+      name: 'exitFullscreen exits fullscreen playback (#927)',
+      action: { type: 'exitFullscreen' },
+      verify: (h) => expect(h.exitFullscreen).toHaveBeenCalledTimes(1),
     },
   ])('$name', ({ action, verify }) => {
     const handlers = fakeHandlers();
@@ -186,6 +198,22 @@ describe('usePlayerHotkeys key subscription', () => {
     mountHotkeys(handlers);
     pressKey({ key: '+', repeat: true });
     expect(handlers.zoomStep).not.toHaveBeenCalled();
+  });
+
+  it('claims F11 with preventDefault and toggles fullscreen (#927)', () => {
+    const handlers = fakeHandlers();
+    mountHotkeys(handlers);
+    const event = pressKey({ key: 'F11' });
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  it('claims Escape to exit fullscreen when fullscreen is active without a modal (#927)', () => {
+    const handlers = fakeHandlers();
+    mountHotkeys(handlers, { ...CTX, fullscreen: true });
+    const event = pressKey({ key: 'Escape' });
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.exitFullscreen).toHaveBeenCalledTimes(1);
   });
 
   it('subscribes once and still acts on the latest handlers (#62)', () => {
