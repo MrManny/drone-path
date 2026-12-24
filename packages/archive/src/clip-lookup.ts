@@ -17,17 +17,13 @@ export function indexedClipPathCandidates(clipPath: string): string[] {
   };
 
   try {
-    if (fs.existsSync(clipPath)) {
-      addCandidate(fs.realpathSync(clipPath));
-    }
+    addCandidate(fs.realpathSync(clipPath));
   } catch {
     // Fall through to directory / lexical candidates when offline or inaccessible.
   }
   try {
     const dir = path.dirname(clipPath);
-    if (fs.existsSync(dir)) {
-      addCandidate(path.join(fs.realpathSync(dir), path.basename(clipPath)));
-    }
+    addCandidate(path.join(fs.realpathSync(dir), path.basename(clipPath)));
   } catch {
     // Fall through to lexical candidates.
   }
