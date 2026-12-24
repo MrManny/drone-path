@@ -446,7 +446,6 @@ interface FlightInputRow {
   last_t_sec: number | null;
 }
 
-/** Smallest string above every string that starts with `prefix` in SQLite's binary (UTF-8) order, if cheaply known. */
 /** `node:sqlite` rows are untyped records; callers name the row shape their column list selects. */
 function allRows<T>(statement: StatementSync, ...params: SQLInputValue[]): T[] {
   return statement.all(...params) as unknown as T[];
@@ -456,6 +455,7 @@ function getRow<T>(statement: StatementSync, ...params: SQLInputValue[]): T | un
   return statement.get(...params) as unknown as T | undefined;
 }
 
+/** Smallest string above every string that starts with `prefix` in SQLite's binary (UTF-8) order, if cheaply known. */
 function prefixUpperBound(prefix: string): string | null {
   const last = prefix.charCodeAt(prefix.length - 1);
   if (!(last < 0xd7ff)) return null;
