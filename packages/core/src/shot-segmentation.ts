@@ -1,6 +1,7 @@
 import { bearingDeg, gpsFixOrNull, haversineM, normalizeDeg, shortestAngleDiffDeg } from './geo.js';
 import type { LatLon } from './geo.js';
 import { roundTo } from './rounding.js';
+import { mean, variance } from './stats.js';
 import { absoluteAltitudeM } from './telemetry-math.js';
 import type { TrackRecord } from './track.js';
 
@@ -68,12 +69,12 @@ function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function lowerBoundTime(records: readonly TrackRecord[], targetT: number): number {
+function lowerBound(length: number, keyAt: (i: number) => number, target: number): number {
   let lo = 0;
-  let hi = records.length;
+  let hi = length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (records[mid].tSec < targetT) lo = mid + 1;
+    if (keyAt(mid) < target) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -118,17 +119,6 @@ function indexChannels(records: readonly TrackRecord[]): ChannelIndexes {
   };
 }
 
-function lowerBoundIndex(indexes: readonly number[], target: number): number {
-  let lo = 0;
-  let hi = indexes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (indexes[mid] < target) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 // Only the first record at targetT can supply `before` at that timestamp.
 function bracketValue<T>(
   records: readonly TrackRecord[],
@@ -136,8 +126,8 @@ function bracketValue<T>(
   targetT: number,
 ): { before: { tSec: number; value: T } | null; after: { tSec: number; value: T } | null } {
   const { indexes, values } = channel;
-  const idx = lowerBoundTime(records, targetT);
-  const pos = lowerBoundIndex(indexes, idx);
+  const idx = lowerBound(records.length, (i) => records[i].tSec, targetT);
+  const pos = lowerBound(indexes.length, (i) => indexes[i], idx);
   const after = pos < indexes.length ? { tSec: records[indexes[pos]].tSec, value: values[pos] } : null;
   const beforePos = pos < indexes.length && indexes[pos] === idx && records[idx].tSec <= targetT ? pos : pos - 1;
   const before = beforePos >= 0 ? { tSec: records[indexes[beforePos]].tSec, value: values[beforePos] } : null;
@@ -253,7 +243,7 @@ function isWindowExposureStable(
   wStart: number,
   wEnd: number,
 ): boolean {
-  const firstIdx = lowerBoundTime(records, wStart);
+  const firstIdx = lowerBound(records.length, (i) => records[i].tSec, wStart);
   const slice: TrackRecord[] = [];
   // Use the preceding sample only when no record falls on wStart.
   // This keeps an earlier exposure step out of the new window.
@@ -464,23 +454,6 @@ function coalesceRuns(windows: readonly AnalysisWindow[], totalDuration: number)
     }
   }
   return runs;
-}
-
-function variance(values: readonly number[]): number {
-  if (values.length < 2) return 0;
-  let sum = 0;
-  for (const v of values) sum += v;
-  const mean = sum / values.length;
-  let sq = 0;
-  for (const v of values) sq += (v - mean) ** 2;
-  return sq / values.length;
-}
-
-function mean(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  let sum = 0;
-  for (const v of values) sum += v;
-  return sum / values.length;
 }
 
 function computeSmoothness(windows: readonly AnalysisWindow[]): number {
