@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
   RefObject,
@@ -108,6 +109,7 @@ function beginWindowDrag(
 interface PlayerStageProps {
   video: PageVideo;
   offline?: boolean;
+  ready?: boolean;
   fileName?: string;
   onOpenRecording?: () => void;
   sceneData: SceneData | null;
@@ -121,6 +123,7 @@ interface PlayerStageProps {
   onReplayDisplayChange?: (display: ReplayDisplayState) => void;
   replayAltitude?: number[];
   onPlayState: (playing: boolean) => void;
+  onTogglePlay?: () => void;
   notice: ReactNode;
   frame?: FrameSource;
   showTelemetry?: boolean;
@@ -138,6 +141,7 @@ interface PlayerStageProps {
 export function PlayerStage({
   video,
   offline = false,
+  ready = false,
   fileName,
   onOpenRecording,
   sceneData,
@@ -151,6 +155,7 @@ export function PlayerStage({
   onReplayDisplayChange,
   replayAltitude,
   onPlayState,
+  onTogglePlay,
   notice,
   frame,
   showTelemetry = true,
@@ -317,6 +322,12 @@ export function PlayerStage({
 
   const hasMap = sceneData !== null;
   const effectiveLayout = hasMap ? layout : 'split';
+  const interactiveVideo = !offline && ready && Boolean(onTogglePlay);
+
+  const handleVideoClick = (event: ReactMouseEvent<HTMLVideoElement>): void => {
+    if (event.button !== 0 || !interactiveVideo) return;
+    onTogglePlay?.();
+  };
 
   return (
     <div
@@ -347,6 +358,8 @@ export function PlayerStage({
               src={video.src}
               preload="auto"
               playsInline
+              style={{ cursor: interactiveVideo ? 'pointer' : 'default' }}
+              onClick={handleVideoClick}
               onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
                 if (videoWidth > 0 && videoHeight > 0) {
                   setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
