@@ -50,13 +50,14 @@ export interface ExportRunner {
 }
 
 // The working file keeps the .mp4 suffix: ffmpeg infers the container from it.
-function workingPathFor(outPath: string, exists: ExportIo['exists']): string {
+export function workingPathFor(outPath: string, exists: ExportIo['exists']): string {
   const dir = path.dirname(outPath);
   const stem = `${path.basename(outPath, path.extname(outPath))}.partial`;
   return uniquePath(dir, stem, '.mp4', exists);
 }
 
-function removeQuietly(working: string, remove: ExportIo['remove']): void {
+export function removeQuietly(working: string | null, remove: ExportIo['remove']): void {
+  if (!working) return;
   try {
     remove(working);
   } catch {

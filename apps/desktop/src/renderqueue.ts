@@ -17,6 +17,7 @@ import type {
   RenderQueueStateDto,
   SidecarTrackFormat,
 } from '#shared/ipc.js';
+import { removeQuietly, workingPathFor } from './exportjob.js';
 import type { ExportIo, RunExportJobFn } from './exportjob.js';
 
 export interface RenderQueueIo extends ExportIo {
@@ -64,26 +65,11 @@ const runViaPipeline =
       deps,
     });
 
-function workingVideoPathFor(outPath: string, exists: ExportIo['exists']): string {
-  const dir = path.dirname(outPath);
-  const stem = `${path.basename(outPath, path.extname(outPath))}.partial`;
-  return uniquePath(dir, stem, '.mp4', exists);
-}
-
 function workingSidecarPathFor(sidecarPath: string, exists: ExportIo['exists']): string {
   const dir = path.dirname(sidecarPath);
   const ext = path.extname(sidecarPath);
   const stem = `${path.basename(sidecarPath, ext)}.partial`;
   return uniquePath(dir, stem, ext, exists);
-}
-
-function removeQuietly(filePath: string | null, remove: ExportIo['remove']): void {
-  if (!filePath) return;
-  try {
-    remove(filePath);
-  } catch {
-    // best-effort cleanup
-  }
 }
 
 function resolveItemOutputs(
@@ -168,7 +154,7 @@ export function createRenderQueue(options: RenderQueueOptions): RenderQueue {
     let summary: RecordingSummary;
     try {
       io.mkdir(path.dirname(dto.outPath));
-      workingVideo = workingVideoPathFor(dto.outPath, io.exists);
+      workingVideo = workingPathFor(dto.outPath, io.exists);
       workingSidecar = dto.sidecarPath
         ? workingSidecarPathFor(dto.sidecarPath, io.exists)
         : null;
