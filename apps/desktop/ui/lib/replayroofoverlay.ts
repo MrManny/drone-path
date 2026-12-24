@@ -2,6 +2,7 @@ import type { Feature, Polygon, Position } from 'geojson';
 import { LngLat, MercatorCoordinate } from 'maplibre-gl';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import type { ReplayBuildingData } from 'drone-path-desktop/shared/ipc';
+import { hexRgb } from './replaycolor.js';
 import { isShapedRoof, replayRoofGeometry } from './replayroofgeometry.js';
 import type { RoofPoint, RoofVertex } from './replayroofgeometry.js';
 import { REPLAY_ROOFS, replayRoofLayer } from './replayrooflayer.js';
@@ -12,7 +13,6 @@ const MAX_TRIANGLES = 30_000;
 const WALL_SKIRT_M = 0.5;
 export const DEFAULT_BUILDING_COLOR = '#b4afa7';
 
-type RGB = [number, number, number];
 interface TerrainRange {
   lowest: number;
   highest: number;
@@ -95,10 +95,6 @@ function solidColor(
   return /^#[\da-f]{6}$/i.test(canvas.fillStyle) ? canvas.fillStyle : fallback;
 }
 
-function rgb(hex: string): RGB {
-  return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255) as RGB;
-}
-
 function shade([a, b, c]: [RoofVertex, RoofVertex, RoofVertex], surface: 'roof' | 'wall' | 'underside'): number {
   if (surface === 'underside') return 0.58;
   const u = b.map((value, i) => value - a[i]);
@@ -137,8 +133,8 @@ function buildVertices(
   const datum = Math.max(ground.lowest, ground.highest + WALL_SKIRT_M - piece.eaves);
   const props = piece.footprint.properties;
   const wallHex = solidColor(colors, props?.['building:colour'], DEFAULT_BUILDING_COLOR);
-  const wall = rgb(wallHex);
-  const roof = rgb(solidColor(colors, props?.['roof:colour'], wallHex));
+  const wall = hexRgb(wallHex);
+  const roof = hexRgb(solidColor(colors, props?.['roof:colour'], wallHex));
   const vertices = new Float32Array(piece.triangles.length * 18);
   let cursor = 0;
   for (const triangle of piece.triangles) {
