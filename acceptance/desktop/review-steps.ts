@@ -176,3 +176,47 @@ Then('the PiP map grew in both width and height', async function (this: DesktopW
 Then('the PiP map stops at the minimum usable size inside the video pane', async function (this: DesktopWorld) {
   await this.driver.assertPipAtMinimumSizeInsideVideoPane();
 });
+
+Given('I choose {string} from View → Live telemetry', async function (this: DesktopWorld, placement: string) {
+  await this.driver.chooseLiveTelemetryPlacement(placement);
+});
+
+When('I click the {string} button in the transport bar', async function (this: DesktopWorld, label: string) {
+  await this.driver.clickTransportButton(label);
+});
+
+When('I click the {string} button in the fullscreen controls', async function (this: DesktopWorld, label: string) {
+  await this.driver.clickFullscreenControlsButton(label);
+});
+
+Then('the Review video frame is in fullscreen', async function (this: DesktopWorld) {
+  await this.driver.assertReviewFullscreen(true);
+});
+
+Then('the Review video frame is not in fullscreen', async function (this: DesktopWorld) {
+  await this.driver.assertReviewFullscreen(false);
+});
+
+Then('the Review footage telemetry HUD is visible', async function (this: DesktopWorld) {
+  await this.driver.assertReviewFootageTelemetryVisible();
+});
+
+Then('the fullscreen playback controls are visible without an Esc exit chip', async function (this: DesktopWorld) {
+  await this.driver.assertFullscreenControlsVisible(true);
+});
+
+Then('the fullscreen playback controls are hidden', async function (this: DesktopWorld) {
+  await this.driver.assertFullscreenControlsVisible(false);
+});
+
+Then('the transport bar shows the {string} button', async function (this: DesktopWorld, label: string) {
+  await this.driver.assertTransportButtonVisible(label);
+});
+
+When('I wait for fullscreen inactivity', async function (this: DesktopWorld) {
+  await this.driver.waitForFullscreenInactivity();
+});
+
+When('I move the pointer over the fullscreen video frame', async function (this: DesktopWorld) {
+  await this.driver.movePointerOverFullscreenFrame();
+});

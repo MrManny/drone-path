@@ -641,6 +641,8 @@ export function ArchiveWorkspace({
                       m === 'sidebar' ? 'pip' : m === 'pip' ? 'off' : 'sidebar',
                     )
                 : undefined,
+              toggleFullscreen: () => playerControlsRef.current?.toggleFullscreen(),
+              exitFullscreen: () => playerControlsRef.current?.exitFullscreen(),
               zoomStep: (delta) => {
                 if (hasGps) playerControlsRef.current?.zoomStep(delta);
               },
@@ -1069,6 +1071,8 @@ export function ArchiveWorkspace({
                 notice={openNotice ?? archiveErrorNotice}
                 dispatch={dispatch}
                 controlsRef={playerControlsRef}
+                modalOpen={dialogs.modalOpen || foldersOpen || filtersOpen}
+                active={mode === 'player'}
               />
             </div>
           ) : mode === 'player' ? (

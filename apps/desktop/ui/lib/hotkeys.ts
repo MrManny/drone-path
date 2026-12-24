@@ -8,6 +8,8 @@ export type HotkeyAction =
   | { type: 'nextShot' }
   | { type: 'swapView' }
   | { type: 'cycleMapLayout' }
+  | { type: 'toggleFullscreen' }
+  | { type: 'exitFullscreen' }
   | { type: 'openRecording' }
   | { type: 'closeOverlay' }
   | { type: 'zoomStep'; delta: 1 | -1 };
@@ -27,6 +29,8 @@ export interface HotkeyContext {
   modalOpen: boolean;
   /** An open menu owns the keyboard; player shortcuts stay inert. */
   menuOpen?: boolean;
+  /** Active fullscreen video frame lets Esc exit fullscreen when no modal/menu is open. */
+  fullscreen?: boolean;
 }
 
 export interface HotkeySession {
@@ -114,7 +118,8 @@ function mapAction(
 
   if (key === 'Escape') {
     if (tag === 'SELECT' && !selectEscaped) return null;
-    return ctx.modalOpen ? { type: 'closeOverlay' } : null;
+    if (ctx.modalOpen) return { type: 'closeOverlay' };
+    return ctx.fullscreen ? { type: 'exitFullscreen' } : null;
   }
 
   if (ctx.modalOpen) return null;
@@ -172,6 +177,8 @@ function mapAction(
       return shift ? { type: 'jump', seconds: -1 } : { type: 'step', frames: -1 };
     case 'ArrowRight':
       return shift ? { type: 'jump', seconds: 1 } : { type: 'step', frames: 1 };
+    case 'F11':
+      return { type: 'toggleFullscreen' };
     default:
       return null;
   }

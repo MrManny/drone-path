@@ -55,6 +55,11 @@ describe('mapKey', () => {
     { name: 'open bracket jumps to previous shot', event: { key: '[' }, want: { type: 'prevShot' } },
     { name: 'close bracket jumps to next shot', event: { key: ']' }, want: { type: 'nextShot' } },
     { name: 'M cycles map layout', event: { key: 'm' }, want: { type: 'cycleMapLayout' } },
+    { name: 'F11 toggles fullscreen', event: { key: 'F11' }, want: { type: 'toggleFullscreen' } },
+    { name: 'held F11 does not flicker fullscreen', event: { key: 'F11', repeat: true }, want: null },
+    { name: 'Ctrl+F11 is left to the platform', event: { key: 'F11', ctrlKey: true }, want: null },
+    { name: 'Alt+F11 is left to the platform', event: { key: 'F11', altKey: true }, want: null },
+    { name: 'F11 is inert in a text field', event: { key: 'F11', target: input }, want: null },
     { name: 'Space yields to a focused button', event: { key: ' ', target: button }, want: null },
     { name: 'Space yields to a focused link', event: { key: ' ', target: { tagName: 'A' } }, want: null },
     { name: 'Space yields to a focused disclosure', event: { key: ' ', target: { tagName: 'SUMMARY' } }, want: null },
@@ -161,6 +166,18 @@ describe('mapKey', () => {
     { name: 'Ctrl+O opens a recording', event: { key: 'o', ctrlKey: true }, want: { type: 'openRecording' } },
     { name: 'Ctrl+O works while typing', event: { key: 'o', ctrlKey: true, target: input }, want: { type: 'openRecording' } },
     { name: 'Esc does nothing without an open overlay', event: { key: 'Escape' }, want: null },
+    {
+      name: 'Esc exits fullscreen when fullscreen is active and no overlay is open',
+      event: { key: 'Escape' },
+      ctx: { modalOpen: false, fullscreen: true },
+      want: { type: 'exitFullscreen' },
+    },
+    {
+      name: 'Esc closes an open overlay even if fullscreen flag is set',
+      event: { key: 'Escape' },
+      ctx: { modalOpen: true, fullscreen: true },
+      want: { type: 'closeOverlay' },
+    },
     { name: 'Esc closes an open overlay', event: { key: 'Escape' }, ctx: MODAL, want: { type: 'closeOverlay' } },
     {
       name: 'Esc from a field inside the Map appearance dialog closes the dialog',
@@ -220,6 +237,7 @@ describe('mapKey', () => {
     { name: 'arrows while a modal is open', event: { key: 'ArrowRight' }, ctx: MODAL, want: null },
     { name: 'toggle PiP while a modal is open', event: { key: 'p' }, ctx: MODAL, want: null },
     { name: 'zoom keys while a modal is open', event: { key: '+' }, ctx: MODAL, want: null },
+    { name: 'F11 while a modal is open', event: { key: 'F11' }, ctx: MODAL, want: null },
     { name: 'Ctrl+O while a modal is open', event: { key: 'o', ctrlKey: true }, ctx: MODAL, want: null },
   ])('$name is inert', ({ event, ctx, want }) => {
     expect(mapKey(event, ctx ?? MODAL).action).toEqual(want);
@@ -281,6 +299,7 @@ describe('mapKey while a menu is open', () => {
     { name: 'arrows', event: { key: 'ArrowRight' } },
     { name: 'toggle PiP', event: { key: 'p' } },
     { name: 'zoom keys (#270)', event: { key: '+' } },
+    { name: 'F11', event: { key: 'F11' } },
     { name: 'Ctrl+O', event: { key: 'o', ctrlKey: true } },
     { name: 'Escape', event: { key: 'Escape' } },
     { name: 'Escape over a text field', event: { key: 'Escape', target: input } },

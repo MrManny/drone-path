@@ -9,7 +9,8 @@ The review player in the desktop app is fully keyboard-operable, including the m
 | `Shift+Left` / `Shift+Right` | Jump one second |
 | `[` / `]` | Jump to the previous / next detected shot |
 | `Home` / `End` | Jump to the start / end |
-| `Esc` | Close the open menu or dialog |
+| `Esc` | Close the open menu or dialog, or exit fullscreen |
+| `F11` | Enter or exit fullscreen playback |
 | `M` | Cycle the map layout (`Side-by-Side` → `PiP` → `Hidden`) |
 | `P` | Switch between Side-by-Side and PiP, or show PiP when the map is hidden |
 | `+` / `-` | Zoom the Review map in / out. In 2D, this pins the [map zoom level](desktop-app.md#map-appearance). In 3D, it adjusts only the current camera. Both character and numpad keys work. |

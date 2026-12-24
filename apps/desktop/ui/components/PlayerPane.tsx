@@ -54,6 +54,8 @@ export interface PlayerPaneProps {
   notice: ReactNode;
   dispatch: (action: HotkeyAction) => void;
   controlsRef: RefObject<PlayerViewControls | null>;
+  modalOpen?: boolean;
+  active?: boolean;
 }
 
 export function PlayerPane({
@@ -78,6 +80,8 @@ export function PlayerPane({
   notice,
   dispatch,
   controlsRef,
+  modalOpen = false,
+  active = true,
 }: PlayerPaneProps) {
   const t = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -174,6 +178,8 @@ export function PlayerPane({
     cameraViewEnabled,
     onToggleCameraView,
     onOpenRecording,
+    modalOpen: modalOpen || replacePromptPath !== null,
+    active,
   });
 
   useLayoutEffect(() => {
@@ -294,7 +300,13 @@ export function PlayerPane({
       />
       <div className="player-workspace-body">
         <div className="player-main-column">
-          <PlayerStage {...view.stageProps} notice={combinedNotice} />
+          <PlayerStage
+            {...view.stageProps}
+            notice={combinedNotice}
+            dispatch={dispatch}
+            onSaveStillFrame={handleSaveStillFrame}
+            savingStill={savingStill}
+          />
           <TransportBar
             dispatch={dispatch}
             {...view.transport}

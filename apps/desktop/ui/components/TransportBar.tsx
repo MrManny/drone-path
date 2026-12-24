@@ -1,14 +1,12 @@
 'use client';
 
-import { useTranslation } from '../lib/i18n.js';
 import type { RefObject } from 'react';
-
-import { Camera, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 
 import { formatTimeReadout } from '../lib/frametime.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MapCreditState } from '../lib/mapcredits.js';
 import { MapCredits } from './MapCredits.js';
+import { FullscreenButton, SaveStillButton, TransportStepCluster } from './TransportButtons.js';
 
 export interface TransportBarProps {
   dispatch?: (action: HotkeyAction) => void;
@@ -16,8 +14,10 @@ export interface TransportBarProps {
   offline?: boolean;
   ready?: boolean;
   playing?: boolean;
+  fullscreen?: boolean;
   onSaveStillFrame?: () => void;
   savingStill?: boolean;
+  onToggleFullscreen?: () => void;
   fps?: number;
   durationSec?: number;
   timeRef?: RefObject<HTMLSpanElement | null>;
@@ -30,54 +30,28 @@ export function TransportBar({
   offline = false,
   ready = false,
   playing = false,
+  fullscreen = false,
   onSaveStillFrame,
   savingStill = false,
+  onToggleFullscreen,
   fps = 0,
   durationSec = 0,
   timeRef,
   mapCredits,
 }: TransportBarProps) {
-  const t = useTranslation();
   const showCredits = !disabled && mapCredits !== undefined;
+  const handleToggleFullscreen =
+    onToggleFullscreen ?? (() => dispatch?.({ type: 'toggleFullscreen' }));
   return (
     <div className="transport">
       <div className="transport-group transport-cluster">
-        <button
-          type="button"
-          className="transport-step"
-          aria-label={t('transportBar.stepBack')}
-          title={t('transportBar.stepBackHint')}
+        <TransportStepCluster
+          dispatch={dispatch}
           disabled={disabled}
-          onClick={() => dispatch?.({ type: 'step', frames: -1 })}
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <button
-          type="button"
-          className="transport-play"
-          aria-label={ready && playing ? t('transportBar.pause') : t('transportBar.play')}
-          title={
-            offline
-              ? t('transportBar.offlinePlayHint')
-              : ready && playing
-                ? t('transportBar.pauseHint')
-                : t('transportBar.playHint')
-          }
-          onClick={() => dispatch?.({ type: 'togglePlay' })}
-          disabled={disabled || offline || !ready}
-        >
-          {ready && playing ? <Pause size={16} /> : <Play size={16} />}
-        </button>
-        <button
-          type="button"
-          className="transport-step"
-          aria-label={t('transportBar.stepForward')}
-          title={t('transportBar.stepForwardHint')}
-          disabled={disabled}
-          onClick={() => dispatch?.({ type: 'step', frames: 1 })}
-        >
-          <ChevronRight size={16} />
-        </button>
+          offline={offline}
+          ready={ready}
+          playing={playing}
+        />
         <span className={`readout transport-time${disabled ? ' readout-off' : ''}`} ref={timeRef}>
           {disabled ? '--' : formatTimeReadout(0, fps, durationSec)}
         </span>
@@ -85,21 +59,20 @@ export function TransportBar({
 
       <div className="transport-actions">
         {onSaveStillFrame ? (
-          <button
-            type="button"
-            className="transport-still-btn"
-            disabled={disabled || offline || savingStill}
-            aria-label={savingStill ? t('transportBar.savingStill') : t('transportBar.saveStill')}
-            title={
-              offline
-                ? t('transportBar.saveStillOfflineHint')
-                : t('transportBar.saveStillHint')
-            }
-            onClick={onSaveStillFrame}
-          >
-            <Camera size={15} aria-hidden="true" />
-          </button>
+          <SaveStillButton
+            disabled={disabled}
+            offline={offline}
+            savingStill={savingStill}
+            onSaveStillFrame={onSaveStillFrame}
+          />
         ) : null}
+
+        <FullscreenButton
+          disabled={disabled}
+          offline={offline}
+          fullscreen={fullscreen}
+          onToggle={handleToggleFullscreen}
+        />
 
         {showCredits ? (
           <div className="transport-end">

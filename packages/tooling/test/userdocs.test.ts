@@ -92,6 +92,7 @@ describe('docs/user/keyboard-shortcuts.md', () => {
     ArrowRight: 'Right',
     '+': '+',
     '-': '-',
+    F11: 'F11',
   };
 
   const hotkeys = fs.readFileSync(path.join(root, 'apps', 'desktop', 'ui', 'lib', 'hotkeys.ts'), 'utf8');

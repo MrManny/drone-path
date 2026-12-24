@@ -198,4 +198,13 @@ describe('selection-state style contract (#285)', () => {
     const barOverWhite = composite(parseColor(tokenValue('--bar')), [255, 255, 255]);
     expect(contrastRatio(accent, barOverWhite)).toBeGreaterThanOrEqual(3);
   });
+
+  it('removes border-radius on .review-video-frame:fullscreen, contains video, and uses --bar for floating controls (#927)', () => {
+    expect(cssText).toMatch(rulePattern('.review-video-frame:fullscreen', 'border-radius: 0'));
+    expect(cssText).toMatch(rulePattern('.review-video-frame:fullscreen video', 'object-fit: contain'));
+    expect(cssText).toMatch(rulePattern('.fullscreen-controls', 'background: var(--bar)'));
+    expect(cssText).toMatch(
+      rulePattern(".fullscreen-controls[data-hidden='true']:not(:focus-within)", 'opacity: 0'),
+    );
+  });
 });

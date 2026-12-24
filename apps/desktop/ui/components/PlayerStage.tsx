@@ -30,11 +30,14 @@ import {
   splitBoundsForStage,
 } from '../lib/splitwidth.js';
 import type { FrameSource } from '../lib/framestore.js';
+import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
+import { useFullscreenActivity } from '../hooks/useFullscreenActivity.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
 import { HardDrive, WifiOff } from 'lucide-react';
 import { BusyStatus } from './BusyStatus.js';
+import { FullscreenControls } from './FullscreenControls.js';
 import { MapCard } from './MapCard.js';
 import type { PipLayoutControls, ReplayDisplayState } from './MapCard.js';
 import { ReviewTelemetryOverlay } from './ReviewTelemetryOverlay.js';
@@ -117,6 +120,17 @@ interface PlayerStageProps {
   layout: StageLayout;
   mapOpen?: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
+  videoFrameRef?: RefObject<HTMLDivElement | null>;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onScrubTo?: (frameIndex: number) => void;
+  playing?: boolean;
+  fps?: number;
+  frames?: number;
+  durationSec?: number;
+  onSaveStillFrame?: () => void;
+  savingStill?: boolean;
+  dispatch?: (action: HotkeyAction) => void;
   onScene: (scene: Scene) => void;
   onReplayFrame: (sink: ((frame: number) => void) | null) => void;
   onReplayCamera?: (camera: ReplayCameraControls | null) => void;
@@ -149,6 +163,17 @@ export function PlayerStage({
   layout,
   mapOpen = true,
   videoRef,
+  videoFrameRef,
+  fullscreen = false,
+  onToggleFullscreen,
+  onScrubTo,
+  playing = false,
+  fps,
+  frames,
+  durationSec,
+  onSaveStillFrame,
+  savingStill = false,
+  dispatch,
   onScene,
   onReplayFrame,
   onReplayCamera,
@@ -183,6 +208,7 @@ export function PlayerStage({
   const videoPaneRef = useRef<HTMLDivElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const pipDragCleanupRef = useRef<(() => void) | null>(null);
+  const { controlsHidden, markActivity, setFocusWithin } = useFullscreenActivity(fullscreen);
 
   const activeRailWidth = railWidth !== undefined ? railWidth : internalRailWidth;
   const setWidth = onRailWidthChange ?? setInternalRailWidth;
@@ -210,7 +236,7 @@ export function PlayerStage({
       const next = splitBoundsForStage(measuredWidth);
       setBounds((prev) => (prev.min === next.min && prev.max === next.max ? prev : next));
       const custom = activeWidthRef.current;
-      if (measuredWidth > 0 && custom !== null) {
+      if (measuredWidth > 0 && custom !== null && !fullscreen) {
         const clamped = clampSplitWidth(custom, next);
         if (clamped !== custom) setWidthRef.current(clamped);
       }
@@ -234,7 +260,7 @@ export function PlayerStage({
     observer.observe(stage);
     if (videoPaneRef.current) observer.observe(videoPaneRef.current);
     return () => observer.disconnect();
-  }, [activeWidthRef, setWidthRef, layout, mapOpen]);
+  }, [activeWidthRef, setWidthRef, layout, mapOpen, fullscreen]);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
   useEffect(() => () => pipDragCleanupRef.current?.(), []);
@@ -336,7 +362,14 @@ export function PlayerStage({
       data-resizable={hasMap && mapOpen && effectiveLayout === 'split' ? 'true' : undefined}
     >
       <div className="pane-video" ref={videoPaneRef}>
-        <div className="review-video-frame" style={frameStyle}>
+        <div
+          ref={videoFrameRef}
+          className="review-video-frame"
+          style={frameStyle}
+          onPointerMove={fullscreen ? markActivity : undefined}
+          onPointerDown={fullscreen ? markActivity : undefined}
+          onClick={fullscreen ? markActivity : undefined}
+        >
           {offline ? (
             <div className="offline-stage-card" role="status">
               <div className="offline-stage-icon" aria-hidden="true">
@@ -381,6 +414,25 @@ export function PlayerStage({
             trailColor={sceneData?.trailColor}
             headingFormat={sceneData?.headingFormat}
           />
+          {fullscreen ? (
+            <FullscreenControls
+              dispatch={dispatch}
+              offline={offline}
+              ready={ready}
+              playing={playing}
+              fps={fps ?? video.fps}
+              frames={frames ?? video.frames}
+              durationSec={durationSec ?? (video.fps > 0 ? video.frames / video.fps : 0)}
+              frame={frame}
+              onScrubTo={onScrubTo}
+              onSaveStillFrame={onSaveStillFrame}
+              savingStill={savingStill}
+              onExitFullscreen={onToggleFullscreen ?? (() => dispatch?.({ type: 'toggleFullscreen' }))}
+              hidden={controlsHidden}
+              onActivity={markActivity}
+              onFocusWithinChange={setFocusWithin}
+            />
+          ) : null}
         </div>
         {!offline && videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
       </div>

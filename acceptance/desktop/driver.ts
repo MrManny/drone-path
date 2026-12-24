@@ -2315,6 +2315,93 @@ export class DesktopAppDriver {
     await chip.click();
   }
 
+  // ---- Review fullscreen ---------------------------------------------------
+
+  async chooseLiveTelemetryPlacement(label: string): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('menubar').getByRole('menuitem', { name: 'View', exact: true }).click();
+    await page.getByRole('menu', { name: 'View', exact: true })
+      .getByRole('menuitemcheckbox', { name: 'Live telemetry', exact: true })
+      .hover();
+    const submenu = page.getByRole('menu', { name: 'Live telemetry placement', exact: true });
+    await submenu.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await submenu.getByRole('menuitemradio', { name: label, exact: true }).click();
+  }
+
+  async clickTransportButton(name: string): Promise<void> {
+    const btn = this.requirePage().locator('.transport').getByRole('button', { name, exact: true });
+    await btn.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await btn.click();
+  }
+
+  async assertTransportButtonVisible(name: string): Promise<void> {
+    const btn = this.requirePage().locator('.transport').getByRole('button', { name, exact: true });
+    await btn.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async clickFullscreenControlsButton(name: string): Promise<void> {
+    const controls = this.requirePage().getByRole('region', { name: 'Fullscreen playback controls', exact: true });
+    const btn = controls.getByRole('button', { name, exact: true });
+    await btn.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await btn.click();
+  }
+
+  async assertReviewFullscreen(active: boolean): Promise<void> {
+    const page = this.requirePage();
+    await poll(`Review video frame fullscreen to be ${String(active)}`, async () => {
+      return page.evaluate((expected) => {
+        const frame = document.querySelector('.review-video-frame');
+        if (!frame) return false;
+        return (document.fullscreenElement === frame) === expected;
+      }, active);
+    });
+  }
+
+  async assertReviewFootageTelemetryVisible(): Promise<void> {
+    const hud = this.requirePage().locator('.review-video-frame .review-telemetry-footage');
+    await hud.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+  }
+
+  async assertFullscreenControlsVisible(visible: boolean): Promise<void> {
+    const page = this.requirePage();
+    await poll(`fullscreen playback controls to be ${visible ? 'visible' : 'hidden'}`, async () => {
+      return page.evaluate((wantVisible) => {
+        const bar = document.querySelector<HTMLElement>('.fullscreen-controls');
+        if (!bar) return false;
+        const style = getComputedStyle(bar);
+        const hiddenAttr = bar.getAttribute('data-hidden') === 'true';
+        if (wantVisible) {
+          return !hiddenAttr && Number(style.opacity) > 0.5 && style.pointerEvents !== 'none';
+        }
+        return hiddenAttr && Number(style.opacity) === 0 && style.pointerEvents === 'none';
+      }, visible);
+    });
+    if (visible) {
+      const escChip = page.locator('.review-video-frame').getByText(/Esc to exit/i);
+      if ((await escChip.count()) > 0) {
+        throw new Error('unexpected "Esc to exit" chip rendered in fullscreen');
+      }
+    }
+  }
+
+  async waitForFullscreenInactivity(): Promise<void> {
+    const page = this.requirePage();
+    const frame = page.locator('.review-video-frame');
+    const box = await frame.boundingBox({ timeout: UI_WAIT_MS });
+    if (box) {
+      await page.mouse.move(box.x + 80, box.y + 80);
+    }
+    await this.assertFullscreenControlsVisible(false);
+  }
+
+  async movePointerOverFullscreenFrame(): Promise<void> {
+    const page = this.requirePage();
+    const frame = page.locator('.review-video-frame');
+    const box = await frame.boundingBox({ timeout: UI_WAIT_MS });
+    if (!box) throw new Error('missing fullscreen video frame bounding box');
+    await page.mouse.move(box.x + 120, box.y + 120, { steps: 3 });
+  }
+
   // ---- Settings ------------------------------------------------------------
 
   private settingsDialog(): Locator {
