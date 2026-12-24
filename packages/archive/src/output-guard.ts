@@ -10,6 +10,22 @@ function isErrno(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === code;
 }
 
+function isExistingNonDirectory(targetPath: string): boolean {
+  try {
+    return !fs.statSync(targetPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function notDirectoryError(targetPath: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`ENOTDIR: not a directory, lstat '${targetPath}'`), {
+    code: 'ENOTDIR',
+    syscall: 'lstat',
+    path: targetPath,
+  });
+}
+
 // Joins without path.join so `..` is not collapsed before the symlinks before it are followed.
 function joinUnnormalized(base: string, relative: string): string {
   return base.endsWith(path.sep) ? `${base}${relative}` : `${base}${path.sep}${relative}`;
@@ -39,6 +55,11 @@ function resolveSegments(targetPath: string, followed: { count: number }): strin
       stat = fs.lstatSync(next);
     } catch (err) {
       if (!isErrno(err, 'ENOENT')) throw err;
+      // Windows maps probing beneath a regular file (ERROR_PATH_NOT_FOUND) to
+      // ENOENT rather than POSIX ENOTDIR; reject existing non-directory parents uniformly.
+      if (isExistingNonDirectory(current)) {
+        throw notDirectoryError(next);
+      }
       // A missing directory would be created by a recursive mkdir, so keep walking past it.
       current = next;
       continue;

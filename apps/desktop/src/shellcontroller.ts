@@ -890,6 +890,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       session = nextSession;
     },
     attachArchiveService(nextService: ArchiveService | null): void {
+      if (archiveService && archiveService !== nextService) {
+        archiveService.close?.();
+      }
       archiveService = nextService;
     },
     attachArchivePosters(nextPosters: ArchivePosters | null): void {

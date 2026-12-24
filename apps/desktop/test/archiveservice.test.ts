@@ -26,11 +26,24 @@ vi.mock('drone-path-core/ffmpeg', { spy: true });
 
 const mockedProbe = vi.mocked(probeVideo);
 
+const openServices: ArchiveService[] = [];
+
+function createTrackedArchiveService(options: Parameters<typeof createArchiveService>[0]): ArchiveService {
+  const service = createArchiveService(options);
+  openServices.push(service);
+  return service;
+}
+
 beforeEach(() => {
   mockedProbe.mockReset().mockResolvedValue(probeFixture({ camMeta: null }));
 });
 
-afterEach(cleanupTmpDirs);
+afterEach(() => {
+  for (const service of openServices.splice(0)) {
+    service.close?.();
+  }
+  cleanupTmpDirs();
+});
 
 const TOOLS: FfmpegToolPaths = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
 
@@ -40,7 +53,7 @@ describe('archive tags', () => {
     const dbPath = path.join(tmpDir(), 'archive.sqlite');
     const clip = path.join(root, 'flight.mp4');
     fs.writeFileSync(clip, 'video');
-    const service = createArchiveService({
+    const service = createTrackedArchiveService({
       getRoots: () => [root],
       addRootState: () => [root],
       removeRootState: () => [],
@@ -69,6 +82,27 @@ describe('archive tags', () => {
     expect(service.query().flights[0].name).toBeUndefined();
     expect(() => service.setFlightName({ flightId: 'missing', name: 'Castle' })).toThrow();
   });
+
+  it('closes the cached tag reader handle so the database directory can be removed immediately', async () => {
+    const root = fs.realpathSync(tmpDir());
+    const dbDir = fs.mkdtempSync(path.join(tmpDir(), 'tag-db-'));
+    const dbPath = path.join(dbDir, 'archive.sqlite');
+    const clip = path.join(root, 'flight.mp4');
+    fs.writeFileSync(clip, 'video');
+    const service = createTrackedArchiveService({
+      getRoots: () => [root],
+      addRootState: () => [root],
+      removeRootState: () => [],
+      deps: { dbPath, getTools: async () => TOOLS },
+    });
+    await service.scan();
+    expect(service.tagState().suggestions).toEqual([]);
+
+    service.close?.();
+    service.close?.();
+    expect(() => fs.rmSync(dbDir, { recursive: true, force: true })).not.toThrow();
+    expect(service.tagState().suggestions).toEqual([]);
+  });
 });
 
 describe('readArchiveSharpness', () => {
@@ -78,7 +112,7 @@ describe('readArchiveSharpness', () => {
     const clip = path.join(root, 'flight.mp4');
     fs.writeFileSync(clip, 'video');
     fs.writeFileSync(path.join(root, 'flight.srt'), SRT_SAMPLE);
-    const service = createArchiveService({
+    const service = createTrackedArchiveService({
       getRoots: () => [root],
       addRootState: () => [root],
       removeRootState: () => [],
