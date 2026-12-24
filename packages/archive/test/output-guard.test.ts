@@ -69,6 +69,22 @@ describe('canonicalizePath', () => {
     expect(() => canonicalizePath('')).toThrow('path must not be empty');
     expect(() => canonicalizePath('a\0b')).toThrow('path contains null byte');
   });
+
+  it('rejects descendants of an existing regular file with ENOTDIR across platforms', () => {
+    const dir = tmpDir();
+    const file = path.join(dir, 'file.txt');
+    const link = path.join(dir, 'link.txt');
+    fs.writeFileSync(file, 'data');
+    fs.symlinkSync(file, link, 'file');
+
+    for (const candidate of [
+      path.join(file, 'child'),
+      path.join(file, 'nested', 'child'),
+      path.join(link, 'child'),
+    ]) {
+      expect(() => canonicalizePath(candidate)).toThrow(expect.objectContaining({ code: 'ENOTDIR' }));
+    }
+  });
 });
 
 describe('isSamePath', () => {

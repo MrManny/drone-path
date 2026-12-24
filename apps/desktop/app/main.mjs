@@ -620,6 +620,9 @@ async function startup() {
     if (controller) controller.closeGuard.onWindowAllClosed();
     else app.quit();
   });
+  app.on('will-quit', () => {
+    controller?.attachArchiveService(null);
+  });
   try {
     const devUrl = resolveDevUrl(process.argv, app.isPackaged);
     const resolved = resolveDesktopConfig();

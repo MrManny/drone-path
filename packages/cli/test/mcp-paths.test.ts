@@ -45,7 +45,12 @@ describe('resolveAllowedRoots', () => {
     fs.writeFileSync(file, 'x');
 
     expect(() => resolveAllowedRoots([file])).toThrow(/allowed root is not a directory/);
-    expect(() => resolveAllowedRoots([path.join(file, 'child')])).toThrow();
+    expect(() => resolveAllowedRoots([path.join(file, 'child')])).toThrow(
+      expect.objectContaining({ code: 'ENOTDIR' }),
+    );
+    expect(() => resolveAllowedRoots([path.join(file, 'nested', 'child')])).toThrow(
+      expect.objectContaining({ code: 'ENOTDIR' }),
+    );
     expect(() => resolveAllowedRoots([''])).toThrow(/allowed root must not be empty/);
     expect(() => resolveAllowedRoots([`${root}\0evil`])).toThrow(/null byte/);
   });

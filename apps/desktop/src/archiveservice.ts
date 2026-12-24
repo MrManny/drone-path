@@ -109,6 +109,7 @@ export interface ArchiveService {
   fileExists(filePath: string): boolean;
   analyzeSharpness?(clipPath: string): Promise<AnalyzeSharpnessResult>;
   cancelSharpness?(): void;
+  close?(): void;
 }
 
 const BBOX_SCHEMA = strictShape(
@@ -803,6 +804,10 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       if (activeSharpness !== null) {
         activeSharpness.abort();
       }
+    },
+
+    close(): void {
+      closeTagReader();
     },
   };
 }
