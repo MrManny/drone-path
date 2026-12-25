@@ -12,20 +12,20 @@ import type { ChipReadouts } from '../../ui/lib/chipreadouts.js';
 vi.mock('../../shared/desktop-i18n/generated/loaders.js', async () => {
   const { englishCatalog: en } = await import('../../shared/desktop-i18n/generated/en.js');
   const prefixed = Object.fromEntries(Object.entries(en).map(([key, value]) => [
-    key, typeof value === 'string' ? `翻訳 ${value}` : value,
+    key, typeof value === 'string' ? `Übersetzt ${value}` : value,
   ]));
   return {
     localeLoaders: {
-      ja: async () => ({
+      de: async () => ({
         catalog: {
           ...prefixed,
-          'chipreadouts.heading': '方位',
-          'chipreadouts.altitude': '高度',
-          'chipreadouts.speed': '速度',
-          'chipreadouts.headingValue': '{name}、{value}°',
-          'chipreadouts.altitudeValue': '{name}、{value} m',
-          'chipreadouts.speedValue': '{name}、{value} m/s',
-          'hudChips.unitMetersPerSecond': 'メートル毎秒',
+          'chipreadouts.heading': 'Kurs',
+          'chipreadouts.altitude': 'Höhe',
+          'chipreadouts.speed': 'Geschwindigkeit',
+          'chipreadouts.headingValue': '{name}, {value}°',
+          'chipreadouts.altitudeValue': '{name}, {value} m',
+          'chipreadouts.speedValue': '{name}, {value} m/s',
+          'hudChips.unitMetersPerSecond': 'Meter pro Sekunde',
         },
       }),
     },
@@ -86,7 +86,7 @@ describe('HudChips', () => {
     rendered.innerHTML = hudMarkup(hud);
     const exportLabels = [...rendered.querySelectorAll('.label')].map((node) => node.textContent);
     const props = { hud, readouts: READOUTS, altUnavailable: false, onToggle: () => {} };
-    const locale = resolveLocale(null, ['ja-JP']);
+    const locale = resolveLocale(null, ['de-DE']);
     const { container, rerender } = render(
       <LanguageProvider locale={locale}>
         <HudChips {...props} abbreviated />
@@ -94,7 +94,7 @@ describe('HudChips', () => {
     );
     const labels = () => [...container.querySelectorAll('.label')].map((node) => node.textContent);
 
-    for (const name of ['方位、90°', '高度、11 m', '速度、2.6 m/s']) {
+    for (const name of ['Kurs, 90°', 'Höhe, 11 m', 'Geschwindigkeit, 2,6 m/s']) {
       expect(await screen.findByRole('button', { name })).toBeTruthy();
     }
     expect(labels()).toEqual(exportLabels);
@@ -105,8 +105,8 @@ describe('HudChips', () => {
         <HudChips {...props} />
       </LanguageProvider>,
     );
-    expect(labels()).toEqual(['方位', '高度', '速度']);
-    expect([...container.querySelectorAll('.unit')].map((node) => node.textContent)).toEqual(['翻訳 m', 'メートル毎秒']);
+    expect(labels()).toEqual(['Kurs', 'Höhe', 'Geschwindigkeit']);
+    expect([...container.querySelectorAll('.unit')].map((node) => node.textContent)).toEqual(['Übersetzt m', 'Meter pro Sekunde']);
   });
 
   it('drops the value from the aria-label when a chip is off (#283)', () => {

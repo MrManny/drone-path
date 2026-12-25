@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   deCalls: 0,
-  frCalls: 0,
+  esCalls: 0,
   failNextDe: false,
 }));
 
@@ -16,9 +16,9 @@ vi.mock('../shared/desktop-i18n/generated/loaders.js', () => ({
       }
       return { catalog: { 'app.title': 'Deutscher Titel' } };
     },
-    fr: async () => {
-      state.frCalls += 1;
-      return { catalog: { 'app.title': 'Titre français' } };
+    es: async () => {
+      state.esCalls += 1;
+      return { catalog: { 'app.title': 'Título español' } };
     },
   },
 }));
@@ -27,7 +27,7 @@ describe('desktop per-locale dynamic loader', () => {
   beforeEach(() => {
     vi.resetModules();
     state.deCalls = 0;
-    state.frCalls = 0;
+    state.esCalls = 0;
     state.failNextDe = false;
   });
 
@@ -39,7 +39,7 @@ describe('desktop per-locale dynamic loader', () => {
     expect(cachedTranslator('de')).toBeNull();
     expect(await loadTranslator('en')).toBe(tEnglish);
     expect(state.deCalls).toBe(0);
-    expect(state.frCalls).toBe(0);
+    expect(state.esCalls).toBe(0);
   });
 
   it('loads only the requested locale once and deduplicates concurrent requests', async () => {
@@ -49,7 +49,7 @@ describe('desktop per-locale dynamic loader', () => {
     const [first, second] = await Promise.all([loadTranslator('de'), loadTranslator('de')]);
     expect(first).toBe(second);
     expect(state.deCalls).toBe(1);
-    expect(state.frCalls).toBe(0);
+    expect(state.esCalls).toBe(0);
     expect(cachedTranslator('de')).toBe(first);
     expect(first('app.title')).toBe('Deutscher Titel');
     expect(first('settings.system')).toBe('System default');
