@@ -1043,6 +1043,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
         tileWidth: args.tileWidth,
         timestamps: args.timestamps,
         outPath,
+        validateOutPath: (target) => assertOutputPath(target, ctx),
         tools,
       });
       return { ...result };

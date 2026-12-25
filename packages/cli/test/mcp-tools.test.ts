@@ -222,9 +222,19 @@ describe('clip_extract_contact_sheet MCP tool', () => {
         tileWidth: 320,
         timestamps: false,
         outPath: path.join(realRoot, 'sheets', 'overview.jpg'),
+        validateOutPath: expect.any(Function),
       }),
     );
     expect(response.structuredContent).toEqual(expected);
+
+    // Default output path validation rejects symlinks pointing outside allowed roots.
+    const outsideDir = tmpDir();
+    const outsideFile = path.join(outsideDir, 'escaped.jpg');
+    fs.writeFileSync(outsideFile, 'secret');
+    const defaultLink = path.join(realRoot, 'clip_sheet.jpg');
+    fs.symlinkSync(outsideFile, defaultLink);
+    const validateOutPath = extractSpy.mock.calls[0][1].validateOutPath!;
+    expect(() => validateOutPath(defaultLink)).toThrow(/outside configured allowed roots/);
   });
 
   it('rejects invalid grid or timestamp parameters in inputSchema', () => {

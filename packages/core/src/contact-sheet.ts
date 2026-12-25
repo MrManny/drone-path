@@ -41,6 +41,8 @@ export interface ExtractContactSheetOptions {
   tileWidth?: number;
   timestamps?: boolean;
   outPath?: string;
+  /** Optional hook to validate or canonicalize the resolved output path before writing. */
+  validateOutPath?: (outPath: string) => string | void;
   tools: FfmpegToolPaths;
   signal?: AbortSignal;
 }
@@ -271,9 +273,10 @@ export async function extractContactSheet(
   const tileHeight = resolveTileHeight(probe, tileWidth);
   const tiles = planContactSheetTiles(probe, cols, rows, fromSec, toSec);
 
-  const outPath =
+  const rawOutPath =
     options.outPath ??
     defaultContactSheetPath(videoPath, hasExplicitRange ? { fromSec, toSec } : undefined);
+  const outPath = options.validateOutPath?.(rawOutPath) ?? rawOutPath;
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
   const ffmpegArgs = buildContactSheetFfmpegArgs({
