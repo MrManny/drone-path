@@ -144,7 +144,17 @@ describe('buildContactSheetFfmpegArgs', () => {
     expect(fc).toContain("drawtext=text='00\\:02.5'");
     expect(fc).toContain("drawtext=text='00\\:12.5'");
     expect(fc).toContain('xstack=inputs=4:layout=0_0|480_0|0_270|480_270[out]');
-    expect(withTs.slice(-6)).toEqual(['-map', '[out]', '-frames:v', '1', '-q:v', '3', '/out/flight_sheet.jpg'].slice(-6));
+    expect(withTs.slice(-9)).toEqual([
+      '-map',
+      '[out]',
+      '-frames:v',
+      '1',
+      '-q:v',
+      '3',
+      '-f',
+      'mjpeg',
+      '/out/flight_sheet.jpg',
+    ]);
 
     const withoutTs = buildContactSheetFfmpegArgs({
       videoPath: '/clips/flight.mp4',

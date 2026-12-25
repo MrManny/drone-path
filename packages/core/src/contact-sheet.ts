@@ -252,7 +252,21 @@ export function buildContactSheetFfmpegArgs(params: {
     outputPad = '[out]';
   }
 
-  args.push('-filter_complex', stages.join(';'), '-map', outputPad, '-frames:v', '1', '-q:v', '3', outPath);
+  // Use -f mjpeg so ffmpeg writes a single JPEG to the exact literal path
+  // instead of letting image2 expand %d-style sequence patterns in outPath.
+  args.push(
+    '-filter_complex',
+    stages.join(';'),
+    '-map',
+    outputPad,
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    '-f',
+    'mjpeg',
+    outPath,
+  );
   return args;
 }
 
