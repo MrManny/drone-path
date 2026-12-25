@@ -282,6 +282,7 @@ describe('MCP stdio protocol', () => {
       'archive_get_sharpness',
       'clip_get_telemetry',
       'clip_extract_keyframes',
+      'clip_extract_contact_sheet',
       'export_markers',
       'render_map_video',
     ]);
@@ -369,6 +370,16 @@ describe('MCP path boundary enforcement', () => {
         /path is outside allowed roots/,
       ],
       [
+        'clip_extract_contact_sheet',
+        { videoPath: outsideClip },
+        /path is outside allowed roots/,
+      ],
+      [
+        'clip_extract_contact_sheet',
+        { videoPath: allowedClip, outPath: path.join(linkDir, 'sheet.jpg') },
+        /path is outside allowed roots/,
+      ],
+      [
         'export_markers',
         { outputPath: path.join(outside, 'markers.csv'), ranges: [] },
         /path is outside allowed roots/,
@@ -452,6 +463,13 @@ describe('MCP path boundary enforcement', () => {
     });
     expect(kfOverwriteCheck.envelope.isError).toBe(true);
     expect(kfOverwriteCheck.envelope.content[0]?.text).toMatch(/archive database/);
+
+    const csOverwriteCheck = await sameRoot.callTool('clip_extract_contact_sheet', {
+      videoPath: sameRootClip,
+      outPath: archiveDb,
+    });
+    expect(csOverwriteCheck.envelope.isError).toBe(true);
+    expect(csOverwriteCheck.envelope.content[0]?.text).toMatch(/archive database/);
 
     const renderOverwriteCheck = await sameRoot.callTool('render_map_video', {
       inputs: [sameRootClip],

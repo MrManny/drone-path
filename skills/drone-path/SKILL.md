@@ -30,6 +30,7 @@ Prefix each command with `npx drone-path@latest`.
 | Find clips that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze` |
 | Find continuous shots of a point | `archive shots-at <lat,lon> --min-duration <sec> --sort closest-to-center` |
 | Get stills, or telemetry at given moments | `extract-frame <video> --at <specs> --out-dir <dir>` |
+| Generate a visual contact sheet grid | `contact-sheet <video> --cols 4 --rows 3 --out <file.jpg>` |
 | Export simplified tracks without rendering | `archive export-tracks <out.gpx>` (or `.geojson`, `.kml`, `.kmz`) |
 | Export shot markers for an editor | `archive export-markers <out.csv>` (or `.fcpxml`) |
 | Export an HTML map | `archive export-map <out.html> --include-gaze` (`--offline` blocks tile requests) |
@@ -97,6 +98,11 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
 - Always set `--out-dir`. Otherwise stills are written next to the source video.
 - To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
   `clip.path` as the video.
+- To browse an unfamiliar clip before picking timestamps, run `contact-sheet <video> --json`
+  (or MCP `clip_extract_contact_sheet`): it renders a timestamped grid (`4x3` by default)
+  and returns `{ path, width, height, cols, rows, fromSec, toSec, tiles }`, where each tile
+  maps `{ index, row, col, tSec, frame }` for drilling into a `--from`/`--to` sub-range or
+  `extract-frame`.
 
 Read the telemetry with care:
 
@@ -126,7 +132,7 @@ moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
 | Render, `archive scan` | NDJSON: one object per line |
 | `extract-frame`, `archive list` | One array |
 | `archive near`, `archive shots-at` | One array; the recording is under `clip` |
-| `archive analyze-sharpness`, `archive sharpness` | One object |
+| `archive analyze-sharpness`, `archive sharpness`, `contact-sheet` | One object |
 
 Progress and errors go to stderr. Save each call to its own file: appending
 several arrays to one file produces invalid JSON. In Windows PowerShell 5.1, `>`

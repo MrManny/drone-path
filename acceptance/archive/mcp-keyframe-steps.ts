@@ -45,6 +45,25 @@ interface ExtractKeyframesToolResult {
   keyframes: KeyframeEntry[];
 }
 
+interface ContactSheetTileEntry {
+  index: number;
+  row: number;
+  col: number;
+  tSec: number;
+  frame: number;
+}
+
+interface ContactSheetToolResult {
+  path: string;
+  width: number;
+  height: number;
+  cols: number;
+  rows: number;
+  fromSec: number;
+  toSec: number;
+  tiles: ContactSheetTileEntry[];
+}
+
 interface McpKeyframeState {
   recordingsDir: string;
   foundClipPath?: string;
@@ -52,6 +71,8 @@ interface McpKeyframeState {
   requestedSample?: { tSec: number; lat: number; lon: number };
   keyframeTool?: string;
   keyframeResult?: ExtractKeyframesToolResult;
+  contactSheetTool?: string;
+  contactSheetResult?: ContactSheetToolResult;
   outDir?: string;
 }
 
@@ -76,6 +97,57 @@ function isFileInsideDir(filePath: string, dirPath: string): boolean {
   const normalize = (value: string) => (process.platform === 'win32' ? value.toLowerCase() : value);
   const rel = path.relative(normalize(realDir), normalize(realFile));
   return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
+async function assertDecodableJpeg(
+  filePath: string,
+  expectedDir: string,
+  expectedWidth: number,
+  expectedHeight: number,
+): Promise<void> {
+  assert.ok(fs.existsSync(filePath), `expected JPEG file to exist at ${filePath}`);
+  assert.ok(
+    isFileInsideDir(filePath, expectedDir),
+    `expected JPEG file ${filePath} to be inside ${expectedDir}`,
+  );
+
+  const bytes = fs.readFileSync(filePath);
+  assert.ok(bytes.length >= 4, `expected non-trivial JPEG byte length, got ${bytes.length}`);
+  assert.equal(bytes[0], 0xff, 'expected JPEG SOI marker byte 0 (0xff)');
+  assert.equal(bytes[1], 0xd8, 'expected JPEG SOI marker byte 1 (0xd8)');
+  assert.equal(bytes[bytes.length - 2], 0xff, 'expected JPEG EOI marker byte -2 (0xff)');
+  assert.equal(bytes[bytes.length - 1], 0xd9, 'expected JPEG EOI marker byte -1 (0xd9)');
+
+  const tools = await requireAcceptanceFfmpegTools();
+  const probed = await ffprobeJson(tools, filePath, [
+    '-show_entries',
+    'stream=codec_name,width,height',
+    '-of',
+    'json',
+  ]);
+  const streams = (probed['streams'] ?? []) as Array<{
+    codec_name?: unknown;
+    width?: unknown;
+    height?: unknown;
+  }>;
+  const stream = streams[0];
+  assert.ok(stream !== undefined, `expected ffprobe stream for ${filePath}`);
+  assert.equal(stream.codec_name, 'mjpeg', `expected mjpeg codec, got ${String(stream.codec_name)}`);
+  assert.ok(typeof stream.width === 'number' && stream.width > 0, `expected positive width, got ${String(stream.width)}`);
+  assert.ok(typeof stream.height === 'number' && stream.height > 0, `expected positive height, got ${String(stream.height)}`);
+  assert.equal(stream.width, expectedWidth);
+  assert.equal(stream.height, expectedHeight);
+
+  const decoded = execFileSync(
+    tools.ffmpeg,
+    ['-v', 'error', '-c:v', 'mjpeg', '-i', filePath, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  assert.equal(
+    decoded.length,
+    stream.width * stream.height * 3,
+    `expected ${stream.width * stream.height * 3} raw RGB24 bytes, got ${decoded.length}`,
+  );
 }
 
 Given(
@@ -229,49 +301,68 @@ Then(
     const result = state.keyframeResult;
     assert.ok(result !== undefined && result.keyframes.length > 0, 'expected extracted keyframe result');
     const keyframe = result.keyframes[0];
-    const expectedDir = path.join(state.recordingsDir, outSubdir);
-    assert.ok(fs.existsSync(keyframe.path), `expected keyframe file to exist at ${keyframe.path}`);
-    assert.ok(
-      isFileInsideDir(keyframe.path, expectedDir),
-      `expected keyframe file ${keyframe.path} to be inside ${expectedDir}`,
+    await assertDecodableJpeg(
+      keyframe.path,
+      path.join(state.recordingsDir, outSubdir),
+      keyframe.width,
+      keyframe.height,
     );
+  },
+);
 
-    const bytes = fs.readFileSync(keyframe.path);
-    assert.ok(bytes.length >= 4, `expected non-trivial JPEG byte length, got ${bytes.length}`);
-    assert.equal(bytes[0], 0xff, 'expected JPEG SOI marker byte 0 (0xff)');
-    assert.equal(bytes[1], 0xd8, 'expected JPEG SOI marker byte 1 (0xd8)');
-    assert.equal(bytes[bytes.length - 2], 0xff, 'expected JPEG EOI marker byte -2 (0xff)');
-    assert.equal(bytes[bytes.length - 1], 0xd9, 'expected JPEG EOI marker byte -1 (0xd9)');
+When(
+  'extracts a {int}x{int} contact sheet with {string} to {string}',
+  async function (this: ArchiveWorld, cols: number, rows: number, tool: string, relOutPath: string) {
+    const state = stateOf(this);
+    assert.ok(state.foundClipPath !== undefined, 'expected a clip path from archive_find_at_point');
+    const outPath = path.join(state.recordingsDir, relOutPath);
+    const client = await this.mcp();
+    const outcome = await client.callTool(tool, {
+      videoPath: state.foundClipPath,
+      cols,
+      rows,
+      tileWidth: 160,
+      outPath,
+    });
+    const structured = assertSuccessfulMcpResult(outcome);
+    assert.ok(typeof structured['path'] === 'string', `expected path in ${JSON.stringify(structured)}`);
+    assert.ok(Array.isArray(structured['tiles']), `expected tiles array in ${JSON.stringify(structured)}`);
+    state.contactSheetTool = tool;
+    state.contactSheetResult = structured as unknown as ContactSheetToolResult;
+  },
+);
 
-    const tools = await requireAcceptanceFfmpegTools();
-    const probed = await ffprobeJson(tools, keyframe.path, [
-      '-show_entries',
-      'stream=codec_name,width,height',
-      '-of',
-      'json',
-    ]);
-    const streams = (probed['streams'] ?? []) as Array<{
-      codec_name?: unknown;
-      width?: unknown;
-      height?: unknown;
-    }>;
-    const stream = streams[0];
-    assert.ok(stream !== undefined, `expected ffprobe stream for ${keyframe.path}`);
-    assert.equal(stream.codec_name, 'mjpeg', `expected mjpeg codec, got ${String(stream.codec_name)}`);
-    assert.ok(typeof stream.width === 'number' && stream.width > 0, `expected positive width, got ${String(stream.width)}`);
-    assert.ok(typeof stream.height === 'number' && stream.height > 0, `expected positive height, got ${String(stream.height)}`);
-    assert.equal(stream.width, keyframe.width);
-    assert.equal(stream.height, keyframe.height);
+Then(
+  '{string} reports a {int}x{int} grid of {int} tiles',
+  function (this: ArchiveWorld, tool: string, cols: number, rows: number, expectedTiles: number) {
+    const state = stateOf(this);
+    assert.equal(state.contactSheetTool, tool, `expected contact sheet extraction via '${tool}'`);
+    const result = state.contactSheetResult;
+    assert.ok(result !== undefined, 'expected contact sheet result');
+    assert.equal(result.cols, cols);
+    assert.equal(result.rows, rows);
+    assert.equal(result.tiles.length, expectedTiles);
+    for (let i = 0; i < expectedTiles; i++) {
+      const tile: ContactSheetTileEntry = result.tiles[i];
+      assert.equal(tile.index, i);
+      assert.equal(tile.row, Math.floor(i / cols));
+      assert.equal(tile.col, i % cols);
+      assert.ok(tile.tSec >= result.fromSec && tile.tSec <= result.toSec);
+    }
+  },
+);
 
-    const decoded = execFileSync(
-      tools.ffmpeg,
-      ['-v', 'error', '-c:v', 'mjpeg', '-i', keyframe.path, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
-      { stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    assert.equal(
-      decoded.length,
-      stream.width * stream.height * 3,
-      `expected ${stream.width * stream.height * 3} raw RGB24 bytes, got ${decoded.length}`,
+Then(
+  'the reported contact sheet file in {string} is a decodable JPEG',
+  async function (this: ArchiveWorld, outSubdir: string) {
+    const state = stateOf(this);
+    const result = state.contactSheetResult;
+    assert.ok(result !== undefined, 'expected contact sheet result');
+    await assertDecodableJpeg(
+      result.path,
+      path.join(state.recordingsDir, outSubdir),
+      result.width,
+      result.height,
     );
   },
 );

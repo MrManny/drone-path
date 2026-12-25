@@ -179,6 +179,29 @@ Extrais des images clés JPEG précises et les relevés de télémétrie les plu
   - `edgeCoverage` (`number` dans `[0, 1]`) mesure la fraction de l’image de 640 pixels présentant des contours exploitables. Les valeurs faibles indiquent des surfaces uniformes comme un ciel dégagé, de l’eau calme ou une image très sombre.
   - Scores `null` — `sharpnessScore` vaut `null` si `edgeCoverage < 0.002` (trop peu de contours pour une mesure fiable) ou si `blurdetect` de FFmpeg ne fournit aucune largeur de flou valide.
 
+## contact-sheet
+
+```sh
+drone-path contact-sheet <video> [options]
+```
+
+Génère une planche contact JPEG en grille à partir d’un enregistrement ou d’une plage temporelle via un accès rapide en entrée (`-ss` avant `-i` par vignette), sans décoder toute la vidéo.
+
+| Option | Description |
+| --- | --- |
+| `--from <sec>` | Début optionnel de la plage en secondes (`2.5` ou `2.5s`, par défaut `0`). |
+| `--to <sec>` | Fin optionnelle de la plage en secondes (`15` ou `15s`, par défaut la durée du clip). |
+| `--cols <n>` | Nombre de colonnes de la grille (`1`–`20`, par défaut `4`). |
+| `--rows <n>` | Nombre de lignes de la grille (`1`–`20`, par défaut `3`). |
+| `--tile-width <px>` | Largeur d’une vignette en pixels en conservant les proportions avec une hauteur paire (par défaut `480`). |
+| `--no-timestamps` | Masque les horodatages (`MM:SS.d`) incrustés sur les vignettes. |
+| `--out <path>` | Chemin explicite du JPEG de sortie (par défaut `<stem>_sheet.jpg` ou `<stem>_sheet_<from>-<to>.jpg` pour une plage). |
+| `--ffmpeg <path>` | Chemin de l’exécutable `ffmpeg`. |
+| `--ffprobe <path>` | Chemin de l’exécutable `ffprobe`. |
+| `--json` | Écrit l’objet JSON de métadonnées de la planche contact sur la sortie standard. |
+
+- **Échantillonnage et sortie** — Échantillonne `cols * rows` instants régulièrement espacés sur le clip ou `[fromSec, toSec]`, de gauche à droite et de haut en bas. Sans `--json`, stdout affiche `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` et stderr un résumé. Avec `--json`, stdout affiche `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+
 ## Archive spatiale
 
 ### Analyser une bibliothèque
@@ -370,6 +393,7 @@ Lance un serveur Model Context Protocol (MCP) JSON-RPC 2.0 sur `stdin` et `stdou
 | `archive_get_sharpness` | Interroge une page de résultats hors ligne ou exporte tout le NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, par défaut 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Examine un clip et renvoie le résumé de télémétrie, les plans et les échantillons de trace | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, par défaut 100) |
 | `clip_extract_keyframes` | Extrait des images clés JPEG, les relevés de télémétrie et éventuellement la netteté | `videoPath`, `at` (chaîne ou tableau), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Génère une planche contact JPEG avec horodatages optionnels et métadonnées par vignette | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | Crée des marqueurs CSV DaVinci Resolve ou FCPXML à partir de plages ou de filtres | `outputPath`, `ranges?` ou `filters?` |
 | `render_map_video` | Produit des vidéos cartographiques à superposer et éventuellement des traces | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (obsolète), `outroSec?` (obsolète), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

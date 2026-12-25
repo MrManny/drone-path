@@ -29,6 +29,10 @@ import {
 } from 'drone-path-archive/sharpness';
 import type { ArchiveSharpnessRun } from 'drone-path-archive/sharpness';
 import { parseArchiveTags } from 'drone-path-archive/tags';
+import {
+  MAX_CONTACT_SHEET_GRID_SIDE,
+  extractContactSheet,
+} from 'drone-path-core/contact-sheet';
 import { errorMessage } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -997,6 +1001,55 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
   );
 }
 
+function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+  sdkServer.registerTool(
+    'clip_extract_contact_sheet',
+    {
+      description:
+        'Generate a tiled JPEG contact sheet with optional timestamp labels and structured per-tile metadata from a recording or time range.',
+      inputSchema: z
+        .object({
+          videoPath: z.string().min(1),
+          fromSec: z.number().finite().min(0).optional(),
+          toSec: z.number().finite().min(0).optional(),
+          cols: z.number().int().min(1).max(MAX_CONTACT_SHEET_GRID_SIDE).optional(),
+          rows: z.number().int().min(1).max(MAX_CONTACT_SHEET_GRID_SIDE).optional(),
+          tileWidth: z.number().int().min(1).optional(),
+          timestamps: z.boolean().optional(),
+          outPath: z.string().min(1).optional(),
+        })
+        .strict(),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    toolHandler(ctx.log, async (args) => {
+      const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
+      let outPath: string | undefined;
+      if (args.outPath !== undefined) {
+        outPath = assertOutputPath(args.outPath, ctx);
+      } else {
+        assertOutputPath(path.dirname(videoPath), ctx);
+      }
+      const tools = await ctx.getTools();
+      const result = await extractContactSheet(videoPath, {
+        fromSec: args.fromSec,
+        toSec: args.toSec,
+        cols: args.cols,
+        rows: args.rows,
+        tileWidth: args.tileWidth,
+        timestamps: args.timestamps,
+        outPath,
+        tools,
+      });
+      return { ...result };
+    }),
+  );
+}
+
 function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'export_markers',
@@ -1201,6 +1254,7 @@ const MCP_TOOL_REGISTRATIONS = [
   registerArchiveGetSharpnessTool,
   registerClipGetTelemetryTool,
   registerClipExtractKeyframesTool,
+  registerClipExtractContactSheetTool,
   registerExportMarkersTool,
   registerRenderMapVideoTool,
 ] as const;

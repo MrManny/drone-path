@@ -177,6 +177,29 @@ drone-path extract-frame <video> --at <specs> [options]
   - `edgeCoverage`（`number`、`[0, 1]`）は幅 640 px の画像で評価可能な輪郭の割合です。晴天の空、穏やかな水面、暗い画像などでは低くなります。
   - `edgeCoverage < 0.002` で輪郭が不足する場合や FFmpeg の `blurdetect` が有効なぼけ幅を返さない場合は `sharpnessScore` が `null` になります。
 
+## contact-sheet
+
+```sh
+drone-path contact-sheet <video> [options]
+```
+
+録画全体または指定区間から、タイルごとの高速入力シーク（`-i` の前に `-ss`）で動画全体を復号せずに JPEG コンタクトシートを生成します。
+
+| オプション | 説明 |
+| --- | --- |
+| `--from <sec>` | 区間の開始時刻を秒で指定（`2.5`、`2.5s`。既定は `0`）。 |
+| `--to <sec>` | 区間の終了時刻を秒で指定（`15`、`15s`。既定は録画の全長）。 |
+| `--cols <n>` | グリッドの列数（`1`–`20`、既定 `4`）。 |
+| `--rows <n>` | グリッドの行数（`1`–`20`、既定 `3`）。 |
+| `--tile-width <px>` | 1 タイルの幅（ピクセル）。縦横比を保ち高さを偶数にします（既定 `480`）。 |
+| `--no-timestamps` | タイルへの時刻ラベル（`MM:SS.d`）焼き込みを無効にします。 |
+| `--out <path>` | 出力 JPEG の明示パス（既定は `<stem>_sheet.jpg`、区間指定時は `<stem>_sheet_<from>-<to>.jpg`）。 |
+| `--ffmpeg <path>` | `ffmpeg` 実行ファイルのパス |
+| `--ffprobe <path>` | `ffprobe` 実行ファイルのパス |
+| `--json` | コンタクトシートのメタデータ JSON オブジェクトを標準出力に書きます。 |
+
+- **サンプリングと出力** — 録画全体または `[fromSec, toSec]` から均等に `cols * rows` 個の時刻を左から右・上から下の順で抽出します。`--json` なしでは標準出力に `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)`、標準エラー出力に要約を出します。`--json` では `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }` を出力します。
+
 ## 空間アーカイブ
 
 ### 録画ライブラリのスキャン
@@ -368,6 +391,7 @@ drone-path mcp --allow-root <dir...> [--archive-db <path>]
 | `archive_get_sharpness` | 保存した鮮明度をオフラインで件数指定して取得または全件 NDJSON 出力 | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, 既定 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | 録画のテレメトリ概要、ショット、経路標本を取得 | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, 既定 100) |
 | `clip_extract_keyframes` | JPEG、テレメトリ、任意の鮮明度を抽出 | `videoPath`, `at` (文字列または配列), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | 任意の時刻ラベルとタイル別メタデータ付き JPEG コンタクトシートを生成 | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | 指定区間や検索条件から DaVinci Resolve CSV または FCPXML マーカーを出力 | `outputPath`, `ranges?` または `filters?` |
 | `render_map_video` | 飛行経路の地図動画と任意の経路ファイルを出力 | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (非推奨), `outroSec?` (非推奨), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

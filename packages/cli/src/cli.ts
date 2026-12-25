@@ -3,6 +3,7 @@ import { Command, Option } from 'commander';
 
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { runArchive } from './archive-cli.js';
+import { runContactSheet } from './contact-sheet-cli.js';
 import { runExtractFrame } from './extract-frame-cli.js';
 import { runMcp } from './mcp-cli.js';
 import { VERSION } from './version.js';
@@ -57,7 +58,8 @@ export function buildProgram(): Command {
     'after',
     '\nLibrary inventory: drone-path archive scan --help\n' +
       'MCP stdio server:  drone-path mcp --help\n' +
-      'Frame extraction: drone-path extract-frame --help',
+      'Frame extraction:  drone-path extract-frame --help\n' +
+      'Contact sheet:     drone-path contact-sheet --help',
   );
 }
 
@@ -207,6 +209,10 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     }
     if (argv[2] === 'extract-frame') {
       await runExtractFrame(argv.slice(3));
+      return;
+    }
+    if (argv[2] === 'contact-sheet') {
+      await runContactSheet(argv.slice(3));
       return;
     }
     if (argv[2] === 'mcp') {
