@@ -17,6 +17,6 @@
   "dependencies": {
     "drone-path-core": "*",
     "drone-path-engine": "*",
-    "marked": "~18.4.2"
+    "marked": "~18.4.4"
   }
 }
