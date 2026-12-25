@@ -194,14 +194,20 @@ export function planContactSheetTiles(
   for (let index = 0; index < count; index++) {
     const row = Math.floor(index / cols);
     const col = index % cols;
-    // Midpoint of each equal slice keeps every seek strictly inside (fromSec, toSec)
-    // so ffmpeg never seeks right onto EOF.
     const rawSec = fromSec + ((index + 0.5) / count) * span;
-    const tSec = Math.min(maxDurationSec, Math.max(0, Math.round(rawSec * 1000) / 1000));
-    const frame =
-      probe.frames > 0
-        ? Math.min(probe.frames - 1, Math.max(0, Math.round(tSec * probe.fps.value)))
-        : 0;
+    let frame: number;
+    let tSec: number;
+    if (probe.frames > 0 && probe.fps.value > 0) {
+      // Snap to an existing frame index first, then floor its timestamp to ms so
+      // ffmpeg's -ss (first frame with PTS >= tSec) lands on that exact frame and
+      // never seeks past the final frame on short clips.
+      frame = Math.min(probe.frames - 1, Math.max(0, Math.round(rawSec * probe.fps.value)));
+      const frameSec = timeAt(frame, probe.fps.value);
+      tSec = Math.min(maxDurationSec, Math.max(0, Math.floor(frameSec * 1000) / 1000));
+    } else {
+      frame = 0;
+      tSec = Math.min(maxDurationSec, Math.max(0, Math.round(rawSec * 1000) / 1000));
+    }
     tiles.push({ index, row, col, tSec, frame });
   }
   return tiles;
@@ -310,6 +316,10 @@ export async function extractContactSheet(
     throw new Error(`ffmpeg failed while generating contact sheet for ${path.basename(videoPath)}`, {
       cause: e,
     });
+  }
+
+  if (!fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+    throw new Error(`ffmpeg did not produce a contact sheet for ${path.basename(videoPath)}`);
   }
 
   return {

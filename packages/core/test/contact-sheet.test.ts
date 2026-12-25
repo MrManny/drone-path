@@ -103,6 +103,32 @@ describe('planContactSheetTiles', () => {
       { index: 5, row: 1, col: 2, tSec: 11, frame: 330 },
     ]);
   });
+
+  it('clamps short clips to the last valid frame and aligns tSec with the reported frame', () => {
+    const probe = probeFixture({
+      fps: { num: 30, den: 1, value: 30, str: '30' },
+      frames: 15,
+      durationSec: 0.5,
+      width: 1920,
+      height: 1080,
+    });
+    const tiles = planContactSheetTiles(probe, 4, 3, 0, 0.5);
+    expect(tiles).toHaveLength(12);
+    // Final frame is index 14 (14/30 = 0.46667s); tSec must not seek past it.
+    const last = tiles[11];
+    expect(last.frame).toBe(14);
+    expect(last.tSec).toBe(0.466);
+    // Every tile's tSec must sit at or just before its reported frame's PTS so
+    // ffmpeg -ss selects that exact frame rather than the following one.
+    for (const tile of tiles) {
+      const framePts = tile.frame / 30;
+      const prevFramePts = (tile.frame - 1) / 30;
+      expect(tile.tSec).toBeLessThanOrEqual(framePts);
+      if (tile.frame > 0) {
+        expect(tile.tSec).toBeGreaterThan(prevFramePts);
+      }
+    }
+  });
 });
 
 describe('buildContactSheetFfmpegArgs', () => {
@@ -197,7 +223,11 @@ describe('extractContactSheet', () => {
         height: 2160,
       }),
     );
-    const runSpy = vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      const target = args[args.length - 1];
+      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
 
     const result = await extractContactSheet(videoPath, { tools });
 
@@ -233,7 +263,11 @@ describe('extractContactSheet', () => {
         height: 1080,
       }),
     );
-    const runSpy = vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      const target = args[args.length - 1];
+      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
 
     const result = await extractContactSheet(videoPath, {
       fromSec: 10,
@@ -257,10 +291,10 @@ describe('extractContactSheet', () => {
       fromSec: 10,
       toSec: 20,
       tiles: [
-        { index: 0, row: 0, col: 0, tSec: 11.25, frame: 338 },
-        { index: 1, row: 0, col: 1, tSec: 13.75, frame: 413 },
-        { index: 2, row: 1, col: 0, tSec: 16.25, frame: 488 },
-        { index: 3, row: 1, col: 1, tSec: 18.75, frame: 563 },
+        { index: 0, row: 0, col: 0, tSec: 11.266, frame: 338 },
+        { index: 1, row: 0, col: 1, tSec: 13.766, frame: 413 },
+        { index: 2, row: 1, col: 0, tSec: 16.266, frame: 488 },
+        { index: 3, row: 1, col: 1, tSec: 18.766, frame: 563 },
       ],
     });
     const ffArgs = runSpy.mock.calls[0][1];
@@ -273,10 +307,27 @@ describe('extractContactSheet', () => {
     vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
       probeFixture({ frames: 600, durationSec: 20, width: 1920, height: 1080 }),
     );
-    vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      const target = args[args.length - 1];
+      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
 
     const result = await extractContactSheet(videoPath, { fromSec: 5, toSec: 15.5, tools });
     expect(result.path).toBe(path.join(dir, 'clip_sheet_5-15.5.jpg'));
+  });
+
+  it('throws when ffmpeg exits cleanly without writing an output JPEG', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'short.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 15, durationSec: 0.5, width: 1920, height: 1080 }),
+    );
+    vi.mocked(execTool.runTool).mockResolvedValueOnce({ stdout: '', stderr: '' });
+
+    await expect(extractContactSheet(videoPath, { tools })).rejects.toThrow(
+      /did not produce a contact sheet/,
+    );
   });
 
   it('validates grid sizes, tile width, and range before invoking ffmpeg', async () => {
