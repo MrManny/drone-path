@@ -71,8 +71,8 @@ describe('chipAriaLabel (#283)', () => {
   });
 
   it('uses the locale decimal mark for speed', () => {
-    const t = createTranslator('fr', { 'chipreadouts.speedValue': '{name}, {value} m/s', 'chipreadouts.speed': 'Vitesse' });
-    expect(chipAriaLabel('speed', readouts, true, t)).toBe('Vitesse, 2,6 m/s');
+    const t = createTranslator('es', { 'chipreadouts.speedValue': '{name}, {value} m/s', 'chipreadouts.speed': 'Velocidad' });
+    expect(chipAriaLabel('speed', readouts, true, t)).toBe('Velocidad, 2,6 m/s');
   });
 
   it('falls back to the bare name when the value is missing', () => {

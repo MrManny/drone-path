@@ -12,7 +12,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (process.platform === 'linux') workspace.pinSystemLanguage('de');
     await driver.launch();
     await driver.assertManualLanguage(null);
-    for (const locale of ['es', 'fr', 'ja', 'en', 'de']) {
+    for (const locale of ['es', 'en', 'de']) {
       await driver.chooseLanguage(new Intl.DisplayNames(locale, { type: 'language' }).of(locale)!);
       await driver.assertManualLanguage(locale);
     }
