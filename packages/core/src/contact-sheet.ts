@@ -110,10 +110,15 @@ function resolveTileHeight(probe: VideoProbe, tileWidth: number): number {
   if (probe.width <= 0 || probe.height <= 0) {
     throw new Error('video stream has invalid dimensions');
   }
+  // FFmpeg auto-rotates display-rotated streams before applying scale, so use
+  // the post-rotation display dimensions to avoid stretching portrait tiles.
+  const quarterTurn = Math.abs(Math.round(probe.rotationDeg ?? 0)) % 180 === 90;
+  const displayWidth = quarterTurn ? probe.height : probe.width;
+  const displayHeight = quarterTurn ? probe.width : probe.height;
   // YUV420 JPEG encoders expect even heights; match the exact even height so
   // reported sheet dimensions match what ffmpeg writes.
-  const rawHeight = (probe.height * tileWidth) / probe.width;
-  return probe.height === 1 ? 1 : Math.max(2, Math.round(rawHeight / 2) * 2);
+  const rawHeight = (displayHeight * tileWidth) / displayWidth;
+  return displayHeight === 1 ? 1 : Math.max(2, Math.round(rawHeight / 2) * 2);
 }
 
 function validateGridAndOptions(options: ExtractContactSheetOptions): {

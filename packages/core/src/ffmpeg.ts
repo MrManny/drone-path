@@ -11,6 +11,8 @@ export interface VideoProbe {
   durationSec: number;
   width: number;
   height: number;
+  /** Display rotation in degrees from stream side data or rotate tag, when non-zero. */
+  rotationDeg?: number;
   /** Original camera metadata. Its accuracy and time zone are unverified. */
   creationTime?: string;
   camMeta?: CamMetaStream | null;
@@ -61,7 +63,8 @@ interface ProbeStream {
   index?: number;
   id?: string;
   codec_type?: string;
-  tags?: { handler_name?: string };
+  tags?: { handler_name?: string; rotate?: string };
+  side_data_list?: Array<{ rotation?: number | string }>;
   r_frame_rate?: string;
   avg_frame_rate?: string;
   nb_frames?: string;
@@ -93,6 +96,14 @@ export function findCamMetaStream(
     : { index: stream.index };
 }
 
+function parseStreamRotation(stream: ProbeStream): number | undefined {
+  const sideRotation = stream.side_data_list?.find((entry) => entry.rotation !== undefined)?.rotation;
+  const raw = sideRotation ?? stream.tags?.rotate;
+  if (raw === undefined) return undefined;
+  const deg = typeof raw === 'number' ? raw : Number.parseFloat(raw);
+  return Number.isFinite(deg) && deg !== 0 ? deg : undefined;
+}
+
 export async function probeVideo(
   tools: FfmpegToolPaths,
   videoPath: string,
@@ -102,7 +113,7 @@ export async function probeVideo(
   const j = await ffprobeJson(tools, videoPath, [
     '-show_entries',
     'stream=index,id,codec_type,r_frame_rate,avg_frame_rate,nb_frames,width,height' +
-      ':stream_tags=handler_name:format=duration:format_tags=creation_time',
+      ':stream_tags=handler_name,rotate:stream_side_data=rotation:format=duration:format_tags=creation_time',
     '-of', 'json',
   ], signal);
   const streams = (j['streams'] ?? []) as ProbeStream[];
@@ -126,12 +137,14 @@ export async function probeVideo(
         '(nb_frames missing and duration unusable)',
     );
   }
+  const rotationDeg = parseStreamRotation(stream);
   return {
     fps,
     frames,
     durationSec,
     width: stream.width ?? 0,
     height: stream.height ?? 0,
+    ...(rotationDeg !== undefined ? { rotationDeg } : {}),
     creationTime: format.tags?.creation_time,
     camMeta: findCamMetaStream(j),
   };

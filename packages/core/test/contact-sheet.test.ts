@@ -317,6 +317,36 @@ describe('extractContactSheet', () => {
     expect(result.path).toBe(path.join(dir, 'clip_sheet_5-15.5.jpg'));
   });
 
+  it('computes portrait tile dimensions for 90-degree rotation-tagged video', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'portrait.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({
+        frames: 300,
+        durationSec: 10,
+        width: 1920,
+        height: 1080,
+        rotationDeg: 90,
+      }),
+    );
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      const target = args[args.length - 1];
+      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await extractContactSheet(videoPath, {
+      cols: 2,
+      rows: 2,
+      tileWidth: 270,
+      tools,
+    });
+    expect(result.width).toBe(540);
+    expect(result.height).toBe(960);
+    const ffArgs = runSpy.mock.calls[0][1];
+    expect(ffArgs[ffArgs.indexOf('-filter_complex') + 1]).toContain('scale=270:480');
+  });
+
   it('throws when ffmpeg exits cleanly without writing an output JPEG', async () => {
     const dir = tmpDir();
     const videoPath = path.join(dir, 'short.mp4');
