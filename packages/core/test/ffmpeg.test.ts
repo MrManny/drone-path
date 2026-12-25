@@ -88,7 +88,31 @@ describe('probeVideo', () => {
     expect(mocks.execFile).toHaveBeenCalledTimes(1);
     expect(mocks.execFile.mock.calls[0][1]).toContain(
       'stream=index,id,codec_type,r_frame_rate,avg_frame_rate,nb_frames,width,height' +
-        ':stream_tags=handler_name:format=duration:format_tags=creation_time',
+        ':stream_tags=handler_name,rotate:stream_side_data=rotation:format=duration:format_tags=creation_time',
     );
+  });
+
+  it('captures display rotation from side_data_list or legacy rotate tag', async () => {
+    const stdout = JSON.stringify({
+      streams: [
+        {
+          index: 0,
+          codec_type: 'video',
+          r_frame_rate: '30/1',
+          nb_frames: '30',
+          width: 1920,
+          height: 1080,
+          side_data_list: [{ rotation: -90 }],
+        },
+      ],
+      format: { duration: '1' },
+    });
+    mocks.execFile.mockImplementation(
+      (_cmd: string, _args: string[], _opts: unknown, cb: (e: null, result: { stdout: string }) => void) =>
+        cb(null, { stdout }),
+    );
+
+    const probe = await probeVideo(tools, 'portrait.mp4');
+    expect(probe.rotationDeg).toBe(-90);
   });
 });

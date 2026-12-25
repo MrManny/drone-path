@@ -179,6 +179,29 @@ Extrae fotogramas clave JPEG concretos y las muestras de telemetría más cercan
   - `edgeCoverage` (`number` en `[0, 1]`) indica la fracción del fotograma de 640 px con bordes útiles. Los valores bajos son habituales en cielo despejado, agua tranquila o imágenes muy oscuras.
   - `sharpnessScore` vale `null` si `edgeCoverage < 0.002` (bordes insuficientes para medir el desenfoque con fiabilidad) o si `blurdetect` de FFmpeg no devuelve un ancho de desenfoque válido.
 
+## contact-sheet
+
+```sh
+drone-path contact-sheet <video> [options]
+```
+
+Genera una hoja de contactos JPEG en cuadrícula de una grabación o un intervalo de tiempo mediante búsqueda rápida de entrada (`-ss` antes de `-i` por miniatura), sin decodificar todo el vídeo.
+
+| Opción | Descripción |
+| --- | --- |
+| `--from <sec>` | Inicio opcional del intervalo en segundos (`2.5` o `2.5s`, por defecto `0`). |
+| `--to <sec>` | Fin opcional del intervalo en segundos (`15` o `15s`, por defecto la duración del clip). |
+| `--cols <n>` | Número de columnas de la cuadrícula (`1`–`20`, por defecto `4`). |
+| `--rows <n>` | Número de filas de la cuadrícula (`1`–`20`, por defecto `3`). |
+| `--tile-width <px>` | Ancho de cada miniatura en píxeles, conservando la proporción con altura par (por defecto `480`). |
+| `--no-timestamps` | Omite las etiquetas de tiempo (`MM:SS.d`) sobre las miniaturas. |
+| `--out <path>` | Ruta explícita del JPEG de salida (por defecto `<stem>_sheet.jpg` o `<stem>_sheet_<from>-<to>.jpg` para un intervalo). |
+| `--ffmpeg <path>` | Ruta del ejecutable `ffmpeg`. |
+| `--ffprobe <path>` | Ruta del ejecutable `ffprobe`. |
+| `--json` | Escribe en stdout el objeto JSON con los metadatos de la hoja de contactos. |
+
+- **Muestreo y salida.** Toma `cols * rows` instantes espaciados uniformemente en todo el clip o en `[fromSec, toSec]` de izquierda a derecha y de arriba abajo. Sin `--json`, stdout imprime `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` y stderr un resumen. Con `--json`, stdout imprime `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+
 ## Archivo espacial
 
 ### Analizar una biblioteca de grabaciones
@@ -370,6 +393,7 @@ Inicia un servidor Model Context Protocol (MCP) con JSON-RPC 2.0 por `stdin` y `
 | `archive_get_sharpness` | Consulta la nitidez guardada sin conexión con límites o exporta todo en NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, por defecto 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Examina un clip y devuelve un resumen de telemetría, segmentos y muestras de ruta | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, por defecto 100) |
 | `clip_extract_keyframes` | Extrae JPEG, muestras de telemetría y, opcionalmente, puntuaciones de nitidez | `videoPath`, `at` (cadena o matriz), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Genera una hoja de contactos JPEG con marcas de tiempo opcionales y metadatos por miniatura | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | Genera marcadores CSV de DaVinci Resolve o FCPXML a partir de intervalos explícitos o filtros del archivo | `outputPath`, `ranges?` o `filters?` |
 | `render_map_video` | Renderiza vídeos del mapa de vuelo y opcionalmente exporta la ruta | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (obsoleto), `outroSec?` (obsoleto), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

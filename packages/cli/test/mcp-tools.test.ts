@@ -8,6 +8,9 @@ import { ArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey } from 'drone-pa
 import type { ClipUpdate } from 'drone-path-archive/store';
 import { analyzeArchiveSharpness, exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
 import type * as archiveSharpnessModule from 'drone-path-archive/sharpness';
+import { extractContactSheet } from 'drone-path-core/contact-sheet';
+import type { ContactSheetResult } from 'drone-path-core/contact-sheet';
+import type * as contactSheetModule from 'drone-path-core/contact-sheet';
 import { DEFAULT_CAMERA_FOV, projectGroundFootprint } from 'drone-path-core/ground-footprint';
 import type { GroundCamera } from 'drone-path-core/ground-footprint';
 import { DEG_TO_RAD, METERS_PER_DEGREE, normalizeLongitude } from 'drone-path-core/geo';
@@ -27,6 +30,14 @@ vi.mock('drone-path-archive/sharpness', async (importOriginal) => {
     analyzeArchiveSharpness: vi.fn(),
     getArchiveSharpness: vi.fn(),
     exportArchiveSharpnessNdjson: vi.fn(),
+  };
+});
+
+vi.mock('drone-path-core/contact-sheet', async (importOriginal) => {
+  const actual = await importOriginal<typeof contactSheetModule>();
+  return {
+    ...actual,
+    extractContactSheet: vi.fn(),
   };
 });
 
@@ -157,6 +168,90 @@ describe('clip_extract_keyframes MCP tool', () => {
     const schema = tools.get('clip_extract_keyframes')!.config.inputSchema;
     expect(() =>
       schema.parse({ videoPath: path.join(root, 'clip.mp4'), at: '1.0', sharpness: 'yes' }),
+    ).toThrow();
+  });
+});
+
+describe('clip_extract_contact_sheet MCP tool', () => {
+  it('forwards options, enforces allowed roots, and returns structured metadata', async () => {
+    const root = tmpDir();
+    const realRoot = fs.realpathSync(root);
+    const videoPath = path.join(root, 'clip.mp4');
+    const outPath = path.join(root, 'sheets', 'overview.jpg');
+    fs.writeFileSync(videoPath, 'mp4');
+    const tools = createToolRegistry(root);
+    const tool = tools.get('clip_extract_contact_sheet');
+    expect(tool).toBeDefined();
+
+    const expected: ContactSheetResult = {
+      videoPath: path.join(realRoot, 'clip.mp4'),
+      path: path.join(realRoot, 'sheets', 'overview.jpg'),
+      width: 640,
+      height: 360,
+      cols: 2,
+      rows: 2,
+      fromSec: 2,
+      toSec: 10,
+      tiles: [
+        { index: 0, row: 0, col: 0, tSec: 3, frame: 90 },
+        { index: 1, row: 0, col: 1, tSec: 5, frame: 150 },
+        { index: 2, row: 1, col: 0, tSec: 7, frame: 210 },
+        { index: 3, row: 1, col: 1, tSec: 9, frame: 270 },
+      ],
+    };
+    const extractSpy = vi.mocked(extractContactSheet).mockResolvedValueOnce(expected);
+
+    const response = await tool!.handler({
+      videoPath,
+      fromSec: 2,
+      toSec: 10,
+      cols: 2,
+      rows: 2,
+      tileWidth: 320,
+      timestamps: false,
+      outPath,
+    });
+
+    expect(extractSpy).toHaveBeenCalledWith(
+      path.join(realRoot, 'clip.mp4'),
+      expect.objectContaining({
+        fromSec: 2,
+        toSec: 10,
+        cols: 2,
+        rows: 2,
+        tileWidth: 320,
+        timestamps: false,
+        outPath: path.join(realRoot, 'sheets', 'overview.jpg'),
+        validateOutPath: expect.any(Function),
+      }),
+    );
+    expect(response.structuredContent).toEqual(expected);
+
+    // Default output path validation rejects symlinks pointing outside allowed roots.
+    const outsideDir = tmpDir();
+    const outsideFile = path.join(outsideDir, 'escaped.jpg');
+    fs.writeFileSync(outsideFile, 'secret');
+    const defaultLink = path.join(realRoot, 'clip_sheet.jpg');
+    fs.symlinkSync(outsideFile, defaultLink);
+    const validateOutPath = extractSpy.mock.calls[0][1].validateOutPath!;
+    expect(() => validateOutPath(defaultLink)).toThrow(/outside allowed roots/);
+  });
+
+  it('rejects invalid grid or timestamp parameters in inputSchema', () => {
+    const root = tmpDir();
+    const tools = createToolRegistry(root);
+    const schema = tools.get('clip_extract_contact_sheet')!.config.inputSchema;
+    expect(() =>
+      schema.parse({ videoPath: path.join(root, 'clip.mp4'), cols: 0 }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath: path.join(root, 'clip.mp4'), rows: 21 }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath: path.join(root, 'clip.mp4'), tileWidth: 0 }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath: path.join(root, 'clip.mp4'), timestamps: 'no' }),
     ).toThrow();
   });
 });
@@ -987,6 +1082,12 @@ describe('MCP tool annotations', () => {
       openWorldHint: false,
     },
     clip_extract_keyframes: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    clip_extract_contact_sheet: {
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: true,

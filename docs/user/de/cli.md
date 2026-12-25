@@ -179,6 +179,29 @@ Extrahiert gezielt JPEG-Einzelbilder und die zeitlich nächsten Telemetriedaten 
   - `edgeCoverage` (`number` in `[0, 1]`) ist der Anteil des 640 px breiten Analysebilds mit brauchbaren Kanten. Kleine Werte deuten auf gleichmäßige Flächen wie klaren Himmel, ruhiges Wasser oder sehr dunkle Bilder hin.
   - Bei `null`-Werten gilt für `sharpnessScore` der Wert `null`, wenn `edgeCoverage < 0.002` (zu wenige brauchbare Kanten für eine zuverlässige Messung) oder wenn FFmpeg `blurdetect` keine gültige Unschärfebreite meldet.
 
+## `contact-sheet`
+
+```sh
+drone-path contact-sheet <video> [options]
+```
+
+Erzeugt ein gekacheltes JPEG-Kontaktblatt aus einer Aufnahme oder einem Zeitbereich per schneller Eingangspositionierung (`-ss` vor `-i` pro Kachel), ohne das gesamte Video zu dekodieren.
+
+| Option | Beschreibung |
+| --- | --- |
+| `--from <sec>` | Optionaler Startzeitpunkt in Sekunden (`2.5` oder `2.5s`, Standard: `0`). |
+| `--to <sec>` | Optionaler Endzeitpunkt in Sekunden (`15` oder `15s`, Standard: Cliplänge). |
+| `--cols <n>` | Anzahl der Rasterspalten (`1`–`20`, Standard: `4`). |
+| `--rows <n>` | Anzahl der Rasterzeilen (`1`–`20`, Standard: `3`). |
+| `--tile-width <px>` | Kachelbreite in Pixeln bei gleichem Seitenverhältnis und gerader Höhe (Standard: `480`). |
+| `--no-timestamps` | Eingebrannte Zeitstempel (`MM:SS.d`) auf den Kacheln weglassen. |
+| `--out <path>` | Expliziter Ausgabepfad für das JPEG (standardmäßig `<stem>_sheet.jpg` oder `<stem>_sheet_<from>-<to>.jpg` bei einem Zeitbereich). |
+| `--ffmpeg <path>` | Pfad zur Programmdatei `ffmpeg`. |
+| `--ffprobe <path>` | Pfad zur Programmdatei `ffprobe`. |
+| `--json` | Metadaten des Kontaktblatts als JSON-Objekt auf stdout schreiben. |
+
+- **Abtastung und Ausgabe** — Wählt `cols * rows` gleichmäßig verteilte Zeitpunkte über den Clip oder `[fromSec, toSec]` von links nach rechts und oben nach unten. Ohne `--json` schreibt stdout `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` und stderr eine Zusammenfassung. Mit `--json` enthält stdout `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+
 ## Räumliches Archiv
 
 ### Aufnahmebibliothek scannen
@@ -374,6 +397,7 @@ Startet einen stdio-Server für das Model Context Protocol (MCP) mit JSON-RPC 2.
 | `archive_get_sharpness` | Gespeicherte Schärfeverläufe offline abfragen (begrenzt) oder als vollständiges NDJSON exportieren | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, Standard 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Clip prüfen und Telemetrieübersicht, Shotsegmente und Spurproben liefern | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, Standard 100) |
 | `clip_extract_keyframes` | JPEG-Bilder, Telemetriedaten und optional Schärfewerte extrahieren | `videoPath`, `at` (Zeichenkette oder Array), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Gekacheltes JPEG-Kontaktblatt mit optionalen Zeitstempeln und Kachelmetadaten erzeugen | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | DaVinci-Resolve-CSV- oder FCPXML-Marker aus Zeitbereichen oder Archivfiltern schreiben | `outputPath`, `ranges?` oder `filters?` |
 | `render_map_video` | Kartenvideos mit Flugspur rendern und optional Spuren exportieren | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (veraltet), `outroSec?` (veraltet), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

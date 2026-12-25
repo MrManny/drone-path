@@ -179,6 +179,29 @@ Extracts targeted JPEG keyframes and nearest telemetry snapshots from a single r
   - `edgeCoverage` (`number` in `[0, 1]`): fraction of the 640 px analysis frame containing usable edges. Low values indicate flat surfaces such as clear sky, calm water, or very dark frames.
   - `null` scores: `sharpnessScore` is `null` when `edgeCoverage < 0.002` (too few usable edges to measure blur reliably) or when FFmpeg `blurdetect` reports no valid edge blur width.
 
+## Generate a contact sheet
+
+```sh
+drone-path contact-sheet <video> [options]
+```
+
+Generates a tiled JPEG contact sheet from a recording or time range using fast input seeking (`-ss` before `-i` per tile), without decoding the full video.
+
+| Option | Description |
+| --- | --- |
+| `--from <sec>` | Optional range start in seconds (`2.5` or `2.5s`, defaults to `0`). |
+| `--to <sec>` | Optional range end in seconds (`15` or `15s`, defaults to clip duration). |
+| `--cols <n>` | Number of grid columns (`1`–`20`, default: `4`). |
+| `--rows <n>` | Number of grid rows (`1`–`20`, default: `3`). |
+| `--tile-width <px>` | Tile width in pixels, preserving aspect ratio with even height (default: `480`). |
+| `--no-timestamps` | Omit burned-in timestamp labels (`MM:SS.d`) on tiles. |
+| `--out <path>` | Explicit output JPEG path (defaults to `<stem>_sheet.jpg`, or `<stem>_sheet_<from>-<to>.jpg` for a range). |
+| `--ffmpeg <path>` | Path to the `ffmpeg` executable. |
+| `--ffprobe <path>` | Path to the `ffprobe` executable. |
+| `--json` | Write the contact sheet metadata JSON object to stdout. |
+
+- **Sampling & output:** Samples `cols * rows` evenly spaced timestamps across the clip or `[fromSec, toSec]` range in left-to-right, top-to-bottom order. Without `--json`, stdout prints `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` and stderr prints a summary line. With `--json`, stdout prints `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+
 ## Spatial archive
 
 ### Scan a recording library
@@ -374,6 +397,7 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `archive_get_sharpness` | Query stored sharpness timelines offline (bounded) or export full NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, default 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Probe a clip and return telemetry summary, shot segments, and sampled track records | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, default 100) |
 | `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores | `videoPath`, `at` (string or array), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Generate a tiled JPEG contact sheet with optional timestamp labels and per-tile metadata | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters | `outputPath`, `ranges?` or `filters?` |
 | `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

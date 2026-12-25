@@ -5,18 +5,19 @@ Feature: Query the archive through the MCP server
   Scenario: The MCP server offers the archive, clip, and rendering tools
     When an MCP client lists the available tools
     Then the MCP server offers these tools:
-      | tool                      |
-      | archive_scan              |
-      | archive_list_clips        |
-      | archive_list_flights      |
-      | archive_find_at_point     |
-      | archive_list_segments     |
-      | archive_analyze_sharpness |
-      | archive_get_sharpness     |
-      | clip_get_telemetry        |
-      | clip_extract_keyframes    |
-      | export_markers            |
-      | render_map_video          |
+      | tool                       |
+      | archive_scan               |
+      | archive_list_clips         |
+      | archive_list_flights       |
+      | archive_find_at_point      |
+      | archive_list_segments      |
+      | archive_analyze_sharpness  |
+      | archive_get_sharpness      |
+      | clip_get_telemetry         |
+      | clip_extract_keyframes     |
+      | clip_extract_contact_sheet |
+      | export_markers             |
+      | render_map_video           |
 
   Scenario: An agent lists archived clips
     Given an archive containing these indexed recordings:
@@ -122,6 +123,15 @@ Feature: Query the archive through the MCP server
     Then the sampled telemetry follows "Harbor Promenade"
     And "clip_extract_keyframes" reports 1 keyframe at that sample time
     And the reported keyframe file in "keyframes" is a decodable JPEG
+
+  Scenario: An agent generates a contact sheet for a real recording
+    Given an archive of real recordings inside the MCP allowed root:
+      | recording       | route            |
+      | harbor-pass.mp4 | Harbor Promenade |
+    When an MCP client finds a recording with "archive_find_at_point" within 150 meters of "Lakeside Pier"
+    And extracts a 2x2 contact sheet with "clip_extract_contact_sheet" to "sheets/overview.jpg"
+    Then "clip_extract_contact_sheet" reports a 2x2 grid of 4 tiles
+    And the reported contact sheet file in "sheets" is a decodable JPEG
 
   Rule: Strict input validation
 
