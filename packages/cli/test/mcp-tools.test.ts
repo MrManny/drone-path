@@ -234,7 +234,7 @@ describe('clip_extract_contact_sheet MCP tool', () => {
     const defaultLink = path.join(realRoot, 'clip_sheet.jpg');
     fs.symlinkSync(outsideFile, defaultLink);
     const validateOutPath = extractSpy.mock.calls[0][1].validateOutPath!;
-    expect(() => validateOutPath(defaultLink)).toThrow(/outside configured allowed roots/);
+    expect(() => validateOutPath(defaultLink)).toThrow(/outside allowed roots/);
   });
 
   it('rejects invalid grid or timestamp parameters in inputSchema', () => {
