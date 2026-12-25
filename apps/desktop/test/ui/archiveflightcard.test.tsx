@@ -132,6 +132,29 @@ describe('ArchiveFlightCard flight naming', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it.each([
+    { state: 'online', offline: false },
+    { state: 'offline', offline: true },
+  ])('opens the actions menu when an $state flight row is right-clicked', ({ offline }) => {
+    renderCard({ flight: makeFlight({}, offline), onStartRename: vi.fn(), onRenameFlight: vi.fn() });
+
+    expect(fireEvent.contextMenu(screen.getByText('0:30'))).toBe(false);
+    expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Edit Tags', 'Rename Flight']);
+  });
+
+  it('keeps the native context menu while a flight is being renamed', () => {
+    renderCard({
+      flight: makeFlight(),
+      renaming: true,
+      onStartRename: vi.fn(),
+      onCancelRename: vi.fn(),
+      onRenameFlight: vi.fn(),
+    });
+
+    expect(fireEvent.contextMenu(screen.getByRole('textbox'))).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('leaves tagging to the individual recordings of a multi-clip flight', () => {
     const [clip] = makeFlight().clips;
     const flight = makeFlight({ clips: [clip, { ...clip, path: '/clips/DJI_0002.MP4' }] });

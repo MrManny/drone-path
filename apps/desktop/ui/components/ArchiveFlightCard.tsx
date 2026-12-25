@@ -290,6 +290,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
     ? exactTags.some((exactTag) => archiveTagKey(exactTag) === archiveTagKey(primaryTag))
     : false;
   const canRename = onStartRename !== undefined && onRenameFlight !== undefined;
+  const hasMenu = canRename || !multiple;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -347,6 +348,11 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
         role={offlineSummary && !renaming ? 'group' : undefined}
         aria-describedby={offlineSummary && !renaming ? metaId : undefined}
         aria-label={offlineSummary && !renaming ? t('archiveWorkspace.offlineClipLabel', { name: displayName }) : undefined}
+        onContextMenu={(event) => {
+          if (!hasMenu || renaming) return;
+          event.preventDefault();
+          setMenuOpen(true);
+        }}
       >
         {renaming && onRenameFlight && onCancelRename ? (
           <FlightRenameForm
@@ -453,26 +459,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                   {extraTagCount > 0 ? <span className="archive-tag-more">+{extraTagCount}</span> : null}
                 </button>
               ) : null}
-              {!allOffline ? (
-                // A single recording's row already opens it, so only pointer users need this second target.
-                <button
-                  type="button"
-                  className="archive-flight-open-btn"
-                  data-archive-clip={multiple ? undefined : representative.path}
-                  disabled={actions.opening}
-                  aria-hidden={multiple ? undefined : true}
-                  tabIndex={multiple ? undefined : -1}
-                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
-                  title={t('atlasToolbar.openFlight')}
-                  onClick={() => {
-                    actions.onSelectClip(representative.path);
-                    actions.onOpenClip(representative.path);
-                  }}
-                >
-                  <ArrowRight size={14} aria-hidden="true" />
-                </button>
-              ) : null}
-              {canRename || !multiple ? (
+              {hasMenu ? (
                 <div className="archive-flight-menu-wrap" ref={menuWrapRef}>
                   <button
                     type="button"
@@ -534,6 +521,25 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                     </div>
                   ) : null}
                 </div>
+              ) : null}
+              {!allOffline ? (
+                // A single recording's row already opens it, so only pointer users need this second target.
+                <button
+                  type="button"
+                  className="archive-flight-open-btn"
+                  data-archive-clip={multiple ? undefined : representative.path}
+                  disabled={actions.opening}
+                  aria-hidden={multiple ? undefined : true}
+                  tabIndex={multiple ? undefined : -1}
+                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
+                  title={t('atlasToolbar.openFlight')}
+                  onClick={() => {
+                    actions.onSelectClip(representative.path);
+                    actions.onOpenClip(representative.path);
+                  }}
+                >
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
               ) : null}
             </div>
           </>
