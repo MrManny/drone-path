@@ -37,7 +37,7 @@ Survole une fiche ou une ligne d’enregistrement dépliée, ou sélectionne-la 
 
 ## Étiquettes des enregistrements
 
-Tu peux attribuer librement des étiquettes aux enregistrements indexés. Clique sur l’icône d’étiquette de la fiche pour ouvrir l’éditeur. Pour un vol à plusieurs clips, déplie d’abord la fiche. Le champ **Ajouter une étiquette** propose les mêmes suggestions que la recherche. Choisis une suggestion ou appuie sur **Entrée** sans en sélectionner pour ajouter ta saisie. Sépare plusieurs étiquettes par des virgules. Clique sur **×** à côté d’une étiquette pour la retirer.
+Tu peux attribuer librement des étiquettes aux enregistrements indexés. Ouvre le menu **⋯** de la fiche et choisis **Modifier les étiquettes**. Pour un vol à plusieurs clips, déplie plutôt la fiche et clique sur l’icône d’étiquette à côté d’un clip. Le champ **Ajouter une étiquette** propose les mêmes suggestions que la recherche. Choisis une suggestion ou appuie sur **Entrée** sans en sélectionner pour ajouter ta saisie. Sépare plusieurs étiquettes par des virgules. Clique sur **×** à côté d’une étiquette pour la retirer.
 
 ![Le champ d’ajout de l’éditeur suggère Harbor approach](../../images/app-archive-tag-editor.jpg)
 

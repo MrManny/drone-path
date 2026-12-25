@@ -1162,16 +1162,23 @@ export class DesktopAppDriver {
     await page.locator('.desktop-mode-switcher').getByRole('tab', { name: mode, exact: true }).click({ timeout: UI_WAIT_MS });
   }
 
+  private async chooseFlightAction(flightName: string, action: string): Promise<void> {
+    // Row actions take clicks only while the pointer is over their row.
+    await this.openClipButton(flightName).hover({ timeout: UI_WAIT_MS });
+    await this.sidepane().getByRole('button', { name: `Actions for ${flightName}`, exact: true }).click({ timeout: UI_WAIT_MS });
+    await this.sidepane().getByRole('menuitem', { name: action, exact: true }).click({ timeout: UI_WAIT_MS });
+  }
+
   async renameFlight(recordingName: string, newName: string): Promise<void> {
-    await this.sidepane().getByRole('button', { name: `Rename ${recordingName}`, exact: true }).click({ timeout: UI_WAIT_MS });
+    await this.chooseFlightAction(recordingName, 'Rename Flight');
     const input = this.sidepane().locator('.archive-flight-rename-form input');
     await input.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     await input.fill(newName);
     await input.press('Enter');
-    await this.sidepane().locator('.archive-flight-title.is-custom-name', { hasText: newName }).waitFor({
-      state: 'visible',
-      timeout: UI_WAIT_MS,
-    });
+  }
+
+  async assertFlightListed(name: string): Promise<void> {
+    await this.openClipButton(name).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async choose(label: string): Promise<void> {
@@ -1715,7 +1722,7 @@ export class DesktopAppDriver {
   }
 
   async openTagEditor(recording: string): Promise<void> {
-    await this.sidepane().getByRole('button', { name: `Edit tags for ${recording}`, exact: true }).click();
+    await this.chooseFlightAction(recording, 'Edit Tags');
   }
 
   async addRecordingTag(tag: string): Promise<void> {

@@ -260,6 +260,8 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const t = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { clips } = flight;
   const tags = [...new Map(clips.flatMap(({ tags: clipTags }) => clipTags ?? []).map((tag) => [archiveTagKey(tag), tag])).values()];
   const primaryTag = tags[0] ?? null;
@@ -291,6 +293,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
 
   useEffect(() => {
     if (!menuOpen) return;
+    menuRef.current?.scrollIntoView?.({ block: 'nearest' });
     function onPointerDown(event: PointerEvent) {
       if (menuWrapRef.current && !menuWrapRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
@@ -300,6 +303,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
       if (event.key === 'Escape') {
         event.stopPropagation();
         setMenuOpen(false);
+        menuTriggerRef.current?.focus();
       }
     }
     document.addEventListener('pointerdown', onPointerDown);
@@ -413,11 +417,6 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
               </span>
               {multiple ? (
                 <ChevronDown size={14} className="archive-flight-chevron" aria-hidden="true" />
-              ) : !allOffline ? (
-                <span className="archive-flight-open-btn" aria-hidden="true">
-                  <span>{t('atlasToolbar.openFlight')}</span>
-                  <ArrowRight size={12} />
-                </span>
               ) : null}
             </button>
 
@@ -435,34 +434,55 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                   {extraTagCount > 0 ? <span className="archive-tag-more">+{extraTagCount}</span> : null}
                 </button>
               ) : null}
-              {canRename ? (
-                <>
+              {!allOffline ? (
+                // A single recording's row already opens it, so only pointer users need this second target.
+                <button
+                  type="button"
+                  className="archive-flight-open-btn"
+                  disabled={actions.opening}
+                  aria-hidden={multiple ? undefined : true}
+                  tabIndex={multiple ? undefined : -1}
+                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
+                  title={t('atlasToolbar.openFlight')}
+                  onClick={() => {
+                    actions.onSelectClip(representative.path);
+                    actions.onOpenClip(representative.path);
+                  }}
+                >
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              ) : null}
+              {canRename || !multiple ? (
+                <div className="archive-flight-menu-wrap" ref={menuWrapRef}>
                   <button
                     type="button"
-                    className="archive-flight-action archive-flight-rename"
-                    aria-label={t('archiveWorkspace.renameFlightLabel', { flight: displayName })}
-                    title={t('archiveWorkspace.renameFlight')}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onStartRename(flight.flightId);
-                    }}
+                    ref={menuTriggerRef}
+                    className="archive-flight-action"
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    aria-label={t('archiveWorkspace.flightActionsLabel', { flight: displayName })}
+                    title={t('archiveWorkspace.flightActions')}
+                    onClick={() => setMenuOpen((open) => !open)}
                   >
-                    <Pencil size={13} aria-hidden="true" />
+                    <MoreHorizontal size={14} aria-hidden="true" />
                   </button>
-                  <div className="archive-flight-menu-wrap" ref={menuWrapRef}>
-                    <button
-                      type="button"
-                      className="archive-flight-action archive-flight-more"
-                      aria-haspopup="menu"
-                      aria-expanded={menuOpen}
-                      aria-label={t('archiveWorkspace.flightActionsLabel', { flight: displayName })}
-                      title={t('archiveWorkspace.flightActions')}
-                      onClick={() => setMenuOpen((open) => !open)}
-                    >
-                      <MoreHorizontal size={13} aria-hidden="true" />
-                    </button>
-                    {menuOpen ? (
-                      <div className="archive-flight-menu" role="menu">
+                  {menuOpen ? (
+                    <div className="archive-flight-menu" role="menu" ref={menuRef}>
+                      {!multiple ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="archive-flight-menu-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            actions.onEditTags(representative.path);
+                          }}
+                        >
+                          <Tag size={13} aria-hidden="true" />
+                          <span>{t('archiveTags.edit')}</span>
+                        </button>
+                      ) : null}
+                      {canRename ? (
                         <button
                           type="button"
                           role="menuitem"
@@ -475,40 +495,24 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                           <Pencil size={13} aria-hidden="true" />
                           <span>{t('archiveWorkspace.renameFlight')}</span>
                         </button>
-                        {customName ? (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="archive-flight-menu-item"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              void onRenameFlight(flight.flightId, null);
-                            }}
-                          >
-                            <X size={13} aria-hidden="true" />
-                            <span>{t('archiveWorkspace.clearFlightName')}</span>
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </>
-              ) : null}
-              {!multiple ? <EditTags clip={representative} actions={actions} /> : null}
-              {multiple && !allOffline ? (
-                <button
-                  type="button"
-                  className="archive-flight-open-btn"
-                  disabled={actions.opening}
-                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
-                  onClick={() => {
-                    actions.onSelectClip(representative.path);
-                    actions.onOpenClip(representative.path);
-                  }}
-                >
-                  <span>{t('atlasToolbar.openFlight')}</span>
-                  <ArrowRight size={12} aria-hidden="true" />
-                </button>
+                      ) : null}
+                      {canRename && customName ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="archive-flight-menu-item"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            void onRenameFlight(flight.flightId, null);
+                          }}
+                        >
+                          <X size={13} aria-hidden="true" />
+                          <span>{t('archiveWorkspace.clearFlightName')}</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </>

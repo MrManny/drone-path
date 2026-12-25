@@ -4170,24 +4170,6 @@ button.archive-tag-icon:active:not(:disabled):not([aria-disabled='true']) {
   pointer-events: none;
   z-index: 1;
 }
-.archive-flight-summary > .archive-clip-tag {
-  flex: none;
-  min-width: 26px;
-  min-height: 26px;
-  margin: 0 4px 0 0;
-  color: var(--text-3);
-  opacity: 0.45;
-}
-.archive-flight-summary:hover > .archive-clip-tag,
-.archive-flight-summary:focus-within > .archive-clip-tag,
-.archive-flight-summary > .archive-clip-tag[aria-expanded='true'] {
-  opacity: 1;
-}
-.archive-flight-summary > .archive-clip-tag:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--surface-3);
-  border-color: transparent;
-}
 .archive-flight-button {
   display: flex;
   flex: 1 1 auto;
@@ -6555,6 +6537,7 @@ button.desktop-mode-tab.is-active:focus-visible {
   flex: none;
   width: 26px;
   height: 26px;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -6605,6 +6588,7 @@ button.desktop-mode-tab.is-active:focus-visible {
 .archive-flight-menu-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 28px;
@@ -6684,25 +6668,20 @@ button.desktop-mode-tab.is-active:focus-visible {
 .archive-flight-open-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   flex: none;
-  min-height: 26px;
-  padding: 0 9px;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion) var(--ease), background var(--motion) var(--ease);
-}
-
-.archive-flight-button > .archive-flight-open-btn {
-  display: none;
 }
 
 .archive-flight:hover .archive-flight-open-btn,
@@ -6711,13 +6690,6 @@ button.desktop-mode-tab.is-active:focus-visible {
 .archive-flight.has-menu-open .archive-flight-open-btn {
   opacity: 1;
   pointer-events: auto;
-}
-
-.archive-flight:hover .archive-flight-button > .archive-flight-open-btn,
-.archive-flight.is-selected .archive-flight-button > .archive-flight-open-btn,
-.archive-flight:focus-within .archive-flight-button > .archive-flight-open-btn,
-.archive-flight.has-menu-open .archive-flight-button > .archive-flight-open-btn {
-  display: inline-flex;
 }
 
 .archive-flight-open-btn:hover:not(:disabled) {

@@ -37,8 +37,9 @@ Rest the pointer on a flight card or an expanded recording row, or use the keybo
 
 ## Recording tags
 
-Tags are freeform labels for indexed recordings. Select the tag icon on a recording card
-to open its editor. For a flight with multiple recordings, expand the card first. Type in
+Tags are freeform labels for indexed recordings. Open the **⋯** menu on a
+flight card and choose **Edit Tags**. For a flight with multiple recordings, expand the
+card and select the tag icon next to a recording instead. Type in
 **Add a tag** to see the same suggestions as in Archive search. Pick a suggestion, or
 press **Enter** without highlighting a suggestion to add what you typed (separate multiple
 tags with commas). Use the **×** next to a tag in the editor to remove it.
