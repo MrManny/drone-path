@@ -5,19 +5,19 @@ Feature: Query the archive through the MCP server
   Scenario: The MCP server offers the archive, clip, and rendering tools
     When an MCP client lists the available tools
     Then the MCP server offers these tools:
-      | tool                      |
-      | archive_scan              |
-      | archive_list_clips        |
-      | archive_list_flights      |
-      | archive_find_at_point     |
-      | archive_list_segments     |
-      | archive_analyze_sharpness |
-      | archive_get_sharpness     |
+      | tool                       |
+      | archive_scan               |
+      | archive_list_clips         |
+      | archive_list_flights       |
+      | archive_find_at_point      |
+      | archive_list_segments      |
+      | archive_analyze_sharpness  |
+      | archive_get_sharpness      |
       | clip_get_telemetry         |
       | clip_extract_keyframes     |
       | clip_extract_contact_sheet |
       | export_markers             |
-      | render_map_video          |
+      | render_map_video           |
 
   Scenario: An agent lists archived clips
     Given an archive containing these indexed recordings:

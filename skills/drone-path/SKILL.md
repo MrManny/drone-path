@@ -98,9 +98,9 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
 - Always set `--out-dir`. Otherwise stills are written next to the source video.
 - To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
   `clip.path` as the video.
-- To browse an unfamiliar clip before picking timestamps, run `contact-sheet <video> --json`
-  (or MCP `clip_extract_contact_sheet`): it renders a timestamped grid (`4x3` by default)
-  and returns `{ path, width, height, cols, rows, fromSec, toSec, tiles }`, where each tile
+- To browse an unfamiliar clip before picking timestamps, run `contact-sheet <video> --json`.
+  It renders a timestamped grid (`4x3` by default) and returns
+  `{ path, width, height, cols, rows, fromSec, toSec, tiles }`, where each tile
   maps `{ index, row, col, tSec, frame }` for drilling into a `--from`/`--to` sub-range or
   `extract-frame`.
 
