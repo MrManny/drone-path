@@ -262,6 +262,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuReturnRef = useRef<HTMLElement | null>(null);
   const { clips } = flight;
   const tags = [...new Map(clips.flatMap(({ tags: clipTags }) => clipTags ?? []).map((tag) => [archiveTagKey(tag), tag])).values()];
   const primaryTag = tags[0] ?? null;
@@ -305,7 +306,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
       if (event.key === 'Escape') {
         event.stopPropagation();
         setMenuOpen(false);
-        menuTriggerRef.current?.focus();
+        menuReturnRef.current?.focus();
       }
     }
     document.addEventListener('pointerdown', onPointerDown);
@@ -351,6 +352,10 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
         onContextMenu={(event) => {
           if (!hasMenu || renaming) return;
           event.preventDefault();
+          if (menuOpen) return;
+          const focused = document.activeElement;
+          menuReturnRef.current =
+            focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : menuTriggerRef.current;
           setMenuOpen(true);
         }}
       >
@@ -469,7 +474,10 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                     aria-expanded={menuOpen}
                     aria-label={t('archiveWorkspace.flightActionsLabel', { flight: displayName })}
                     title={t('archiveWorkspace.flightActions')}
-                    onClick={() => setMenuOpen((open) => !open)}
+                    onClick={() => {
+                      menuReturnRef.current = menuTriggerRef.current;
+                      setMenuOpen((open) => !open);
+                    }}
                   >
                     <MoreHorizontal size={14} aria-hidden="true" />
                   </button>

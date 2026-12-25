@@ -142,6 +142,17 @@ describe('ArchiveFlightCard flight naming', () => {
     expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Edit Tags', 'Rename Flight']);
   });
 
+  it('returns focus to the flight row when Escape closes a right-click menu', () => {
+    renderCard({ flight: makeFlight() });
+    const row = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    row.focus();
+    fireEvent.contextMenu(row);
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Edit Tags' }));
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(row);
+  });
+
   it('keeps the native context menu while a flight is being renamed', () => {
     renderCard({
       flight: makeFlight(),
