@@ -1175,10 +1175,10 @@ export class DesktopAppDriver {
     await input.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     await input.fill(newName);
     await input.press('Enter');
-  }
-
-  async assertFlightListed(name: string): Promise<void> {
-    await this.openClipButton(name).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    await this.sidepane().locator('.archive-flight-title.is-custom-name', { hasText: newName }).waitFor({
+      state: 'visible',
+      timeout: UI_WAIT_MS,
+    });
   }
 
   async choose(label: string): Promise<void> {

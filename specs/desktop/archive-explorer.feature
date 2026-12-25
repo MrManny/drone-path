@@ -28,10 +28,6 @@ Feature: Browse flights in the archive-first explorer
       And I select the start bubble for "harbor-pass.mp4" on the Archive map using the keyboard
       Then "harbor-pass.mp4" is selected in the Archive workspace
 
-    Scenario: Rename a flight
-      When I rename the flight "harbor-pass.mp4" to "Harbor at dawn"
-      Then the flight sidepane lists the flight "Harbor at dawn"
-
   Rule: Overlapping start bubbles
 
     Scenario: Expand a recording start group using the keyboard

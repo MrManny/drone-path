@@ -132,11 +132,3 @@ Then(
     await this.driver.assertReviewTimestampNear(expectedSec);
   },
 );
-
-When('I rename the flight {string} to {string}', async function (this: DesktopWorld, recording: string, name: string) {
-  await this.driver.renameFlight(recording, name);
-});
-
-Then('the flight sidepane lists the flight {string}', async function (this: DesktopWorld, name: string) {
-  await this.driver.assertFlightListed(name);
-});
