@@ -104,11 +104,32 @@ describe('ArchiveFlightCard flight naming', () => {
     const menuButton = screen.getByRole('button', { name: 'Actions for DJI_0001.MP4' });
 
     fireEvent.click(menuButton);
-    screen.getByRole('menuitem', { name: 'Edit Tags' }).focus();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(menuButton);
+  });
+
+  it('moves through the actions menu with the keyboard and closes it on Tab', () => {
+    renderCard({ flight: makeFlight(), onStartRename: vi.fn(), onRenameFlight: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for DJI_0001.MP4' }));
+    const tags = screen.getByRole('menuitem', { name: 'Edit Tags' });
+    const rename = screen.getByRole('menuitem', { name: 'Rename Flight' });
+    expect(document.activeElement).toBe(tags);
+
+    for (const [key, target] of [
+      ['ArrowDown', rename],
+      ['ArrowDown', tags],
+      ['ArrowUp', rename],
+      ['Home', tags],
+      ['End', rename],
+    ] as const) {
+      fireEvent.keyDown(document.activeElement!, { key });
+      expect(document.activeElement).toBe(target);
+    }
+
+    fireEvent.keyDown(rename, { key: 'Tab' });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('leaves tagging to the individual recordings of a multi-clip flight', () => {

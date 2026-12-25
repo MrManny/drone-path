@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, FolderOpen, MoreHorizontal, Pencil, Tag, X } from 'lucide-react';
 
@@ -294,6 +294,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   useEffect(() => {
     if (!menuOpen) return;
     menuRef.current?.scrollIntoView?.({ block: 'nearest' });
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     function onPointerDown(event: PointerEvent) {
       if (menuWrapRef.current && !menuWrapRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
@@ -313,6 +314,24 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [menuOpen]);
+
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Tab') {
+      setMenuOpen(false);
+      return;
+    }
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const current = items.findIndex((item) => item === document.activeElement);
+    let next: number;
+    if (event.key === 'ArrowDown') next = (current + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[next].focus();
+  }
 
   return (
     <li
@@ -468,7 +487,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                     <MoreHorizontal size={14} aria-hidden="true" />
                   </button>
                   {menuOpen ? (
-                    <div className="archive-flight-menu" role="menu" ref={menuRef}>
+                    <div className="archive-flight-menu" role="menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
                       {!multiple ? (
                         <button
                           type="button"
@@ -504,6 +523,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                           className="archive-flight-menu-item"
                           onClick={() => {
                             setMenuOpen(false);
+                            menuTriggerRef.current?.focus();
                             void onRenameFlight(flight.flightId, null);
                           }}
                         >
