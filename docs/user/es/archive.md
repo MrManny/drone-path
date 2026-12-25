@@ -37,7 +37,7 @@ Pasa el puntero por una tarjeta o una fila de grabación desplegada, o enfócala
 
 ## Etiquetas de grabaciones
 
-Puedes asignar etiquetas libres a las grabaciones indexadas. Pulsa el icono de etiqueta de la tarjeta para abrir el editor. Si el vuelo tiene varias grabaciones, despliega primero la tarjeta. Escribe en **Añadir una etiqueta** para ver las mismas sugerencias que en la búsqueda. Elige una o pulsa **Intro** sin resaltar ninguna para añadir el texto escrito. Separa varias etiquetas con comas. Pulsa **×** junto a una etiqueta para quitarla.
+Puedes asignar etiquetas libres a las grabaciones indexadas. Abre el menú **⋯** de la tarjeta, o haz clic derecho en ella, y elige **Editar etiquetas**. Si el vuelo tiene varias grabaciones, despliega la tarjeta y pulsa el icono de etiqueta junto a una grabación. Escribe en **Añadir una etiqueta** para ver las mismas sugerencias que en la búsqueda. Elige una o pulsa **Intro** sin resaltar ninguna para añadir el texto escrito. Separa varias etiquetas con comas. Pulsa **×** junto a una etiqueta para quitarla.
 
 ![El editor sugiere Harbor approach al añadir una etiqueta](../../images/app-archive-tag-editor.jpg)
 

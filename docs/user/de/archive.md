@@ -37,7 +37,7 @@ Lasse den Mauszeiger auf einem Flugeintrag oder einer aufgeklappten Aufnahmezeil
 
 ## Aufnahme-Tags
 
-Tags sind frei wählbare Bezeichnungen für indexierte Aufnahmen. Öffne den Editor über das Tag-Symbol einer Aufnahme. Klappe Flüge mit mehreren Aufnahmen zuerst auf. Gib unter **Tag hinzufügen** Text ein, um dieselben Vorschläge wie in der Archivsuche zu sehen. Wähle einen Vorschlag oder drücke ohne markierten Vorschlag **Enter**, um die Eingabe zu übernehmen. Trenne mehrere Tags durch Kommas. Mit **×** neben einem Tag entfernst du es.
+Tags sind frei wählbare Bezeichnungen für indexierte Aufnahmen. Öffne das Menü **⋯** eines Flugs, auch per Rechtsklick auf den Flug, und wähle **Tags bearbeiten**. Klappe Flüge mit mehreren Aufnahmen stattdessen auf und wähle das Tag-Symbol neben einer Aufnahme. Gib unter **Tag hinzufügen** Text ein, um dieselben Vorschläge wie in der Archivsuche zu sehen. Wähle einen Vorschlag oder drücke ohne markierten Vorschlag **Enter**, um die Eingabe zu übernehmen. Trenne mehrere Tags durch Kommas. Mit **×** neben einem Tag entfernst du es.
 
 ![Der Tag-Editor schlägt Harbor approach vor](../../images/app-archive-tag-editor.jpg)
 
