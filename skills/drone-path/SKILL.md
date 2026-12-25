@@ -1,6 +1,6 @@
 ---
 name: drone-path
-description: Use Drone Path with local DJI MP4 footage via its MCP server or CLI to find clips by date, place, camera view, or shot type; get GPS position, altitude, or camera direction at a timestamp; extract JPEG stills; render flight-path map overlays; and export tracks, NLE markers, or maps.
+description: Use Drone Path with local DJI MP4 footage via its MCP server or CLI to find clips by date, place, camera view, or shot type; get GPS position, altitude, or camera direction at a timestamp; extract JPEG stills; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM telemetry for scouting and edit planning on DJI footage.
 ---
 
 ## Drone Path CLI
@@ -14,7 +14,8 @@ a Chromium browser (Chrome or Edge) and internet access for uncached map tiles.
 
 Drone Path reads `.mp4` recordings, not photos. Telemetry comes from the embedded
 DJI CAM-meta (DVTM) stream, or from a matching `.SRT` sidecar next to the video
-when that stream is absent.
+when that stream is absent. Scouting, cut-point selection, and motion or
+altitude checks need no stream parsing — the commands below cover them.
 
 ### Choose a command
 
@@ -38,7 +39,11 @@ Prefix each command with `npx drone-path@latest`.
 | Serve MCP tools over stdio | `mcp --allow-root <dirs...>` |
 
 Segment types are `takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`,
-`gimbal-reveal`, and `reposition`. Add `--redact-launch <m>` to track and HTML
+`gimbal-reveal`, and `reposition`. `--segment-type` or `--min-smoothness` make
+`archive list` return shot segments; each entry carries `type`,
+`startSec`–`endSec`, `smoothness`, `meanSpeedMps`, `meanYawRateDegPerSec`, and
+the recording under `clip` — enough to reject static or rotation-heavy material
+before extracting stills. Add `--redact-launch <m>` to track and HTML
 map exports to hide launch and landing locations. Use `--help` only for options
 not shown here.
 
@@ -83,6 +88,12 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
   check `video.durationSec` from `archive list --json` first.
 - Browse at `--max-width 1280`, then extract the chosen moments again without it
   for full resolution before cropping or judging small details.
+- `--sharpness` adds a `sharpness` object to each JSON entry; `sharpnessScore`
+  is higher-is-sharper but `null` when the frame is too blurry or featureless
+  to score — treat `null` as a reject.
+- To profile motion or altitude across a window, sample every one or two
+  seconds (`--at 44,45,46,47,48`) and read the telemetry each entry carries —
+  no map rendering needed.
 - Always set `--out-dir`. Otherwise stills are written next to the source video.
 - To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
   `clip.path` as the video.
