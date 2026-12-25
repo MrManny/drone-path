@@ -439,6 +439,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                 <button
                   type="button"
                   className="archive-flight-open-btn"
+                  data-archive-clip={multiple ? undefined : representative.path}
                   disabled={actions.opening}
                   aria-hidden={multiple ? undefined : true}
                   tabIndex={multiple ? undefined : -1}

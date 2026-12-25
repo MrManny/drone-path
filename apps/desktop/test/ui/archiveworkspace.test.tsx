@@ -246,6 +246,26 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(screen.getByRole('heading', { name: 'Combined Flight Tracks' })).toBeTruthy();
   });
 
+  it('returns focus to the flight after opening it from its Open icon', async () => {
+    const [clip] = MULTI_CLIP_FLIGHT.clips;
+    installArchiveBridge({
+      initialRoots: [ONLINE_ROOT],
+      queryResult: { totalCount: 1, offlineCount: 0, offlineRoots: [], flights: [{ flightId: 'flight-single', clips: [clip] }] },
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Open DJI_0010.MP4 in Review' });
+    const open = screen.getByTitle('Open');
+    open.focus();
+    fireEvent.click(open);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0010.MP4 in Review' })),
+    );
+  });
+
   it('keeps the persistent Folders popover accessible across modes with add, rescan, remove, and cleanup', async () => {
     const { bridge } = installArchiveBridge({ initialRoots: [ONLINE_ROOT, OFFLINE_ROOT] });
     render(<Page />);
