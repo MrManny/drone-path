@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createTranslator, decimalSeparator, fixed, formatNumber } from '../shared/desktop-i18n/core.js';
+import { createTranslator, decimalSeparator, fixed, formatNumber, locales, resolveLocale } from '../shared/desktop-i18n/core.js';
 import type { Catalog } from '../shared/desktop-i18n/core.js';
 
 const CATALOG: Catalog = {
@@ -13,7 +13,7 @@ describe('createTranslator number formatting', () => {
   describe.for([
     { locale: 'en', count: '1,234 recordings', km: '2.5 km', whole: '3.0 km', meters: '1,500.25 m' },
     { locale: 'de', count: '1.234 recordings', km: '2,5 km', whole: '3,0 km', meters: '1.500,25 m' },
-    { locale: 'fr', count: '1\u202f234 recordings', km: '2,5 km', whole: '3,0 km', meters: '1\u202f500,25 m' },
+    { locale: 'es', count: '1234 recordings', km: '2,5 km', whole: '3,0 km', meters: '1500,25 m' },
   ] as const)('in $locale', ({ locale, count, km, whole, meters }) => {
     const t = createTranslator(locale, CATALOG);
 
@@ -55,7 +55,7 @@ describe('formatNumber and decimalSeparator', () => {
   it.for([
     { locale: 'en', separator: '.', speed: '2.6', alt: '1,234' },
     { locale: 'de', separator: ',', speed: '2,6', alt: '1.234' },
-    { locale: 'ja', separator: '.', speed: '2.6', alt: '1,234' },
+    { locale: 'es', separator: ',', speed: '2,6', alt: '1234' },
   ] as const)('formats bare readouts in $locale', ({ locale, separator, speed, alt }) => {
     expect(decimalSeparator(locale)).toBe(separator);
     expect(formatNumber(locale, 2.56, { fractionDigits: 1 })).toBe(speed);
@@ -68,5 +68,20 @@ describe('formatNumber and decimalSeparator', () => {
   it('follows the locale minimum grouping digits', () => {
     expect(formatNumber('es', 1234)).toBe('1234');
     expect(formatNumber('es', 12345)).toBe('12.345');
+  });
+});
+
+describe('supported locales and retired-preference fallback', () => {
+  it('exposes only en, de, and es', () => {
+    expect([...locales].sort()).toEqual(['de', 'en', 'es']);
+  });
+
+  it.each([
+    ['ja', ['de-DE'], 'de'],
+    ['fr', ['es-ES'], 'es'],
+    ['ja', ['ja-JP'], 'en'],
+    ['fr', ['fr-FR'], 'en'],
+  ] as const)('falls back cleanly when saved preference %s is retired (system %j -> %s)', (preference, system, expected) => {
+    expect(resolveLocale(preference, system)).toBe(expected);
   });
 });

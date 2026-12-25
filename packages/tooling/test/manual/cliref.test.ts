@@ -51,7 +51,7 @@ describe('generateCliReference', () => {
 });
 
 describe('the checked-in CLI reference', () => {
-  it.each(['de', 'es', 'fr', 'ja'] as const)('keeps the %s reference current', (locale) => {
+  it.each(['de', 'es'] as const)('keeps the %s reference current', (locale) => {
     const file = path.join(root, 'docs', 'user', locale, 'cli-reference.md');
     expect(fs.readFileSync(file, 'utf8')).toBe(generateCliReference(locale));
   });

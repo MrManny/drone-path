@@ -145,7 +145,7 @@ describe('timelineTime', () => {
   it.for([
     { locale: 'en', time: 1.5, want: '0:01.5' },
     { locale: 'de', time: 1.5, want: '0:01,5' },
-    { locale: 'fr', time: 61.96, want: '1:02,0' },
+    { locale: 'es', time: 61.96, want: '1:02,0' },
   ] as const)('shows $time s as $want for $locale', ({ locale, time, want }) => {
     expect(timelineTime(time, locale)).toBe(want);
   });

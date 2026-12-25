@@ -91,15 +91,17 @@ describe('createShellController settings and language persistence', () => {
       stateStore: store,
     });
 
-    expect(() => controller.ipc.saveLanguage('fr')).toThrow('cannot write app state');
+    expect(() => controller.ipc.saveLanguage('es')).toThrow('cannot write app state');
     expect(controller.ipc.getLanguage()).toEqual({ preference: 'de', locale: 'de' });
   });
 
-  it('rejects unsupported locales before writing state', () => {
+  it('rejects unsupported and retired locales before writing state', () => {
     const { store, writeSpy } = makeStore();
     const { controller } = makeController({ stateStore: store });
 
-    expect(() => controller.ipc.saveLanguage('und')).toThrow('invalid app language');
+    for (const invalid of ['und', 'ja', 'fr']) {
+      expect(() => controller.ipc.saveLanguage(invalid)).toThrow('invalid app language');
+    }
     expect(writeSpy).not.toHaveBeenCalled();
   });
 

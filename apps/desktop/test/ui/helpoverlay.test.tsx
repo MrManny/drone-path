@@ -66,7 +66,7 @@ describe('HelpOverlay', () => {
     expect(screen.getAllByRole('link', { name: 'CLI usage' })).toHaveLength(1);
   });
 
-  it.each(['de', 'es', 'fr', 'ja'] as const)('reads the %s manual offline', async (locale) => {
+  it.each(['de', 'es'] as const)('reads the %s manual offline', async (locale) => {
     await loadTranslator(locale);
     const bundle = MANUALS[locale];
     render(
