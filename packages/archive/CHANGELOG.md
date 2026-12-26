@@ -1,5 +1,14 @@
 # drone-path-archive
 
+## 2.7.0
+
+- **Fixed:** Open local SQLite archive databases in WAL (write-ahead log) mode
+  so Desktop, CLI, and MCP readers can keep reading while another process
+  commits a large scan instead of failing with `database is locked`.
+- **Updated:** Bound full-track rescan memory and read time to the scanned
+  folders by loading stored GPS tracks only for reused clips, and index
+  `clip_flights.split_from_key` to speed up bulk clip deletions.
+
 ## 2.6.1
 
 - **Fixed:** Reject paths beneath existing regular files uniformly on Windows in
