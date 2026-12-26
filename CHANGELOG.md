@@ -1,5 +1,37 @@
 # drone-path
 
+## 2.7.0
+
+### Core libraries
+
+- **New:** Add video contact sheet extraction (`extractContactSheet` in
+  `drone-path-core/contact-sheet`) to render a tiled JPEG grid with optional
+  timestamp overlays across a clip or time range in a single FFmpeg pass.
+- **Fixed:** Open local SQLite archive databases in WAL (write-ahead log) mode
+  in `drone-path-archive` so Desktop, CLI, and MCP readers can keep reading
+  while another process commits a large scan instead of failing with
+  `database is locked`.
+- **Updated:** Bound full-track archive rescan memory and read time to the
+  scanned folders by loading stored GPS tracks only for reused clips, and index
+  `clip_flights.split_from_key` to speed up bulk clip deletions.
+
+### CLI
+
+- **New:** Add the `drone-path contact-sheet <video>` CLI subcommand and the
+  `clip_extract_contact_sheet` MCP tool for generating tiled JPEG contact
+  sheets with configurable grid dimensions, time range, tile width, and
+  optional timestamps.
+
+### Desktop
+
+- **Updated:** Simplify Atlas flight rows to a **⋯** actions menu (**Edit
+  Tags**, **Rename Flight**, and **Clear Name** for named flights) and an
+  **Open** icon button, with right-click opening the same menu.
+- **Updated:** Retire the Japanese (`ja`) and French (`fr`) Desktop UI and user
+  manual translations; English (`en`), German (`de`), and Spanish (`es`) remain
+  supported, and saved `ja` or `fr` preferences fall back cleanly to a
+  supported system language or English.
+
 ## 2.6.1
 
 ### Core libraries

@@ -99,6 +99,18 @@ When enabled, each keyframe includes `sharpness: { sharpnessScore, edgeCoverage,
 
 See [Extract keyframes](docs/user/cli.md#extract-keyframes) in the CLI manual for full details.
 
+### Contact sheet extraction (`contact-sheet`)
+
+Render a tiled JPEG overview grid with optional timestamp overlays across a clip
+or time range in a single FFmpeg pass:
+
+```sh
+npx drone-path contact-sheet "my-flight.mp4" --cols 4 --rows 3 --tile-width 480 --json
+```
+
+See [Generate a contact sheet](docs/user/cli.md#generate-a-contact-sheet) in the
+CLI manual for grid, range, and MCP (`clip_extract_contact_sheet`) options.
+
 ### Drone Path skill for AI agents
 
 Use the [Drone Path skill](skills/drone-path/SKILL.md) to render map overlays,
@@ -165,7 +177,7 @@ desktop app as offline help:
 | [`packages/core`](packages/core/) | `drone-path-core` | Telemetry extraction (DVTM & SRT), spatial/gaze math, track & NLE exports, and tool discovery |
 | [`packages/archive`](packages/archive/) | `drone-path-archive` | Recording library indexing, spatial/gaze queries, flight grouping, and archive exports |
 | [`packages/engine`](packages/engine/) | `drone-path-engine` | Option vocabulary, map tiles, headless browser rendering, and video pipeline |
-| [`packages/cli`](packages/cli/) | `drone-path` | The `drone-path` command (`render`, `archive`, `mcp`, `extract-frame`) and typed CLI API |
+| [`packages/cli`](packages/cli/) | `drone-path` | The `drone-path` command (`render`, `archive`, `mcp`, `extract-frame`, `contact-sheet`) and typed CLI API |
 | [`packages/tooling`](packages/tooling/) | `drone-path-tooling` | Manual, JSON schema, CLI reference, and build identity generators |
 | [`apps/desktop`](apps/desktop/) | `drone-path-desktop` | Electron shell, Next.js UI, localization catalogs, and desktop packaging |
 

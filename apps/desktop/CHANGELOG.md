@@ -1,5 +1,15 @@
 # drone-path-desktop
 
+## 2.7.0
+
+- **Updated:** Simplify Atlas flight rows to a **⋯** actions menu (**Edit
+  Tags**, **Rename Flight**, and **Clear Name** for named flights) and an
+  **Open** icon button, with right-click opening the same menu.
+- **Updated:** Retire the Japanese (`ja`) and French (`fr`) Desktop UI and user
+  manual translations; English (`en`), German (`de`), and Spanish (`es`) remain
+  supported, and saved `ja` or `fr` preferences fall back cleanly to a
+  supported system language or English.
+
 ## 2.6.1
 
 - **New:** Click directly on the drone video in Player to pause and resume
