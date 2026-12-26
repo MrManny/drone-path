@@ -13,7 +13,9 @@ name: Specification ownership
 # The verdict is the `Specification ownership` commit status on the PR head.
 # Posting it needs `statuses: write`, which PR-head workflows never get, and a
 # required name with both a check run and a commit status needs both to pass,
-# so a PR adding its own job with that name cannot turn the gate green.
+# so a PR adding its own job with that name cannot turn the gate green once
+# this run has posted. Until then only the PR's job reports under that name;
+# that short window is accepted because every merge is manual.
 
 on:
   pull_request_target:
