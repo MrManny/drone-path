@@ -458,12 +458,12 @@ describe('export runner: the default run honors injected deps', () => {
       });
       runner.start(SOURCE, {
         outPath: path.join(dir, 'flight_map.mp4'),
-        config: { ...DEFAULT_CONFIG, tileCache: cacheDir },
+        config: { ...DEFAULT_CONFIG, style: 'topo', tileCache: cacheDir },
       });
     });
     const onDemand = Promise.all([
-      traffic.ensure('satellite', { z: 1, x: 0, y: 0 }),
-      traffic.ensure('satellite', { z: 1, x: 0, y: 1 }),
+      traffic.ensure('topo', { z: 1, x: 0, y: 0 }),
+      traffic.ensure('topo', { z: 1, x: 0, y: 1 }),
     ]);
     await vi.advanceTimersByTimeAsync(600000);
     const [result] = await Promise.all([outcome, onDemand]);

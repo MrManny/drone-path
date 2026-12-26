@@ -1,3 +1,4 @@
+import http from 'node:http';
 import path from 'node:path';
 import type * as childProcessModule from 'node:child_process';
 
@@ -65,27 +66,52 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
+function postFrame(url: string, body: Buffer): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(url, { method: 'POST' }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode ?? 0));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 vi.mock('playwright-core', () => ({
   chromium: {
     launch: async () => {
       if (mocks.launchFail) throw new Error('no chromium here');
       return ({
-        newPage: async () => ({
-          goto: async () => {},
-          waitForFunction: async () => {},
-          evaluate: async (_fn: unknown, arg?: unknown) => {
-            if (typeof arg === 'number') mocks.evaluatedFrames.push(arg);
-          },
-          screenshot: async () => {
-            mocks.screenshots++;
-            mocks.onScreenshot?.(mocks.screenshots);
-            if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
-              throw new Error('screenshot failed');
-            }
-            return Buffer.from(`frame-${mocks.screenshots}`);
-          },
-          close: async () => {},
-        }),
+        newPage: async () => {
+          let pageUrl = '';
+          return {
+            goto: async (url: string) => {
+              pageUrl = url;
+            },
+            waitForFunction: async () => {},
+            evaluate: async (_fn: unknown, arg?: unknown) => {
+              const frame =
+                typeof arg === 'number'
+                  ? arg
+                  : arg && typeof arg === 'object' && 'frame' in arg
+                    ? (arg as { frame: number }).frame
+                    : null;
+              if (frame === null) return;
+              mocks.evaluatedFrames.push(frame);
+              mocks.screenshots++;
+              mocks.onScreenshot?.(mocks.screenshots);
+              if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
+                throw new Error('screenshot failed');
+              }
+              const status = await postFrame(`${pageUrl}frame/${frame}`, Buffer.from(`frame-${frame}`));
+              if (status !== 200) {
+                throw new Error(`frame ${frame} upload failed with status ${status}`);
+              }
+            },
+            screenshot: async () => Buffer.alloc(0),
+            close: async () => {},
+          };
+        },
         close: async () => {},
       });
     },

@@ -204,8 +204,9 @@ describe('processRecording tile pre-warm', () => {
     const summary = await processRecording(VIDEO, config, () => {}, out, { deps });
 
     expect(warmed).toHaveLength(1);
+    const tel = telemetryFixture();
     expect(warmed[0]).toEqual(
-      planView(telemetryFixture().bbox, config.width, config.height, config).tiles,
+      planView(tel.bbox, config.width, config.height, config, frameChannelsOf(tel)).tiles,
     );
     expect(summary.tilesDownloaded).toBe(warmed[0].length);
   });

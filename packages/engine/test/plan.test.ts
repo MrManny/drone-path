@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeOverview, planView, zoomLimits } from '../src/plan.js';
+import { project } from 'drone-path-core/geo';
 import type { Bbox } from 'drone-path-core/geo';
 import { TILE_SOURCES } from '../src/tilesources.js';
 
@@ -64,6 +65,59 @@ describe('computeOverview', () => {
     });
     expect(r.zoom).toBe(18);
     expect(r.tiles.every((t) => t.z === 17)).toBe(true);
+  });
+
+  it('trims overview tiles to half-viewport plus one-tile buffer and covers every viewport corner', () => {
+    const r = computeOverview({ bbox: BBOX, width: 768, height: 768, zoomOverride: 17 });
+    // Before #958 this fetched 9x9 = 81 tiles; trimmed half-viewport + 1-tile pad is <= 36.
+    expect(r.tiles.length).toBeLessThanOrEqual(36);
+    const set = new Set(r.tiles.map((t) => `${t.x},${t.y}`));
+    for (const dx of [-384, 0, 384]) {
+      for (const dy of [-384, 0, 384]) {
+        const tx = Math.floor((r.centerPx.x + dx) / 256);
+        const ty = Math.floor((r.centerPx.y + dy) / 256);
+        expect(set.has(`${tx},${ty}`)).toBe(true);
+      }
+    }
+  });
+
+  it('selects corridor-only tiles along a diagonal follow track and drops empty corners', () => {
+    const lat = Array.from({ length: 100 }, (_, i) => 46.75 + (i / 99) * 0.01);
+    const lon = Array.from({ length: 100 }, (_, i) => 14.45 + (i / 99) * 0.015);
+    const diagBbox: Bbox = {
+      minLat: lat[0],
+      maxLat: lat[lat.length - 1],
+      minLon: lon[0],
+      maxLon: lon[lon.length - 1],
+    };
+    const bboxPlan = computeOverview({
+      bbox: diagBbox,
+      width: 768,
+      height: 768,
+      follow: true,
+      zoomOverride: 17,
+    });
+    const corridorPlan = computeOverview({
+      bbox: diagBbox,
+      width: 768,
+      height: 768,
+      follow: true,
+      zoomOverride: 17,
+      track: { lat, lon },
+    });
+    expect(corridorPlan.tiles.length).toBeLessThan(bboxPlan.tiles.length);
+    // Every track point's visible viewport corners must be covered.
+    const set = new Set(corridorPlan.tiles.map((t) => `${t.x},${t.y}`));
+    for (const i of [0, 25, 50, 75, 99]) {
+      const p = project(lon[i], lat[i], 17);
+      for (const dx of [-384, 384]) {
+        for (const dy of [-384, 384]) {
+          const tx = Math.floor((p.x + dx) / 256);
+          const ty = Math.floor((p.y + dy) / 256);
+          expect(set.has(`${tx},${ty}`)).toBe(true);
+        }
+      }
+    }
   });
 });
 

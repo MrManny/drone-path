@@ -30,7 +30,10 @@ async function rejected(promise: Promise<unknown>): Promise<Error> {
 
 function tileIndex(starts: string[], tile: { z: number; x: number; y: number }): number {
   return starts.findIndex((url) => {
-    const segs = url.split('/').slice(-3).map(Number);
+    const segs = url
+      .split('/')
+      .slice(-3)
+      .map((s) => Number(s.replace(/\.png$/, '')));
     return segs.includes(tile.z) && segs.includes(tile.x) && segs.includes(tile.y);
   });
 }
@@ -195,7 +198,7 @@ describe('createTileTraffic ensure', () => {
     expect(fetchStub).toHaveBeenCalledTimes(1);
   });
 
-  it('paces request starts at 2.0 per second', async () => {
+  it('paces topo request starts at 2.0 per second', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
     const starts: number[] = [];
@@ -208,7 +211,7 @@ describe('createTileTraffic ensure', () => {
     );
     const traffic = createTileTraffic(dir);
 
-    const pending = [0, 1, 2, 3].map((y) => traffic.ensure('satellite', { z: 1, x: 0, y }));
+    const pending = [0, 1, 2, 3].map((y) => traffic.ensure('topo', { z: 1, x: 0, y }));
     await vi.advanceTimersByTimeAsync(3000);
     await Promise.all(pending);
 
@@ -216,6 +219,31 @@ describe('createTileTraffic ensure', () => {
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(500);
     }
+  });
+
+  it('downloads satellite tiles with higher CDN concurrency than topo', async () => {
+    vi.useFakeTimers();
+    const dir = tmpDir();
+    const starts: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        starts.push(Date.now());
+        return new Response(new Uint8Array([1]), { status: 200 });
+      }),
+    );
+    const traffic = createTileTraffic(dir);
+
+    const pending = [0, 1, 2, 3, 4, 5, 6, 7].map((y) =>
+      traffic.ensure('satellite', { z: 4, x: 0, y }),
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    await Promise.all(pending);
+
+    expect(starts).toHaveLength(8);
+    // First 6 start in the first 250ms window; remaining 2 start in the next window.
+    expect(starts[5] - starts[0]).toBeLessThan(250);
+    expect(starts[6] - starts[0]).toBeGreaterThanOrEqual(250);
   });
 
   it('paces retries at the same polite rate', async () => {
@@ -395,8 +423,8 @@ describe('createTileTraffic stream', () => {
     );
     const traffic = createTileTraffic(dir);
 
-    const warm = traffic.stream({ style: 'satellite', tiles: [T0, T1, T2, T3] });
-    const onDemand = traffic.ensure('satellite', T4);
+    const warm = traffic.stream({ style: 'topo', tiles: [T0, T1, T2, T3] });
+    const onDemand = traffic.ensure('topo', T4);
     await vi.advanceTimersByTimeAsync(3000);
     await Promise.all([warm, onDemand]);
 
@@ -404,7 +432,7 @@ describe('createTileTraffic stream', () => {
     expect(tileIndex(starts, T4)).toBeLessThan(tileIndex(starts, T2));
   });
 
-  it('keeps on-demand and pre-warm starts inside one 2.0/s budget', async () => {
+  it('keeps topo on-demand and pre-warm starts inside one 2.0/s budget', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
     const starts: number[] = [];
@@ -417,8 +445,8 @@ describe('createTileTraffic stream', () => {
     );
     const traffic = createTileTraffic(dir);
 
-    const warm = traffic.stream({ style: 'satellite', tiles: [T0, T1, T2] });
-    const onDemand = [T3, T4].map((tile) => traffic.ensure('satellite', tile));
+    const warm = traffic.stream({ style: 'topo', tiles: [T0, T1, T2] });
+    const onDemand = [T3, T4].map((tile) => traffic.ensure('topo', tile));
     await vi.advanceTimersByTimeAsync(3000);
     await Promise.all([warm, ...onDemand]);
 
@@ -446,7 +474,7 @@ describe('createTileTraffic stream', () => {
     const controller = new AbortController();
 
     const warm = traffic.stream({
-      style: 'satellite',
+      style: 'topo',
       tiles: [T0, T1, T2, T3],
       signal: controller.signal,
     });
@@ -459,7 +487,7 @@ describe('createTileTraffic stream', () => {
     await warmFails;
 
     expect(starts).toHaveLength(2);
-    expect(fs.existsSync(path.join(dir, 'esri-imagery', '1', '0', '2.placeholder.png'))).toBe(
+    expect(fs.existsSync(path.join(dir, 'opentopomap', '1', '0', '2.placeholder.png'))).toBe(
       false,
     );
   });

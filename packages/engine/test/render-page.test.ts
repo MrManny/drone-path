@@ -126,10 +126,10 @@ describe('planPageOpts', () => {
 });
 
 describe('buildPageHtml (headless)', () => {
-  it('mounts the shared scene with no app chrome', () => {
+  it('mounts the Canvas2D export compositor with no Leaflet or app chrome', () => {
     const html = buildPageHtml(baseOpts());
-    expect(html).toContain('<div id="scene-host"></div>');
-    expect(html).toContain('/leaflet/leaflet.js');
+    expect(html).toContain('<canvas id="export-canvas"></canvas>');
+    expect(html).not.toContain('/leaflet/leaflet.js');
     expect(html).toContain('<title>flight map</title>');
     expect(html).not.toContain('<video');
     expect(html).not.toContain('id="controls"');
@@ -137,13 +137,12 @@ describe('buildPageHtml (headless)', () => {
     expect(html).not.toContain('requestVideoFrameCallback');
   });
 
-  it('imports the shared renderer and bridges the capture globals', () => {
+  it('imports the Canvas2D export compositor and bridges the capture globals', () => {
     const html = buildPageHtml(baseOpts());
-    expect(html).toContain("import { bootScene } from '/renderer/boot.js'");
-    expect(html).toContain("bootScene(document.getElementById('scene-host'), D, window.L)");
-    expect(html).toContain('window.__setFrame = function (i)');
-    expect(html).toContain('window.__relayout = function');
-    expect(html).toContain('scene.ready.then(function () { window.__READY = true; })');
+    expect(html).toContain("import { bootExportCompositor } from '/renderer/export-compositor.js'");
+    expect(html).toContain("bootExportCompositor(document.getElementById('export-canvas'), D)");
+    expect(html).toContain('window.__captureFrame = function (i, format)');
+    expect(html).toContain('compositor.ready.then(function () { window.__READY = true; })');
   });
 
   it('passes the scene data and the decimated trail arrays through to the page', () => {

@@ -10,6 +10,11 @@ export interface TileCoord {
   y: number;
 }
 
+export interface TrackPoints {
+  lat: readonly number[];
+  lon: readonly number[];
+}
+
 interface OverviewPlanOptions {
   bbox: Bbox;
   width: number;
@@ -19,6 +24,7 @@ interface OverviewPlanOptions {
   follow?: boolean;
   maxNativeZoom?: number | null;
   zoomOverride?: number;
+  track?: TrackPoints;
 }
 
 export interface OverviewPlan {
@@ -75,15 +81,55 @@ function tilesCovering(
   height: number,
   follow: boolean,
   maxNativeZoom: number | null,
+  track?: TrackPoints,
 ): TileCoord[] {
   const tileZoom = maxNativeZoom
     ? Math.min(zoom, maxNativeZoom)
     : zoom;
   const scale = 2 ** (tileZoom - zoom);
-  const halfW = (width + TILE_SIZE_PX + (follow ? trackSpanPx.x / 2 : 0)) * scale;
-  const halfH = (height + TILE_SIZE_PX + (follow ? trackSpanPx.y / 2 : 0)) * scale;
-
   const maxTileIndex = 2 ** tileZoom - 1;
+
+  if (follow && track && track.lat.length > 0) {
+    const halfW = (width / 2 + TILE_SIZE_PX) * scale;
+    const halfH = (height / 2 + TILE_SIZE_PX) * scale;
+    const seen = new Set<string>();
+    const tiles: TileCoord[] = [];
+    let prevXMin = -1;
+    let prevXMax = -1;
+    let prevYMin = -1;
+    let prevYMax = -1;
+    for (let i = 0; i < track.lat.length; i++) {
+      const p = project(track.lon[i], track.lat[i], zoom);
+      const px = p.x * scale;
+      const py = p.y * scale;
+      const xMin = Math.max(0, Math.floor((px - halfW) / TILE_SIZE_PX));
+      const xMax = Math.min(maxTileIndex, Math.floor((px + halfW) / TILE_SIZE_PX));
+      const yMin = Math.max(0, Math.floor((py - halfH) / TILE_SIZE_PX));
+      const yMax = Math.min(maxTileIndex, Math.floor((py + halfH) / TILE_SIZE_PX));
+      if (xMin === prevXMin && xMax === prevXMax && yMin === prevYMin && yMax === prevYMax) {
+        continue;
+      }
+      prevXMin = xMin;
+      prevXMax = xMax;
+      prevYMin = yMin;
+      prevYMax = yMax;
+      for (let x = xMin; x <= xMax; x++) {
+        for (let y = yMin; y <= yMax; y++) {
+          const key = `${x},${y}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            tiles.push({ z: tileZoom, x, y });
+          }
+        }
+      }
+    }
+    tiles.sort((a, b) => a.x - b.x || a.y - b.y);
+    return tiles;
+  }
+
+  const halfW = (width / 2 + TILE_SIZE_PX + (follow ? trackSpanPx.x / 2 : 0)) * scale;
+  const halfH = (height / 2 + TILE_SIZE_PX + (follow ? trackSpanPx.y / 2 : 0)) * scale;
+
   const xMin = Math.max(0, Math.floor((centerPx.x * scale - halfW) / TILE_SIZE_PX));
   const xMax = Math.min(maxTileIndex, Math.floor((centerPx.x * scale + halfW) / TILE_SIZE_PX));
   const yMin = Math.max(0, Math.floor((centerPx.y * scale - halfH) / TILE_SIZE_PX));
@@ -105,6 +151,7 @@ export function computeOverview({
   follow = false,
   maxNativeZoom = null,
   zoomOverride = 0,
+  track,
 }: OverviewPlanOptions): OverviewPlan {
   const padX = Math.round(width * 0.08);
   const padY = Math.round(height * 0.08);
@@ -137,7 +184,7 @@ export function computeOverview({
     centerPx,
     zoom,
     tiles: tilesCovering(
-      centerPx, trackSpanPx, zoom, width, height, follow, maxNativeZoom,
+      centerPx, trackSpanPx, zoom, width, height, follow, maxNativeZoom, track,
     ),
   };
 }
@@ -147,6 +194,7 @@ export function planView(
   width: number,
   height: number,
   config: Pick<RenderConfig, 'style' | 'view' | 'zoom' | 'zoomOut'>,
+  track?: TrackPoints,
 ): OverviewPlan {
   const src = TILE_SOURCES[config.style];
   return computeOverview({
@@ -158,6 +206,7 @@ export function planView(
     zoomOut: config.zoomOut,
     zoomOverride: config.zoom,
     follow: config.view === 'follow',
+    track,
   });
 }
 

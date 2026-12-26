@@ -14,22 +14,36 @@ import type { LogFn } from './logging.js';
 import { renderCanceledError } from './render-cancellation.js';
 
 const PAGE_LOAD_TIMEOUT_MS = 60000;
-const SCREENSHOT_TIMEOUT_MS = 60000;
+
+interface FrameSink {
+  onFrame: ((index: number, buf: Buffer) => Promise<void>) | null;
+}
 
 interface ServerHandle {
   server: http.Server;
   url: string;
 }
 
+function readRequestBody(req: http.IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 function startServer({
   html,
   style,
   tileCache,
+  frameSink,
   log,
 }: {
   html: string;
   style: MapStyle;
   tileCache: string;
+  frameSink: FrameSink;
   log?: LogFn;
 }): Promise<ServerHandle> {
   const server = http.createServer((req, res) => {
@@ -39,6 +53,32 @@ function startServer({
     } catch {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
       res.end('bad request');
+      return;
+    }
+    if (req.method === 'POST' && url.startsWith('/frame/')) {
+      const idx = Number(url.slice('/frame/'.length));
+      if (!Number.isInteger(idx) || idx < 0) {
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.end('invalid frame index');
+        return;
+      }
+      void readRequestBody(req)
+        .then(async (buf) => {
+          if (!frameSink.onFrame) {
+            res.writeHead(503, { 'Content-Type': 'text/plain' });
+            res.end('encoder not ready');
+            return;
+          }
+          await frameSink.onFrame(idx, buf);
+          res.writeHead(200);
+          res.end();
+        })
+        .catch((err: unknown) => {
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'text/plain' });
+            res.end(errorMessage(err));
+          }
+        });
       return;
     }
     if (url === '/' || url === '/index.html') {
@@ -166,8 +206,13 @@ const CRF: Record<Codec, Record<Quality, number>> = {
   h265: { 'near-lossless': 20, high: 22, medium: 25, low: 30 },
 };
 
+function ffmpegFilterForStyle(style: MapStyle): string | null {
+  return style === 'satellite' ? 'eq=saturation=1.06:contrast=1.03' : null;
+}
+
 function spawnEncoder(
   ffmpeg: string,
+  style: MapStyle,
   fpsStr: string,
   encode: EncodeSettings,
   outPath: string,
@@ -175,9 +220,12 @@ function spawnEncoder(
   // h265 gets hvc1: the ffmpeg-default hev1 tag is refused by QuickTime and some NLEs.
   const codecArgs =
     encode.codec === 'h265' ? ['-c:v', 'libx265', '-tag:v', 'hvc1'] : ['-c:v', 'libx264'];
+  const vf = ffmpegFilterForStyle(style);
+  const filterArgs = vf ? ['-vf', vf] : [];
   const ffmpegProcess = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'image2pipe', '-framerate', fpsStr, '-i', '-',
+    ...filterArgs,
     ...codecArgs,
     '-preset', encode.preset,
     '-crf', String(CRF[encode.codec][encode.quality]),
@@ -344,21 +392,6 @@ export class OrderedFrameStream {
   }
 }
 
-function screenshotOptions(capture: CaptureFormat) {
-  return capture === 'jpeg'
-    ? {
-        type: 'jpeg' as const,
-        quality: 95,
-        animations: 'disabled' as const,
-        timeout: SCREENSHOT_TIMEOUT_MS,
-      }
-    : {
-        type: 'png' as const,
-        animations: 'disabled' as const,
-        timeout: SCREENSHOT_TIMEOUT_MS,
-      };
-}
-
 export interface CaptureProgress {
   done: number;
   total: number;
@@ -397,6 +430,7 @@ interface RenderProfile {
 interface RenderContext
   extends Pick<
     RenderJobOptions,
+    | 'style'
     | 'width'
     | 'height'
     | 'frames'
@@ -418,6 +452,7 @@ interface RenderContext
 interface RenderStageEnv {
   ctx: RenderContext;
   url: string;
+  frameSink: FrameSink;
   timing: RenderProfile;
   workerCount: number;
 }
@@ -437,32 +472,20 @@ interface WorkerRun extends RenderContext {
 
 async function captureFrame(
   run: WorkerRun,
-  loop: FrameLoopState,
   page: RenderPage,
   idx: number,
 ): Promise<void> {
-  const evalStart = Date.now();
-  await page.evaluate(
-    (frame: number) =>
-      (globalThis as unknown as { __setFrame: (n: number) => Promise<void> }).__setFrame(frame),
-    idx,
-  );
-  run.timing.evalMs += Date.now() - evalStart;
-
   const captureStart = Date.now();
-  const buf = await page.screenshot(screenshotOptions(run.capture));
+  await page.evaluate(
+    (arg: { frame: number; capture: CaptureFormat }) =>
+      (
+        globalThis as unknown as {
+          __captureFrame: (n: number, format: CaptureFormat) => Promise<void>;
+        }
+      ).__captureFrame(arg.frame, arg.capture),
+    { frame: idx, capture: run.capture },
+  );
   run.timing.captureMs += Date.now() - captureStart;
-
-  const done = ++loop.capturesDone;
-
-  const emitStart = Date.now();
-  await run.stream.submit(idx, buf);
-  run.timing.emitMs += Date.now() - emitStart;
-
-  if (done % 100 === 0 || done === run.frames) {
-    run.log(`frames: ${done}/${run.frames} captured`);
-    run.onCapture?.({ done, total: run.frames });
-  }
 }
 
 async function workerLoop(
@@ -482,7 +505,7 @@ async function workerLoop(
       if (run.signal?.aborted) throw renderCanceledError();
       const idx = loop.cursor++;
       if (idx >= run.frames) break;
-      await captureFrame(run, loop, page, idx);
+      await captureFrame(run, page, idx);
     }
   } finally {
     await page.close().catch(() => {});
@@ -490,22 +513,47 @@ async function workerLoop(
   run.log(`worker ${workerId} done`);
 }
 
-async function runWorkers(run: WorkerRun, workerCount: number): Promise<void> {
+async function runWorkers(
+  run: WorkerRun,
+  frameSink: FrameSink,
+  workerCount: number,
+): Promise<void> {
   const loop: FrameLoopState = { cursor: 0, capturesDone: 0, failed: false };
+  frameSink.onFrame = async (idx: number, buf: Buffer): Promise<void> => {
+    const done = ++loop.capturesDone;
+    const emitStart = Date.now();
+    await run.stream.submit(idx, buf);
+    run.timing.emitMs += Date.now() - emitStart;
+    if (done % 100 === 0 || done === run.frames) {
+      run.log(`frames: ${done}/${run.frames} captured`);
+      run.onCapture?.({ done, total: run.frames });
+    }
+  };
 
-  const settled = await Promise.allSettled(
-    Array.from({ length: workerCount }, (_, i) =>
-      workerLoop(run, loop, i + 1).catch((e) => {
-        loop.failed = true;
-        run.stream.abort(e);
-        throw e;
-      }),
-    ),
-  );
-  const rejected = settled.find(
-    (r): r is PromiseRejectedResult => r.status === 'rejected',
-  );
-  if (rejected) throw rejected.reason;
+  let firstError: unknown = null;
+  let hasError = false;
+  try {
+    const settled = await Promise.allSettled(
+      Array.from({ length: workerCount }, (_, i) =>
+        workerLoop(run, loop, i + 1).catch((e) => {
+          if (!hasError) {
+            hasError = true;
+            firstError = e;
+          }
+          loop.failed = true;
+          run.stream.abort(e);
+          throw e;
+        }),
+      ),
+    );
+    if (hasError) throw firstError;
+    const rejected = settled.find(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    if (rejected) throw rejected.reason;
+  } finally {
+    frameSink.onFrame = null;
+  }
 }
 
 async function finishEncode(
@@ -535,9 +583,15 @@ function formatProfile(profile: RenderProfile, workerCount: number): string {
 }
 
 async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Promise<void> {
-  const { ctx, url, timing, workerCount } = env;
-  const { fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
-  const encoder = spawnEncoder(tools.ffmpeg, fpsStr, { codec, quality, preset }, outPath);
+  const { ctx, url, frameSink, timing, workerCount } = env;
+  const { style, fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
+  const encoder = spawnEncoder(
+    tools.ffmpeg,
+    style,
+    fpsStr,
+    { codec, quality, preset },
+    outPath,
+  );
   const stream = new OrderedFrameStream(encoder, workerCount);
   const abortEncode = (): void => {
     encoder.kill();
@@ -545,7 +599,7 @@ async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Pro
   };
   signal?.addEventListener('abort', abortEncode, { once: true });
   try {
-    await runWorkers({ ...ctx, active, url, stream, timing }, workerCount);
+    await runWorkers({ ...ctx, active, url, stream, timing }, frameSink, workerCount);
     if (signal?.aborted) throw renderCanceledError();
     await finishEncode(encoder, stream, log, outPath);
   } catch (e) {
@@ -587,6 +641,7 @@ export async function renderVideo(
 
   const workerCount = Math.max(1, Math.min(workers, frames));
   const ctx: RenderContext = {
+    style,
     width,
     height,
     frames,
@@ -603,8 +658,9 @@ export async function renderVideo(
   };
   if (signal?.aborted) throw renderCanceledError();
   const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
-  const { server, url } = await startServer({ html, style, tileCache, log });
-  const env: RenderStageEnv = { ctx, url, timing, workerCount };
+  const frameSink: FrameSink = { onFrame: null };
+  const { server, url } = await startServer({ html, style, tileCache, frameSink, log });
+  const env: RenderStageEnv = { ctx, url, frameSink, timing, workerCount };
 
   let browser: RenderBrowser | null = null;
   try {

@@ -205,19 +205,32 @@ describe('encoder arguments', () => {
     ['h265', 'low', '30'],
   ] as const;
 
-  it('reproduces the pre-#44 arguments for the default h264 encoding', async () => {
-    const opts = renderOpts({ codec: 'h264', quality: 'high', preset: 'medium' });
+  it('streams canvas frames via image2pipe and applies satellite color grading in ffmpeg for h264', async () => {
+    const opts = renderOpts({
+      style: 'satellite',
+      width: 320,
+      height: 240,
+      codec: 'h264',
+      quality: 'high',
+      preset: 'medium',
+    });
     await renderVideo(opts);
     expect(mocks.spawnCmds).toEqual([TOOLS.ffmpeg]);
     expect(mocks.spawnArgs).toEqual([
       [
         '-hide_banner', '-loglevel', 'error', '-y',
         '-f', 'image2pipe', '-framerate', '30', '-i', '-',
+        '-vf', 'eq=saturation=1.06:contrast=1.03',
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
         '-pix_fmt', 'yuv420p', '-r', '30',
         '-movflags', '+faststart', opts.outPath,
       ],
     ]);
+  });
+
+  it('omits the ffmpeg color-grading filter for topo style', async () => {
+    await renderVideo(renderOpts({ style: 'topo' }));
+    expect(mocks.spawnArgs[0]).not.toContain('-vf');
   });
 
   it.each(CRF_CASES)('maps %s quality %s to CRF %s', async (codec, quality, crf) => {
