@@ -501,6 +501,8 @@ export class ArchiveStore {
     const indexes = {
       clip_flight_starts: 'clip_flights (flight_id) WHERE flight_order = 0',
       clip_flights_flight: 'clip_flights (flight_id, flight_order)',
+      // Lets clip deletes resolve the ON DELETE SET NULL foreign key without scanning clip_flights.
+      clip_flights_split_from: 'clip_flights (split_from_key)',
     };
     const present = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?");
     for (const [name, definition] of Object.entries(indexes)) {

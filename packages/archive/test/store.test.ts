@@ -37,7 +37,7 @@ it('opens and reads a current archive while another connection holds a write res
   }
 });
 
-it.for(['clip_flight_starts', 'clip_flights_flight'])(
+it.for(['clip_flight_starts', 'clip_flights_flight', 'clip_flights_split_from'])(
   'adds the %s index to an existing archive without changing its schema version',
   (index) => {
     const file = path.join(tmpDir(), 'archive.sqlite');
