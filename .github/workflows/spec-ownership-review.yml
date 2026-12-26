@@ -1,0 +1,22 @@
+name: Specification ownership review
+
+# Relays review events to `spec-ownership.yml`, which re-evaluates the gate
+# from default-branch code via `workflow_run`. Review events run the PR's copy
+# of this file, so it must stay unprivileged and decide nothing itself.
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  relay:
+    name: Relay review to specification ownership
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request specification ownership re-evaluation
+        run: echo "spec-ownership: review on ${HEAD_SHA} relayed for re-evaluation"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

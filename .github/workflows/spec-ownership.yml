@@ -4,39 +4,53 @@ name: Specification ownership
 # specification paths (`specs/**` or `**/*.feature`) are added, edited, renamed,
 # or deleted. Sanction carries forward only while those paths are untouched.
 #
-# `pull_request_target` runs this file and the gate from the base branch, so a
-# PR cannot rewrite its own gate. Head commits are only fetched as git objects
-# for Git history checks; never check out, install, or execute PR-head files.
-# `pull_request_review` re-evaluates after a sanction review but runs the PR's
-# copy of this file, so workflow changes rely on CODEOWNERS review.
+# Only trusted code decides: `pull_request_target` runs this file and the gate
+# from the base branch, and `workflow_run` runs them from the default branch
+# after `spec-ownership-review.yml` relays a (possibly sanctioning) review.
+# Head commits are only fetched as git objects for Git history checks; never
+# check out, install, or execute PR-head files.
+#
+# The verdict is the `Specification ownership` commit status on the PR head.
+# Posting it needs `statuses: write`, which PR-head workflows never get, and a
+# required name with both a check run and a commit status needs both to pass,
+# so a PR adding its own job with that name cannot turn the gate green.
 
 on:
   pull_request_target:
     types: [opened, edited, synchronize, reopened, ready_for_review]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
+  workflow_run:
+    workflows: [Specification ownership review]
+    types: [completed]
 
 permissions:
   contents: read
-  pull-requests: read
 
+# One run per head commit at a time, so an evaluation that started before a
+# sanction cannot overwrite the newer verdict.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
   spec-ownership:
-    name: Specification ownership
+    name: Specification ownership gate
+    if: github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request_review'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      REVIEWED_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -51,12 +65,8 @@ jobs:
             exit 1
           fi
 
-      - name: Fetch PR head commit objects without checking them out
-        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr/${PR_NUMBER}"
-
-      - name: Check specification ownership review gate
+      - name: Report specification ownership status
         run: node scripts/check-spec-ownership.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}

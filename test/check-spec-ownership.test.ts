@@ -3,12 +3,15 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   fetchPullRequestComments,
   fetchPullRequestReviews,
+  findOpenPullRequestsForHead,
   listPathsSinceSanction,
+  postCommitStatus,
+  reportSpecOwnership,
   runSpecOwnershipCheck,
 } from '../scripts/check-spec-ownership.mjs';
 import type { PullRequestReview } from '../packages/tooling/src/spec-ownership-gate.js';
@@ -264,4 +267,181 @@ it('entrypoint exits 1 when environment variables are missing', () => {
   expect(result.stderr).toContain(
     '[drone-path] ERROR: BASE_SHA, HEAD_SHA, PR_NUMBER, PR_AUTHOR and GITHUB_REPOSITORY must be set',
   );
+});
+
+describe('reportSpecOwnership', () => {
+  const RUN_ENV = {
+    ...FULL_ENV,
+    GITHUB_SERVER_URL: 'https://github.com',
+    GITHUB_RUN_ID: '77',
+  };
+  const unsanctioned = {
+    listChanged: () => ['specs/archive/near.feature'],
+    fetchReviews: async () => [],
+    fetchComments: async () => [],
+  };
+
+  it('posts a failing commit status on the PR head for unsanctioned spec changes', async () => {
+    const posted: unknown[] = [];
+    const fetched: string[] = [];
+    const code = await reportSpecOwnership(RUN_ENV, {
+      ...unsanctioned,
+      fetchHead: (prNumber: string) => fetched.push(prNumber),
+      postStatus: async (status: unknown) => {
+        posted.push(status);
+      },
+      log: () => {},
+    });
+    expect(code).toBe(0);
+    expect(fetched).toEqual(['491']);
+    expect(posted).toEqual([expect.objectContaining({
+      repository: 'MrManny/drone-path',
+      sha: HEAD_SHA,
+      state: 'failure',
+      targetUrl: 'https://github.com/MrManny/drone-path/actions/runs/77',
+      token: 'token-value',
+    })]);
+    const [{ description }] = posted as { description: string }[];
+    expect(description).toMatch(/^protected specification paths changed \(specs\/archive\/near\.feature\)/);
+    expect(description.length).toBeLessThanOrEqual(140);
+  });
+
+  it('re-evaluates a reviewed head from API pull request data and posts success', async () => {
+    const posted: { sha: string; state: string; description: string }[] = [];
+    const code = await reportSpecOwnership({
+      GITHUB_REPOSITORY: 'MrManny/drone-path',
+      GITHUB_TOKEN: 'token-value',
+      REVIEWED_HEAD_SHA: HEAD_SHA,
+    }, {
+      resolvePullRequests: async ({ headSha }: { headSha: string }) => [{
+        PR_NUMBER: '491', BASE_SHA: 'base000', HEAD_SHA: headSha, PR_AUTHOR: 'contributor',
+      }],
+      fetchHead: () => {},
+      listChanged: () => ['specs/archive/near.feature'],
+      fetchReviews: async () => [makeReview({ state: 'APPROVED' })],
+      fetchComments: async () => [],
+      postStatus: async (status: { sha: string; state: string; description: string }) => {
+        posted.push(status);
+      },
+      log: () => {},
+    });
+    expect(code).toBe(0);
+    expect(posted).toEqual([expect.objectContaining({
+      sha: HEAD_SHA,
+      state: 'success',
+      description: 'sanctioned for abcdef1 by @MrManny (1 protected path(s))',
+    })]);
+  });
+
+  it('posts nothing when no open pull request has the reviewed head', async () => {
+    const lines: string[] = [];
+    const code = await reportSpecOwnership({
+      GITHUB_REPOSITORY: 'MrManny/drone-path',
+      GITHUB_TOKEN: 'token-value',
+      REVIEWED_HEAD_SHA: HEAD_SHA,
+    }, {
+      resolvePullRequests: async () => [],
+      postStatus: async () => {
+        throw new Error('must not be called');
+      },
+      log: (line: string) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines).toEqual([`spec-ownership: no open pull request has head ${HEAD_SHA}`]);
+  });
+
+  it('posts a failing status when the PR head cannot be fetched', async () => {
+    const posted: { state: string; description: string }[] = [];
+    const code = await reportSpecOwnership(RUN_ENV, {
+      ...unsanctioned,
+      fetchHead: () => {
+        throw new Error('git exited with status 128');
+      },
+      listChanged: () => {
+        throw new Error('must not be called');
+      },
+      postStatus: async (status: { state: string; description: string }) => {
+        posted.push(status);
+      },
+      log: () => {},
+    });
+    expect(code).toBe(0);
+    expect(posted).toEqual([expect.objectContaining({
+      state: 'failure',
+      description: 'could not fetch PR #491 head commits: git exited with status 128',
+    })]);
+  });
+
+  it('exits 1 when the status cannot be posted or the reviewed head cannot be resolved', async () => {
+    const lines: string[] = [];
+    expect(await reportSpecOwnership(RUN_ENV, {
+      ...unsanctioned,
+      fetchHead: () => {},
+      postStatus: async () => {
+        throw new Error('GitHub API 403');
+      },
+      log: (line: string) => lines.push(line),
+    })).toBe(1);
+    expect(lines.at(-1)).toBe('[drone-path] ERROR: could not post the Specification ownership status: GitHub API 403');
+
+    expect(await reportSpecOwnership({
+      GITHUB_REPOSITORY: 'MrManny/drone-path',
+      GITHUB_TOKEN: 'token-value',
+      REVIEWED_HEAD_SHA: HEAD_SHA,
+    }, {
+      resolvePullRequests: async () => {
+        throw new Error('GitHub API 500 while reading open pull requests');
+      },
+      log: (line: string) => lines.push(line),
+    })).toBe(1);
+  });
+});
+
+it('finds open pull requests whose head matches the reviewed commit across pages', async () => {
+  const pull = (number: number, sha: string) => ({
+    number,
+    base: { sha: 'base000' },
+    head: { sha },
+    user: { login: 'contributor' },
+  });
+  const firstPage = Array.from({ length: 100 }, (_, index) => pull(index + 1, '0000000'));
+  const calls: string[] = [];
+  const pulls = await findOpenPullRequestsForHead({
+    repository: 'MrManny/drone-path',
+    headSha: HEAD_SHA.toUpperCase(),
+    token: 'secret',
+    fetchFn: (async (url: string) => {
+      calls.push(url);
+      const body = new URL(url).searchParams.get('page') === '1' ? firstPage : [pull(491, HEAD_SHA)];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof globalThis.fetch,
+  });
+  expect(calls).toEqual([1, 2].map((page) =>
+    `https://api.github.com/repos/MrManny/drone-path/pulls?state=open&per_page=100&page=${page}`));
+  expect(pulls).toEqual([{ PR_NUMBER: '491', BASE_SHA: 'base000', HEAD_SHA, PR_AUTHOR: 'contributor' }]);
+});
+
+it('posts the commit status under the gate context', async () => {
+  const requests: { url: string; init: RequestInit }[] = [];
+  await postCommitStatus({
+    repository: 'MrManny/drone-path',
+    sha: HEAD_SHA,
+    state: 'failure',
+    description: 'needs sanction',
+    targetUrl: 'https://github.com/MrManny/drone-path/actions/runs/77',
+    token: 'secret',
+    fetchFn: (async (url: string, init: RequestInit) => {
+      requests.push({ url, init });
+      return new Response('{}', { status: 201 });
+    }) as typeof globalThis.fetch,
+  });
+  expect(requests).toHaveLength(1);
+  expect(requests[0].url).toBe(`https://api.github.com/repos/MrManny/drone-path/statuses/${HEAD_SHA}`);
+  expect(requests[0].init.method).toBe('POST');
+  expect(JSON.parse(requests[0].init.body as string)).toEqual({
+    state: 'failure',
+    context: 'Specification ownership',
+    description: 'needs sanction',
+    target_url: 'https://github.com/MrManny/drone-path/actions/runs/77',
+  });
 });
