@@ -84,7 +84,7 @@ function bootScript(dataJson: string): string {
   return `import { bootExportCompositor } from '/renderer/export-compositor.js';
 var D = window.__DATA = ${dataJson};
 var compositor = bootExportCompositor(document.getElementById('export-canvas'), D);
-window.__captureFrame = function (i, format) { return compositor.captureFrame(i, format); };
+window.__captureFrame = function (i, format, token) { return compositor.captureFrame(i, format, token); };
 compositor.ready.then(function () { window.__READY = true; });`;
 }
 

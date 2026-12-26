@@ -57,6 +57,20 @@ describe('renderVideo encode and capture failures', () => {
     }
   });
 
+  it('rejects unauthenticated frame uploads with 403', async () => {
+    mocks.tokenOverride = 'wrong-token';
+    await expect(renderVideo(renderOpts({ workers: 1, frames: 1 }))).rejects.toThrow(
+      'frame 0 upload failed with status 403',
+    );
+  });
+
+  it('rejects oversized frame uploads with 413 before buffering unbounded memory', async () => {
+    mocks.bodyOverride = Buffer.alloc(5 * 1024 * 1024);
+    await expect(
+      renderVideo(renderOpts({ width: 320, height: 240, workers: 1, frames: 1 })),
+    ).rejects.toThrow('frame 0 upload failed with status 413');
+  });
+
   it('awaits encoder exit before rejecting after a failure', async () => {
     mocks.screenshotFailAt = 2;
     mocks.closeDelayMs = 40;

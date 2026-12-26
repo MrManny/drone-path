@@ -30,7 +30,7 @@ interface Point2D {
 export interface ExportCompositor {
   ready: Promise<void>;
   renderFrame(i: number): void;
-  captureFrame(i: number, format?: 'jpeg' | 'png'): Promise<void>;
+  captureFrame(i: number, format?: 'jpeg' | 'png', token?: string): Promise<void>;
 }
 
 export function projectMercator(lon: number, lat: number, zoom: number): Point2D {
@@ -790,16 +790,22 @@ export function bootExportCompositor(
     }
   }
 
-  async function captureFrame(i: number, format: 'jpeg' | 'png' = 'jpeg'): Promise<void> {
+  async function captureFrame(
+    i: number,
+    format: 'jpeg' | 'png' = 'jpeg',
+    token?: string,
+  ): Promise<void> {
     renderFrame(i);
     const mime = format === 'png' ? 'image/png' : 'image/jpeg';
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, mime, format === 'jpeg' ? 0.95 : undefined),
     );
     if (!blob) throw new Error(`frame ${i} canvas encoding failed`);
+    const headers: Record<string, string> = { 'Content-Type': mime };
+    if (token) headers['X-Frame-Token'] = token;
     const res = await fetch(`/frame/${i}`, {
       method: 'POST',
-      headers: { 'Content-Type': mime },
+      headers,
       body: blob,
     });
     if (!res.ok) {

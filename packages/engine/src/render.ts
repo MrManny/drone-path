@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -14,6 +15,14 @@ import type { LogFn } from './logging.js';
 import { renderCanceledError } from './render-cancellation.js';
 
 const PAGE_LOAD_TIMEOUT_MS = 60000;
+const MIN_MAX_FRAME_BYTES = 4 * 1024 * 1024;
+const FRAME_HEADER_OVERHEAD_BYTES = 65536;
+
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super('frame payload too large');
+  }
+}
 
 interface FrameSink {
   onFrame: ((index: number, buf: Buffer) => Promise<void>) | null;
@@ -24,12 +33,28 @@ interface ServerHandle {
   url: string;
 }
 
-function readRequestBody(req: http.IncomingMessage): Promise<Buffer> {
+function readRequestBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    let total = 0;
+    let rejected = false;
+    req.on('data', (chunk: Buffer) => {
+      if (rejected) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        rejected = true;
+        req.resume();
+        reject(new PayloadTooLargeError());
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!rejected) resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (err) => {
+      if (!rejected) reject(err);
+    });
   });
 }
 
@@ -38,12 +63,16 @@ function startServer({
   style,
   tileCache,
   frameSink,
+  frameToken,
+  maxFrameBytes,
   log,
 }: {
   html: string;
   style: MapStyle;
   tileCache: string;
   frameSink: FrameSink;
+  frameToken: string;
+  maxFrameBytes: number;
   log?: LogFn;
 }): Promise<ServerHandle> {
   const server = http.createServer((req, res) => {
@@ -56,26 +85,55 @@ function startServer({
       return;
     }
     if (req.method === 'POST' && url.startsWith('/frame/')) {
+      const provided = req.headers['x-frame-token'];
+      const providedStr = typeof provided === 'string' ? provided : '';
+      const expectedBuf = Buffer.from(frameToken);
+      const providedBuf = Buffer.from(providedStr);
+      if (
+        providedBuf.length !== expectedBuf.length ||
+        !crypto.timingSafeEqual(providedBuf, expectedBuf)
+      ) {
+        req.resume();
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('forbidden');
+        return;
+      }
       const idx = Number(url.slice('/frame/'.length));
       if (!Number.isInteger(idx) || idx < 0) {
+        req.resume();
         res.writeHead(400, { 'Content-Type': 'text/plain' });
         res.end('invalid frame index');
         return;
       }
-      void readRequestBody(req)
+      if (!frameSink.onFrame) {
+        req.resume();
+        res.writeHead(503, { 'Content-Type': 'text/plain' });
+        res.end('encoder not ready');
+        return;
+      }
+      const declaredLen = Number(req.headers['content-length']);
+      if (Number.isFinite(declaredLen) && declaredLen > maxFrameBytes) {
+        req.resume();
+        res.writeHead(413, { 'Content-Type': 'text/plain' });
+        res.end('payload too large');
+        return;
+      }
+      void readRequestBody(req, maxFrameBytes)
         .then(async (buf) => {
-          if (!frameSink.onFrame) {
+          const handler = frameSink.onFrame;
+          if (!handler) {
             res.writeHead(503, { 'Content-Type': 'text/plain' });
             res.end('encoder not ready');
             return;
           }
-          await frameSink.onFrame(idx, buf);
+          await handler(idx, buf);
           res.writeHead(200);
           res.end();
         })
         .catch((err: unknown) => {
           if (!res.headersSent) {
-            res.writeHead(500, { 'Content-Type': 'text/plain' });
+            const status = err instanceof PayloadTooLargeError ? 413 : 500;
+            res.writeHead(status, { 'Content-Type': 'text/plain' });
             res.end(errorMessage(err));
           }
         });
@@ -453,6 +511,7 @@ interface RenderStageEnv {
   ctx: RenderContext;
   url: string;
   frameSink: FrameSink;
+  frameToken: string;
   timing: RenderProfile;
   workerCount: number;
 }
@@ -466,6 +525,7 @@ interface FrameLoopState {
 interface WorkerRun extends RenderContext {
   active: RenderBrowser;
   url: string;
+  frameToken: string;
   stream: OrderedFrameStream;
   timing: RenderProfile;
 }
@@ -477,13 +537,13 @@ async function captureFrame(
 ): Promise<void> {
   const captureStart = Date.now();
   await page.evaluate(
-    (arg: { frame: number; capture: CaptureFormat }) =>
+    (arg: { frame: number; capture: CaptureFormat; token: string }) =>
       (
         globalThis as unknown as {
-          __captureFrame: (n: number, format: CaptureFormat) => Promise<void>;
+          __captureFrame: (n: number, format: CaptureFormat, token: string) => Promise<void>;
         }
-      ).__captureFrame(arg.frame, arg.capture),
-    { frame: idx, capture: run.capture },
+      ).__captureFrame(arg.frame, arg.capture, arg.token),
+    { frame: idx, capture: run.capture, token: run.frameToken },
   );
   run.timing.captureMs += Date.now() - captureStart;
 }
@@ -583,7 +643,7 @@ function formatProfile(profile: RenderProfile, workerCount: number): string {
 }
 
 async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Promise<void> {
-  const { ctx, url, frameSink, timing, workerCount } = env;
+  const { ctx, url, frameSink, frameToken, timing, workerCount } = env;
   const { style, fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
   const encoder = spawnEncoder(
     tools.ffmpeg,
@@ -599,7 +659,7 @@ async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Pro
   };
   signal?.addEventListener('abort', abortEncode, { once: true });
   try {
-    await runWorkers({ ...ctx, active, url, stream, timing }, frameSink, workerCount);
+    await runWorkers({ ...ctx, active, url, frameToken, stream, timing }, frameSink, workerCount);
     if (signal?.aborted) throw renderCanceledError();
     await finishEncode(encoder, stream, log, outPath);
   } catch (e) {
@@ -659,8 +719,21 @@ export async function renderVideo(
   if (signal?.aborted) throw renderCanceledError();
   const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
   const frameSink: FrameSink = { onFrame: null };
-  const { server, url } = await startServer({ html, style, tileCache, frameSink, log });
-  const env: RenderStageEnv = { ctx, url, frameSink, timing, workerCount };
+  const frameToken = crypto.randomBytes(16).toString('hex');
+  const maxFrameBytes = Math.max(
+    width * height * 4 + FRAME_HEADER_OVERHEAD_BYTES,
+    MIN_MAX_FRAME_BYTES,
+  );
+  const { server, url } = await startServer({
+    html,
+    style,
+    tileCache,
+    frameSink,
+    frameToken,
+    maxFrameBytes,
+    log,
+  });
+  const env: RenderStageEnv = { ctx, url, frameSink, frameToken, timing, workerCount };
 
   let browser: RenderBrowser | null = null;
   try {

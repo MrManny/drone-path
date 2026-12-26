@@ -141,7 +141,7 @@ describe('buildPageHtml (headless)', () => {
     const html = buildPageHtml(baseOpts());
     expect(html).toContain("import { bootExportCompositor } from '/renderer/export-compositor.js'");
     expect(html).toContain("bootExportCompositor(document.getElementById('export-canvas'), D)");
-    expect(html).toContain('window.__captureFrame = function (i, format)');
+    expect(html).toContain('window.__captureFrame = function (i, format, token)');
     expect(html).toContain('compositor.ready.then(function () { window.__READY = true; })');
   });
 

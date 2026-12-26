@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   spawnError: null as Error | null,
   killed: 0,
   closeDelayMs: 0,
+  tokenOverride: undefined as string | null | undefined,
+  bodyOverride: null as Buffer | null,
 }));
 
 export { mocks };
@@ -66,9 +68,11 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-function postFrame(url: string, body: Buffer): Promise<number> {
+function postFrame(url: string, body: Buffer, token?: string): Promise<number> {
   return new Promise((resolve, reject) => {
-    const req = http.request(url, { method: 'POST' }, (res) => {
+    const headers: Record<string, string> = {};
+    if (token) headers['X-Frame-Token'] = token;
+    const req = http.request(url, { method: 'POST', headers }, (res) => {
       res.resume();
       res.on('end', () => resolve(res.statusCode ?? 0));
     });
@@ -90,12 +94,8 @@ vi.mock('playwright-core', () => ({
             },
             waitForFunction: async () => {},
             evaluate: async (_fn: unknown, arg?: unknown) => {
-              const frame =
-                typeof arg === 'number'
-                  ? arg
-                  : arg && typeof arg === 'object' && 'frame' in arg
-                    ? (arg as { frame: number }).frame
-                    : null;
+              const obj = arg && typeof arg === 'object' ? (arg as { frame?: number; token?: string }) : null;
+              const frame = typeof arg === 'number' ? arg : typeof obj?.frame === 'number' ? obj.frame : null;
               if (frame === null) return;
               mocks.evaluatedFrames.push(frame);
               mocks.screenshots++;
@@ -103,7 +103,9 @@ vi.mock('playwright-core', () => ({
               if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
                 throw new Error('screenshot failed');
               }
-              const status = await postFrame(`${pageUrl}frame/${frame}`, Buffer.from(`frame-${frame}`));
+              const token = mocks.tokenOverride !== undefined ? (mocks.tokenOverride ?? undefined) : obj?.token;
+              const body = mocks.bodyOverride ?? Buffer.from(`frame-${frame}`);
+              const status = await postFrame(`${pageUrl}frame/${frame}`, body, token);
               if (status !== 200) {
                 throw new Error(`frame ${frame} upload failed with status ${status}`);
               }
@@ -131,6 +133,8 @@ beforeEach(() => {
   mocks.spawnError = null;
   mocks.killed = 0;
   mocks.closeDelayMs = 0;
+  mocks.tokenOverride = undefined;
+  mocks.bodyOverride = null;
 });
 
 afterEach(cleanupTmpDirs);
