@@ -169,7 +169,7 @@ export async function scanArchive(dirs: readonly string[], options: IndexedScanO
 
 async function indexFolders(store: ArchiveStore, dirs: readonly string[], options: IndexedScanOptions): Promise<ScanRecord[]> {
   const { signal, recurse, prune, onRecord, omitTracks } = options;
-  const { revision, clips } = store.snapshot({ tracks: !omitTracks });
+  const { revision, clips } = store.snapshot({ tracks: false });
   const previous = new Map(clips.map((clip) => [clip.key, clip]));
   const { roots, present } = await scanRoots(dirs, clips.map(({ record }) => record.path), options);
   const files = await discoverRecordings(present, { recurse, signal });
@@ -179,6 +179,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
   const seen = new Set<string>();
   const backfills = new Set<string>();
   const online: string[] = [];
+  const reused: { file: string; key: string; record: ScanRecord }[] = [];
 
   const inspected = await settleBounded(files, (file) => inspectClipInput(file, sidecarFor), signal);
   for (const [index, file] of files.entries()) {
@@ -192,8 +193,7 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
     const unchanged = prior && fingerprintsMatch(current.fingerprint, prior.fingerprint);
     const needsBackfill = prior !== undefined && (prior.gazePending || prior.segmentsPending);
     if (unchanged && !needsBackfill && prior.record.status !== 'error') {
-      records.set(file, prior.record);
-      onRecord?.(prior.record);
+      reused.push({ file, key, record: prior.record });
       if (prior.availability === 'offline') online.push(key);
     } else {
       pending.set(file, current);
@@ -202,6 +202,14 @@ async function indexFolders(store: ArchiveStore, dirs: readonly string[], option
         if (prior.availability === 'offline') online.push(key);
       }
     }
+  }
+
+  // Load stored tracks only for unchanged clips returned from the scanned folders, not the whole archive.
+  const tracks = omitTracks ? undefined : store.readClipTracks(reused.map(({ key }) => key));
+  for (const { file, key, record } of reused) {
+    const reusedRecord = tracks ? { ...record, track: tracks.get(key) ?? [] } : record;
+    records.set(file, reusedRecord);
+    onRecord?.(reusedRecord);
   }
 
   const updates = await probeChanges(pending, options);
