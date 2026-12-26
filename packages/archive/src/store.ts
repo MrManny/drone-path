@@ -25,6 +25,9 @@ type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
 export const ARCHIVE_SCHEMA_VERSION = 10;
 export const CLIP_FINGERPRINT_VERSION = 1;
+const BUSY_TIMEOUT_MS = 5000;
+// Codes that leave the archive in rollback mode: another connection is open, or the file is read-only.
+const WAL_SWITCH_SKIPPED_CODES = new Set([5, 8]);
 
 export function archiveClipKey(filePath: string): string {
   return foldPathCase(filePath);
@@ -483,16 +486,29 @@ export class ArchiveStore {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     try {
-      this.db.exec('PRAGMA busy_timeout = 5000');
+      this.db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
       this.db.exec('PRAGMA foreign_keys = ON');
       this.db.function('clip_basename', { deterministic: true }, (file) =>
         typeof file === 'string' ? path.basename(file) : null);
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
       this.ensureFlightIndexes();
       this.ensureListingColumns();
+      if (file !== ':memory:') this.enableWal();
     } catch (error) {
       this.db.close();
       throw error;
+    }
+  }
+
+  private enableWal(): void {
+    // WAL lets desktop, CLI and MCP processes read while another one commits a scan.
+    this.db.exec('PRAGMA busy_timeout = 0');
+    try {
+      this.db.exec('PRAGMA journal_mode = WAL');
+    } catch (error) {
+      if (!WAL_SWITCH_SKIPPED_CODES.has((error as { errcode?: number }).errcode ?? 0)) throw error;
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
     }
   }
 
