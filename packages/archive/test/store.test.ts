@@ -99,7 +99,7 @@ it('leaves the journal mode of a rejected non-archive database alone', () => {
   }
 });
 
-it.for(['clip_flight_starts', 'clip_flights_flight'])(
+it.for(['clip_flight_starts', 'clip_flights_flight', 'clip_flights_split_from'])(
   'adds the %s index to an existing archive without changing its schema version',
   (index) => {
     const file = path.join(tmpDir(), 'archive.sqlite');
