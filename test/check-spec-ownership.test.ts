@@ -276,6 +276,7 @@ describe('reportSpecOwnership', () => {
     GITHUB_RUN_ID: '77',
   };
   const unsanctioned = {
+    resolvePullRequests: async () => [],
     listChanged: () => ['specs/archive/near.feature'],
     fetchReviews: async () => [],
     fetchComments: async () => [],
@@ -392,8 +393,57 @@ describe('reportSpecOwnership', () => {
       resolvePullRequests: async () => {
         throw new Error('GitHub API 500 while reading open pull requests');
       },
+      postStatus: async () => {},
       log: (line: string) => lines.push(line),
     })).toBe(1);
+  });
+
+  it('fails the shared head when another open pull request on it lacks a sanction', async () => {
+    const posted: { sha: string; state: string; description: string }[] = [];
+    const evaluated: string[] = [];
+    const code = await reportSpecOwnership(RUN_ENV, {
+      resolvePullRequests: async ({ headSha }: { headSha: string }) => [
+        { PR_NUMBER: '491', BASE_SHA: 'base000', HEAD_SHA: headSha, PR_AUTHOR: 'contributor' },
+        { PR_NUMBER: '492', BASE_SHA: 'base000', HEAD_SHA: headSha, PR_AUTHOR: 'contributor' },
+      ],
+      fetchHead: (prNumber: string) => evaluated.push(prNumber),
+      listChanged: () => ['specs/archive/near.feature'],
+      fetchReviews: async ({ prNumber }: { prNumber: string }) =>
+        prNumber === '491' ? [makeReview({ state: 'APPROVED' })] : [],
+      fetchComments: async () => [],
+      postStatus: async (status: { sha: string; state: string; description: string }) => {
+        posted.push(status);
+      },
+      log: () => {},
+    });
+    expect(code).toBe(0);
+    expect(evaluated).toEqual(['491', '492']);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ sha: HEAD_SHA, state: 'failure' });
+    expect(posted[0].description).toMatch(/^#492: protected specification paths changed/);
+  });
+
+  it('posts a failing status when pull requests sharing the head cannot be listed', async () => {
+    const posted: { sha: string; state: string; description: string }[] = [];
+    const code = await reportSpecOwnership(RUN_ENV, {
+      ...unsanctioned,
+      resolvePullRequests: async () => {
+        throw new Error('GitHub API 500');
+      },
+      fetchHead: () => {
+        throw new Error('must not be called');
+      },
+      postStatus: async (status: { sha: string; state: string; description: string }) => {
+        posted.push(status);
+      },
+      log: () => {},
+    });
+    expect(code).toBe(1);
+    expect(posted).toEqual([expect.objectContaining({
+      sha: HEAD_SHA,
+      state: 'failure',
+      description: `could not find pull requests for ${HEAD_SHA}: GitHub API 500`,
+    })]);
   });
 });
 

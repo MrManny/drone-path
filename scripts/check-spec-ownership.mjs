@@ -216,21 +216,28 @@ function statusDescription(line) {
   return text.length <= MAX_STATUS_DESCRIPTION ? text : `${text.slice(0, MAX_STATUS_DESCRIPTION - 1)}…`;
 }
 
-async function resolveTargets(env, resolvePullRequests, log) {
+// Every open PR sharing the head is evaluated, because GitHub keeps one
+// commit status per context and commit: one PR's sanction must not stand in
+// for another PR that has none.
+async function resolveTargets(env, resolvePullRequests) {
   const { REVIEWED_HEAD_SHA, GITHUB_REPOSITORY, GITHUB_TOKEN } = env;
-  if (!REVIEWED_HEAD_SHA) {
-    const { PR_NUMBER, BASE_SHA, HEAD_SHA, PR_AUTHOR } = env;
-    return [{ PR_NUMBER, BASE_SHA, HEAD_SHA, PR_AUTHOR }];
-  }
-  if (!GITHUB_REPOSITORY || !GITHUB_TOKEN) {
-    log(`${ERROR_PREFIX}GITHUB_REPOSITORY and GITHUB_TOKEN must be set to re-evaluate a review`);
-    return null;
+  const eventTarget = REVIEWED_HEAD_SHA
+    ? null
+    : { PR_NUMBER: env.PR_NUMBER, BASE_SHA: env.BASE_SHA, HEAD_SHA: env.HEAD_SHA, PR_AUTHOR: env.PR_AUTHOR };
+  const headSha = REVIEWED_HEAD_SHA || env.HEAD_SHA;
+  if (!headSha || !GITHUB_REPOSITORY || !GITHUB_TOKEN) {
+    if (eventTarget) return { targets: [eventTarget] };
+    return { headSha, error: `${ERROR_PREFIX}GITHUB_REPOSITORY and GITHUB_TOKEN must be set to re-evaluate a review` };
   }
   try {
-    return await resolvePullRequests({ repository: GITHUB_REPOSITORY, headSha: REVIEWED_HEAD_SHA, token: GITHUB_TOKEN });
+    const pulls = await resolvePullRequests({ repository: GITHUB_REPOSITORY, headSha, token: GITHUB_TOKEN });
+    if (!eventTarget) return { targets: pulls };
+    return { targets: [eventTarget, ...pulls.filter((pull) => pull.PR_NUMBER !== eventTarget.PR_NUMBER)] };
   } catch (cause) {
-    log(`${ERROR_PREFIX}could not find pull requests for ${REVIEWED_HEAD_SHA}: ${errorMessage(cause)}`);
-    return null;
+    return {
+      headSha,
+      error: `${ERROR_PREFIX}could not find pull requests for ${headSha}: ${errorMessage(cause)}`,
+    };
   }
 }
 
@@ -252,6 +259,15 @@ async function evaluateTarget(env, deps, fetchHead, log) {
   return { code, line: lastLine };
 }
 
+// A head passes only when every open PR on it passes; otherwise the first
+// failing PR's reason is reported.
+function combineVerdicts(verdicts) {
+  const failed = verdicts.find(({ code }) => code !== 0);
+  const { line, prNumber } = failed ?? verdicts[0];
+  const prefix = verdicts.length > 1 && prNumber ? `#${prNumber}: ` : '';
+  return { state: failed ? 'failure' : 'success', description: prefix + statusDescription(line) };
+}
+
 // The commit status is the gate's only verdict, posted from trusted code; the
 // exit code only reports whether every verdict could be evaluated and posted.
 export async function reportSpecOwnership(env, deps) {
@@ -263,30 +279,42 @@ export async function reportSpecOwnership(env, deps) {
   } = deps ?? {};
   const { GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_SERVER_URL, GITHUB_RUN_ID } = env;
 
-  const targets = await resolveTargets(env, resolvePullRequests, log);
-  if (targets === null) return 1;
-  if (targets.length === 0) {
+  let exitCode = 0;
+  const verdictsBySha = new Map();
+  const addVerdict = (sha, verdict) => {
+    const key = sha.trim().toLowerCase();
+    verdictsBySha.set(key, [...(verdictsBySha.get(key) ?? []), verdict]);
+  };
+
+  const resolved = await resolveTargets(env, resolvePullRequests);
+  if (resolved.error) {
+    log(resolved.error);
+    exitCode = 1;
+    if (resolved.headSha) addVerdict(resolved.headSha, { code: 1, line: resolved.error });
+  } else if (resolved.targets.length === 0) {
     log(`spec-ownership: no open pull request has head ${env.REVIEWED_HEAD_SHA}`);
     return 0;
   }
 
-  const targetUrl = GITHUB_SERVER_URL && GITHUB_REPOSITORY && GITHUB_RUN_ID
-    ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`
-    : undefined;
-  let exitCode = 0;
-  for (const target of targets) {
-    const targetEnv = { ...env, ...target };
-    const { code, line } = await evaluateTarget(targetEnv, deps, fetchHead, log);
+  for (const target of resolved.targets ?? []) {
+    const { code, line } = await evaluateTarget({ ...env, ...target }, deps, fetchHead, log);
     if (!target.HEAD_SHA || !GITHUB_REPOSITORY || !GITHUB_TOKEN) {
       exitCode = 1;
       continue;
     }
+    addVerdict(target.HEAD_SHA, { code, line, prNumber: target.PR_NUMBER });
+  }
+  if (!GITHUB_REPOSITORY || !GITHUB_TOKEN) return 1;
+
+  const targetUrl = GITHUB_SERVER_URL && GITHUB_REPOSITORY && GITHUB_RUN_ID
+    ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`
+    : undefined;
+  for (const [sha, verdicts] of verdictsBySha) {
     try {
       await postStatus({
         repository: GITHUB_REPOSITORY,
-        sha: target.HEAD_SHA,
-        state: code === 0 ? 'success' : 'failure',
-        description: statusDescription(line),
+        sha,
+        ...combineVerdicts(verdicts),
         targetUrl,
         token: GITHUB_TOKEN,
       });
