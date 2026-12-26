@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -65,6 +66,36 @@ it('opens a rollback-journal archive that another connection is reading', () => 
     }
   } finally {
     reader.close();
+  }
+});
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'reads a read-only rollback-journal archive without switching it to WAL',
+  () => {
+    const file = path.join(tmpDir(), 'archive.sqlite');
+    new ArchiveStore(file).close();
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA journal_mode = DELETE');
+    db.close();
+    fs.chmodSync(file, 0o444);
+    const store = new ArchiveStore(file);
+    try {
+      expect(store.listClips()).toEqual([]);
+    } finally {
+      store.close();
+    }
+  },
+);
+
+it('leaves the journal mode of a rejected non-archive database alone', () => {
+  const file = path.join(tmpDir(), 'other.sqlite');
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('CREATE TABLE notes (body TEXT)');
+    expect(() => new ArchiveStore(file)).toThrow('existing database has no archive schema');
+    expect(db.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('delete');
+  } finally {
+    db.close();
   }
 });
 
