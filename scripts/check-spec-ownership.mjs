@@ -209,8 +209,8 @@ export async function postCommitStatus({ repository, sha, state, description, ta
   }
 }
 
-function statusDescription(line) {
-  const text = (line ?? 'specification ownership could not be evaluated')
+function statusDescription(line, prefix = '') {
+  const text = prefix + (line ?? 'specification ownership could not be evaluated')
     .replace(ERROR_PREFIX, '')
     .replace(/^spec-ownership: /, '');
   return text.length <= MAX_STATUS_DESCRIPTION ? text : `${text.slice(0, MAX_STATUS_DESCRIPTION - 1)}…`;
@@ -265,7 +265,7 @@ function combineVerdicts(verdicts) {
   const failed = verdicts.find(({ code }) => code !== 0);
   const { line, prNumber } = failed ?? verdicts[0];
   const prefix = verdicts.length > 1 && prNumber ? `#${prNumber}: ` : '';
-  return { state: failed ? 'failure' : 'success', description: prefix + statusDescription(line) };
+  return { state: failed ? 'failure' : 'success', description: statusDescription(line, prefix) };
 }
 
 // The commit status is the gate's only verdict, posted from trusted code; the

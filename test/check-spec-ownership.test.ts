@@ -407,7 +407,7 @@ describe('reportSpecOwnership', () => {
         { PR_NUMBER: '492', BASE_SHA: 'base000', HEAD_SHA: headSha, PR_AUTHOR: 'contributor' },
       ],
       fetchHead: (prNumber: string) => evaluated.push(prNumber),
-      listChanged: () => ['specs/archive/near.feature'],
+      listChanged: () => Array.from({ length: 8 }, (_, i) => `specs/archive/long-scenario-name-${i}.feature`),
       fetchReviews: async ({ prNumber }: { prNumber: string }) =>
         prNumber === '491' ? [makeReview({ state: 'APPROVED' })] : [],
       fetchComments: async () => [],
@@ -421,6 +421,7 @@ describe('reportSpecOwnership', () => {
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({ sha: HEAD_SHA, state: 'failure' });
     expect(posted[0].description).toMatch(/^#492: protected specification paths changed/);
+    expect(posted[0].description.length).toBeLessThanOrEqual(140);
   });
 
   it('posts a failing status when pull requests sharing the head cannot be listed', async () => {
