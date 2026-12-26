@@ -25,7 +25,7 @@ class PayloadTooLargeError extends Error {
 }
 
 interface FrameSink {
-  onFrame: ((index: number, buf: Buffer) => Promise<void>) | null;
+  onFrame: ((index: number, buf: Buffer) => void) | null;
 }
 
 interface ServerHandle {
@@ -119,14 +119,14 @@ function startServer({
         return;
       }
       void readRequestBody(req, maxFrameBytes)
-        .then(async (buf) => {
+        .then((buf) => {
           const handler = frameSink.onFrame;
           if (!handler) {
             res.writeHead(503, { 'Content-Type': 'text/plain' });
             res.end('encoder not ready');
             return;
           }
-          await handler(idx, buf);
+          handler(idx, buf);
           res.writeHead(200);
           res.end();
         })
@@ -532,6 +532,8 @@ interface WorkerRun extends RenderContext {
 
 async function captureFrame(
   run: WorkerRun,
+  loop: FrameLoopState,
+  uploadedFrames: Map<number, Buffer>,
   page: RenderPage,
   idx: number,
 ): Promise<void> {
@@ -546,11 +548,29 @@ async function captureFrame(
     { frame: idx, capture: run.capture, token: run.frameToken },
   );
   run.timing.captureMs += Date.now() - captureStart;
+
+  const buf = uploadedFrames.get(idx);
+  uploadedFrames.delete(idx);
+  if (!buf) throw new Error(`frame ${idx} was not uploaded`);
+
+  const done = ++loop.capturesDone;
+
+  // Submit outside the HTTP handler so Chromium's 6-connection per-origin pool
+  // never deadlocks when workers >= 7 upload out-of-order frames.
+  const emitStart = Date.now();
+  await run.stream.submit(idx, buf);
+  run.timing.emitMs += Date.now() - emitStart;
+
+  if (done % 100 === 0 || done === run.frames) {
+    run.log(`frames: ${done}/${run.frames} captured`);
+    run.onCapture?.({ done, total: run.frames });
+  }
 }
 
 async function workerLoop(
   run: WorkerRun,
   loop: FrameLoopState,
+  uploadedFrames: Map<number, Buffer>,
   workerId: number,
 ): Promise<void> {
   const page = await run.active.newPage({
@@ -565,7 +585,7 @@ async function workerLoop(
       if (run.signal?.aborted) throw renderCanceledError();
       const idx = loop.cursor++;
       if (idx >= run.frames) break;
-      await captureFrame(run, page, idx);
+      await captureFrame(run, loop, uploadedFrames, page, idx);
     }
   } finally {
     await page.close().catch(() => {});
@@ -579,15 +599,9 @@ async function runWorkers(
   workerCount: number,
 ): Promise<void> {
   const loop: FrameLoopState = { cursor: 0, capturesDone: 0, failed: false };
-  frameSink.onFrame = async (idx: number, buf: Buffer): Promise<void> => {
-    const done = ++loop.capturesDone;
-    const emitStart = Date.now();
-    await run.stream.submit(idx, buf);
-    run.timing.emitMs += Date.now() - emitStart;
-    if (done % 100 === 0 || done === run.frames) {
-      run.log(`frames: ${done}/${run.frames} captured`);
-      run.onCapture?.({ done, total: run.frames });
-    }
+  const uploadedFrames = new Map<number, Buffer>();
+  frameSink.onFrame = (idx: number, buf: Buffer): void => {
+    uploadedFrames.set(idx, buf);
   };
 
   let firstError: unknown = null;
@@ -595,7 +609,7 @@ async function runWorkers(
   try {
     const settled = await Promise.allSettled(
       Array.from({ length: workerCount }, (_, i) =>
-        workerLoop(run, loop, i + 1).catch((e) => {
+        workerLoop(run, loop, uploadedFrames, i + 1).catch((e) => {
           if (!hasError) {
             hasError = true;
             firstError = e;
@@ -613,6 +627,7 @@ async function runWorkers(
     if (rejected) throw rejected.reason;
   } finally {
     frameSink.onFrame = null;
+    uploadedFrames.clear();
   }
 }
 

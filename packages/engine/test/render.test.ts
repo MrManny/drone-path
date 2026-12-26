@@ -383,6 +383,14 @@ describe('OrderedFrameStream backpressure', () => {
 });
 
 describe('renderVideo full-recording frame indexing', () => {
+  it('completes without deadlocking when more than 6 workers upload out-of-order frames', async () => {
+    await renderVideo(renderOpts({ workers: 8, frames: 12 }));
+    expect(mocks.evaluatedFrames).toHaveLength(12);
+    expect([...mocks.evaluatedFrames].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i),
+    );
+  });
+
   it('always captures from frame 0 without applying a frameStart offset', async () => {
     const opts = { ...renderOpts({ frames: 4, workers: 1 }), frameStart: 10 } as RenderJobOptions;
     await renderVideo(opts);
