@@ -596,7 +596,9 @@ export function bootExportCompositor(
     : zoom;
   const tileScale = Math.pow(2, zoom - tileZoom);
   const tileDrawSize = TILE_SIZE_PX * tileScale;
-  const maxTileIndex = Math.pow(2, tileZoom) - 1;
+  const tileCount = Math.pow(2, tileZoom);
+  const maxTileIndex = tileCount - 1;
+  const wrapTileX = (tx: number): number => ((tx % tileCount) + tileCount) % tileCount;
 
   // Pre-project every frame and decimated trail vertex once.
   const framePx: Point2D[] = new Array(data.lat.length);
@@ -641,17 +643,22 @@ export function bootExportCompositor(
     baseH <= MAX_BASE_CANVAS_DIM &&
     baseW * baseH <= MAX_BASE_CANVAS_PIXELS;
 
-  // Compute the exact set of visible tiles needed across all frames.
-  const neededTiles = new Map<string, { x: number; y: number }>();
+  // Compute the exact set of visible tiles needed across all frames, wrapping
+  // tile columns across the ±180° antimeridian so viewports there stay seamless.
+  const neededTiles = new Map<string, { wx: number; y: number }>();
+  const tilePlacements = new Map<string, { tx: number; wx: number; y: number }>();
   const addBox = (cx: number, cy: number): void => {
-    const xMin = Math.max(0, Math.floor((cx - width / 2) / tileDrawSize));
-    const xMax = Math.min(maxTileIndex, Math.floor((cx + width / 2) / tileDrawSize));
+    const xMin = Math.floor((cx - width / 2) / tileDrawSize);
+    const xMax = Math.floor((cx + width / 2) / tileDrawSize);
     const yMin = Math.max(0, Math.floor((cy - height / 2) / tileDrawSize));
     const yMax = Math.min(maxTileIndex, Math.floor((cy + height / 2) / tileDrawSize));
     for (let tx = xMin; tx <= xMax; tx++) {
+      const wx = wrapTileX(tx);
       for (let ty = yMin; ty <= yMax; ty++) {
-        const key = `${tx},${ty}`;
-        if (!neededTiles.has(key)) neededTiles.set(key, { x: tx, y: ty });
+        const fetchKey = `${wx},${ty}`;
+        if (!neededTiles.has(fetchKey)) neededTiles.set(fetchKey, { wx, y: ty });
+        const placeKey = `${tx},${ty}`;
+        if (!tilePlacements.has(placeKey)) tilePlacements.set(placeKey, { tx, wx, y: ty });
       }
     }
   };
@@ -675,26 +682,31 @@ export function bootExportCompositor(
     const entries = [...neededTiles.entries()];
     const loaded = await Promise.all(
       entries.map(async ([key, t]) => {
-        const bmp = await fetchTileBitmap(tileUrlFor(data.tileUrl, tileZoom, t.x, t.y));
-        return { key, t, bmp };
+        const bmp = await fetchTileBitmap(tileUrlFor(data.tileUrl, tileZoom, t.wx, t.y));
+        return { key, bmp };
       }),
     );
 
     if (useStitchedBase) {
+      const loadedByKey = new Map<string, ImageBitmap>();
+      for (const { key, bmp } of loaded) {
+        if (bmp) loadedByKey.set(key, bmp);
+      }
       const stitched = makeCanvas(baseW, baseH);
       stitched.ctx.fillStyle = data.tileSource.bg;
       stitched.ctx.fillRect(0, 0, baseW, baseH);
-      for (const { t, bmp } of loaded) {
+      for (const { tx, wx, y } of tilePlacements.values()) {
+        const bmp = loadedByKey.get(`${wx},${y}`);
         if (!bmp) continue;
         stitched.ctx.drawImage(
           bmp,
-          t.x * tileDrawSize - originX,
-          t.y * tileDrawSize - originY,
+          tx * tileDrawSize - originX,
+          y * tileDrawSize - originY,
           tileDrawSize,
           tileDrawSize,
         );
-        bmp.close();
       }
+      for (const bmp of loadedByKey.values()) bmp.close();
       drawGhostTrail(stitched.ctx, trailPx, theme, scale, -originX, -originY);
       baseCanvas = stitched.canvas;
     } else {
@@ -717,13 +729,14 @@ export function bootExportCompositor(
     } else {
       ctx!.fillStyle = data.tileSource.bg;
       ctx!.fillRect(0, 0, width, height);
-      const xMin = Math.max(0, Math.floor((cam.x - width / 2) / tileDrawSize));
-      const xMax = Math.min(maxTileIndex, Math.floor((cam.x + width / 2) / tileDrawSize));
+      const xMin = Math.floor((cam.x - width / 2) / tileDrawSize);
+      const xMax = Math.floor((cam.x + width / 2) / tileDrawSize);
       const yMin = Math.max(0, Math.floor((cam.y - height / 2) / tileDrawSize));
       const yMax = Math.min(maxTileIndex, Math.floor((cam.y + height / 2) / tileDrawSize));
       for (let tx = xMin; tx <= xMax; tx++) {
+        const wx = wrapTileX(tx);
         for (let ty = yMin; ty <= yMax; ty++) {
-          const bmp = tileBitmaps.get(`${tx},${ty}`);
+          const bmp = tileBitmaps.get(`${wx},${ty}`);
           if (!bmp) continue;
           ctx!.drawImage(
             bmp,

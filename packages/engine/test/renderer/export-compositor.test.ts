@@ -218,6 +218,29 @@ describe('bootExportCompositor', () => {
     expect(texts).toContain('9.1');
   });
 
+  it('wraps tile columns across the antimeridian instead of leaving blank strips', async () => {
+    const canvas = document.createElement('canvas');
+    const compositor = bootExportCompositor(
+      canvas,
+      sceneData({
+        zoom: 4,
+        center: { lat: 0, lon: 179.9 },
+        lat: [0, 0, 0],
+        lon: [179.9, 179.9, 179.9],
+        trailLat: [0],
+        trailLon: [179.9],
+        trailFrame: [0],
+      }),
+    );
+    await compositor.ready;
+
+    // At z=4 (16 columns, 0..15), a 256px viewport centered at lon 179.9 spans
+    // both column 15 (west of 180°) and wrapped column 0 (east of -180°).
+    const cols = new Set(fetchedUrls.map((u) => Number(u.split('/').at(-2))));
+    expect(cols.has(15)).toBe(true);
+    expect(cols.has(0)).toBe(true);
+  });
+
   it('throws when the frame upload endpoint returns an error status', async () => {
     const canvas = document.createElement('canvas');
     const compositor = bootExportCompositor(canvas, sceneData());
