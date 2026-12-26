@@ -37,6 +37,37 @@ it('opens and reads a current archive while another connection holds a write res
   }
 });
 
+it('opens a file archive in WAL mode', () => {
+  const file = path.join(tmpDir(), 'archive.sqlite');
+  new ArchiveStore(file).close();
+  const db = new DatabaseSync(file);
+  try {
+    expect(db.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('wal');
+  } finally {
+    db.close();
+  }
+});
+
+it('opens a rollback-journal archive that another connection is reading', () => {
+  const file = path.join(tmpDir(), 'archive.sqlite');
+  new ArchiveStore(file).close();
+  const reader = new DatabaseSync(file);
+  try {
+    reader.exec('PRAGMA journal_mode = DELETE');
+    reader.exec('BEGIN');
+    reader.prepare('SELECT * FROM clips').all();
+    const store = new ArchiveStore(file);
+    try {
+      expect(store.listClips()).toEqual([]);
+      expect(reader.prepare('PRAGMA journal_mode').get()?.journal_mode).toBe('delete');
+    } finally {
+      store.close();
+    }
+  } finally {
+    reader.close();
+  }
+});
+
 it.for(['clip_flight_starts', 'clip_flights_flight'])(
   'adds the %s index to an existing archive without changing its schema version',
   (index) => {

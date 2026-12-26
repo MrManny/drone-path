@@ -25,6 +25,7 @@ type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
 export const ARCHIVE_SCHEMA_VERSION = 10;
 export const CLIP_FINGERPRINT_VERSION = 1;
+const SQLITE_BUSY = 5;
 
 export function archiveClipKey(filePath: string): string {
   return foldPathCase(filePath);
@@ -483,6 +484,7 @@ export class ArchiveStore {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     try {
+      if (file !== ':memory:') this.enableWal();
       this.db.exec('PRAGMA busy_timeout = 5000');
       this.db.exec('PRAGMA foreign_keys = ON');
       this.db.function('clip_basename', { deterministic: true }, (file) =>
@@ -493,6 +495,17 @@ export class ArchiveStore {
     } catch (error) {
       this.db.close();
       throw error;
+    }
+  }
+
+  private enableWal(): void {
+    // WAL lets desktop, CLI and MCP processes read while another one commits a scan.
+    try {
+      const mode = this.db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
+      if (mode === 'wal') this.db.exec('PRAGMA synchronous = NORMAL');
+    } catch (error) {
+      // Switching needs every other connection closed; stay in rollback mode until a later open.
+      if ((error as { errcode?: number }).errcode !== SQLITE_BUSY) throw error;
     }
   }
 
