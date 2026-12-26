@@ -17,6 +17,6 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Request specification ownership re-evaluation
-        run: echo "spec-ownership: review on ${HEAD_SHA} relayed for re-evaluation"
+        run: echo "Review on ${HEAD_SHA} relayed for specification ownership re-evaluation"
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
