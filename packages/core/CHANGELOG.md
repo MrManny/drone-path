@@ -1,5 +1,11 @@
 # drone-path-core
 
+## 2.7.0
+
+- **New:** Add video contact sheet extraction (`extractContactSheet` in
+  `drone-path-core/contact-sheet`) to render a tiled JPEG grid with optional
+  timestamp overlays across a clip or time range in a single FFmpeg pass.
+
 ## 2.6.1
 
 - **New:** Export `normalizeDeg` and `shortestAngleDiffDeg` from

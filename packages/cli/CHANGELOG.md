@@ -1,5 +1,12 @@
 # drone-path
 
+## 2.7.0
+
+- **New:** Add the `drone-path contact-sheet <video>` CLI subcommand and the
+  `clip_extract_contact_sheet` MCP tool for generating tiled JPEG contact
+  sheets with configurable grid dimensions, time range, tile width, and
+  optional timestamps.
+
 ## 2.6.1
 
 No changes in this release.
