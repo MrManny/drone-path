@@ -33,6 +33,27 @@ const RETRY_DELAY_MS = 500;
 const FETCH_TIMEOUT_MS = 20000;
 const MAX_TILE_BYTES = 2 * 1024 * 1024;
 
+interface ProviderRateLimit {
+  concurrency: number;
+  intervalCap: number;
+  interval: number;
+}
+
+const PROVIDER_RATE_LIMITS: Record<MapStyle, ProviderRateLimit> = {
+  // Esri World Imagery is served from a global CDN; parallel bursts keep cold-cache fetches fast.
+  satellite: {
+    concurrency: 6,
+    intervalCap: 6,
+    interval: 250,
+  },
+  // OpenTopoMap is a community-run tile server; keep the polite 2 req/s rate limit.
+  topo: {
+    concurrency: DOWNLOAD_WORKERS,
+    intervalCap: 1,
+    interval: REQUEST_INTERVAL_MS,
+  },
+};
+
 type TilePriority = 'now' | 'background';
 
 // p-queue starts higher priorities first, so 'now' jumps the queued pre-warm.
@@ -90,14 +111,16 @@ async function fetchBody(url: string, userAgent: string, signal?: AbortSignal): 
 
 async function downloadTile(
   ctx: FetchContext,
+  style: MapStyle,
   url: string,
   priority: TilePriority,
   signal?: AbortSignal,
 ): Promise<Buffer | null> {
+  const queue = ctx.queues[style];
   for (let attempt = 0; attempt < DOWNLOAD_ATTEMPTS; attempt++) {
     if (signal?.aborted) throw canceledError(signal);
     try {
-      const body = await ctx.queue.add(() => fetchBody(url, ctx.userAgent, signal), {
+      const body = await queue.add(() => fetchBody(url, ctx.userAgent, signal), {
         priority: TASK_PRIORITY[priority],
         signal,
       });
@@ -152,7 +175,7 @@ interface TileFetchResult {
 
 interface FetchContext {
   cacheDir: string;
-  queue: PQueue;
+  queues: Record<MapStyle, PQueue>;
   userAgent: string;
   placeholderPng: (style: MapStyle) => Buffer;
 }
@@ -167,7 +190,7 @@ async function fetchTileToCache(
   if (signal?.aborted) throw canceledError(signal);
   const paths = tilePaths(ctx.cacheDir, style, tile);
   if (fs.existsSync(paths.file)) return { file: paths.file, status: 'cached' };
-  const body = await downloadTile(ctx, tileUrl(style, tile), priority, signal);
+  const body = await downloadTile(ctx, style, tileUrl(style, tile), priority, signal);
   if (body) {
     writeCacheFile(paths.file, body);
     return { file: paths.file, status: 'downloaded' };
@@ -209,20 +232,26 @@ interface InFlightEntry {
   signal?: AbortSignal;
 }
 
+function makeStyleQueue(limit: ProviderRateLimit): PQueue {
+  return new PQueue({
+    concurrency: limit.concurrency,
+    intervalCap: limit.intervalCap,
+    interval: limit.interval,
+    // Sliding window: no more than intervalCap starts in any interval window.
+    strict: true,
+  });
+}
+
 function createDownloader(
   cacheDir: string,
   userAgent: string,
   placeholderPng: (style: MapStyle) => Buffer,
 ): Downloader {
-  const queue = new PQueue({
-    concurrency: DOWNLOAD_WORKERS,
-    intervalCap: 1,
-    interval: REQUEST_INTERVAL_MS,
-    // Sliding window: no more than intervalCap starts in any interval window,
-    // matching the old request gate's nextFreeAt semantics.
-    strict: true,
-  });
-  const ctx: FetchContext = { cacheDir, queue, userAgent, placeholderPng };
+  const queues: Record<MapStyle, PQueue> = {
+    satellite: makeStyleQueue(PROVIDER_RATE_LIMITS.satellite),
+    topo: makeStyleQueue(PROVIDER_RATE_LIMITS.topo),
+  };
+  const ctx: FetchContext = { cacheDir, queues, userAgent, placeholderPng };
   const inFlight = new Map<string, InFlightEntry>();
 
   const enqueue: Downloader['enqueue'] = (style, tile, options = {}) => {

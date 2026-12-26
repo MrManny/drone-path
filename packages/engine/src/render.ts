@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -14,22 +15,64 @@ import type { LogFn } from './logging.js';
 import { renderCanceledError } from './render-cancellation.js';
 
 const PAGE_LOAD_TIMEOUT_MS = 60000;
-const SCREENSHOT_TIMEOUT_MS = 60000;
+const MIN_MAX_FRAME_BYTES = 4 * 1024 * 1024;
+const FRAME_HEADER_OVERHEAD_BYTES = 65536;
+
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super('frame payload too large');
+  }
+}
+
+interface FrameSink {
+  onFrame: ((index: number, buf: Buffer) => void) | null;
+}
 
 interface ServerHandle {
   server: http.Server;
   url: string;
 }
 
+function readRequestBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let rejected = false;
+    req.on('data', (chunk: Buffer) => {
+      if (rejected) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        rejected = true;
+        req.resume();
+        reject(new PayloadTooLargeError());
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!rejected) resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (err) => {
+      if (!rejected) reject(err);
+    });
+  });
+}
+
 function startServer({
   html,
   style,
   tileCache,
+  frameSink,
+  frameToken,
+  maxFrameBytes,
   log,
 }: {
   html: string;
   style: MapStyle;
   tileCache: string;
+  frameSink: FrameSink;
+  frameToken: string;
+  maxFrameBytes: number;
   log?: LogFn;
 }): Promise<ServerHandle> {
   const server = http.createServer((req, res) => {
@@ -39,6 +82,61 @@ function startServer({
     } catch {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
       res.end('bad request');
+      return;
+    }
+    if (req.method === 'POST' && url.startsWith('/frame/')) {
+      const provided = req.headers['x-frame-token'];
+      const providedStr = typeof provided === 'string' ? provided : '';
+      const expectedBuf = Buffer.from(frameToken);
+      const providedBuf = Buffer.from(providedStr);
+      if (
+        providedBuf.length !== expectedBuf.length ||
+        !crypto.timingSafeEqual(providedBuf, expectedBuf)
+      ) {
+        req.resume();
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('forbidden');
+        return;
+      }
+      const idx = Number(url.slice('/frame/'.length));
+      if (!Number.isInteger(idx) || idx < 0) {
+        req.resume();
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        res.end('invalid frame index');
+        return;
+      }
+      if (!frameSink.onFrame) {
+        req.resume();
+        res.writeHead(503, { 'Content-Type': 'text/plain' });
+        res.end('encoder not ready');
+        return;
+      }
+      const declaredLen = Number(req.headers['content-length']);
+      if (Number.isFinite(declaredLen) && declaredLen > maxFrameBytes) {
+        req.resume();
+        res.writeHead(413, { 'Content-Type': 'text/plain' });
+        res.end('payload too large');
+        return;
+      }
+      void readRequestBody(req, maxFrameBytes)
+        .then((buf) => {
+          const handler = frameSink.onFrame;
+          if (!handler) {
+            res.writeHead(503, { 'Content-Type': 'text/plain' });
+            res.end('encoder not ready');
+            return;
+          }
+          handler(idx, buf);
+          res.writeHead(200);
+          res.end();
+        })
+        .catch((err: unknown) => {
+          if (!res.headersSent) {
+            const status = err instanceof PayloadTooLargeError ? 413 : 500;
+            res.writeHead(status, { 'Content-Type': 'text/plain' });
+            res.end(errorMessage(err));
+          }
+        });
       return;
     }
     if (url === '/' || url === '/index.html') {
@@ -166,8 +264,13 @@ const CRF: Record<Codec, Record<Quality, number>> = {
   h265: { 'near-lossless': 20, high: 22, medium: 25, low: 30 },
 };
 
+function ffmpegFilterForStyle(style: MapStyle): string | null {
+  return style === 'satellite' ? 'eq=saturation=1.06:contrast=1.03' : null;
+}
+
 function spawnEncoder(
   ffmpeg: string,
+  style: MapStyle,
   fpsStr: string,
   encode: EncodeSettings,
   outPath: string,
@@ -175,9 +278,12 @@ function spawnEncoder(
   // h265 gets hvc1: the ffmpeg-default hev1 tag is refused by QuickTime and some NLEs.
   const codecArgs =
     encode.codec === 'h265' ? ['-c:v', 'libx265', '-tag:v', 'hvc1'] : ['-c:v', 'libx264'];
+  const vf = ffmpegFilterForStyle(style);
+  const filterArgs = vf ? ['-vf', vf] : [];
   const ffmpegProcess = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'image2pipe', '-framerate', fpsStr, '-i', '-',
+    ...filterArgs,
     ...codecArgs,
     '-preset', encode.preset,
     '-crf', String(CRF[encode.codec][encode.quality]),
@@ -344,21 +450,6 @@ export class OrderedFrameStream {
   }
 }
 
-function screenshotOptions(capture: CaptureFormat) {
-  return capture === 'jpeg'
-    ? {
-        type: 'jpeg' as const,
-        quality: 95,
-        animations: 'disabled' as const,
-        timeout: SCREENSHOT_TIMEOUT_MS,
-      }
-    : {
-        type: 'png' as const,
-        animations: 'disabled' as const,
-        timeout: SCREENSHOT_TIMEOUT_MS,
-      };
-}
-
 export interface CaptureProgress {
   done: number;
   total: number;
@@ -397,6 +488,7 @@ interface RenderProfile {
 interface RenderContext
   extends Pick<
     RenderJobOptions,
+    | 'style'
     | 'width'
     | 'height'
     | 'frames'
@@ -418,6 +510,8 @@ interface RenderContext
 interface RenderStageEnv {
   ctx: RenderContext;
   url: string;
+  frameSink: FrameSink;
+  frameToken: string;
   timing: RenderProfile;
   workerCount: number;
 }
@@ -431,6 +525,7 @@ interface FrameLoopState {
 interface WorkerRun extends RenderContext {
   active: RenderBrowser;
   url: string;
+  frameToken: string;
   stream: OrderedFrameStream;
   timing: RenderProfile;
 }
@@ -438,23 +533,30 @@ interface WorkerRun extends RenderContext {
 async function captureFrame(
   run: WorkerRun,
   loop: FrameLoopState,
+  uploadedFrames: Map<number, Buffer>,
   page: RenderPage,
   idx: number,
 ): Promise<void> {
-  const evalStart = Date.now();
-  await page.evaluate(
-    (frame: number) =>
-      (globalThis as unknown as { __setFrame: (n: number) => Promise<void> }).__setFrame(frame),
-    idx,
-  );
-  run.timing.evalMs += Date.now() - evalStart;
-
   const captureStart = Date.now();
-  const buf = await page.screenshot(screenshotOptions(run.capture));
+  await page.evaluate(
+    (arg: { frame: number; capture: CaptureFormat; token: string }) =>
+      (
+        globalThis as unknown as {
+          __captureFrame: (n: number, format: CaptureFormat, token: string) => Promise<void>;
+        }
+      ).__captureFrame(arg.frame, arg.capture, arg.token),
+    { frame: idx, capture: run.capture, token: run.frameToken },
+  );
   run.timing.captureMs += Date.now() - captureStart;
+
+  const buf = uploadedFrames.get(idx);
+  uploadedFrames.delete(idx);
+  if (!buf) throw new Error(`frame ${idx} was not uploaded`);
 
   const done = ++loop.capturesDone;
 
+  // Submit outside the HTTP handler so Chromium's 6-connection per-origin pool
+  // never deadlocks when workers >= 7 upload out-of-order frames.
   const emitStart = Date.now();
   await run.stream.submit(idx, buf);
   run.timing.emitMs += Date.now() - emitStart;
@@ -468,6 +570,7 @@ async function captureFrame(
 async function workerLoop(
   run: WorkerRun,
   loop: FrameLoopState,
+  uploadedFrames: Map<number, Buffer>,
   workerId: number,
 ): Promise<void> {
   const page = await run.active.newPage({
@@ -482,7 +585,7 @@ async function workerLoop(
       if (run.signal?.aborted) throw renderCanceledError();
       const idx = loop.cursor++;
       if (idx >= run.frames) break;
-      await captureFrame(run, loop, page, idx);
+      await captureFrame(run, loop, uploadedFrames, page, idx);
     }
   } finally {
     await page.close().catch(() => {});
@@ -490,22 +593,42 @@ async function workerLoop(
   run.log(`worker ${workerId} done`);
 }
 
-async function runWorkers(run: WorkerRun, workerCount: number): Promise<void> {
+async function runWorkers(
+  run: WorkerRun,
+  frameSink: FrameSink,
+  workerCount: number,
+): Promise<void> {
   const loop: FrameLoopState = { cursor: 0, capturesDone: 0, failed: false };
+  const uploadedFrames = new Map<number, Buffer>();
+  frameSink.onFrame = (idx: number, buf: Buffer): void => {
+    uploadedFrames.set(idx, buf);
+  };
 
-  const settled = await Promise.allSettled(
-    Array.from({ length: workerCount }, (_, i) =>
-      workerLoop(run, loop, i + 1).catch((e) => {
-        loop.failed = true;
-        run.stream.abort(e);
-        throw e;
-      }),
-    ),
-  );
-  const rejected = settled.find(
-    (r): r is PromiseRejectedResult => r.status === 'rejected',
-  );
-  if (rejected) throw rejected.reason;
+  let firstError: unknown = null;
+  let hasError = false;
+  try {
+    const settled = await Promise.allSettled(
+      Array.from({ length: workerCount }, (_, i) =>
+        workerLoop(run, loop, uploadedFrames, i + 1).catch((e) => {
+          if (!hasError) {
+            hasError = true;
+            firstError = e;
+          }
+          loop.failed = true;
+          run.stream.abort(e);
+          throw e;
+        }),
+      ),
+    );
+    if (hasError) throw firstError;
+    const rejected = settled.find(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    if (rejected) throw rejected.reason;
+  } finally {
+    frameSink.onFrame = null;
+    uploadedFrames.clear();
+  }
 }
 
 async function finishEncode(
@@ -535,9 +658,15 @@ function formatProfile(profile: RenderProfile, workerCount: number): string {
 }
 
 async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Promise<void> {
-  const { ctx, url, timing, workerCount } = env;
-  const { fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
-  const encoder = spawnEncoder(tools.ffmpeg, fpsStr, { codec, quality, preset }, outPath);
+  const { ctx, url, frameSink, frameToken, timing, workerCount } = env;
+  const { style, fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
+  const encoder = spawnEncoder(
+    tools.ffmpeg,
+    style,
+    fpsStr,
+    { codec, quality, preset },
+    outPath,
+  );
   const stream = new OrderedFrameStream(encoder, workerCount);
   const abortEncode = (): void => {
     encoder.kill();
@@ -545,7 +674,7 @@ async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Pro
   };
   signal?.addEventListener('abort', abortEncode, { once: true });
   try {
-    await runWorkers({ ...ctx, active, url, stream, timing }, workerCount);
+    await runWorkers({ ...ctx, active, url, frameToken, stream, timing }, frameSink, workerCount);
     if (signal?.aborted) throw renderCanceledError();
     await finishEncode(encoder, stream, log, outPath);
   } catch (e) {
@@ -587,6 +716,7 @@ export async function renderVideo(
 
   const workerCount = Math.max(1, Math.min(workers, frames));
   const ctx: RenderContext = {
+    style,
     width,
     height,
     frames,
@@ -603,8 +733,22 @@ export async function renderVideo(
   };
   if (signal?.aborted) throw renderCanceledError();
   const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
-  const { server, url } = await startServer({ html, style, tileCache, log });
-  const env: RenderStageEnv = { ctx, url, timing, workerCount };
+  const frameSink: FrameSink = { onFrame: null };
+  const frameToken = crypto.randomBytes(16).toString('hex');
+  const maxFrameBytes = Math.max(
+    width * height * 4 + FRAME_HEADER_OVERHEAD_BYTES,
+    MIN_MAX_FRAME_BYTES,
+  );
+  const { server, url } = await startServer({
+    html,
+    style,
+    tileCache,
+    frameSink,
+    frameToken,
+    maxFrameBytes,
+    log,
+  });
+  const env: RenderStageEnv = { ctx, url, frameSink, frameToken, timing, workerCount };
 
   let browser: RenderBrowser | null = null;
   try {

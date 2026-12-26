@@ -57,6 +57,20 @@ describe('renderVideo encode and capture failures', () => {
     }
   });
 
+  it('rejects unauthenticated frame uploads with 403', async () => {
+    mocks.tokenOverride = 'wrong-token';
+    await expect(renderVideo(renderOpts({ workers: 1, frames: 1 }))).rejects.toThrow(
+      'frame 0 upload failed with status 403',
+    );
+  });
+
+  it('rejects oversized frame uploads with 413 before buffering unbounded memory', async () => {
+    mocks.bodyOverride = Buffer.alloc(5 * 1024 * 1024);
+    await expect(
+      renderVideo(renderOpts({ width: 320, height: 240, workers: 1, frames: 1 })),
+    ).rejects.toThrow('frame 0 upload failed with status 413');
+  });
+
   it('awaits encoder exit before rejecting after a failure', async () => {
     mocks.screenshotFailAt = 2;
     mocks.closeDelayMs = 40;
@@ -205,19 +219,32 @@ describe('encoder arguments', () => {
     ['h265', 'low', '30'],
   ] as const;
 
-  it('reproduces the pre-#44 arguments for the default h264 encoding', async () => {
-    const opts = renderOpts({ codec: 'h264', quality: 'high', preset: 'medium' });
+  it('streams canvas frames via image2pipe and applies satellite color grading in ffmpeg for h264', async () => {
+    const opts = renderOpts({
+      style: 'satellite',
+      width: 320,
+      height: 240,
+      codec: 'h264',
+      quality: 'high',
+      preset: 'medium',
+    });
     await renderVideo(opts);
     expect(mocks.spawnCmds).toEqual([TOOLS.ffmpeg]);
     expect(mocks.spawnArgs).toEqual([
       [
         '-hide_banner', '-loglevel', 'error', '-y',
         '-f', 'image2pipe', '-framerate', '30', '-i', '-',
+        '-vf', 'eq=saturation=1.06:contrast=1.03',
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
         '-pix_fmt', 'yuv420p', '-r', '30',
         '-movflags', '+faststart', opts.outPath,
       ],
     ]);
+  });
+
+  it('omits the ffmpeg color-grading filter for topo style', async () => {
+    await renderVideo(renderOpts({ style: 'topo' }));
+    expect(mocks.spawnArgs[0]).not.toContain('-vf');
   });
 
   it.each(CRF_CASES)('maps %s quality %s to CRF %s', async (codec, quality, crf) => {
@@ -356,6 +383,14 @@ describe('OrderedFrameStream backpressure', () => {
 });
 
 describe('renderVideo full-recording frame indexing', () => {
+  it('completes without deadlocking when more than 6 workers upload out-of-order frames', async () => {
+    await renderVideo(renderOpts({ workers: 8, frames: 12 }));
+    expect(mocks.evaluatedFrames).toHaveLength(12);
+    expect([...mocks.evaluatedFrames].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i),
+    );
+  });
+
   it('always captures from frame 0 without applying a frameStart offset', async () => {
     const opts = { ...renderOpts({ frames: 4, workers: 1 }), frameStart: 10 } as RenderJobOptions;
     await renderVideo(opts);

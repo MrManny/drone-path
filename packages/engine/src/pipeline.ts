@@ -327,10 +327,14 @@ async function telemetryStage(
   };
 }
 
-async function viewPlanStage(env: PrepareStageEnv, tel: Telemetry): Promise<OverviewPlan> {
+async function viewPlanStage(
+  env: PrepareStageEnv,
+  tel: Telemetry,
+  frames: FrameChannels,
+): Promise<OverviewPlan> {
   const { config, log, report } = env;
   report('plan');
-  const overview = planView(tel.bbox, config.width, config.height, config);
+  const overview = planView(tel.bbox, config.width, config.height, config, frames);
   log(describeView(config, overview, config.style));
   return overview;
 }
@@ -370,8 +374,8 @@ async function prepareWithEnv(env: PrepareStageEnv): Promise<PreparedRecording> 
     env,
     probe,
   );
-  const overview = await viewPlanStage(env, tel);
   const frames = frameChannelsOf(tel);
+  const overview = await viewPlanStage(env, tel, frames);
 
   return {
     width,

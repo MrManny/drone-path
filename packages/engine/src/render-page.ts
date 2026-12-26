@@ -29,7 +29,7 @@ export function planPageOpts(opts: {
   previous?: { zoom: number; decimated: DecimatedTrack };
 }): RenderPageOpts {
   const { bbox, width, height, config, frames, planned, previous } = opts;
-  const overview = planned?.overview ?? planView(bbox, width, height, config);
+  const overview = planned?.overview ?? planView(bbox, width, height, config, frames);
   const hud = planned?.hud ?? resolveHudLayout(config.hud, hasAltitude(frames.alt));
   const decimated =
     previous && previous.zoom === overview.zoom
@@ -81,12 +81,11 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
 }
 
 function bootScript(dataJson: string): string {
-  return `import { bootScene } from '/renderer/boot.js';
+  return `import { bootExportCompositor } from '/renderer/export-compositor.js';
 var D = window.__DATA = ${dataJson};
-var scene = bootScene(document.getElementById('scene-host'), D, window.L);
-window.__setFrame = function (i) { return scene.setFrame(i); };
-window.__relayout = function () { scene.relayout(); };
-scene.ready.then(function () { window.__READY = true; });`;
+var compositor = bootExportCompositor(document.getElementById('export-canvas'), D);
+window.__captureFrame = function (i, format, token) { return compositor.captureFrame(i, format, token); };
+compositor.ready.then(function () { window.__READY = true; });`;
 }
 
 export function buildPageHtml(opts: RenderPageOpts): string {
@@ -99,14 +98,13 @@ export function buildPageHtml(opts: RenderPageOpts): string {
 <head>
 <meta charset="utf-8">
 <title>flight map</title>
-<link rel="stylesheet" href="/leaflet/leaflet.css">
 <style>
   html, body { margin: 0; padding: 0; overflow: hidden; background: ${TILE_SOURCES[opts.style].bg}; }
+  #export-canvas { display: block; }
 </style>
 </head>
 <body>
-<div id="scene-host"></div>
-<script src="/leaflet/leaflet.js"></script>
+<canvas id="export-canvas"></canvas>
 <script type="module">
 ${bootScript(json)}
 </script>
