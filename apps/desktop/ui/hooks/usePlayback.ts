@@ -56,12 +56,10 @@ export function usePlayback(
     scrubReadoutRef.current = scrubReadout;
   }, [scrubReadout]);
 
-  const publishFrame = useCallback(
+  const writeIndex = useCallback(
     (i: number) => {
       latestIndexRef.current = i;
       frameStore.set(i);
-      void sceneRef.current?.setFrame(i);
-      replayFrameRef.current?.(i);
       const readout = formatTimeReadout(i, video.fps, durationSec);
       if (scrubRef.current) {
         scrubRef.current.value = String(i);
@@ -70,6 +68,15 @@ export function usePlayback(
       if (timeRef.current) timeRef.current.textContent = readout;
     },
     [durationSec, frameStore, video.fps],
+  );
+
+  const publishFrame = useCallback(
+    (i: number) => {
+      writeIndex(i);
+      void sceneRef.current?.setFrame(i);
+      replayFrameRef.current?.(i);
+    },
+    [writeIndex],
   );
 
   const handleScene = useCallback((scene: Scene) => {
@@ -99,16 +106,7 @@ export function usePlayback(
         void sceneRef.current?.setFrame(i);
         replayFrameRef.current?.(i);
       },
-      onIndex: (i) => {
-        latestIndexRef.current = i;
-        frameStore.set(i);
-        const readout = formatTimeReadout(i, video.fps, durationSec);
-        if (scrubRef.current) {
-          scrubRef.current.value = String(i);
-          scrubRef.current.setAttribute('aria-valuetext', scrubReadoutRef.current?.(i) ?? readout);
-        }
-        if (timeRef.current) timeRef.current.textContent = readout;
-      },
+      onIndex: writeIndex,
     });
     driverRef.current = driver;
     driver.start();
@@ -117,7 +115,7 @@ export function usePlayback(
       driver.stop();
       driverRef.current = null;
     };
-  }, [video, durationSec, initialFrame, frameStore, offline, publishFrame]);
+  }, [video, initialFrame, offline, publishFrame, writeIndex]);
 
   const scrubTo = useCallback(
     (i: number) => {
