@@ -3,8 +3,10 @@ import path from 'node:path';
 
 import { foldPathCase } from 'drone-path-core/paths';
 
+import { SQLITE_SIDECAR_SUFFIXES } from './paths.js';
+
 const MAX_SYMLINK_DEPTH = 40;
-const SQLITE_SIDECAR_SUFFIXES = ['', '-wal', '-shm', '-journal'] as const;
+const ARCHIVE_FILE_SUFFIXES = ['', ...SQLITE_SIDECAR_SUFFIXES] as const;
 
 function isErrno(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === code;
@@ -130,7 +132,7 @@ export function assertNotArchiveFiles(
   const databases = [archiveDb, canonicalizePath(archiveDb)];
   assertNotProtectedPath(
     outputPath,
-    databases.flatMap((db) => SQLITE_SIDECAR_SUFFIXES.map((suffix) => `${db}${suffix}`)),
+    databases.flatMap((db) => ARCHIVE_FILE_SUFFIXES.map((suffix) => `${db}${suffix}`)),
     message,
   );
 }
