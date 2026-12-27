@@ -1,5 +1,14 @@
 # drone-path-desktop
 
+## 2.7.1
+
+- **Fixed:** Connect AI Assistants fetches the real launcher from the app when
+  a folder is allowed before the assistant configuration loads, instead of
+  falling back to a `drone-path` command that may not be on `PATH`.
+- **Updated:** Format Player telemetry distance and maximum altitude like
+  Atlas: localized units, one decimal for kilometers, and `--` when a value is
+  missing.
+
 ## 2.7.0
 
 - **Updated:** Simplify Atlas flight rows to a **⋯** actions menu (**Edit

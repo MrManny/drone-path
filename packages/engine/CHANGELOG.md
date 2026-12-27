@@ -1,5 +1,11 @@
 # drone-path-engine
 
+## 2.7.1
+
+- **Updated:** Speed up flight-path map video generation with a dedicated
+  Canvas2D export compositor, FFmpeg-side satellite color grading,
+  corridor-trimmed tile planning, and per-provider tile download throttling.
+
 ## 2.7.0
 
 No changes in this release.

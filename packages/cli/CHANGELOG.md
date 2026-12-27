@@ -1,5 +1,9 @@
 # drone-path
 
+## 2.7.1
+
+No changes in this release.
+
 ## 2.7.0
 
 - **New:** Add the `drone-path contact-sheet <video>` CLI subcommand and the

@@ -1,5 +1,26 @@
 # drone-path
 
+## 2.7.1
+
+### Core libraries
+
+- **Updated:** Speed up flight-path map video generation by 3.0×–11.0× for
+  warm renders (and 26.3× for cold-cache satellite tile downloads in
+  benchmarked scenes) with a dedicated Canvas2D export compositor, FFmpeg-side
+  satellite color grading, corridor-trimmed tile planning, and per-provider
+  tile download throttling.
+- **New:** Export `SQLITE_SIDECAR_SUFFIXES` from `drone-path-archive/paths`
+  for callers that manage the files SQLite keeps next to an archive database.
+
+### Desktop
+
+- **Fixed:** Connect AI Assistants fetches the real launcher from the app when
+  a folder is allowed before the assistant configuration loads, instead of
+  falling back to a `drone-path` command that may not be on `PATH`.
+- **Updated:** Format Player telemetry distance and maximum altitude like
+  Atlas: localized units, one decimal for kilometers, and `--` when a value is
+  missing.
+
 ## 2.7.0
 
 ### Core libraries
