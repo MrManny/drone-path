@@ -1,3 +1,5 @@
+import { DEG_TO_RAD } from 'drone-path-core/geo';
+
 export type RoofPoint = [number, number];
 export type RoofVertex = [number, number, number];
 
@@ -45,7 +47,7 @@ function slopeDirection(corners: RoofPoint[], properties: Record<string, unknown
     const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].indexOf(raw.trim().toUpperCase());
     const degrees = compass >= 0 ? compass * 45 : (/^\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw) : NaN);
     if (degrees >= 0 && degrees <= 360) {
-      const angle = degrees * Math.PI / 180;
+      const angle = degrees * DEG_TO_RAD;
       // Mercator north points toward negative y.
       return [Math.sin(angle), -Math.cos(angle)];
     }

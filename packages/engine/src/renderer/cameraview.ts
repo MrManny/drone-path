@@ -34,7 +34,8 @@ export type ResolvedCameraView =
     };
 
 const DEG_TO_RAD = Math.PI / 180;
-const EARTH_RADIUS_M = 6_371_000;
+// Must match drone-path-core/geo EARTH_RADIUS_M; renderer modules are served unbundled and cannot import it.
+const EARTH_RADIUS_M = 6371008.8;
 const CHEVRON_BACK_ANGLE_DEG = 150;
 const CHEVRON_WING_RATIO = 0.22;
 
