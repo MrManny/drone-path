@@ -41,81 +41,45 @@ export function usePlayerHotkeys(
 ): (action: HotkeyAction) => void {
   const fps = ctx.fps ?? 0;
   const frames = ctx.frames ?? 0;
-  const dispatch = (action: HotkeyAction): void => {
+  const resolve = (action: HotkeyAction): (() => void) | undefined => {
+    const bind = <A extends unknown[]>(
+      handler: ((...args: A) => void) | undefined,
+      ...args: A
+    ): (() => void) | undefined => handler && (() => handler(...args));
     switch (action.type) {
       case 'togglePlay':
-        handlers.togglePlay?.();
-        return;
+        return handlers.togglePlay;
       case 'step':
-        handlers.stepBy?.(action.frames);
-        return;
+        return bind(handlers.stepBy, action.frames);
       case 'jump':
-        handlers.stepBy?.(framesForSeconds(fps, action.seconds));
-        return;
+        return bind(handlers.stepBy, framesForSeconds(fps, action.seconds));
       case 'seekStart':
-        handlers.scrubTo?.(0);
-        return;
+        return bind(handlers.scrubTo, 0);
       case 'seekEnd':
-        handlers.scrubTo?.(frames - 1);
-        return;
+        return bind(handlers.scrubTo, frames - 1);
       case 'prevShot':
-        handlers.prevShot?.();
-        return;
+        return handlers.prevShot;
       case 'nextShot':
-        handlers.nextShot?.();
-        return;
+        return handlers.nextShot;
       case 'swapView':
-        handlers.swap?.();
-        return;
+        return handlers.swap;
       case 'cycleMapLayout':
-        (handlers.cycleMapLayout ?? handlers.swap)?.();
-        return;
+        return handlers.cycleMapLayout ?? handlers.swap;
       case 'toggleFullscreen':
-        handlers.toggleFullscreen?.();
-        return;
+        return handlers.toggleFullscreen;
       case 'exitFullscreen':
-        handlers.exitFullscreen?.();
-        return;
+        return handlers.exitFullscreen;
       case 'openRecording':
-        handlers.openRecording();
-        return;
+        return handlers.openRecording;
       case 'closeOverlay':
-        handlers.closeOverlay();
-        return;
+        return handlers.closeOverlay;
       case 'zoomStep':
-        handlers.zoomStep?.(action.delta);
-        return;
+        return bind(handlers.zoomStep, action.delta);
     }
   };
 
-  const hasHandlerFor = (action: HotkeyAction): boolean => {
-    switch (action.type) {
-      case 'togglePlay':
-        return Boolean(handlers.togglePlay);
-      case 'step':
-      case 'jump':
-        return Boolean(handlers.stepBy);
-      case 'seekStart':
-      case 'seekEnd':
-        return Boolean(handlers.scrubTo);
-      case 'prevShot':
-        return Boolean(handlers.prevShot);
-      case 'nextShot':
-        return Boolean(handlers.nextShot);
-      case 'swapView':
-        return Boolean(handlers.swap);
-      case 'cycleMapLayout':
-        return Boolean(handlers.cycleMapLayout ?? handlers.swap);
-      case 'toggleFullscreen':
-        return Boolean(handlers.toggleFullscreen);
-      case 'exitFullscreen':
-        return Boolean(handlers.exitFullscreen);
-      case 'zoomStep':
-        return Boolean(handlers.zoomStep);
-      case 'openRecording':
-      case 'closeOverlay':
-        return true;
-    }
+  const dispatch = (action: HotkeyAction): void => {
+    resolve(action)?.();
   };
 
   const hotkeyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -130,10 +94,11 @@ export function usePlayerHotkeys(
         sessionRef.current,
       );
       sessionRef.current = session;
-      if (action === null || !hasHandlerFor(action)) return;
+      const run = action === null ? undefined : resolve(action);
+      if (run === undefined) return;
       e.preventDefault();
       e.stopPropagation();
-      dispatch(action);
+      run();
     };
   });
 
