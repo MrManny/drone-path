@@ -10,7 +10,7 @@ import { PlayerPane } from '../../ui/components/PlayerPane.js';
 import type { PlayerPaneProps } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import type { FakeObserver } from './harness.js';
-import { SESSION, installRafStub, installResizeObserverStub, pointer } from './harness.js';
+import { SESSION, installBridge, installRafStub, installResizeObserverStub, pointer } from './harness.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -225,7 +225,7 @@ describe('PlayerPane', () => {
     const readArchivePointFraming = vi.fn()
       .mockImplementationOnce(() => new Promise<ArchivePointFramingSample[]>((r) => { resolveFirst = r; }))
       .mockImplementationOnce(() => new Promise<ArchivePointFramingSample[]>((r) => { resolveSecond = r; }));
-    (window as { dronepath?: unknown }).dronepath = { readArchivePointFraming };
+    installBridge({ readArchivePointFraming });
 
     try {
       const { rerender } = render(
@@ -281,7 +281,7 @@ describe('PlayerPane', () => {
       });
       expect(await screen.findByRole('group', { name: 'Distance from frame center' })).toBeTruthy();
     } finally {
-      delete (window as { dronepath?: unknown }).dronepath;
+      delete window.dronepath;
     }
   });
 

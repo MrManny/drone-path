@@ -5,20 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StructuredError } from '../../shared/errors.js';
 import type { ExportAck, PickOutputResult } from '../../ui/lib/backend.js';
 import { useAppModals } from '../../ui/hooks/useAppModals.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
-function installBridge() {
+function installModalsBridge() {
   const listeners: {
     updateReady?: () => void;
     restartFailed?: (failure: StructuredError) => void;
     confirmStopExport?: () => void;
   } = {};
-  const bridge = {
+  const bridge = installBridge({
     pickExportOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: true, path: '/exports/a.mp4' })),
     startExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
     cancelExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
@@ -31,7 +32,7 @@ function installBridge() {
       };
     }),
     ackStopExport: vi.fn(async (): Promise<void> => {}),
-    respondStopExport: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
+    respondStopExport: vi.fn(async (): Promise<void> => {}),
     onUpdateReady: vi.fn((cb: () => void) => {
       listeners.updateReady = cb;
       return () => {
@@ -46,8 +47,7 @@ function installBridge() {
     }),
     getUpdateState: vi.fn(async () => ({ ready: false })),
     restartToUpdate: vi.fn(async (): Promise<ExportAck> => ({ ok: true })),
-  };
-  (window as { dronepath?: unknown }).dronepath = bridge;
+  });
   return {
     bridge,
     emitUpdateReady: () => {
@@ -70,7 +70,7 @@ function installBridge() {
 
 describe('useAppModals', () => {
   it('records readiness while Help is open and opens the update dialog only on request', () => {
-    const { emitUpdateReady } = installBridge();
+    const { emitUpdateReady } = installModalsBridge();
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
@@ -106,7 +106,7 @@ describe('useAppModals', () => {
   });
 
   it('derives update busy state directly from update.phase without runStarted/runFinished', async () => {
-    const { bridge, emitUpdateReady, emitRestartFailed } = installBridge();
+    const { bridge, emitUpdateReady, emitRestartFailed } = installModalsBridge();
     bridge.restartToUpdate.mockReturnValueOnce(new Promise<ExportAck>(() => {}));
     const { result } = renderHook(() => useAppModals());
 
@@ -138,7 +138,7 @@ describe('useAppModals', () => {
   });
 
   it('guards same-tick duplicate update notifications through the reducer', () => {
-    const { bridge, emitRestartFailed } = installBridge();
+    const { bridge, emitRestartFailed } = installModalsBridge();
     const { result } = renderHook(() => useAppModals());
     const notify = bridge.onUpdateReady.mock.calls[0][0];
 
@@ -167,7 +167,7 @@ describe('useAppModals', () => {
 
   it('resets player-owned export and track-save state on recording switch (#392)', async () => {
     let resolveSave: (ack: ExportAck) => void = () => {};
-    const { bridge } = installBridge();
+    const { bridge } = installModalsBridge();
     bridge.saveTrack.mockImplementationOnce(
       () =>
         new Promise<ExportAck>((resolve) => {
@@ -196,7 +196,7 @@ describe('useAppModals', () => {
   });
 
   it('keeps update readiness passive when resetting player dialogs and preserves non-player dialogs', async () => {
-    const { emitUpdateReady } = installBridge();
+    const { emitUpdateReady } = installModalsBridge();
     const { result } = renderHook(() => useAppModals());
 
     act(() => {
@@ -236,7 +236,7 @@ describe('useAppModals', () => {
 
   it('blocks dialog switches while track-save is busy and allows switching once settled', async () => {
     let resolveSave: (ack: ExportAck) => void = () => {};
-    const { bridge } = installBridge();
+    const { bridge } = installModalsBridge();
     bridge.saveTrack.mockImplementationOnce(
       () =>
         new Promise<ExportAck>((resolve) => {
@@ -268,7 +268,7 @@ describe('useAppModals', () => {
   });
 
   it('tracks the in-app stop-export confirmation prompt and answers through IPC', () => {
-    const { bridge, emitConfirmStopExport } = installBridge();
+    const { bridge, emitConfirmStopExport } = installModalsBridge();
     const { result } = renderHook(() => useAppModals());
 
     expect(result.current.stopExportPrompt).toBe(false);

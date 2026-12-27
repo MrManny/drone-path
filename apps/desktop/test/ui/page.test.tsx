@@ -3,13 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
-import type { ArchiveQueryResult, IpcAck, PickOutputResult, PickResult } from '../../shared/ipc.js';
+import type { ArchiveQueryResult, IpcAck, PickResult } from '../../shared/ipc.js';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { PrepareProgress } from 'drone-path-engine/pipeline';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import Page from '../../ui/app/page.js';
-import { SESSION, flushRaf, installRafStub, installResizeObserverStub } from './harness.js';
+import { SESSION, flushRaf, installBridge, installRafStub, installResizeObserverStub } from './harness.js';
 import { desktopStyles as cssText, mountDesktopStyles } from './stylesheet.js';
 
 vi.mock('../../shared/desktop-i18n/generated/loaders.js', () => ({
@@ -45,7 +45,7 @@ beforeAll(() => {
   return () => stylesheet.remove();
 });
 
-function installBridge() {
+function installPageBridge() {
   const pending: Array<(result: PickResult) => void> = [];
   const listeners: {
     preparing?: () => void;
@@ -53,16 +53,7 @@ function installBridge() {
     updateReady?: () => void;
     restartFailed?: (failure: StructuredError) => void;
   } = {};
-  const bridge = {
-    getLanguage: vi.fn(async () => ({ preference: null as string | null, locale: 'en' })),
-    saveLanguage: vi.fn(async (preference: string | null) => ({
-      ok: true,
-      preference,
-      locale: preference ?? 'en',
-    })),
-    getSettings: vi.fn(async () => DEFAULT_CONFIG),
-    saveSettings: vi.fn(async () => ({ ok: true })),
-    getSession: vi.fn(async () => SESSION),
+  const bridge = installBridge({
     pickRecording: vi.fn(
       () =>
         new Promise<PickResult>((resolve) => {
@@ -93,15 +84,7 @@ function installBridge() {
         listeners.restartFailed = undefined;
       };
     }),
-    getUpdateState: vi.fn(async () => ({ ready: false })),
-    restartToUpdate: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    pickExportOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
-    startExport: vi.fn(async () => ({ ok: true })),
-    pickTrackOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
-    saveTrack: vi.fn(async () => ({ ok: true })),
-    closeWindow: vi.fn(async () => {}),
-  };
-  (window as { dronepath?: unknown }).dronepath = bridge;
+  });
   return {
     bridge,
     prepare: () => {
@@ -172,7 +155,7 @@ function openWorkspace() {
   return openSingleFileButton();
 }
 
-async function commitLoaded(harness: ReturnType<typeof installBridge>) {
+async function commitLoaded(harness: ReturnType<typeof installPageBridge>) {
   fireEvent.click(openSingleFileButton());
   harness.prepare();
   await harness.settle({ ok: true });
@@ -188,12 +171,12 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   cleanup();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
 describe('the cold-start explorer at launch', () => {
   it('lands in the two-pane explorer with onboarding controls and ArchiveMap', () => {
-    installBridge();
+    installPageBridge();
     openWorkspace();
     expect(document.querySelector('.menu-bar')).not.toBeNull();
     expect(document.querySelector('.desktop-topbar')).not.toBeNull();
@@ -223,7 +206,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('routes File -> Export map video and View -> Map appearance to Player Map Studio (#898)', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
     expect(screen.queryByRole('tab', { name: 'Map Studio' })).toBeNull();
@@ -239,7 +222,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('shows no busy status while the native picker is open', () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     fireEvent.click(openWorkspace());
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
     expect(openSingleFileButton().disabled).toBe(false);
@@ -249,7 +232,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('shows Preparing… only after the shell reports a valid file', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     fireEvent.click(openWorkspace());
     expect(screen.queryByText('Preparing…')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
@@ -260,7 +243,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('tracks the preparation progress on the loading bar with no warm-up copy', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     fireEvent.click(openWorkspace());
     harness.prepare();
     harness.report({ stage: 'telemetry', done: 1, total: 3 });
@@ -278,7 +261,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('keeps the active map mode checked as Review changes layout', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
     expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
@@ -312,7 +295,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it.for(['Hidden', 'Picture-in-picture'])('keeps %s selected when opening another recording', async (mode) => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
     clickMenuItem(mode);
@@ -334,7 +317,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('switches to Player mode when a recording loads and returns to Atlas via the mode tab', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     expect(document.querySelector('.archive-sidebar')).not.toBeNull();
     await commitLoaded(harness);
@@ -352,7 +335,7 @@ describe('the cold-start explorer at launch', () => {
   });
 
   it('ignores a second Open while the first pick is still running', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     const open = openWorkspace();
     fireEvent.click(open);
     fireEvent.click(open);
@@ -393,7 +376,7 @@ describe('workspace row fitting (#234)', () => {
 
 describe('keyboard before a recording loads', () => {
   it('opens the pick flow with Ctrl+O and switches between Player and Atlas modes', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
@@ -419,7 +402,7 @@ describe('keyboard before a recording loads', () => {
     { name: '1', key: '1' },
     { name: '4', key: '4' },
   ])('lets the $name playback shortcut no-op', ({ key, shiftKey }) => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     fireEvent.keyDown(window, { key, shiftKey });
     expect(harness.bridge.pickRecording).not.toHaveBeenCalled();
@@ -430,7 +413,7 @@ describe('keyboard before a recording loads', () => {
 
 describe('menu bar label navigation (#238)', () => {
   it('keeps the label arrows on the menu bar and away from the player shortcuts', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
     const [file, view] = [...document.querySelectorAll<HTMLButtonElement>('.menu-bar-label')];
@@ -448,7 +431,7 @@ describe('menu bar label navigation (#238)', () => {
 
 describe('accent discipline', () => {
   it('wears the accent on the onboarding primary CTA alone before load and never in menus', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     expect(document.querySelectorAll('button.primary')).toHaveLength(1);
     expect(document.querySelector('button.primary')?.textContent).toContain('Add folder…');
@@ -463,7 +446,7 @@ describe('accent discipline', () => {
 
 describe('menu bar commands', () => {
   it('closes the app from File → Exit through the shell close path', () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     clickMenuItem('Exit');
     expect(harness.bridge.closeWindow).toHaveBeenCalledTimes(1);
@@ -477,7 +460,7 @@ describe('menu bar commands', () => {
   });
 
   it('opens the recording dialog from File → Open…', () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     clickMenuItem('Open…');
     expect(harness.bridge.pickRecording).toHaveBeenCalledTimes(1);
@@ -551,7 +534,7 @@ describe.each<{
   },
 ])('when $outcome', ({ result, text, role }) => {
   it('shows that outcome with the explorer intact and the CTA back in play', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     const open = openWorkspace();
     fireEvent.click(open);
     await harness.settle(result);
@@ -573,7 +556,7 @@ describe.each<{
 
 describe('Open flow over the player', () => {
   it('keeps the recording and offers a dismissible notice when Open fails', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
 
@@ -597,7 +580,7 @@ describe('Open flow over the player', () => {
 
 describe('settings persistence', () => {
   async function openPlayerWith(settings: RenderConfig) {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.getSettings.mockResolvedValue(settings);
     openWorkspace();
     await commitLoaded(harness);
@@ -632,7 +615,7 @@ describe('settings persistence', () => {
 
 describe('map zoom reset on open (#270)', () => {
   it('prepares and opens a recording at auto-fit regardless of the previous pin', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.getSettings.mockResolvedValue({ ...DEFAULT_CONFIG, zoom: 12 });
     openWorkspace();
     // Let the persisted settings land, so the pick runs from a pinned zoom.
@@ -655,7 +638,7 @@ describe('update prompt', () => {
   }
 
   it.each(['Archive', 'Review'])('shows readiness without interrupting %s', async (workspace) => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     const openFile = openWorkspace();
     if (workspace === 'Review') await commitLoaded(harness);
     const focused = workspace === 'Archive' ? openFile : screen.getByRole('menuitem', { name: 'File' });
@@ -673,7 +656,7 @@ describe('update prompt', () => {
   });
 
   it('keeps Help open on arrival and leaves the update dialog closed after Help closes', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
 
@@ -689,7 +672,7 @@ describe('update prompt', () => {
   });
 
   it('restarts into the update on request', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     harness.updateReady();
     fireEvent.click(updateButton());
@@ -698,7 +681,7 @@ describe('update prompt', () => {
   });
 
   it('offers the prompt again with the failure when the restart could not start', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.restartToUpdate.mockRejectedValueOnce(new Error('shell gone'));
     openWorkspace();
     harness.updateReady();
@@ -712,7 +695,7 @@ describe('update prompt', () => {
   });
 
   it.each(['Later', 'Close', 'Escape'])('returns focus and allows reopening after %s', (action) => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     harness.updateReady();
     const button = updateButton();
@@ -729,7 +712,7 @@ describe('update prompt', () => {
   });
 
   it('locks even Escape while the restart runs', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.restartToUpdate.mockReturnValueOnce(new Promise<IpcAck>(() => {}));
     openWorkspace();
     harness.updateReady();
@@ -742,7 +725,7 @@ describe('update prompt', () => {
   });
 
   it('unlocks the prompt and reports the failure when the shell refuses to restart', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.restartToUpdate.mockResolvedValueOnce({
       ok: false,
       code: 'UPDATE_RESTART_FAILED',
@@ -760,7 +743,7 @@ describe('update prompt', () => {
   });
 
   it('unlocks the prompt and reports the failure when the restart fails after the ack', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.restartToUpdate.mockReturnValueOnce(new Promise<IpcAck>(() => {}));
     openWorkspace();
     harness.updateReady();
@@ -775,7 +758,7 @@ describe('update prompt', () => {
   });
 
   it('ignores a duplicate restart failure for the same attempt and allows retrying', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     let resolveRestart!: (ack: IpcAck) => void;
     harness.bridge.restartToUpdate.mockImplementationOnce(
       () =>
@@ -806,7 +789,7 @@ describe('update prompt', () => {
   });
 
   it('picks up a download that finished before the subscription', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.getUpdateState.mockResolvedValueOnce({ ready: true });
     openWorkspace();
     await screen.findByRole('button', { name: 'Update ready' });
@@ -822,7 +805,7 @@ describe('desktop language selector', () => {
   }
 
   it('updates the open dialog, the workspace, and the document language without a restart', async () => {
-    const { bridge } = installBridge();
+    const { bridge } = installPageBridge();
     render(<Page />);
 
     openSettings();
@@ -847,9 +830,9 @@ describe('desktop language selector', () => {
   });
 
   it('loads the effective system language and keeps it if saving fails', async () => {
-    const { bridge } = installBridge();
+    const { bridge } = installPageBridge();
     bridge.getLanguage.mockResolvedValue({ preference: null, locale: 'de' });
-    bridge.saveLanguage.mockResolvedValue({ ok: false, preference: null, locale: 'de' });
+    bridge.saveLanguage.mockResolvedValue({ ok: false, code: 'BACKEND_ERROR' });
     render(<Page />);
     expect(await screen.findByRole('button', { name: 'Datei öffnen…' })).toBeTruthy();
 
@@ -866,7 +849,7 @@ describe('desktop language selector', () => {
 describe('initial getSettings race guard (#313)', () => {
   it('does not overwrite an earlier user settings edit when getSettings resolves late', async () => {
     let resolveSettings: (config: RenderConfig) => void = () => {};
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.getSettings.mockImplementation(
       () =>
         new Promise<RenderConfig>((resolve) => {
@@ -894,7 +877,7 @@ describe('initial getSettings race guard (#313)', () => {
 
 describe('recording switch modal safety (#392, #393)', () => {
   it('disables Export map video and Export telemetry while another recording is preparing', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
 
@@ -918,8 +901,8 @@ describe('recording switch modal safety (#392, #393)', () => {
   });
 
   it('closes TrackSaveModal and clears modalOpen when a recording switch commits', async () => {
-    let resolveSave!: (ack: { ok: boolean }) => void;
-    const harness = installBridge();
+    let resolveSave!: (ack: IpcAck) => void;
+    const harness = installPageBridge();
     harness.bridge.pickTrackOutput.mockResolvedValue({
       ok: true,
       path: '/exports/flight.telemetry.json',
@@ -996,7 +979,7 @@ describe('recording switch modal safety (#392, #393)', () => {
       fileName: 'DJI_0001.MP4',
       filePath: archiveClipPath,
     };
-    const harness = installBridge();
+    const harness = installPageBridge();
     Object.assign(harness.bridge, {
       getSession: vi.fn(async () => archiveSession),
       listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
@@ -1058,7 +1041,7 @@ describe('recording switch modal safety (#392, #393)', () => {
         },
       ],
     };
-    const harness = installBridge();
+    const harness = installPageBridge();
     Object.assign(harness.bridge, {
       getSession: vi.fn(async () => noGpsSession),
       listArchiveRoots: vi.fn(async () => ['E:\\Drone\\Flights']),
@@ -1087,7 +1070,7 @@ describe('recording switch modal safety (#392, #393)', () => {
 
 describe('replace prompt stacked over the telemetry dialog', () => {
   it('keeps Tab with the prompt and lets Escape cancel only the prompt', async () => {
-    const harness = installBridge();
+    const harness = installPageBridge();
     harness.bridge.pickTrackOutput
       .mockResolvedValueOnce({ ok: true, path: '/exports/flight.gpx' })
       .mockResolvedValueOnce({ ok: true, path: '/exports/flight.gpx', exists: true });
@@ -1095,7 +1078,7 @@ describe('replace prompt stacked over the telemetry dialog', () => {
       ok: false,
       code: 'FS_DISK_FULL',
       detail: 'disk full',
-    } as IpcAck);
+    });
 
     openWorkspace();
     await commitLoaded(harness);

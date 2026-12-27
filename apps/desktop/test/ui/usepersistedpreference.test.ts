@@ -2,37 +2,40 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
+import type { RenderConfig, SettingsPatch } from 'drone-path-engine/config';
 import type { IpcAck } from '../../shared/ipc.js';
 import { usePersistedPreference } from '../../ui/hooks/usePersistedPreference.js';
 import type { PersistedPreference } from '../../ui/hooks/usePersistedPreference.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
-function installBridge(
+function installPreferenceBridge(
   getValue: () => Promise<number>,
-  saveValue: (value: number) => Promise<IpcAck | void> = vi.fn(async (_value: number) => {}),
+  saveValue: (value: number) => Promise<IpcAck> = vi.fn(async (_value: number): Promise<IpcAck> => ({ ok: true })),
 ) {
-  const bridge = { getValue: vi.fn(getValue), saveValue };
-  (window as { dronepath?: unknown }).dronepath = bridge;
-  return bridge;
+  const bridge = installBridge({
+    getSettings: vi.fn(async (): Promise<RenderConfig> => ({ ...DEFAULT_CONFIG, zoom: await getValue() })),
+    saveSettings: vi.fn((patch: SettingsPatch) => saveValue(patch.zoom)),
+  });
+  return { getValue: bridge.getSettings, saveValue };
 }
 
-type TestBridge = ReturnType<typeof installBridge>;
-
-const PREFERENCE: PersistedPreference<number> = {
+const PREFERENCE: PersistedPreference<number, RenderConfig> = {
   initial: 1,
-  load: (bridge) => (bridge as unknown as TestBridge).getValue(),
-  accept: (loaded) => (loaded >= 0 ? loaded : undefined),
-  save: (bridge, next) => (bridge as unknown as TestBridge).saveValue(next),
+  load: (bridge) => bridge.getSettings(),
+  accept: (loaded) => (loaded.zoom >= 0 ? loaded.zoom : undefined),
+  save: (bridge, next) => bridge.saveSettings({ ...settingsPatchOf(DEFAULT_CONFIG), zoom: next }),
 };
 
 describe('usePersistedPreference', () => {
   it('loads an accepted stored value and saves changes', async () => {
-    const bridge = installBridge(async () => 5);
+    const bridge = installPreferenceBridge(async () => 5);
     const { result } = renderHook(() => usePersistedPreference(PREFERENCE));
 
     await waitFor(() => expect(result.current[0]).toBe(5));
@@ -42,14 +45,14 @@ describe('usePersistedPreference', () => {
   });
 
   it('keeps the initial value when the stored value is rejected or loading fails', async () => {
-    const rejected = installBridge(async () => -1);
+    const rejected = installPreferenceBridge(async () => -1);
     const first = renderHook(() => usePersistedPreference(PREFERENCE));
     await waitFor(() => expect(rejected.getValue).toHaveBeenCalled());
     await act(async () => {});
     expect(first.result.current[0]).toBe(1);
     cleanup();
 
-    const failing = installBridge(async () => {
+    const failing = installPreferenceBridge(async () => {
       throw new Error('load failed');
     });
     const second = renderHook(() => usePersistedPreference(PREFERENCE));
@@ -60,7 +63,7 @@ describe('usePersistedPreference', () => {
 
   it('ignores a late load after the user changed the value', async () => {
     let resolveLoad: (value: number) => void = () => {};
-    installBridge(() => new Promise<number>((resolve) => (resolveLoad = resolve)));
+    installPreferenceBridge(() => new Promise<number>((resolve) => (resolveLoad = resolve)));
     const { result } = renderHook(() => usePersistedPreference(PREFERENCE));
 
     act(() => result.current[1](3));
@@ -72,7 +75,7 @@ describe('usePersistedPreference', () => {
     const saveValue = vi.fn(async (_value: number) => {
       throw new Error('save failed');
     });
-    installBridge(async () => 1, saveValue);
+    installPreferenceBridge(async () => 1, saveValue);
     const { result } = renderHook(() => usePersistedPreference(PREFERENCE));
 
     act(() => result.current[1](4));
@@ -99,7 +102,7 @@ describe('usePersistedPreference', () => {
   ])('reports $name', ({ save, code }) => {
     it('warns and keeps the new value', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      installBridge(async () => 1, save);
+      installPreferenceBridge(async () => 1, save);
       const { result } = renderHook(() => usePersistedPreference(PREFERENCE));
 
       act(() => result.current[1](6));

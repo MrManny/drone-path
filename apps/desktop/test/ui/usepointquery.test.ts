@@ -6,12 +6,14 @@ import type { StructuredError } from '../../shared/errors.js';
 import type { ArchiveNearHit, ArchivePointShotMatch } from '../../shared/ipc.js';
 import { useBridgeCall } from '../../ui/hooks/useBridgeCall.js';
 import { usePointQuery } from '../../ui/hooks/usePointQuery.js';
+import type { AppBridge } from '../../ui/lib/backend.js';
 import { DEFAULT_POINT_SHOT_FILTERS, LANDMARK_PROXIMITY_RADIUS_M } from '../../ui/lib/pointshots.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
 const POINT_A = { lat: 46.601, lon: 14.201 };
@@ -52,18 +54,12 @@ const HIT_A = {
   matchType: 'gaze',
 } as unknown as ArchiveNearHit;
 
-function setupHook(bridgeOverrides: {
-  findArchiveAtPoint?: ReturnType<typeof vi.fn>;
-  findArchiveShotsAtPoint?: ReturnType<typeof vi.fn>;
-} = {}) {
+function setupHook(bridgeOverrides: Partial<Pick<AppBridge, 'findArchiveAtPoint' | 'findArchiveShotsAtPoint'>> = {}) {
   const findArchiveAtPoint =
     bridgeOverrides.findArchiveAtPoint ?? vi.fn(async (): Promise<ArchiveNearHit[]> => [HIT_A]);
   const findArchiveShotsAtPoint =
     bridgeOverrides.findArchiveShotsAtPoint ?? vi.fn(async (): Promise<ArchivePointShotMatch[]> => []);
-  (window as { dronepath?: unknown }).dronepath = {
-    findArchiveAtPoint,
-    findArchiveShotsAtPoint,
-  };
+  installBridge({ findArchiveAtPoint, findArchiveShotsAtPoint });
   const setError = vi.fn<(error: StructuredError | null) => void>();
   const { result } = renderHook(() => {
     const mounted = { current: true };

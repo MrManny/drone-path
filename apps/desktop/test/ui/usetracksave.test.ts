@@ -5,12 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StructuredError } from '../../shared/errors.js';
 import type { TrackSaveRequest } from '../../shared/ipc.js';
 import { useTrackSave } from '../../ui/hooks/useTrackSave.js';
-import type { ExportAck, ExportOutputPayload, PickOutputResult } from '../../ui/lib/backend.js';
+import type { AppBridge, ExportAck, ExportOutputPayload, PickOutputResult } from '../../ui/lib/backend.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
 const DONE = {
@@ -18,14 +19,10 @@ const DONE = {
   path: '/exports/flight.telemetry.json',
 };
 
-interface BridgeOverrides {
-  pickTrackOutput?: () => Promise<PickOutputResult>;
-  saveTrack?: (request: TrackSaveRequest) => Promise<ExportAck>;
-  revealExportOutput?: (payload: ExportOutputPayload) => Promise<ExportAck>;
-}
+type TrackBridgeOverrides = Partial<Pick<AppBridge, 'pickTrackOutput' | 'saveTrack' | 'revealExportOutput'>>;
 
-function installBridge(overrides: BridgeOverrides = {}) {
-  const bridge = {
+function installTrackBridge(overrides: TrackBridgeOverrides = {}) {
+  return installBridge({
     pickTrackOutput: vi.fn(
       overrides.pickTrackOutput ??
         (async (): Promise<PickOutputResult> => ({
@@ -41,9 +38,7 @@ function installBridge(overrides: BridgeOverrides = {}) {
       overrides.revealExportOutput ??
         (async (_payload: ExportOutputPayload): Promise<ExportAck> => ({ ok: true })),
     ),
-  };
-  (window as { dronepath?: unknown }).dronepath = bridge;
-  return bridge;
+  });
 }
 
 function mountTrackSave() {
@@ -73,7 +68,7 @@ function mountTrackSave() {
 
 describe('useTrackSave save', () => {
   it('lands on done with the written path', async () => {
-    const bridge = installBridge();
+    const bridge = installTrackBridge();
     const track = mountTrackSave();
     await track.reachDone();
     expect(track.result.current.phase).toEqual(DONE);
@@ -83,7 +78,7 @@ describe('useTrackSave save', () => {
   });
 
   it('reports a refused save as the error phase', async () => {
-    installBridge({
+    installTrackBridge({
       saveTrack: async () => ({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' }),
     });
     const track = mountTrackSave();
@@ -97,7 +92,7 @@ describe('useTrackSave save', () => {
   });
 
   it('retries from the error phase through the picker and lands on done', async () => {
-    const bridge = installBridge();
+    const bridge = installTrackBridge();
     bridge.saveTrack.mockResolvedValueOnce({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' });
     const track = mountTrackSave();
     track.save();
@@ -107,7 +102,7 @@ describe('useTrackSave save', () => {
   });
 
   it('keeps the error phase when the retry picker is canceled', async () => {
-    const bridge = installBridge();
+    const bridge = installTrackBridge();
     bridge.saveTrack.mockResolvedValueOnce({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' });
     const track = mountTrackSave();
     track.save();
@@ -120,7 +115,7 @@ describe('useTrackSave save', () => {
 
   it('ignores duplicate concurrent save triggers while the picker is open and unlocks afterward (#313)', async () => {
     let resolvePick: (result: PickOutputResult) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       pickTrackOutput: () =>
         new Promise<PickOutputResult>((resolve) => {
           resolvePick = resolve;
@@ -145,7 +140,7 @@ describe('useTrackSave save', () => {
 
   it('aborts save and skips dispatchDialog if unmounted while the picker is pending (#313)', async () => {
     let resolvePick: (result: PickOutputResult) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       pickTrackOutput: () =>
         new Promise<PickOutputResult>((resolve) => {
           resolvePick = resolve;
@@ -164,7 +159,7 @@ describe('useTrackSave save', () => {
 
   it('skips onOpen if unmounted when the picker rejects (#313)', async () => {
     let rejectPick: (reason: Error) => void = () => {};
-    installBridge({
+    installTrackBridge({
       pickTrackOutput: () =>
         new Promise<PickOutputResult>((_resolve, reject) => {
           rejectPick = reject;
@@ -182,7 +177,7 @@ describe('useTrackSave save', () => {
 
   it('aborts an in-flight save and unlocks on reset (#392)', async () => {
     let resolvePick: (result: PickOutputResult) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       pickTrackOutput: () =>
         new Promise<PickOutputResult>((resolve) => {
           resolvePick = resolve;
@@ -210,7 +205,7 @@ describe('useTrackSave save', () => {
 
 describe('useTrackSave reveal', () => {
   it('reveals the written file and keeps the done phase clean on success', async () => {
-    const bridge = installBridge();
+    const bridge = installTrackBridge();
     const track = mountTrackSave();
     await track.reachDone();
     track.reveal();
@@ -249,7 +244,7 @@ describe('useTrackSave reveal', () => {
     },
   ])('when $what', ({ revealExportOutput, error }) => {
     it('surfaces the failure on the done phase', async () => {
-      installBridge({ revealExportOutput });
+      installTrackBridge({ revealExportOutput });
       const track = mountTrackSave();
       await track.reachDone();
       track.reveal();
@@ -260,7 +255,7 @@ describe('useTrackSave reveal', () => {
   });
 
   it('drops a stale reveal failure once a retry succeeds (#286)', async () => {
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       revealExportOutput: async () => ({
         ok: false,
         code: 'FS_NOT_FOUND',
@@ -282,7 +277,7 @@ describe('useTrackSave reveal', () => {
   });
 
   it('clears a stale reveal failure before the retry resolves (#286)', async () => {
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       revealExportOutput: async () => ({
         ok: false,
         code: 'FS_NOT_FOUND',
@@ -315,7 +310,7 @@ describe('useTrackSave reveal', () => {
   });
 
   it('does nothing before a save reached done', () => {
-    const bridge = installBridge();
+    const bridge = installTrackBridge();
     const track = mountTrackSave();
     track.reveal();
     expect(bridge.revealExportOutput).not.toHaveBeenCalled();
@@ -323,7 +318,7 @@ describe('useTrackSave reveal', () => {
   });
 
   it('does nothing after a failed save', async () => {
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       saveTrack: async () => ({ ok: false, code: 'FS_DISK_FULL', detail: 'disk full' }),
     });
     const track = mountTrackSave();
@@ -344,7 +339,7 @@ describe('useTrackSave reveal', () => {
 
   it('ignores duplicate concurrent reveal calls while one is in flight (#313)', async () => {
     let settleReveal: (ack: ExportAck) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       revealExportOutput: () =>
         new Promise<ExportAck>((resolve) => {
           settleReveal = resolve;
@@ -368,7 +363,7 @@ describe('useTrackSave reveal', () => {
 
   it('ignores reveal refusal if unmounted while reveal is pending (#313)', async () => {
     let settleReveal: (ack: ExportAck) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installTrackBridge({
       revealExportOutput: () =>
         new Promise<ExportAck>((resolve) => {
           settleReveal = resolve;
