@@ -719,7 +719,6 @@ export function ArchiveWorkspace({
                         hitsLoading={pointQueryLoading}
                         shotFilters={pointShotFilters}
                         nearbyClipsOpen={nearbyClipsOpen}
-                        selectedShotKey={null}
                         onSortChange={handleLandmarkSortChange}
                         onClearPin={handleClearPin}
                         onShowNearbyClips={() => void loadNearbyClips()}

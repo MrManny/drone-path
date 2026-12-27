@@ -6996,8 +6996,7 @@ button.desktop-mode-tab.is-active:focus-visible {
   cursor: pointer;
 }
 .atlas-landmark-card:hover:not([aria-disabled='true']),
-.atlas-landmark-card:focus-visible,
-.atlas-landmark-card.is-selected {
+.atlas-landmark-card:focus-visible {
   background: var(--surface-2);
   outline: 1.5px solid var(--accent);
   outline-offset: -1.5px;

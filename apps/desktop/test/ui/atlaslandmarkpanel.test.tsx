@@ -84,7 +84,6 @@ describe('AtlasLandmarkPanel', () => {
         hitsLoading={false}
         shotFilters={DEFAULT_POINT_SHOT_FILTERS}
         nearbyClipsOpen={false}
-        selectedShotKey={null}
         onSortChange={() => {}}
         onClearPin={() => {}}
         onShowNearbyClips={() => {}}
@@ -135,7 +134,6 @@ describe('AtlasLandmarkPanel', () => {
         hitsLoading={false}
         shotFilters={DEFAULT_POINT_SHOT_FILTERS}
         nearbyClipsOpen={false}
-        selectedShotKey={null}
         onSortChange={onSortChange}
         onClearPin={onClearPin}
         onShowNearbyClips={() => {}}
@@ -192,7 +190,6 @@ describe('AtlasLandmarkPanel', () => {
         hitsLoading={false}
         shotFilters={DEFAULT_POINT_SHOT_FILTERS}
         nearbyClipsOpen={false}
-        selectedShotKey={null}
         onSortChange={() => {}}
         onClearPin={() => {}}
         onShowNearbyClips={() => {}}
@@ -226,7 +223,6 @@ describe('AtlasLandmarkPanel', () => {
         hitsLoading={false}
         shotFilters={DEFAULT_POINT_SHOT_FILTERS}
         nearbyClipsOpen={false}
-        selectedShotKey={null}
         onSortChange={() => {}}
         onClearPin={() => {}}
         onShowNearbyClips={onShowNearbyClips}
@@ -250,7 +246,6 @@ describe('AtlasLandmarkPanel', () => {
         hitsLoading={false}
         shotFilters={DEFAULT_POINT_SHOT_FILTERS}
         nearbyClipsOpen={true}
-        selectedShotKey={null}
         onSortChange={() => {}}
         onClearPin={() => {}}
         onShowNearbyClips={onShowNearbyClips}

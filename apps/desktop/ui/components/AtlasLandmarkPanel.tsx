@@ -34,7 +34,6 @@ export interface AtlasLandmarkPanelProps {
   hitsLoading: boolean;
   shotFilters: PointShotFilterState;
   nearbyClipsOpen: boolean;
-  selectedShotKey: string | null;
   onSortChange: (sortBy: ArchiveShotsAtPointSort) => void;
   onClearPin: () => void;
   onShowNearbyClips: () => void;
@@ -121,7 +120,6 @@ export function AtlasLandmarkPanel({
   hitsLoading,
   shotFilters,
   nearbyClipsOpen,
-  selectedShotKey,
   onSortChange,
   onClearPin,
   onShowNearbyClips,
@@ -235,14 +233,13 @@ export function AtlasLandmarkPanel({
                 shot.availability === 'offline' || shot.clip.availability === 'offline';
               const cannotOpen = isOffline || !onOpenClip;
               const thumbnailPosterId = shot.posterId;
-              const isSelected = selectedShotKey === shotKey;
 
               return (
                 <li key={shotKey} className="atlas-landmark-item">
                   <button
                     type="button"
                     data-point-result={JSON.stringify([shot.clip.path, shot.startSec, shot.endSec])}
-                    className={`atlas-landmark-card${isOffline ? ' is-offline' : ''}${isSelected ? ' is-selected' : ''}`}
+                    className={`atlas-landmark-card${isOffline ? ' is-offline' : ''}`}
                     aria-disabled={cannotOpen ? 'true' : undefined}
                     aria-label={
                       isOffline
