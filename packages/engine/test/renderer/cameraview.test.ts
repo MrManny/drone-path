@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { offsetLatLon } from 'drone-path-core/geo';
 
 import {
   CAMERA_VIEW_COLOR,
@@ -96,5 +97,16 @@ describe('cameraview', () => {
       expect(pt.lon).toBeGreaterThan(180);
       expect(Math.abs(pt.lon - nearSeam.lon)).toBeLessThan(0.01);
     }
+  });
+
+  it.for([
+    [0, 1000, 0],
+    [90, 0, 1000],
+  ] as const)('offsets the direction tip with core geo constants at yaw %s', ([yawDeg, northM, eastM]) => {
+    const resolved = resolveCameraView(DRONE, { status: 'direction', yawDeg }, 1000);
+    const expected = offsetLatLon(DRONE, northM, eastM);
+    if (resolved.status !== 'direction' || !expected) throw new Error('expected a direction view');
+    expect(resolved.sightline[1].lat).toBeCloseTo(expected.lat, 12);
+    expect(resolved.sightline[1].lon).toBeCloseTo(expected.lon, 12);
   });
 });

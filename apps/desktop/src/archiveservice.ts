@@ -8,7 +8,7 @@ import {
   exportArchiveTracks as defaultExportArchiveTracks,
 } from 'drone-path-archive/export';
 import { scanArchive as defaultScanArchive } from 'drone-path-archive/indexed-scan';
-import { archiveDbPath } from 'drone-path-archive/paths';
+import { SQLITE_SIDECAR_SUFFIXES, archiveDbPath } from 'drone-path-archive/paths';
 import {
   findShotsAtPoint as defaultFindShotsAtPoint,
   listArchiveFlightOverviews as defaultListArchiveFlightOverviews,
@@ -242,12 +242,7 @@ function nextBackupPath(dbPath: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let candidate = `${dbPath}.bak-${stamp}`;
   let index = 1;
-  while (
-    fs.existsSync(candidate) ||
-    fs.existsSync(`${candidate}-wal`) ||
-    fs.existsSync(`${candidate}-shm`) ||
-    fs.existsSync(`${candidate}-journal`)
-  ) {
+  while (['', ...SQLITE_SIDECAR_SUFFIXES].some((suffix) => fs.existsSync(`${candidate}${suffix}`))) {
     candidate = `${dbPath}.bak-${stamp}-${index}`;
     index += 1;
   }
@@ -697,14 +692,14 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         }
         const backupPath = nextBackupPath(dbPath);
         fs.renameSync(dbPath, backupPath);
-        for (const suffix of ['-wal', '-shm', '-journal']) {
+        for (const suffix of SQLITE_SIDECAR_SUFFIXES) {
           const sidecar = `${dbPath}${suffix}`;
           if (fs.existsSync(sidecar)) {
             fs.renameSync(sidecar, `${backupPath}${suffix}`);
           }
         }
       } else {
-        for (const suffix of ['-wal', '-shm', '-journal']) {
+        for (const suffix of SQLITE_SIDECAR_SUFFIXES) {
           fs.rmSync(`${dbPath}${suffix}`, { force: true });
         }
       }
