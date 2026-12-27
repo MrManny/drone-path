@@ -15,7 +15,7 @@ const MAX_CAMERA_GAP_SEC = 3;
 interface CameraPoint {
   tSec: number;
   pitchDeg: number | null;
-  yawDeg: number | null;
+  yawDeg: number;
   rollDeg: number | null;
   altRel: number | null;
 }
@@ -31,10 +31,7 @@ function lerpNullable(a: number | null, b: number | null, frac: number): number 
   return a + (b - a) * frac;
 }
 
-function lerpYawNullable(a: number | null, b: number | null, frac: number): number | null {
-  if (a === null && b === null) return null;
-  if (a === null) return normalizeDeg(b as number);
-  if (b === null) return normalizeDeg(a);
+function lerpYaw(a: number, b: number, frac: number): number {
   return normalizeDeg(a + shortestAngleDiffDeg(a, b) * frac);
 }
 
@@ -89,6 +86,21 @@ function toCameraViewSample(
   return pitchDeg !== null
     ? { status: 'direction', yawDeg, pitchDeg }
     : { status: 'direction', yawDeg };
+}
+
+function holdSample(
+  point: CameraPoint,
+  lat: number | undefined,
+  lon: number | undefined,
+): CameraViewSample | null {
+  return toCameraViewSample(
+    lat,
+    lon,
+    point.pitchDeg,
+    normalizeDeg(point.yawDeg),
+    point.rollDeg,
+    point.altRel,
+  );
 }
 
 function collectCameraPoints(records: readonly TrackRecord[]): CameraPoint[] {
@@ -161,37 +173,18 @@ export function reviewCamera(
     const left = points[cursor];
     const right = cursor + 1 < points.length ? points[cursor + 1] : null;
 
+    const holdGap = t <= left.tSec ? left.tSec - t : !right ? t - left.tSec : null;
     let sample: CameraViewSample | null = null;
-    if (t <= left.tSec) {
-      if (left.tSec - t <= MAX_CAMERA_GAP_SEC) {
-        sample = toCameraViewSample(
-          lat[i],
-          lon[i],
-          left.pitchDeg,
-          left.yawDeg !== null ? normalizeDeg(left.yawDeg) : null,
-          left.rollDeg,
-          left.altRel,
-        );
-      }
-    } else if (!right) {
-      if (t - left.tSec <= MAX_CAMERA_GAP_SEC) {
-        sample = toCameraViewSample(
-          lat[i],
-          lon[i],
-          left.pitchDeg,
-          left.yawDeg !== null ? normalizeDeg(left.yawDeg) : null,
-          left.rollDeg,
-          left.altRel,
-        );
-      }
-    } else if (right.tSec - left.tSec <= MAX_CAMERA_GAP_SEC) {
+    if (holdGap !== null) {
+      if (holdGap <= MAX_CAMERA_GAP_SEC) sample = holdSample(left, lat[i], lon[i]);
+    } else if (right && right.tSec - left.tSec <= MAX_CAMERA_GAP_SEC) {
       const span = right.tSec - left.tSec;
       const frac = span > 0 ? (t - left.tSec) / span : 0;
       sample = toCameraViewSample(
         lat[i],
         lon[i],
         lerpNullable(left.pitchDeg, right.pitchDeg, frac),
-        lerpYawNullable(left.yawDeg, right.yawDeg, frac),
+        lerpYaw(left.yawDeg, right.yawDeg, frac),
         lerpNullable(left.rollDeg, right.rollDeg, frac),
         lerpNullable(left.altRel, right.altRel, frac),
       );
