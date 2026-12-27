@@ -7,6 +7,7 @@ import type { CompiledPage } from './markdown.js';
 import { compileMarkdown } from './markdown.js';
 import type { ManualBundle, ManualNavEntry } from './model.js';
 import { pageSlugOf, sourceNameOf, validateCorpus } from './links.js';
+import { writeFileIfChanged } from '../write-if-changed.js';
 
 export interface ManualBuildPaths {
   locales: string[];
@@ -116,14 +117,7 @@ export function buildManual(paths: ManualBuildPaths): ManualBuildResult {
     bundles[locale] = translation.bundle;
     for (const image of translation.images) images.add(image);
   }
-  const source = bundleModuleSource(bundles);
-  const existingModule = fs.existsSync(paths.moduleFile)
-    ? fs.readFileSync(paths.moduleFile, 'utf8')
-    : null;
-  if (existingModule !== source) {
-    fs.mkdirSync(path.dirname(paths.moduleFile), { recursive: true });
-    fs.writeFileSync(paths.moduleFile, source);
-  }
+  writeFileIfChanged(paths.moduleFile, bundleModuleSource(bundles));
 
   const referenced = [...images].sort();
   const referencedSet = new Set(referenced);
