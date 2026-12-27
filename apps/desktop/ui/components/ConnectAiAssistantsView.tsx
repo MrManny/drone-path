@@ -107,20 +107,19 @@ export function ConnectAiAssistantsView() {
         if (!result.canceled) setError(fromIpcFailure(result));
         return;
       }
-      setConfig((prev) =>
-        prev
-          ? { ...prev, allowedFolders: result.allowedFolders }
-          : {
-              allowedFolders: result.allowedFolders,
-              launcher: { command: 'drone-path', baseArgs: ['--mcp'] },
-            },
-      );
+      if (config) {
+        setConfig({ ...config, allowedFolders: result.allowedFolders });
+        return;
+      }
+      // The main process owns the launcher, so fetch it rather than guess one.
+      const loadConfig = tryBridgeMethod('getAiAssistantConfig');
+      if (loadConfig) setConfig(await loadConfig());
     } catch (cause) {
       setError(classifyError(cause));
     } finally {
       setMutating(false);
     }
-  }, [mutating]);
+  }, [config, mutating]);
 
   const handleRemoveFolder = useCallback(
     async (folder: string) => {

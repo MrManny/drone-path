@@ -112,4 +112,33 @@ describe('ConnectAiAssistantsView', () => {
     expect(screen.getByText(/untagged flights from August/)).toBeTruthy();
     expect(screen.getByText(/topographic map overlays/)).toBeTruthy();
   });
+
+  it('uses the main-process launcher when a folder is picked after the config failed to load', async () => {
+    const bridge = installBridge([]);
+    bridge.getAiAssistantConfig
+      .mockRejectedValueOnce(new Error('config unavailable'))
+      .mockResolvedValueOnce({ allowedFolders: ['D:/DJI_Austria_2026'], launcher: DEFAULT_LAUNCHER });
+    bridge.pickAiAllowedFolder.mockResolvedValueOnce({
+      ok: true,
+      folder: 'D:/DJI_Austria_2026',
+      allowedFolders: ['D:/DJI_Austria_2026'],
+    });
+
+    render(
+      <LanguageProvider locale="en">
+        <ConnectAiAssistantsView />
+      </LanguageProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/No folders allowed yet/i)).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Allow a Folder' }));
+
+    await waitFor(() => {
+      expect(bridge.getAiAssistantConfig).toHaveBeenCalledTimes(2);
+      const snippet = screen.getByRole('tabpanel').querySelector('code')?.textContent;
+      expect(snippet).toContain('"command": "C:/Program Files/Drone Path/Drone Path.exe"');
+    });
+  });
 });
