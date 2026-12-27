@@ -482,7 +482,8 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                     <MoreHorizontal size={14} aria-hidden="true" />
                   </button>
                   {menuOpen ? (
-                    <div className="archive-flight-menu" role="menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
+                    // A focusable panel keeps keyboard handling alive after a press between items blurs the row.
+                    <div className="archive-flight-menu" role="menu" tabIndex={-1} ref={menuRef} onKeyDown={onMenuKeyDown}>
                       {menuItems.map((item, index) => (
                         <button
                           key={item.key}

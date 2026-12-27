@@ -110,6 +110,20 @@ describe('ArchiveFlightCard flight naming', () => {
     expect(document.activeElement).toBe(menuButton);
   });
 
+  it('still closes on Escape after a press between items moves focus to the menu', () => {
+    renderCard({ flight: makeFlight() });
+    const menuButton = screen.getByRole('button', { name: 'Actions for DJI_0001.MP4' });
+
+    fireEvent.click(menuButton);
+    const menu = screen.getByRole('menu');
+    menu.focus();
+    expect(document.activeElement).toBe(menu);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(menuButton);
+  });
+
   it('moves through the actions menu with the keyboard and closes it on Tab', () => {
     renderCard({ flight: makeFlight(), onStartRename: vi.fn(), onRenameFlight: vi.fn() });
     fireEvent.click(screen.getByRole('button', { name: 'Actions for DJI_0001.MP4' }));
