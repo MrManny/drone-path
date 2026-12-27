@@ -1,31 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createReplayProgram } from '../../ui/lib/replaygl.js';
-
-function makeMockGl({ compiles = true, links = true } = {}) {
-  const program = { name: 'program' };
-  return {
-    program,
-    VERTEX_SHADER: 0x8b31,
-    FRAGMENT_SHADER: 0x8b30,
-    COMPILE_STATUS: 0x8b81,
-    LINK_STATUS: 0x8b82,
-    createProgram: vi.fn(() => program),
-    createShader: vi.fn((kind: number) => ({ kind })),
-    shaderSource: vi.fn(),
-    compileShader: vi.fn(),
-    getShaderParameter: vi.fn(() => compiles),
-    getShaderInfoLog: vi.fn(() => 'ERROR: 0:1: syntax error'),
-    attachShader: vi.fn(),
-    linkProgram: vi.fn(),
-    getProgramParameter: vi.fn(() => links),
-    getProgramInfoLog: vi.fn(() => 'varying mismatch'),
-    deleteShader: vi.fn(),
-    deleteProgram: vi.fn(),
-  };
-}
+import { makeMockGl } from './harness.js';
 
 function create(gl: ReturnType<typeof makeMockGl>) {
-  return createReplayProgram(gl as unknown as WebGL2RenderingContext, 'vertex', 'fragment');
+  return createReplayProgram(gl.context, 'vertex', 'fragment');
 }
 
 describe('createReplayProgram', () => {
@@ -59,7 +37,7 @@ describe('createReplayProgram', () => {
 
   it('throws when the context cannot allocate a program', () => {
     const gl = makeMockGl();
-    gl.createProgram.mockReturnValueOnce(null as unknown as typeof gl.program);
+    gl.createProgram.mockReturnValueOnce(null);
 
     expect(() => create(gl)).toThrow('unable to create replay program');
     expect(gl.createShader).not.toHaveBeenCalled();

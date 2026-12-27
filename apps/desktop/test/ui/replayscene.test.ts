@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { CustomLayerInterface, Map as MapLibreMap, MapOptions } from 'maplibre-gl';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
 import { createReplayScene } from '../../ui/lib/replayscene.js';
+import { makeMockGl } from './harness.js';
 
 const map = vi.hoisted(() => ({
   options: vi.fn<(options: MapOptions) => void>(),
@@ -27,29 +28,9 @@ vi.mock('maplibre-gl', () => ({
       return 500;
     }
     addLayer(layer: CustomLayerInterface) {
-      const gl = {
-        createProgram: map.createProgram,
-        createShader: () => ({}),
-        shaderSource: vi.fn(),
-        compileShader: vi.fn(),
-        getShaderParameter: () => true,
-        attachShader: vi.fn(),
-        linkProgram: vi.fn(),
-        getProgramParameter: () => true,
-        deleteShader: vi.fn(),
-        deleteProgram: vi.fn(),
-        deleteBuffer: vi.fn(),
-        deleteVertexArray: vi.fn(),
-        createBuffer: () => ({}),
-        createVertexArray: () => ({}),
-        getUniformLocation: () => ({}),
-        bindVertexArray: vi.fn(),
-        bindBuffer: vi.fn(),
-        bufferData: vi.fn(),
-        enableVertexAttribArray: vi.fn(),
-        vertexAttribPointer: vi.fn(),
-      } as unknown as WebGL2RenderingContext;
-      layer.onAdd?.(this as unknown as MapLibreMap, gl);
+      const gl = makeMockGl();
+      gl.createProgram.mockImplementation(map.createProgram);
+      layer.onAdd?.(this as unknown as MapLibreMap, gl.context);
     }
     setCenterClampedToGround = map.setCenterClampedToGround;
     jumpTo = map.jumpTo;
