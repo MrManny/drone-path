@@ -1,5 +1,10 @@
 # drone-path-archive
 
+## 2.7.1
+
+- **New:** Export `SQLITE_SIDECAR_SUFFIXES` from `drone-path-archive/paths`
+  for callers that manage the files SQLite keeps next to an archive database.
+
 ## 2.7.0
 
 - **Fixed:** Open local SQLite archive databases in WAL (write-ahead log) mode
