@@ -67,6 +67,7 @@ import { createCloseGuard } from './closeguard.js';
 import type { CloseGuard } from './closeguard.js';
 import { isLocale, resolveLocale, translator } from '#shared/desktop-i18n/messages.js';
 import type { LanguageSettings, Locale, Translate } from '#shared/desktop-i18n/messages.js';
+import { DESKTOP_MCP_FLAG } from './mcplauncher.js';
 import { createOutputGuard } from './outputguard.js';
 
 export interface ShellWindow {
@@ -848,7 +849,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     getAiAssistantConfig(): AiAssistantConfig {
       const launcher = options.aiLauncher ?? {
         command: process.execPath,
-        baseArgs: ['--mcp'],
+        baseArgs: [DESKTOP_MCP_FLAG],
       };
       return {
         allowedFolders: [...appState.aiAllowedFolders],
