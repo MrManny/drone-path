@@ -265,7 +265,6 @@ export function AtlasSidebar({
               hitsLoading={pointQueryLoading}
               shotFilters={pointShotFilters}
               nearbyClipsOpen={nearbyClipsOpen}
-              selectedShotKey={null}
               onSortChange={handleLandmarkSortChange}
               onClearPin={onClearPin}
               onShowNearbyClips={() => void loadNearbyClips()}
