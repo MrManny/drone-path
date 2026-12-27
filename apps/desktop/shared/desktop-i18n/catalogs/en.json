@@ -63,6 +63,7 @@
   "archiveTags.suggestions": "Suggested tags",
   "archiveTags.tags": "Tags",
   "archiveWorkspace.addFolder": "Add folder…",
+  "archiveWorkspace.altitudeMeters": "{value} m",
   "archiveWorkspace.availableStatus": "Available",
   "archiveWorkspace.cancelFlightRename": "Cancel rename",
   "archiveWorkspace.cancelScan": "Cancel scan",

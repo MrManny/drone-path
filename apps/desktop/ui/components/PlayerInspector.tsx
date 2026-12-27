@@ -6,6 +6,7 @@ import { Download, FileJson, Layers, Map as MapIcon } from 'lucide-react';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 import type { RenderConfig } from 'drone-path-engine/config';
 import type { ArchiveFlightDto, NleMarkerFormat, NleMarkerInput, UiSession } from '../../shared/ipc.js';
+import { formatArchiveAltitude, formatArchiveDistance } from '../lib/archivedistance.js';
 import type { FrameSource } from '../lib/framestore.js';
 import { formatTime } from '../lib/frametime.js';
 import { useLocale, useTranslation } from '../lib/i18n.js';
@@ -30,19 +31,6 @@ export interface PlayerInspectorProps {
   onSelectTab?: (tab: PlayerInspectorTab) => void;
   requestedTab?: PlayerInspectorTab;
   requestedTabNonce?: number;
-}
-
-function formatDistance(meters: number | null | undefined, locale: string): string {
-  if (meters === null || meters === undefined || !Number.isFinite(meters)) return '—';
-  if (meters >= 1000) {
-    return `${(meters / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} km`;
-  }
-  return `${Math.round(meters).toLocaleString(locale)} m`;
-}
-
-function formatAltitude(meters: number | null | undefined, locale: string): string {
-  if (meters === null || meters === undefined || !Number.isFinite(meters)) return '—';
-  return `${Math.round(meters).toLocaleString(locale)} m`;
 }
 
 export function PlayerInspector({
@@ -252,13 +240,13 @@ export function PlayerInspector({
                 <div className={styles.statCard}>
                   <span className={styles.statLabel}>{t('playerInspector.distance')}</span>
                   <span className={styles.statValue}>
-                    {formatDistance(session.trackDistanceM, locale)}
+                    {formatArchiveDistance(session.trackDistanceM, t)}
                   </span>
                 </div>
                 <div className={styles.statCard}>
                   <span className={styles.statLabel}>{t('playerInspector.maxAltitude')}</span>
                   <span className={styles.statValue}>
-                    {formatAltitude(session.maxAltitudeM, locale)}
+                    {formatArchiveAltitude(session.maxAltitudeM, t)}
                   </span>
                 </div>
                 <div className={styles.statCard}>

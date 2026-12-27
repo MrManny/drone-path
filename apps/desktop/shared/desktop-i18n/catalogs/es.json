@@ -63,6 +63,7 @@
   "archiveTags.suggestions": "Etiquetas sugeridas",
   "archiveTags.tags": "Etiquetas",
   "archiveWorkspace.addFolder": "Añadir carpeta…",
+  "archiveWorkspace.altitudeMeters": "{value} m",
   "archiveWorkspace.availableStatus": "Disponible",
   "archiveWorkspace.cancelFlightRename": "Cancelar cambio de nombre",
   "archiveWorkspace.cancelScan": "Cancelar análisis",
