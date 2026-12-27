@@ -359,6 +359,7 @@
   "mapStudio.sidecarTrackLabel": "Sidecar flight track",
   "mapStudio.sizeCustom": "Custom…",
   "mapStudio.sizeLabel": "Size",
+  "mapStudio.sizeRule": "between {min} and {max}",
   "mapStudio.trailColorLabel": "Trail Color",
   "mapStudio.zoomAuto": "Auto",
   "mapStudio.zoomLabel": "Zoom",

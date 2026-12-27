@@ -359,6 +359,7 @@
   "mapStudio.sidecarTrackLabel": "Pista de vuelo adjunta",
   "mapStudio.sizeCustom": "Personalizado…",
   "mapStudio.sizeLabel": "Tamaño",
+  "mapStudio.sizeRule": "entre {min} y {max}",
   "mapStudio.trailColorLabel": "Color del rastro",
   "mapStudio.zoomAuto": "Auto",
   "mapStudio.zoomLabel": "Zoom",

@@ -143,16 +143,54 @@
 }
 
 .savePresetRow,
-.customSizeRow,
 .folderRow {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.sizeTimes {
-  color: var(--text-3);
+.customSizeRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.customSizeRow :global(.settings-row) {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-height: 0;
+}
+
+.customSizeRow :global(.settings-label) {
+  width: auto;
   font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.customSizeRow :global(.settings-row) input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 6px 8px;
+  background: var(--surface-3);
+  font-size: 12px;
+}
+
+.customSizeRow :global(.settings-row) input[type='number']:hover:not(:disabled) {
+  background: var(--surface-4);
+}
+
+.customSizeRow :global(.settings-row) input[type='number']:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.customSizeRow :global(.field-message) {
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .folderPath {
