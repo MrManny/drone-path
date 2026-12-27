@@ -16,6 +16,7 @@ import type {
   Codec,
   ConfigOverrides,
   HeadingFormat,
+  HudLayout,
   MapStyle,
   Quality,
   RenderConfig,
@@ -25,6 +26,7 @@ import type {
 import {
   HEADING_FORMAT_VALUES,
   hasAltitude,
+  SETTINGS_KEYS,
   settingsPatchOf,
 } from 'drone-path-engine/config';
 import type {
@@ -96,21 +98,14 @@ const EMPTY_QUEUE: RenderQueueStateDto = {
   items: [],
 };
 
+function hudLayoutsEqual(a: HudLayout, b: HudLayout): boolean {
+  return (Object.keys(a) as (keyof HudLayout)[]).every((chip) => a[chip] === b[chip]);
+}
+
 function settingsMatchPreset(current: RenderConfig, preset: SettingsPatch): boolean {
-  const a = settingsPatchOf(current);
-  return (
-    a.style === preset.style &&
-    a.view === preset.view &&
-    a.zoom === preset.zoom &&
-    a.zoomOut === preset.zoomOut &&
-    a.trailColor === preset.trailColor &&
-    a.hud.heading === preset.hud.heading &&
-    a.hud.alt === preset.hud.alt &&
-    a.hud.speed === preset.hud.speed &&
-    a.headingFormat === preset.headingFormat &&
-    a.codec === preset.codec &&
-    a.quality === preset.quality &&
-    a.preset === preset.preset
+  const patch = settingsPatchOf(current);
+  return SETTINGS_KEYS.every((key) =>
+    key === 'hud' ? hudLayoutsEqual(patch.hud, preset.hud) : patch[key] === preset[key],
   );
 }
 
