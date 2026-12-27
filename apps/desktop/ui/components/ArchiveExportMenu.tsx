@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { ChevronDown, Film, Route, Video } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
+import { useDropdownMenu } from '../hooks/useDropdownMenu.js';
 import { useTranslation } from '../lib/i18n.js';
 import { MenuRow } from './MenuRow.js';
 
@@ -40,12 +41,7 @@ export function mapVideoBlocker(clip: ArchiveFlightClipDto, t: Translate): strin
 export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVideo }: ArchiveExportMenuProps) {
   const t = useTranslation();
   const menuId = useId();
-  const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [active, setActive] = useState(0);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const { clips } = flight;
   const flightHasGps = clips.some(hasGps);
@@ -57,12 +53,6 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
     : clipBlockers.find((reason) => reason !== noGps) ?? noGps;
   const trackReason = flightHasGps ? undefined : noGps;
   const triggerReason = trackReason !== undefined && mapVideoReason !== undefined ? trackReason : undefined;
-
-  function close(restoreFocus: boolean) {
-    setOpen(false);
-    setChoosing(false);
-    if (restoreFocus) triggerRef.current?.focus();
-  }
 
   function exportMapVideo(clip: ArchiveFlightClipDto) {
     close(true);
@@ -101,75 +91,38 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
     }
   }
 
-  const rows = choosing ? recordingRows : itemRows;
-
-  useEffect(() => {
-    if (open) rowRefs.current[active]?.focus();
-  }, [open, choosing, active]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onMouseDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close(false);
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    return () => document.removeEventListener('mousedown', onMouseDown);
-  }, [open]);
-
-  function openAt(index: number) {
+  function showItems() {
     setChoosing(false);
-    setActive(index);
-    setOpen(true);
+    setActive(itemRows.findIndex(({ key }) => key === 'mapVideo'));
   }
 
+  const rows = choosing ? recordingRows : itemRows;
+  const {
+    open, active, setActive, openAt, close, rootRef, triggerRef, rowRef, onTriggerKeyDown: openFromTrigger,
+    onMenuKeyDown: navigateMenu,
+  } = useDropdownMenu({
+    rowCount: rows.length,
+    rowsKey: choosing,
+    onActivate: (index) => {
+      const row = rows[index];
+      if (row) activate(row);
+    },
+    onEscape: choosing ? showItems : undefined,
+    onClose: () => setChoosing(false),
+  });
+
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (triggerReason !== undefined) return;
-    if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') openAt(0);
-    else if (event.key === 'ArrowUp') openAt(itemRows.length - 1);
-    else return;
-    event.preventDefault();
+    if (triggerReason === undefined) openFromTrigger(event);
   }
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const last = rows.length - 1;
-    switch (event.key) {
-      case 'ArrowDown':
-        setActive((index) => (index >= last ? 0 : index + 1));
-        break;
-      case 'ArrowUp':
-        setActive((index) => (index <= 0 ? last : index - 1));
-        break;
-      case 'Home':
-        setActive(0);
-        break;
-      case 'End':
-        setActive(last);
-        break;
-      case 'Escape':
-      case 'ArrowLeft':
-        if (choosing) {
-          setChoosing(false);
-          setActive(itemRows.findIndex(({ key }) => key === 'mapVideo'));
-        } else if (event.key === 'Escape') {
-          close(true);
-        } else {
-          return;
-        }
-        break;
-      case 'Enter':
-      case ' ': {
-        const row = rows[active];
-        if (row) activate(row);
-        break;
-      }
-      case 'Tab':
-        close(false);
-        return;
-      default:
-        return;
+    if (event.key === 'ArrowLeft' && choosing) {
+      showItems();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
     }
-    event.preventDefault();
-    event.stopPropagation();
+    navigateMenu(event);
   }
 
   const menuLabel = choosing ? t('archiveExportMenu.chooseRecording') : t('archiveExportMenu.export');
@@ -211,9 +164,7 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
               disabled={row.disabledReason !== undefined}
               onHover={() => setActive(index)}
               onActivate={() => activate(row)}
-              buttonRef={(node) => {
-                rowRefs.current[index] = node;
-              }}
+              buttonRef={rowRef(index)}
             />
           ))}
         </div>

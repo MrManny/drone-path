@@ -1,13 +1,14 @@
 'use client';
 
-import type { KeyboardEvent, ReactNode } from 'react';
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, FolderOpen, MoreHorizontal, Pencil, Tag, X } from 'lucide-react';
 
 import { MAX_FLIGHT_NAME_LENGTH } from 'drone-path-archive/flight-names';
 import { archiveTagKey } from 'drone-path-archive/tags';
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
+import { useDropdownMenu } from '../hooks/useDropdownMenu.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
 import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
@@ -134,6 +135,13 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
   );
 }
 
+interface FlightMenuItem {
+  key: string;
+  icon: ReactNode;
+  label: string;
+  onSelect: () => void;
+}
+
 interface ArchiveFlightCardProps extends ClipActions {
   flight: ArchiveFlightDto;
   recordingDate: string;
@@ -258,11 +266,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   ...actions
 }: ArchiveFlightCardProps) {
   const t = useTranslation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuWrapRef = useRef<HTMLDivElement>(null);
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuReturnRef = useRef<HTMLElement | null>(null);
   const { clips } = flight;
   const tags = [...new Map(clips.flatMap(({ tags: clipTags }) => clipTags ?? []).map((tag) => [archiveTagKey(tag), tag])).values()];
   const primaryTag = tags[0] ?? null;
@@ -293,47 +297,48 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const canRename = onStartRename !== undefined && onRenameFlight !== undefined;
   const hasMenu = canRename || !multiple;
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    menuRef.current?.scrollIntoView?.({ block: 'nearest' });
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
-    function onPointerDown(event: PointerEvent) {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setMenuOpen(false);
-        menuReturnRef.current?.focus();
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [menuOpen]);
+  const menuItems: FlightMenuItem[] = [
+    ...(!multiple
+      ? [{
+        key: 'tags',
+        icon: <Tag size={13} aria-hidden="true" />,
+        label: t('archiveTags.edit'),
+        onSelect: () => {
+          close(false);
+          actions.onEditTags(representative.path);
+        },
+      }]
+      : []),
+    ...(canRename
+      ? [{
+        key: 'rename',
+        icon: <Pencil size={13} aria-hidden="true" />,
+        label: t('archiveWorkspace.renameFlight'),
+        onSelect: () => {
+          close(false);
+          onStartRename(flight.flightId);
+        },
+      }]
+      : []),
+    ...(canRename && customName
+      ? [{
+        key: 'clearName',
+        icon: <X size={13} aria-hidden="true" />,
+        label: t('archiveWorkspace.clearFlightName'),
+        onSelect: () => {
+          close(false);
+          triggerRef.current?.focus();
+          void onRenameFlight(flight.flightId, null);
+        },
+      }]
+      : []),
+  ];
+  const { open: menuOpen, openAt, close, rootRef, triggerRef, rowRef, onMenuKeyDown } = useDropdownMenu({ rowCount: menuItems.length });
 
-  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Tab') {
-      setMenuOpen(false);
-      return;
-    }
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    const current = items.findIndex((item) => item === document.activeElement);
-    let next: number;
-    if (event.key === 'ArrowDown') next = (current + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-    items[next].focus();
-  }
+  // Layout effect: reveal the whole menu before the hook focuses its first row.
+  useLayoutEffect(() => {
+    if (menuOpen) menuRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [menuOpen]);
 
   return (
     <li
@@ -354,9 +359,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
           event.preventDefault();
           if (menuOpen) return;
           const focused = document.activeElement;
-          menuReturnRef.current =
-            focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : menuTriggerRef.current;
-          setMenuOpen(true);
+          openAt(0, focused instanceof HTMLElement && event.currentTarget.contains(focused) ? focused : null);
         }}
       >
         {renaming && onRenameFlight && onCancelRename ? (
@@ -465,67 +468,35 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                 </button>
               ) : null}
               {hasMenu ? (
-                <div className="archive-flight-menu-wrap" ref={menuWrapRef}>
+                <div className="archive-flight-menu-wrap" ref={rootRef}>
                   <button
                     type="button"
-                    ref={menuTriggerRef}
+                    ref={triggerRef}
                     className="archive-flight-action"
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     aria-label={t('archiveWorkspace.flightActionsLabel', { flight: displayName })}
                     title={t('archiveWorkspace.flightActions')}
-                    onClick={() => {
-                      menuReturnRef.current = menuTriggerRef.current;
-                      setMenuOpen((open) => !open);
-                    }}
+                    onClick={() => (menuOpen ? close(false) : openAt(0))}
                   >
                     <MoreHorizontal size={14} aria-hidden="true" />
                   </button>
                   {menuOpen ? (
-                    <div className="archive-flight-menu" role="menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
-                      {!multiple ? (
+                    // A focusable panel keeps keyboard handling alive after a press between items blurs the row.
+                    <div className="archive-flight-menu" role="menu" tabIndex={-1} ref={menuRef} onKeyDown={onMenuKeyDown}>
+                      {menuItems.map((item, index) => (
                         <button
+                          key={item.key}
                           type="button"
                           role="menuitem"
                           className="archive-flight-menu-item"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            actions.onEditTags(representative.path);
-                          }}
+                          ref={rowRef(index)}
+                          onClick={item.onSelect}
                         >
-                          <Tag size={13} aria-hidden="true" />
-                          <span>{t('archiveTags.edit')}</span>
+                          {item.icon}
+                          <span>{item.label}</span>
                         </button>
-                      ) : null}
-                      {canRename ? (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="archive-flight-menu-item"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            onStartRename(flight.flightId);
-                          }}
-                        >
-                          <Pencil size={13} aria-hidden="true" />
-                          <span>{t('archiveWorkspace.renameFlight')}</span>
-                        </button>
-                      ) : null}
-                      {canRename && customName ? (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="archive-flight-menu-item"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            menuTriggerRef.current?.focus();
-                            void onRenameFlight(flight.flightId, null);
-                          }}
-                        >
-                          <X size={13} aria-hidden="true" />
-                          <span>{t('archiveWorkspace.clearFlightName')}</span>
-                        </button>
-                      ) : null}
+                      ))}
                     </div>
                   ) : null}
                 </div>
