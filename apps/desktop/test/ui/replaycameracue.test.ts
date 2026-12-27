@@ -8,6 +8,7 @@ import {
   replayCameraCueLayer,
   resolveReplayCameraOrientation,
 } from '../../ui/lib/replaycameracue.js';
+import { makeMockGl } from './harness.js';
 
 vi.mock('maplibre-gl', () => ({
   MercatorCoordinate: {
@@ -19,54 +20,6 @@ vi.mock('maplibre-gl', () => ({
     }),
   },
 }));
-
-function makeMockGl() {
-  return {
-    VERTEX_SHADER: 0x8b31,
-    FRAGMENT_SHADER: 0x8b30,
-    COMPILE_STATUS: 0x8b81,
-    LINK_STATUS: 0x8b82,
-    ARRAY_BUFFER: 0x8892,
-    DYNAMIC_DRAW: 0x88e8,
-    FLOAT: 0x1406,
-    BLEND: 0x0be2,
-    ONE: 1,
-    ONE_MINUS_SRC_ALPHA: 0x0303,
-    TRIANGLES: 0x0004,
-    drawingBufferWidth: 800,
-    drawingBufferHeight: 600,
-    createProgram: vi.fn(() => ({})),
-    createBuffer: vi.fn(() => ({})),
-    createVertexArray: vi.fn(() => ({})),
-    createShader: vi.fn(() => ({})),
-    shaderSource: vi.fn(),
-    compileShader: vi.fn(),
-    getShaderParameter: vi.fn(() => true),
-    attachShader: vi.fn(),
-    linkProgram: vi.fn(),
-    getProgramParameter: vi.fn(() => true),
-    getUniformLocation: vi.fn(() => ({})),
-    deleteShader: vi.fn(),
-    deleteProgram: vi.fn(),
-    deleteBuffer: vi.fn(),
-    deleteVertexArray: vi.fn(),
-    bindVertexArray: vi.fn(),
-    bindBuffer: vi.fn(),
-    bufferData: vi.fn(),
-    bufferSubData: vi.fn(),
-    enableVertexAttribArray: vi.fn(),
-    vertexAttribPointer: vi.fn(),
-    useProgram: vi.fn(),
-    uniformMatrix4fv: vi.fn(),
-    uniform2f: vi.fn(),
-    uniform1f: vi.fn(),
-    uniform4fv: vi.fn(),
-    enable: vi.fn(),
-    blendFunc: vi.fn(),
-    depthMask: vi.fn(),
-    drawArrays: vi.fn(),
-  };
-}
 
 describe('resolveReplayCameraOrientation', () => {
   it('extracts yaw and pitch from footprint and direction samples', () => {
@@ -173,15 +126,15 @@ describe('replayCameraCueLayer', () => {
       defaultProjectionData: { mainMatrix: new Float32Array(16) },
     } as Parameters<NonNullable<typeof layer.render>>[1];
 
-    layer.onAdd?.(mockMap, gl as unknown as WebGL2RenderingContext);
+    layer.onAdd?.(mockMap, gl.context);
 
     // Disabled -> nothing drawn.
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     expect(gl.drawArrays).not.toHaveBeenCalled();
 
     // Enable -> uploads frame 0 geometry and draws halo + core passes.
     enabled = true;
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     expect(gl.bufferSubData).toHaveBeenCalledTimes(1);
     expect(gl.drawArrays).toHaveBeenCalledTimes(2);
     const firstUpload = new Float32Array(
@@ -189,13 +142,13 @@ describe('replayCameraCueLayer', () => {
     );
 
     // Re-rendering same frame (e.g., orbiting the scene) does not re-upload vertices.
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     expect(gl.bufferSubData).toHaveBeenCalledTimes(1);
     expect(gl.drawArrays).toHaveBeenCalledTimes(4);
 
     // Scrubbing to frame 1 (distinct gimbal angle) uploads new geometry.
     frame = 1;
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     expect(gl.bufferSubData).toHaveBeenCalledTimes(2);
     const secondUpload = new Float32Array(
       (gl.bufferSubData.mock.calls[1] as unknown as [number, number, Float32Array])[2],
@@ -205,11 +158,11 @@ describe('replayCameraCueLayer', () => {
     // Scrubbing to frame 2 (unavailable orientation) clears the cue (no draw calls).
     frame = 2;
     gl.drawArrays.mockClear();
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     expect(gl.drawArrays).not.toHaveBeenCalled();
 
     // Cleanup frees GPU resources.
-    layer.onRemove?.(mockMap, gl as unknown as WebGL2RenderingContext);
+    layer.onRemove?.(mockMap, gl.context);
     expect(gl.deleteVertexArray).toHaveBeenCalledTimes(1);
     expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(gl.deleteProgram).toHaveBeenCalledTimes(1);
@@ -230,20 +183,20 @@ describe('replayCameraCueLayer', () => {
     let zoom = 9;
     const mockMap = { getZoom: () => zoom } as unknown as MapLibreMap;
     const layer = replayCameraCueLayer(data, [30], anchor, 500, () => 0, () => true);
-    layer.onAdd?.(mockMap, gl as unknown as WebGL2RenderingContext);
+    layer.onAdd?.(mockMap, gl.context);
 
     const renderOptions = {
       defaultProjectionData: { mainMatrix: new Float64Array(16) },
     } as Parameters<typeof layer.render>[1];
 
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     const zoomedIn = new Float32Array(
       (gl.bufferSubData.mock.calls[0] as unknown as [number, number, Float32Array])[2],
     );
     const spanAt9 = Math.abs(zoomedIn[3] - zoomedIn[0]);
 
     zoom = 5;
-    layer.render(gl as unknown as WebGL2RenderingContext, renderOptions);
+    layer.render(gl.context, renderOptions);
     const zoomedOut = new Float32Array(
       (gl.bufferSubData.mock.calls[1] as unknown as [number, number, Float32Array])[2],
     );

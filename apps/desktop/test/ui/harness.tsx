@@ -31,6 +31,60 @@ export function installRafStub(): void {
   vi.stubGlobal('cancelAnimationFrame', (): void => {});
 }
 
+// One WebGL2 stand-in for every replay layer test; `context` is the only cast to the real interface.
+export function makeMockGl({ compiles = true, links = true } = {}) {
+  const program = { name: 'program' };
+  const gl = {
+    program,
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    ARRAY_BUFFER: 0x8892,
+    DYNAMIC_DRAW: 0x88e8,
+    FLOAT: 0x1406,
+    BLEND: 0x0be2,
+    ONE: 1,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    TRIANGLES: 0x0004,
+    drawingBufferWidth: 800,
+    drawingBufferHeight: 600,
+    createProgram: vi.fn<() => WebGLProgram | null>(() => program),
+    createBuffer: vi.fn(() => ({})),
+    createVertexArray: vi.fn(() => ({})),
+    createShader: vi.fn((kind: number) => ({ kind })),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    getShaderParameter: vi.fn(() => compiles),
+    getShaderInfoLog: vi.fn(() => 'ERROR: 0:1: syntax error'),
+    attachShader: vi.fn(),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => links),
+    getProgramInfoLog: vi.fn(() => 'varying mismatch'),
+    getUniformLocation: vi.fn(() => ({})),
+    deleteShader: vi.fn(),
+    deleteProgram: vi.fn(),
+    deleteBuffer: vi.fn(),
+    deleteVertexArray: vi.fn(),
+    bindVertexArray: vi.fn(),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    bufferSubData: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    useProgram: vi.fn(),
+    uniformMatrix4fv: vi.fn(),
+    uniform2f: vi.fn(),
+    uniform1f: vi.fn(),
+    uniform4fv: vi.fn(),
+    enable: vi.fn(),
+    blendFunc: vi.fn(),
+    depthMask: vi.fn(),
+    drawArrays: vi.fn(),
+  };
+  return { ...gl, context: gl as unknown as WebGL2RenderingContext };
+}
+
 export interface FakeObserver {
   cb: ResizeObserverCallback;
   observed: boolean;
