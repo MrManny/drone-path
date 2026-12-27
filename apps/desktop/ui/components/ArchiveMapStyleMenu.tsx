@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useId } from 'react';
 import { Globe, Layers, Mountain } from 'lucide-react';
 
 import { MAP_STYLE_VALUES } from 'drone-path-engine/config';
 import type { MapStyle } from 'drone-path-engine/config';
+import { useDropdownMenu } from '../hooks/useDropdownMenu.js';
 import { useTranslation } from '../lib/i18n.js';
 import { styleLabels } from '../lib/settings.js';
 import { MenuRow } from './MenuRow.js';
@@ -24,81 +24,20 @@ export function ArchiveMapStyleMenu({ style, onStyleChange }: ArchiveMapStyleMen
   const t = useTranslation();
   const labels = styleLabels(t);
   const menuId = useId();
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
   const currentIndex = Math.max(0, MAP_STYLE_VALUES.indexOf(style));
-
-  function close(restoreFocus: boolean) {
-    setOpen(false);
-    if (restoreFocus) triggerRef.current?.focus();
-  }
-
-  function openAt(index: number) {
-    setActive(index);
-    setOpen(true);
-  }
+  const {
+    open, active, setActive, openAt, close, rootRef, triggerRef, rowRef, onTriggerKeyDown, onMenuKeyDown,
+  } = useDropdownMenu({
+    rowCount: MAP_STYLE_VALUES.length,
+    onActivate: (index) => {
+      const chosen = MAP_STYLE_VALUES[index];
+      if (chosen) selectStyle(chosen);
+    },
+  });
 
   function selectStyle(next: MapStyle) {
     onStyleChange(next);
     close(true);
-  }
-
-  useEffect(() => {
-    if (open) rowRefs.current[active]?.focus();
-  }, [open, active]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onMouseDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close(false);
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    return () => document.removeEventListener('mousedown', onMouseDown);
-  }, [open]);
-
-  function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') openAt(currentIndex);
-    else if (event.key === 'ArrowUp') openAt(MAP_STYLE_VALUES.length - 1);
-    else return;
-    event.preventDefault();
-  }
-
-  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const last = MAP_STYLE_VALUES.length - 1;
-    switch (event.key) {
-      case 'ArrowDown':
-        setActive((index) => (index >= last ? 0 : index + 1));
-        break;
-      case 'ArrowUp':
-        setActive((index) => (index <= 0 ? last : index - 1));
-        break;
-      case 'Home':
-        setActive(0);
-        break;
-      case 'End':
-        setActive(last);
-        break;
-      case 'Escape':
-        close(true);
-        break;
-      case 'Enter':
-      case ' ': {
-        const chosen = MAP_STYLE_VALUES[active];
-        if (chosen) selectStyle(chosen);
-        break;
-      }
-      case 'Tab':
-        close(false);
-        return;
-      default:
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
   }
 
   const label = t('mapStyleTiles.mapStyle');
@@ -115,7 +54,7 @@ export function ArchiveMapStyleMenu({ style, onStyleChange }: ArchiveMapStyleMen
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close(true) : openAt(currentIndex))}
-        onKeyDown={onTriggerKeyDown}
+        onKeyDown={(event) => onTriggerKeyDown(event, currentIndex)}
       >
         <Layers aria-hidden="true" />
       </button>
@@ -140,9 +79,7 @@ export function ArchiveMapStyleMenu({ style, onStyleChange }: ArchiveMapStyleMen
                 checked={style === option}
                 onHover={() => setActive(index)}
                 onActivate={() => selectStyle(option)}
-                buttonRef={(node) => {
-                  rowRefs.current[index] = node;
-                }}
+                buttonRef={rowRef(index)}
               />
             );
           })}
