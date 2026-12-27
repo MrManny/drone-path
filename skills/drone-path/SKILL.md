@@ -24,7 +24,7 @@ Prefix each command with `npx drone-path@latest`.
 | Task | Command |
 | --- | --- |
 | Index folders | `archive scan <dirs...> --recurse` |
-| Find clips by date, area, or tag | `archive list --after <date> --before <date> --in-bbox <s,w,n,e> --tag <tag>` |
+| Find clips by date, area, status, or tag | `archive list --after <date> --before <date> --in-bbox <s,w,n,e> --status <online\|offline> --tag <tag>` |
 | Find shot types | `archive list --segment-type <type> --min-smoothness <0-1>` |
 | Group clips into flights | `archive list --group-by flight` |
 | Find clips that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze` |
@@ -34,7 +34,7 @@ Prefix each command with `npx drone-path@latest`.
 | Export simplified tracks without rendering | `archive export-tracks <out.gpx>` (or `.geojson`, `.kml`, `.kmz`) |
 | Export shot markers for an editor | `archive export-markers <out.csv>` (or `.fcpxml`) |
 | Export an HTML map | `archive export-map <out.html> --include-gaze` (`--offline` blocks tile requests) |
-| Tag a clip | `archive tag add <video> <tag>` |
+| Tag or untag a clip | `archive tag add\|remove <video> <tags...>` |
 | Measure sharpness across a clip | `archive analyze-sharpness <video>`, then `archive sharpness <video>` |
 | Render a map video | `<video>` (no subcommand) |
 | Serve MCP tools over stdio | `mcp --allow-root <dirs...>` |
@@ -44,9 +44,10 @@ Segment types are `takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`,
 `archive list` return shot segments; each entry carries `type`,
 `startSec`–`endSec`, `smoothness`, `meanSpeedMps`, `meanYawRateDegPerSec`, and
 the recording under `clip` — enough to reject static or rotation-heavy material
-before extracting stills. Add `--redact-launch <m>` to track and HTML
-map exports to hide launch and landing locations. Use `--help` only for options
-not shown here.
+before extracting stills. All `archive export-*` commands accept the
+`archive list` filters except `--tag`; add `--redact-launch <m>` to track and
+HTML map exports to hide launch and landing locations. Use `--help` only for
+options not shown here.
 
 ### Find footage first
 
@@ -92,6 +93,11 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
 - `--sharpness` adds a `sharpness` object to each JSON entry; `sharpnessScore`
   is higher-is-sharper but `null` when the frame is too blurry or featureless
   to score — treat `null` as a reject.
+- For clip-wide timelines, `archive analyze-sharpness <video>` caches runs in
+  SQLite (`--mode sampled|every-frame`, default `sampled` at 1/sec; `--force`
+  to re-run). Query stored timelines offline with `archive sharpness <video>`
+  (`--mode`, `--start-sec`/`--end-sec`, `--limit`/`--offset`, or `--ndjson` /
+  `--out <file>` with `--overwrite` for the full timeline).
 - To profile motion or altitude across a window, sample every one or two
   seconds (`--at 44,45,46,47,48`) and read the telemetry each entry carries —
   no map rendering needed.
@@ -99,7 +105,9 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
 - To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
   `clip.path` as the video.
 - To browse an unfamiliar clip before picking timestamps, run `contact-sheet <video> --json`.
-  It renders a timestamped grid (`4x3` by default) and returns
+  It renders a timestamped grid (`4x3`, `--tile-width 480` by default; pass
+  `--no-timestamps` to omit labels, `--out <file.jpg>` to avoid writing beside
+  the source video) and returns
   `{ path, width, height, cols, rows, fromSec, toSec, tiles }`, where each tile
   maps `{ index, row, col, tSec, frame }` for drilling into a `--from`/`--to` sub-range or
   `extract-frame`.
@@ -121,6 +129,16 @@ This writes `out/my-flight_map.mp4`, synchronized to the source video:
 npx drone-path@latest "./flights/my-flight.mp4" --track-out "./telemetry.json" --json
 ```
 
+Common render options:
+
+- `--width <px>`, `--height <px>` — output size (default `768`, rounded down to even)
+- `--style satellite|topo` — map look (default `satellite`)
+- `--view follow|overview` — camera mode (default `follow`)
+- `--zoom <n>`, `--zoom-out <n>` — fixed zoom (`0` = auto-fit), or pull back `n` levels from auto-fit (default `1`)
+- `--trail-color <hex>` — RGB or RGBA hex trail color (default: style color)
+- `--hud <list>` — comma list of `heading,alt,speed`, or `none` (default `heading`)
+- `--out-dir <dir>`, `--out-suffix <suffix>` — output folder (`out`) and filename suffix (`_map`)
+
 `--track-out` adds a single-clip `.gpx`, `.geojson`, `.kml`, `.kmz`, or per-frame
 telemetry `.json` file, but still renders the whole video. For positions at given
 moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
@@ -133,10 +151,6 @@ moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
 | `extract-frame`, `archive list` | One array |
 | `archive near`, `archive shots-at` | One array; the recording is under `clip` |
 | `archive analyze-sharpness`, `archive sharpness`, `contact-sheet` | One object |
-
-Progress and errors go to stderr. Save each call to its own file: appending
-several arrays to one file produces invalid JSON. In Windows PowerShell 5.1, `>`
-writes UTF-16, so pipe to `Out-File -Encoding utf8` instead.
 
 See the [Drone Path CLI manual](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md)
 for all options, MCP tool schemas, and output formats.
