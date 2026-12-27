@@ -424,6 +424,23 @@ function clipTagFilter(tags: readonly string[] | undefined): { clause: string; v
   };
 }
 
+function clipAttributeClauses(
+  { availability, tags }: Pick<ClipFilter, 'availability' | 'tags'>,
+): { clauses: string[]; values: SQLInputValue[] } {
+  const clauses: string[] = [];
+  const values: SQLInputValue[] = [];
+  if (availability !== undefined) {
+    clauses.push('clips.availability = ?');
+    values.push(availability);
+  }
+  const filter = clipTagFilter(tags);
+  if (filter.clause) {
+    clauses.push(filter.clause);
+    values.push(...filter.values);
+  }
+  return { clauses, values };
+}
+
 // Gaze bboxes store the antimeridian as -180, so a +180 query point must match that edge.
 function gazePointClauses({ lat, lon }: LatLon): { clauses: string[]; values: SQLInputValue[] } {
   const longitude = lon === 180 ? -180 : lon;
@@ -833,15 +850,9 @@ export class ArchiveStore {
   ): PointShotCandidate[] {
     const { clauses, values } = gazePointClauses(point);
     clauses.push('EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key)');
-    if (availability !== undefined) {
-      clauses.push('clips.availability = ?');
-      values.push(availability);
-    }
-    const tagFilter = clipTagFilter(tags);
-    if (tagFilter.clause) {
-      clauses.push(tagFilter.clause);
-      values.push(...tagFilter.values);
-    }
+    const attributes = clipAttributeClauses({ availability, tags });
+    clauses.push(...attributes.clauses);
+    values.push(...attributes.values);
     const rows = this.all<TaggedClipRow & { samples_json: string }>(`
       SELECT ${TRACKLESS_CLIP_COLUMNS}, clip_gaze.samples_json, ${CLIP_TAGS_COLUMN}
       FROM clips JOIN clip_gaze USING (clip_key)
@@ -899,11 +910,9 @@ export class ArchiveStore {
 
   private selectGazeCandidates(point: LatLon, tags?: readonly string[], trackless = false) {
     const { clauses, values } = gazePointClauses(point);
-    const filter = clipTagFilter(tags);
-    if (filter.clause) {
-      clauses.push(filter.clause);
-      values.push(...filter.values);
-    }
+    const attributes = clipAttributeClauses({ tags });
+    clauses.push(...attributes.clauses);
+    values.push(...attributes.values);
     const columns = trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*';
     const rows = this.all<TaggedClipRow & { samples_json: string }>(`
       SELECT ${columns}, samples_json, ${CLIP_TAGS_COLUMN} FROM clips JOIN clip_gaze USING (clip_key)
@@ -980,7 +989,7 @@ export class ArchiveStore {
           : write.run(fileName, size, tagKey);
         if (changes) changed = true;
       }
-      if (changed) this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      if (changed) this.bumpRevision();
       return this.readTagsForClips([key]).get(key) ?? [];
     });
   }
@@ -1258,6 +1267,11 @@ export class ArchiveStore {
     });
   }
 
+  // Metadata edits leave index_revision alone so they don't invalidate in-flight scans.
+  private bumpRevision(): void {
+    this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+  }
+
   private bumpIndexRevision(): void {
     this.db.exec('UPDATE archive_revision SET revision = revision + 1, index_revision = index_revision + 1');
   }
@@ -1265,12 +1279,7 @@ export class ArchiveStore {
   private clipFilterClauses(
     { bbox, availability, segmentFilter, tags, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
   ): { clauses: string[]; values: SQLInputValue[] } {
-    const clauses: string[] = [];
-    const values: SQLInputValue[] = [];
-    if (availability !== undefined) {
-      clauses.push('clips.availability = ?');
-      values.push(availability);
-    }
+    const { clauses, values } = clipAttributeClauses({ availability });
     if (bbox !== undefined) {
       const ranges = longitudeRanges(bbox);
       const longitude = ranges.map(() => '(clips.min_lon <= ? AND clips.max_lon >= ?)').join(' OR ');
@@ -1295,11 +1304,9 @@ export class ArchiveStore {
       clauses.push(`EXISTS (SELECT 1 FROM segments WHERE ${segmentClauses.join(' AND ')})`);
       values.push(...segment.values);
     }
-    const filter = clipTagFilter(tags);
-    if (filter.clause) {
-      clauses.push(filter.clause);
-      values.push(...filter.values);
-    }
+    const tagged = clipAttributeClauses({ tags });
+    clauses.push(...tagged.clauses);
+    values.push(...tagged.values);
     return { clauses, values };
   }
 
@@ -1364,7 +1371,7 @@ export class ArchiveStore {
         `).run(flightId, normalized, Date.now());
         changed = true;
       }
-      if (changed) this.db.exec('UPDATE archive_revision SET revision = revision + 1');
+      if (changed) this.bumpRevision();
       return normalized;
     });
   }
