@@ -8,13 +8,12 @@ import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import { useLeafletMap } from '../hooks/useLeafletMap.js';
 import { toLeafletBounds } from '../lib/archivemapgeometry.js';
 import { useTranslation } from '../lib/i18n.js';
-import { buildPrivacyPreview, endpointsAreCoincident } from '../lib/sharetracks.js';
+import { endpointsAreCoincident } from '../lib/sharetracks.js';
 import type { PrivacyPreviewData, ShareScopeKind } from '../lib/sharetracks.js';
 
 export interface SharePrivacyMapProps {
   flights: readonly ArchiveFlightDto[];
-  allFlights?: readonly ArchiveFlightDto[];
-  preview?: PrivacyPreviewData;
+  preview: PrivacyPreviewData;
   scope: ShareScopeKind;
   scopeSummary: string;
   redactRadiusM: number;
@@ -28,8 +27,7 @@ const PERMANENT_LABEL_FLIGHT_LIMIT = 3;
 
 export function SharePrivacyMap({
   flights,
-  allFlights,
-  preview: providedPreview,
+  preview,
   scope,
   scopeSummary,
   redactRadiusM,
@@ -42,17 +40,6 @@ export function SharePrivacyMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const { leafletRef, mapRef, colorsRef, rendererRef, vectorGroupRef, mapReady } =
     useLeafletMap(hostRef, style);
-
-  const endpointFlights = useMemo(() => {
-    if (providedPreview || !allFlights) return flights;
-    const byId = new Map(allFlights.map((flight) => [flight.flightId, flight]));
-    return flights.map((flight) => byId.get(flight.flightId) ?? flight);
-  }, [allFlights, flights, providedPreview]);
-
-  const preview = useMemo(
-    () => providedPreview ?? buildPrivacyPreview(flights, redactRadiusM, endpointFlights),
-    [endpointFlights, flights, providedPreview, redactRadiusM],
-  );
 
   const scopeFitKey = useMemo(
     () => `${scope}:${flights.map(({ flightId }) => flightId).join(',')}`,
