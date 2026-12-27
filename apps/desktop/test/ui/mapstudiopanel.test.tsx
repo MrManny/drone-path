@@ -5,10 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, settingsPatchOf } from 'drone-path-engine/config';
 import type { ArchiveFlightDto, MapPresetDto, RenderQueueStateDto, UiSession } from '../../shared/ipc.js';
 import { MapStudioPanel } from '../../ui/components/MapStudioPanel.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
 function makeSession(overrides: Partial<UiSession> = {}): UiSession {
@@ -51,12 +52,12 @@ describe('MapStudioPanel', () => {
       return { ok: true as const, preset, presets: [topoPreset, preset] };
     });
 
-    (window as { dronepath?: unknown }).dronepath = {
+    installBridge({
       listMapPresets: vi.fn(async () => [topoPreset]),
       saveMapPreset,
       getRenderQueue: vi.fn(async () => ({ running: false, canceling: false, outDir: null, items: [] })),
       onRenderQueueUpdate: vi.fn(() => () => {}),
-    };
+    });
 
     const onSettingsChange = vi.fn();
     render(
@@ -110,7 +111,7 @@ describe('MapStudioPanel', () => {
     const retryBatchRenderItem = vi.fn(async () => ({ ok: true as const }));
     const pickRenderOutputDir = vi.fn(async () => ({ ok: true as const, dir: '/exports' }));
 
-    (window as { dronepath?: unknown }).dronepath = {
+    installBridge({
       listMapPresets: vi.fn(async () => []),
       pickRenderOutputDir,
       planBatchRender,
@@ -122,7 +123,7 @@ describe('MapStudioPanel', () => {
         queueListener.current = cb;
         return () => {};
       }),
-    };
+    });
 
     render(
       <MapStudioPanel

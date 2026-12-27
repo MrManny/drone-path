@@ -6,6 +6,8 @@ import { vi } from 'vitest';
 
 import type { Bbox } from 'drone-path-core/geo';
 import type { UiSession } from '../../shared/ipc.js';
+import type { AppBridge, BridgeResult } from '../../ui/lib/backend.js';
+import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 
@@ -101,6 +103,56 @@ export const SESSION: UiSession & { scene: SceneData; bbox: Bbox } = {
   bbox: { minLat: 46.6, maxLat: 46.612, minLon: 14.26, maxLon: 14.262 },
   durationSec: 3,
 };
+
+const noUnsubscribe = (): (() => void) => () => {};
+
+/** Fresh bridge stubs for the language, settings, session, update, export and track channels every page needs. */
+function defaultBridgeStubs() {
+  return {
+    getLanguage: vi.fn(async (): Promise<BridgeResult<'getLanguage'>> => ({ preference: null, locale: 'en' })),
+    saveLanguage: vi.fn(
+      async (preference: BridgeResult<'getLanguage'>['locale'] | null): Promise<BridgeResult<'saveLanguage'>> => ({
+        ok: true,
+        preference,
+        locale: preference ?? 'en',
+      }),
+    ),
+    getSettings: vi.fn(async (): Promise<BridgeResult<'getSettings'>> => DEFAULT_CONFIG),
+    saveSettings: vi.fn(async (): Promise<BridgeResult<'saveSettings'>> => ({ ok: true })),
+    getSession: vi.fn(async (): Promise<BridgeResult<'getSession'>> => SESSION),
+    pickRecording: vi.fn(async (): Promise<BridgeResult<'pickRecording'>> => ({ ok: false, canceled: true })),
+    onPreparing: vi.fn(noUnsubscribe),
+    onPrepareProgress: vi.fn(noUnsubscribe),
+    onUpdateReady: vi.fn(noUnsubscribe),
+    onUpdateRestartFailed: vi.fn(noUnsubscribe),
+    getUpdateState: vi.fn(async (): Promise<BridgeResult<'getUpdateState'>> => ({ ready: false })),
+    restartToUpdate: vi.fn(async (): Promise<BridgeResult<'restartToUpdate'>> => ({ ok: true })),
+    pickExportOutput: vi.fn(async (): Promise<BridgeResult<'pickExportOutput'>> => ({ ok: false, canceled: true })),
+    startExport: vi.fn(async (): Promise<BridgeResult<'startExport'>> => ({ ok: true })),
+    cancelExport: vi.fn(async (): Promise<BridgeResult<'cancelExport'>> => ({ ok: true })),
+    openExportOutput: vi.fn(async (): Promise<BridgeResult<'openExportOutput'>> => ({ ok: true })),
+    onExportCapture: vi.fn(noUnsubscribe),
+    onExportDone: vi.fn(noUnsubscribe),
+    pickTrackOutput: vi.fn(async (): Promise<BridgeResult<'pickTrackOutput'>> => ({ ok: false, canceled: true })),
+    saveTrack: vi.fn(async (): Promise<BridgeResult<'saveTrack'>> => ({ ok: true })),
+    closeWindow: vi.fn(async (): Promise<BridgeResult<'closeWindow'>> => {}),
+  } satisfies Partial<AppBridge>;
+}
+
+/** Rejects override keys that are not `AppBridge` methods, so a renamed channel fails type-checking. */
+type BridgeOverrides<T> = T & Record<Exclude<keyof T, keyof AppBridge>, never>;
+
+export type BridgeFake<T = Record<never, never>> = Omit<ReturnType<typeof defaultBridgeStubs>, keyof T> & T;
+
+/** Installs a `window.dronepath` fake: the default stubs with `overrides` replacing or adding methods. */
+export function installBridge<T extends Partial<AppBridge> = Record<never, never>>(
+  overrides: BridgeOverrides<T> = {} as BridgeOverrides<T>,
+): BridgeFake<T> {
+  const bridge = { ...defaultBridgeStubs(), ...overrides };
+  // The UI treats missing methods as unavailable capabilities, so a partial fake stands in for the full bridge.
+  window.dronepath = bridge as unknown as AppBridge;
+  return bridge;
+}
 
 interface MapIslandProps {
   onScene: (scene: Scene) => void;

@@ -4,20 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LanguageSettings, Locale } from '../../shared/desktop-i18n/loader.js';
 import { useLanguageSettings } from '../../ui/hooks/useLanguageSettings.js';
+import type { AppBridge, BridgeResult } from '../../ui/lib/backend.js';
+import { installBridge } from './harness.js';
 
-type LanguageSaveResult = (LanguageSettings & { ok: true }) | { ok: false; error?: string };
+type LanguageSaveResult = BridgeResult<'saveLanguage'>;
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
-function installBridge(overrides: {
-  getLanguage?: () => Promise<LanguageSettings>;
-  saveLanguage?: (preference: Locale | null) => Promise<LanguageSaveResult>;
-} = {}) {
-  const bridge = {
+function installLanguageBridge(overrides: Partial<Pick<AppBridge, 'getLanguage' | 'saveLanguage'>> = {}) {
+  return installBridge({
     getLanguage: vi.fn(
       overrides.getLanguage ??
         (async (): Promise<LanguageSettings> => ({ preference: null, locale: 'en' })),
@@ -30,14 +29,12 @@ function installBridge(overrides: {
           locale: preference ?? 'en',
         })),
     ),
-  };
-  (window as { dronepath?: unknown }).dronepath = bridge;
-  return bridge;
+  });
 }
 
 describe('useLanguageSettings', () => {
   it('loads the initial language and applies saved selections', async () => {
-    installBridge({
+    installLanguageBridge({
       getLanguage: async () => ({ preference: 'de', locale: 'de' }),
     });
     const { result } = renderHook(() => useLanguageSettings());
@@ -55,7 +52,7 @@ describe('useLanguageSettings', () => {
 
   it('ignores a late initial getLanguage response after the user edits language', async () => {
     let resolveInitial: (value: LanguageSettings) => void = () => {};
-    installBridge({
+    installLanguageBridge({
       getLanguage: () =>
         new Promise<LanguageSettings>((resolve) => {
           resolveInitial = resolve;
@@ -77,7 +74,7 @@ describe('useLanguageSettings', () => {
 
   it('blocks concurrent selectLanguage calls within the same tick using a ref', async () => {
     let resolveSave: (value: LanguageSaveResult) => void = () => {};
-    const bridge = installBridge({
+    const bridge = installLanguageBridge({
       saveLanguage: () =>
         new Promise<LanguageSaveResult>((resolve) => {
           resolveSave = resolve;
@@ -110,8 +107,8 @@ describe('useLanguageSettings', () => {
   });
 
   it('records an error and unlocks when saving refuses or throws', async () => {
-    const bridge = installBridge({
-      saveLanguage: async () => ({ ok: false }),
+    const bridge = installLanguageBridge({
+      saveLanguage: async () => ({ ok: false, code: 'BACKEND_ERROR' }),
     });
     const { result } = renderHook(() => useLanguageSettings());
 

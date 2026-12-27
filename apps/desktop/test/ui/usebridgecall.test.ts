@@ -4,16 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { StructuredError } from '../../shared/errors.js';
 import { useBridgeCall } from '../../ui/hooks/useBridgeCall.js';
+import { installBridge } from './harness.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
-
-function installBridge(bridge: Record<string, unknown>) {
-  (window as { dronepath?: unknown }).dronepath = bridge;
-}
 
 function setup() {
   const mounted = { current: true };
@@ -102,7 +99,7 @@ describe('useBridgeCall run', () => {
 
 describe('useBridgeCall runAck', () => {
   it('passes ok results to onOk', async () => {
-    installBridge({ pruneArchiveOffline: vi.fn(async () => ({ ok: true, removed: 3 })) });
+    installBridge({ pruneArchiveOffline: vi.fn(async () => ({ ok: true as const, removed: 3 })) });
     const { calls, setError } = setup();
     const removed = await calls.runAck('pruneArchiveOffline', [], { onOk: (r) => r.removed });
     expect(removed).toBe(3);
@@ -128,8 +125,8 @@ describe('useBridgeCall runAck', () => {
 
   it('stays silent for user cancellations and expected failures', async () => {
     installBridge({
-      pickArchiveFolder: vi.fn(async () => ({ ok: false, canceled: true })),
-      scanArchive: vi.fn(async () => ({ ok: false, code: 'ARCHIVE_SCAN_CANCELED', detail: '' })),
+      pickArchiveFolder: vi.fn(async () => ({ ok: false as const, canceled: true as const })),
+      scanArchive: vi.fn(async () => ({ ok: false as const, code: 'ARCHIVE_SCAN_CANCELED', detail: '' })),
     });
     const { calls, setError } = setup();
     const onFailure = vi.fn(() => false);

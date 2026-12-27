@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type * as Leaflet from 'leaflet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { Scene } from 'drone-path-engine/renderer/scene';
 import type {
   ArchiveFlightDto,
@@ -21,7 +20,7 @@ import type {
   PickResult,
 } from '../../shared/ipc.js';
 import Page from '../../ui/app/page.js';
-import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
+import { installBridge, installRafStub, installResizeObserverStub } from './harness.js';
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { createFakeScene, delayedMapIslandMock } = await import('./harness.js');
@@ -130,32 +129,7 @@ function installArchiveBridge(options: {
   let roots = [...(options.initialRoots ?? [])];
   let progressListener: ((progress: ArchiveScanProgress) => void) | undefined;
 
-  const bridge = {
-    getLanguage: vi.fn(async () => ({ preference: null as string | null, locale: 'en' })),
-    saveLanguage: vi.fn(async (preference: string | null) => ({
-      ok: true,
-      preference,
-      locale: preference ?? 'en',
-    })),
-    getSettings: vi.fn(async () => DEFAULT_CONFIG),
-    saveSettings: vi.fn(async () => ({ ok: true })),
-    getSession: vi.fn(async () => SESSION),
-    pickRecording: vi.fn(async (): Promise<PickResult> => ({ ok: false, canceled: true })),
-    onPreparing: vi.fn(() => () => {}),
-    onPrepareProgress: vi.fn(() => () => {}),
-    onUpdateReady: vi.fn(() => () => {}),
-    onUpdateRestartFailed: vi.fn(() => () => {}),
-    getUpdateState: vi.fn(async () => ({ ready: false })),
-    restartToUpdate: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    pickExportOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
-    startExport: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    cancelExport: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    openExportOutput: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    onExportCapture: vi.fn(() => () => {}),
-    onExportDone: vi.fn(() => () => {}),
-    pickTrackOutput: vi.fn(async (): Promise<PickOutputResult> => ({ ok: false, canceled: true })),
-    saveTrack: vi.fn(async (): Promise<IpcAck> => ({ ok: true })),
-    closeWindow: vi.fn(async () => {}),
+  const bridge = installBridge({
     listArchiveRoots: vi.fn(async () => [...roots]),
     pickArchiveFolder: vi.fn(async (): Promise<ArchivePickFolderResult> => {
       const added = 'E:\\Drone\\Added';
@@ -188,8 +162,7 @@ function installArchiveBridge(options: {
         progressListener = undefined;
       };
     }),
-  };
-  (window as { dronepath?: unknown }).dronepath = bridge;
+  });
   return {
     bridge,
     emitProgress(progress: ArchiveScanProgress) {
@@ -210,7 +183,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  delete (window as { dronepath?: unknown }).dronepath;
+  delete window.dronepath;
 });
 
 describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
