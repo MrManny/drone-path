@@ -99,6 +99,19 @@ describe.each([
   });
 });
 
+describe.each([
+  { value: '3841', committed: false },
+  { value: '3840', committed: true },
+])('a value of $value with a maximum of 3840', ({ value, committed }) => {
+  it(committed ? 'commits at the maximum' : 'names the rule and commits nothing above it', () => {
+    const { input, onValue } = renderZoom({ min: 320, max: 3840, rule: 'between 320 and 3840' });
+    fireEvent.change(input, { target: { value } });
+    expect(onValue).toHaveBeenCalledTimes(committed ? 1 : 0);
+    expect(screen.queryByText('Must be between 320 and 3840.') === null).toBe(committed);
+    expect(input.getAttribute('max')).toBe('3840');
+  });
+});
+
 describe('NumberField when the settings reject a value the minimum allows', () => {
   it('marks the field invalid instead of committing it', () => {
     const { input, onValue } = renderZoom({ onValue: vi.fn(() => false) });

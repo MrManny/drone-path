@@ -359,6 +359,7 @@
   "mapStudio.sidecarTrackLabel": "Begleitende Flugspur",
   "mapStudio.sizeCustom": "Benutzerdefiniert…",
   "mapStudio.sizeLabel": "Größe",
+  "mapStudio.sizeRule": "zwischen {min} und {max}",
   "mapStudio.trailColorLabel": "Spurfarbe",
   "mapStudio.zoomAuto": "Auto",
   "mapStudio.zoomLabel": "Zoom",

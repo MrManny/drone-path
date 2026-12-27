@@ -51,6 +51,7 @@ import {
   viewLabels,
 } from '../lib/settings.js';
 import { HudChips } from './HudChips.js';
+import { NumberField } from './NumberField.js';
 import { TrailColorSwatches } from './TrailColorSwatches.js';
 import styles from './MapStudioPanel.module.css';
 
@@ -73,6 +74,8 @@ const SIZE_PRESETS = [
   { id: '1080x1920', width: 1080, height: 1920, label: '1080 × 1920' },
   { id: '720x720', width: 720, height: 720, label: '720 × 720' },
 ] as const;
+
+const CUSTOM_SIZE_RANGE = { min: 320, max: 3840 } as const;
 
 const MAP_STYLES: readonly MapStyle[] = ['satellite', 'topo'];
 const VIEW_MODES: readonly ViewMode[] = ['follow', 'overview'];
@@ -133,8 +136,6 @@ export function MapStudioPanel({
   const [sidecarFormat, setSidecarFormat] = useState<SidecarTrackFormat>('none');
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [customSizeMode, setCustomSizeMode] = useState(false);
-  const [widthDraft, setWidthDraft] = useState<string | null>(null);
-  const [heightDraft, setHeightDraft] = useState<string | null>(null);
   const [queue, setQueue] = useState<RenderQueueStateDto>(EMPTY_QUEUE);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [pendingOverwrite, setPendingOverwrite] = useState<{
@@ -197,6 +198,10 @@ export function MapStudioPanel({
     (p) => p.width === settings.width && p.height === settings.height,
   );
   const showCustomSize = customSizeMode || !matchedSizePreset;
+  const customSizeRule = t('mapStudio.sizeRule', {
+    min: CUSTOM_SIZE_RANGE.min,
+    max: CUSTOM_SIZE_RANGE.max,
+  });
 
   const onlineFlightClips = useMemo(
     () => (flight ? flight.clips.filter((clip) => clip.availability === 'online') : []),
@@ -645,50 +650,23 @@ export function MapStudioPanel({
           </select>
           {showCustomSize ? (
             <div className={styles.customSizeRow}>
-              <input
-                type="number"
-                className={styles.input}
-                min={320}
-                max={3840}
+              <NumberField
+                label={t('exportForm.width')}
+                value={settings.width}
+                min={CUSTOM_SIZE_RANGE.min}
+                max={CUSTOM_SIZE_RANGE.max}
                 step={2}
-                aria-label={t('exportForm.width')}
-                value={widthDraft ?? String(settings.width)}
-                onChange={(e) => setWidthDraft(e.target.value)}
-                onBlur={() => {
-                  if (widthDraft !== null) {
-                    const n = Number(widthDraft);
-                    if (widthDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                      updateSettings({ width: Math.round(n) });
-                    }
-                    setWidthDraft(null);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                }}
+                rule={customSizeRule}
+                onValue={(width) => updateSettings({ width: Math.round(width) })}
               />
-              <span className={styles.sizeTimes} aria-hidden="true">×</span>
-              <input
-                type="number"
-                className={styles.input}
-                min={320}
-                max={3840}
+              <NumberField
+                label={t('exportForm.height')}
+                value={settings.height}
+                min={CUSTOM_SIZE_RANGE.min}
+                max={CUSTOM_SIZE_RANGE.max}
                 step={2}
-                aria-label={t('exportForm.height')}
-                value={heightDraft ?? String(settings.height)}
-                onChange={(e) => setHeightDraft(e.target.value)}
-                onBlur={() => {
-                  if (heightDraft !== null) {
-                    const n = Number(heightDraft);
-                    if (heightDraft !== '' && Number.isFinite(n) && n >= 320 && n <= 3840) {
-                      updateSettings({ height: Math.round(n) });
-                    }
-                    setHeightDraft(null);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                }}
+                rule={customSizeRule}
+                onValue={(height) => updateSettings({ height: Math.round(height) })}
               />
             </div>
           ) : null}

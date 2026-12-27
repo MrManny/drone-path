@@ -95,6 +95,30 @@ describe('MapStudioPanel', () => {
     });
   });
 
+  it('commits custom sizes in range and flags out-of-range ones', () => {
+    const onSettingsChange = vi.fn();
+    render(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={DEFAULT_CONFIG}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'custom' } });
+    const width = screen.getByLabelText<HTMLInputElement>('Width');
+    const height = screen.getByLabelText<HTMLInputElement>('Height');
+
+    fireEvent.change(width, { target: { value: '1000' } });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ width: 1000 }));
+
+    onSettingsChange.mockClear();
+    fireEvent.change(height, { target: { value: '4000' } });
+    expect(screen.getByText('Must be between 320 and 3,840.')).toBeTruthy();
+    expect(height.getAttribute('aria-invalid')).toBe('true');
+    expect(onSettingsChange).not.toHaveBeenCalled();
+  });
+
   it('starts whole-flight batch renders with sidecar tracks and shows queue cancel/retry', async () => {
     const queueListener: { current: ((state: RenderQueueStateDto) => void) | null } = {
       current: null,

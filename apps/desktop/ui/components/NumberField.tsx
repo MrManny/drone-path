@@ -6,6 +6,7 @@ export interface NumberFieldProps {
   label: string;
   value: number;
   min: number;
+  max?: number;
   rule: string;
   step?: number;
   /** Unit shown beside the field, e.g. "s". */
@@ -20,6 +21,7 @@ export function NumberField({
   label,
   value,
   min,
+  max,
   rule,
   step,
   unit,
@@ -32,10 +34,12 @@ export function NumberField({
     <DraftField
       label={label}
       value={String(value)}
-      inputProps={{ type: 'number', min, step: step ?? 1 }}
+      inputProps={{ type: 'number', min, max, step: step ?? 1 }}
       parse={(raw) => {
         const parsed = raw === '' ? Number.NaN : Number(raw);
-        return Number.isFinite(parsed) && parsed >= min ? { ok: true, value: parsed } : { ok: false };
+        return Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)
+          ? { ok: true, value: parsed }
+          : { ok: false };
       }}
       rule={rule}
       hint={hint}
