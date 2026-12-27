@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { runToolMain } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
+import { writeFileIfChanged } from './write-if-changed.js';
 
 /** What the git probe found at build time; null when git was unavailable. */
 export interface GitProbe {
@@ -53,12 +54,7 @@ export function buildBuildinfo(
   probe: GitProbe | null,
 ): BuildGit | null {
   const git = resolveBuildGit(version, probe);
-  const source = buildinfoModuleSource(version, git);
-  const existing = fs.existsSync(paths.moduleFile) ? fs.readFileSync(paths.moduleFile, 'utf8') : null;
-  if (existing !== source) {
-    fs.mkdirSync(path.dirname(paths.moduleFile), { recursive: true });
-    fs.writeFileSync(paths.moduleFile, source);
-  }
+  writeFileIfChanged(paths.moduleFile, buildinfoModuleSource(version, git));
   return git;
 }
 

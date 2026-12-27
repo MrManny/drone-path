@@ -1,16 +1,15 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { runToolMain } from 'drone-path-core/errors';
+import { writeFileIfChanged } from '../write-if-changed.js';
 import { generateCliReference } from './cliref.js';
 
 import { referenceCopy } from './reference-copy.js';
 import type { ReferenceLocale } from './cliref.js';
 
 function writeReference(file: string, locale?: ReferenceLocale): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, generateCliReference(locale));
+  writeFileIfChanged(file, generateCliReference(locale));
 }
 
 function main(): void {
