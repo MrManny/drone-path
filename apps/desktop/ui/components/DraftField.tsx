@@ -18,6 +18,8 @@ export interface DraftFieldProps<T> {
   onValue: (value: T) => boolean;
   onInvalidChange?: (invalid: boolean) => void;
   keepInvalidDraft?: boolean;
+  /** Commit on blur or Enter instead of on every valid keystroke. */
+  commitOnBlur?: boolean;
 }
 
 export function DraftField<T>({
@@ -31,6 +33,7 @@ export function DraftField<T>({
   onValue,
   onInvalidChange,
   keepInvalidDraft,
+  commitOnBlur,
 }: DraftFieldProps<T>) {
   const t = useTranslation();
   const id = useId();
@@ -54,16 +57,27 @@ export function DraftField<T>({
           const raw = e.target.value;
           setDraft(raw);
           const parsed = parse(raw);
-          const nextInvalid = !parsed.ok || !onValue(parsed.value);
+          const nextInvalid = !parsed.ok || (!commitOnBlur && !onValue(parsed.value));
           setInvalid(nextInvalid);
           if (nextInvalid !== invalid) onInvalidChange?.(nextInvalid);
         }}
         onBlur={() => {
           if (invalid && keepInvalidDraft) return;
+          if (commitOnBlur && !invalid && draft !== null) {
+            const parsed = parse(draft);
+            if (parsed.ok) onValue(parsed.value);
+          }
           setDraft(null);
           setInvalid(false);
           if (invalid) onInvalidChange?.(false);
         }}
+        onKeyDown={
+          commitOnBlur
+            ? (e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }
+            : inputProps?.onKeyDown
+        }
       />
       {suffix}
       <span

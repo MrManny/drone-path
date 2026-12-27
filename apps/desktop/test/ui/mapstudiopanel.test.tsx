@@ -95,7 +95,7 @@ describe('MapStudioPanel', () => {
     });
   });
 
-  it('commits custom sizes in range and flags out-of-range ones', () => {
+  it('commits custom sizes on blur and flags out-of-range ones', () => {
     const onSettingsChange = vi.fn();
     render(
       <MapStudioPanel
@@ -110,13 +110,34 @@ describe('MapStudioPanel', () => {
     const height = screen.getByLabelText<HTMLInputElement>('Height');
 
     fireEvent.change(width, { target: { value: '1000' } });
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(width, { key: 'Enter' });
+    fireEvent.blur(width);
     expect(onSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ width: 1000 }));
 
     onSettingsChange.mockClear();
-    fireEvent.change(height, { target: { value: '4000' } });
+    for (const value of ['4', '40', '400', '4000']) fireEvent.change(height, { target: { value } });
     expect(screen.getByText('Must be between 320 and 3,840.')).toBeTruthy();
     expect(height.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.blur(height);
     expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(height.value).toBe(String(DEFAULT_CONFIG.height));
+  });
+
+  it('keeps a custom size editable while a typed value passes through a preset', () => {
+    const onSettingsChange = vi.fn();
+    render(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{ ...DEFAULT_CONFIG, width: 1080, height: 1000 }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+
+    const height = screen.getByLabelText<HTMLInputElement>('Height');
+    for (const value of ['1', '10', '108', '1080', '1081']) fireEvent.change(height, { target: { value } });
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Height')).toBe(height);
   });
 
   it('starts whole-flight batch renders with sidecar tracks and shows queue cancel/retry', async () => {

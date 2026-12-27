@@ -112,6 +112,35 @@ describe.each([
   });
 });
 
+describe('NumberField with commitOnBlur', () => {
+  it('commits only the final valid value on blur', () => {
+    const { input, onValue } = renderZoom({ commitOnBlur: true });
+    fireEvent.change(input, { target: { value: '4' } });
+    fireEvent.change(input, { target: { value: '40' } });
+    expect(onValue).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onValue).toHaveBeenCalledTimes(1);
+    expect(onValue).toHaveBeenCalledWith(40);
+  });
+
+  it('commits on Enter', () => {
+    const { input, onValue } = renderZoom({ commitOnBlur: true });
+    input.focus();
+    fireEvent.change(input, { target: { value: '7' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onValue).toHaveBeenCalledWith(7);
+  });
+
+  it('reverts an invalid draft on blur without committing', () => {
+    const { input, onValue } = renderZoom({ value: 2, commitOnBlur: true });
+    fireEvent.change(input, { target: { value: '-1' } });
+    expect(screen.getByText('Must be at least 0.')).toBeTruthy();
+    fireEvent.blur(input);
+    expect(onValue).not.toHaveBeenCalled();
+    expect(input.value).toBe('2');
+  });
+});
+
 describe('NumberField when the settings reject a value the minimum allows', () => {
   it('marks the field invalid instead of committing it', () => {
     const { input, onValue } = renderZoom({ onValue: vi.fn(() => false) });

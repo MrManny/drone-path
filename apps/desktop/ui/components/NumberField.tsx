@@ -15,6 +15,7 @@ export interface NumberFieldProps {
   onValue: (value: number) => boolean;
   onInvalidChange?: (invalid: boolean) => void;
   keepInvalidDraft?: boolean;
+  commitOnBlur?: boolean;
 }
 
 export function NumberField({
@@ -29,6 +30,7 @@ export function NumberField({
   onValue,
   onInvalidChange,
   keepInvalidDraft,
+  commitOnBlur,
 }: NumberFieldProps) {
   return (
     <DraftField
@@ -47,6 +49,7 @@ export function NumberField({
       onValue={onValue}
       onInvalidChange={onInvalidChange}
       keepInvalidDraft={keepInvalidDraft}
+      commitOnBlur={commitOnBlur}
     />
   );
 }

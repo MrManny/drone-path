@@ -657,6 +657,7 @@ export function MapStudioPanel({
                 max={CUSTOM_SIZE_RANGE.max}
                 step={2}
                 rule={customSizeRule}
+                commitOnBlur
                 onValue={(width) => updateSettings({ width: Math.round(width) })}
               />
               <NumberField
@@ -666,6 +667,7 @@ export function MapStudioPanel({
                 max={CUSTOM_SIZE_RANGE.max}
                 step={2}
                 rule={customSizeRule}
+                commitOnBlur
                 onValue={(height) => updateSettings({ height: Math.round(height) })}
               />
             </div>
