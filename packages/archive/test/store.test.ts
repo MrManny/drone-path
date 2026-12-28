@@ -548,14 +548,14 @@ describe('ArchiveStore clip tags', () => {
       expect(expected).toHaveLength(1);
       expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
       expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual(expected);
-      expect(migrated.listClips(undefined, undefined, undefined, ['Castle'])[0].record).toEqual(clip.record);
+      expect(migrated.listClips(undefined, undefined, undefined, ['Castle'])[0].record).toEqual({ ...clip.record, mediaType: 'video' });
 
       // Older archive readers register the same function the triggers call.
       legacy.function('clip_basename', (file) => (typeof file === 'string' ? path.basename(file) : null));
       const renamed = { ...clip.record, path: path.join(base, 'DJI_0043.MP4') };
       legacy.prepare('UPDATE clips SET record_json = ? WHERE clip_key = ?').run(JSON.stringify(renamed), clip.key);
       expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual([]);
-      expect(migrated.listClipOverviews()[0].record).toEqual({ ...renamed, track: clip.overview });
+      expect(migrated.listClipOverviews()[0].record).toEqual({ ...renamed, mediaType: 'video', track: clip.overview });
     } finally {
       migrated.close();
     }

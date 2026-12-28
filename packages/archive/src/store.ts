@@ -657,7 +657,6 @@ export class ArchiveStore {
         if (!columns.some((col) => col.name === 'media_type')) {
           this.db.exec("ALTER TABLE clips ADD COLUMN media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))");
         }
-        this.db.exec("UPDATE clips SET record_json = json_set(record_json, '$.mediaType', 'video') WHERE json_extract(record_json, '$.mediaType') IS NULL");
         this.db.exec('CREATE INDEX IF NOT EXISTS clips_media_type ON clips (media_type)');
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);

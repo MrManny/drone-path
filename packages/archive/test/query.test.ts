@@ -233,8 +233,8 @@ it('assembles filtered flight members in recording order with their split predec
   expect(listArchiveFlights(db)).toEqual([{
     flightId: expect.any(String),
     clips: [
-      { ...first.record, availability: 'offline', splitFromKey: null, tags: [] },
-      { ...next.record, availability: 'online', splitFromKey: first.key, tags: [] },
+      { ...first.record, mediaType: 'video', availability: 'offline', splitFromKey: null, tags: [] },
+      { ...next.record, mediaType: 'video', availability: 'online', splitFromKey: first.key, tags: [] },
     ],
   }]);
   expect(listArchiveFlights(db, { availability: 'online' })).toEqual([{ ...flight, clips: [flight.clips[1]] }]);
@@ -242,7 +242,7 @@ it('assembles filtered flight members in recording order with their split predec
     { ...flight, clips: [flight.clips[1]], startMs: Date.parse(time) },
   ]);
   expect(listArchive(db)).toEqual([
-    { ...next.record, availability: 'online', tags: [] }, { ...first.record, availability: 'offline', tags: [] },
+    { ...next.record, mediaType: 'video', availability: 'online', tags: [] }, { ...first.record, mediaType: 'video', availability: 'offline', tags: [] },
   ]);
 
   const store = new ArchiveStore(db);
