@@ -45,6 +45,11 @@ export interface ExtractKeyframesOptions {
   at: readonly KeyframeRequest[];
   maxWidth?: number;
   outDir?: string;
+  /**
+   * Optional hook that checks each planned output path before any frame is written;
+   * throw to refuse. FFmpeg still writes to the planned path so the `.jpg` name decides the format.
+   */
+  validateOutPath?: (outPath: string) => void;
   sharpness?: boolean;
   tools: FfmpegToolPaths;
   signal?: AbortSignal;
@@ -262,9 +267,15 @@ export async function extractKeyframes(
   const { width, height, scaleArgs } = outputDimensions(probe, options.maxWidth);
 
   const outDir = options.outDir ?? path.dirname(videoPath);
-  fs.mkdirSync(outDir, { recursive: true });
   const stem = path.basename(videoPath, path.extname(videoPath));
   const usedPaths = new Set<string>();
+  // Validate every output up front so a refused path leaves no partial set of frames behind.
+  const planned = targets.map(({ tSec, frame }) => {
+    const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
+    options.validateOutPath?.(outPath);
+    return { tSec, frame, outPath };
+  });
+  fs.mkdirSync(outDir, { recursive: true });
 
   // Extra ffmpeg output on the same seek: the decoded frame is shared, so the
   // JPEG and the sharpness score come from one process and one decode.
@@ -273,9 +284,8 @@ export async function extractKeyframes(
     : [];
 
   const results: ExtractedKeyframe[] = [];
-  for (const { tSec, frame } of targets) {
+  for (const { tSec, frame, outPath } of planned) {
     options.signal?.throwIfAborted();
-    const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
     let output: { stdout: string; stderr: string };
     try {
       // Fast input seeking: -ss before -i avoids decoding preceding GOPs.

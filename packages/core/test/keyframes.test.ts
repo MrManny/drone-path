@@ -205,6 +205,60 @@ describe('extractKeyframes', () => {
     expect(fs.existsSync(results[1].path)).toBe(true);
   });
 
+  it('validates every planned output path before invoking ffmpeg', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+    const validated: string[] = [];
+
+    await expect(
+      extractKeyframes(videoPath, {
+        at: [
+          { kind: 'time', tSec: 1 },
+          { kind: 'time', tSec: 2 },
+        ],
+        validateOutPath: (outPath) => {
+          validated.push(outPath);
+          if (validated.length === 2) throw new Error('refusing to overwrite');
+        },
+        tools,
+      }),
+    ).rejects.toThrow('refusing to overwrite');
+
+    expect(validated).toEqual([
+      path.join(dir, 'clip_f30_1000ms.jpg'),
+      path.join(dir, 'clip_f60_2000ms.jpg'),
+    ]);
+    expect(execTool.runTool).not.toHaveBeenCalled();
+  });
+
+  it('writes keyframes to the planned .jpg paths even if validateOutPath resolves elsewhere', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    const canonicalDir = path.join(dir, 'canonical');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+
+    const results = await extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      validateOutPath: (outPath) => path.join(canonicalDir, path.basename(outPath, '.jpg') + '.png'),
+      tools,
+    });
+
+    expect(results[0].path).toBe(path.join(dir, 'clip_f30_1000ms.jpg'));
+    expect(vi.mocked(execTool.runTool).mock.calls[0][1]).toContain(results[0].path);
+    expect(vi.mocked(execTool.runTool).mock.calls[0][1]).not.toContain(
+      path.join(canonicalDir, 'clip_f30_1000ms.png'),
+    );
+  });
+
   it('avoids filename collisions when multiple targets round to the same frame or timestamp', async () => {
     const dir = tmpDir();
     const videoPath = path.join(dir, 'clip.mp4');
