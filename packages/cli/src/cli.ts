@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { Command, Option } from 'commander';
 
+import { isPhoto } from 'drone-path-archive/scanner';
 import { ERROR_PREFIX, errorMessage } from 'drone-path-core/errors';
 import { runArchive } from './archive-cli.js';
 import { runContactSheet } from './contact-sheet-cli.js';
@@ -187,6 +188,9 @@ async function runPipeline(
   log: LogFn,
 ): Promise<void> {
   const { inputs, config, configPath } = invocation;
+  if (inputs.some(isPhoto)) {
+    throw new Error('map video rendering only supports video recordings, not photos');
+  }
   const tools = resolveFfmpegTools(config);
   await requireFfmpegTools(tools);
   const videos = collectRecordings(inputs, { recurse: config.recurse });

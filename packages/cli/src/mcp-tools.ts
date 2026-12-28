@@ -20,7 +20,8 @@ import {
   updateArchiveClipTags,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
-import type { ScanStatus } from 'drone-path-archive/scanner';
+import { isPhoto } from 'drone-path-archive/scanner';
+import type { MediaType, ScanStatus } from 'drone-path-archive/scanner';
 import type { ArchiveStore } from 'drone-path-archive/store';
 import {
   MAX_SHARPNESS_QUERY_LIMIT,
@@ -42,6 +43,7 @@ import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes'
 import type { KeyframeRequest } from 'drone-path-core/keyframes';
 import { markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
+import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { SHOT_TYPES, segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import {
@@ -250,6 +252,12 @@ const ArchiveTagSchema = z.string().superRefine((input, context) => {
   }
 });
 
+const MediaTypeFilterSchema = z.enum(['video', 'photo', 'all']);
+
+function resolveMediaType(value: z.infer<typeof MediaTypeFilterSchema> | undefined): MediaType | undefined {
+  return value === 'all' ? undefined : value;
+}
+
 const ArchiveFiltersSchema = z
   .object({
     bbox: BboxSchema.optional(),
@@ -259,6 +267,7 @@ const ArchiveFiltersSchema = z
     beforeMs: z.number().finite().optional(),
     minDistanceM: z.number().finite().min(0).optional(),
     availability: z.enum(['online', 'offline']).optional(),
+    mediaType: MediaTypeFilterSchema.optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     tags: z.array(ArchiveTagSchema).optional(),
@@ -324,12 +333,14 @@ function toListFilters(raw: RawArchiveFilters): ListFilters {
   if (afterMs !== undefined && beforeMs !== undefined && afterMs > beforeMs) {
     throw new Error('expected after at or before before');
   }
+  const mediaType = resolveMediaType(raw.mediaType);
   return {
     bbox: raw.bbox,
     afterMs,
     beforeMs,
     minDistanceM: raw.minDistanceM,
     availability: raw.availability,
+    ...(mediaType !== undefined ? { mediaType } : {}),
     segmentType: raw.segmentType,
     minSmoothness: raw.minSmoothness,
     tags: raw.tags,
@@ -546,7 +557,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_scan',
     {
       description:
-        'Scan one or more allowed folders for DJI MP4 recordings and index telemetry, tracks, footprints, and shot segments into the archive database; returns per-status counts and a page of scanned records without tracks.',
+        'Scan one or more allowed folders for DJI MP4 recordings and JPEG photos (.jpg/.jpeg) and index telemetry, tracks, footprints, and shot segments into the archive database; returns per-status counts and a page of scanned records without tracks.',
       inputSchema: z
         .object({
           dirs: z.array(z.string().min(1)).min(1),
@@ -589,7 +600,7 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: ListToolCont
     'archive_list_clips',
     {
       description:
-        'List indexed recordings (without tracks) matching optional spatial, date, distance, availability, kinematic shot, or tag filters, paginated with limit and offset.',
+        'List indexed recordings (videos and photos, without tracks) matching optional spatial, date, distance, availability, mediaType, kinematic shot, or tag filters, paginated with limit and offset.',
       inputSchema: PagedArchiveFiltersSchema,
       annotations: {
         readOnlyHint: true,
@@ -648,13 +659,14 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     'archive_find_at_point',
     {
       description:
-        'Find indexed clips (without tracks) whose GPS track passes within a radius of a coordinate, optionally including estimated camera gaze footprints.',
+        'Find indexed clips (videos and photos, without tracks) whose GPS track or position passes within a radius of a coordinate, optionally including estimated camera gaze footprints and mediaType filtering.',
       inputSchema: z
         .object({
           lat: z.number().finite().min(-90).max(90),
           lon: z.number().finite().min(-180).max(180),
           radiusM: z.number().finite().min(0).optional(),
           includeGaze: z.boolean().optional(),
+          mediaType: MediaTypeFilterSchema.optional(),
         })
         .strict(),
       annotations: {
@@ -673,6 +685,7 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
         args.includeGaze ?? false,
         undefined,
         false,
+        resolveMediaType(args.mediaType),
       )
         .filter((hit) => isAllowed(hit.clip.path))
         .map((hit) => ({ ...hit, clip: withoutTrack(hit.clip) }));
@@ -690,6 +703,7 @@ const ArchiveFindShotsAtPointSchema = z
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     sortBy: z.enum(SHOTS_AT_POINT_SORTS).optional(),
     availability: z.enum(['online', 'offline']).optional(),
+    mediaType: MediaTypeFilterSchema.optional(),
     tags: z.array(ArchiveTagSchema).optional(),
     ...PageSchema,
   })
@@ -720,6 +734,7 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
           minSmoothness: args.minSmoothness,
           sortBy: args.sortBy,
           availability: args.availability,
+          mediaType: resolveMediaType(args.mediaType),
           tags: args.tags,
           includeTrack: false,
         },
@@ -748,6 +763,9 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: ListToolC
       },
     },
     toolHandler(ctx.log, async (args) => {
+      if (args.mediaType === 'photo') {
+        throw new Error('archive_list_segments only supports video recordings; photos have no kinematic shot segments');
+      }
       const filters = toListFilters(args);
       const segments = ctx.cachedList('archive_list_segments', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
@@ -920,7 +938,7 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
     'clip_get_telemetry',
     {
       description:
-        'Probe a recording and extract its telemetry summary, kinematic shot segments, and a bounded track sample preview.',
+        'Probe a video recording or DJI JPEG photo and extract its telemetry summary, kinematic shot segments (videos only), and a bounded track sample preview.',
       inputSchema: z
         .object({
           videoPath: z.string().min(1),
@@ -937,6 +955,72 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
+      if (isPhoto(videoPath)) {
+        try {
+          const photo = await readPhotoTelemetry(videoPath);
+          const samples = args.includeSamples === false
+            ? []
+            : [{
+                tSec: 0,
+                lat: photo.lat,
+                lon: photo.lng,
+                altRelM: photo.altRel,
+                altAbsM: photo.altAbs,
+                yawDeg: photo.gimbalYawDeg ?? photo.flightYawDeg,
+                gimbalPitchDeg: photo.gimbalPitchDeg,
+                iso: photo.exposure.iso,
+                shutterTime: photo.exposure.shutterTimeSec,
+              }];
+          return {
+            videoPath,
+            mediaType: 'photo' as const,
+            status: 'ok' as const,
+            video: null,
+            photo: {
+              width: photo.dimensions?.width ?? null,
+              height: photo.dimensions?.height ?? null,
+              creationTime: photo.createdAt,
+              make: photo.make,
+              model: photo.model,
+              optics: photo.optics,
+              exposure: photo.exposure,
+            },
+            telemetry: {
+              source: photo.source,
+              method: photo.source === 'xmp' ? 'photo-xmp' : 'photo-exif',
+              headingMode: null,
+              fixCount: 1,
+              noLock: 0,
+              trackDistanceM: 0,
+              sampleCount: 1,
+              bbox: {
+                minLat: photo.lat,
+                minLon: photo.lng,
+                maxLat: photo.lat,
+                maxLon: photo.lng,
+              },
+            },
+            segments: [],
+            totalTrackRecords: 1,
+            samples,
+          };
+        } catch (err) {
+          if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'NO_TELEMETRY') {
+            return {
+              videoPath,
+              mediaType: 'photo' as const,
+              status: 'no-telemetry' as const,
+              video: null,
+              photo: null,
+              telemetry: null,
+              segments: [],
+              totalTrackRecords: 0,
+              samples: [],
+            };
+          }
+          throw err;
+        }
+      }
       const tools = await ctx.getTools();
       const probe = await probeVideo(tools, videoPath);
       const loaded = await loadTelemetrySamples(tools, videoPath, probe.durationSec, probe.camMeta);
@@ -1030,6 +1114,9 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
+      if (isPhoto(videoPath)) {
+        throw new Error('clip_extract_keyframes only supports video recordings; photos are already still images');
+      }
       const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
       const requests = parseAtSpec(args.at);
       const tools = await ctx.getTools();
@@ -1075,6 +1162,9 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
+      if (isPhoto(videoPath)) {
+        throw new Error('clip_extract_contact_sheet only supports video recordings; photos are already still images');
+      }
       let outPath: string | undefined;
       if (args.outPath !== undefined) {
         outPath = assertMcpOutputTarget(args.outPath, ctx, CONTACT_SHEET_OUTPUT);
@@ -1121,6 +1211,12 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
     toolHandler(ctx.log, async (args) => {
       if (args.ranges !== undefined && args.filters !== undefined) {
         throw new Error('specify either ranges or filters, not both');
+      }
+      if (args.filters?.mediaType === 'photo') {
+        throw new Error('export_markers only supports video recordings; photos have no kinematic shot segments');
+      }
+      if (args.ranges?.some((range) => isPhoto(range.clipPath))) {
+        throw new Error('export_markers only supports video recordings; photos have no timeline markers');
       }
       const outputPath = assertOutputPath(args.outputPath, ctx);
       const format = markerFormatOf(outputPath);
@@ -1260,6 +1356,9 @@ function registerRenderMapVideoTool(sdkServer: SdkMcpServer, ctx: McpToolContext
       }
 
       const inputs = args.inputs.map((item) => assertPathInAllowedRoots(item, ctx.allowedRoots));
+      if (inputs.some(isPhoto)) {
+        throw new Error('render_map_video only supports video recordings, not photos');
+      }
       const warnings = RETIRED_OPTIONS
         .filter(({ key }) => key in args && args[key as keyof typeof args] !== undefined)
         .map(({ key }) => retiredOptionWarning(key));

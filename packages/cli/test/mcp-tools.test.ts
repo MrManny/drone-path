@@ -1165,3 +1165,195 @@ describe('MCP tool annotations', () => {
     expect(actual).toEqual(EXPECTED_ANNOTATIONS);
   });
 });
+
+function buildSyntheticDjiJpeg(xmpXml?: string): Buffer {
+  const soi = Buffer.from([0xff, 0xd8]);
+  const eoi = Buffer.from([0xff, 0xd9]);
+  if (!xmpXml) return Buffer.concat([soi, eoi]);
+  const header = Buffer.from('http://ns.adobe.com/xap/1.0/\0', 'ascii');
+  const body = Buffer.from(xmpXml, 'utf8');
+  const payload = Buffer.concat([header, body]);
+  const length = Buffer.alloc(2);
+  length.writeUInt16BE(payload.length + 2, 0);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1]), length, payload]);
+  return Buffer.concat([soi, app1, eoi]);
+}
+
+describe('MCP photo support', () => {
+  it('reads DJI XMP photo telemetry in clip_get_telemetry without invoking FFmpeg', async () => {
+    const root = tmpDir();
+    const photoPath = path.join(root, 'DJI_0001.JPG');
+    const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description
+          xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/"
+          xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+          drone-dji:GpsLatitude="+46.620000"
+          drone-dji:GpsLongitude="+14.310000"
+          drone-dji:AbsoluteAltitude="+520.5"
+          drone-dji:RelativeAltitude="+45.0"
+          drone-dji:GimbalYawDegree="-120.5"
+          drone-dji:GimbalPitchDegree="-35.0"
+          xmp:CreateDate="2026-07-15T10:20:30+02:00"
+        />
+      </rdf:RDF>
+    </x:xmpmeta>`;
+    fs.writeFileSync(photoPath, buildSyntheticDjiJpeg(xmp));
+
+    const getTools = vi.fn(async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }));
+    const tools = createToolRegistry(root, runBatch, getTools);
+    const tool = tools.get('clip_get_telemetry')!;
+    const res = await tool.handler({ videoPath: photoPath });
+
+    expect(res.isError).toBeUndefined();
+    expect(getTools).not.toHaveBeenCalled();
+    expect(res.structuredContent).toMatchObject({
+      videoPath: fs.realpathSync(photoPath),
+      mediaType: 'photo',
+      status: 'ok',
+      video: null,
+      segments: [],
+      totalTrackRecords: 1,
+      telemetry: {
+        source: 'xmp',
+        method: 'photo-xmp',
+        fixCount: 1,
+      },
+    });
+    expect(res.structuredContent?.samples).toHaveLength(1);
+  });
+
+  it('returns no-telemetry status in clip_get_telemetry for a JPEG without GPS', async () => {
+    const root = tmpDir();
+    const photoPath = path.join(root, 'plain.jpg');
+    fs.writeFileSync(photoPath, buildSyntheticDjiJpeg());
+
+    const getTools = vi.fn(async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }));
+    const tools = createToolRegistry(root, runBatch, getTools);
+    const tool = tools.get('clip_get_telemetry')!;
+    const res = await tool.handler({ videoPath: photoPath });
+
+    expect(res.isError).toBeUndefined();
+    expect(getTools).not.toHaveBeenCalled();
+    expect(res.structuredContent).toMatchObject({
+      mediaType: 'photo',
+      status: 'no-telemetry',
+      telemetry: null,
+      segments: [],
+      totalTrackRecords: 0,
+      samples: [],
+    });
+  });
+
+  it('fails fast on video-only MCP tools invoked on photos', async () => {
+    const root = tmpDir();
+    const photoPath = path.join(root, 'DJI_0002.JPG');
+    fs.writeFileSync(photoPath, buildSyntheticDjiJpeg());
+    const getTools = vi.fn(async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }));
+    const tools = createToolRegistry(root, runBatch, getTools);
+
+    const kf = await tools.get('clip_extract_keyframes')!.handler({ videoPath: photoPath, at: '0' });
+    expect(kf.isError).toBe(true);
+    expect(kf.content[0].text).toContain('clip_extract_keyframes only supports video recordings');
+
+    const cs = await tools.get('clip_extract_contact_sheet')!.handler({ videoPath: photoPath });
+    expect(cs.isError).toBe(true);
+    expect(cs.content[0].text).toContain('clip_extract_contact_sheet only supports video recordings');
+
+    const render = await tools.get('render_map_video')!.handler({ inputs: [photoPath] });
+    expect(render.isError).toBe(true);
+    expect(render.content[0].text).toContain('render_map_video only supports video recordings');
+
+    const segs = await tools.get('archive_list_segments')!.handler({ mediaType: 'photo' });
+    expect(segs.isError).toBe(true);
+    expect(segs.content[0].text).toContain('archive_list_segments only supports video recordings');
+
+    const markersByFilter = await tools.get('export_markers')!.handler({
+      outputPath: path.join(root, 'markers.csv'),
+      filters: { mediaType: 'photo' },
+    });
+    expect(markersByFilter.isError).toBe(true);
+    expect(markersByFilter.content[0].text).toContain('export_markers only supports video recordings');
+
+    const markersByRange = await tools.get('export_markers')!.handler({
+      outputPath: path.join(root, 'markers.csv'),
+      ranges: [{ clipPath: photoPath, startSec: 0, endSec: 1, label: 'shot' }],
+    });
+    expect(markersByRange.isError).toBe(true);
+    expect(markersByRange.content[0].text).toContain('export_markers only supports video recordings');
+
+    expect(getTools).not.toHaveBeenCalled();
+  });
+
+  it('filters photos and videos by mediaType in archive_list_clips and archive_find_at_point', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'DJI_0001.MP4');
+    const photoPath = path.join(root, 'DJI_0002.JPG');
+    fs.writeFileSync(videoPath, 'mp4');
+    fs.writeFileSync(photoPath, 'jpg');
+
+    const archiveDb = path.join(root, 'archive.sqlite');
+    const store = new ArchiveStore(archiveDb);
+    const makeUpdate = (file: string, mediaType: 'video' | 'photo'): ClipUpdate => ({
+      key: archiveClipKey(file),
+      availability: 'online',
+      samples: [{ tSec: 0, lat: 46.6, lon: 14.3, segment: 0 }],
+      overview: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
+      fingerprint: { size: 10, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+      record: {
+        path: file,
+        mediaType,
+        size: 10,
+        mtimeMs: 1000,
+        status: 'ok',
+        video: null,
+        cameraCreationTime: '2026-07-15T10:00:00Z',
+        telemetry: {
+          source: mediaType === 'photo' ? 'xmp' : 'cammeta',
+          method: mediaType === 'photo' ? 'photo-xmp' : 'dvtm-packets',
+          fixCount: 1,
+          noLock: 0,
+          trackDistanceM: 0,
+        },
+        bbox: { minLat: 46.6, minLon: 14.3, maxLat: 46.6, maxLon: 14.3 },
+        track: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
+        error: null,
+      },
+      gaze: [],
+      segments: [],
+    });
+    store.commit(0, [makeUpdate(videoPath, 'video'), makeUpdate(photoPath, 'photo')], [], [], []);
+    store.close();
+
+    const tools = createToolRegistry(root);
+    const listTool = tools.get('archive_list_clips')!;
+    const flightsTool = tools.get('archive_list_flights')!;
+    const nearTool = tools.get('archive_find_at_point')!;
+
+    const allClips = await listTool.handler({ mediaType: 'all' });
+    expect(allClips.isError).toBeUndefined();
+    expect(allClips.structuredContent?.total).toBe(2);
+
+    const photosOnly = await listTool.handler({ mediaType: 'photo' });
+    expect(photosOnly.isError).toBeUndefined();
+    expect(photosOnly.structuredContent?.total).toBe(1);
+    expect((photosOnly.structuredContent?.clips as { mediaType?: string }[])[0].mediaType).toBe('photo');
+
+    const photoFlights = await flightsTool.handler({ mediaType: 'photo' });
+    expect(photoFlights.isError).toBeUndefined();
+    expect(photoFlights.structuredContent?.total).toBe(1);
+    const flights = photoFlights.structuredContent?.flights as { clips: { mediaType?: string }[] }[];
+    expect(flights[0].clips).toHaveLength(1);
+    expect(flights[0].clips[0].mediaType).toBe('photo');
+
+    const videosOnly = await listTool.handler({ mediaType: 'video' });
+    expect(videosOnly.isError).toBeUndefined();
+    expect(videosOnly.structuredContent?.total).toBe(1);
+    expect((videosOnly.structuredContent?.clips as { mediaType?: string }[])[0].mediaType).toBe('video');
+
+    const nearPhotos = await nearTool.handler({ lat: 46.6, lon: 14.3, radiusM: 500, mediaType: 'photo' });
+    expect(nearPhotos.isError).toBeUndefined();
+    expect(nearPhotos.structuredContent?.count).toBe(1);
+    expect((nearPhotos.structuredContent?.hits as { clip: { mediaType?: string } }[])[0].clip.mediaType).toBe('photo');
+  });
+});

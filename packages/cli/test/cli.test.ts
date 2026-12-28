@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildProgram, longFlagOf, parseCliArgs } from '../src/cli.js';
+import { buildProgram, longFlagOf, main, parseCliArgs } from '../src/cli.js';
 import { CONFIG_OPTIONS, DEFAULT_CONFIG, TELEMETRY_JSON_ALIAS } from 'drone-path-engine/config';
 import { defaultTileCache, resolveConfig } from 'drone-path-engine/configfile';
 import type * as ffmpegModule from 'drone-path-core/ffmpeg';
@@ -381,5 +381,21 @@ describe('main OTEL_* removal regression', () => {
     expect(stderr).toContain('done: 1 ok, 0 skipped, 0 failed');
     expect(stderr).not.toMatch(/tracing|OTEL|opentelemetry/i);
     expect(process.exitCode).toBe(before);
+  });
+});
+
+describe('render photo fail-fast', () => {
+  it('rejects JPEG photo inputs before invoking FFmpeg', async () => {
+    const previous = process.exitCode;
+    const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      await main(['node', 'drone-path', 'DJI_0001.JPG']);
+      expect(process.exitCode).toBe(1);
+      expect(error.mock.calls).toEqual([
+        [expect.stringContaining('map video rendering only supports video recordings, not photos')],
+      ]);
+    } finally {
+      process.exitCode = previous;
+    }
   });
 });

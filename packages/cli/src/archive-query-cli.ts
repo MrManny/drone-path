@@ -13,6 +13,7 @@ import {
   parseDateBound,
 } from 'drone-path-archive/query';
 import type { ArchiveAvailability, ListFilters, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/query';
+import type { MediaType } from 'drone-path-archive/scanner';
 import {
   DEFAULT_SHARPNESS_QUERY_LIMIT,
   MAX_SHARPNESS_QUERY_LIMIT,
@@ -27,6 +28,14 @@ import type { ShotType } from 'drone-path-core/shot-segmentation';
 import { decimal, integerInRange, unitInterval } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
 
+type MediaTypeFilter = MediaType | 'all';
+
+const MEDIA_TYPE_CHOICES: readonly MediaTypeFilter[] = ['video', 'photo', 'all'];
+
+function resolveMediaType(value: MediaTypeFilter | undefined): MediaType | undefined {
+  return value === 'all' ? undefined : value;
+}
+
 interface QueryOptions {
   archiveDb?: string;
   json?: boolean;
@@ -34,6 +43,7 @@ interface QueryOptions {
 
 interface ShotFilterOptions {
   status?: ArchiveAvailability;
+  mediaType?: MediaTypeFilter;
   segmentType?: ShotType;
   minSmoothness?: number;
   tag?: string[];
@@ -89,10 +99,12 @@ function writeJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value) + '\n');
 }
 
-function shotFilterOptions(options: ShotFilterOptions): Pick<ListFilters, 'availability' | 'segmentType' | 'minSmoothness' | 'tags'> {
+function shotFilterOptions(options: ShotFilterOptions): Pick<ListFilters, 'availability' | 'mediaType' | 'segmentType' | 'minSmoothness' | 'tags'> {
   const { status, segmentType, minSmoothness, tag } = options;
+  const mediaType = resolveMediaType(options.mediaType);
   return {
     ...(status !== undefined ? { availability: status } : {}),
+    ...(mediaType !== undefined ? { mediaType } : {}),
     ...(segmentType !== undefined ? { segmentType } : {}),
     ...(minSmoothness !== undefined ? { minSmoothness } : {}),
     ...(tag !== undefined ? { tags: tag } : {}),
@@ -127,9 +139,16 @@ function queryOptions(command: Command): Command {
     ]);
 }
 
+function mediaTypeOption(): Option {
+  return new Option('--media-type <type>', 'filter by media type: video, photo, or all')
+    .choices([...MEDIA_TYPE_CHOICES])
+    .default('all');
+}
+
 function shotFilters(command: Command): Command {
   return command
     .option('--status <state>', 'filter by online or offline availability', availability)
+    .addOption(mediaTypeOption())
     .addOption(new Option('--segment-type <type>', 'filter by kinematic shot segment type').choices([...SHOT_TYPES]))
     .option('--min-smoothness <score>', 'minimum segment smoothness score between 0 and 1', unitInterval('smoothness score'));
 }
@@ -179,6 +198,9 @@ export function addArchiveQueries(program: Command): void {
         return;
       }
       if (options.segmentType !== undefined || options.minSmoothness !== undefined) {
+        if (options.mediaType === 'photo') {
+          throw new Error('shot segment filters only apply to video recordings; photos have no kinematic shot segments');
+        }
         const segments = listArchiveSegments(db, filters);
         if (options.json) writeJson(segments);
         else for (const segment of segments) {
@@ -204,8 +226,12 @@ export function addArchiveQueries(program: Command): void {
     .argument('<lat,lon>', 'query latitude and longitude', point)
     .option('--radius <m>', 'search radius in meters', meters, DEFAULT_RADIUS_M)
     .option('--include-gaze', 'also match points inside estimated camera ground footprints')
-    .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean; tag?: string[] }) => {
-      const hits = nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag);
+    .addOption(mediaTypeOption())
+    .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean; tag?: string[]; mediaType?: MediaTypeFilter }) => {
+      const mediaType = resolveMediaType(options.mediaType);
+      const hits = mediaType === undefined
+        ? nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag)
+        : nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag, true, mediaType);
       if (options.json) writeJson(hits);
       else for (const hit of hits) {
         const label = hit.matchType === 'gaze' ? 'in camera view' : `${hit.distanceM.toFixed(1)} m`;
@@ -280,6 +306,9 @@ export function addArchiveQueries(program: Command): void {
     .description('Write matching shot segments as DaVinci Resolve CSV or FCPXML markers.')
     .argument('<out>', 'output .csv or .fcpxml file')
     .action((output: string, options: ListOptions) => {
+      if (options.mediaType === 'photo') {
+        throw new Error('export-markers only supports video recordings; photos have no kinematic shot segments');
+      }
       exportArchiveMarkers(archiveDbPath(options.archiveDb), output, {
         filters: listOptions(options),
       });
