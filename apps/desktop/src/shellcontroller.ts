@@ -22,6 +22,7 @@ import type {
   AiAssistantConfig,
   AiAssistantLauncher,
   AnalyzeSharpnessResult,
+  ArchiveAvailability,
   ArchiveExportFormat,
   ArchiveNearHit,
   ArchivePointFramingOptions,
@@ -255,18 +256,23 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     return archiveService;
   }
 
-  // Without an archive service, clips outside the library count as online.
-  function isClipOnline(
+  function isAvailableOnline(
+    service: ArchiveService,
     resolved: string,
-    {
-      service = archiveService,
-      requireFile = isRecordingName(resolved),
-    }: { service?: ArchiveService | null; requireFile?: boolean } = {},
+    availability: ArchiveAvailability | null,
+    requireFile: boolean,
   ): boolean {
-    if (!service) return true;
-    return (
-      service.clipAvailability(resolved) !== 'offline' &&
-      (!requireFile || service.fileExists(resolved))
+    return availability !== 'offline' && (!requireFile || service.fileExists(resolved));
+  }
+
+  // Without an archive service, clips outside the library count as online.
+  function isClipOnline(resolved: string, requireFile: boolean): boolean {
+    if (!archiveService) return true;
+    return isAvailableOnline(
+      archiveService,
+      resolved,
+      archiveService.clipAvailability(resolved),
+      requireFile,
     );
   }
 
@@ -284,23 +290,24 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     {
       requireIndexed = false,
       requireService = false,
-      requireFile = true,
+      requireFile,
     }: {
       requireIndexed?: boolean;
       requireService?: boolean;
-      requireFile?: boolean;
-    } = {},
+      requireFile: boolean;
+    },
   ): void {
     const service = requireService ? requireArchiveService() : archiveService;
     if (!service) return;
-    if (requireIndexed && service.clipAvailability(resolved) === null) {
+    const availability = service.clipAvailability(resolved);
+    if (requireIndexed && availability === null) {
       throw codedDesktopError(
         'FS_NOT_FOUND',
         `archive clip not found: ${resolved}`,
         { name: path.basename(resolved) },
       );
     }
-    if (!isClipOnline(resolved, { service, requireFile })) {
+    if (!isAvailableOnline(service, resolved, availability, requireFile)) {
       throw offlineClipError(resolved);
     }
   }
@@ -348,7 +355,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         { name: path.basename(resolved) },
       );
     }
-    assertClipAvailable(resolved);
+    assertClipAvailable(resolved, { requireFile: true });
     return resolved;
   }
 
@@ -771,7 +778,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       if (!session) throw new Error('session not initialized');
       const request = parseOpenArchiveClipRequest(raw);
       const resolved = path.resolve(request.path);
-      const isOnlineFile = isClipOnline(resolved);
+      const isOnlineFile = isClipOnline(resolved, isRecordingName(resolved));
       const result = await session.openFile(
         resolved,
         isOnlineFile
@@ -803,6 +810,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       assertClipAvailable(resolved, {
         requireIndexed: true,
         requireService: true,
+        requireFile: true,
       });
       return resolved;
     },
