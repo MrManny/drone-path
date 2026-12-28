@@ -1,7 +1,7 @@
 import type * as Leaflet from 'leaflet';
 
-import { pickTrackFrame } from './trackpick.js';
-import type { ScreenPoint } from './trackpick.js';
+import { indexTrack, pickTrackFrame } from './trackpick.js';
+import type { ScreenPoint, TrackIndex } from './trackpick.js';
 
 export interface TrackPickHandlers {
   /** The playback time shown beside the hovered point. */
@@ -33,7 +33,7 @@ const CLICK_SLOP_PX = 4;
 
 export class TrackPicker {
   private readonly deps: TrackPickerDeps;
-  private points: ScreenPoint[] | null = null;
+  private track: { points: ScreenPoint[]; index: TrackIndex } | null = null;
   private pointer: MouseEvent | null = null;
   private press: { x: number; y: number } | null = null;
   private hovered: number | null = null;
@@ -50,7 +50,7 @@ export class TrackPicker {
 
   /** Drops what depends on the map view or look; call after a re-layout or restyle. */
   invalidate(): void {
-    this.points = null;
+    this.track = null;
     this.marker?.remove();
     this.marker = null;
     this.hovered = null;
@@ -96,8 +96,13 @@ export class TrackPicker {
 
   private pickAt(event: MouseEvent): number | null {
     const { map, latlngs, playhead, look } = this.deps;
-    this.points ??= latlngs().map((ll) => map.latLngToContainerPoint(ll));
-    return pickTrackFrame(this.points, map.mouseEventToContainerPoint(event), look().hitRadius, playhead());
+    const { hitRadius } = look();
+    if (!this.track) {
+      const points = latlngs().map((ll) => map.latLngToContainerPoint(ll));
+      this.track = { points, index: indexTrack(points, hitRadius) };
+    }
+    const { points, index } = this.track;
+    return pickTrackFrame(points, map.mouseEventToContainerPoint(event), hitRadius, playhead(), index);
   }
 
   private show(frame: number | null): void {
