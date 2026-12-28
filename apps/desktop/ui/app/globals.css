@@ -4730,10 +4730,20 @@ button.archive-start-button.is-cluster:active:not(:disabled):not([aria-disabled=
   box-shadow: 0 0 0 2px var(--page);
   overflow: hidden;
 }
+.archive-start-button.is-photo.has-thumb[data-selected="true"] {
+  width: 72px;
+  height: 72px;
+  transform: translate(-18px, -18px);
+  z-index: 10;
+}
 button.archive-start-button.is-photo.has-thumb:hover:not(:disabled):not([aria-disabled='true']),
 button.archive-start-button.is-photo.has-thumb:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--page);
   border-color: var(--start-color);
+}
+button.archive-start-button.is-photo.has-thumb[data-selected="true"]:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-start-button.is-photo.has-thumb[data-selected="true"]:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translate(-18px, -18px);
 }
 .archive-start-thumb {
   width: 100%;
