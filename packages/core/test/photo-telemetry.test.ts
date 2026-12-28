@@ -384,6 +384,31 @@ describe('photo-telemetry', () => {
     expect(result.make).toBe('DJI');
   });
 
+  it('reads a large padded DNG without loading the full RAW payload into memory', async () => {
+    const dir = tmpDir();
+    const filePath = join(dir, 'large.dng');
+    const dngHeader = buildTiff({
+      lat: [48, 12, 29.52],
+      latRef: 'N',
+      lng: [16, 22, 25.68],
+      lngRef: 'E',
+      alt: 220,
+      altRef: 0,
+      make: 'DJI',
+      model: 'FC4382',
+    });
+    // Append 4 MiB of zeroed RAW payload beyond the 2 MiB metadata read cap.
+    const paddedDng = Buffer.concat([dngHeader, Buffer.alloc(4 * 1024 * 1024)]);
+    await writeFile(filePath, paddedDng);
+
+    const result = await readPhotoTelemetry(filePath);
+    expect(result.source).toBe('exif');
+    expect(result.lat).toBeCloseTo(48.2082, 4);
+    expect(result.lng).toBeCloseTo(16.3738, 4);
+    expect(result.altAbs).toBe(220);
+    expect(result.model).toBe('FC4382');
+  });
+
   it('reads photo telemetry from disk with readPhotoTelemetry', async () => {
     const dir = tmpDir();
     const filePath = join(dir, 'sample.jpg');

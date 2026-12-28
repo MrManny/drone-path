@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 import { ERR_NO_TELEMETRY, codedError } from './errors.js';
 
@@ -502,10 +502,27 @@ export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry 
   };
 }
 
+// Cap metadata reads so large RAW (.dng) payloads are never loaded into memory.
+const MAX_METADATA_READ_BYTES = 2 * 1024 * 1024;
+
 /**
- * Reads a JPEG or MPO photo from disk and parses its telemetry record.
+ * Reads a JPEG, MPO, or DNG photo from disk and parses its telemetry record
+ * without loading large RAW image payloads into memory.
  */
 export async function readPhotoTelemetry(filePath: string): Promise<PhotoTelemetry> {
-  const bytes = await readFile(filePath);
-  return parsePhotoTelemetry(bytes);
+  const handle = await open(filePath, 'r');
+  try {
+    const { size } = await handle.stat();
+    const toRead = Math.min(size, MAX_METADATA_READ_BYTES);
+    const bytes = Buffer.allocUnsafe(toRead);
+    let offset = 0;
+    while (offset < toRead) {
+      const { bytesRead } = await handle.read(bytes, offset, toRead - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    return parsePhotoTelemetry(offset === toRead ? bytes : bytes.subarray(0, offset));
+  } finally {
+    await handle.close();
+  }
 }
