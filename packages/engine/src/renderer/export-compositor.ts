@@ -27,13 +27,9 @@ interface Point2D {
   y: number;
 }
 
-interface Compositor {
+export interface Compositor {
   ready: Promise<void>;
   renderFrame(i: number): void;
-}
-
-export interface ExportCompositor extends Compositor {
-  captureFrame(i: number, format?: 'jpeg' | 'png', token?: string): Promise<void>;
 }
 
 type DrawingContext = Pick<CanvasRenderingContext2D,
@@ -74,25 +70,6 @@ export function projectMercator(lon: number, lat: number, zoom: number): Point2D
   const sinLat = Math.sin(clamped * DEG_TO_RAD);
   const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
   return { x, y };
-}
-
-function makeBrowserCanvas(width: number, height: number): {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-} {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('2d canvas context unavailable');
-  return { canvas, ctx };
-}
-
-function tileUrlFor(template: string, z: number, x: number, y: number): string {
-  return template
-    .replace('{z}', String(z))
-    .replace('{x}', String(x))
-    .replace('{y}', String(y));
 }
 
 function strokePolyline(
@@ -606,17 +583,6 @@ function drawHud<Path>(
   }
 }
 
-async function fetchTileBitmap(url: string): Promise<ImageBitmap | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await createImageBitmap(blob);
-  } catch {
-    return null;
-  }
-}
-
 export function createExportCompositor<Canvas, Image, Path>(
   ctx: SurfaceContext<Canvas | Image, Path>,
   data: SceneData,
@@ -841,45 +807,4 @@ export function createExportCompositor<Canvas, Image, Path>(
   }
 
   return { ready, renderFrame };
-}
-
-export function bootExportCompositor(
-  canvas: HTMLCanvasElement,
-  data: SceneData,
-): ExportCompositor {
-  canvas.width = data.width;
-  canvas.height = data.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('2d canvas context unavailable');
-  const compositor = createExportCompositor<HTMLCanvasElement, ImageBitmap, Path2D>(ctx, data, {
-    createCanvas: makeBrowserCanvas,
-    createPath2D: (svg) => new Path2D(svg),
-    loadTile: (z, x, y) => fetchTileBitmap(tileUrlFor(data.tileUrl, z, x, y)),
-    disposeTile: (image) => image.close(),
-  });
-
-  async function captureFrame(
-    i: number,
-    format: 'jpeg' | 'png' = 'jpeg',
-    token?: string,
-  ): Promise<void> {
-    compositor.renderFrame(i);
-    const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, mime, format === 'jpeg' ? 0.95 : undefined),
-    );
-    if (!blob) throw new Error(`frame ${i} canvas encoding failed`);
-    const headers: Record<string, string> = { 'Content-Type': mime };
-    if (token) headers['X-Frame-Token'] = token;
-    const res = await fetch(`/frame/${i}`, {
-      method: 'POST',
-      headers,
-      body: blob,
-    });
-    if (!res.ok) {
-      throw new Error(`frame ${i} upload failed with status ${res.status}`);
-    }
-  }
-
-  return { ...compositor, captureFrame };
 }
