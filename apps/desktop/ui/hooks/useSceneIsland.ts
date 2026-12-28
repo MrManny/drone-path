@@ -3,8 +3,9 @@
 import { useEffect, useRef } from 'react';
 
 import { bootScene } from 'drone-path-engine/renderer/boot';
-import type { LeafletApi, Scene, SceneData } from 'drone-path-engine/renderer/scene';
+import type { Scene, SceneData } from 'drone-path-engine/renderer/scene';
 import type { TrackPickHandlers } from 'drone-path-engine/renderer/trackpicker';
+import { loadLeaflet } from '../lib/loadleaflet.js';
 import { useLatestRef } from './useLatestRef.js';
 
 export interface SceneIslandOptions {
@@ -30,11 +31,7 @@ export function useSceneIsland({ data, frame, onScene, trackPick }: SceneIslandO
     const observer = new ResizeObserver(() => sceneRef.current?.relayout());
     observer.observe(host);
     void (async () => {
-      // Leaflet's UMD build exposes the namespace on `default` while the types
-      // declare named exports only, so the interop shape is asserted here.
-      const { default: L } = (await import('leaflet')) as unknown as {
-        default: LeafletApi;
-      };
+      const L = await loadLeaflet();
       if (cancelled) return;
       const created = bootScene(host, dataRef.current, L, {
         trackPick: trackPickRef.current && {
