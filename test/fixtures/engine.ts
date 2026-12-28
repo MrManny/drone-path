@@ -23,7 +23,7 @@ export function stubDeps(options: StubDepsOptions = {}): PipelineDeps {
     probeVideo: async () => probe,
     loadTelemetry: async () => loaded,
     prefetchTiles: async () => ({ downloaded: 2, failed: 1, total: 5 }),
-    renderVideo: async () => ({ profile: { evalMs: 10, captureMs: 20, emitMs: 30 } }),
+    renderVideo: async () => ({ profile: { captureMs: 20, emitMs: 30 } }),
     verifyOutput: async () => ({ frames: probe.frames, fps: probe.fps.str, ok: true }),
     outputMatchesSource: async () => false,
     ...overrides,

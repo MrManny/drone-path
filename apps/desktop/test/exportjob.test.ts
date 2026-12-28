@@ -33,7 +33,7 @@ function requestFor(outPath: string): ExportRequest {
 
 const writesOutput: PipelineDeps['renderVideo'] = async ({ outPath }) => {
   fs.writeFileSync(outPath, 'rendered');
-  return { profile: { evalMs: 1, captureMs: 2, emitMs: 3 } };
+  return { profile: { captureMs: 2, emitMs: 3 } };
 };
 
 function harness(run: RunExportJobFn, io: ExportIo = nodeExportIo) {
