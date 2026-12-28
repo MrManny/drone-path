@@ -564,8 +564,9 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     },
     toolHandler(ctx.log, async (args) => {
       const dirs = args.dirs.map((dir) => assertPathInAllowedRoots(dir, ctx.allowedRoots));
+      // Scans outlive awaits, so they keep their own connection instead of the shared store that shutdown closes.
       const records = await scanArchive(dirs, {
-        db: ctx.archiveStore(),
+        db: ctx.archiveDb,
         recurse: args.recurse,
         prune: args.prune,
         getTools: ctx.getTools,
@@ -574,7 +575,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
           ctx.log(`archive_scan ${record.status}: ${path.basename(record.path)}`),
       });
       const { items, ...page } = pageOf(records, args);
-      const tags = readArchiveClipTags(ctx.archiveStore(), items.map(({ path }) => path));
+      const tags = readArchiveClipTags(ctx.archiveDb, items.map(({ path }) => path));
       return {
         db: ctx.archiveDb, statuses: countStatuses(records), ...page,
         records: items.map((record) => ({ ...withoutTrack(record), tags: tags.get(record.path) ?? [] })),
