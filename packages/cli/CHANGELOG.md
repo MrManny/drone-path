@@ -1,5 +1,25 @@
 # drone-path
 
+## 2.8.0
+
+- **New:** Use `--media-type photo`, `video`, or `all` to filter archive
+  searches and map or track exports. In MCP, use `mediaType` to filter
+  searches and `clip_get_telemetry` to inspect a photo. Samples report
+  aircraft heading in `yawDeg` and camera heading in `gimbalYawDeg`.
+- **Updated:** Map video export no longer needs a browser. Remove `--browser`
+  and `--capture` from commands and `browser` and `capture` from configuration
+  files. Drone Path warns and ignores them.
+- **Fixed:** MCP keyframe and contact sheet extraction no longer overwrite
+  existing JPEGs unless you set `DRONE_PATH_MCP_ALLOW_OVERWRITE=1`.
+- **Fixed:** MCP sharpness tools return absolute paths you can pass directly
+  to other tools.
+- **Fixed:** `archive export-map` and `archive export-tracks` honor
+  `--media-type` instead of exporting every recording.
+- **Fixed:** CLI and MCP clip and flight lists reject photo-only searches
+  with segment type or smoothness filters instead of returning empty lists.
+  Video-only operations such as frame extraction explain why a photo
+  cannot be used.
+
 ## 2.7.1
 
 No changes in this release.

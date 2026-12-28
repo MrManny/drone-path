@@ -1,5 +1,16 @@
 # drone-path-engine
 
+## 2.8.0
+
+- **Updated:** Render map videos without Chrome or Edge. Native Canvas
+  workers send frames directly to FFmpeg. The `browser` and `capture`
+  settings are deprecated and ignored with a warning.
+- **Updated:** Pass `sceneData` instead of HTML to `renderVideo`. The render
+  profile keeps `captureMs` and `emitMs` and drops the unused `evalMs`.
+- **Updated:** Use `createExportCompositor` and its return type `Compositor`
+  in place of the removed browser entry point `bootExportCompositor` and
+  `ExportCompositor` type.
+
 ## 2.7.1
 
 - **Updated:** Speed up flight-path map video generation with a dedicated
