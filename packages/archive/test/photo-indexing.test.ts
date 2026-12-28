@@ -61,7 +61,7 @@ function makeRecord(filePath: string, lat: number, lon: number, mediaType: 'vide
     size: 1000,
     mtimeMs: 1_700_000_000_000,
     status: 'ok',
-    video: mediaType === 'video' ? { fps: 30, frames: 300, width: 3840, height: 2160, durationSec: 10 } : null,
+    video: mediaType === 'video' ? { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 300, width: 3840, height: 2160, durationSec: 10 } : null,
     cameraCreationTime: '2026-06-15T12:30:00Z',
     telemetry: {
       source: mediaType === 'photo' ? 'xmp' : 'cammeta',
@@ -258,7 +258,7 @@ describe('photo indexing and querying', () => {
       size: 123,
       mtimeMs: 1_700_000_000_000,
       status: 'ok',
-      video: { fps: 30, frames: 300, width: 1920, height: 1080, durationSec: 10 },
+      video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 300, width: 1920, height: 1080, durationSec: 10 },
       cameraCreationTime: null,
       telemetry: { source: 'cammeta', method: 'dvtm-packets', fixCount: 1, noLock: 0, trackDistanceM: 0 },
       bbox: { minLat: 37.77, maxLat: 37.77, minLon: -122.42, maxLon: -122.42 },
