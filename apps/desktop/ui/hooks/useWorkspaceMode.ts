@@ -27,6 +27,7 @@ export interface UseWorkspaceModeOptions {
   loaded: { id: number; value: Pick<UiSession, 'filePath' | 'offline'> } | null;
   openState: PickState;
   onOpenClip: OpenClipHandler;
+  onReturnToMap: () => void;
   playerControlsRef: RefObject<PlayerViewControls | null>;
 }
 
@@ -34,6 +35,7 @@ export interface WorkspaceModeState {
   mode: WorkspaceMode;
   setMode: (mode: WorkspaceMode) => void;
   changeMode: (nextMode: WorkspaceMode) => void;
+  returnToAtlas: () => void;
   studioRequest: StudioRequest | null;
   stageRef: RefObject<HTMLDivElement | null>;
   listRef: RefObject<HTMLDivElement | null>;
@@ -53,6 +55,7 @@ export function useWorkspaceMode({
   loaded,
   openState,
   onOpenClip,
+  onReturnToMap,
   playerControlsRef,
 }: UseWorkspaceModeOptions): WorkspaceModeState {
   const [mode, setMode] = useState<WorkspaceMode>('atlas');
@@ -112,7 +115,7 @@ export function useWorkspaceMode({
         clip: origin?.archiveClip,
         result: origin?.pointResult,
         listTop: listRef.current?.scrollTop ?? 0,
-        landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
+        landmarkTop: stage?.querySelector('.atlas-landmark-scroll')?.scrollTop ?? 0,
       };
       setPendingStudioClipPath(null);
       onOpenClip(...args);
@@ -141,7 +144,7 @@ export function useWorkspaceMode({
     reviewOrigin.current = null;
     if (!stage) return;
     if (origin && listRef.current) listRef.current.scrollTop = origin.listTop;
-    const landmarkBody = stage.querySelector('.atlas-landmark-body');
+    const landmarkBody = stage.querySelector('.atlas-landmark-scroll');
     if (landmarkBody && origin) landmarkBody.scrollTop = origin.landmarkTop;
     const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]')).find(
       ({ dataset }) =>
@@ -164,10 +167,16 @@ export function useWorkspaceMode({
     [mode, playerControlsRef],
   );
 
+  const returnToAtlas = useCallback(() => {
+    changeMode('atlas');
+    onReturnToMap();
+  }, [changeMode, onReturnToMap]);
+
   return {
     mode,
     setMode,
     changeMode,
+    returnToAtlas,
     studioRequest,
     stageRef,
     listRef,
