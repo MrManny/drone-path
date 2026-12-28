@@ -8,44 +8,46 @@ Die App startet immer im Archiv. Wenn du noch keine Ordner überwachst, bietet d
 
 Die App merkt sich den Ordner und durchsucht ihn samt Unterordnern im Hintergrund. Sind beim Start bereits überwachte Ordner vorhanden, führt die App im Archiv automatisch einen neuen Hintergrundscan durch.
 
+Ein Ordner darf MP4-Videos und DJI-Fotos (`.jpg`, `.jpeg`, `.dng`) enthalten. Atlas liest die Fotokoordinaten zuerst aus den eingebetteten DJI-XMP-Daten, ersatzweise aus den EXIF-GPS-Daten. Fotos benötigen keine `.SRT`-Datei.
+
 Klicke zum Verwalten der überwachten Ordner über der Archivliste auf **Ordner** oder öffne **Ansicht → App-Einstellungen…**. Mit **Neu scannen** neben **Ordner** aktualisierst du das Archiv direkt.
 
 - **Ordner hinzufügen…** nimmt einen weiteren Ordner auf und durchsucht ihn.
 - **Neu scannen** indexiert alle überwachten Ordner erneut. Unveränderte Aufnahmen und `.SRT`-Begleitdateien werden wiederverwendet, fehlgeschlagene Clips erneut geprüft und die Verfügbarkeit aktualisiert.
 - **Scan abbrechen** in der Statusanzeige oder im Dialog **Ordner** stoppt den Scan. Bereits indexierte Clips bleiben erhalten.
-- **Entfernen** beendet die Überwachung eines Ordners und löscht seine Einträge aus dem Index. Die Videodateien bleiben auf dem Datenträger.
+- **Entfernen** beendet die Überwachung eines Ordners und löscht seine Einträge aus dem Index. Die Originaldateien bleiben auf dem Datenträger.
 
 Die Seitenleiste zeigt den Scanfortschritt laufend an. Der Index verwendet dieselbe benutzerspezifische SQLite-Datenbank wie `drone-path archive` (siehe [Räumliches Archiv](cli.md#räumliches-archiv)).
 
 ## Flüge durchsuchen
 
-Die Seitenleiste gruppiert Vorschaubilder nach dem Startdatum jedes Flugs (UTC). Flüge ohne Aufnahmedatum stehen unter **Ohne Datum**. Mit **Älteste zuerst** oder **Neueste zuerst** über der Liste änderst du die Reihenfolge.
+Wähle über der Flugliste **Fotos** oder **Videos**, um Liste und Karte zu filtern. **Alle** zeigt beides. Atlas kann Fotos und Videos desselben Orts mit ähnlicher Aufnahmezeit zu einem Flug zusammenfassen. Klappe den Flug auf, um seine Aufnahmen zu sehen. Mit **Neueste** oder **Älteste** änderst du die Reihenfolge.
 
-Gib unter **Dateinamen oder Tags suchen** einen Teil eines Dateinamens oder Tags ein. Die Liste und die Spuren auf der Karte zeigen dann nur noch Treffer. Die Suche ignoriert Groß- und Kleinschreibung und funktioniert zusammen mit den **Filtern**. Ein passender Clip genügt, damit der Flug erscheint. Klappe den Eintrag auf, um die Treffer zu sehen. Exporte berücksichtigen die aktiven Archivfilter.
+Gib unter **Flüge, Tags, Daten suchen…** einen Teil eines Dateinamens oder Tags ein. Die Liste und die Spuren auf der Karte zeigen dann nur noch Treffer. Die Suche ignoriert Groß- und Kleinschreibung und funktioniert zusammen mit den **Filtern**. Ein passender Clip genügt, damit der Flug erscheint. Klappe den Eintrag auf, um die Treffer zu sehen. Exporte berücksichtigen die aktiven Archivfilter.
 
 Während der Eingabe schlägt das Suchfeld bis zu acht Tags mit der jeweiligen Anzahl an Aufnahmen vor. Zuerst erscheinen Tags, die mit deiner Eingabe beginnen, danach solche, die sie enthalten. Die Dateinamensuche läuft dabei weiter.
 
 Klicke auf einen Vorschlag, um ihn als Tag-Filter zu übernehmen und das Suchfeld zu leeren. Mit **Up** oder **Down** markierst du einen Vorschlag, mit **Enter** wählst du ihn aus. **Esc** schließt die Vorschläge und behält den Text.
 
-![Tags Harbor, Harbor approach und Old harbor mit Aufnahmezahlen in den Suchvorschlägen](../../images/app-archive-tag-suggestions.jpg)
+![Tags Hill, Hills und Foothill mit Aufnahmezahlen in den Suchvorschlägen](../../images/app-archive-tag-suggestions.jpg)
 
 Ein Flug mit nur einem Clip öffnet direkt die Wiedergabe. Klappe Flüge mit mehreren Clips auf, um einzelne Aufnahmen zu öffnen oder im Dateimanager anzuzeigen. Offlineclips bleiben sichtbar, lassen sich aber nicht öffnen. Wählst du eine Spur auf der Karte aus, klappt das Archiv den zugehörigen Flug auf und scrollt zum Clip, sofern der Flug in der Seitenleiste sichtbar ist.
 
-Lasse den Mauszeiger auf einem Flugeintrag oder einer aufgeklappten Aufnahmezeile ruhen oder fokussiere den Eintrag mit der Tastatur. Die Vorschau zeigt acht Standbilder aus dem Clip. Sobald Mauszeiger oder Fokus den Eintrag verlassen, erscheint wieder das statische Vorschaubild. Bei Offlineaufnahmen sind gespeicherte Vorschauen verfügbar. Wenn das System Bewegungen reduziert, bleiben die Bilder statisch.
+Ein Foto mit GPS-Daten erscheint als Pin statt als Flugspur. Zoome hinein, um Gruppen aufzulösen und einzelne Vorschaubilder zu sehen. Fotos ohne GPS-Daten haben keinen Pin.
 
-![Archivseitenleiste mit datierten Vorschaubildern neben der Satellitenkarte](../../images/app-archive-workspace.jpg)
+![Atlas mit drei Fotos, zwei Videos und Foto-Pins auf der Satellitenkarte](../../images/app-archive-workspace.jpg)
 
 ## Aufnahme-Tags
 
 Tags sind frei wählbare Bezeichnungen für indexierte Aufnahmen. Öffne das Menü **⋯** eines Flugs, auch per Rechtsklick auf den Flug, und wähle **Tags bearbeiten**. Klappe Flüge mit mehreren Aufnahmen stattdessen auf und wähle das Tag-Symbol neben einer Aufnahme. Gib unter **Tag hinzufügen** Text ein, um dieselben Vorschläge wie in der Archivsuche zu sehen. Wähle einen Vorschlag oder drücke ohne markierten Vorschlag **Enter**, um die Eingabe zu übernehmen. Trenne mehrere Tags durch Kommas. Mit **×** neben einem Tag entfernst du es.
 
-![Der Tag-Editor schlägt Harbor approach vor](../../images/app-archive-tag-editor.jpg)
+![Der Tag-Editor schlägt Hills vor](../../images/app-archive-tag-editor.jpg)
 
 Flugeinträge zeigen die Tags ihrer Aufnahmen. Klicke auf ein Tag, um Aufnahmen mit genau diesem Tag zu finden. Wähle weitere Tags aus Suchvorschlägen oder Flugeinträgen, um nur Aufnahmen mit allen aktiven Tags zu finden. Die Suche nach Dateinamen oder Tags bleibt verfügbar. Klicke unter dem Suchfeld auf ein aktives Tag, um nur diesen Filter zu entfernen. Standardmäßig erscheinen Tags in einer Zeile. **+N weitere** blendet die übrigen ein, **Weniger anzeigen** kehrt zu einer Zeile zurück.
 
-![Die Filter Harbor und Evening lassen nur die Aufnahme mit beiden Tags übrig](../../images/app-archive-tag-filters.jpg)
+![Die Filter Hill und Evening lassen nur die Aufnahme mit beiden Tags übrig](../../images/app-archive-tag-filters.jpg)
 
-Die Seitenleiste, die [CLI-Befehle für Tags](cli.md#aufnahmen-mit-tags-versehen) und die [MCP-Werkzeuge](cli.md#mcp-server) nutzen dieselbe Archivdatenbank. Änderungen über CLI oder MCP erscheinen automatisch in der Seitenleiste. Tags ändern nur den Archivindex. Die Videodatei bleibt unverändert.
+Die Seitenleiste, die [CLI-Befehle für Tags](cli.md#aufnahmen-mit-tags-versehen) und die [MCP-Werkzeuge](cli.md#mcp-server) nutzen dieselbe Archivdatenbank. Änderungen über CLI oder MCP erscheinen automatisch in der Seitenleiste. Tags ändern nur den Archivindex. Die Originaldatei bleibt unverändert.
 
 Trenne mehrere Tags durch Kommas. Leerraum am Anfang und Ende jedes Tags entfällt. Ein Tag muss 1 bis 64 druckbare Unicode-Codepunkte enthalten. Leerzeichen im Tag sind zulässig, Tabulatoren und Zeilenumbrüche nicht. Ein abschließendes Komma erzeugt ein leeres Tag. Deshalb sind sowohl `Castle,` als auch `Castle,,Ruins` ungültig. Das Archiv bewahrt die zuerst eingegebene Schreibweise. Der Vergleich verwendet Unicode-Kleinbuchstaben und behandelt kanonisch äquivalente Schreibweisen gleich.
 
@@ -53,7 +55,7 @@ Tags sind an Dateiname und Dateigröße gebunden, unabhängig von Ordner und Lau
 
 ## Aufnahmen aus dem Archiv öffnen
 
-- Klicke auf eine verfügbare Aufnahme in der Liste, auf **In Prüfung öffnen** in der Kartenanzeige oder auf einen Treffer unter **Was wurde hier gefilmt?**. Die Wiedergabe öffnet die Aufnahme mit automatischem Zoom.
+- Klicke auf eine verfügbare Aufnahme in der Liste, auf **In Prüfung öffnen** in der Kartenanzeige oder auf einen Treffer unter **Zielpunkt-Shots**. Die Wiedergabe öffnet die Aufnahme mit automatischem Zoom.
 - Eine weitere Aufnahme ersetzt die aktuelle Wiedergabe. Der Archivkontext bleibt erhalten.
 
 ## Karte mit mehreren Flügen
@@ -66,7 +68,7 @@ Rechts zeichnet die App alle passenden GPS-Spuren in neutraler Farbe auf eine Ca
 - **Auswahl und Anzeige** — Zeige oder klicke auf eine Spur oder ihren Anfangskreis. Die App hebt sie hervor und zeigt unten links Dateiname, Flugnummer, Entfernung und Dauer. Für einen ausgewählten verfügbaren Clip erscheint **In Prüfung öffnen**. Anfangskreise lassen sich per Tastatur fokussieren und mit `Enter` oder `Space` aktivieren. Der ausgewählte Anfang hat eine größere korallenfarbene Mitte, Offlineaufnahmen einen gestrichelten Ring.
 - **Kartenstil und Navigation** — Wechsle oben links zwischen **Satellit** und **Topografisch**. Die Einstellung gilt auch für die [Kartendarstellung](desktop-app.md#kartendarstellung) bei der Wiedergabe. Mit **Alle zeigen**, `+` und `−` unten rechts zeigst du alle passenden Spuren oder änderst die Zoomstufe. Siehe [Kartenkacheln und Quellenangaben](tiles-and-attribution.md).
 
-![Kompakter Atlas-Arbeitsbereich bei minimaler Fensterbreite](../../images/app-archive-compact.jpg)
+![Atlas mit aktivem Fotofilter und drei Vorschaubildern](../../images/app-archive-compact.jpg)
 
 *Bei kompakten Fenstergrößen bleiben Atlas-Leiste und Satellitenkarte mit Suche, Filtern und Kartensteuerung nebeneinander.*
 
@@ -77,13 +79,15 @@ Mit **Zielpunkt-Shots** findest du alle Aufnahmen, bei denen die Kamera auf eine
 1. Wechsle in der linken Leiste zum Tab **Zielpunkt-Shots** (neben **Flüge**).
 2. Klicke auf eine beliebige Stelle der Karte, um einen orangefarbenen Koordinaten-Pin zu setzen. Über **Kamerasichtkegel** rechts oben auf der Karte blendest du die geschätzten Sichtflächen ein oder aus.
 
+Ein Foto-Pin markiert die Position der Drohne, nicht das Motiv. Um Fotos eines Zielpunkts zu finden, braucht Atlas Höhen- und Gimbaldaten, aus denen sich das Sichtfeld schätzen lässt.
+
 Per Tastatur fokussierst du die Karte, verschiebst sie mit den Pfeiltasten (Zoom mit `+` / `-`) und drückst `Enter`, um den Punkt unter dem Fadenkreuz zu markieren. Mit **Pin entfernen** oder `Esc` entfernst du den Pin.
 
 Die Leiste **Zielpunkt-Shots** listet zusammenhängende Kamerablick-Passagen als Vorschaubildkarten mit Dateiname, Zeitraum, Dauer, Bewegungsart, Abstand zur Bildmitte und Ruhigkeit. Sortiere nach **Zentriert**, **Ruhigste** oder **Längste**. Wenn keine direkte Kamerablick-Passage den Punkt erfasst hat, lassen sich nahe Clips im Umkreis von `250 m` über **Nahe Clips anzeigen** einblenden.
 
-Zeige auf einen Shot oder fokussiere ihn, um den zugehörigen Spurabschnitt und die geschätzte Bodenfläche auf der Karte hervorzuheben. Klicke auf einen verfügbaren Shot (oder aktiviere ihn per Tastatur), um die Aufnahme im **Player** pausiert am Beginn der Passage zu öffnen.
+Zeige auf einen Shot oder fokussiere ihn, um den zugehörigen Spurabschnitt und die geschätzte Bodenfläche auf der Karte hervorzuheben. Klicke auf einen verfügbaren Video-Shot (oder aktiviere ihn per Tastatur), um die Aufnahme im **Player** pausiert am Beginn der Passage zu öffnen.
 
-![Atlas-Leiste Zielpunkt-Shots mit vier sortierten Kamerablick-Passagen neben der Satellitenkarte mit Koordinaten-Pin und orangefarbenem Sichtfeld](../../images/app-archive-point-search.jpg)
+![Atlas-Leiste Zielpunkt-Shots mit fünf sortierten Kamerablick-Passagen neben der Satellitenkarte mit Koordinaten-Pin und orangefarbenem Sichtfeld](../../images/app-archive-point-search.jpg)
 
 *Zielpunkt-Shots: Ein Klick auf die Atlas-Karte sortiert alle Kamerablick-Passagen für diese Koordinate und hebt das geschätzte Sichtfeld auf der Karte hervor.*
 
@@ -105,7 +109,11 @@ Ein Flug muss alle aktiven Filter erfüllen.
 
 ## Vorschaubilder, Dateimanager und Archivexport
 
-Jeder Flugeintrag zeigt ein Vorschaubild, den ersten Dateinamen, Aufnahmedatum, Gesamtdauer, Streckenlänge und GPS-Statussymbol. Ohne GPS entfällt die Streckenlänge. Zeige auf den Dateinamen oder fokussiere den Eintrag, um den vollständigen Namen zu sehen. **Esc** schließt den Hinweis. Fehlt das Vorschaubild, erscheint ein Filmsymbol.
+Flugeinträge zeigen den Flug- oder Dateinamen, das Datum und die Tags. Über **⋯ → Flug umbenennen** kannst du den Namen ändern, ohne die Dateinamen zu ändern.
+
+Beim Spurexport erscheinen Fotos mit GPS-Daten als GPX-Wegpunkte oder GeoJSON-/KML-Punkte statt als Linien. Wähle auf der interaktiven HTML-Karte einen Fotomarker aus, um verfügbare Angaben wie Höhe und Gimbalwinkel zu sehen. **Kartenvideo…** erfordert ein Video.
+
+> Ein Flug mit nur einem Foto hat nur eine GPS-Position. Jeder Schutzradius über null um den Startpunkt entfernt diesen Punkt aus dem Export.
 
 Klappe einen Flug mit mehreren Clips auf, um einzelne Dateinamen, Laufzeiten, Streckenlängen und Statusanzeigen zu sehen. **Im Ordner anzeigen** markiert einen verfügbaren Clip im Dateimanager.
 
@@ -122,11 +130,11 @@ Für Exporte mehrerer Flüge oder des gesamten Archivs wechsle oben zu **Teilen 
 
 Wenn ein externes Laufwerk oder eine SD-Karte mit überwachtem Ordner getrennt ist oder indexierte Aufnahmen verschoben oder gelöscht wurden, gilt Folgendes.
 
-- Fehlende Aufnahmen bleiben als **Offline** im Archiv, erscheinen als gestrichelte Spuren und bleiben über **Was wurde hier gefilmt?** auffindbar.
+- Fehlende Aufnahmen bleiben als **Offline** im Archiv, erscheinen als gestrichelte Spuren und bleiben über **Zielpunkt-Shots** auffindbar.
 - Überwachte Ordner mit fehlenden oder unerreichbaren Dateien tragen die Kennzeichnung **Offline**. Beim Aufklappen erscheint der Ordnername gedimmt.
 - Öffnen und **Im Ordner anzeigen** bleiben deaktiviert, bis du das Laufwerk wieder anschließt und **Neu scannen** wählst.
 
-Für dauerhaft gelöschte oder verschobene Dateien öffne **Ordner**, wähle **Offline-Einträge entfernen…** und bestätige den Vorgang. Die App entfernt nur zwischengespeicherte Flugspuren und Telemetriestatistiken der Offlineaufnahmen aus der Archivdatenbank. Videodateien bleiben unangetastet.
+Für dauerhaft gelöschte oder verschobene Dateien öffne **Ordner**, wähle **Offline-Einträge entfernen…** und bestätige den Vorgang. Die App entfernt nur zwischengespeicherte Flugspuren und Telemetriestatistiken der Offlineaufnahmen aus der Archivdatenbank. Originaldateien bleiben unangetastet.
 
 ## Tastaturnavigation
 

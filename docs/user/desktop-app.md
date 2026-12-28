@@ -32,10 +32,12 @@ Choose a **Language** in **View → App settings…**. The change takes effect i
 
 The app opens in **Atlas** (the [Archive workspace](archive.md)) and rescans any watched folders in the background.
 
-- **Review one recording:** Choose **Open a single file…** in the empty sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
+- **Review one MP4 video:** Choose **Open a single file…** in the empty sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
 - **Build a library:** Choose **Add folder…** in the empty sidebar, use **Folders** in the top bar, or choose **File → Open folder…** to index a folder of recordings.
 
 ![Empty Atlas workspace with the Add folder and Open a single file actions](../images/app-empty-workspace.jpg)
+
+**Open a photo:** Use **Add folder…** in [Atlas](archive.md), choose **Photos**, then open a JPEG. **Player** shows the still image and, if GPS is available, its position on the map. The timeline, shot inspector, and Map Studio are for videos only. Atlas can index DNG metadata, but use a JPEG to view the image.
 
 ## Reviewing a flight
 
@@ -63,7 +65,7 @@ In both layouts, map provider credits and the **Map credits** button sit in the 
 
 - **By location:** On the 2D map, hover over the trail for the playback time or click to jump there. At a crossing, the app picks the pass closest in time to the playhead. This works in either layout, paused or playing.
 - **By maneuver:** Hover over or focus a labeled shot segment on the timeline to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start. Click **Shots** in the Player header to open the **Shots & Markers** inspector for the full shot list, NLE timeline marker export (DaVinci Resolve, Premiere Pro, Final Cut Pro), and telemetry statistics.
-- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Click **Analyze Sharpness** in the **Sharpness** lane (or run the [CLI sharpness command](cli.md#analyze-and-query-sharpness-timelines)) to plot focus sharpness across the clip. When opened from a [Landmark Shots](archive.md#point-in-view-search-what-filmed-here) search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
+- **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Click **Analyze Sharpness** in the **Sharpness** lane (or run the [CLI sharpness command](cli.md#analyze-and-query-sharpness-timelines)) to plot focus sharpness across the clip. When opened from a [Landmark Shots](archive.md#landmark-shots) search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
 
 Use **Zoom in** or hold `Ctrl` and scroll over the timeline for a closer look. Horizontal scrolling or `Shift` and scrolling pans the visible time range while playback continues from its current position. Choose **Fit to recording** to show the full timeline again.
 
@@ -95,7 +97,7 @@ Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by def
 | **Direction only (estimate)** | Dashed sightline and direction arrow | Level dashed sightline and open corner marks (bearing only) | Gimbal yaw and GPS are available, but 2D cannot project a ground footprint (near-horizon/upward pitch or missing altitude) or 3D lacks gimbal pitch. |
 | **Camera view unavailable** | Overlay hidden | Cue hidden | The recording lacks gimbal yaw (such as `.SRT`-only clips) or hits a GPS or gimbal telemetry gap longer than 3 seconds. |
 
-When using [Archive point search](archive.md#point-in-view-search-what-filmed-here), hovering over or focusing a shot highlights its matching track section on the Archive map (and hovering or focusing a **Camera view** recording previews its estimated ground footprint) while keeping the searched point pin visible and leaving the map viewport unchanged—including cached data for offline recordings. Opening an online shot jumps Review paused to the start of that pass, highlights the pass range on a zoomed timeline with surrounding context, marks the searched spot with a reference pin on the 2D map, and keeps your current **Camera view** toggle state.
+When using [Archive point search](archive.md#landmark-shots), hovering over or focusing a shot highlights its matching track section on the Archive map (and hovering or focusing a **Camera view** recording previews its estimated ground footprint) while keeping the searched point pin visible and leaving the map viewport unchanged—including cached data for offline recordings. Opening an online shot jumps Review paused to the start of that pass, highlights the pass range on a zoomed timeline with surrounding context, marks the searched spot with a reference pin on the 2D map, and keeps your current **Camera view** toggle state.
 
 ### 3D flight replay
 
@@ -112,7 +114,7 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 - **Privacy:** If there’s no cached result, the lookup sends the flight area’s bounds (with up to 500 m of padding), not the recording’s audio or video. The app tries [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy), then [VK Maps in Russia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances).
 - **Availability:** The app caches up to eight successful lookups for 24 hours. If the area is too large or a lookup fails, replay stays usable without buildings or trees. Choose **Buildings & trees** again to retry an unavailable lookup.
 
-![3D flight replay with extruded buildings and clusters of trees beside the drone footage](../images/app-review-3d.jpg)
+![3D flight replay with clusters of trees beside the drone footage](../images/app-review-3d.jpg)
 
 ## Export
 

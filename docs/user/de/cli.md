@@ -37,6 +37,10 @@ drone-path archive scan /path/to/footage --recurse --json
 # Alle indexierten Clips auflisten
 drone-path archive list
 
+# Fotos auflisten und ihre Positionen exportieren
+drone-path archive list --media-type photo --json
+drone-path archive export-tracks photos.gpx --media-type photo
+
 # Gleitflüge nach Ruhigkeit sortiert finden
 drone-path archive list --segment-type smooth-glide --min-smoothness 0.8 --json
 
@@ -217,11 +221,12 @@ drone-path archive scan <dirs...> [options]
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--json` | Pro Clip einen JSON-Datensatz nach Pfad sortiert auf stdout schreiben (NDJSON). |
 
-Drone Path überspringt Dateien außerhalb des MP4-Formats und erzeugte Einblendungen `*_map.mp4`. Der Fortschritt geht an stderr.
+Drone Path indexiert `.mp4`-Videos und DJI-Fotos (`.jpg`, `.jpeg`, `.dng`), überspringt erzeugte Kartenvideos (`*_map.mp4`) und schreibt den Fortschritt nach stderr.
 
 - **Datenbankpfade** — Die benutzerspezifische SQLite-Datenbank liegt unter Windows in `%LOCALAPPDATA%/drone-path/archive.sqlite`, unter macOS in `~/Library/Application Support/drone-path/archive.sqlite` und unter Linux in `$XDG_DATA_HOME/drone-path/archive.sqlite` (Standard `~/.local/share/drone-path/archive.sqlite`).
 - **Folgescans und Verfügbarkeit** — Unveränderte Aufnahmen samt `.SRT`-Begleitdatei behalten ihre Einträge. Fehlerhafte Clips werden erneut geprüft. Fehlt ein Clip im gescannten Ordner, bleibt sein Datensatz als `offline` erhalten. Schließe das Laufwerk an und scanne denselben Ordner erneut, um ihn wieder als `online` zu markieren. `--prune` entfernt fehlende Clips aus den gescannten Ordnern.
-- **Indexdaten** — Jeder Datensatz enthält kanonischen Pfad, Größe, Änderungszeit, Videometadaten und den Status `ok`, `no-telemetry`, `no-gps` oder `error`. Falls vorhanden, enthält `cameraCreationTime` das ursprüngliche ungeprüfte Kameratag. Bei GPS-Positionen speichert der Index Begrenzungsrechtecke, Übersichts- und Detailspuren (bis zu 60 bzw. 500 Punkte), etwa sekündliche GPS-Werte mit cliprelativem `tSec`, geschätzte Kamerasichtflächen (DVTM) und bewegungsbasierte Shotsegmente.
+- **Indexdaten** — Jeder Datensatz enthält kanonischen Pfad, Größe, Änderungszeit, Medientyp, Metadaten und den Status `ok`, `no-telemetry`, `no-gps` oder `error`. Falls vorhanden, enthält `cameraCreationTime` das ursprüngliche ungeprüfte Kameratag. Bei Videos mit GPS-Positionen speichert der Index Begrenzungsrechtecke, Übersichts- und Detailspuren (bis zu 60 bzw. 500 Punkte), etwa sekündliche GPS-Werte mit cliprelativem `tSec`, geschätzte Kamerasichtflächen (DVTM) und bewegungsbasierte Shotsegmente.
+- **Fotos** — Der Scanner liest zuerst DJI-XMP-Daten, ersatzweise EXIF-GPS-Daten. Ein Foto mit GPS hat eine Position bei `tSec: 0`. Zum Einlesen von Fotos sind weder FFmpeg noch SRT-Dateien nötig.
 
 ### Aufnahmebibliothek abfragen
 
@@ -240,6 +245,7 @@ Optionen für `drone-path archive list`
 | `--before <date>` | Kameratag vor `<date>` ausschließlich. |
 | `--min-dist <m>` | Mindestlänge der GPS-Spur in Metern. |
 | `--status <state>` | Verfügbarkeit `online` oder `offline`. |
+| `--media-type <type>` | Medientyp: `video`, `photo` oder `all` (Standard). |
 | `--segment-type <type>` | Bewegungsart (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal` oder `reposition`). |
 | `--min-smoothness <score>` | Segmente mit Ruhigkeit ab `<score>` (`0` bis `1`). |
 | `--tag <tag>` | Exaktes Tag ohne Beachtung der Großschreibung. Wiederholen, um alle Tags zu verlangen. |
@@ -253,6 +259,7 @@ Optionen für `drone-path archive near <lat,lon>`
 | --- | --- |
 | `--radius <m>` | Suchradius in Metern (Standard `100`). |
 | `--include-gaze` | Auch Clips finden, deren geschätzte Kamerasichtfläche den Punkt enthält. |
+| `--media-type <type>` | Medientyp: `video`, `photo` oder `all` (Standard). |
 | `--tag <tag>` | Exaktes Tag ohne Beachtung der Großschreibung. Wiederholen, um alle Tags zu verlangen. |
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--json` | JSON-Array auf stdout schreiben (`[]` ohne Treffer). |
@@ -263,6 +270,7 @@ Optionen für `drone-path archive shots-at <lat,lon>`
 | --- | --- |
 | `--min-duration <sec>` | Mindestdauer eines ununterbrochenen Shots in Sekunden. |
 | `--status <state>` | Verfügbarkeit `online` oder `offline`. |
+| `--media-type <type>` | Medientyp: `video`, `photo` oder `all` (Standard). |
 | `--segment-type <type>` | Bewegungsart (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal` oder `reposition`). |
 | `--min-smoothness <score>` | Segmente mit Ruhigkeit ab `<score>` (`0` bis `1`). |
 | `--sort <order>` | Sortierung nach `duration` (Standard, längste zuerst), `smoothness` (höchste zuerst) oder `closest-to-center` (kleinster Wert für `meanCenterDistancePct` zuerst). |
@@ -273,6 +281,8 @@ Optionen für `drone-path archive shots-at <lat,lon>`
 - **Datumsgrenzen** — `--after` und `--before` akzeptieren `YYYY-MM-DD` um Mitternacht UTC oder einen ISO-Zeitstempel mit expliziter Zeitzone. Der Vergleich verwendet `cameraCreationTime` nur mit Zeitzone. Dateiänderungszeiten und lokale Kamerazeiten ohne Zeitzone bleiben außer Betracht.
 - **Fluggruppierung** — `--group-by flight` erkennt Flüge anhand aufeinanderfolgender DJI-Clipnummern im selben Ordner, Kamerazeiten mit Zeitzone und naher GPS-Endpunkte. Lücken über 45 Sekunden beginnen einen neuen Flug. Clips nahe der 4-GB-Grenze werden bei zeitlich und räumlich lückenlosem Anschluss verbunden. Gruppiertes JSON liefert Einträge `{ flightId, clips }`. Jeder Clip enthält `splitFromKey` (kanonischer Archivpfadschlüssel des Vorgängers, unter Windows kleingeschrieben, oder `null`).
 - **Bewegungsbasierte Shotsegmente** — Ohne `--group-by flight` bewirkt `--segment-type` oder `--min-smoothness` bei `archive list` die Ausgabe nach Ruhigkeit (`0` bis `1`) sortierter Segmente anstelle ganzer Clips. Angezeigt werden Art, `startSec`–`endSec`, Ruhigkeit und Belichtungsstabilität.
+- **Fotos finden** — `archive near <lat,lon> --media-type photo` sucht nach Kameraposition. Mit `--include-gaze` oder `archive shots-at` findest du auch Motive im geschätzten Sichtfeld, sofern relative Höhe und Gimbaldaten vorliegen. Fototreffer dauern null Sekunden. Lass daher eine positive Mindestdauer (`--min-duration`) weg.
+- **Nur Videos** — Rendern, Einzelbildextraktion, Kontaktabzüge und Markerexport erfordern Videos. Kombiniere bei `archive list` den Filter `--media-type photo` nicht mit `--segment-type` oder `--min-smoothness`, auch nicht mit `--group-by flight`.
 - **Nähe und Kamerasichtfläche** — `archive near` akzeptiert negative Koordinaten wie `-33.86,151.21`, berücksichtigt Offlineclips und sortiert nach geringstem Abstand. Spurtreffer liefern `matchType: "track"` mit einem innerhalb desselben durchgehenden GPS-Segments interpolierten `tSec`. Mit `--include-gaze` liefern Clips, deren geschätzte DVTM-Bodenfläche den Punkt enthält, `matchType: "gaze"` mit `distanceM: 0` und dem `tSec` des ersten passenden Bilds. Die Schätzung verwendet etwa eine Projektion pro Sekunde, 75° horizontales und 50° vertikales Sichtfeld auf ebenem Boden und den NED-Gierwinkel des Gimbals. Gelände, Zoom und Objektivbeschnitt bleiben unberücksichtigt. Reine SRT-Clips liefern nur Spurtreffer. Scanne ältere DVTM-Einträge bei verfügbaren Quelldateien erneut, um Sichtflächen und Shotsegmente zu ergänzen.
 - **Durchgehende Aufnahmen eines Orts (`archive shots-at`)** — Findet alle durchgehenden Überflüge mit `<lat,lon>` im Bild. Abschnitte enden bei Punkten außerhalb des Bilds, Datenlücken über `1.5 s`, Telemetrieunterbrechungen und Wechseln des Bewegungssegments. Negative Koordinaten wie `-33.86,151.21` sind zulässig. Jeder Treffer enthält folgende Felder.
   - `startSec`, `endSec`, `durationSec` — Grenzen relativ zum Clip und Dauer in Sekunden (`s`).
@@ -316,7 +326,7 @@ drone-path archive export-tracks <out> [options]
 
 | Option | Befehle | Beschreibung |
 | --- | --- | --- |
-| `--in-bbox`, `--after`, `--before`, `--min-dist`, `--status`, `--segment-type`, `--min-smoothness` | Alle drei | Dieselben Clip- und Shotfilter wie `archive list`. |
+| `--in-bbox`, `--after`, `--before`, `--min-dist`, `--status`, `--media-type`, `--segment-type`, `--min-smoothness` | Alle drei | Dieselben Clip- und Shotfilter wie `archive list`. `export-markers` lehnt `--media-type photo` ab. |
 | `--archive-db <path>` | Alle drei | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--redact-launch <m>` | `export-map`, `export-tracks` | Geometrie innerhalb von `<m>` Metern um die erste und letzte indexierte GPS-Position jedes exportierten Flugs entfernen. |
 | `--include-gaze` | `export-map` | Geschätzte Kamerasichtflächen in die HTML-Karte aufnehmen. |
@@ -324,7 +334,8 @@ drone-path archive export-tracks <out> [options]
 
 - **Schnittmarker (`export-markers`)** — Erstellt aus passenden indexierten Shotsegmenten Marker für DaVinci Resolve als CSV (`.csv`) oder Final Cut Pro als XML 1.10 (`.fcpxml`). Die CSV-Datei enthält SMPTE-Zeitcodes (`#,Clip Name,In,Out,Duration,Marker Color,Marker Name,Notes`) mit Schutz vor Formeleinschleusung. FCPXML 1.10 schreibt `<asset-clip>`-Einträge mit `<marker>`-Tags, `file://`-URLs für Medien und Bilddauern als Brüche.
 - **HTML-Karten (`export-map`)** — Erstellt eine eigenständige `.html`-Datei mit der gewählten Geometrie, eingefärbt nach erkanntem Flug. Die Karte startet mit OpenTopoMap. Wähle im Ebenenmenü **Esri imagery** oder **No basemap**. Esri-Bilder erfordern einen [ArcGIS-API-Schlüssel](https://developers.arcgis.com/maplibre-gl-js/maps/raster-tile-basemaps/display-multiple-basemap-layers/) mit der Berechtigung **Location services > Basemaps > Static basemap tiles**. Bei Referrer-Beschränkung musst du die Datei über eine erlaubte HTTP(S)-Quelle bereitstellen. Lokale Dateien senden keinen HTTP-Referrer. Gib den Schlüssel in der Kartenansicht ein. Sie sendet ihn mit Kachelanfragen an Esri und fragt nach dem Neuladen erneut danach. Bei Online-Basiskarten erhält der Anbieter Anfragen für das betrachtete Gebiet. `--offline` verhindert Kachelanfragen schon beim ersten Laden. Spuren und exportierte Sichtflächen bleiben offline sichtbar.
-- **Gemeinsame Spuren (`export-tracks`)** — Schreibt `.gpx`, `.geojson`, `.kml` oder `.kmz` mit Fluggruppen und Segmentgrenzen. Spuren werden am Gegenmeridian geteilt. Da das Archiv vereinfachte Spuren und cliprelative Zeiten speichert, entfallen absolute Höhen und UTC-Zeitstempel.
+- **Gemeinsame Spuren (`export-tracks`)** — Schreibt `.gpx`, `.geojson`, `.kml` oder `.kmz` mit Fluggruppen und Segmentgrenzen. Spuren werden am Gegenmeridian geteilt. Da das Archiv vereinfachte Spuren und cliprelative Zeiten speichert, entfallen bei Videospuren absolute Höhen und UTC-Zeitstempel.
+- **Fotopositionen** — `export-tracks` schreibt GPX-Wegpunkte oder GeoJSON-/KML-Punkte, je nach Daten mit Aufnahmezeit, Höhe und Gimbalwinkeln. `export-map` zeigt Fotodetails beim Anklicken eines Markers. Ein Flug mit nur einem Foto hat nur eine GPS-Position. Jeder Schutzradius über null um den Startpunkt entfernt diesen Punkt aus dem Export.
 - **Startbereich verbergen (`--redact-launch <m>`)** — Maßgeblich sind die indexierten Endpunkte des gesamten Flugs, auch wenn Filter erste oder letzte Clips ausschließen. Bei positivem Radius entfallen in HTML-Karten auch Kamerasichtflächen und Clipbeschriftungen. Der Index bleibt unverändert. Beginnt die Aufnahme nach dem Start oder endet sie vor der Landung, kann die restliche Route das Fluggebiet weiterhin verraten.
 
 ### Schärfeverläufe analysieren und abfragen
@@ -385,22 +396,23 @@ Startet einen stdio-Server für das Model Context Protocol (MCP) mit JSON-RPC 2.
 
 | Werkzeug | Zweck | Wichtige Argumente |
 | --- | --- | --- |
-| `archive_scan` | MP4-Ordner indexieren und Anzahlen je Status sowie eine Seite gescannter Einträge liefern | `dirs`, `recurse?`, `prune?`, `limit?` (1–1000, Standard 100), `offset?` |
-| `archive_list_clips` | Eine Seite passender indexierter Clips auflisten | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `segmentType?`, `minSmoothness?`, `tags?`, `limit?` (1–1000, Standard 100), `offset?` |
+| `archive_scan` | Ordner mit MP4-Videos und DJI-Fotos (JPEG/DNG) indexieren und Anzahlen je Status sowie eine Seite gescannter Einträge liefern | `dirs`, `recurse?`, `prune?`, `limit?` (1–1000, Standard 100), `offset?` |
+| `archive_list_clips` | Eine Seite passender indexierter Videos und Fotos auflisten | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `mediaType?` (`video` \| `photo` \| `all`), `segmentType?`, `minSmoothness?`, `tags?`, `limit?` (1–1000, Standard 100), `offset?` |
 | `archive_list_flights` | Eine Seite passender Clips nach erkannten Flügen gruppieren | Filter wie `archive_list_clips`, `limit?` (Flüge, 1–1000, Standard 100), `offset?` |
-| `archive_find_at_point` | Clips mit Überflug nahe einer Koordinate oder Sicht auf sie finden | `lat`, `lon`, `radiusM?`, `includeGaze?` |
-| `archive_find_shots_at_point` | Zusammenhängende Shots mit der Koordinate im Bild finden | `lat`, `lon`, `minDurationSec?`, `segmentType?`, `minSmoothness?`, `sortBy?` (`duration` \| `smoothness` \| `closest-to-center`), `availability?`, `tags?`, `limit?` (1–1000, Standard 100), `offset?` |
-| `archive_list_segments` | Eine Seite passender Bewegungssegmente nach Ruhigkeit sortieren | Filter wie `archive_list_clips`, `limit?` (Segmente, 1–1000, Standard 100), `offset?` |
+| `archive_find_at_point` | Videos oder Fotos in der Nähe oder mit Blick auf die Koordinate finden | `lat`, `lon`, `radiusM?`, `includeGaze?`, `mediaType?` (`video` \| `photo` \| `all`) |
+| `archive_find_shots_at_point` | Zusammenhängende Shots oder Fotos mit der Koordinate im Bild finden | `lat`, `lon`, `minDurationSec?`, `segmentType?`, `minSmoothness?`, `sortBy?` (`duration` \| `smoothness` \| `closest-to-center`), `availability?`, `mediaType?` (`video` \| `photo` \| `all`), `tags?`, `limit?` (1–1000, Standard 100), `offset?` |
+| `archive_list_segments` | Eine Seite passender Bewegungssegmente nach Ruhigkeit sortieren (nur Videos) | Filter wie `archive_list_clips`, `limit?` (Segmente, 1–1000, Standard 100), `offset?` |
 | `archive_tag_clip` | Tags zu einer indexierten Aufnahme hinzufügen | `clipPath`, `tags` (nicht leeres Array von Zeichenketten) |
 | `archive_untag_clip` | Tags von einer indexierten Aufnahme entfernen | `clipPath`, `tags` (nicht leeres Array von Zeichenketten) |
 | `archive_analyze_sharpness` | Schärfe des gesamten Clips analysieren und Verlauf in SQLite speichern | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
 | `archive_get_sharpness` | Gespeicherte Schärfeverläufe offline abfragen (begrenzt) oder als vollständiges NDJSON exportieren | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, Standard 200), `offset?`, `outPath?` |
-| `clip_get_telemetry` | Clip prüfen und Telemetrieübersicht, Shotsegmente und Spurproben liefern | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, Standard 100) |
+| `clip_get_telemetry` | Telemetrie und Spurproben eines Videos oder DJI-Fotos sowie Shotsegmente (nur Videos) liefern | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, Standard 100) |
 | `clip_extract_keyframes` | JPEG-Bilder, Telemetriedaten und optional Schärfewerte extrahieren | `videoPath`, `at` (Zeichenkette oder Array), `maxWidth?`, `outDir?`, `sharpness?` |
 | `clip_extract_contact_sheet` | Gekacheltes JPEG-Kontaktblatt mit optionalen Zeitstempeln und Kachelmetadaten erzeugen | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
 | `export_markers` | DaVinci-Resolve-CSV- oder FCPXML-Marker aus Zeitbereichen oder Archivfiltern schreiben | `outputPath`, `ranges?` oder `filters?` |
 | `render_map_video` | Kartenvideos mit Flugspur rendern und optional Spuren exportieren | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (veraltet), `outroSec?` (veraltet), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 
+- **Fotos per MCP** — Übergib den Fotopfad in `videoPath` an `clip_get_telemetry`. Suche mit `mediaType: "photo"`. Lass dabei in `archive_list_clips` und `archive_list_flights` die Filter `segmentType` und `minSmoothness` weg. `archive_list_segments` erfordert Videos.
 - **Ergebnisse** — Jeder erfolgreiche Aufruf liefert das vollständige Ergebnis als `structuredContent`. Der einzeilige Text fasst Einzelwerte und Arraylängen zusammen. `archive_scan`, `archive_list_clips`, `archive_list_flights`, `archive_find_at_point`, `archive_find_shots_at_point` und `archive_list_segments` lassen die Clipgeometrie `track` weg. Nutze `clip_get_telemetry` für Spurproben. Alle außer `archive_find_at_point` liefern `total` (alle Treffer), `count` (Einträge dieser Seite), `limit`, `offset` und `truncated` (weitere Einträge vorhanden). `archive_scan` liefert außerdem `statuses` mit der Anzahl gescannter Einträge je Status (`ok`, `no-telemetry`, `no-gps`, `error`).
 - **Aufnahme-Tags** — Die Listenwerkzeuge des Archivs und `archive_find_shots_at_point` verlangen alle Zeichenketten in `tags` als exakte Tags ohne Beachtung der Großschreibung. Indexierte Clips enthalten ihr Array `tags`. Tag-Werkzeuge liefern nach der Änderung den aktuellen Stand `{ clipPath, tags }`.
 - **Shots an einem Punkt (`archive_find_shots_at_point`)** — Prüft `--allow-root` vor der Zählung und Seiteneinteilung mit `limit`/`offset`, auch für Offlineclips unter einem erlaubten Pfad. Clips außerhalb erscheinen daher weder in `total` noch in `count` oder `truncated`. Jeder Eintrag in `shots` nutzt dieselben Felder und Einheiten wie [`drone-path archive shots-at`](#aufnahmebibliothek-abfragen) (`startSec`, `endSec`, `durationSec`, `motionType`, `smoothness`, `meanCenterDistancePct`, `framingStability`, `closestSampleTimeSec`, `availability`, `clipKey` und `clip` ohne `track`). Dieselben Grenzen der 1-Hz-Lochkameraschätzung und dasselbe Offlineverhalten gelten. Rufe beispielsweise `archive_find_shots_at_point` mit `{ "lat": 46.7554, "lon": 14.4532, "minDurationSec": 4, "minSmoothness": 0.8, "sortBy": "closest-to-center", "limit": 10, "offset": 0 }` auf und übergib dann `clip.path` und `closestSampleTimeSec` eines verfügbaren Treffers an `clip_extract_keyframes` (`at: [30]`), um das Bild zu prüfen.

@@ -20,9 +20,11 @@ Elige **Ver → Configuración de la aplicación → Idioma**. La interfaz y el 
 
 ## Abrir una grabación
 
-La aplicación abre el [Archivo](archive.md) y vuelve a analizar las carpetas vigiladas en segundo plano. Elige **Abrir archivo…** en la barra lateral, **Archivo → Abrir…** o `Ctrl+O`. Si la última carpeta sigue disponible, el selector se abre allí. Para indexar una carpeta, usa **Añadir carpeta…** en la barra vacía o **Archivo → Abrir carpeta…**.
+La aplicación abre el [Archivo](archive.md) y vuelve a analizar las carpetas vigiladas en segundo plano. Para abrir un vídeo MP4, elige **Abrir archivo…** en la barra lateral, **Archivo → Abrir…** o `Ctrl+O`. Si la última carpeta sigue disponible, el selector se abre allí. Para indexar una carpeta, usa **Añadir carpeta…** en la barra vacía o **Archivo → Abrir carpeta…**.
 
 ![Archivo vacío con las opciones de añadir carpeta y abrir archivo](../../images/app-empty-workspace.jpg)
+
+**Abrir una foto:** En [Atlas](archive.md), selecciona **Añadir carpeta…**, elige **Fotos** y abre un JPEG. El **Reproductor** muestra la imagen fija y, si hay datos GPS, su posición en el mapa. La línea de tiempo, las tomas y Map Studio solo están disponibles para vídeos. Atlas puede indexar los metadatos DNG. Usa un JPEG para ver la imagen.
 
 ## Revisar un vuelo
 
@@ -72,7 +74,7 @@ Requiere internet y WebGL2. Si falla, usa 2D. El relieve procede de [Mapterhorn]
 
 Activa esta capa opcional de [OpenStreetMap](https://www.openstreetmap.org/copyright). Sin alturas se estiman 3 m por planta o 6 m sin número de plantas, y alturas variables para la vegetación. La caché guarda ocho consultas durante 24 horas. Si falta una, se envían los límites de la zona con hasta 500 m de margen, sin audio ni vídeo, a [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy) y después [VK Maps en Rusia](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). Si falla o la zona es demasiado grande, continúa sin la capa o actívala de nuevo para reintentar.
 
-![Edificios y árboles junto al recorrido en 3D](../../images/app-review-3d.jpg)
+![Árboles junto al recorrido en 3D](../../images/app-review-3d.jpg)
 
 ## Exportar vídeo
 

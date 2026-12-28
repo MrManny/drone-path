@@ -3,9 +3,9 @@
 [Official website](https://dronepath.dev/)
 
 Render flight-path map videos from DJI drone recordings (DJI Neo 2 and similar):
-the actual flight path on a 2D or 3D map, ready to overlay over the drone recording.
-You can also index a local recording library, search flights by location or camera
-gaze, export combined tracks or standalone HTML maps with selectable basemaps, and
+overlay the route on your footage or review the flight in 2D or 3D in Player.
+You can also index videos and photos, search by location or camera view,
+export combined tracks or standalone HTML maps with selectable basemaps, and
 expose your library to AI agents via CLI or an MCP server.
 
 ![DJI footage near Hochosterwitz Castle alongside a satellite map with a growing flight trail, heading, altitude, and speed](docs/images/hochosterwitz-flight-path.webp)
@@ -13,10 +13,11 @@ expose your library to AI agents via CLI or an MCP server.
 *DJI footage near Hochosterwitz Castle, Austria, next to the synchronized
 satellite map video rendered by Drone Path.*
 
-Drone Path reads geo-coordinates from DJI's telemetry in two ways:
+Drone Path reads GPS coordinates from DJI media:
 
 - **Embedded CAM meta (DVTM)** (DJI's protobuf stream) when the recording has one.
 - **`.SRT` sidecar** next to the recording when no CAM meta stream is present.
+- **Photo metadata** from embedded DJI XMP or EXIF in JPEG and DNG files.
 
 It is a CLI tool first so scripts and agents can drive it, paired with a
 [desktop app](docs/user/desktop-app.md) for humans to browse a multi-clip
@@ -50,15 +51,16 @@ options.
 
 ### Recording library & spatial search (`archive`)
 
-Index a local folder of MP4 drone recordings into a local SQLite archive to query
-flights, kinematic shot segments, and camera footprints, or export combined maps
-and tracks:
+Index MP4 videos and DJI photos (`.jpg`, `.jpeg`, `.dng`) in a local SQLite archive.
+Find photos by location, tag, or date, or [browse photo pins in Atlas](docs/user/archive.md).
+Track exports include geotagged photos as waypoints.
 
 ```sh
 # Index a folder recursively (rescans reuse unchanged clips)
 npx drone-path archive scan <folder> --recurse --json
 
-# List clips, disconnected media, or consecutive clips grouped into flights
+# List photos, offline recordings, or recordings grouped into flights
+npx drone-path archive list --media-type photo --json
 npx drone-path archive list --status offline --json
 npx drone-path archive list --group-by flight
 
@@ -176,7 +178,7 @@ desktop app as offline help:
 | --- | --- | --- |
 | [`packages/core`](packages/core/) | `drone-path-core` | Telemetry extraction (DVTM & SRT), spatial/gaze math, track & NLE exports, and tool discovery |
 | [`packages/archive`](packages/archive/) | `drone-path-archive` | Recording library indexing, spatial/gaze queries, flight grouping, and archive exports |
-| [`packages/engine`](packages/engine/) | `drone-path-engine` | Option vocabulary, map tiles, headless browser rendering, and video pipeline |
+| [`packages/engine`](packages/engine/) | `drone-path-engine` | Option vocabulary, map tiles, native Canvas rendering, and video pipeline |
 | [`packages/cli`](packages/cli/) | `drone-path` | The `drone-path` command (`render`, `archive`, `mcp`, `extract-frame`, `contact-sheet`) and typed CLI API |
 | [`packages/tooling`](packages/tooling/) | `drone-path-tooling` | Manual, JSON schema, CLI reference, and build identity generators |
 | [`apps/desktop`](apps/desktop/) | `drone-path-desktop` | Electron shell, Next.js UI, localization catalogs, and desktop packaging |
