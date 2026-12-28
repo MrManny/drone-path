@@ -250,7 +250,7 @@ it('exports matching archive shot segments as DaVinci Resolve CSV and FCPXML mar
   );
 });
 
-it('exports photos as point/waypoint geometry alongside video tracks across GeoJSON, GPX, KML, and HTML map', () => {
+function mixedFixture() {
   const dir = tmpDir();
   const db = path.join(dir, 'archive.sqlite');
   const store = new ArchiveStore(db);
@@ -285,7 +285,11 @@ it('exports photos as point/waypoint geometry alongside video tracks across GeoJ
   } finally {
     store.close();
   }
+  return { dir, db };
+}
 
+it('exports photos as point/waypoint geometry alongside video tracks across GeoJSON, GPX, KML, and HTML map', () => {
+  const { dir, db } = mixedFixture();
   const geojsonOut = path.join(dir, 'mixed.geojson');
   exportArchiveTracks(db, geojsonOut);
   const geojson = JSON.parse(fs.readFileSync(geojsonOut, 'utf8')) as {
@@ -331,4 +335,21 @@ it('exports photos as point/waypoint geometry alongside video tracks across GeoJ
   expect(html).toContain('"mediaType":"photo"');
   expect(html).toContain('"gimbalPitchDeg":-90');
   expect(html).toContain('DJI_0010.JPG');
+});
+
+it.for([
+  ['photo', { waypoints: 1, tracks: 0 }, 'DJI_0010.JPG', 'DJI_0001.MP4'],
+  ['video', { waypoints: 0, tracks: 1 }, 'DJI_0001.MP4', 'DJI_0010.JPG'],
+] as const)('restricts track and map exports to %s media', ([mediaType, counts, kept, dropped]) => {
+  const { dir, db } = mixedFixture();
+  const gpxOut = path.join(dir, 'filtered.gpx');
+  exportArchiveTracks(db, gpxOut, { filters: { mediaType } });
+  const gpx = fs.readFileSync(gpxOut, 'utf8');
+  expect({ waypoints: gpx.match(/<wpt /gu)?.length ?? 0, tracks: gpx.match(/<trk>/gu)?.length ?? 0 }).toEqual(counts);
+
+  const htmlOut = path.join(dir, 'filtered.html');
+  exportArchiveMap(db, htmlOut, { filters: { mediaType } });
+  const html = fs.readFileSync(htmlOut, 'utf8');
+  expect(html).toContain(kept);
+  expect(html).not.toContain(dropped);
 });

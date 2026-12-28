@@ -44,11 +44,12 @@ function exportFlights(
   const segmentFilter = segmentFilterOf(filters);
   return withArchiveStore(db, (store) => {
     const { clips, endpoints } = store.readExportCandidates(
-      filters.bbox, filters.availability,
+      {
+        bbox: filters.bbox, availability: filters.availability, mediaType: filters.mediaType,
+        segmentFilter, tags: filters.tags, flightIds, clipKeys,
+      },
       ({ record }) => matchesMetadata(record, filters),
-      { redact, includeGaze: includeGaze && !redact, flightIds, clipKeys },
-      segmentFilter,
-      filters.tags,
+      { redact, includeGaze: includeGaze && !redact },
     );
     const redactTrack = launchRedactor(endpoints, redactLaunchM);
     const flights = groupFlightMembers(clips);

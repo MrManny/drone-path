@@ -337,9 +337,9 @@ describe('photo indexing and querying', () => {
       expect(listArchive(store, { bbox, mediaType: 'photo' }).map((c) => c.path)).toEqual([photoPath]);
       expect(listArchive(store, { bbox, mediaType: 'video' }).map((c) => c.path)).toEqual([videoPath]);
 
-      expect(nearArchive(store, { lat, lon }, 50, true, undefined, true, 'photo').map((h) => h.clip.path))
+      expect(nearArchive(store, { lat, lon }, { radiusM: 50, includeGaze: true, mediaType: 'photo' }).map((h) => h.clip.path))
         .toContain(photoPath);
-      expect(nearArchive(store, { lat, lon }, 50, true, undefined, true, 'video').every((h) => h.clip.mediaType === 'video'))
+      expect(nearArchive(store, { lat, lon }, { radiusM: 50, includeGaze: true, mediaType: 'video' }).every((h) => h.clip.mediaType === 'video'))
         .toBe(true);
 
       const allShots = findShotsAtPoint(store, { lat, lon });
