@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type * as Leaflet from 'leaflet';
 
+import { archivePosterUrlFor } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
 import { clusterArchiveClips } from '../lib/archivecluster.js';
 import type { ArchiveClusterResult, ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
@@ -124,17 +125,42 @@ export function useStartMarkers(
       const existing = layers.get(key);
       // Keep native focus while viewport queries replace overview tracks with detail.
       const isPhotoItem = !cluster && item.clip.mediaType === 'photo';
+      const isOffline = clipPaths.every((path) => itemByPath.get(path)?.clip.availability === 'offline');
+      const showPhotoThumb = isPhotoItem && !isOffline;
       const button = existing?.button ?? document.createElement('button');
       button.type = 'button';
-      button.className = `archive-start-button${cluster ? ' is-cluster' : ''}${isPhotoItem ? ' is-photo' : ''}`;
+      button.className = `archive-start-button${cluster ? ' is-cluster' : ''}${isPhotoItem ? ' is-photo' : ''}${showPhotoThumb ? ' has-thumb' : ''}`;
       button.title = cluster
         ? t('archiveWorkspace.recordingCount', { count: clipPaths.length })
         : isPhotoItem
           ? t('archiveMap.photoPin', { name: leafName(item.clip.path) })
           : t('archiveMap.recordingStart', { name: leafName(item.clip.path) });
       button.setAttribute('aria-label', button.title);
-      if (cluster) button.textContent = String(clipPaths.length);
-      button.dataset.offline = String(clipPaths.every((path) => itemByPath.get(path)?.clip.availability === 'offline'));
+      if (cluster) {
+        button.textContent = String(clipPaths.length);
+      } else if (showPhotoThumb) {
+        const posterUrl = archivePosterUrlFor(item.clip.path);
+        let img = button.querySelector<HTMLImageElement>('img.archive-start-thumb');
+        if (!img) {
+          button.textContent = '';
+          img = document.createElement('img');
+          img.className = 'archive-start-thumb';
+          img.alt = '';
+          img.decoding = 'async';
+          img.loading = 'lazy';
+          img.onerror = () => {
+            img?.remove();
+            button.classList.remove('has-thumb');
+          };
+          button.appendChild(img);
+        }
+        if (img.getAttribute('src') !== posterUrl) {
+          img.setAttribute('src', posterUrl);
+        }
+      } else {
+        button.textContent = '';
+      }
+      button.dataset.offline = String(isOffline);
       if (isPhotoItem) button.dataset.mediaType = 'photo';
       else delete button.dataset.mediaType;
       const highlight = () => {
@@ -182,9 +208,11 @@ export function useStartMarkers(
       if (existing) {
         existing.marker.setLatLng(position);
       } else {
+        const size: [number, number] = showPhotoThumb ? [36, 36] : [28, 28];
+        const anchor: [number, number] = showPhotoThumb ? [18, 18] : [14, 14];
         const marker = L.marker(position, {
           pane: START_PANE, keyboard: false, bubblingMouseEvents: true,
-          icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: [28, 28], iconAnchor: [14, 14] }),
+          icon: L.divIcon({ className: 'archive-start-icon', html: button, iconSize: size, iconAnchor: anchor }),
         }).addTo(group);
         layers.set(key, { button, marker });
       }
