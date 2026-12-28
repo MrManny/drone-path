@@ -14,8 +14,10 @@
   Select a photo marker on an exported HTML map to see available altitude
   and gimbal data.
 - **Updated:** Map video export uses native Canvas instead of a browser.
-  Library callers now pass scene data instead of HTML to `renderVideo` and
-  filter objects to `nearArchive` and `ArchiveStore` queries.
+- **Updated:** **Library migration:** Replace positional filters in
+  `nearArchive` and `ArchiveStore` queries with options objects. Old calls
+  can silently use default filters. Pass `sceneData` to `renderVideo`;
+  calls that supply only `html` will fail.
 
 ### CLI
 

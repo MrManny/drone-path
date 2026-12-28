@@ -13,8 +13,9 @@
   and gimbal data.
 - **New:** Use `summarizePhotoTelemetry` to get the same sample, bounds,
   and telemetry summary as the scanner.
-- **Updated:** Pass options to `nearArchive` as an object, for example
-  `nearArchive(db, point, { radiusM: 100, mediaType: 'photo' })`. The
+- **Updated:** Replace `nearArchive(db, point, 500, true)` with
+  `nearArchive(db, point, { radiusM: 500, includeGaze: true })`.
+  Otherwise the search defaults to 100 meters without camera views. The
   `ArchiveStore` methods `listClips`, `listClipOverviews`, `readExportCandidates`,
   `readNearCandidates`, and `readNearSelection` also take filter objects
   instead of positional filters.
