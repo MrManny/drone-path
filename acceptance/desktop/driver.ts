@@ -39,6 +39,7 @@ import { anyTranslationOf } from './locales.js';
 import { answerNativeDialog, installNativeDialogs, unusedDialogAnswers } from './nativedialogs.js';
 
 const MAIN_SCRIPT = path.join(REPO_ROOT, 'apps', 'desktop', 'app', 'main.mjs');
+const PERFORMANCE_PRELOAD = path.join(import.meta.dirname, 'performancepreload.js');
 const require = createRequire(import.meta.url);
 const POINT_MARKER_FILL: readonly [number, number, number] = [0xe8, 0x7f, 0x54];
 const POINT_MARKER_RING: readonly [number, number, number] = [0xe8, 0xe8, 0xe8];
@@ -222,7 +223,7 @@ export class DesktopAppDriver {
 
     const app = await _electron.launch({
       executablePath,
-      args: [MAIN_SCRIPT, `--user-data-dir=${workspace.chromiumUserDataDir}`],
+      args: ['-r', PERFORMANCE_PRELOAD, MAIN_SCRIPT, `--user-data-dir=${workspace.chromiumUserDataDir}`],
       cwd: REPO_ROOT,
       env: workspace.env,
       timeout: LAUNCH_WAIT_MS,

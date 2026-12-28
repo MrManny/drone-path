@@ -1,6 +1,8 @@
 import type { PageVideo } from '../../shared/ipc.js';
 import { clampFrame, frameFromMediaTime, frameMidTime } from './frametime.js';
 
+const SEEK_LANDING_TOLERANCE_SEC = 0.5;
+
 interface FrameDriverOpts {
   video: HTMLVideoElement;
   meta: PageVideo;
@@ -34,11 +36,18 @@ export function createFrameDriver(opts: FrameDriverOpts): FrameDriver {
     video.currentTime = frameMidTime(i, fps);
   }
 
+  // A frame decoded before a seek can still be presented during it; following it
+  // would rewind the playhead. The landing frame can also arrive before
+  // `seeking` clears, so only frames far from the seek position are stale.
+  function predatesSeek(mediaTime: number): boolean {
+    return video.seeking && Math.abs(mediaTime - video.currentTime) > SEEK_LANDING_TOLERANCE_SEC;
+  }
+
   // The presented frame's mediaTime maps to the frame index via floor: round
   // would make the map lead the footage by half a frame.
   function onPresentedFrame(_now: number, meta_: { mediaTime: number }): void {
     if (!running) return;
-    commit(frameFromMediaTime(meta_.mediaTime, fps, frames));
+    if (!predatesSeek(meta_.mediaTime)) commit(frameFromMediaTime(meta_.mediaTime, fps, frames));
     presentedId = video.requestVideoFrameCallback(onPresentedFrame);
   }
   const usePresented = typeof video.requestVideoFrameCallback === 'function';
