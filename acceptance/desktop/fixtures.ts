@@ -85,18 +85,7 @@ const ALLOWED_ENV_KEYS = new Set([
   'COLORTERM',
   'DRONEPATH_FFMPEG',
   'DRONEPATH_FFPROBE',
-  'PLAYWRIGHT_BROWSERS_PATH',
 ]);
-
-/** Playwright's browser cache for the real user, which the isolated HOME would otherwise hide from video export. */
-function userPlaywrightBrowsersPath(): string {
-  const home = os.homedir();
-  if (process.platform === 'win32') {
-    return path.join(process.env['LOCALAPPDATA'] ?? path.join(home, 'AppData', 'Local'), 'ms-playwright');
-  }
-  if (process.platform === 'darwin') return path.join(home, 'Library', 'Caches', 'ms-playwright');
-  return path.join(process.env['XDG_CACHE_HOME'] ?? path.join(home, '.cache'), 'ms-playwright');
-}
 
 export function computeBbox(points: readonly { lat: number; lon: number }[]): Bbox {
   const lats = points.map((p) => p.lat);
@@ -192,7 +181,6 @@ export class DesktopFixtureWorkspace {
     env['XDG_CONFIG_HOME'] = xdgConfigHome;
     env['XDG_CACHE_HOME'] = xdgCacheHome;
     env['DRONEPATH_TILE_CACHE'] = this.tileCacheDir;
-    env['PLAYWRIGHT_BROWSERS_PATH'] ??= userPlaywrightBrowsersPath();
     this.env = env;
     this.writeAppState();
   }

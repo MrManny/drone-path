@@ -1,253 +1,15 @@
-import crypto from 'node:crypto';
-import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import type { Writable } from 'node:stream';
+import { Worker } from 'node:worker_threads';
 
-import type { LaunchOptions } from 'playwright-core';
-
-import { MIME } from './assets.js';
-import { ERR_RENDER_CANCELED, errorMessage } from 'drone-path-core/errors';
-import { RENDERER_DIR, serveAsset } from './serve.js';
-import type { CaptureFormat, Codec, EncodeSettings, Quality, MapStyle, RenderConfig } from './config.js';
+import { ERR_RENDER_CANCELED } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
+import type { CaptureFormat, Codec, EncodeSettings, Quality, MapStyle, RenderConfig } from './config.js';
 import type { LogFn } from './logging.js';
 import { renderCanceledError } from './render-cancellation.js';
-
-const PAGE_LOAD_TIMEOUT_MS = 60000;
-const MIN_MAX_FRAME_BYTES = 4 * 1024 * 1024;
-const FRAME_HEADER_OVERHEAD_BYTES = 65536;
-
-class PayloadTooLargeError extends Error {
-  constructor() {
-    super('frame payload too large');
-  }
-}
-
-interface FrameSink {
-  onFrame: ((index: number, buf: Buffer) => void) | null;
-}
-
-interface ServerHandle {
-  server: http.Server;
-  url: string;
-}
-
-function readRequestBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    let rejected = false;
-    req.on('data', (chunk: Buffer) => {
-      if (rejected) return;
-      total += chunk.length;
-      if (total > maxBytes) {
-        rejected = true;
-        req.resume();
-        reject(new PayloadTooLargeError());
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (!rejected) resolve(Buffer.concat(chunks));
-    });
-    req.on('error', (err) => {
-      if (!rejected) reject(err);
-    });
-  });
-}
-
-function startServer({
-  html,
-  style,
-  tileCache,
-  frameSink,
-  frameToken,
-  maxFrameBytes,
-  log,
-}: {
-  html: string;
-  style: MapStyle;
-  tileCache: string;
-  frameSink: FrameSink;
-  frameToken: string;
-  maxFrameBytes: number;
-  log?: LogFn;
-}): Promise<ServerHandle> {
-  const server = http.createServer((req, res) => {
-    let url: string;
-    try {
-      url = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    } catch {
-      res.writeHead(400, { 'Content-Type': 'text/plain' });
-      res.end('bad request');
-      return;
-    }
-    if (req.method === 'POST' && url.startsWith('/frame/')) {
-      const provided = req.headers['x-frame-token'];
-      const providedStr = typeof provided === 'string' ? provided : '';
-      const expectedBuf = Buffer.from(frameToken);
-      const providedBuf = Buffer.from(providedStr);
-      if (
-        providedBuf.length !== expectedBuf.length ||
-        !crypto.timingSafeEqual(providedBuf, expectedBuf)
-      ) {
-        req.resume();
-        res.writeHead(403, { 'Content-Type': 'text/plain' });
-        res.end('forbidden');
-        return;
-      }
-      const idx = Number(url.slice('/frame/'.length));
-      if (!Number.isInteger(idx) || idx < 0) {
-        req.resume();
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
-        res.end('invalid frame index');
-        return;
-      }
-      if (!frameSink.onFrame) {
-        req.resume();
-        res.writeHead(503, { 'Content-Type': 'text/plain' });
-        res.end('encoder not ready');
-        return;
-      }
-      const declaredLen = Number(req.headers['content-length']);
-      if (Number.isFinite(declaredLen) && declaredLen > maxFrameBytes) {
-        req.resume();
-        res.writeHead(413, { 'Content-Type': 'text/plain' });
-        res.end('payload too large');
-        return;
-      }
-      void readRequestBody(req, maxFrameBytes)
-        .then((buf) => {
-          const handler = frameSink.onFrame;
-          if (!handler) {
-            res.writeHead(503, { 'Content-Type': 'text/plain' });
-            res.end('encoder not ready');
-            return;
-          }
-          handler(idx, buf);
-          res.writeHead(200);
-          res.end();
-        })
-        .catch((err: unknown) => {
-          if (!res.headersSent) {
-            const status = err instanceof PayloadTooLargeError ? 413 : 500;
-            res.writeHead(status, { 'Content-Type': 'text/plain' });
-            res.end(errorMessage(err));
-          }
-        });
-      return;
-    }
-    if (url === '/' || url === '/index.html') {
-      res.writeHead(200, { 'Content-Type': MIME['.html'] });
-      res.end(html);
-      return;
-    }
-    if (serveAsset(url, res, { style, tileCache, rendererDir: RENDERER_DIR })) return;
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end('not found');
-  });
-  return new Promise((resolve, reject) => {
-    const onListenError = (err: Error): void => {
-      reject(new Error(`local render server error: ${err.message}`, { cause: err }));
-    };
-    server.once('error', onListenError);
-    server.listen(0, '127.0.0.1', () => {
-      server.off('error', onListenError);
-      server.on('error', (err: Error) => {
-        log?.(`render server error: ${err.message}`);
-      });
-      const addr = server.address();
-      const port = addr && typeof addr === 'object' ? addr.port : 0;
-      resolve({ server, url: `http://127.0.0.1:${port}/` });
-    });
-  });
-}
-
-export interface RenderScreenshotOptions {
-  type?: 'png' | 'jpeg';
-  quality?: number;
-  animations?: 'disabled' | 'allow';
-  timeout?: number;
-}
-
-export interface RenderPage {
-  goto(url: string, options: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<unknown>;
-  waitForFunction(fn: string, arg: null, options: { timeout: number }): Promise<unknown>;
-  evaluate<Arg>(fn: (arg: Arg) => Promise<void>, arg: Arg): Promise<unknown>;
-  screenshot(options: RenderScreenshotOptions): Promise<Buffer>;
-  close(): Promise<void>;
-}
-
-export interface RenderBrowser {
-  newPage(options: { viewport: { width: number; height: number }; deviceScaleFactor: number }): Promise<RenderPage>;
-  close(): Promise<void>;
-}
-
-export interface FallbackBrowserLauncher {
-  label: string;
-  launch: () => Promise<RenderBrowser>;
-}
-
-let fallbackBrowserLauncher: FallbackBrowserLauncher | null = null;
-
-/**
- * Registers an optional fallback browser launcher (for example, Electron's
- * bundled Chromium in packaged Desktop `--mcp` mode) used when no explicit
- * `--browser` path is configured and system Chrome/Edge/Playwright are absent.
- */
-export function registerFallbackBrowserLauncher(
-  launcher: FallbackBrowserLauncher | null,
-): void {
-  fallbackBrowserLauncher = launcher;
-}
-
-interface LaunchAttempt {
-  executablePath?: string;
-  channel?: string;
-}
-
-export async function launchBrowser(
-  log: (msg: string) => void,
-  browserPath: string | null,
-  deps: { launchChromium?: (options: LaunchOptions) => Promise<RenderBrowser> } = {},
-): Promise<RenderBrowser> {
-  const launchChromium =
-    deps.launchChromium ??
-    (async (options: LaunchOptions): Promise<RenderBrowser> => {
-      const { chromium } = await import('playwright-core');
-      return chromium.launch(options);
-    });
-  const attempts: LaunchAttempt[] = [];
-  if (browserPath) attempts.push({ executablePath: browserPath });
-  attempts.push({ channel: 'chrome' }, { channel: 'msedge' }, {});
-  const attemptErrors: unknown[] = [];
-  for (const opt of attempts) {
-    try {
-      const browser = await launchChromium({ headless: true, ...opt });
-      log(`browser: ${opt.executablePath ?? opt.channel ?? 'playwright-registry'}`);
-      return browser;
-    } catch (e) {
-      attemptErrors.push(e);
-    }
-  }
-  if (!browserPath && fallbackBrowserLauncher) {
-    try {
-      const browser = await fallbackBrowserLauncher.launch();
-      log(`browser: ${fallbackBrowserLauncher.label}`);
-      return browser;
-    } catch (e) {
-      attemptErrors.push(e);
-    }
-  }
-  throw new Error(
-    `could not launch a Chromium browser (tried explicit path, channel=chrome, channel=msedge, playwright registry): ${errorMessage(attemptErrors[attemptErrors.length - 1])}. ` +
-      'Install Google Chrome or Microsoft Edge, run "npx playwright install chromium", ' +
-      'or pass --browser <path>.',
-    { cause: new AggregateError(attemptErrors, 'all browser launch attempts failed') },
-  );
-}
+import type { FrameMessage, RenderWorkerData } from './render-worker.js';
+import type { SceneData } from './renderer/scene.js';
 
 interface Encoder {
   stdin: Writable;
@@ -271,7 +33,9 @@ function ffmpegFilterForStyle(style: MapStyle): string | null {
 function spawnEncoder(
   ffmpeg: string,
   style: MapStyle,
+  { width, height }: Pick<SceneData, 'width' | 'height'>,
   fpsStr: string,
+  capture: CaptureFormat,
   encode: EncodeSettings,
   outPath: string,
 ): Encoder {
@@ -280,15 +44,18 @@ function spawnEncoder(
     encode.codec === 'h265' ? ['-c:v', 'libx265', '-tag:v', 'hvc1'] : ['-c:v', 'libx264'];
   const vf = ffmpegFilterForStyle(style);
   const filterArgs = vf ? ['-vf', vf] : [];
+  const inputArgs = capture === 'png'
+    ? ['-f', 'image2pipe', '-c:v', 'png']
+    : ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`];
   const ffmpegProcess = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y',
-    '-f', 'image2pipe', '-framerate', fpsStr, '-i', '-',
+    ...inputArgs, '-framerate', fpsStr, '-i', '-',
     ...filterArgs,
     ...codecArgs,
     '-preset', encode.preset,
     '-crf', String(CRF[encode.codec][encode.quality]),
-    '-pix_fmt', 'yuv420p', '-r', fpsStr,
-    '-movflags', '+faststart', outPath,
+    '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', fpsStr,
+    '-movflags', '+faststart+write_colr', outPath,
   ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
 
   let stderr = '';
@@ -458,17 +225,14 @@ export interface CaptureProgress {
 export interface RenderJobOptions
   extends Pick<
     RenderConfig,
-    | 'style'
     | 'tileCache'
-    | 'width'
-    | 'height'
     | 'workers'
     | 'capture'
     | 'codec'
     | 'quality'
     | 'preset'
   > {
-  html: string;
+  sceneData: SceneData;
   frames: number;
   fpsStr: string;
   outPath: string;
@@ -485,157 +249,9 @@ interface RenderProfile {
   emitMs: number;
 }
 
-interface RenderContext
-  extends Pick<
-    RenderJobOptions,
-    | 'style'
-    | 'width'
-    | 'height'
-    | 'frames'
-    | 'fpsStr'
-    | 'outPath'
-    | 'capture'
-    | 'codec'
-    | 'quality'
-    | 'preset'
-    | 'tools'
-  > {
-  // The job's optional knobs, resolved to concrete values at entry: same
-  // names and types, required here.
-  signal: RenderJobOptions['signal'];
-  log: NonNullable<RenderJobOptions['log']>;
-  onCapture: RenderJobOptions['onCapture'];
-}
-
-interface RenderStageEnv {
-  ctx: RenderContext;
-  url: string;
-  frameSink: FrameSink;
-  frameToken: string;
-  timing: RenderProfile;
-  workerCount: number;
-}
-
-interface FrameLoopState {
-  cursor: number;
-  capturesDone: number;
-  failed: boolean;
-}
-
-interface WorkerRun extends RenderContext {
-  active: RenderBrowser;
-  url: string;
-  frameToken: string;
-  stream: OrderedFrameStream;
-  timing: RenderProfile;
-}
-
-async function captureFrame(
-  run: WorkerRun,
-  loop: FrameLoopState,
-  uploadedFrames: Map<number, Buffer>,
-  page: RenderPage,
-  idx: number,
-): Promise<void> {
-  const captureStart = Date.now();
-  await page.evaluate(
-    (arg: { frame: number; capture: CaptureFormat; token: string }) =>
-      (
-        globalThis as unknown as {
-          __captureFrame: (n: number, format: CaptureFormat, token: string) => Promise<void>;
-        }
-      ).__captureFrame(arg.frame, arg.capture, arg.token),
-    { frame: idx, capture: run.capture, token: run.frameToken },
-  );
-  run.timing.captureMs += Date.now() - captureStart;
-
-  const buf = uploadedFrames.get(idx);
-  uploadedFrames.delete(idx);
-  if (!buf) throw new Error(`frame ${idx} was not uploaded`);
-
-  const done = ++loop.capturesDone;
-
-  // Submit outside the HTTP handler so Chromium's 6-connection per-origin pool
-  // never deadlocks when workers >= 7 upload out-of-order frames.
-  const emitStart = Date.now();
-  await run.stream.submit(idx, buf);
-  run.timing.emitMs += Date.now() - emitStart;
-
-  if (done % 100 === 0 || done === run.frames) {
-    run.log(`frames: ${done}/${run.frames} captured`);
-    run.onCapture?.({ done, total: run.frames });
-  }
-}
-
-async function workerLoop(
-  run: WorkerRun,
-  loop: FrameLoopState,
-  uploadedFrames: Map<number, Buffer>,
-  workerId: number,
-): Promise<void> {
-  const page = await run.active.newPage({
-    viewport: { width: run.width, height: run.height },
-    deviceScaleFactor: 1,
-  });
-  try {
-    await page.goto(run.url, { waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS });
-    await page.waitForFunction('window.__READY === true', null, { timeout: PAGE_LOAD_TIMEOUT_MS });
-    for (;;) {
-      if (loop.failed) return;
-      if (run.signal?.aborted) throw renderCanceledError();
-      const idx = loop.cursor++;
-      if (idx >= run.frames) break;
-      await captureFrame(run, loop, uploadedFrames, page, idx);
-    }
-  } finally {
-    await page.close().catch(() => {});
-  }
-  run.log(`worker ${workerId} done`);
-}
-
-async function runWorkers(
-  run: WorkerRun,
-  frameSink: FrameSink,
-  workerCount: number,
-): Promise<void> {
-  const loop: FrameLoopState = { cursor: 0, capturesDone: 0, failed: false };
-  const uploadedFrames = new Map<number, Buffer>();
-  frameSink.onFrame = (idx: number, buf: Buffer): void => {
-    uploadedFrames.set(idx, buf);
-  };
-
-  let firstError: unknown = null;
-  let hasError = false;
-  try {
-    const settled = await Promise.allSettled(
-      Array.from({ length: workerCount }, (_, i) =>
-        workerLoop(run, loop, uploadedFrames, i + 1).catch((e) => {
-          if (!hasError) {
-            hasError = true;
-            firstError = e;
-          }
-          loop.failed = true;
-          run.stream.abort(e);
-          throw e;
-        }),
-      ),
-    );
-    if (hasError) throw firstError;
-    const rejected = settled.find(
-      (r): r is PromiseRejectedResult => r.status === 'rejected',
-    );
-    if (rejected) throw rejected.reason;
-  } finally {
-    frameSink.onFrame = null;
-    uploadedFrames.clear();
-  }
-}
-
 async function finishEncode(
   encoder: Encoder,
   stream: OrderedFrameStream,
-  log: (msg: string) => void,
-  outPath: string,
 ): Promise<void> {
   await stream.flushReady();
   stream.end();
@@ -647,118 +263,119 @@ async function finishEncode(
   if (code !== 0) {
     throw new Error(`ffmpeg exited with code ${code}: ${encoder.stderrText().trim()}`);
   }
-  log(`encoded: ${outPath}`);
 }
 
-function formatProfile(profile: RenderProfile, workerCount: number): string {
-  return (
-    `profile: eval=${(profile.evalMs / 1000).toFixed(1)}s capture=${(profile.captureMs / 1000).toFixed(1)}s ` +
-    `encode-backpressure=${(profile.emitMs / 1000).toFixed(1)}s (summed over ${workerCount} workers)`
-  );
+async function captureFrame(worker: Worker, index: number, signal: AbortSignal): Promise<Buffer> {
+  const response = once(worker, 'message', { signal });
+  worker.postMessage(index);
+  const [frame] = await response as [FrameMessage];
+  return Buffer.from(frame.bytes);
 }
 
-async function captureAndEncode(active: RenderBrowser, env: RenderStageEnv): Promise<void> {
-  const { ctx, url, frameSink, frameToken, timing, workerCount } = env;
-  const { style, fpsStr, codec, quality, preset, outPath, signal, log, tools } = ctx;
+async function runWorkers(
+  opts: RenderJobOptions,
+  stream: OrderedFrameStream,
+  workerCount: number,
+  timing: RenderProfile,
+  stopped: Promise<never>,
+): Promise<void> {
+  const { sceneData, tileCache, capture, frames, log, onCapture } = opts;
+  const data: RenderWorkerData = { sceneData, tileCache, capture };
+  const workers: Worker[] = [];
+  const stopRequests = new AbortController();
+  let cursor = 0;
+  let done = 0;
+  let stopping = false;
+
+  async function renderFrames(worker: Worker): Promise<void> {
+    while (!stopping) {
+      const index = cursor++;
+      if (index >= frames) return;
+      const start = performance.now();
+      const frame = await captureFrame(worker, index, stopRequests.signal);
+      timing.captureMs += performance.now() - start;
+
+      const emitStart = performance.now();
+      await stream.submit(index, frame);
+      timing.emitMs += performance.now() - emitStart;
+      done++;
+      if (done % 100 === 0 || done === frames) {
+        log?.(`frames: ${done}/${frames} captured`);
+        onCapture?.({ done, total: frames });
+      }
+    }
+  }
+
+  try {
+    for (let i = 0; i < workerCount; i++) {
+      workers.push(new Worker(new URL('./render-worker.js', import.meta.url), { workerData: data }));
+    }
+    const jobs = workers.map((worker) => {
+      const failed = new Promise<never>((_resolve, reject) => {
+        worker.once('error', reject);
+        worker.once('exit', (code) => reject(new Error(`render worker exited with code ${code}`)));
+      });
+      return Promise.race([renderFrames(worker), failed, stopped]);
+    });
+    await Promise.all(jobs);
+  } catch (error) {
+    stream.abort(error);
+    throw error;
+  } finally {
+    stopping = true;
+    stopRequests.abort();
+    await Promise.all(workers.map((worker) => worker.terminate()));
+  }
+}
+
+export async function renderVideo(opts: RenderJobOptions): Promise<{ profile: RenderProfile }> {
+  const {
+    sceneData, frames, fpsStr, workers, outPath, log = () => {}, browserPath,
+    tools, capture = 'raw', codec = 'h264', quality = 'high', preset = 'medium', signal,
+  } = opts;
+  if (signal?.aborted) throw renderCanceledError();
+  if (!Number.isInteger(frames) || frames < 1 || frames !== sceneData.lat.length) {
+    throw new Error('render requires a positive frame count matching the scene');
+  }
+  if (browserPath !== null && browserPath !== undefined) {
+    log('warning: --browser is deprecated and ignored');
+  }
+
+  const workerCount = Math.max(1, Math.min(workers, frames));
+  const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
   const encoder = spawnEncoder(
-    tools.ffmpeg,
-    style,
-    fpsStr,
-    { codec, quality, preset },
-    outPath,
+    tools.ffmpeg, sceneData.style, sceneData, fpsStr, capture, { codec, quality, preset }, outPath,
   );
   const stream = new OrderedFrameStream(encoder, workerCount);
+  const stopped = encoder.stopped.then((message): never => {
+    const stderr = encoder.stderrText().trim();
+    throw new Error(`${message}${stderr ? `: ${stderr}` : ''}`, { cause: encoder.spawnError() ?? undefined });
+  });
+  void stopped.catch(() => {});
   const abortEncode = (): void => {
-    encoder.kill();
     stream.abort(renderCanceledError());
+    encoder.kill();
   };
   signal?.addEventListener('abort', abortEncode, { once: true });
   try {
-    await runWorkers({ ...ctx, active, url, frameToken, stream, timing }, frameSink, workerCount);
+    await runWorkers({ ...opts, capture }, stream, workerCount, timing, stopped);
     if (signal?.aborted) throw renderCanceledError();
-    await finishEncode(encoder, stream, log, outPath);
-  } catch (e) {
-    encoder.kill();
+    await finishEncode(encoder, stream);
+    if (signal?.aborted) throw renderCanceledError();
+  } catch (error) {
+    if (!signal?.aborted) encoder.kill();
     await encoder.closed;
-    if (signal?.aborted) {
-      throw e instanceof Error && e.message === ERR_RENDER_CANCELED
-        ? e
-        : renderCanceledError(e);
+    if (signal?.aborted && !(error instanceof Error && error.message === ERR_RENDER_CANCELED)) {
+      throw renderCanceledError(error);
     }
-    throw e;
+    throw error;
   } finally {
     signal?.removeEventListener('abort', abortEncode);
   }
-}
 
-function reportProfile(env: RenderStageEnv): { profile: RenderProfile } {
-  const { ctx, timing, workerCount } = env;
-  const profile: RenderProfile = {
-    evalMs: Math.round(timing.evalMs),
-    captureMs: Math.round(timing.captureMs),
-    emitMs: Math.round(timing.emitMs),
-  };
-  ctx.log(formatProfile(profile, workerCount));
+  log(`encoded: ${outPath}`);
+  const profile = { ...timing, captureMs: Math.round(timing.captureMs), emitMs: Math.round(timing.emitMs) };
+  log(`profile: capture=${(profile.captureMs / 1000).toFixed(1)}s ` +
+    `encode-backpressure=${(profile.emitMs / 1000).toFixed(1)}s (summed over ${workerCount} workers)`);
   return { profile };
-}
-
-export async function renderVideo(
-  opts: RenderJobOptions,
-): Promise<{ profile: RenderProfile }> {
-  const {
-    html, style, tileCache, width, height, frames, fpsStr,
-    workers, outPath, log = () => {}, browserPath = null,
-    tools,
-    capture = 'jpeg', codec = 'h264', quality = 'high', preset = 'medium',
-    signal,
-    onCapture,
-  } = opts;
-
-  const workerCount = Math.max(1, Math.min(workers, frames));
-  const ctx: RenderContext = {
-    style,
-    width,
-    height,
-    frames,
-    fpsStr,
-    outPath,
-    capture,
-    codec,
-    quality,
-    preset,
-    signal,
-    log,
-    onCapture,
-    tools,
-  };
-  if (signal?.aborted) throw renderCanceledError();
-  const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
-  const frameSink: FrameSink = { onFrame: null };
-  const frameToken = crypto.randomBytes(16).toString('hex');
-  const maxFrameBytes = Math.max(
-    width * height * 4 + FRAME_HEADER_OVERHEAD_BYTES,
-    MIN_MAX_FRAME_BYTES,
-  );
-  const { server, url } = await startServer({
-    html,
-    style,
-    tileCache,
-    frameSink,
-    frameToken,
-    maxFrameBytes,
-    log,
-  });
-  const env: RenderStageEnv = { ctx, url, frameSink, frameToken, timing, workerCount };
-
-  let browser: RenderBrowser | null = null;
-  try {
-    browser = await launchBrowser(log, browserPath);
-    await captureAndEncode(browser, env);
-  } finally {
-    await browser?.close().catch(() => {});
-    server.closeAllConnections?.();
-    server.close();
-  }
-
-  return reportProfile(env);
 }

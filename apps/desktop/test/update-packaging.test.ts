@@ -97,14 +97,15 @@ describe('the packaged desktop app embeds ffmpeg/ffprobe', () => {
   });
 });
 
-describe('the packaged desktop app ships playwright-core', () => {
-  it('keeps playwright-core a normal runtime dependency', () => {
-    expect(engine.dependencies['playwright-core']).toMatch(/^\^[1-9]\d*\.\d+\.\d+$/);
+describe('the packaged desktop app uses native canvas instead of Playwright', () => {
+  it('keeps Playwright out of runtime dependencies', () => {
+    const workspace = JSON.parse(fs.readFileSync(path.join(root, '..', '..', 'package.json'), 'utf8')) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(workspace.devDependencies['playwright-core']).toBeTruthy();
+    expect(engine.dependencies['playwright-core']).toBeUndefined();
     expect(pkg.devDependencies['playwright-core']).toBeUndefined();
-  });
-
-  it('keeps playwright-core in the packaged file set', () => {
-    expect(builderConfig).not.toContain('playwright-core');
+    expect(engine.dependencies['@napi-rs/canvas']).toMatch(/^\^[1-9]\d*\.\d+\.\d+$/);
   });
 });
 

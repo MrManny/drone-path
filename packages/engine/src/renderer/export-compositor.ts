@@ -27,10 +27,44 @@ interface Point2D {
   y: number;
 }
 
-export interface ExportCompositor {
+interface Compositor {
   ready: Promise<void>;
   renderFrame(i: number): void;
+}
+
+export interface ExportCompositor extends Compositor {
   captureFrame(i: number, format?: 'jpeg' | 'png', token?: string): Promise<void>;
+}
+
+type DrawingContext = Pick<CanvasRenderingContext2D,
+  | 'arc' | 'beginPath' | 'clip' | 'closePath' | 'createRadialGradient' | 'fillRect'
+  | 'fillStyle' | 'fillText' | 'font' | 'globalAlpha' | 'lineCap' | 'lineJoin' | 'lineTo'
+  | 'lineWidth' | 'moveTo' | 'quadraticCurveTo' | 'restore' | 'rotate' | 'save' | 'scale'
+  | 'setLineDash' | 'shadowBlur' | 'shadowColor' | 'shadowOffsetX' | 'shadowOffsetY'
+  | 'strokeStyle' | 'textBaseline' | 'translate'
+> & { measureText(text: string): { width: number } };
+
+type BasicContext = DrawingContext & { fill(): void; stroke(): void };
+type MakeCanvas<Canvas> = (width: number, height: number) => { canvas: Canvas; ctx: BasicContext };
+
+type SurfaceContext<Image, Path> = DrawingContext & {
+  drawImage: {
+    (image: Image, x: number, y: number): void;
+    (image: Image, x: number, y: number, w: number, h: number): void;
+    (image: Image, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
+  };
+  fill(path?: Path): void;
+  stroke(path?: Path): void;
+};
+
+interface CompositorPlatform<Canvas, Image, Path> {
+  createCanvas: (width: number, height: number) => {
+    canvas: Canvas;
+    ctx: SurfaceContext<Canvas | Image, Path>;
+  };
+  createPath2D(svg: string): Path;
+  loadTile(z: number, x: number, y: number): Promise<Image | null>;
+  disposeTile?(image: Image): void;
 }
 
 export function projectMercator(lon: number, lat: number, zoom: number): Point2D {
@@ -42,7 +76,7 @@ export function projectMercator(lon: number, lat: number, zoom: number): Point2D
   return { x, y };
 }
 
-function makeCanvas(width: number, height: number): {
+function makeBrowserCanvas(width: number, height: number): {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
 } {
@@ -62,7 +96,7 @@ function tileUrlFor(template: string, z: number, x: number, y: number): string {
 }
 
 function strokePolyline(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   points: readonly Point2D[],
   count: number,
   tip: Point2D | null,
@@ -84,7 +118,7 @@ function strokePolyline(
 }
 
 function drawGhostTrail(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   trailPx: readonly Point2D[],
   theme: Theme,
   scale: number,
@@ -111,7 +145,7 @@ function drawGhostTrail(
 }
 
 function drawActiveTrail(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   trailPx: readonly Point2D[],
   count: number,
   tip: Point2D | null,
@@ -144,7 +178,7 @@ function drawActiveTrail(
 }
 
 function drawStartDot(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   pt: Point2D,
   theme: Theme,
   scale: number,
@@ -163,13 +197,17 @@ function drawStartDot(
   ctx.restore();
 }
 
-interface DroneSprite {
-  canvas: HTMLCanvasElement;
+interface DroneSprite<Canvas> {
+  canvas: Canvas;
   half: number;
   arrowSize: number;
 }
 
-function buildDroneDiscSprite(theme: Theme, scale: number): DroneSprite {
+function buildDroneDiscSprite<Canvas>(
+  theme: Theme,
+  scale: number,
+  makeCanvas: MakeCanvas<Canvas>,
+): DroneSprite<Canvas> {
   const size = Math.round(46 * scale);
   const r = size / 2;
   const glowSpread = Math.round(7 * scale);
@@ -217,7 +255,7 @@ function buildDroneDiscSprite(theme: Theme, scale: number): DroneSprite {
 }
 
 function drawVignette(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   width: number,
   height: number,
   vignetteAlpha: number,
@@ -239,7 +277,7 @@ function drawVignette(
 }
 
 function drawScaleBar(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   height: number,
   latC: number,
   zoom: number,
@@ -283,7 +321,7 @@ function drawScaleBar(
 }
 
 function wrapTextLines(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   text: string,
   maxWidth: number,
 ): string[] {
@@ -304,7 +342,7 @@ function wrapTextLines(
 }
 
 function drawAttribution(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   width: number,
   height: number,
   attributionHtml: string,
@@ -355,12 +393,13 @@ function drawAttribution(
   ctx.restore();
 }
 
-function buildStaticOverlay(
+function buildStaticOverlay<Canvas>(
   data: SceneData,
   theme: Theme,
   scale: number,
   latC: number,
-): HTMLCanvasElement {
+  makeCanvas: MakeCanvas<Canvas>,
+): Canvas {
   const { canvas, ctx } = makeCanvas(data.width, data.height);
   drawVignette(ctx, data.width, data.height, theme.vignette);
   drawScaleBar(ctx, data.height, latC, data.zoom, scale);
@@ -371,7 +410,7 @@ function buildStaticOverlay(
 }
 
 function roundRectPath(
-  ctx: CanvasRenderingContext2D,
+  ctx: BasicContext,
   x: number,
   y: number,
   w: number,
@@ -399,14 +438,14 @@ interface ChipSpec {
   arrowDeg?: number | null;
 }
 
-function drawHudChip(
-  ctx: CanvasRenderingContext2D,
+function drawHudChip<Path>(
+  ctx: DrawingContext & { fill(path?: Path): void; stroke(): void },
   x: number,
   y: number,
   chip: ChipSpec,
   theme: Theme,
   scale: number,
-  headingArrowPath: Path2D,
+  headingArrowPath: Path,
 ): number {
   const fontSize = Math.round(14 * scale);
   const labelSize = Math.max(7, Math.round(fontSize * 0.62));
@@ -517,8 +556,8 @@ function drawHudChip(
   return boxH;
 }
 
-function drawHud(
-  ctx: CanvasRenderingContext2D,
+function drawHud<Path>(
+  ctx: DrawingContext & { fill(path?: Path): void; stroke(): void },
   hud: HudLayout,
   headingFormat: HeadingFormat,
   headingDeg: number | null | undefined,
@@ -526,7 +565,7 @@ function drawHud(
   speed: number | null | undefined,
   theme: Theme,
   scale: number,
-  headingArrowPath: Path2D,
+  headingArrowPath: Path,
 ): void {
   const x = Math.round(14 * scale);
   let y = Math.round(14 * scale);
@@ -578,15 +617,13 @@ async function fetchTileBitmap(url: string): Promise<ImageBitmap | null> {
   }
 }
 
-export function bootExportCompositor(
-  canvas: HTMLCanvasElement,
+export function createExportCompositor<Canvas, Image, Path>(
+  ctx: SurfaceContext<Canvas | Image, Path>,
   data: SceneData,
-): ExportCompositor {
+  platform: CompositorPlatform<Canvas, Image, Path>,
+): Compositor {
   const { width, height, zoom } = data;
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('2d canvas context unavailable');
+  const { createCanvas: makeCanvas } = platform;
 
   const theme = themeFor(data.style, data.trailColor);
   const scale = computeScale(width, height);
@@ -671,24 +708,24 @@ export function bootExportCompositor(
     addBox(overviewCenter.x, overviewCenter.y);
   }
 
-  let baseCanvas: HTMLCanvasElement | null = null;
-  const tileBitmaps = new Map<string, ImageBitmap>();
-  const overlayCanvas = buildStaticOverlay(data, theme, scale, latC);
-  const droneSprite = buildDroneDiscSprite(theme, scale);
-  const droneArrowPath = new Path2D(DRONE_ARROW_PATH);
-  const headingArrowPath = new Path2D(HEADING_ARROW_PATH);
+  let baseCanvas: Canvas | null = null;
+  const tileBitmaps = new Map<string, Image>();
+  const overlayCanvas = buildStaticOverlay(data, theme, scale, latC, makeCanvas);
+  const droneSprite = buildDroneDiscSprite(theme, scale, makeCanvas);
+  const droneArrowPath = platform.createPath2D(DRONE_ARROW_PATH);
+  const headingArrowPath = platform.createPath2D(HEADING_ARROW_PATH);
 
   const ready = (async (): Promise<void> => {
     const entries = [...neededTiles.entries()];
     const loaded = await Promise.all(
       entries.map(async ([key, t]) => {
-        const bmp = await fetchTileBitmap(tileUrlFor(data.tileUrl, tileZoom, t.wx, t.y));
+        const bmp = await platform.loadTile(tileZoom, t.wx, t.y);
         return { key, bmp };
       }),
     );
 
     if (useStitchedBase) {
-      const loadedByKey = new Map<string, ImageBitmap>();
+      const loadedByKey = new Map<string, Image>();
       for (const { key, bmp } of loaded) {
         if (bmp) loadedByKey.set(key, bmp);
       }
@@ -706,7 +743,7 @@ export function bootExportCompositor(
           tileDrawSize,
         );
       }
-      for (const bmp of loadedByKey.values()) bmp.close();
+      for (const bmp of loadedByKey.values()) platform.disposeTile?.(bmp);
       drawGhostTrail(stitched.ctx, trailPx, theme, scale, -originX, -originY);
       baseCanvas = stitched.canvas;
     } else {
@@ -725,10 +762,10 @@ export function bootExportCompositor(
     if (baseCanvas) {
       const sx = cam.x - width / 2 - originX;
       const sy = cam.y - height / 2 - originY;
-      ctx!.drawImage(baseCanvas, sx, sy, width, height, 0, 0, width, height);
+      ctx.drawImage(baseCanvas, sx, sy, width, height, 0, 0, width, height);
     } else {
-      ctx!.fillStyle = data.tileSource.bg;
-      ctx!.fillRect(0, 0, width, height);
+      ctx.fillStyle = data.tileSource.bg;
+      ctx.fillRect(0, 0, width, height);
       const xMin = Math.floor((cam.x - width / 2) / tileDrawSize);
       const xMax = Math.floor((cam.x + width / 2) / tileDrawSize);
       const yMin = Math.max(0, Math.floor((cam.y - height / 2) / tileDrawSize));
@@ -738,7 +775,7 @@ export function bootExportCompositor(
         for (let ty = yMin; ty <= yMax; ty++) {
           const bmp = tileBitmaps.get(`${wx},${ty}`);
           if (!bmp) continue;
-          ctx!.drawImage(
+          ctx.drawImage(
             bmp,
             tx * tileDrawSize + offsetX,
             ty * tileDrawSize + offsetY,
@@ -747,50 +784,50 @@ export function bootExportCompositor(
           );
         }
       }
-      drawGhostTrail(ctx!, trailPx, theme, scale, offsetX, offsetY);
+      drawGhostTrail(ctx, trailPx, theme, scale, offsetX, offsetY);
     }
 
     // 2. Active trail
     let end = lastIndexAtOrBefore(data.trailFrame, i);
     const tip = i >= 0 && i < framePx.length ? framePx[i] : null;
     if (tip !== null && end >= 0 && data.trailFrame[end] === i) end -= 1;
-    drawActiveTrail(ctx!, trailPx, end + 1, tip, theme, scale, offsetX, offsetY);
+    drawActiveTrail(ctx, trailPx, end + 1, tip, theme, scale, offsetX, offsetY);
 
     // 3. Start dot (above active trail, below drone marker)
     if (framePx.length > 0) {
-      drawStartDot(ctx!, framePx[0], theme, scale, offsetX, offsetY);
+      drawStartDot(ctx, framePx[0], theme, scale, offsetX, offsetY);
     }
 
     // 4. Drone marker
     if (tip !== null) {
       const dx = tip.x + offsetX;
       const dy = tip.y + offsetY;
-      ctx!.drawImage(droneSprite.canvas, dx - droneSprite.half, dy - droneSprite.half);
+      ctx.drawImage(droneSprite.canvas, dx - droneSprite.half, dy - droneSprite.half);
       if (data.hud.heading) {
         const deg = data.headingDeg[i] ?? 0;
         const svgScale = droneSprite.arrowSize / 24;
-        ctx!.save();
-        ctx!.translate(dx, dy);
-        ctx!.rotate((deg * Math.PI) / 180);
-        ctx!.scale(svgScale, svgScale);
-        ctx!.translate(-12, -12);
-        ctx!.fillStyle = theme.core;
-        ctx!.fill(droneArrowPath);
-        ctx!.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx!.lineWidth = 0.9;
-        ctx!.lineJoin = 'round';
-        ctx!.stroke(droneArrowPath);
-        ctx!.restore();
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate((deg * Math.PI) / 180);
+        ctx.scale(svgScale, svgScale);
+        ctx.translate(-12, -12);
+        ctx.fillStyle = theme.core;
+        ctx.fill(droneArrowPath);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 0.9;
+        ctx.lineJoin = 'round';
+        ctx.stroke(droneArrowPath);
+        ctx.restore();
       }
     }
 
     // 5. Pre-rendered static overlays (vignette, scale bar, attribution)
-    ctx!.drawImage(overlayCanvas, 0, 0);
+    ctx.drawImage(overlayCanvas, 0, 0);
 
     // 6. Dynamic HUD chips
     if (data.hudPills !== false) {
       drawHud(
-        ctx!,
+        ctx,
         data.hud,
         headingFormat,
         data.headingDeg[i],
@@ -803,12 +840,30 @@ export function bootExportCompositor(
     }
   }
 
+  return { ready, renderFrame };
+}
+
+export function bootExportCompositor(
+  canvas: HTMLCanvasElement,
+  data: SceneData,
+): ExportCompositor {
+  canvas.width = data.width;
+  canvas.height = data.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('2d canvas context unavailable');
+  const compositor = createExportCompositor<HTMLCanvasElement, ImageBitmap, Path2D>(ctx, data, {
+    createCanvas: makeBrowserCanvas,
+    createPath2D: (svg) => new Path2D(svg),
+    loadTile: (z, x, y) => fetchTileBitmap(tileUrlFor(data.tileUrl, z, x, y)),
+    disposeTile: (image) => image.close(),
+  });
+
   async function captureFrame(
     i: number,
     format: 'jpeg' | 'png' = 'jpeg',
     token?: string,
   ): Promise<void> {
-    renderFrame(i);
+    compositor.renderFrame(i);
     const mime = format === 'png' ? 'image/png' : 'image/jpeg';
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, mime, format === 'jpeg' ? 0.95 : undefined),
@@ -826,5 +881,5 @@ export function bootExportCompositor(
     }
   }
 
-  return { ready, renderFrame, captureFrame };
+  return { ...compositor, captureFrame };
 }

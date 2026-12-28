@@ -177,12 +177,43 @@ async function verifyBackendModules(archive) {
   }
 }
 
+function verifyNativeCanvas(archive) {
+  const engine = resolvePackageDirectory(archive, 'drone-path-engine', archive);
+  const canvas = engine && resolvePackageDirectory(engine, '@napi-rs/canvas', archive);
+  if (!canvas) throw new Error('the desktop ASAR cannot resolve @napi-rs/canvas');
+
+  const libc = process.platform === 'linux'
+    ? process.report.getReport().header.glibcVersionRuntime ? 'glibc' : 'musl'
+    : undefined;
+  const packages = Object.keys(readManifest(canvas).optionalDependencies ?? {});
+  const binding = packages.filter((name) => name.startsWith('@napi-rs/canvas-'))
+    .map((name) => resolvePackageDirectory(canvas, name, archive))
+    .filter(Boolean)
+    .map((directory) => ({ directory, manifest: readManifest(directory) }))
+    .find(({ manifest }) => manifest.os?.includes(process.platform) &&
+      manifest.cpu?.includes(process.arch) && (!manifest.libc || manifest.libc.includes(libc)));
+  if (!binding) throw new Error(`the desktop ASAR has no canvas binding for ${process.platform}-${process.arch}`);
+
+  const binary = path.join(binding.directory, binding.manifest.main);
+  const unpacked = path.join(archive + '.unpacked', path.relative(archive, binary));
+  if (!binary.endsWith('.node') || !fs.statSync(unpacked, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`the desktop ASAR must unpack the canvas binary: ${unpacked}`);
+  }
+
+  const requireCanvas = createRequire(path.join(engine, 'package.json'));
+  const { createCanvas } = requireCanvas('@napi-rs/canvas');
+  if (!requireCanvas.cache[binary] || createCanvas(1, 1).data().length !== 4) {
+    throw new Error(`the desktop ASAR did not load the unpacked canvas binary: ${unpacked}`);
+  }
+}
+
 async function main(archiveArgument) {
   if (!archiveArgument) throw new Error('usage: electron build/verify-asar.cjs <path-to-app.asar>');
   const archive = path.resolve(archiveArgument);
   const verified = verifyPackageDependencies(path.join(__dirname, '..'), archive);
+  verifyNativeCanvas(archive);
   await verifyBackendModules(archive);
-  process.stdout.write(`verified desktop ASAR backend modules and dependencies: ${verified.join(', ')}\n`);
+  process.stdout.write(`verified desktop ASAR backend modules, native canvas, and dependencies: ${verified.join(', ')}\n`);
 }
 
 if (require.main === module) {
@@ -192,4 +223,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { ffmpegDownloadExclusions, verifyBackendModules, verifyPackageDependencies };
+module.exports = { ffmpegDownloadExclusions, verifyBackendModules, verifyNativeCanvas, verifyPackageDependencies };

@@ -10,7 +10,7 @@
   "trailColor": null,
   "hud": "heading,alt,speed",
   "workers": 4,
-  "capture": "jpeg",
+  "capture": "raw",
   "preset": "medium",
   "tileCache": "out/tilecache",
   "browser": null,

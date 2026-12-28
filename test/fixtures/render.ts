@@ -1,28 +1,28 @@
-import http from 'node:http';
 import path from 'node:path';
 import type * as childProcessModule from 'node:child_process';
+import type * as workerThreadsModule from 'node:worker_threads';
 
 import { afterEach, beforeEach, vi } from 'vitest';
 
 import type { RenderJobOptions } from 'drone-path-engine/render';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
+import { TILE_SOURCES } from 'drone-path-engine/tilesources';
 import { cleanupTmpDirs, tmpDir } from './core.js';
 
 const mocks = vi.hoisted(() => ({
   exitCode: 0,
-  screenshotFailAt: 0,
-  screenshots: 0,
-  onScreenshot: null as ((n: number) => void) | null,
+  frameFailAt: 0,
+  captures: 0,
+  onCapture: null as ((n: number) => void) | null,
   evaluatedFrames: [] as number[],
-  launchFail: false,
+  writtenFrames: [] as string[],
+  terminatedWorkers: 0,
   spawnCmds: [] as string[],
   spawnArgs: [] as string[][],
   spawnOpts: [] as Array<childProcessModule.SpawnOptions | undefined>,
   spawnError: null as Error | null,
   killed: 0,
   closeDelayMs: 0,
-  tokenOverride: undefined as string | null | undefined,
-  bodyOverride: null as Buffer | null,
 }));
 
 export { mocks };
@@ -43,6 +43,7 @@ vi.mock('node:child_process', async (importOriginal) => {
         kill: () => void;
       };
       proc.stdin = new PassThrough();
+      proc.stdin.on('data', (chunk: Buffer) => mocks.writtenFrames.push(chunk.toString()));
       proc.stderr = new PassThrough();
       let closed = false;
       const emitClose = (code: number | null): void => {
@@ -68,92 +69,75 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-function postFrame(url: string, body: Buffer, token?: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const headers: Record<string, string> = {};
-    if (token) headers['X-Frame-Token'] = token;
-    const req = http.request(url, { method: 'POST', headers }, (res) => {
-      res.resume();
-      res.on('end', () => resolve(res.statusCode ?? 0));
-    });
-    req.on('error', reject);
-    req.end(body);
-  });
-}
+vi.mock('node:worker_threads', async (importOriginal) => {
+  const actual = await importOriginal<typeof workerThreadsModule>();
+  const { EventEmitter } = await import('node:events');
+  return {
+    ...actual,
+    Worker: class extends EventEmitter {
+      private pending: ReturnType<typeof setTimeout> | undefined;
 
-vi.mock('playwright-core', () => ({
-  chromium: {
-    launch: async () => {
-      if (mocks.launchFail) throw new Error('no chromium here');
-      return ({
-        newPage: async () => {
-          let pageUrl = '';
-          return {
-            goto: async (url: string) => {
-              pageUrl = url;
-            },
-            waitForFunction: async () => {},
-            evaluate: async (_fn: unknown, arg?: unknown) => {
-              const obj = arg && typeof arg === 'object' ? (arg as { frame?: number; token?: string }) : null;
-              const frame = typeof arg === 'number' ? arg : typeof obj?.frame === 'number' ? obj.frame : null;
-              if (frame === null) return;
-              mocks.evaluatedFrames.push(frame);
-              mocks.screenshots++;
-              mocks.onScreenshot?.(mocks.screenshots);
-              if (mocks.screenshotFailAt > 0 && mocks.screenshots === mocks.screenshotFailAt) {
-                throw new Error('screenshot failed');
-              }
-              const token = mocks.tokenOverride !== undefined ? (mocks.tokenOverride ?? undefined) : obj?.token;
-              const body = mocks.bodyOverride ?? Buffer.from(`frame-${frame}`);
-              const status = await postFrame(`${pageUrl}frame/${frame}`, body, token);
-              if (status !== 200) {
-                throw new Error(`frame ${frame} upload failed with status ${status}`);
-              }
-            },
-            screenshot: async () => Buffer.alloc(0),
-            close: async () => {},
-          };
-        },
-        close: async () => {},
-      });
+      postMessage(frame: number) {
+        mocks.evaluatedFrames.push(frame);
+        this.pending = setTimeout(() => {
+          mocks.captures++;
+          mocks.onCapture?.(mocks.captures);
+          if (mocks.captures === mocks.frameFailAt) {
+            this.emit('error', new Error('frame render failed'));
+            return;
+          }
+          this.emit('message', { bytes: new TextEncoder().encode(`frame-${frame}`).buffer });
+        }, frame % 2 === 0 ? 3 : 0);
+      }
+
+      async terminate() {
+        clearTimeout(this.pending);
+        mocks.terminatedWorkers++;
+        return 1;
+      }
     },
-  },
-}));
+  };
+});
 
 beforeEach(() => {
   mocks.exitCode = 0;
-  mocks.screenshotFailAt = 0;
-  mocks.screenshots = 0;
-  mocks.onScreenshot = null;
+  mocks.frameFailAt = 0;
+  mocks.captures = 0;
+  mocks.onCapture = null;
   mocks.evaluatedFrames = [];
-  mocks.launchFail = false;
+  mocks.writtenFrames = [];
+  mocks.terminatedWorkers = 0;
   mocks.spawnCmds = [];
   mocks.spawnArgs = [];
   mocks.spawnOpts = [];
   mocks.spawnError = null;
   mocks.killed = 0;
   mocks.closeDelayMs = 0;
-  mocks.tokenOverride = undefined;
-  mocks.bodyOverride = null;
 });
 
 afterEach(cleanupTmpDirs);
 
 export const TOOLS: FfmpegToolPaths = { ffmpeg: '/opt/ff/ffmpeg', ffprobe: '/opt/ff/ffprobe' };
 
-export function renderOpts(overrides: Partial<RenderJobOptions> = {}): RenderJobOptions {
+export function renderOpts(
+  { style = 'satellite', width = 320, height = 240, frames = 5, ...overrides }:
+    Partial<RenderJobOptions & Pick<RenderJobOptions['sceneData'], 'style' | 'width' | 'height'>> = {},
+): RenderJobOptions {
   return {
-    html: '<html></html>',
-    style: 'satellite',
+    sceneData: {
+      style, width, height, view: 'follow', zoom: 1, trailColor: null,
+      center: { lat: 1, lon: 1 }, tileSource: TILE_SOURCES[style], tileUrl: '',
+      attribution: '', lat: Array(frames).fill(1), lon: Array(frames).fill(1),
+      headingDeg: [], alt: [], speed: [], trailLat: [], trailLon: [], trailFrame: [],
+      hud: { heading: false, alt: false, speed: false },
+    },
     tileCache: tmpDir(),
-    width: 320,
-    height: 240,
-    frames: 5,
+    frames,
     fpsStr: '30',
     workers: 2,
     outPath: path.join(tmpDir(), 'out.mp4'),
     tools: TOOLS,
-    capture: 'jpeg',
+    capture: 'raw',
     codec: 'h264',
     quality: 'high',
     preset: 'veryfast',

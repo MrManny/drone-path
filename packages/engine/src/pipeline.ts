@@ -25,7 +25,7 @@ import {
   planView,
 } from './plan.js';
 import type { OverviewPlan, PrepareProgress, PrepareStage } from './plan.js';
-import { buildPageHtml, planPageOpts } from './render-page.js';
+import { buildSceneData, planPageOpts } from './render-page.js';
 import type { RenderPageOpts } from './render-page.js';
 import { renderVideo } from './render.js';
 import type { CaptureProgress } from './render.js';
@@ -512,20 +512,17 @@ async function verifyRenderedOutput(env: RunStageEnv): Promise<void> {
 
 async function renderToOutput(env: RunStageEnv): Promise<void> {
   const { ctx, deps, tools, options } = env;
-  const html = buildPageHtml(recordingPageOpts(ctx, ctx.config));
+  const sceneData = buildSceneData(recordingPageOpts(ctx, ctx.config), '');
   fs.mkdirSync(path.dirname(ctx.outPath), { recursive: true });
   await renderWithOutputCleanup(ctx.outPath, ctx.log, async () => {
     await deps.renderVideo({
-      html,
+      sceneData,
       capture: ctx.config.capture,
       codec: ctx.config.codec,
       quality: ctx.config.quality,
       preset: ctx.config.preset,
-      style: ctx.config.style,
       tileCache: ctx.config.tileCache,
       tools,
-      width: ctx.width,
-      height: ctx.height,
       frames: ctx.probe.frames,
       fpsStr: ctx.probe.fps.str,
       workers: ctx.config.workers,

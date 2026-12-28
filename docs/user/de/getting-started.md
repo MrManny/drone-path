@@ -24,7 +24,6 @@ node packages/cli/bin/drone-path.mjs "my-flight.mp4"
 - **ffmpeg und ffprobe** zum Auslesen der Telemetrie und Kodieren von Videos. Beide sind in der Desktop-App und im npm-Paket enthalten. Über `--ffmpeg <path>` und `--ffprobe <path>` kannst du andere Programme angeben. Falls nötig sucht Drone Path in `PATH`.
   - Bei der Installation (auch beim ersten Aufruf von `npx drone-path`) lädt ein Installationsskript beide Programme herunter (zusammen ca. 250 MB).
   - Bei `--omit=optional` oder einer Offlineinstallation gilt die Suche in `PATH`. Verwende unter Windows `winget install Gyan.FFmpeg`, unter macOS `brew install ffmpeg` und unter Linux `apt install ffmpeg`.
-- **Google Chrome oder Microsoft Edge** zum Rendern von Videos über die Kommandozeile oder über **Kartenvideo exportieren…** in der Desktop-App. Fehlen beide Browser, funktioniert auch `npx playwright install chromium`. Mit `--browser <path>` kannst du eine beliebige Chromium-Programmdatei festlegen.
 - **Internetzugang beim ersten Start** für den Download der Kartenkacheln. Sie bleiben dauerhaft gespeichert (siehe [Kartenkacheln und Quellenangaben](tiles-and-attribution.md)).
 
 ## Schnellstart

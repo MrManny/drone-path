@@ -10,7 +10,7 @@ Prefer connected Drone Path MCP tools (`archive_*`, `clip_*`, `export_markers`,
 Otherwise run the latest published CLI with Node.js >=24 and `npx` (included
 with npm; the first run may prompt to download the package). Drone Path uses
 FFmpeg and FFprobe from the npm package or your `PATH`. Map rendering also needs
-a Chromium browser (Chrome or Edge) and internet access for uncached map tiles.
+internet access for uncached map tiles.
 
 Drone Path reads `.mp4` recordings, not photos. Telemetry comes from the embedded
 DJI CAM-meta (DVTM) stream, or from a matching `.SRT` sidecar next to the video

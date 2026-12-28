@@ -7,7 +7,7 @@ export const MAP_STYLE_VALUES = ['satellite', 'topo'] as const;
 export type MapStyle = (typeof MAP_STYLE_VALUES)[number];
 const VIEW_MODE_VALUES = ['follow', 'overview'] as const;
 export type ViewMode = (typeof VIEW_MODE_VALUES)[number];
-const CAPTURE_FORMAT_VALUES = ['jpeg', 'png'] as const;
+const CAPTURE_FORMAT_VALUES = ['raw', 'png', 'jpeg'] as const;
 export type CaptureFormat = (typeof CAPTURE_FORMAT_VALUES)[number];
 export const CODEC_VALUES = ['h264', 'h265'] as const;
 export type Codec = (typeof CODEC_VALUES)[number];
@@ -321,14 +321,14 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
   },
   {
     key: 'workers',
-    cli: { flags: '--workers <n>', help: 'parallel browser pages', parse: cliNumber },
+    cli: { flags: '--workers <n>', help: 'parallel render workers', parse: cliNumber },
     default: 4,
     normalize: OVERRIDE_NORMALIZERS.workers,
   },
   {
     key: 'capture',
-    cli: { flags: '--capture <mode>', help: 'frame capture mode (canvas is parked)', choices: CAPTURE_FORMAT_VALUES },
-    default: 'jpeg',
+    cli: { flags: '--capture <mode>', help: 'frame input to FFmpeg (jpeg is a legacy alias for raw)', choices: CAPTURE_FORMAT_VALUES },
+    default: 'raw',
     normalize: OVERRIDE_NORMALIZERS.capture,
   },
   {
@@ -357,7 +357,7 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
   },
   {
     key: 'browser',
-    cli: { flags: '--browser <path>', help: 'Chromium/Chrome/Edge executable (default: system Chrome/Edge)' },
+    cli: { flags: '--browser <path>', help: 'deprecated and ignored; rendering no longer needs a browser' },
     default: null,
     normalize: OVERRIDE_NORMALIZERS.browser,
   },

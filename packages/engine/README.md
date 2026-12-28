@@ -2,13 +2,12 @@
 
 Generate flight-path map overlay videos from DJI recordings in your own Node.js
 application. The engine plans outputs, fetches and caches map tiles, and renders
-maps in Chromium before encoding the video with FFmpeg.
+maps with native Canvas before encoding the video with FFmpeg.
 
 ## Install
 
 Requires Node.js 24 or later. To render video, you also need FFmpeg, FFprobe,
-a Chromium browser such as Chrome or Edge, and internet access for uncached
-map tiles.
+and internet access for uncached map tiles. No browser installation is needed.
 
 ```sh
 npm install drone-path-engine

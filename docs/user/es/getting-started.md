@@ -22,7 +22,6 @@ node packages/cli/bin/drone-path.mjs "my-flight.mp4"
 - **ffmpeg y ffprobe** para extraer telemetría y codificar vídeo. Se incluyen en la aplicación y en npm. Puedes indicar `--ffmpeg <path>` y `--ffprobe <path>`. Como último recurso se busca en `PATH`.
   - La instalación, incluida la primera ejecución con npx, descarga ambos binarios en la fase posterior a la instalación (unos 250 MB).
   - Sin conexión o con `--omit=optional`, instálalos en `PATH` con `winget install Gyan.FFmpeg` (Windows), `brew install ffmpeg` (macOS) o `apt install ffmpeg` (Linux).
-- **Google Chrome o Microsoft Edge** para renderizar desde la CLI o **Exportar vídeo del mapa…**. También puedes ejecutar `npx playwright install chromium` o elegir Chromium con `--browser <path>`.
 - **Internet la primera vez** para descargar las [teselas](tiles-and-attribution.md) que se guardan en la caché permanente.
 
 ## Primer vídeo

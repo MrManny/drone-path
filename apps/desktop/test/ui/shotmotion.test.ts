@@ -45,6 +45,7 @@ describe('measureShotLabelWidth', () => {
   });
 
   it('falls back to 7px per character when 2D canvas measurement is unavailable', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     expect(measureShotLabelWidth('Orbit')).toBe(5 * SHOT_FALLBACK_CHAR_WIDTH_PX);
     expect(measureShotLabelWidth('Gimbal-Enthüllung', () => null)).toBe(17 * SHOT_FALLBACK_CHAR_WIDTH_PX);
     expect(measureShotLabelWidth('Hover', () => 0)).toBe(5 * SHOT_FALLBACK_CHAR_WIDTH_PX);

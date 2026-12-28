@@ -36,7 +36,7 @@ describe('generateCliReference', () => {
 
   it('lists enum choices', () => {
     expect(text).toContain('(choices: satellite, topo)');
-    expect(text).toContain('(choices: jpeg, png)');
+    expect(text).toContain('(choices: raw, png, jpeg)');
   });
 
   it('is deterministic', () => {

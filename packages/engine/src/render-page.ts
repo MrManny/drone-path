@@ -79,35 +79,3 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
     trailFrame: decimated.frame,
   };
 }
-
-function bootScript(dataJson: string): string {
-  return `import { bootExportCompositor } from '/renderer/export-compositor.js';
-var D = window.__DATA = ${dataJson};
-var compositor = bootExportCompositor(document.getElementById('export-canvas'), D);
-window.__captureFrame = function (i, format, token) { return compositor.captureFrame(i, format, token); };
-compositor.ready.then(function () { window.__READY = true; });`;
-}
-
-export function buildPageHtml(opts: RenderPageOpts): string {
-  const data = buildSceneData(opts, '/tiles');
-  // "</" must not appear verbatim: the JSON is inlined into a <script> tag.
-  const json = JSON.stringify(data).replace(/</g, '\\u003c');
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>flight map</title>
-<style>
-  html, body { margin: 0; padding: 0; overflow: hidden; background: ${TILE_SOURCES[opts.style].bg}; }
-  #export-canvas { display: block; }
-</style>
-</head>
-<body>
-<canvas id="export-canvas"></canvas>
-<script type="module">
-${bootScript(json)}
-</script>
-</body>
-</html>`;
-}
