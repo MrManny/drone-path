@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
 const requireAtTest = createRequire(import.meta.url);
-const { ffmpegDownloadExclusions, verifyBackendModules, verifyNativeCanvas, verifyPackageDependencies } = requireAtTest('../build/verify-asar.cjs') as {
+const verifyScript = requireAtTest.resolve('../build/verify-asar.cjs');
+const { ffmpegDownloadExclusions, verifyBackendModules, verifyNativeCanvas, verifyPackageDependencies } = requireAtTest(verifyScript) as {
   ffmpegDownloadExclusions: (appDirectory: string) => string[];
   verifyBackendModules: (archive: string) => Promise<void>;
   verifyNativeCanvas: (archive: string) => void;
@@ -110,7 +112,10 @@ describe('desktop ASAR native Canvas', () => {
     fs.copyFileSync(native, unpacked, fs.constants.COPYFILE_FICLONE);
     // This fixture uses a directory in place of ASAR-aware Electron fs.
     fs.linkSync(unpacked, binary);
-    expect(() => verifyNativeCanvas(archive)).not.toThrow();
+    // Windows locks a loaded .node file until its process exits, so load it in
+    // a child process to let the temporary fixture be removed afterwards.
+    const script = `require(${JSON.stringify(verifyScript)}).verifyNativeCanvas(${JSON.stringify(archive)})`;
+    expect(() => execFileSync(process.execPath, ['-e', script], { stdio: 'pipe' })).not.toThrow();
   });
 });
 
