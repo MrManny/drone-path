@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildProgram, longFlagOf, parseCliArgs } from '../src/cli.js';
+import { buildProgram, longFlagOf, main, parseCliArgs } from '../src/cli.js';
 import { CONFIG_OPTIONS, DEFAULT_CONFIG, TELEMETRY_JSON_ALIAS } from 'drone-path-engine/config';
 import { defaultTileCache, resolveConfig } from 'drone-path-engine/configfile';
 import type * as ffmpegModule from 'drone-path-core/ffmpeg';

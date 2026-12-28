@@ -1295,6 +1295,11 @@ describe('MCP photo support', () => {
     const archiveDb = path.join(root, 'archive.sqlite');
     const store = new ArchiveStore(archiveDb);
     const makeUpdate = (file: string, mediaType: 'video' | 'photo'): ClipUpdate => ({
+      key: archiveClipKey(file),
+      availability: 'online',
+      samples: [{ tSec: 0, lat: 46.6, lon: 14.3, segment: 0 }],
+      overview: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
+      fingerprint: { size: 10, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
       record: {
         path: file,
         mediaType,
@@ -1303,23 +1308,21 @@ describe('MCP photo support', () => {
         status: 'ok',
         video: null,
         cameraCreationTime: '2026-07-15T10:00:00Z',
-        telemetry: { source: mediaType === 'photo' ? 'xmp' : 'dvtm', method: mediaType === 'photo' ? 'photo-xmp' : 'dvtm', fixCount: 1, noLock: 0, trackDistanceM: 0 },
+        telemetry: {
+          source: mediaType === 'photo' ? 'xmp' : 'cammeta',
+          method: mediaType === 'photo' ? 'photo-xmp' : 'dvtm-packets',
+          fixCount: 1,
+          noLock: 0,
+          trackDistanceM: 0,
+        },
         bbox: { minLat: 46.6, minLon: 14.3, maxLat: 46.6, maxLon: 14.3 },
         track: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
         error: null,
       },
-      fingerprintVersion: CLIP_FINGERPRINT_VERSION,
-      sidecarPath: null,
-      sidecarSize: null,
-      sidecarMtimeMs: null,
-      overviewTrack: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
-      detailTrack: [[{ tSec: 0, lat: 46.6, lon: 14.3 }]],
-      samples: [{ tSec: 0, lat: 46.6, lon: 14.3, segment: 0 }],
       gaze: [],
       segments: [],
     });
-    store.upsertClip(makeUpdate(videoPath, 'video'));
-    store.upsertClip(makeUpdate(photoPath, 'photo'));
+    store.commit(0, [makeUpdate(videoPath, 'video'), makeUpdate(photoPath, 'photo')]);
     store.close();
 
     const tools = createToolRegistry(root);
