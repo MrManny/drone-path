@@ -1,6 +1,7 @@
 import type { PointFramingSample } from 'drone-path-archive/gaze';
 import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/point-shots';
+import type { MediaType } from 'drone-path-archive/scanner';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
 import type { ClipSharpnessSample } from 'drone-path-core/sharpness';
@@ -125,6 +126,7 @@ export interface PageVideo {
 export interface UiSession {
   fileName: string;
   filePath: string;
+  mediaType?: MediaType;
   offline?: boolean;
   recordingDate?: string;
   scene: SceneData | null;
@@ -301,6 +303,7 @@ export type PlanBatchRenderResult = ({ ok: true } & BatchRenderPlan) | IpcFailur
 export type PickRenderOutputDirResult = { ok: true; dir: string } | IpcCanceled | IpcFailure;
 
 export type ArchiveAvailability = 'online' | 'offline';
+export type ArchiveMediaType = MediaType;
 export type ArchiveScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
 
 export interface ArchiveTrackPoint {
@@ -311,6 +314,7 @@ export interface ArchiveTrackPoint {
 
 export interface ArchiveClipDto {
   path: string;
+  mediaType?: MediaType;
   size: number | null;
   mtimeMs: number | null;
   status: ArchiveScanStatus;
@@ -358,6 +362,7 @@ export interface ArchiveQueryFilters {
   hasGps?: boolean;
   query?: string;
   availability?: ArchiveAvailability;
+  mediaType?: MediaType;
   segmentType?: ShotType;
   minSmoothness?: number;
   folderRoot?: string;

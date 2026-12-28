@@ -282,6 +282,8 @@ export function PlayerPane({
     </>
   );
 
+  const isPhoto = session.mediaType === 'photo';
+
   return (
     <div ref={rootRef} className="explorer-player" style={view.mainStyle}>
       <PlayerHeader
@@ -295,52 +297,59 @@ export function PlayerPane({
         narrowWindow={narrowWindow}
         hasMap={session.scene !== null}
         onChangeMapMode={onChangeMapMode}
-        activeInspectorTab={activeInspectorTab}
-        onToggleInspectorTab={handleToggleInspectorTab}
+        activeInspectorTab={isPhoto ? null : activeInspectorTab}
+        onToggleInspectorTab={isPhoto ? undefined : handleToggleInspectorTab}
       />
       <div className="player-workspace-body">
         <div className="player-main-column">
           <PlayerStage
             {...view.stageProps}
+            isPhoto={isPhoto}
             notice={combinedNotice}
             dispatch={dispatch}
-            onSaveStillFrame={handleSaveStillFrame}
+            onSaveStillFrame={isPhoto ? undefined : handleSaveStillFrame}
             savingStill={savingStill}
           />
-          <TransportBar
-            dispatch={dispatch}
-            {...view.transport}
-            onSaveStillFrame={handleSaveStillFrame}
-            savingStill={savingStill}
-          />
-          <TimelinePanel
-            {...view.timeline}
-            sharpnessProgress={sharpnessProgress}
-            onAnalyzeSharpness={handleAnalyzeSharpness}
-            onCancelSharpness={handleCancelSharpness}
-          />
+          {!isPhoto ? (
+            <>
+              <TransportBar
+                dispatch={dispatch}
+                {...view.transport}
+                onSaveStillFrame={handleSaveStillFrame}
+                savingStill={savingStill}
+              />
+              <TimelinePanel
+                {...view.timeline}
+                sharpnessProgress={sharpnessProgress}
+                onAnalyzeSharpness={handleAnalyzeSharpness}
+                onCancelSharpness={handleCancelSharpness}
+              />
+            </>
+          ) : null}
         </div>
-        <div
-          hidden={!inspectorState.open}
-          style={inspectorState.open ? { display: 'contents' } : { display: 'none' }}
-        >
-          <PlayerInspector
-            key={session.filePath}
-            session={session}
-            flight={flight}
-            settings={settings}
-            onSettingsChange={onSettingsChange}
-            frame={view.stageProps.frame}
-            onSeekToSec={handleSeekToSec}
-            onExportNleMarkers={handleExportNleMarkers}
-            exportingNle={exportingNle}
-            onExportTelemetry={onExportTelemetry}
-            activeTab={inspectorState.tab}
-            onSelectTab={handleSelectInspectorTab}
-            requestedTab={inspectorRequest?.tab}
-            requestedTabNonce={inspectorRequest?.nonce}
-          />
-        </div>
+        {!isPhoto ? (
+          <div
+            hidden={!inspectorState.open}
+            style={inspectorState.open ? { display: 'contents' } : { display: 'none' }}
+          >
+            <PlayerInspector
+              key={session.filePath}
+              session={session}
+              flight={flight}
+              settings={settings}
+              onSettingsChange={onSettingsChange}
+              frame={view.stageProps.frame}
+              onSeekToSec={handleSeekToSec}
+              onExportNleMarkers={handleExportNleMarkers}
+              exportingNle={exportingNle}
+              onExportTelemetry={onExportTelemetry}
+              activeTab={inspectorState.tab}
+              onSelectTab={handleSelectInspectorTab}
+              requestedTab={inspectorRequest?.tab}
+              requestedTabNonce={inspectorRequest?.nonce}
+            />
+          </div>
+        ) : null}
       </div>
       {replacePromptPath ? (
         <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />

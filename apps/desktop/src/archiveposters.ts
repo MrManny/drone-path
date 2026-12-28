@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isPhoto } from 'drone-path-archive/scanner';
+import type { MediaType } from 'drone-path-archive/scanner';
 import { errorMessage } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -18,6 +20,7 @@ type ArchiveImage = 'poster' | 'preview';
 
 export interface PosterRegistration {
   path: string;
+  mediaType?: MediaType;
   mtimeMs: number | null;
   size: number | null;
   durationSec: number | null;
@@ -27,6 +30,7 @@ export interface PosterRegistration {
 
 export interface PosterEntry {
   videoPath: string;
+  mediaType: MediaType;
   durationSec: number | null;
   availability: ArchiveAvailability;
   seekSec?: number;
@@ -175,10 +179,17 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
 
   async function resolveImage(kind: ArchiveImage, posterId: string): Promise<string | null> {
     if (!POSTER_ID_RE.test(posterId)) return null;
+
+    const entry = registry.get(posterId);
+    if (entry?.mediaType === 'photo') {
+      if (kind === 'preview') return null;
+      if (entry.availability === 'offline' || !(await isFile(entry.videoPath))) return null;
+      return entry.videoPath;
+    }
+
     const cacheFile = path.join(kind === 'poster' ? cacheDir : previewDir, `${posterId}.jpg`);
     if (await isFile(cacheFile)) return cacheFile;
 
-    const entry = registry.get(posterId);
     if (!entry || entry.availability === 'offline' || !(await isFile(entry.videoPath))) return null;
 
     const key = `${kind}:${posterId}`;
@@ -196,8 +207,10 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
     register(clip: PosterRegistration): string {
       const id = posterIdFor(clip.path, clip.mtimeMs, clip.size, clip.seekSec);
       const seekSec = normalizeSeekSec(clip.seekSec);
+      const mediaType: MediaType = clip.mediaType ?? (isPhoto(clip.path) ? 'photo' : 'video');
       registry.set(id, {
         videoPath: path.resolve(clip.path),
+        mediaType,
         durationSec: clip.durationSec,
         availability: clip.availability,
         ...(seekSec !== undefined ? { seekSec } : {}),

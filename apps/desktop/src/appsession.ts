@@ -36,10 +36,12 @@ import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import type { SourceSamples } from 'drone-path-core/telemetry';
 import { computeTelemetryIfFixed } from 'drone-path-core/telemetry-math';
+import { isPhoto } from 'drone-path-archive/scanner';
+import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
 import { reviewCamera } from './reviewcamera.js';
-import { buildSceneData } from 'drone-path-engine/render-page';
+import { buildSceneData, planPageOpts } from 'drone-path-engine/render-page';
 import {
   prepareSession,
   recordingPageOpts,
@@ -293,6 +295,7 @@ function isNoGpsTelemetryError(error: unknown): boolean {
 
 export interface PrepareUiSessionDeps extends Partial<PipelineDeps> {
   loadTelemetrySamples?: typeof loadTelemetrySamples;
+  readPhotoTelemetry?: typeof readPhotoTelemetry;
 }
 
 export type PrepareUiSessionFn = (
@@ -311,6 +314,108 @@ export interface PreparedUiSession {
   track: TrackStream | null;
 }
 
+async function preparePhotoSession(
+  photoPath: string,
+  config: RenderConfig,
+  log: LogFn,
+  deps?: PrepareUiSessionDeps,
+): Promise<PreparedUiSession> {
+  const readPhoto = deps?.readPhotoTelemetry ?? readPhotoTelemetry;
+  const resolved = path.resolve(photoPath);
+  const fileName = path.basename(photoPath);
+  try {
+    const photo = await readPhoto(resolved);
+    const alt = photo.altRel ?? photo.altAbs ?? null;
+    const heading = photo.gimbalYawDeg ?? photo.flightYawDeg ?? 0;
+    const bbox = {
+      minLat: photo.lat,
+      maxLat: photo.lat,
+      minLon: photo.lng,
+      maxLon: photo.lng,
+    };
+    const pageOpts = planPageOpts({
+      bbox,
+      width: config.width,
+      height: config.height,
+      config,
+      frames: {
+        lat: [photo.lat],
+        lon: [photo.lng],
+        alt: [alt],
+        speed: [0],
+        headingDeg: [heading],
+      },
+    });
+    const scene = buildSceneData(pageOpts, TILE_BASE);
+    const trackRecord: TrackRecord = {
+      tSec: 0,
+      lat: photo.lat,
+      lng: photo.lng,
+      altAbs: photo.altAbs,
+      altRel: photo.altRel,
+      gimbalYawDeg: photo.gimbalYawDeg,
+      gimbalPitchDeg: photo.gimbalPitchDeg,
+      gimbalRollDeg: photo.gimbalRollDeg,
+      yawDeg: photo.flightYawDeg,
+      pitchDeg: photo.flightPitchDeg,
+      rollDeg: photo.flightRollDeg,
+    };
+    const cameraView = reviewCamera([trackRecord], scene.lat, scene.lon, 1, 1);
+    return {
+      session: {
+        fileName,
+        filePath: resolved,
+        mediaType: 'photo',
+        offline: false,
+        recordingDate: photo.createdAt ?? undefined,
+        scene,
+        altitude: [alt],
+        ...(cameraView ? { cameraView } : {}),
+        trackDistanceM: null,
+        maxAltitudeM: alt,
+        video: {
+          src: mediaUrlFor(photoPath),
+          fps: 1,
+          frames: 1,
+          width: photo.dimensions?.width ?? 0,
+          height: photo.dimensions?.height ?? 0,
+        },
+        tileBase: TILE_BASE,
+        bbox,
+        durationSec: 0,
+      },
+      telemetry: null,
+      track: { records: [trackRecord], fpsValue: 1, frameCount: 1 },
+    };
+  } catch (error) {
+    if (!isNoGpsTelemetryError(error)) throw error;
+    log('telemetry: photo has no GPS fixes; opening photo without map');
+    return {
+      session: {
+        fileName,
+        filePath: resolved,
+        mediaType: 'photo',
+        offline: false,
+        scene: null,
+        trackDistanceM: null,
+        maxAltitudeM: null,
+        video: {
+          src: mediaUrlFor(photoPath),
+          fps: 1,
+          frames: 1,
+          width: 0,
+          height: 0,
+        },
+        tileBase: TILE_BASE,
+        bbox: null,
+        durationSec: 0,
+      },
+      telemetry: null,
+      track: null,
+    };
+  }
+}
+
 export const prepareUiSession: PrepareUiSessionFn = async (
   videoPath,
   config,
@@ -318,6 +423,9 @@ export const prepareUiSession: PrepareUiSessionFn = async (
   onProgress,
   deps,
 ) => {
+  if (isPhoto(videoPath)) {
+    return preparePhotoSession(videoPath, config, log, deps);
+  }
   let capturedProbe: VideoProbe | null = null;
   let capturedSamples: SourceSamples | null = null;
   const baseProbeVideo = deps?.probeVideo ?? probeVideo;
@@ -473,7 +581,7 @@ export interface AppSession {
 }
 
 function isReadableVideo(filePath: string, isFile: (path: string) => boolean): boolean {
-  return isRecordingName(filePath) && isFile(filePath);
+  return (isRecordingName(filePath) || isPhoto(filePath)) && isFile(filePath);
 }
 
 export function createAppSession(options: AppSessionOptions): AppSession {
