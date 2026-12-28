@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { Given, Then, When } from '@cucumber/cucumber';
@@ -194,6 +195,17 @@ Then('the MCP tool result reports:', function (this: ArchiveWorld, table: DataTa
     );
   }
 });
+
+Then(
+  'the MCP tool result reports the full path of the recording {string} as {string}',
+  function (this: ArchiveWorld, recording: string, field: string) {
+    const result = successfulResult(this);
+    // Seeded recordings may be offline, so only their folder can be canonicalized.
+    const recordingPath = this.driver.outputPath(recording);
+    const expected = path.join(fs.realpathSync(path.dirname(recordingPath)), path.basename(recordingPath));
+    assert.equal(valueAt(result, field), expected);
+  },
+);
 
 Then('the MCP tool call fails with {string}', function (this: ArchiveWorld, message: string) {
   const outcome = failedResult(this);

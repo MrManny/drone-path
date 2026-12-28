@@ -73,9 +73,7 @@ import {
   assertNotArchiveDb,
   assertPathInAllowedRoots,
   assertWritablePathInAllowedRoots,
-  canonicalizePath,
   createAllowedRootsFilter,
-  findAllowedRoot,
   isPathInAllowedRoots,
 } from './mcp-paths.js';
 
@@ -132,31 +130,10 @@ function readMarkerArchiveMeta(
   return meta;
 }
 
-function toAllowedRootRelativePath(
-  targetPath: string,
-  allowedRoots: readonly string[],
-): string {
-  let canonical: string;
-  try {
-    canonical = canonicalizePath(targetPath);
-  } catch {
-    return path.basename(targetPath);
-  }
-  const root = findAllowedRoot(canonical, allowedRoots);
-  if (root === undefined) return path.basename(canonical);
-  const rel = path.relative(root, canonical).split(path.sep).join('/');
-  return rel === '' ? path.basename(canonical) : rel;
-}
-
-function sanitizeArchiveSharpnessRun(
-  run: ArchiveSharpnessRun,
-  allowedRoots: readonly string[],
-) {
+// The run's clipKey is a case-folded lookup key, so results carry the clip's real path instead.
+function withRunClipPath(run: ArchiveSharpnessRun, clipPath: string) {
   const { clipKey: _omittedClipKey, ...rest } = run;
-  return {
-    ...rest,
-    clipPath: toAllowedRootRelativePath(run.clipKey, allowedRoots),
-  };
+  return { ...rest, clipPath };
 }
 
 const DEFAULT_MAX_SAMPLES = 100;
@@ -386,6 +363,8 @@ export function summarizeToolResult(result: Record<string, unknown>): string {
   return `${fields.join(', ')} (full result in structuredContent)`;
 }
 
+// Successful results report every filesystem path as the canonical absolute path that tool inputs
+// accept, so clients can pass it back unchanged; only error messages redact paths.
 function toolHandler<TArgs>(
   log: LogFn,
   handler: (args: TArgs) => Promise<Record<string, unknown>>,
@@ -787,11 +766,11 @@ function registerArchiveAnalyzeSharpnessTool(sdkServer: SdkMcpServer, ctx: McpTo
         },
       });
       return {
-        clipPath: toAllowedRootRelativePath(result.clip.path, ctx.allowedRoots),
+        clipPath: result.clip.path,
         availability: result.clip.availability,
         tags: result.clip.tags,
         cached: result.cached,
-        run: sanitizeArchiveSharpnessRun(result.run, ctx.allowedRoots),
+        run: withRunClipPath(result.run, result.clip.path),
       };
     }),
   );
@@ -837,12 +816,12 @@ function registerArchiveGetSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolCo
           overwrite: false,
         });
         return {
-          clipPath: toAllowedRootRelativePath(exported.clipPath, ctx.allowedRoots),
+          clipPath: exported.clipPath,
           availability: exported.availability,
           tags: exported.tags,
           analyzed: true,
-          run: sanitizeArchiveSharpnessRun(exported.run, ctx.allowedRoots),
-          outPath: toAllowedRootRelativePath(outPath, ctx.allowedRoots),
+          run: withRunClipPath(exported.run, exported.clipPath),
+          outPath,
           format: 'ndjson',
           count: exported.count,
         };
@@ -856,11 +835,11 @@ function registerArchiveGetSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolCo
         offset: args.offset,
       });
       return {
-        clipPath: toAllowedRootRelativePath(timeline.clipPath, ctx.allowedRoots),
+        clipPath: timeline.clipPath,
         availability: timeline.availability,
         tags: timeline.tags,
         analyzed: timeline.analyzed,
-        run: timeline.run ? sanitizeArchiveSharpnessRun(timeline.run, ctx.allowedRoots) : null,
+        run: timeline.run ? withRunClipPath(timeline.run, timeline.clipPath) : null,
         totalSamples: timeline.totalSamples,
         limit: timeline.limit,
         offset: timeline.offset,

@@ -311,13 +311,13 @@ describe('archive sharpness MCP tools', () => {
       'path is outside allowed roots',
     );
     expect(ok.structuredContent).toEqual({
-      clipPath: 'clip.mp4',
+      clipPath: path.join(realRoot, 'clip.mp4'),
       availability: 'online',
       tags: ['Castle'],
       cached: false,
       run: {
         runId: 1,
-        clipPath: 'clip.mp4',
+        clipPath: path.join(realRoot, 'clip.mp4'),
         fingerprintKey: '{"size":3,"mtimeMs":1}',
         method: 'ffmpeg-blurdetect',
         version: '1',
@@ -326,7 +326,6 @@ describe('archive sharpness MCP tools', () => {
         analyzedAtMs: 1000,
       },
     });
-    expect(JSON.stringify(ok.structuredContent)).not.toContain(realRoot);
 
     const dbReject = await analyzeTool.handler({ videoPath: archiveDb });
     expect(dbReject.isError).toBe(true);
@@ -369,13 +368,13 @@ describe('archive sharpness MCP tools', () => {
     const queried = await getTool.handler({ videoPath, startSec: 0, endSec: 2, limit: 50 });
     expect(queried.isError).toBeUndefined();
     expect(queried.structuredContent).toEqual({
-      clipPath: 'offline.mp4',
+      clipPath: path.join(realRoot, 'offline.mp4'),
       availability: 'offline',
       tags: ['Castle'],
       analyzed: true,
       run: {
         runId: 1,
-        clipPath: 'offline.mp4',
+        clipPath: path.join(realRoot, 'offline.mp4'),
         fingerprintKey: '{"size":3,"mtimeMs":1}',
         method: 'ffmpeg-blurdetect',
         version: '1',
@@ -389,7 +388,6 @@ describe('archive sharpness MCP tools', () => {
       truncated: false,
       samples: [{ frameIndex: 0, tSec: 0, sharpnessScore: 50, edgeCoverage: 0.01 }],
     });
-    expect(JSON.stringify(queried.structuredContent)).not.toContain(realRoot);
     expect(getArchiveSharpness).toHaveBeenCalledWith(
       archiveDb,
       path.join(realRoot, 'offline.mp4'),
@@ -429,13 +427,12 @@ describe('archive sharpness MCP tools', () => {
       expect.objectContaining({ outPath: path.join(realRoot, 'nested', 'timeline-new.ndjson'), overwrite: false }),
     );
     expect(exportOk.structuredContent).toMatchObject({
-      clipPath: 'offline.mp4',
+      clipPath: path.join(realRoot, 'offline.mp4'),
       tags: ['Castle'],
-      outPath: 'nested/timeline-new.ndjson',
+      outPath: path.join(realRoot, 'nested', 'timeline-new.ndjson'),
       format: 'ndjson',
       count: 2,
     });
-    expect(JSON.stringify(exportOk.structuredContent)).not.toContain(realRoot);
   });
 });
 

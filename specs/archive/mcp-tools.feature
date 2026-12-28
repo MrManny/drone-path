@@ -91,12 +91,12 @@ Feature: Query the archive through the MCP server
       | 0    | 4.5       | 0.2           |
       | 1    | 6.25      | 0.3           |
     When an MCP client calls "archive_get_sharpness" for the recording "harbor-morning.mp4"
-    Then the MCP tool result reports:
-      | field                    | value                |
-      | clipPath                 | "harbor-morning.mp4" |
-      | analyzed                 | true                 |
-      | totalSamples             | 2                    |
-      | samples.1.sharpnessScore | 6.25                 |
+    Then the MCP tool result reports the full path of the recording "harbor-morning.mp4" as "clipPath"
+    And the MCP tool result reports:
+      | field                    | value |
+      | analyzed                 | true  |
+      | totalSamples             | 2     |
+      | samples.1.sharpnessScore | 6.25  |
 
   Scenario: An agent reads sharpness of a recording that was never analyzed
     Given an archive containing these indexed recordings:
