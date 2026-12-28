@@ -127,9 +127,10 @@ function matchingClips(
 ) {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
-  const clips = overview
-    ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter, filters.tags, filters.mediaType)
-    : store.listClips(filters.bbox, filters.availability, segmentFilter, filters.tags, filters.mediaType);
+  const clipFilter = {
+    bbox: filters.bbox, availability: filters.availability, mediaType: filters.mediaType, segmentFilter, tags: filters.tags,
+  };
+  const clips = overview ? store.listClipOverviews(clipFilter) : store.listClips(clipFilter);
   const needle = filters.query?.trim().toLowerCase() ?? '';
   return clips.flatMap((indexed) => {
     const clip = toClip(indexed);
@@ -217,19 +218,27 @@ export function listArchiveSegments(db: ArchiveSource, filters: ListFilters = {}
   );
 }
 
-/** With `includeTrack` off, each hit's `clip.track` is empty. */
+export interface NearArchiveOptions {
+  radiusM?: number;
+  /** Also match points inside estimated camera ground footprints. */
+  includeGaze?: boolean;
+  tags?: readonly string[];
+  /** With `includeTrack` off, each hit's `clip.track` is empty. */
+  includeTrack?: boolean;
+  mediaType?: MediaType;
+}
+
 export function nearArchive(
-  db: ArchiveSource, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
-  includeTrack = true, mediaType?: MediaType,
+  db: ArchiveSource, point: LatLon,
+  { radiusM = DEFAULT_RADIUS_M, includeGaze = false, tags, includeTrack = true, mediaType }: NearArchiveOptions = {},
 ): NearHit[] {
   return withArchiveSource(db, (store) => {
     const { selection: hits, fullTracks } = store.readNearSelection(
-      radiusBbox(point, radiusM), includeGaze ? point : undefined, tags,
+      radiusBbox(point, radiusM), includeGaze ? point : undefined, { mediaType, tags },
       (candidates) => {
         const matches = matchNearCandidates(point, radiusM, candidates);
         return { selection: matches, trackKeys: includeTrack ? [...new Set(matches.map(({ key }) => key))] : [] };
       },
-      mediaType,
     );
     if (includeTrack) for (const { key, hit } of hits) hit.clip.track = fullTracks.get(key) ?? [];
     // Stable sorting preserves clip-key order within each match type for equal distances.

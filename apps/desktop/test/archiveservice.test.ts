@@ -439,7 +439,7 @@ describe('createArchiveService', () => {
     });
 
     expect(service.findAtPoint({ lat: 46.6, lon: 14.2 }, 150)).toEqual([{ ...hit, clip: { ...hit.clip, mediaType: 'video' } }]);
-    expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 46.6, lon: 14.2 }, 150, true);
+    expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 46.6, lon: 14.2 }, { radiusM: 150, includeGaze: true });
 
     expect(() => service.query({ minSmoothness: 2 })).toThrow();
     expect(() => service.query({ minDurationSec: -1 })).toThrow();

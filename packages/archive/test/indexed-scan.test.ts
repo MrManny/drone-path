@@ -322,7 +322,7 @@ it.each([true, false])('backfills migrated DVTM once even with usable gaze = %s'
   } finally {
     legacy.close();
   }
-  const matches = () => nearArchive(db, point, 10, true).filter(({ matchType }) => matchType === 'gaze');
+  const matches = () => nearArchive(db, point, { radiusM: 10, includeGaze: true }).filter(({ matchType }) => matchType === 'gaze');
   expect(matches()).toEqual([]);
   expect(probe).toHaveBeenCalledTimes(1);
 

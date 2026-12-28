@@ -149,7 +149,7 @@ it('reads launch endpoints from the first and last flight clips that have sample
     for (const [order, { key }] of clips.slice(0, 4).entries()) assign.run('flight-1', order, key);
     assign.run('flight-2', 0, clips[4].key);
 
-    const { endpoints } = store.readExportCandidates(undefined, undefined, () => true, { includeGaze: false, redact: true });
+    const { endpoints } = store.readExportCandidates({}, () => true, { includeGaze: false, redact: true });
     expect(endpoints).toEqual([
       { lat: 1, lon: 1 }, { lat: 3, lon: 1 },
       { lat: 2, lon: 2 }, { lat: 3, lon: 1 },
@@ -533,7 +533,7 @@ describe('ArchiveStore clip tags', () => {
     const initial = new ArchiveStore(dbPath);
     initial.commit(0, [clip], [], [], []);
     initial.updateClipTags(clip.key, 'add', ['Castle']);
-    const expected = initial.listClipOverviews(undefined, undefined, undefined, ['Castle']);
+    const expected = initial.listClipOverviews({ tags: ['Castle'] });
     initial.close();
 
     using legacy = new DatabaseSync(dbPath);
@@ -547,14 +547,14 @@ describe('ArchiveStore clip tags', () => {
     try {
       expect(expected).toHaveLength(1);
       expect(legacy.prepare('PRAGMA user_version').get()?.user_version).toBe(ARCHIVE_SCHEMA_VERSION);
-      expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual(expected);
-      expect(migrated.listClips(undefined, undefined, undefined, ['Castle'])[0].record).toEqual({ ...clip.record, mediaType: 'video' });
+      expect(migrated.listClipOverviews({ tags: ['Castle'] })).toEqual(expected);
+      expect(migrated.listClips({ tags: ['Castle'] })[0].record).toEqual({ ...clip.record, mediaType: 'video' });
 
       // Older archive readers register the same function the triggers call.
       legacy.function('clip_basename', (file) => (typeof file === 'string' ? path.basename(file) : null));
       const renamed = { ...clip.record, path: path.join(base, 'DJI_0043.MP4') };
       legacy.prepare('UPDATE clips SET record_json = ? WHERE clip_key = ?').run(JSON.stringify(renamed), clip.key);
-      expect(migrated.listClipOverviews(undefined, undefined, undefined, ['Castle'])).toEqual([]);
+      expect(migrated.listClipOverviews({ tags: ['Castle'] })).toEqual([]);
       expect(migrated.listClipOverviews()[0].record).toEqual({ ...renamed, mediaType: 'video', track: clip.overview });
     } finally {
       migrated.close();
@@ -569,7 +569,7 @@ describe('ArchiveStore clip tags', () => {
       store.commit(0, [clip], [], [], []);
       const limit = '🚁'.repeat(64);
       expect(store.updateClipTags(clip.key, 'add', [`  ${limit}  , Castle `])).toEqual(['Castle', limit]);
-      expect(store.listClips(undefined, undefined, undefined, [`  ${limit}  , castle `])).toHaveLength(1);
+      expect(store.listClips({ tags: [`  ${limit}  , castle `] })).toHaveLength(1);
       for (const [tag, message] of [
         [limit + '🚁', 'expected a tag of at most 64 characters'],
         ['Castle\u0085garden', 'expected a tag with only printable characters'],
@@ -580,7 +580,7 @@ describe('ArchiveStore clip tags', () => {
         ['Castle,,garden', 'expected a nonempty tag'],
       ]) {
         expect(() => store.updateClipTags(clip.key, 'add', ['not stored', tag])).toThrow(message);
-        expect(() => store.listClips(undefined, undefined, undefined, [tag])).toThrow(message);
+        expect(() => store.listClips({ tags: [tag] })).toThrow(message);
       }
       expect(store.listTags()).toEqual(['Castle', limit]);
       expect(store.currentRevision()).toBe(2);
@@ -600,7 +600,7 @@ describe('ArchiveStore clip tags', () => {
       expect(store.updateClipTags(clip.key, 'add', [...display, 'ä', 'STRAẞE'])).toEqual(display);
       store.updateClipTags(other.key, 'add', ['strAße', 'Ä']);
       expect(store.listTags()).toEqual(display);
-      expect(store.listClips(undefined, undefined, undefined, ['Ä', 'STRAẞE'])).toHaveLength(2);
+      expect(store.listClips({ tags: ['Ä', 'STRAẞE'] })).toHaveLength(2);
       expect(store.updateClipTags(clip.key, 'remove', ['ä', 'STRaẞE'])).toEqual([]);
     } finally {
       store.close();
@@ -616,7 +616,7 @@ describe('ArchiveStore clip tags', () => {
       const tag = 'Ταΰγετος';
       const uppercase = 'ΤΑΫ́ΓΕΤΟΣ';
       expect(store.updateClipTags(clip.key, 'add', [tag, uppercase])).toEqual([tag]);
-      expect(store.listClips(undefined, undefined, undefined, [uppercase])[0].tags).toEqual([tag]);
+      expect(store.listClips({ tags: [uppercase] })[0].tags).toEqual([tag]);
       expect(store.updateClipTags(clip.key, 'remove', [uppercase])).toEqual([]);
     } finally {
       store.close();
@@ -891,11 +891,11 @@ describe('ArchiveStore.listClipOverviews', () => {
       expect(overviews[0].flight.flightId).toBe(full[0].flight.flightId);
 
       expect(
-        store.listClipOverviews(
-          { minLat: 46.5, maxLat: 46.7, minLon: 14.1, maxLon: 14.3 },
-          'online',
-          { segmentType: 'smooth-glide', minSmoothness: 0.8 },
-        ).map((c) => c.key),
+        store.listClipOverviews({
+          bbox: { minLat: 46.5, maxLat: 46.7, minLon: 14.1, maxLon: 14.3 },
+          availability: 'online',
+          segmentFilter: { segmentType: 'smooth-glide', minSmoothness: 0.8 },
+        }).map((c) => c.key),
       ).toEqual(['a.mp4']);
     } finally {
       store.close();
