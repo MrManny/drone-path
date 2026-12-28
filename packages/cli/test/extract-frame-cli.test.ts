@@ -167,6 +167,7 @@ it.each([
   [['clip.mp4', '--at', '2.5', '--max-width', '0'], 'expected a positive integer for --max-width'],
   [['clip.mp4', '--at', '2.5', '--max-width', '12px'], 'expected a positive integer for --max-width'],
   [['clip.mp4', '--at', '-5'], 'keyframe timestamp must be non-negative'],
+  [['DJI_0001.JPG', '--at', '0'], 'extract-frame only supports video recordings; photos are already still images'],
 ])('rejects invalid extract-frame arguments %j', async (args, message) => {
   const previous = process.exitCode;
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);

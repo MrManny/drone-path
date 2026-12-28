@@ -97,6 +97,7 @@ it.each([
   [['clip.mp4', '--cols', '0'], 'expected an integer between 1 and 20 for --cols'],
   [['clip.mp4', '--rows', '21'], 'expected an integer between 1 and 20 for --rows'],
   [['clip.mp4', '--tile-width', '0'], 'expected a positive integer for --tile-width'],
+  [['DJI_0001.jpeg'], 'contact-sheet only supports video recordings; photos are already still images'],
 ])('rejects invalid contact-sheet arguments %j', async (args, message) => {
   const previous = process.exitCode;
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);

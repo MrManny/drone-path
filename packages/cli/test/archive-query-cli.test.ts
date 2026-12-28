@@ -410,3 +410,54 @@ it('routes archive sharpness queries with time-range, paging, and NDJSON export'
     mode: undefined, startSec: undefined, endSec: undefined, outPath: 'out.ndjson', overwrite: true,
   });
 });
+
+it('forwards --media-type to list, near, shots-at, export-map, and export-tracks', async () => {
+  vi.mocked(listArchive).mockReturnValue([]);
+  vi.mocked(nearArchive).mockReturnValue([]);
+  vi.mocked(findShotsAtPoint).mockReturnValue([]);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+  await main(['node', 'drone-path', 'archive', 'list', '--media-type', 'photo', '--json']);
+  expect(listArchive).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ mediaType: 'photo' }));
+
+  await main(['node', 'drone-path', 'archive', 'near', '46.5,14.3', '--media-type', 'photo', '--json']);
+  expect(nearArchive).toHaveBeenLastCalledWith(
+    expect.any(String), { lat: 46.5, lon: 14.3 }, 100, undefined, undefined, true, 'photo',
+  );
+
+  await main(['node', 'drone-path', 'archive', 'shots-at', '46.5,14.3', '--media-type', 'video', '--json']);
+  expect(findShotsAtPoint).toHaveBeenLastCalledWith(
+    expect.any(String), { lat: 46.5, lon: 14.3 }, expect.objectContaining({ mediaType: 'video' }),
+  );
+
+  await main(['node', 'drone-path', 'archive', 'export-map', 'out.html', '--media-type', 'photo']);
+  expect(exportArchiveMap).toHaveBeenLastCalledWith(
+    expect.any(String), 'out.html', expect.objectContaining({ filters: expect.objectContaining({ mediaType: 'photo' }) }),
+  );
+
+  await main(['node', 'drone-path', 'archive', 'export-tracks', 'out.gpx', '--media-type', 'video']);
+  expect(exportArchiveTracks).toHaveBeenLastCalledWith(
+    expect.any(String), 'out.gpx', expect.objectContaining({ filters: expect.objectContaining({ mediaType: 'video' }) }),
+  );
+
+  expect(output.mock.calls).toEqual([['[]\n'], ['[]\n'], ['[]\n']]);
+});
+
+it('fails fast when export-markers or segment list is invoked with --media-type photo', async () => {
+  const previous = process.exitCode;
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  try {
+    await main(['node', 'drone-path', 'archive', 'export-markers', 'out.csv', '--media-type', 'photo']);
+    expect(process.exitCode).toBe(1);
+    expect(exportArchiveMarkers).not.toHaveBeenCalled();
+    expect(error.mock.calls.at(-1)?.[0]).toContain('export-markers only supports video recordings');
+
+    process.exitCode = previous;
+    await main(['node', 'drone-path', 'archive', 'list', '--segment-type', 'orbit', '--media-type', 'photo']);
+    expect(process.exitCode).toBe(1);
+    expect(listArchiveSegments).not.toHaveBeenCalled();
+    expect(error.mock.calls.at(-1)?.[0]).toContain('shot segment filters only apply to video recordings');
+  } finally {
+    process.exitCode = previous;
+  }
+});

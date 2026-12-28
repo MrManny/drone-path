@@ -1,6 +1,6 @@
 ---
 name: drone-path
-description: Use Drone Path with local DJI MP4 footage via its MCP server or CLI to find clips by date, place, camera view, or shot type; get GPS position, altitude, or camera direction at a timestamp; extract JPEG stills; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM telemetry for scouting and edit planning on DJI footage.
+description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
 ## Drone Path CLI
@@ -12,9 +12,12 @@ with npm; the first run may prompt to download the package). Drone Path uses
 FFmpeg and FFprobe from the npm package or your `PATH`. Map rendering also needs
 internet access for uncached map tiles.
 
-Drone Path reads `.mp4` recordings, not photos. Telemetry comes from the embedded
-DJI CAM-meta (DVTM) stream, or from a matching `.SRT` sidecar next to the video
-when that stream is absent. Scouting, cut-point selection, and motion or
+Drone Path indexes both `.mp4` video recordings and DJI `.jpg`/`.jpeg` photos.
+Video telemetry comes from the embedded DJI CAM-meta (DVTM) stream or a matching
+`.SRT` sidecar; photo telemetry comes from embedded DJI XMP and EXIF metadata
+(no FFmpeg/FFprobe required). Video-only commands (`render`, `extract-frame`,
+`contact-sheet`, `export-markers`, and `archive_list_segments`) reject photos
+immediately with a clear error. Scouting, cut-point selection, and motion or
 altitude checks need no stream parsing — the commands below cover them.
 
 ### Choose a command
@@ -24,11 +27,11 @@ Prefix each command with `npx drone-path@latest`.
 | Task | Command |
 | --- | --- |
 | Index folders | `archive scan <dirs...> --recurse` |
-| Find clips by date, area, status, or tag | `archive list --after <date> --before <date> --in-bbox <s,w,n,e> --status <online\|offline> --tag <tag>` |
-| Find shot types | `archive list --segment-type <type> --min-smoothness <0-1>` |
-| Group clips into flights | `archive list --group-by flight` |
-| Find clips that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze` |
-| Find continuous shots of a point | `archive shots-at <lat,lon> --min-duration <sec> --sort closest-to-center` |
+| Find clips or photos by date, area, status, media type, or tag | `archive list --after <date> --before <date> --in-bbox <s,w,n,e> --status <online\|offline> --media-type <video\|photo\|all> --tag <tag>` |
+| Find shot types (videos only) | `archive list --segment-type <type> --min-smoothness <0-1>` |
+| Group recordings into flights | `archive list --group-by flight` |
+| Find recordings that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze --media-type <video\|photo\|all>` |
+| Find continuous shots or photos of a point | `archive shots-at <lat,lon> --min-duration <sec> --sort closest-to-center --media-type <video\|photo\|all>` |
 | Get stills, or telemetry at given moments | `extract-frame <video> --at <specs> --out-dir <dir>` |
 | Generate a visual contact sheet grid | `contact-sheet <video> --cols 4 --rows 3 --out <file.jpg>` |
 | Export simplified tracks without rendering | `archive export-tracks <out.gpx>` (or `.geojson`, `.kml`, `.kmz`) |
@@ -66,9 +69,11 @@ npx drone-path@latest archive shots-at 46.7554,14.4532 --min-duration 4 --sort c
 - `--after` is inclusive and `--before` is exclusive. Both skip clips whose camera
   timestamp is missing or has no time zone. If expected clips are missing, list
   without date filters and check `path` and `cameraCreationTime`.
+- `clip_get_telemetry` (MCP) works on both `.mp4` videos and DJI `.jpg`/`.jpeg` photos.
+- `--media-type video|photo|all` (default `all`) filters archive `list`, `near`, `shots-at`, `export-map`, and `export-tracks` (and the corresponding MCP tools).
 - Camera-view matches (`--include-gaze`, `shots-at`) are estimates over flat
-  ground and need embedded DVTM telemetry. Clips with only an `.SRT` sidecar match
-  by drone track alone.
+  ground and need embedded DVTM telemetry (videos) or XMP gimbal metadata (photos).
+  Clips with only an `.SRT` sidecar match by drone track alone.
 
 ### Extract stills and telemetry
 

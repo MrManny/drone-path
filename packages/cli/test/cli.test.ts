@@ -383,3 +383,19 @@ describe('main OTEL_* removal regression', () => {
     expect(process.exitCode).toBe(before);
   });
 });
+
+describe('render photo fail-fast', () => {
+  it('rejects JPEG photo inputs before invoking FFmpeg', async () => {
+    const previous = process.exitCode;
+    const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      await main(['node', 'drone-path', 'DJI_0001.JPG']);
+      expect(process.exitCode).toBe(1);
+      expect(error.mock.calls).toEqual([
+        [expect.stringContaining('map video rendering only supports video recordings, not photos')],
+      ]);
+    } finally {
+      process.exitCode = previous;
+    }
+  });
+});

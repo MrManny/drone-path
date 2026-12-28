@@ -217,7 +217,7 @@ drone-path archive scan <dirs...> [options]
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write one JSON record per clip to stdout in path order (NDJSON). |
 
-Drone Path skips non-MP4 files and generated `*_map.mp4` overlays; progress goes to stderr.
+Drone Path indexes `.mp4` recordings and DJI `.jpg`/`.jpeg` photos, skipping other files and generated `*_map.mp4` overlays; progress goes to stderr.
 
 - **Database locations:** The archive uses a per-user SQLite database at `%LOCALAPPDATA%/drone-path/archive.sqlite` on Windows, `~/Library/Application Support/drone-path/archive.sqlite` on macOS, and `$XDG_DATA_HOME/drone-path/archive.sqlite` on Linux (`~/.local/share/drone-path/archive.sqlite` by default).
 - **Incremental rescans & availability:** Rescans reuse records when the recording and its `.SRT` sidecar are unchanged and retry clips that previously had a scan error. When a clip is missing from a scanned folder, its record stays in the database as `offline`; reconnecting the drive and scanning the same folder marks it `online` again, while `--prune` removes missing clips in the scanned folders.
@@ -240,7 +240,8 @@ Options for `drone-path archive list`:
 | `--before <date>` | Camera tag is earlier than `<date>` (exclusive). |
 | `--min-dist <m>` | Minimum GPS track distance in meters. |
 | `--status <state>` | Availability filter: `online` or `offline`. |
-| `--segment-type <type>` | Match kinematic shot type (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal`, or `reposition`). |
+| `--media-type <type>` | Media type filter: `video`, `photo`, or `all` (default: `all`). |
+| `--segment-type <type>` | Match kinematic shot type (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal`, or `reposition`). Videos only. |
 | `--min-smoothness <score>` | Match shot segments with smoothness score at or above `<score>` (`0` to `1`). |
 | `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--group-by flight` | Group matching clips into inferred flights in recording order. |
@@ -253,6 +254,7 @@ Options for `drone-path archive near <lat,lon>`:
 | --- | --- |
 | `--radius <m>` | Search radius in meters (default: `100`). |
 | `--include-gaze` | Also match clips whose estimated camera ground footprint contains the point. |
+| `--media-type <type>` | Media type filter: `video`, `photo`, or `all` (default: `all`). |
 | `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
@@ -263,6 +265,7 @@ Options for `drone-path archive shots-at <lat,lon>`:
 | --- | --- |
 | `--min-duration <sec>` | Minimum continuous shot duration in seconds. |
 | `--status <state>` | Availability filter: `online` or `offline`. |
+| `--media-type <type>` | Media type filter: `video`, `photo`, or `all` (default: `all`). |
 | `--segment-type <type>` | Match kinematic shot type (`takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`, `gimbal-reveal`, or `reposition`). |
 | `--min-smoothness <score>` | Match shot segments with smoothness score at or above `<score>` (`0` to `1`). |
 | `--sort <order>` | Sort order: `duration` (default, longest first), `smoothness` (highest first), or `closest-to-center` (lowest `meanCenterDistancePct` first). |
@@ -316,7 +319,7 @@ drone-path archive export-tracks <out> [options]
 
 | Option | Commands | Description |
 | --- | --- | --- |
-| `--in-bbox`, `--after`, `--before`, `--min-dist`, `--status`, `--segment-type`, `--min-smoothness` | All three | Same clip and shot filters as `archive list`. |
+| `--in-bbox`, `--after`, `--before`, `--min-dist`, `--status`, `--media-type`, `--segment-type`, `--min-smoothness` | All three | Same clip and shot filters as `archive list` (`export-markers` rejects `--media-type photo`). |
 | `--archive-db <path>` | All three | Override the per-user SQLite database path. |
 | `--redact-launch <m>` | `export-map`, `export-tracks` | Remove geometry within `<m>` meters of each exported flight's first and last indexed GPS fixes. |
 | `--include-gaze` | `export-map` | Include estimated camera ground footprints in the HTML map. |
@@ -385,21 +388,21 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 
 | Tool | Purpose | Key arguments |
 | --- | --- | --- |
-| `archive_scan` | Index MP4 folders into the archive database and report per-status counts and a page of scanned records | `dirs`, `recurse?`, `prune?`, `limit?` (1–1000, default 100), `offset?` |
-| `archive_list_clips` | List a page of matching indexed clips | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `segmentType?`, `minSmoothness?`, `tags?`, `limit?` (1–1000, default 100), `offset?` |
+| `archive_scan` | Index MP4 and DJI JPEG photo folders into the archive database and report per-status counts and a page of scanned records | `dirs`, `recurse?`, `prune?`, `limit?` (1–1000, default 100), `offset?` |
+| `archive_list_clips` | List a page of matching indexed clips and photos | `bbox?`, `after?`/`afterMs?`, `before?`/`beforeMs?`, `minDistanceM?`, `availability?`, `mediaType?` (`video` \| `photo` \| `all`), `segmentType?`, `minSmoothness?`, `tags?`, `limit?` (1–1000, default 100), `offset?` |
 | `archive_list_flights` | List a page of matching clips grouped into inferred flights | Same filter fields as `archive_list_clips`, `limit?` (flights, 1–1000, default 100), `offset?` |
-| `archive_find_at_point` | Find clips passing near or viewing a coordinate | `lat`, `lon`, `radiusM?`, `includeGaze?` |
-| `archive_find_shots_at_point` | Find continuous camera-view shot ranges covering a coordinate | `lat`, `lon`, `minDurationSec?`, `segmentType?`, `minSmoothness?`, `sortBy?` (`duration` \| `smoothness` \| `closest-to-center`), `availability?`, `tags?`, `limit?` (1–1000, default 100), `offset?` |
-| `archive_list_segments` | List a page of matching kinematic shot segments ordered by smoothness | Same filter fields as `archive_list_clips`, `limit?` (segments, 1–1000, default 100), `offset?` |
+| `archive_find_at_point` | Find clips or photos passing near or viewing a coordinate | `lat`, `lon`, `radiusM?`, `includeGaze?`, `mediaType?` (`video` \| `photo` \| `all`) |
+| `archive_find_shots_at_point` | Find continuous camera-view shot ranges or photos covering a coordinate | `lat`, `lon`, `minDurationSec?`, `segmentType?`, `minSmoothness?`, `sortBy?` (`duration` \| `smoothness` \| `closest-to-center`), `availability?`, `mediaType?` (`video` \| `photo` \| `all`), `tags?`, `limit?` (1–1000, default 100), `offset?` |
+| `archive_list_segments` | List a page of matching kinematic shot segments ordered by smoothness (videos only; rejects `mediaType: "photo"`) | Same filter fields as `archive_list_clips`, `limit?` (segments, 1–1000, default 100), `offset?` |
 | `archive_tag_clip` | Add tags to an indexed recording | `clipPath`, `tags` (nonempty string array) |
 | `archive_untag_clip` | Remove tags from an indexed recording | `clipPath`, `tags` (nonempty string array) |
 | `archive_analyze_sharpness` | Opt in to clip-wide sharpness analysis and cache the timeline in SQLite | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
 | `archive_get_sharpness` | Query stored sharpness timelines offline (bounded) or export full NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, default 200), `offset?`, `outPath?` |
-| `clip_get_telemetry` | Probe a clip and return telemetry summary, shot segments, and sampled track records | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, default 100) |
-| `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores | `videoPath`, `at` (string or array), `maxWidth?`, `outDir?`, `sharpness?` |
-| `clip_extract_contact_sheet` | Generate a tiled JPEG contact sheet with optional timestamp labels and per-tile metadata | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
-| `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters | `outputPath`, `ranges?` or `filters?` |
-| `render_map_video` | Render flight-path map overlay videos (and optional track export) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
+| `clip_get_telemetry` | Probe a video or DJI JPEG photo and return telemetry summary, shot segments (videos only), and sampled track records | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, default 100) |
+| `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores (videos only) | `videoPath`, `at` (string or array), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Generate a tiled JPEG contact sheet with optional timestamp labels and per-tile metadata (videos only) | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
+| `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters (videos only) | `outputPath`, `ranges?` or `filters?` |
+| `render_map_video` | Render flight-path map overlay videos (and optional track export; videos only) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 
 - **Results:** Every successful tool call returns its full result as `structuredContent`; the text content is a short one-line summary that lists scalar fields and array lengths, not a JSON copy. Paths in results are canonical absolute paths, so you can pass them back to tool inputs unchanged. `archive_scan`, `archive_list_clips`, `archive_list_flights`, `archive_find_at_point`, `archive_find_shots_at_point`, and `archive_list_segments` omit clip `track` geometry (use `clip_get_telemetry` for a clip's track samples). All but `archive_find_at_point` return `total` (all matches), `count` (items on this page), `limit`, `offset`, and `truncated` (more items follow the page). `archive_scan` also reports `statuses` with the number of scanned records per status (`ok`, `no-telemetry`, `no-gps`, `error`).
 - **Recording tags:** The archive list tools and `archive_find_shots_at_point` match every string in `tags` by exact label, ignoring case. Indexed clips in results include their `tags` array. The tag tools return the current `{ clipPath, tags }` after editing.
