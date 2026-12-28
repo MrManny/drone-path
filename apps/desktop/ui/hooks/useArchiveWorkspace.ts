@@ -449,7 +449,6 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
             )
             .map((flight) => narrowFlightClips(flight, filters, shotTypeClipPaths))
             .filter((flight) => flight.clips.length > 0)
-            .filter((flight) => flight.clips.length > 0)
         : flights;
     return stabilizeVisibleFlights(filtered);
   }, [
