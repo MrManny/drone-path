@@ -4,18 +4,13 @@
 
 ### Core libraries
 
-- **New:** Index DJI JPEG and DNG photos alongside MP4 videos. Drone Path
-  reads GPS coordinates from DJI XMP or EXIF and groups photos and videos
-  in the same folder by time and location.
-- **New:** Find photos by where the drone was or, with altitude and gimbal
-  data, by what the camera saw. Landmark searches can now match angled
-  shots even when the horizon is in the frame.
-- **New:** Export photo locations as GPX waypoints or GeoJSON and KML points.
-  Select a photo marker on an exported HTML map to see available altitude
-  and gimbal data.
+- **New:** Index DJI JPEG and DNG photos alongside MP4 videos. Group photos
+  with flights by time and location, search by drone position or camera
+  view, and export photo locations as GPX waypoints or GeoJSON and KML
+  points. Map popups show available altitude and gimbal data.
 - **Updated:** Map video export uses native Canvas instead of a browser.
-- **Updated:** **Library migration:** Replace positional filters in
-  `nearArchive` and `ArchiveStore` queries with options objects. Old calls
+- **Updated:** In library code, replace positional filters in `nearArchive`
+  and `ArchiveStore` queries with options objects. Old calls
   can silently use default filters. Pass `sceneData` to `renderVideo`;
   calls that supply only `html` will fail.
 

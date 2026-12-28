@@ -2,16 +2,11 @@
 
 ## 2.8.0
 
-- **New:** Read DJI JPEG, MPO, and DNG telemetry with `readPhotoTelemetry`
-  for files or `parsePhotoTelemetry` for buffers. Both prefer DJI XMP and
-  fall back to EXIF GPS. Use `isNoTelemetryError` to detect missing GPS data.
-- **New:** Convert photo metadata to a single track sample with
-  `photoTrackRecord` and identify its source with `photoTelemetryMethod`.
-  Track exports write photos as GPX waypoints or GeoJSON and KML points
-  with capture time, altitude, and gimbal angles when available.
-- **New:** `groupFlights` matches photos to videos in the same folder by
-  time and location. `projectGroundFootprint` clips angled views at the
-  horizon instead of discarding the entire footprint.
+- **New:** Read DJI JPEG, MPO, and DNG telemetry from files
+  (`readPhotoTelemetry`) or buffers (`parsePhotoTelemetry`) using DJI XMP
+  or EXIF GPS. Group photos with nearby videos in the same folder by
+  capture time, match landmarks even when the horizon is in view, and
+  export photo locations as GPX waypoints or GeoJSON and KML points.
 - **New:** Pass `validateOutPath` to `extractKeyframes` to check all planned
   output paths before writing the first frame.
 

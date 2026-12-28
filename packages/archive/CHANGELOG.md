@@ -2,17 +2,10 @@
 
 ## 2.8.0
 
-- **New:** Index DJI JPEG and DNG photos alongside MP4 videos without
-  looking for SRT sidecars. The archive migrates to schema 11 and identifies
-  each recording by `mediaType` (`photo` or `video`).
-- **New:** Group photos with nearby videos from the same folder and time.
-  Find a photo by GPS position or match a landmark in its estimated field
-  of view, even with just one telemetry sample.
-- **New:** Export photo locations as GPX waypoints or GeoJSON and KML points.
-  Select a photo marker on an exported HTML map to see available altitude
-  and gimbal data.
-- **New:** Use `summarizePhotoTelemetry` to get the same sample, bounds,
-  and telemetry summary as the scanner.
+- **New:** Index DJI JPEG and DNG photos alongside MP4 videos, group them
+  into flights, search by position or camera view, and export photo markers
+  or waypoints. Schema 11 adds `mediaType` (`photo` or `video`). Use
+  `summarizePhotoTelemetry` to get the scanner’s sample, bounds, and summary.
 - **Updated:** Replace `nearArchive(db, point, 500, true)` with
   `nearArchive(db, point, { radiusM: 500, includeGaze: true })`.
   Otherwise the search defaults to 100 meters without camera views. The
