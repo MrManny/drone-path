@@ -13,8 +13,8 @@ import { SHOTS_AT_POINT_SORTS, comparePointShots } from './point-shots.js';
 import type { PointFramingOptions, ShotsAtPointOptions } from './point-shots.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanRecord } from './scanner.js';
-import { archiveClipKey, withArchiveStore } from './store.js';
-import type { ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
+import { archiveClipKey, withArchiveSource } from './store.js';
+import type { ArchiveSource, ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
 
 export { parseDateBound } from './camera-time.js';
 export { MAX_GAZE_CONTINUITY_GAP_SEC };
@@ -139,39 +139,39 @@ function matchingClips(
   });
 }
 
-export function listArchive(db: string, filters: ListFilters = {}): ArchiveClip[] {
-  return withArchiveStore(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
+export function listArchive(db: ArchiveSource, filters: ListFilters = {}): ArchiveClip[] {
+  return withArchiveSource(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
 }
 
 /** Like {@link listArchive}, but each clip's `track` is the small decimated overview, not the full track. */
-export function listArchiveClipOverviews(db: string, filters: ListFilters = {}): ArchiveClip[] {
-  return withArchiveStore(db, (store) => matchingClips(store, filters, true).map(({ clip }) => clip));
+export function listArchiveClipOverviews(db: ArchiveSource, filters: ListFilters = {}): ArchiveClip[] {
+  return withArchiveSource(db, (store) => matchingClips(store, filters, true).map(({ clip }) => clip));
 }
 
 /** Reads only the video metadata of the indexed clips at `paths`, keyed by the requested path. */
-export function readArchiveVideos(db: string, paths: readonly string[]): Map<string, NonNullable<ScanRecord['video']>> {
+export function readArchiveVideos(db: ArchiveSource, paths: readonly string[]): Map<string, NonNullable<ScanRecord['video']>> {
   const keys = [...new Set(paths.map(archiveClipKey))];
-  const videos = withArchiveStore(db, (store) => store.readClipVideos(keys));
+  const videos = withArchiveSource(db, (store) => store.readClipVideos(keys));
   return new Map(paths.flatMap((file) => {
     const video = videos.get(archiveClipKey(file));
     return video ? [[file, video] as const] : [];
   }));
 }
 
-export function listArchiveVideos(db: string): { path: string; video: ScanRecord['video'] }[] {
-  return withArchiveStore(db, (store) => store.indexedVideos());
+export function listArchiveVideos(db: ArchiveSource): { path: string; video: ScanRecord['video'] }[] {
+  return withArchiveSource(db, (store) => store.indexedVideos());
 }
 
-export function setArchiveFlightName(db: string, flightId: string, name: string | null): string | null {
-  return withArchiveStore(db, (store) => store.setFlightName(flightId, name));
+export function setArchiveFlightName(db: ArchiveSource, flightId: string, name: string | null): string | null {
+  return withArchiveSource(db, (store) => store.setFlightName(flightId, name));
 }
 
 export function listArchiveFlights(
-  db: string,
+  db: ArchiveSource,
   filters: ListFilters = {},
   options: { overview?: boolean } = {},
 ): ArchiveFlight[] {
-  return withArchiveStore(db, (store) => {
+  return withArchiveSource(db, (store) => {
     const allNames = filters.query?.trim() ? store.readFlightNames() : undefined;
     const flights = [...groupFlightMembers(matchingClips(store, filters, options.overview === true, allNames))];
     const names = allNames ?? store.readFlightNames(flights.map(([id]) => id));
@@ -193,15 +193,15 @@ export function listArchiveFlights(
   });
 }
 
-export function listArchiveFlightOverviews(db: string, filters: ListFilters = {}): ArchiveFlight[] {
+export function listArchiveFlightOverviews(db: ArchiveSource, filters: ListFilters = {}): ArchiveFlight[] {
   return listArchiveFlights(db, filters, { overview: true });
 }
 
 /** With `includeTrack` off, each segment's `clip.track` is empty. */
-export function listArchiveSegments(db: string, filters: ListFilters = {}, includeTrack = true): ArchiveSegment[] {
+export function listArchiveSegments(db: ArchiveSource, filters: ListFilters = {}, includeTrack = true): ArchiveSegment[] {
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
-  return withArchiveStore(db, (store) =>
+  return withArchiveSource(db, (store) =>
     store.listSegments({
       bbox: filters.bbox,
       availability: filters.availability,
@@ -218,10 +218,10 @@ export function listArchiveSegments(db: string, filters: ListFilters = {}, inclu
 
 /** With `includeTrack` off, each hit's `clip.track` is empty. */
 export function nearArchive(
-  db: string, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
+  db: ArchiveSource, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
   includeTrack = true,
 ): NearHit[] {
-  return withArchiveStore(db, (store) => {
+  return withArchiveSource(db, (store) => {
     const { selection: hits, fullTracks } = store.readNearSelection(
       radiusBbox(point, radiusM), includeGaze ? point : undefined, tags,
       (candidates) => {
@@ -263,21 +263,21 @@ function matchNearCandidates(
   return hits;
 }
 
-export function readArchiveClipTags(db: string, indexedPaths: readonly string[]): Map<string, string[]> {
+export function readArchiveClipTags(db: ArchiveSource, indexedPaths: readonly string[]): Map<string, string[]> {
   if (indexedPaths.length === 0) return new Map();
-  const tags = withArchiveStore(db, (store) => store.readTagsForClips(indexedPaths.map(archiveClipKey)));
+  const tags = withArchiveSource(db, (store) => store.readTagsForClips(indexedPaths.map(archiveClipKey)));
   return new Map(indexedPaths.map((file) => [file, tags.get(archiveClipKey(file)) ?? []]));
 }
 
 /** Updates an already-indexed path and returns its current tags without opening the recording. */
 export function updateArchiveClipTags(
-  db: string, indexedPath: string, operation: 'add' | 'remove', tags: readonly string[],
+  db: ArchiveSource, indexedPath: string, operation: 'add' | 'remove', tags: readonly string[],
 ): string[] {
-  return withArchiveStore(db, (store) => store.updateClipTags(archiveClipKey(indexedPath), operation, tags));
+  return withArchiveSource(db, (store) => store.updateClipTags(archiveClipKey(indexedPath), operation, tags));
 }
 
-export function pruneArchiveOffline(db: string): number {
-  return withArchiveStore(db, (store) => store.pruneOffline());
+export function pruneArchiveOffline(db: ArchiveSource): number {
+  return withArchiveSource(db, (store) => store.pruneOffline());
 }
 
 /**
@@ -285,7 +285,7 @@ export function pruneArchiveOffline(db: string): number {
  * missing gaze samples (> {@link MAX_GAZE_CONTINUITY_GAP_SEC}), telemetry breaks, and motion segment boundaries.
  */
 export function findShotsAtPoint(
-  db: string,
+  db: ArchiveSource,
   point: LatLon,
   options: ShotsAtPointOptions = {},
 ): PointShotMatch[] {
@@ -297,7 +297,7 @@ export function findShotsAtPoint(
     throw new Error(`unsupported sort order: ${String(sortBy)}`);
   }
 
-  return withArchiveStore(db, (store) => {
+  return withArchiveSource(db, (store) => {
     const includeTrack = options.includeTrack !== false;
     const { selection: matches, fullTracks } = store.readPointShotSelection(
       point,
@@ -334,7 +334,7 @@ export function findShotsAtPoint(
  * Returns per-sample 2D frame-relative coordinates and center distances for an indexed clip against `point`.
  */
 export function readArchivePointFraming(
-  db: string,
+  db: ArchiveSource,
   clipPath: string,
   point: LatLon,
   options: PointFramingOptions = {},
@@ -347,7 +347,7 @@ export function readArchivePointFraming(
     throw new Error('expected finite framing time bounds');
   }
   const key = archiveClipKey(clipPath);
-  const samples = withArchiveStore(db, (store) => store.readClipGaze(key));
+  const samples = withArchiveSource(db, (store) => store.readClipGaze(key));
   return [...samples]
     .sort((a, b) => a.tSec - b.tSec)
     .filter((sample) =>

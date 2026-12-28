@@ -1580,6 +1580,20 @@ export function withArchiveStore<T>(db: string, run: (store: ArchiveStore) => T)
   }
 }
 
+/** An archive database path, or an already-open store that the caller keeps open. */
+export type ArchiveSource = string | ArchiveStore;
+
+/** Runs against `source` when it is an open store; otherwise opens and closes a store for the call. */
+export function withArchiveSource<T>(source: ArchiveSource, run: (store: ArchiveStore) => T): T {
+  return source instanceof ArchiveStore ? run(source) : withArchiveStore(source, run);
+}
+
+export async function withArchiveSourceAsync<T>(
+  source: ArchiveSource, run: (store: ArchiveStore) => Promise<T>,
+): Promise<T> {
+  return source instanceof ArchiveStore ? run(source) : withArchiveStoreAsync(source, run);
+}
+
 export async function withArchiveStoreAsync<T>(db: string, run: (store: ArchiveStore) => Promise<T>): Promise<T> {
   const store = new ArchiveStore(db);
   try {

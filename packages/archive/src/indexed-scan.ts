@@ -8,8 +8,8 @@ import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 import { decimateSegments, sampleSegments } from './scan-track.js';
 import { discoverRecordings, scanRecording, scanRecordings } from './scanner.js';
 import type { ScanOptions, ScanRecord } from './scanner.js';
-import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStoreAsync } from './store.js';
-import type { ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
+import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveSourceAsync } from './store.js';
+import type { ArchiveSource, ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
 
 // Metadata reads are cheap but latency-bound on network and removable media.
 const STAT_CONCURRENCY = 16;
@@ -18,7 +18,7 @@ const OVERVIEW_MAX_POINTS = 60;
 const OVERVIEW_ZOOM = 9;
 
 export interface IndexedScanOptions extends Omit<ScanOptions, 'tools' | 'sidecarFor' | 'onTrack' | 'onGaze' | 'onSegments'> {
-  db: string;
+  db: ArchiveSource;
   prune?: boolean;
   getTools: () => Promise<FfmpegToolPaths>;
   /** Return and report records with `track: []` so rescans skip loading every stored track. */
@@ -164,7 +164,7 @@ function trackless(record: ScanRecord): ScanRecord {
 }
 
 export async function scanArchive(dirs: readonly string[], options: IndexedScanOptions): Promise<ScanRecord[]> {
-  return withArchiveStoreAsync(options.db, (store) => indexFolders(store, dirs, options));
+  return withArchiveSourceAsync(options.db, (store) => indexFolders(store, dirs, options));
 }
 
 async function indexFolders(store: ArchiveStore, dirs: readonly string[], options: IndexedScanOptions): Promise<ScanRecord[]> {
