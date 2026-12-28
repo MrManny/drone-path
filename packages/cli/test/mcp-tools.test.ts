@@ -1268,6 +1268,12 @@ describe('MCP photo support', () => {
     expect(segs.isError).toBe(true);
     expect(segs.content[0].text).toContain('archive_list_segments only supports video recordings');
 
+    for (const name of ['archive_list_clips', 'archive_list_flights']) {
+      const listed = await tools.get(name)!.handler({ mediaType: 'photo', segmentType: 'orbit' });
+      expect(listed.isError).toBe(true);
+      expect(listed.content[0].text).toContain('shot segment filters only apply to video recordings');
+    }
+
     const markersByFilter = await tools.get('export_markers')!.handler({
       outputPath: path.join(root, 'markers.csv'),
       filters: { mediaType: 'photo' },

@@ -392,7 +392,7 @@ describe('render photo fail-fast', () => {
       await main(['node', 'drone-path', 'DJI_0001.JPG']);
       expect(process.exitCode).toBe(1);
       expect(error.mock.calls).toEqual([
-        [expect.stringContaining('map video rendering only supports video recordings, not photos')],
+        [expect.stringContaining('map video rendering only supports video recordings; photos have no footage to render')],
       ]);
     } finally {
       process.exitCode = previous;

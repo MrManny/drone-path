@@ -13,7 +13,6 @@ import {
   parseDateBound,
 } from 'drone-path-archive/query';
 import type { ArchiveAvailability, ListFilters, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/query';
-import type { MediaType } from 'drone-path-archive/scanner';
 import {
   DEFAULT_SHARPNESS_QUERY_LIMIT,
   MAX_SHARPNESS_QUERY_LIMIT,
@@ -27,14 +26,10 @@ import type { ShotType } from 'drone-path-core/shot-segmentation';
 
 import { decimal, integerInRange, unitInterval } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
-
-type MediaTypeFilter = MediaType | 'all';
-
-const MEDIA_TYPE_CHOICES: readonly MediaTypeFilter[] = ['video', 'photo', 'all'];
-
-function resolveMediaType(value: MediaTypeFilter | undefined): MediaType | undefined {
-  return value === 'all' ? undefined : value;
-}
+import {
+  MEDIA_TYPE_FILTERS, assertSegmentFiltersAllowVideo, assertVideoMediaType, resolveMediaType,
+} from './media-type.js';
+import type { MediaTypeFilter } from './media-type.js';
 
 interface QueryOptions {
   archiveDb?: string;
@@ -141,7 +136,7 @@ function queryOptions(command: Command): Command {
 
 function mediaTypeOption(): Option {
   return new Option('--media-type <type>', 'filter by media type: video, photo, or all')
-    .choices([...MEDIA_TYPE_CHOICES])
+    .choices([...MEDIA_TYPE_FILTERS])
     .default('all');
 }
 
@@ -184,6 +179,7 @@ export function addArchiveQueries(program: Command): void {
     .action((options: ListOptions) => {
       const db = archiveDbPath(options.archiveDb);
       const filters = listOptions(options);
+      assertSegmentFiltersAllowVideo(options);
       if (options.groupBy === 'flight') {
         const flights = listArchiveFlights(db, filters);
         if (options.json) writeJson(flights);
@@ -198,9 +194,6 @@ export function addArchiveQueries(program: Command): void {
         return;
       }
       if (options.segmentType !== undefined || options.minSmoothness !== undefined) {
-        if (options.mediaType === 'photo') {
-          throw new Error('shot segment filters only apply to video recordings; photos have no kinematic shot segments');
-        }
         const segments = listArchiveSegments(db, filters);
         if (options.json) writeJson(segments);
         else for (const segment of segments) {
@@ -306,9 +299,7 @@ export function addArchiveQueries(program: Command): void {
     .description('Write matching shot segments as DaVinci Resolve CSV or FCPXML markers.')
     .argument('<out>', 'output .csv or .fcpxml file')
     .action((output: string, options: ListOptions) => {
-      if (options.mediaType === 'photo') {
-        throw new Error('export-markers only supports video recordings; photos have no kinematic shot segments');
-      }
+      assertVideoMediaType('export-markers', options.mediaType);
       exportArchiveMarkers(archiveDbPath(options.archiveDb), output, {
         filters: listOptions(options),
       });

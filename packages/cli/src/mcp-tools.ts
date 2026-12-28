@@ -21,7 +21,7 @@ import {
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import { isPhoto } from 'drone-path-archive/scanner';
-import type { MediaType, ScanStatus } from 'drone-path-archive/scanner';
+import type { ScanStatus } from 'drone-path-archive/scanner';
 import type { ArchiveStore } from 'drone-path-archive/store';
 import {
   MAX_SHARPNESS_QUERY_LIMIT,
@@ -79,6 +79,13 @@ import {
   createAllowedRootsFilter,
   isPathInAllowedRoots,
 } from './mcp-paths.js';
+import {
+  MEDIA_TYPE_FILTERS,
+  assertSegmentFiltersAllowVideo,
+  assertVideoInput,
+  assertVideoMediaType,
+  resolveMediaType,
+} from './media-type.js';
 
 export interface McpToolContext {
   archiveDb: string;
@@ -252,11 +259,7 @@ const ArchiveTagSchema = z.string().superRefine((input, context) => {
   }
 });
 
-const MediaTypeFilterSchema = z.enum(['video', 'photo', 'all']);
-
-function resolveMediaType(value: z.infer<typeof MediaTypeFilterSchema> | undefined): MediaType | undefined {
-  return value === 'all' ? undefined : value;
-}
+const MediaTypeFilterSchema = z.enum(MEDIA_TYPE_FILTERS);
 
 const ArchiveFiltersSchema = z
   .object({
@@ -610,6 +613,7 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: ListToolCont
       },
     },
     toolHandler(ctx.log, async (args) => {
+      assertSegmentFiltersAllowVideo(args);
       const filters = toListFilters(args);
       const clips = ctx.cachedList('archive_list_clips', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
@@ -638,6 +642,7 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: ListToolCo
       },
     },
     toolHandler(ctx.log, async (args) => {
+      assertSegmentFiltersAllowVideo(args);
       const filters = toListFilters(args);
       const flights = ctx.cachedList('archive_list_flights', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
@@ -763,9 +768,7 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: ListToolC
       },
     },
     toolHandler(ctx.log, async (args) => {
-      if (args.mediaType === 'photo') {
-        throw new Error('archive_list_segments only supports video recordings; photos have no kinematic shot segments');
-      }
+      assertVideoMediaType('archive_list_segments', args.mediaType);
       const filters = toListFilters(args);
       const segments = ctx.cachedList('archive_list_segments', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
@@ -1114,9 +1117,7 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
-      if (isPhoto(videoPath)) {
-        throw new Error('clip_extract_keyframes only supports video recordings; photos are already still images');
-      }
+      assertVideoInput('clip_extract_keyframes', videoPath, 'still-image');
       const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
       const requests = parseAtSpec(args.at);
       const tools = await ctx.getTools();
@@ -1162,9 +1163,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
-      if (isPhoto(videoPath)) {
-        throw new Error('clip_extract_contact_sheet only supports video recordings; photos are already still images');
-      }
+      assertVideoInput('clip_extract_contact_sheet', videoPath, 'still-image');
       let outPath: string | undefined;
       if (args.outPath !== undefined) {
         outPath = assertMcpOutputTarget(args.outPath, ctx, CONTACT_SHEET_OUTPUT);
@@ -1212,12 +1211,8 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
       if (args.ranges !== undefined && args.filters !== undefined) {
         throw new Error('specify either ranges or filters, not both');
       }
-      if (args.filters?.mediaType === 'photo') {
-        throw new Error('export_markers only supports video recordings; photos have no kinematic shot segments');
-      }
-      if (args.ranges?.some((range) => isPhoto(range.clipPath))) {
-        throw new Error('export_markers only supports video recordings; photos have no timeline markers');
-      }
+      assertVideoMediaType('export_markers', args.filters?.mediaType);
+      assertVideoInput('export_markers', args.ranges?.map((range) => range.clipPath) ?? [], 'no-markers');
       const outputPath = assertOutputPath(args.outputPath, ctx);
       const format = markerFormatOf(outputPath);
       const markers = args.ranges !== undefined
@@ -1356,9 +1351,7 @@ function registerRenderMapVideoTool(sdkServer: SdkMcpServer, ctx: McpToolContext
       }
 
       const inputs = args.inputs.map((item) => assertPathInAllowedRoots(item, ctx.allowedRoots));
-      if (inputs.some(isPhoto)) {
-        throw new Error('render_map_video only supports video recordings, not photos');
-      }
+      assertVideoInput('render_map_video', inputs, 'no-footage');
       const warnings = RETIRED_OPTIONS
         .filter(({ key }) => key in args && args[key as keyof typeof args] !== undefined)
         .map(({ key }) => retiredOptionWarning(key));
