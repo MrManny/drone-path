@@ -172,6 +172,57 @@ describe('clip_extract_keyframes MCP tool', () => {
   });
 });
 
+describe('clip extraction overwrite policy', () => {
+  it('refuses existing keyframe files unless DRONE_PATH_MCP_ALLOW_OVERWRITE is set', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'clip.mp4');
+    const existing = path.join(root, 'clip_f30_1000ms.jpg');
+    fs.writeFileSync(videoPath, 'mp4');
+    fs.writeFileSync(existing, 'jpeg');
+    const tools = createToolRegistry(root);
+    const extractSpy = vi.mocked(extractKeyframes).mockResolvedValue([]);
+
+    await tools.get('clip_extract_keyframes')!.handler({ videoPath, at: '1.0' });
+    const validateOutPath = extractSpy.mock.calls[0][1].validateOutPath!;
+    expect(() => validateOutPath(existing)).toThrow(
+      'refusing to overwrite existing keyframe output file',
+    );
+    expect(validateOutPath(path.join(root, 'fresh.jpg'))).toBe(
+      path.join(fs.realpathSync(root), 'fresh.jpg'),
+    );
+
+    vi.stubEnv('DRONE_PATH_MCP_ALLOW_OVERWRITE', '1');
+    expect(validateOutPath(existing)).toBe(fs.realpathSync(existing));
+  });
+
+  it('refuses an existing contact sheet before extracting unless DRONE_PATH_MCP_ALLOW_OVERWRITE is set', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'clip.mp4');
+    const outPath = path.join(root, 'sheet.jpg');
+    fs.writeFileSync(videoPath, 'mp4');
+    fs.writeFileSync(outPath, 'jpeg');
+    const tools = createToolRegistry(root);
+    const tool = tools.get('clip_extract_contact_sheet')!;
+    const extractSpy = vi.mocked(extractContactSheet);
+
+    const refused = await tool.handler({ videoPath, outPath });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain(
+      'refusing to overwrite existing contact sheet output file',
+    );
+    expect(extractSpy).not.toHaveBeenCalled();
+
+    vi.stubEnv('DRONE_PATH_MCP_ALLOW_OVERWRITE', 'true');
+    extractSpy.mockResolvedValueOnce({} as ContactSheetResult);
+    const allowed = await tool.handler({ videoPath, outPath });
+    expect(allowed.isError).toBeFalsy();
+    expect(extractSpy).toHaveBeenCalledWith(
+      fs.realpathSync(videoPath),
+      expect.objectContaining({ outPath: fs.realpathSync(outPath) }),
+    );
+  });
+});
+
 describe('clip_extract_contact_sheet MCP tool', () => {
   it('forwards options, enforces allowed roots, and returns structured metadata', async () => {
     const root = tmpDir();

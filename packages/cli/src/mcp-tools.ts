@@ -167,8 +167,8 @@ function isMcpOverwriteAllowed(): boolean {
   return envOverwrite === '1' || envOverwrite === 'true';
 }
 
-// `env` defers to DRONE_PATH_MCP_ALLOW_OVERWRITE; `always` leaves replacement to the writer (ffmpeg `-y`).
-type McpOverwritePolicy = 'env' | 'never' | 'always';
+// `env` defers to DRONE_PATH_MCP_ALLOW_OVERWRITE; `never` keeps create-only exports create-only.
+type McpOverwritePolicy = 'env' | 'never';
 
 interface McpOutputTarget {
   kind: string;
@@ -176,7 +176,7 @@ interface McpOutputTarget {
 }
 
 function assertMcpCanOverwrite(file: string, { kind, overwrite }: McpOutputTarget): void {
-  if (overwrite === 'always' || !fs.existsSync(file)) return;
+  if (!fs.existsSync(file)) return;
   if (overwrite === 'never') {
     throw new Error(`refusing to overwrite existing ${kind} file`);
   }
@@ -204,8 +204,8 @@ const MARKER_OUTPUT: McpOutputTarget = { kind: 'marker', overwrite: 'env' };
 const RENDER_OUTPUT: McpOutputTarget = { kind: 'render', overwrite: 'env' };
 const TRACK_OUTPUT: McpOutputTarget = { kind: 'track', overwrite: 'env' };
 const SHARPNESS_EXPORT_OUTPUT: McpOutputTarget = { kind: 'sharpness export', overwrite: 'never' };
-const KEYFRAME_OUTPUT: McpOutputTarget = { kind: 'keyframe', overwrite: 'always' };
-const CONTACT_SHEET_OUTPUT: McpOutputTarget = { kind: 'contact sheet', overwrite: 'always' };
+const KEYFRAME_OUTPUT: McpOutputTarget = { kind: 'keyframe', overwrite: 'env' };
+const CONTACT_SHEET_OUTPUT: McpOutputTarget = { kind: 'contact sheet', overwrite: 'env' };
 
 function writeMcpOutput(file: string, content: string, ctx: McpToolContext, policy: McpOutputTarget): void {
   // Re-checked at write time: the path may be relinked to the archive while marker clips are probed.
@@ -1009,13 +1009,14 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
-      const outDir = assertMcpOutputTarget(args.outDir ?? path.dirname(videoPath), ctx, KEYFRAME_OUTPUT);
+      const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
       const requests = parseAtSpec(args.at);
       const tools = await ctx.getTools();
       const keyframes = await extractKeyframes(videoPath, {
         at: requests,
         maxWidth: args.maxWidth,
         outDir,
+        validateOutPath: (target) => assertMcpOutputTarget(target, ctx, KEYFRAME_OUTPUT),
         sharpness: args.sharpness,
         tools,
       });

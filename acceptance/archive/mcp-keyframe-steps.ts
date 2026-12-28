@@ -71,7 +71,9 @@ interface McpKeyframeState {
   requestedSample?: { tSec: number; lat: number; lon: number };
   keyframeTool?: string;
   keyframeResult?: ExtractKeyframesToolResult;
+  keyframeArgs?: Record<string, unknown>;
   contactSheetTool?: string;
+  contactSheetArgs?: Record<string, unknown>;
   contactSheetResult?: ContactSheetToolResult;
   outDir?: string;
 }
@@ -219,11 +221,8 @@ When(
     assert.ok(state.requestedSample !== undefined, 'expected a non-zero telemetry sample from clip_get_telemetry');
     const outDir = path.join(state.recordingsDir, outSubdir);
     const client = await this.mcp();
-    const outcome = await client.callTool(tool, {
-      videoPath: state.foundClipPath,
-      at: [state.requestedSample.tSec],
-      outDir,
-    });
+    const args = { videoPath: state.foundClipPath, at: [state.requestedSample.tSec], outDir };
+    const outcome = await client.callTool(tool, args);
     const structured = assertSuccessfulMcpResult(outcome);
     const count = structured['count'];
     const keyframes = structured['keyframes'];
@@ -231,7 +230,18 @@ When(
     assert.ok(Array.isArray(keyframes), `expected keyframes array in ${JSON.stringify(structured)}`);
     state.keyframeTool = tool;
     state.keyframeResult = { count, keyframes: keyframes as KeyframeEntry[] };
+    state.keyframeArgs = args;
     state.outDir = outDir;
+  },
+);
+
+When(
+  'extracts the same keyframe again with {string}',
+  async function (this: ArchiveWorld, tool: string) {
+    const { keyframeArgs } = stateOf(this);
+    assert.ok(keyframeArgs !== undefined, 'expected an earlier keyframe extraction');
+    const client = await this.mcp();
+    this.lastToolCall = await client.callTool(tool, keyframeArgs);
   },
 );
 
@@ -317,18 +327,24 @@ When(
     assert.ok(state.foundClipPath !== undefined, 'expected a clip path from archive_find_at_point');
     const outPath = path.join(state.recordingsDir, relOutPath);
     const client = await this.mcp();
-    const outcome = await client.callTool(tool, {
-      videoPath: state.foundClipPath,
-      cols,
-      rows,
-      tileWidth: 160,
-      outPath,
-    });
+    const args = { videoPath: state.foundClipPath, cols, rows, tileWidth: 160, outPath };
+    const outcome = await client.callTool(tool, args);
     const structured = assertSuccessfulMcpResult(outcome);
     assert.ok(typeof structured['path'] === 'string', `expected path in ${JSON.stringify(structured)}`);
     assert.ok(Array.isArray(structured['tiles']), `expected tiles array in ${JSON.stringify(structured)}`);
     state.contactSheetTool = tool;
     state.contactSheetResult = structured as unknown as ContactSheetToolResult;
+    state.contactSheetArgs = args;
+  },
+);
+
+When(
+  'extracts the same contact sheet again with {string}',
+  async function (this: ArchiveWorld, tool: string) {
+    const { contactSheetArgs } = stateOf(this);
+    assert.ok(contactSheetArgs !== undefined, 'expected an earlier contact sheet extraction');
+    const client = await this.mcp();
+    this.lastToolCall = await client.callTool(tool, contactSheetArgs);
   },
 );
 
