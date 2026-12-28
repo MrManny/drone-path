@@ -10,6 +10,7 @@ interface FakeVideo {
   currentTime: number;
   paused: boolean;
   ended: boolean;
+  seeking: boolean;
   play: ReturnType<typeof vi.fn>;
   requestVideoFrameCallback?: (cb: FrameCallback) => number;
   cancelVideoFrameCallback?: (id: number) => void;
@@ -22,6 +23,7 @@ function fakeVideo(): FakeVideo {
     currentTime: 0,
     paused: true,
     ended: false,
+    seeking: false,
     play: vi.fn(() => {
       video.paused = false;
       video.ended = false;
@@ -218,6 +220,33 @@ describe('createFrameDriver presented-frame chain', () => {
     inFlight(0, { mediaTime: 3 / 30 });
     expect(applyFrame).not.toHaveBeenCalled();
     expect(video.currentTime).toBe(0);
+  });
+});
+
+describe('createFrameDriver stale frames during a seek (#984)', () => {
+  it('keeps the seek target when an earlier frame is presented mid-seek', () => {
+    const { video, present } = fakeVideoRvfc();
+    const { applyFrame, onIndex, driver } = build(video);
+    driver.start();
+    driver.scrub(240);
+    flushRaf();
+    video.seeking = true;
+    present(0);
+    expect(applyFrame.mock.calls).toEqual([[240]]);
+    expect(onIndex.mock.calls).toEqual([[240]]);
+  });
+
+  it('follows presented frames again once the seek settles', () => {
+    const { video, present } = fakeVideoRvfc();
+    const { onIndex, driver } = build(video);
+    driver.start();
+    driver.scrub(240);
+    flushRaf();
+    video.seeking = true;
+    present(0);
+    video.seeking = false;
+    present(241 / 30);
+    expect(onIndex.mock.calls).toEqual([[240], [241]]);
   });
 });
 

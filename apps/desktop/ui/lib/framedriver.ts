@@ -38,7 +38,9 @@ export function createFrameDriver(opts: FrameDriverOpts): FrameDriver {
   // would make the map lead the footage by half a frame.
   function onPresentedFrame(_now: number, meta_: { mediaTime: number }): void {
     if (!running) return;
-    commit(frameFromMediaTime(meta_.mediaTime, fps, frames));
+    // A frame decoded before the seek can still be presented during it; the
+    // seek target is already committed, so following it would rewind the playhead.
+    if (!video.seeking) commit(frameFromMediaTime(meta_.mediaTime, fps, frames));
     presentedId = video.requestVideoFrameCallback(onPresentedFrame);
   }
   const usePresented = typeof video.requestVideoFrameCallback === 'function';
