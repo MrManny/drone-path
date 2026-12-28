@@ -70,3 +70,56 @@ it('does not assign a continuation when another clip competes for the time range
   const result = groupFlights([clip(1), clip(2), clip(3, { startMs: 61_000, firstFix: undefined })]);
   expect(new Set(result.map(({ flightId }) => flightId)).size).toBe(3);
 });
+
+it('groups photos captured during or between video clips into the same flight in chronological order', () => {
+  const v1 = clip(1, { startMs: 0, durationSec: 50 });
+  const v2 = clip(2, { startMs: 60_000, durationSec: 50 });
+  const midPhoto: FlightClip = {
+    key: path.join('library', 'DJI_0003.JPG'),
+    size: 8_000_000,
+    mediaType: 'photo',
+    startMs: 55_000,
+    durationSec: null,
+    firstFix: { lat: 46.0002, lon: 14, tSec: 0 },
+    lastFix: { lat: 46.0002, lon: 14, tSec: 0 },
+  };
+  const dngPhoto: FlightClip = {
+    key: path.join('library', 'DJI_0004.DNG'),
+    size: 24_000_000,
+    mediaType: 'photo',
+    startMs: 120_000,
+    durationSec: null,
+    firstFix: { lat: 46.0003, lon: 14, tSec: 0 },
+    lastFix: { lat: 46.0003, lon: 14, tSec: 0 },
+  };
+
+  const result = groupFlights([v2, dngPhoto, v1, midPhoto]);
+  const byKey = new Map(result.map((m) => [m.key, m]));
+  expect(new Set(result.map((m) => m.flightId)).size).toBe(1);
+  expect(byKey.get(v1.key)?.order).toBe(0);
+  expect(byKey.get(midPhoto.key)?.order).toBe(1);
+  expect(byKey.get(v2.key)?.order).toBe(2);
+  expect(byKey.get(dngPhoto.key)?.order).toBe(3);
+});
+
+it.each<[string, Partial<FlightClip>]>([
+  ['a gap exceeding 45 seconds', { startMs: 100_000 }],
+  ['a distant GPS location', { firstFix: { lat: 46.01, lon: 14, tSec: 0 } }],
+  ['a missing timestamp', { startMs: null }],
+  ['a missing GPS fix', { firstFix: undefined, lastFix: undefined }],
+  ['a different directory', { key: path.join('other', 'DJI_0002.JPG') }],
+])('keeps photos standalone for %s', (_case, overrides) => {
+  const video = clip(1, { startMs: 0, durationSec: 50 });
+  const photo: FlightClip = {
+    key: path.join('library', 'DJI_0002.JPG'),
+    size: 5_000_000,
+    mediaType: 'photo',
+    startMs: 25_000,
+    durationSec: null,
+    firstFix: { lat: 46.0001, lon: 14, tSec: 0 },
+    lastFix: { lat: 46.0001, lon: 14, tSec: 0 },
+    ...overrides,
+  };
+  const result = groupFlights([video, photo]);
+  expect(new Set(result.map((m) => m.flightId)).size).toBe(2);
+});

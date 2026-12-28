@@ -557,7 +557,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     'archive_scan',
     {
       description:
-        'Scan one or more allowed folders for DJI MP4 recordings and JPEG photos (.jpg/.jpeg) and index telemetry, tracks, footprints, and shot segments into the archive database; returns per-status counts and a page of scanned records without tracks.',
+        'Scan one or more allowed folders for DJI MP4 recordings and photos (.jpg/.jpeg/.dng) and index telemetry, tracks, footprints, and shot segments into the archive database; returns per-status counts and a page of scanned records without tracks.',
       inputSchema: z
         .object({
           dirs: z.array(z.string().min(1)).min(1),

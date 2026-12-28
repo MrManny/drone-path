@@ -21,6 +21,7 @@ function app1Xmp(xml: string): Buffer {
 
 interface MockExifOptions {
   littleEndian?: boolean;
+  xmpXml?: string;
   lat?: [number, number, number];
   latRef?: 'N' | 'S';
   lng?: [number, number, number];
@@ -132,19 +133,23 @@ function buildTiff(options: MockExifOptions): Buffer {
   writeU16(tiffHeader, 2, 42);
   writeU32(tiffHeader, 4, 8);
 
+  const xmpBytes = options.xmpXml ? Buffer.from(options.xmpXml, 'utf8') : undefined;
   const baseIfd0Count =
     (options.make ? 1 : 0) +
     (options.model ? 1 : 0) +
+    (xmpBytes ? 1 : 0) +
     (exifSpecs.length > 0 ? 1 : 0) +
     (gpsSpecs.length > 0 ? 1 : 0);
 
   const extraLen = (s?: string) => (s && s.length + 1 > 4 ? s.length + 1 : 0);
+  const xmpExtraLen = xmpBytes && xmpBytes.length > 4 ? xmpBytes.length : 0;
   const estimatedIfd0Size =
     2 +
     baseIfd0Count * 12 +
     4 +
     extraLen(options.make) +
-    extraLen(options.model);
+    extraLen(options.model) +
+    xmpExtraLen;
 
   const exifOffset = 8 + estimatedIfd0Size;
   const exifBuf = exifSpecs.length > 0 ? packIfd(exifOffset, exifSpecs) : Buffer.alloc(0);
@@ -160,6 +165,9 @@ function buildTiff(options: MockExifOptions): Buffer {
   if (options.model) {
     const d = ascii(options.model);
     ifd0Specs.push({ tag: 0x0110, type: 2, count: d.length, data: d });
+  }
+  if (xmpBytes) {
+    ifd0Specs.push({ tag: 0x02bc, type: 1, count: xmpBytes.length, data: xmpBytes });
   }
   if (exifSpecs.length > 0) ifd0Specs.push({ tag: 0x8769, type: 4, count: 1, data: u32(exifOffset) });
   if (gpsSpecs.length > 0) ifd0Specs.push({ tag: 0x8825, type: 4, count: 1, data: u32(gpsOffset) });
@@ -305,8 +313,100 @@ describe('photo-telemetry', () => {
     }
   });
 
-  it('throws a clear error for non-JPEG input', () => {
-    expect(() => parsePhotoTelemetry(Buffer.from('not a jpeg'))).toThrow(/not a valid JPEG or MPO file/);
+  it('throws a clear error for non-JPEG/DNG input', () => {
+    expect(() => parsePhotoTelemetry(Buffer.from('not a jpeg'))).toThrow(/not a valid JPEG, MPO, or DNG file/);
+  });
+
+  it('parses DJI DNG (TIFF-based) files with XMP tag 700 and EXIF/GPS IFDs', () => {
+    const xml = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description
+          xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/"
+          xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+          xmp:CreateDate="2026-08-14T10:25:00+02:00"
+          drone-dji:GpsLatitude="+48.208200"
+          drone-dji:GpsLongitude="+16.373800"
+          drone-dji:AbsoluteAltitude="+290.00"
+          drone-dji:RelativeAltitude="+99.50"
+          drone-dji:GimbalYawDegree="-15.0"
+          drone-dji:GimbalPitchDegree="-12.5"
+          drone-dji:GimbalRollDegree="0.0"
+        />
+      </rdf:RDF>
+    </x:xmpmeta>`;
+    const dng = buildTiff({
+      xmpXml: xml,
+      focalLength: [672, 100],
+      focalLength35mm: 24,
+      exposureTime: [1, 1000],
+      fNumber: [17, 10],
+      iso: 100,
+      width: 4032,
+      height: 3024,
+      make: 'DJI',
+      model: 'FC4382',
+    });
+
+    const result = parsePhotoTelemetry(dng);
+    expect(result.source).toBe('xmp');
+    expect(result.lat).toBe(48.2082);
+    expect(result.lng).toBe(16.3738);
+    expect(result.altAbs).toBe(290);
+    expect(result.altRel).toBe(99.5);
+    expect(result.gimbalPitchDeg).toBe(-12.5);
+    expect(result.gimbalYawDeg).toBe(-15);
+    expect(result.createdAt).toBe('2026-08-14T10:25:00+02:00');
+    expect(result.dimensions).toEqual({ width: 4032, height: 3024 });
+    expect(result.make).toBe('DJI');
+    expect(result.model).toBe('FC4382');
+  });
+
+  it('falls back to EXIF GPS in big-endian DNG when XMP is absent', async () => {
+    const dir = tmpDir();
+    const filePath = join(dir, 'sample.dng');
+    const dng = buildTiff({
+      littleEndian: false,
+      lat: [48, 12, 29.52],
+      latRef: 'N',
+      lng: [16, 22, 25.68],
+      lngRef: 'E',
+      alt: 215,
+      altRef: 0,
+      make: 'DJI',
+    });
+    await writeFile(filePath, dng);
+
+    const result = await readPhotoTelemetry(filePath);
+    expect(result.source).toBe('exif');
+    expect(result.lat).toBeCloseTo(48.2082, 4);
+    expect(result.lng).toBeCloseTo(16.3738, 4);
+    expect(result.altAbs).toBe(215);
+    expect(result.make).toBe('DJI');
+  });
+
+  it('reads a large padded DNG without loading the full RAW payload into memory', async () => {
+    const dir = tmpDir();
+    const filePath = join(dir, 'large.dng');
+    const dngHeader = buildTiff({
+      lat: [48, 12, 29.52],
+      latRef: 'N',
+      lng: [16, 22, 25.68],
+      lngRef: 'E',
+      alt: 220,
+      altRef: 0,
+      make: 'DJI',
+      model: 'FC4382',
+    });
+    // Append 4 MiB of zeroed RAW payload beyond the 2 MiB metadata read cap.
+    const paddedDng = Buffer.concat([dngHeader, Buffer.alloc(4 * 1024 * 1024)]);
+    await writeFile(filePath, paddedDng);
+
+    const result = await readPhotoTelemetry(filePath);
+    expect(result.source).toBe('exif');
+    expect(result.lat).toBeCloseTo(48.2082, 4);
+    expect(result.lng).toBeCloseTo(16.3738, 4);
+    expect(result.altAbs).toBe(220);
+    expect(result.model).toBe('FC4382');
   });
 
   it('reads photo telemetry from disk with readPhotoTelemetry', async () => {

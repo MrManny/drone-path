@@ -13,6 +13,7 @@ export interface FlightClip {
   size: number;
   startMs: number | null;
   durationSec: number | null;
+  mediaType?: 'video' | 'photo';
   firstFix?: TimedFix;
   lastFix?: TimedFix;
 }
@@ -46,6 +47,7 @@ const SPLIT_MAX_START_OFFSET_SEC = 2;
 // The user manual documents this as "gaps over 45 seconds start a new flight".
 const FLIGHT_MAX_GAP_MS = 45_000;
 const FLIGHT_MAX_DISTANCE_M = 100;
+const PHOTO_FLIGHT_MAX_DISTANCE_M = 500;
 const FLIGHT_MIN_LAUNCH_DISTANCE_M = 12;
 const FLIGHT_SHORT_GAP_MS = 10_000;
 const FLIGHT_RETURN_RADIUS_M = 150;
@@ -130,6 +132,124 @@ function compareKeys(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function isPhotoClip(clip: FlightClip): boolean {
+  if (clip.mediaType === 'photo') return true;
+  if (clip.mediaType === 'video') return false;
+  const lower = clip.key.toLowerCase();
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.dng');
+}
+
+interface VideoFlightSpan {
+  flightId: string;
+  dir: string;
+  clips: Array<{ startMs: number; endMs: number; fixes: LatLon[] }>;
+}
+
+function attachPhotosToFlights(
+  clips: readonly FlightClip[],
+  memberships: Map<string, FlightMembership>,
+): void {
+  const flightsByDir = new Map<string, Map<string, VideoFlightSpan>>();
+  const startMsByKey = new Map<string, number>();
+
+  for (const clip of clips) {
+    if (clip.startMs !== null && Number.isFinite(clip.startMs)) {
+      startMsByKey.set(clip.key, clip.startMs);
+    }
+    if (isPhotoClip(clip)) continue;
+    const { startMs, durationSec, firstFix, lastFix } = clip;
+    if (startMs === null || durationSec === null || !Number.isFinite(startMs) ||
+        !Number.isFinite(durationSec) || durationSec <= 0) continue;
+    const fixes: LatLon[] = [];
+    if (firstFix) fixes.push(firstFix);
+    if (lastFix) fixes.push(lastFix);
+    if (fixes.length === 0) continue;
+
+    const membership = memberships.get(clip.key);
+    if (!membership) continue;
+    const dir = path.dirname(clip.key);
+    let dirFlights = flightsByDir.get(dir);
+    if (!dirFlights) {
+      dirFlights = new Map();
+      flightsByDir.set(dir, dirFlights);
+    }
+    let span = dirFlights.get(membership.flightId);
+    if (!span) {
+      span = { flightId: membership.flightId, dir, clips: [] };
+      dirFlights.set(membership.flightId, span);
+    }
+    span.clips.push({ startMs, endMs: startMs + durationSec * 1000, fixes });
+  }
+
+  const touchedFlights = new Set<string>();
+  for (const clip of clips) {
+    if (!isPhotoClip(clip)) continue;
+    const { startMs, firstFix } = clip;
+    if (startMs === null || !Number.isFinite(startMs) || !firstFix) continue;
+
+    const dirFlights = flightsByDir.get(path.dirname(clip.key));
+    if (!dirFlights || dirFlights.size === 0) continue;
+
+    let best: { flightId: string; timeGapMs: number; distanceM: number } | null = null;
+    for (const span of dirFlights.values()) {
+      let minTimeGapMs = Infinity;
+      let minDistanceM = Infinity;
+      for (const video of span.clips) {
+        const timeGapMs = startMs < video.startMs
+          ? video.startMs - startMs
+          : startMs > video.endMs
+            ? startMs - video.endMs
+            : 0;
+        if (timeGapMs < minTimeGapMs) minTimeGapMs = timeGapMs;
+        for (const fix of video.fixes) {
+          const distanceM = haversineM(firstFix, fix);
+          if (distanceM < minDistanceM) minDistanceM = distanceM;
+        }
+      }
+      if (minTimeGapMs > FLIGHT_MAX_GAP_MS || minDistanceM > PHOTO_FLIGHT_MAX_DISTANCE_M) continue;
+      if (
+        !best ||
+        minTimeGapMs < best.timeGapMs ||
+        (minTimeGapMs === best.timeGapMs && minDistanceM < best.distanceM) ||
+        (minTimeGapMs === best.timeGapMs && minDistanceM === best.distanceM && compareKeys(span.flightId, best.flightId) < 0)
+      ) {
+        best = { flightId: span.flightId, timeGapMs: minTimeGapMs, distanceM: minDistanceM };
+      }
+    }
+
+    if (best) {
+      memberships.set(clip.key, {
+        key: clip.key,
+        flightId: best.flightId,
+        order: 0,
+        splitFromKey: null,
+      });
+      touchedFlights.add(best.flightId);
+    }
+  }
+
+  if (touchedFlights.size === 0) return;
+
+  const membersByFlight = new Map<string, FlightMembership[]>();
+  for (const membership of memberships.values()) {
+    if (!touchedFlights.has(membership.flightId)) continue;
+    const list = membersByFlight.get(membership.flightId);
+    if (list) list.push(membership);
+    else membersByFlight.set(membership.flightId, [membership]);
+  }
+  for (const members of membersByFlight.values()) {
+    members.sort((a, b) => {
+      const aTime = startMsByKey.get(a.key) ?? Infinity;
+      const bTime = startMsByKey.get(b.key) ?? Infinity;
+      return aTime - bTime || compareKeys(a.key, b.key);
+    });
+    for (let i = 0; i < members.length; i += 1) {
+      members[i] = { ...members[i], order: i };
+      memberships.set(members[i].key, members[i]);
+    }
+  }
+}
+
 /** Infer flights from the available camera tags and GPS fixes in one library snapshot. */
 export function groupFlights(clips: readonly FlightClip[]): FlightMembership[] {
   const memberships = new Map(clips.map(({ key }) => [key, newFlight(key)]));
@@ -142,5 +262,6 @@ export function groupFlights(clips: readonly FlightClip[]): FlightMembership[] {
     else streams.set(candidate.stream, [candidate]);
   }
   for (const stream of streams.values()) groupStream(stream, memberships);
+  attachPhotosToFlights(clips, memberships);
   return [...memberships.values()].sort((a, b) => compareKeys(a.key, b.key));
 }

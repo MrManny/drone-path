@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 import { ERR_NO_TELEMETRY, codedError } from './errors.js';
 
@@ -64,6 +64,7 @@ const TAG_IMAGE_WIDTH = 0x0100;
 const TAG_IMAGE_LENGTH = 0x0101;
 const TAG_MAKE = 0x010f;
 const TAG_MODEL = 0x0110;
+const TAG_XMP = 0x02bc;
 const TAG_EXIF_IFD = 0x8769;
 const TAG_GPS_IFD = 0x8825;
 
@@ -426,13 +427,42 @@ function parseExif(exifBuf: Buffer): ParsedExif {
   };
 }
 
+function extractDngSegments(bytes: Buffer): JpegSegments | null {
+  const reader = createTiffReader(bytes);
+  if (!reader) return null;
+
+  const ifd0Offset = reader.u32(4);
+  const ifd0 = readIfdEntries(reader, ifd0Offset);
+  const xmpEntry = ifd0.get(TAG_XMP);
+  let xmp: string | null = null;
+  if (xmpEntry && (xmpEntry.type === 1 || xmpEntry.type === 2 || xmpEntry.type === 7) && xmpEntry.count > 0) {
+    const offset = entryDataOffset(reader, xmpEntry);
+    if (offset !== null) {
+      const raw = bytes.subarray(offset, offset + xmpEntry.count).toString('utf8').replace(/\0+$/, '');
+      if (raw.length > 0) xmp = raw;
+    }
+  }
+
+  return { exif: bytes, xmp, sofDimensions: null };
+}
+
 /**
- * Parses a single-sample telemetry record from a JPEG or MPO photo buffer.
- * Prefers APP1 `drone-dji` XMP tags and falls back to EXIF GPS when absent.
+ * Parses a single-sample telemetry record from a JPEG, MPO, or DNG photo buffer.
+ * Prefers `drone-dji` XMP tags and falls back to EXIF GPS when absent.
  */
 export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
-  const { exif: exifBuf, xmp: xmpXml, sofDimensions } = extractJpegSegments(bytes);
+  let segments: JpegSegments;
+  if (bytes.length >= 2 && bytes.readUInt16BE(0) === JPEG_SOI) {
+    segments = extractJpegSegments(bytes);
+  } else {
+    const dngSegments = extractDngSegments(bytes);
+    if (!dngSegments) {
+      throw new Error('input is not a valid JPEG, MPO, or DNG file');
+    }
+    segments = dngSegments;
+  }
+  const { exif: exifBuf, xmp: xmpXml, sofDimensions } = segments;
 
   const xmp = xmpXml ? parseXmp(xmpXml) : null;
   const exif = exifBuf ? parseExif(exifBuf) : null;
@@ -441,7 +471,7 @@ export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry 
   const hasExifGps = exif !== null && exif.lat !== null && exif.lng !== null;
 
   if (!hasXmpGps && !hasExifGps) {
-    throw codedError(`${ERR_NO_TELEMETRY}no GPS coordinates found in JPEG XMP or EXIF metadata`, {
+    throw codedError(`${ERR_NO_TELEMETRY}no GPS coordinates found in photo XMP or EXIF metadata`, {
       code: 'NO_TELEMETRY',
     });
   }
@@ -472,10 +502,27 @@ export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry 
   };
 }
 
+// Cap metadata reads so large RAW (.dng) payloads are never loaded into memory.
+const MAX_METADATA_READ_BYTES = 2 * 1024 * 1024;
+
 /**
- * Reads a JPEG or MPO photo from disk and parses its telemetry record.
+ * Reads a JPEG, MPO, or DNG photo from disk and parses its telemetry record
+ * without loading large RAW image payloads into memory.
  */
 export async function readPhotoTelemetry(filePath: string): Promise<PhotoTelemetry> {
-  const bytes = await readFile(filePath);
-  return parsePhotoTelemetry(bytes);
+  const handle = await open(filePath, 'r');
+  try {
+    const { size } = await handle.stat();
+    const toRead = Math.min(size, MAX_METADATA_READ_BYTES);
+    const bytes = Buffer.allocUnsafe(toRead);
+    let offset = 0;
+    while (offset < toRead) {
+      const { bytesRead } = await handle.read(bytes, offset, toRead - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    return parsePhotoTelemetry(offset === toRead ? bytes : bytes.subarray(0, offset));
+  } finally {
+    await handle.close();
+  }
 }
