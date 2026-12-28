@@ -120,7 +120,7 @@ describe('resolveConfig', () => {
       expect.stringContaining('deprecated option outroSec is ignored'),
     ]);
 
-    expect(() => resolveConfig({ cwd, rejectRetiredZoom: true })).toThrow(/unknown config key introSec/);
+    expect(() => resolveConfig({ cwd, rejectStrictRetired: true })).toThrow(/unknown config key introSec/);
   });
 
   it('ignores retired render keys with a warning even under strict retirement', () => {
@@ -133,7 +133,7 @@ describe('resolveConfig', () => {
 
     const { config } = resolveConfig({
       cwd,
-      rejectRetiredZoom: true,
+      rejectStrictRetired: true,
       onDeprecated: (message) => warnings.push(message),
     });
     expect(config.style).toBe('topo');

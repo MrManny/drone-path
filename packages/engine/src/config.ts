@@ -469,31 +469,80 @@ export const DEFAULT_CONFIG: RenderConfig = Object.freeze(
 );
 Object.freeze(DEFAULT_CONFIG.hud);
 
-export const RETIRED_ZOOM_OPTIONS = [
-  { key: 'introSec', flags: '--intro-sec <s>' },
-  { key: 'outroSec', flags: '--outro-sec <s>' },
+// Removed options stay accepted, ignored with a warning, through one
+// deprecation window so existing commands and config files keep working.
+// Strict callers (the CLI) refuse the rejectWhenStrict entries outright.
+const RETIRED_ZOOM_REASON = 'automatic opening and closing zoom has been removed';
+
+export const RETIRED_OPTIONS = [
+  {
+    key: 'introSec',
+    flags: '--intro-sec <s>',
+    reason: RETIRED_ZOOM_REASON,
+    rejectWhenStrict: true,
+  },
+  {
+    key: 'outroSec',
+    flags: '--outro-sec <s>',
+    reason: RETIRED_ZOOM_REASON,
+    rejectWhenStrict: true,
+  },
+  {
+    key: 'capture',
+    flags: '--capture <mode>',
+    reason: 'frames always stream to FFmpeg as raw RGBA',
+    rejectWhenStrict: false,
+  },
+  {
+    key: 'browser',
+    flags: '--browser <path>',
+    reason: 'rendering no longer needs a browser',
+    rejectWhenStrict: false,
+  },
 ] as const;
 
-export const RETIRED_ZOOM_HELP = 'Deprecated and ignored. Remove this option from your settings.';
+export type RetiredOption = (typeof RETIRED_OPTIONS)[number];
 
-export function retiredZoomWarning(option: string): string {
-  return `deprecated option ${option} is ignored: automatic opening and closing zoom has been removed`;
+export const RETIRED_OPTION_HELP = 'Deprecated and ignored. Remove this option from your settings.';
+
+export function longFlagOf(flags: string): string {
+  const tokens = flags.split(/[ ,|]+/);
+  return tokens.find((token) => token.startsWith('--')) ?? tokens[0];
 }
 
-// Options made obsolete by the native renderer stay accepted, ignored with a
-// warning, through one deprecation window so existing commands and config
-// files keep working. They are hidden from help and the reference.
-export const RETIRED_RENDER_OPTIONS = [
-  { key: 'capture', flags: '--capture <mode>', reason: 'frames always stream to FFmpeg as raw RGBA' },
-  { key: 'browser', flags: '--browser <path>', reason: 'rendering no longer needs a browser' },
-] as const;
-
-export function retiredRenderWarning(option: string): string {
-  const retired = RETIRED_RENDER_OPTIONS.find(
-    ({ key, flags }) => option === key || option === flags.split(' ')[0],
+export function retiredOptionWarning(option: string): string {
+  const retired = RETIRED_OPTIONS.find(
+    ({ key, flags }) => option === key || option === longFlagOf(flags),
   );
   if (!retired) throw new Error(`unknown retired option ${option}`);
   return `deprecated option ${option} is ignored: ${retired.reason}`;
+}
+
+/** @deprecated Use `RETIRED_OPTIONS`. */
+export const RETIRED_ZOOM_OPTIONS = RETIRED_OPTIONS.filter(({ rejectWhenStrict }) => rejectWhenStrict);
+
+/** @deprecated Use `RETIRED_OPTIONS`. */
+export const RETIRED_RENDER_OPTIONS = RETIRED_OPTIONS.filter(({ rejectWhenStrict }) => !rejectWhenStrict);
+
+/** @deprecated Use `RETIRED_OPTION_HELP`. */
+export const RETIRED_ZOOM_HELP = RETIRED_OPTION_HELP;
+
+/** @deprecated Use `retiredOptionWarning`. */
+export function retiredZoomWarning(option: string): string {
+  return `deprecated option ${option} is ignored: ${RETIRED_ZOOM_REASON}`;
+}
+
+/** @deprecated Use `retiredOptionWarning`. */
+export const retiredRenderWarning = retiredOptionWarning;
+
+export interface RetiredOptionPolicy {
+  rejectStrictRetired?: boolean;
+  /** @deprecated Use `rejectStrictRetired`. */
+  rejectRetiredZoom?: boolean;
+}
+
+function retiredShape(options: readonly RetiredOption[]): z.ZodRawShape {
+  return Object.fromEntries(options.map(({ key }) => [key, z.unknown().optional()]));
 }
 
 const OVERRIDE_SHAPE = {
@@ -503,22 +552,23 @@ const OVERRIDE_SHAPE = {
   // The deprecated alias is accepted as an input spelling only; it never
   // becomes its own config key.
   [TELEMETRY_JSON_ALIAS.inputKey]: z.unknown().optional(),
-  ...Object.fromEntries(RETIRED_RENDER_OPTIONS.map(({ key }) => [key, z.unknown().optional()])),
+  ...retiredShape(RETIRED_OPTIONS.filter(({ rejectWhenStrict }) => !rejectWhenStrict)),
 } as z.ZodRawShape;
 
 const LEGACY_OVERRIDE_SHAPE = {
   ...OVERRIDE_SHAPE,
-  ...Object.fromEntries(RETIRED_ZOOM_OPTIONS.map(({ key }) => [key, z.unknown().optional()])),
+  ...retiredShape(RETIRED_OPTIONS.filter(({ rejectWhenStrict }) => rejectWhenStrict)),
 } as z.ZodRawShape;
 
 export function normalizeOverrides(
   raw: Record<string, unknown>,
   origin: string,
   onDeprecated?: (message: string) => void,
-  { rejectRetiredZoom = false }: { rejectRetiredZoom?: boolean } = {},
+  { rejectStrictRetired, rejectRetiredZoom }: RetiredOptionPolicy = {},
 ): ConfigOverrides {
+  const strict = rejectStrictRetired ?? rejectRetiredZoom ?? false;
   parseValue(
-    strictShape(rejectRetiredZoom ? OVERRIDE_SHAPE : LEGACY_OVERRIDE_SHAPE, {
+    strictShape(strict ? OVERRIDE_SHAPE : LEGACY_OVERRIDE_SHAPE, {
       invalid: `invalid config overrides in ${origin}`,
       unknownKey: (key) => `unknown config key ${key} in ${origin}`,
     }),
@@ -527,12 +577,8 @@ export function normalizeOverrides(
   const out: ConfigOverrides = {};
   for (const key of Object.keys(raw)) {
     if (key === TELEMETRY_JSON_ALIAS.inputKey) continue;
-    if (RETIRED_ZOOM_OPTIONS.some((option) => option.key === key)) {
-      onDeprecated?.(retiredZoomWarning(key));
-      continue;
-    }
-    if (RETIRED_RENDER_OPTIONS.some((option) => option.key === key)) {
-      onDeprecated?.(retiredRenderWarning(key));
+    if (RETIRED_OPTIONS.some((option) => option.key === key)) {
+      onDeprecated?.(retiredOptionWarning(key));
       continue;
     }
     const normalize = OVERRIDE_NORMALIZERS[key as keyof RenderConfig];
