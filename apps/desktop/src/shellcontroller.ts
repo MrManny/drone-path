@@ -47,6 +47,7 @@ import { parseArchiveExportRequest } from './archiveservice.js';
 import type { ArchiveService } from './archiveservice.js';
 import type { AppSession, PickResult, UiSession } from './appsession.js';
 import {
+  isOpenableMedia,
   parseNleMarkerFormat,
   parseOpenArchiveClipRequest,
   parsePickRequest,
@@ -316,7 +317,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     if (!session) throw new Error('session not initialized');
     const request = parseOpenArchiveClipRequest(raw);
     const resolved = path.resolve(request.path);
-    assertClipAvailable(resolved, { requireFile: isRecordingName(resolved) });
+    assertClipAvailable(resolved, { requireFile: isOpenableMedia(resolved) });
     return { session, resolved, settings: request.settings };
   }
 
@@ -778,7 +779,7 @@ export function createShellController(options: ShellControllerOptions): ShellCon
       if (!session) throw new Error('session not initialized');
       const request = parseOpenArchiveClipRequest(raw);
       const resolved = path.resolve(request.path);
-      const isOnlineFile = isClipOnline(resolved, isRecordingName(resolved));
+      const isOnlineFile = isClipOnline(resolved, isOpenableMedia(resolved));
       const result = await session.openFile(
         resolved,
         isOnlineFile

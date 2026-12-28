@@ -27,6 +27,7 @@ function makeFlight(
     clips: [
       {
         path: `/footage/${flightId}.MP4`,
+        mediaType: 'video',
         size: 1024,
         mtimeMs: 1000,
         status: 'ok',

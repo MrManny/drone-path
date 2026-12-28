@@ -16,6 +16,7 @@ function makeShot(
   return {
     clip: {
       path: `/flights/${overrides.clipKey}.MP4`,
+      mediaType: 'video',
       size: 1000,
       mtimeMs: 1,
       status: 'ok',
@@ -50,6 +51,7 @@ function makeTrackHit(path: string, distanceM: number, source: 'srt' | 'dvtm', a
   return {
     clip: {
       path,
+      mediaType: 'video',
       size: 500,
       mtimeMs: 1,
       status: 'ok',

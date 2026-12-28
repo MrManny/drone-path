@@ -31,6 +31,7 @@ function makeFlight(
     clips: [
       {
         path: clipPath,
+        mediaType: 'video',
         size: 1024,
         mtimeMs: 1000,
         status: hasGps ? 'ok' : 'no-gps',

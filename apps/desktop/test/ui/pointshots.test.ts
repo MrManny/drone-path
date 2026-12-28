@@ -21,6 +21,7 @@ function makeShot(
   return {
     clip: {
       path: `/clips/${overrides.clipKey}.mp4`,
+      mediaType: 'video',
       size: 1000,
       mtimeMs: 1,
       status: 'ok',

@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { isPhoto } from 'drone-path-archive/scanner';
 import type { MediaType } from 'drone-path-archive/scanner';
 import { errorMessage } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
@@ -20,7 +19,7 @@ type ArchiveImage = 'poster' | 'preview';
 
 export interface PosterRegistration {
   path: string;
-  mediaType?: MediaType;
+  mediaType: MediaType;
   mtimeMs: number | null;
   size: number | null;
   durationSec: number | null;
@@ -207,10 +206,9 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
     register(clip: PosterRegistration): string {
       const id = posterIdFor(clip.path, clip.mtimeMs, clip.size, clip.seekSec);
       const seekSec = normalizeSeekSec(clip.seekSec);
-      const mediaType: MediaType = clip.mediaType ?? (isPhoto(clip.path) ? 'photo' : 'video');
       registry.set(id, {
         videoPath: path.resolve(clip.path),
-        mediaType,
+        mediaType: clip.mediaType,
         durationSec: clip.durationSec,
         availability: clip.availability,
         ...(seekSec !== undefined ? { seekSec } : {}),

@@ -17,7 +17,7 @@ import {
   readArchivePointFraming as defaultReadArchivePointFraming,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
-import type { ScanRecord } from 'drone-path-archive/scanner';
+import type { MediaType, ScanRecord } from 'drone-path-archive/scanner';
 import {
   analyzeArchiveSharpness as defaultAnalyzeArchiveSharpness,
   sharpnessFingerprintKey,
@@ -26,6 +26,7 @@ import { ArchiveStore, archiveClipKey, withArchiveStore as defaultWithArchiveSto
 import { errorMessage } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { LatLon } from 'drone-path-core/geo';
+import { DEFAULT_MEDIA_TYPE } from 'drone-path-core/media';
 import { isWithinRoot, pathKey } from 'drone-path-core/paths';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import { parseValue, strictShape } from 'drone-path-core/validation';
@@ -182,6 +183,10 @@ export function parseArchiveExportRequest(raw: unknown): ArchiveExportRequest {
     );
   }
   return parsed;
+}
+
+function withMediaType<T extends { mediaType?: MediaType }>(clip: T): T & { mediaType: MediaType } {
+  return { ...clip, mediaType: clip.mediaType ?? DEFAULT_MEDIA_TYPE };
 }
 
 function toListFilters(filters: ArchiveQueryFilters): ListFilters {
@@ -519,16 +524,17 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         const mappedClips = matchedClips.map((clip) => {
           totalCount += 1;
           if (clip.availability === 'offline') offlineCount += 1;
+          const clipDto = withMediaType(clip);
           const registration: PosterRegistration = {
             path: clip.path,
-            ...(clip.mediaType !== undefined ? { mediaType: clip.mediaType } : {}),
+            mediaType: clipDto.mediaType,
             mtimeMs: clip.mtimeMs,
             size: clip.size,
             durationSec: clip.video?.durationSec ?? null,
             availability: clip.availability,
           };
           const posterId = registerPoster(registration);
-          return { ...clip, posterId };
+          return { ...clipDto, posterId };
         });
         flights.push({
           flightId: flight.flightId,
@@ -583,7 +589,8 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           ? undefined
           : parseValue(z.number().finite().positive(), radiusM);
       const parsedGaze = parseValue(z.boolean(), includeGaze);
-      return nearArchiveFn(dbPath, parsedPoint, { radiusM: parsedRadius, includeGaze: parsedGaze });
+      return nearArchiveFn(dbPath, parsedPoint, { radiusM: parsedRadius, includeGaze: parsedGaze })
+        .map((hit) => ({ ...hit, clip: withMediaType(hit.clip) }));
     },
 
     findShotsAtPoint(
@@ -595,8 +602,10 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         queryOptions === undefined ? undefined : parseValue(SHOTS_AT_POINT_OPTIONS_SCHEMA, queryOptions);
       const matches = findShotsAtPointFn(dbPath, parsedPoint, parsedOptions);
       return matches.map((match) => {
+        const clip = withMediaType(match.clip);
         const baseRegistration: PosterRegistration = {
           path: match.clip.path,
+          mediaType: clip.mediaType,
           mtimeMs: match.clip.mtimeMs,
           size: match.clip.size,
           durationSec: match.clip.video?.durationSec ?? null,
@@ -610,7 +619,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         return {
           ...match,
           posterId: shotPosterId,
-          clip: { ...match.clip, posterId: clipPosterId },
+          clip: { ...clip, posterId: clipPosterId },
         };
       });
     },

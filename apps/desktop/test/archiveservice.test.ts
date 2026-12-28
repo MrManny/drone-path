@@ -411,8 +411,8 @@ describe('createArchiveService', () => {
         {
           flightId: 'f1',
           clips: [
-            { ...onlineClip, posterId: posterIdFor(onlineClip.path, onlineClip.mtimeMs, onlineClip.size) },
-            { ...offlineClip, posterId: posterIdFor(offlineClip.path, offlineClip.mtimeMs, offlineClip.size) },
+            { ...onlineClip, mediaType: 'video', posterId: posterIdFor(onlineClip.path, onlineClip.mtimeMs, onlineClip.size) },
+            { ...offlineClip, mediaType: 'video', posterId: posterIdFor(offlineClip.path, offlineClip.mtimeMs, offlineClip.size) },
           ],
         },
       ],
@@ -438,7 +438,7 @@ describe('createArchiveService', () => {
       query: 'harbor',
     });
 
-    expect(service.findAtPoint({ lat: 46.6, lon: 14.2 }, 150)).toEqual([hit]);
+    expect(service.findAtPoint({ lat: 46.6, lon: 14.2 }, 150)).toEqual([{ ...hit, clip: { ...hit.clip, mediaType: 'video' } }]);
     expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 46.6, lon: 14.2 }, { radiusM: 150, includeGaze: true });
 
     expect(() => service.query({ minSmoothness: 2 })).toThrow();
@@ -476,6 +476,7 @@ describe('createArchiveService', () => {
           clips: [
             {
               ...flights[0].clips[0],
+              mediaType: 'video',
               posterId: posterIdFor('a.mp4', flights[0].clips[0].mtimeMs, flights[0].clips[0].size),
             },
           ],

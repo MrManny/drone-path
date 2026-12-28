@@ -17,6 +17,7 @@ function makeFlight(
     flightId,
     clips: clips.map(({ path, lat, lon, withBbox = true }) => ({
       path,
+      mediaType: 'video',
       size: 1024,
       mtimeMs: 1000,
       status: 'ok',

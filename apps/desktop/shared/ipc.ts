@@ -314,7 +314,7 @@ export interface ArchiveTrackPoint {
 
 export interface ArchiveClipDto {
   path: string;
-  mediaType?: MediaType;
+  mediaType: MediaType;
   size: number | null;
   mtimeMs: number | null;
   status: ArchiveScanStatus;
