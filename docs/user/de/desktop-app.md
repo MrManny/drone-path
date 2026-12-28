@@ -32,10 +32,12 @@ Wähle unter **Ansicht → App-Einstellungen…** eine **Sprache**. Die App übe
 
 Die App startet im [Archiv](archive.md) und durchsucht überwachte Ordner im Hintergrund erneut.
 
-- **Eine Aufnahme ansehen** — Wähle **Datei öffnen…** in der Seitenleiste oder **Datei → Öffnen…** oder drücke `Ctrl+O`. Der Dialog öffnet sich im Ordner der letzten Aufnahme, sofern er noch verfügbar ist.
+- **Ein MP4-Video ansehen** — Wähle **Datei öffnen…** in der Seitenleiste oder **Datei → Öffnen…** oder drücke `Ctrl+O`. Der Dialog öffnet sich im Ordner der letzten Aufnahme, sofern er noch verfügbar ist.
 - **Bibliothek aufbauen** — Wähle in der leeren Seitenleiste **Ordner hinzufügen…** oder **Datei → Ordner öffnen…**, um einen Aufnahmeordner zu indexieren.
 
 ![Leeres Archiv mit den Aktionen Ordner hinzufügen und Datei öffnen](../../images/app-empty-workspace.jpg)
+
+**Foto öffnen:** Wähle in [Atlas](archive.md) **Ordner hinzufügen…**, dann **Fotos** und öffne ein JPEG. Der **Player** zeigt das Standbild und bei vorhandenen GPS-Daten die Position auf der Karte. Zeitleiste, Shots und Map Studio gibt es nur für Videos. Atlas kann DNG-Metadaten indexieren. Verwende zur Anzeige ein JPEG.
 
 ## Flug ansehen
 
@@ -112,7 +114,7 @@ Aktiviere **Gebäude & Bäume** (standardmäßig aus), um den Flug im Verhältni
 - **Datenschutz** — Fehlt ein gespeichertes Ergebnis, übermittelt die Abfrage die Grenzen des Fluggebiets mit bis zu 500 m Rand. Ton und Bild der Aufnahme bleiben lokal. Die App fragt nacheinander [FOSSGIS](https://overpass-api.de/), [Private.coffee](https://overpass.private.coffee/#privacy-policy) und [VK Maps in Russland](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances) ab.
 - **Verfügbarkeit** — Die App speichert bis zu acht erfolgreiche Abfragen für 24 Stunden. Ist das Gebiet zu groß oder schlägt die Abfrage fehl, funktioniert die Wiedergabe ohne Gebäude und Bäume weiter. Wähle **Gebäude & Bäume** erneut, um die Abfrage zu wiederholen.
 
-![3D-Flug mit räumlichen Gebäuden und Baumgruppen neben dem Drohnenvideo](../../images/app-review-3d.jpg)
+![3D-Flug mit Baumgruppen neben dem Drohnenvideo](../../images/app-review-3d.jpg)
 
 ## Export
 

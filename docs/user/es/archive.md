@@ -8,44 +8,46 @@ La aplicación siempre se inicia en Archivo. Si aún no hay carpetas vigiladas, 
 
 La aplicación recuerda la carpeta y la analiza en segundo plano, incluidas las subcarpetas. Si ya hay carpetas configuradas al iniciar, vuelve a analizarlas en segundo plano.
 
+Puedes combinar vídeos MP4 y fotos DJI (`.jpg`, `.jpeg`, `.dng`) en una carpeta. Atlas lee las coordenadas de los datos XMP de DJI y, si faltan, de los datos GPS de EXIF. Las fotos no necesitan un archivo `.SRT`.
+
 Para administrarlas, pulsa **Carpetas** sobre la lista o abre **Ver → Configuración de la aplicación…**. También puedes pulsar **Reanalizar** junto a **Carpetas** para actualizar la lista directamente.
 
 - **Añadir carpeta…** incorpora otra carpeta vigilada y la analiza.
 - **Reanalizar** actualiza el índice de todas las carpetas. Reutiliza los datos de las grabaciones y los archivos adjuntos `.SRT` que no han cambiado, reintenta los clips que fallaron y actualiza su disponibilidad.
 - **Cancelar análisis**, en el indicador de progreso o en **Carpetas**, detiene el análisis y conserva los clips ya indexados.
-- **Quitar** deja de vigilar la carpeta y borra sus entradas del índice. Los vídeos permanecen en el disco.
+- **Quitar** deja de vigilar la carpeta y borra sus entradas del índice. Los archivos originales permanecen en el disco.
 
 La barra lateral muestra el progreso en tiempo real. El índice comparte la base de datos SQLite de cada usuario con `drone-path archive` (consulta [Archivo espacial](cli.md#archivo-espacial)).
 
 ## Explorar y buscar vuelos
 
-La barra lateral agrupa las tarjetas con miniaturas por fecha de inicio del vuelo (UTC). Los vuelos sin fecha de grabación aparecen en **Sin fecha**. Cambia el orden con **Más antiguos primero** o **Más recientes primero** sobre la lista.
+Elige **Fotos** o **Videos** encima de la lista de vuelos para filtrar la lista y el mapa. **Todos** muestra ambos tipos. Atlas puede agrupar fotos y vídeos tomados en el mismo lugar y a una hora similar en un solo vuelo. Despliega el vuelo para ver sus archivos. Ordena la lista por **Más recientes** o **Más antiguos**.
 
-Escribe parte de un nombre o etiqueta en **Buscar nombres de archivo o etiquetas** para limitar la lista y las rutas del mapa. La búsqueda no distingue mayúsculas y se combina con **Filtros**. Basta con que coincida un clip para que aparezca el vuelo. Despliega la tarjeta para ver las coincidencias. Las exportaciones respetan los filtros activos.
+Escribe parte de un nombre o etiqueta en **Buscar vuelos, etiquetas, fechas…** para limitar la lista y las rutas del mapa. La búsqueda no distingue mayúsculas y se combina con **Filtros**. Basta con que coincida un clip para que aparezca el vuelo. Despliega la tarjeta para ver las coincidencias. Las exportaciones respetan los filtros activos.
 
 Mientras escribes aparecen hasta ocho etiquetas con su número de grabaciones, primero las que empiezan por el texto y luego las que lo contienen. La búsqueda por nombre sigue activa.
 
 Pulsa una sugerencia para convertirla en filtro y borrar el texto. Con el teclado, usa **Arriba** o **Abajo** para resaltarla, **Intro** para elegirla y **Esc** para cerrar las sugerencias sin borrar el texto.
 
-![Sugerencias Harbor, Harbor approach y Old harbor con recuentos de grabaciones](../../images/app-archive-tag-suggestions.jpg)
+![Sugerencias Hill, Hills y Foothill con recuentos de grabaciones](../../images/app-archive-tag-suggestions.jpg)
 
 Una tarjeta de un solo clip abre la grabación en Revisión. Despliega los vuelos con varios clips para abrirlos individualmente o mostrarlos en el administrador de archivos. Los clips sin conexión siguen visibles pero no se pueden abrir. Al seleccionar una ruta en el mapa, si el vuelo está visible en la barra lateral, Archivo lo despliega y se desplaza hasta el clip.
 
-Pasa el puntero por una tarjeta o una fila de grabación desplegada, o enfócala con el teclado, para ver ocho fotogramas del clip. Al retirar el puntero o el foco vuelve la miniatura estática. Las grabaciones sin conexión pueden mostrar vistas previas en caché. Si el sistema tiene activada la reducción de movimiento, las miniaturas permanecen estáticas.
+Cada foto con GPS tiene un marcador en vez de una ruta. Acerca el mapa para separar los grupos y ver las miniaturas. Las fotos sin GPS no tienen marcador.
 
-![Tarjetas con miniaturas agrupadas por fecha junto al mapa por satélite](../../images/app-archive-workspace.jpg)
+![Atlas con tres fotos, dos vídeos y marcadores de fotos en el mapa por satélite](../../images/app-archive-workspace.jpg)
 
 ## Etiquetas de grabaciones
 
 Puedes asignar etiquetas libres a las grabaciones indexadas. Abre el menú **⋯** de la tarjeta, o haz clic derecho en ella, y elige **Editar etiquetas**. Si el vuelo tiene varias grabaciones, despliega la tarjeta y pulsa el icono de etiqueta junto a una grabación. Escribe en **Añadir una etiqueta** para ver las mismas sugerencias que en la búsqueda. Elige una o pulsa **Intro** sin resaltar ninguna para añadir el texto escrito. Separa varias etiquetas con comas. Pulsa **×** junto a una etiqueta para quitarla.
 
-![El editor sugiere Harbor approach al añadir una etiqueta](../../images/app-archive-tag-editor.jpg)
+![El editor sugiere Hills al añadir una etiqueta](../../images/app-archive-tag-editor.jpg)
 
 Las tarjetas de vuelo muestran las etiquetas de sus grabaciones. Pulsa una para buscar coincidencias exactas. Añade otras desde las sugerencias o las tarjetas para exigir que una misma grabación tenga todas las etiquetas activas. Puedes seguir buscando por nombre o etiqueta. Pulsa una etiqueta bajo el buscador para quitar solo ese filtro. De forma predeterminada se muestra una línea. Usa **+N más** para ver las demás y **Mostrar menos** para volver a una línea.
 
-![Los filtros Harbor y Evening dejan solo la grabación con ambas etiquetas](../../images/app-archive-tag-filters.jpg)
+![Los filtros Hill y Evening dejan solo la grabación con ambas etiquetas](../../images/app-archive-tag-filters.jpg)
 
-La barra lateral, los [comandos de etiquetas](cli.md#etiquetar-grabaciones) y las [herramientas MCP](cli.md#servidor-mcp) comparten la base de datos. Los cambios de la CLI o MCP aparecen automáticamente en la barra lateral. Las etiquetas modifican el índice y dejan intacto el vídeo.
+La barra lateral, los [comandos de etiquetas](cli.md#etiquetar-grabaciones) y las [herramientas MCP](cli.md#servidor-mcp) comparten la base de datos. Los cambios de la CLI o MCP aparecen automáticamente en la barra lateral. Las etiquetas modifican el índice y dejan intacto el archivo original.
 
 Se eliminan los espacios en los extremos de cada etiqueta. Se admiten entre 1 y 64 puntos de código Unicode imprimibles, incluidos espacios interiores. Se rechazan tabulaciones, saltos de línea y etiquetas vacías, como en `Castle,` (coma final) y `Castle,,Ruins` (dos comas seguidas). Se conserva la primera grafía introducida. Las comparaciones usan minúsculas Unicode y reconocen grafías canónicamente equivalentes.
 
@@ -53,7 +55,7 @@ La asociación depende del nombre y tamaño del archivo, independientemente de l
 
 ## Abrir grabaciones desde Archivo
 
-- Pulsa una grabación disponible en la lista, **Abrir en Revisión** en la información del mapa o una coincidencia de **¿Qué se grabó aquí?** para abrirla en el reproductor con zoom automático.
+- Pulsa una grabación disponible en la lista, **Abrir en Revisión** en la información del mapa o una coincidencia de **Tomas del punto** para abrirla en el reproductor con zoom automático.
 - Abrir otra grabación sustituye el contenido del reproductor y conserva el contexto de Archivo.
 
 ## Explorar el mapa de vuelos
@@ -66,7 +68,7 @@ El panel derecho dibuja con Canvas las rutas GPS coincidentes en un tono neutro 
 - **Selección e información.** Al apuntar o pulsar una ruta o su círculo se resaltan y aparecen nombre del archivo, número de vuelo, distancia y duración abajo a la izquierda. Si el clip seleccionado está disponible, aparece **Abrir en Revisión**. Puedes enfocar los círculos con el teclado y activarlos con `Intro` o `Espacio`. El inicio seleccionado tiene un centro coral mayor. El contorno discontinuo indica que falta conexión.
 - **Estilo y navegación.** Alterna entre **Satélite** y **Topográfico** en la barra superior izquierda, compartida con [Aspecto del mapa](desktop-app.md#aspecto-del-mapa) en Revisión. Abajo a la derecha, **Ajustar todo**, `+` y `−` permiten encuadrar todas las rutas coincidentes o cambiar el zoom por pasos. Consulta [Teselas y atribución](tiles-and-attribution.md) para conocer las fuentes y la caché.
 
-![Atlas compacto con el ancho mínimo de ventana](../../images/app-archive-compact.jpg)
+![Atlas filtrado por Fotos con tres miniaturas](../../images/app-archive-compact.jpg)
 
 *En tamaños compactos, la barra de Atlas y el mapa por satélite permanecen lado a lado con búsqueda, filtros y controles de mapa.*
 
@@ -77,11 +79,13 @@ Usa **Tomas del punto** para encontrar cada grabación cuya cámara apuntó a un
 1. Cambia a la pestaña **Tomas del punto** en la barra izquierda (junto a **Vuelos**).
 2. Haz clic en cualquier punto del mapa para colocar un marcador naranja. Activa **Conos de vista de cámara** arriba a la derecha del mapa para previsualizar las huellas estimadas de la cámara.
 
+El marcador de una foto indica la posición del dron, no la del sujeto. Para encontrar fotos del punto elegido, Atlas necesita datos de altitud y orientación del estabilizador que permitan estimar el campo de visión.
+
 Con el teclado, enfoca el mapa, desplázate con las flechas (`+` / `-` para el zoom) y pulsa `Intro` para fijar el punto bajo la mira. Usa **Quitar marcador** o `Esc` para borrarlo.
 
 El panel **Tomas del punto** muestra las pasadas continuas como tarjetas con miniatura, nombre, intervalo, duración, movimiento, porcentaje descentrado y estabilidad. Ordena por **Centradas**, **Más suaves** o **Más largas**. Si ninguna pasada encuadró el punto, puedes mostrar clips cercanos en `250 m` con **Mostrar clips cercanos**.
 
-![Panel Tomas del punto de Atlas con cuatro pasadas ordenadas junto al mapa por satélite y el marcador con huella de cámara](../../images/app-archive-point-search.jpg)
+![Panel Tomas del punto de Atlas con cinco pasadas ordenadas junto al mapa por satélite y el marcador con huella de cámara](../../images/app-archive-point-search.jpg)
 
 *Tomas del punto: al hacer clic en un punto del mapa de Atlas se ordenan las pasadas que encuadraron esa coordenada y se destaca su huella estimada.*
 
@@ -103,7 +107,11 @@ Pulsa **Limpiar todo** en el panel o junto a **Filtros** cuando haya una búsque
 
 ## Miniaturas, ubicación y exportaciones
 
-Cada tarjeta muestra una miniatura, el nombre del primer clip, la fecha, la duración total, la distancia recorrida si hay GPS y un icono de estado GPS. Apunta al nombre o enfoca la tarjeta para ver el nombre completo. Pulsa **Esc** para cerrarlo. Si falta la miniatura aparece un icono de película.
+Las tarjetas muestran el nombre del vuelo o del archivo, la fecha y las etiquetas. Usa **⋯ → Renombrar vuelo** para cambiar el nombre del vuelo sin renombrar los archivos.
+
+Al exportar rutas, las fotos con GPS se guardan como puntos de ruta GPX o puntos GeoJSON/KML, no como líneas. En un mapa HTML interactivo, selecciona el marcador de una foto para consultar datos como la altitud y los ángulos del estabilizador. **Vídeo del mapa…** requiere un vídeo.
+
+> Un vuelo con una sola foto tiene una única posición GPS. Cualquier radio de ocultación del despegue mayor que cero elimina ese punto de la exportación.
 
 Despliega un vuelo con varios clips para ver nombres, duraciones, distancias y estados individuales. **Mostrar en la carpeta** resalta un clip disponible en el administrador de archivos del sistema.
 
@@ -120,11 +128,11 @@ Para exportar varios vuelos o toda la biblioteca, cambia a **Compartir y conecta
 
 Si desconectas una unidad externa o tarjeta SD con una carpeta vigilada, o si mueves o borras grabaciones indexadas:
 
-- Las grabaciones ausentes siguen marcadas como **Sin conexión**. Aparecen con rutas discontinuas y siguen disponibles en las búsquedas de **¿Qué se grabó aquí?**.
+- Las grabaciones ausentes siguen marcadas como **Sin conexión**. Aparecen con rutas discontinuas y siguen disponibles en las búsquedas de **Tomas del punto**.
 - Las carpetas vigiladas con archivos ausentes o inaccesibles muestran **Sin conexión** y su nombre aparece atenuado al desplegarlas.
 - Para volver a abrir las grabaciones o usar **Mostrar en la carpeta**, conecta la unidad y pulsa **Reanalizar**.
 
-Para limpiar las entradas de archivos trasladados o borrados definitivamente, abre **Carpetas**, pulsa **Quitar entradas sin conexión…** y confirma. Solo se eliminan de la base de datos las rutas y estadísticas de telemetría guardadas de las grabaciones sin conexión. Los vídeos del disco permanecen intactos.
+Para limpiar las entradas de archivos trasladados o borrados definitivamente, abre **Carpetas**, pulsa **Quitar entradas sin conexión…** y confirma. Solo se eliminan de la base de datos las rutas y estadísticas de telemetría guardadas de las grabaciones sin conexión. Los archivos originales del disco permanecen intactos.
 
 ## Navegación con el teclado
 

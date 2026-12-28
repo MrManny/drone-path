@@ -8,32 +8,34 @@ Launching the app opens **Atlas**. When no watched folders are configured yet, t
 
 The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens Atlas and runs a background rescan.
 
+You can mix MP4 videos and DJI photos (`.jpg`, `.jpeg`, `.dng`) in one folder. Atlas reads photo coordinates from embedded DJI XMP first, then EXIF GPS. Photos need no `.SRT` sidecar.
+
 Click **Folders** in the top-right bar (or open **View → App settings…**) to manage watched folders:
 
 - **Add folder…** adds another watched folder and scans it.
 - **Rescan** re-indexes all watched folders. It reuses unchanged recordings and `.SRT` sidecars, retries previously failed clips, and refreshes clip availability.
 - While a scan runs, **Cancel scan** stops it and keeps clips that are already indexed.
-- **Remove** stops watching a folder and deletes its records from the archive index. Your video files stay on disk.
+- **Remove** stops watching a folder and deletes its records from the archive index. Your original files stay on disk.
 
 The Atlas sidebar shows live scan progress in place, and the index uses the same per-user SQLite database as `drone-path archive` (see [Spatial archive](cli.md#spatial-archive)).
 
 ## Browsing and searching flights
 
-The sidebar groups thumbnail cards by the date each flight started (UTC). Flights without a recording date appear under **Undated**. Use **Oldest first** or **Newest first** above the list to change the order.
+Choose **Photos** or **Videos** above the flight list to filter the list and map. Choose **All** to see both. Atlas can group a photo with a video taken nearby at about the same time. Expand the flight to see its recordings. Sort by **Newest** or **Oldest** to change the order.
 
-Type part of a filename or tag in **Search filenames or tags** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
+Type part of a filename or tag in **Search flights, tags, dates…** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
 
 As you type, the search box suggests up to eight tags with recording counts. Tags that start with your text come first, followed by tags that contain it. Filename search keeps working while the suggestions are open.
 
 Click a suggestion to turn it into a tag filter and clear the search text. With the keyboard, use **Up** or **Down** to highlight a suggestion, **Enter** to pick it, and **Esc** to close the suggestions without clearing the text.
 
-![Archive search suggesting Harbor, Harbor approach, and Old harbor with recording counts](../images/app-archive-tag-suggestions.jpg)
+![Archive search suggesting Hill, Hills, and Foothill with recording counts](../images/app-archive-tag-suggestions.jpg)
 
-A single-clip card opens the recording in Review. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
+A single-clip card opens the recording in **Player**. Expand a multi-clip card to open its individual clips or reveal them in your file manager. Offline clips stay visible with opening disabled. When you select a track on the map, Archive expands its flight and scrolls to the clip if the flight is visible in the sidebar.
 
-Rest the pointer on a flight card or an expanded recording row, or use the keyboard to focus it, to preview eight stills from the clip. Move away or leave the focused item to return to the static thumbnail. Offline recordings can play previews that were already cached; the system's reduced-motion setting keeps thumbnails static.
+A geotagged photo has a pin instead of a flight path. Zoom in to separate clusters and see individual photo thumbnails. Photos without GPS have no map pin.
 
-![Archive sidebar with dated thumbnail cards beside the satellite map](../images/app-archive-workspace.jpg)
+![Atlas showing three photos and two videos with photo pins on the satellite map](../images/app-archive-workspace.jpg)
 
 ## Recording tags
 
@@ -44,7 +46,7 @@ card and select the tag icon next to a recording instead. Type in
 press **Enter** without highlighting a suggestion to add what you typed (separate multiple
 tags with commas). Use the **×** next to a tag in the editor to remove it.
 
-![The Add a tag field suggests Harbor approach in the tag editor](../images/app-archive-tag-editor.jpg)
+![The Add a tag field suggests Hills in the tag editor](../images/app-archive-tag-editor.jpg)
 
 Flight cards show tags from their recordings. Click a chip to find recordings with that
 exact tag. Pick more tags from the search suggestions or flight cards to require every
@@ -53,11 +55,11 @@ the active chips. Click a chip below the search box to remove just that filter.
 Tags stay on one line by default. Use **+N more** to reveal the remaining tags
 and **Show less** to return to one line.
 
-![The Harbor and Evening filter chips leave only the recording with both tags](../images/app-archive-tag-filters.jpg)
+![The Hill and Evening filter chips leave only the recording with both tags](../images/app-archive-tag-filters.jpg)
 
 The sidebar, [CLI tag commands](cli.md#tag-recordings), and [MCP tag tools](cli.md#mcp-server)
 use the same archive database. Changes made in the CLI or MCP appear automatically in the
-sidebar. Tagging changes the archive index, not the video file.
+sidebar. Tagging changes the archive index, not the original file.
 
 Separate multiple tags with commas. Surrounding whitespace is trimmed from each tag.
 Each tag must contain 1–64 Unicode code points and only printable characters. Spaces
@@ -72,7 +74,7 @@ Renaming the file breaks that association; two recordings with the same filename
 
 ## Opening recordings from Archive
 
-- Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **What filmed here?** opens that recording in the review player at auto-fit zoom.
+- Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **Landmark Shots** opens that recording in the review player at auto-fit zoom.
 - Opening another recording replaces the player without losing the archive context.
 
 ## Browsing the multi-flight map
@@ -85,24 +87,26 @@ The right-hand pane displays all matching GPS tracks on a Canvas-rendered map in
 - **Selection & readout:** Hovering or clicking a track or its start bubble highlights it and shows its filename, flight number, distance, and duration in the bottom-left readout bar, along with an **Open in Review** button for the selected online clip. Start bubbles also support keyboard focus and activation with `Enter` or `Space`. The selected start has a larger coral center; offline starts have a dashed ring.
 - **Map style & navigation:** Switch between **Satellite** and **Topographic** basemaps in the top-left toolbar (shared with [Map appearance](desktop-app.md#map-appearance) in Review). Use **Fit all**, `+`, and `−` at the bottom right to frame all matching tracks or step zoom levels. See [Tiles and attribution](tiles-and-attribution.md) for map sources and tile caching.
 
-![Compact Atlas workspace at the minimum window width](../images/app-archive-compact.jpg)
+![Atlas filtered to Photos with three thumbnail pins](../images/app-archive-compact.jpg)
 
 *At compact window sizes, the Atlas rail and satellite map stay side by side with full search, filter, and map controls.*
 
-## Point-in-view search ("What filmed here?")
+## Landmark Shots
 
 Use **Landmark Shots** to find every recording whose camera pointed at a chosen spot (or flew nearby):
 
 1. Switch to the **Landmark Shots** tab in the left rail (beside **Flights**).
 2. Click any location on the map to drop an orange coordinate pin. Toggle **Camera view cones** at the top right of the map to preview estimated camera-gaze footprints.
 
+A photo pin marks the drone’s position, not the subject. To find a photo of the landmark, Atlas needs enough altitude and gimbal data to estimate what the camera saw.
+
 From the keyboard, focus the map, pan with the arrow keys (`+` / `-` zoom), and press `Enter` to pin the spot under the center reticle. Click **Clear pin** (or press `Esc`) to clear the pin.
 
-The **Landmark Shots** rail lists continuous camera-gaze passes that framed the pinned coordinates as thumbnail cards with filename, time range, duration, maneuver type, estimated off-center percentage, and steadiness percentage. Sort matches by **Centered**, **Smoothest**, or **Longest**. When no direct camera-gaze pass framed the pin, any clips that flew within `250 m` can be revealed via **Show nearby clips**.
+For videos, the **Landmark Shots** rail lists continuous camera-gaze passes that framed the pinned coordinates as thumbnail cards with filename, time range, duration, maneuver type, estimated off-center percentage, and steadiness percentage. Sort matches by **Centered**, **Smoothest**, or **Longest**. When no direct camera-gaze pass framed the pin, any clips that flew within `250 m` can be revealed via **Show nearby clips**.
 
-Hover over or focus a shot card to highlight its matching track section and estimated ground footprint on the map without moving the viewport. Click any online shot (or activate it from the keyboard) to open its recording in **Player** paused at the start of that pass, with the pass range highlighted on a zoomed timeline and the reference pin preserved on the map.
+Hover over or focus a shot card to highlight its matching track section and estimated ground footprint on the map without moving the viewport. Click an online video shot (or activate it from the keyboard) to open its recording in **Player** paused at the start of that pass, with the pass range highlighted on a zoomed timeline and the reference pin preserved on the map.
 
-![Atlas Landmark Shots rail showing four ranked camera-gaze passes beside the satellite map with the pinned coordinate and orange camera view footprint](../images/app-archive-point-search.jpg)
+![Atlas Landmark Shots rail showing five ranked camera-gaze passes beside the satellite map with the pinned coordinate and orange camera view footprint](../images/app-archive-point-search.jpg)
 
 *Landmark Shots: clicking a spot on the Atlas map ranks every camera-gaze pass covering that coordinate and highlights its estimated ground footprint on the map.*
 
@@ -124,7 +128,11 @@ Click **Clear all** inside the filter panel or beside **Filters** (shown when an
 
 ## Thumbnails, Reveal in folder, and archive exports
 
-Each flight card shows a thumbnail, the first clip’s filename, the recording date, total duration and track distance, and a GPS status icon. Flights without GPS omit track distance. Hover over the filename or focus the card to see the full name. Press **Esc** to close it. The thumbnail falls back to a film icon when a poster is unavailable.
+Flight cards show a flight name or filename, date, and tags. Open the **⋯** menu and choose **Rename Flight** to give a flight a name without renaming its files.
+
+Track exports represent geotagged photos as GPX waypoints or GeoJSON/KML points, not lines. On an interactive HTML map, select a photo marker to see available details such as altitude and gimbal angles. **Map video…** requires a video.
+
+> A flight containing just one photo has only one GPS position. Any positive launch redaction radius removes that point from the export.
 
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
@@ -147,11 +155,11 @@ After you choose a destination, progress appears while the export runs. Then cli
 
 If a watched folder resides on a disconnected external drive or SD card, or if indexed recordings were moved or deleted:
 
-- Missing recordings stay in the archive marked **Offline**, appear as dashed tracks on the map, and still appear in **What filmed here?** matches so your flight history stays searchable.
+- Missing recordings stay in the archive marked **Offline**, appear as dashed tracks on the map, and still appear in **Landmark Shots** matches so your flight history stays searchable.
 - Watched folders whose files are missing or unreachable show an **Offline** badge and dim the folder name when expanded.
 - Opening an offline recording or using **Reveal in folder** is disabled until you reconnect the drive and click **Rescan**.
 
-To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove offline entries…**, and confirm removal in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — video files on disk are never touched.
+To clean up records for files you permanently deleted or moved, open **Folders**, click **Remove offline entries…**, and confirm removal in the dialog. This removes only the cached flight tracks and telemetry statistics for offline recordings from the archive database — original files on disk are never touched.
 
 ## Keyboard navigation
 
