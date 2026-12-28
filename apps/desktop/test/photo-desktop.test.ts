@@ -13,6 +13,7 @@ import {
   DEFAULT_ARCHIVE_FILTERS,
   countActiveFilters,
   flightMatchesFilters,
+  narrowFlightClips,
 } from '../ui/lib/archivefilters.js';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
@@ -173,5 +174,21 @@ describe('Atlas media-type filtering', () => {
     const videoOnly = { ...DEFAULT_ARCHIVE_FILTERS, mediaType: 'video' as const };
     expect(flightMatchesFilters(videoFlight, videoOnly, null, null, null)).toBe(true);
     expect(flightMatchesFilters(photoFlight, videoOnly, null, null, null)).toBe(false);
+  });
+
+  it('narrows mixed video+photo flights to only photo clips when filtered to photo', () => {
+    const mixedFlight: ArchiveFlightDto = {
+      flightId: 'flight-mixed',
+      clips: [...videoFlight.clips, ...photoFlight.clips],
+    };
+
+    const photoOnly = { ...DEFAULT_ARCHIVE_FILTERS, mediaType: 'photo' as const };
+    expect(flightMatchesFilters(mixedFlight, photoOnly, null, null, null)).toBe(true);
+    const narrowedPhoto = narrowFlightClips(mixedFlight, photoOnly, null);
+    expect(narrowedPhoto.clips.map((c) => c.path)).toEqual(['/archive/DJI_0002.JPG']);
+
+    const videoOnly = { ...DEFAULT_ARCHIVE_FILTERS, mediaType: 'video' as const };
+    const narrowedVideo = narrowFlightClips(mixedFlight, videoOnly, null);
+    expect(narrowedVideo.clips.map((c) => c.path)).toEqual(['/archive/DJI_0001.MP4']);
   });
 });

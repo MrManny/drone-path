@@ -306,6 +306,22 @@ export function flightMatchesFilters(
   return true;
 }
 
+/** Filters a flight's clip list for clip-level filters (media type and shot type). */
+export function narrowFlightClips(
+  flight: ArchiveFlightDto,
+  filters: Pick<ArchiveFilterState, 'mediaType' | 'shotType'>,
+  shotTypeClipPaths: ReadonlySet<string> | null,
+): ArchiveFlightDto {
+  let clips = flight.clips;
+  if (filters.mediaType !== 'all') {
+    clips = clips.filter((clip) => (clip.mediaType ?? 'video') === filters.mediaType);
+  }
+  if (filters.shotType !== '' && shotTypeClipPaths !== null) {
+    clips = clips.filter((clip) => shotTypeClipPaths.has(clip.path));
+  }
+  return clips === flight.clips ? flight : { ...flight, clips };
+}
+
 const CLIP_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
