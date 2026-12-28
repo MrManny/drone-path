@@ -467,6 +467,7 @@ function gazePointClauses({ lat, lon }: LatLon): { clauses: string[]; values: SQ
 interface FlightInputRow {
   clip_key: string;
   size: number;
+  media_type: 'video' | 'photo';
   camera_time: string | null;
   duration_sec: number | null;
   first_lat: number | null;
@@ -1431,11 +1432,12 @@ export class ArchiveStore {
       previousNameRows.map(({ clip_key, name, updated_at }) => [clip_key, { name, updatedAt: updated_at }]),
     );
     const rows = this.all<FlightInputRow>(`
-      SELECT clip.clip_key, clip.size, clip.camera_time, clip.duration_sec,
+      SELECT clip.clip_key, clip.size, clip.media_type, clip.camera_time, clip.duration_sec,
         first_fix.lat AS first_lat, first_fix.lon AS first_lon, first_fix.t_sec AS first_t_sec,
         last_fix.lat AS last_lat, last_fix.lon AS last_lon, last_fix.t_sec AS last_t_sec
       FROM (
         SELECT clip_key, size,
+          COALESCE(json_extract(trackless_record_json, '$.mediaType'), 'video') AS media_type,
           json_extract(trackless_record_json, '$.cameraCreationTime') AS camera_time,
           json_extract(trackless_record_json, '$.video.durationSec') AS duration_sec,
           (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
@@ -1449,7 +1451,7 @@ export class ArchiveStore {
       ORDER BY clip.clip_key
     `, ...params);
     const memberships = groupFlights(rows.map((row) => ({
-      key: row.clip_key, size: row.size,
+      key: row.clip_key, size: row.size, mediaType: row.media_type,
       startMs: row.camera_time === null ? null : zonedTimeMs(row.camera_time),
       durationSec: row.duration_sec,
       firstFix: row.first_lat === null ? undefined : { lat: row.first_lat, lon: row.first_lon!, tSec: row.first_t_sec! },

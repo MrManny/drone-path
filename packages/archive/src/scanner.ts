@@ -69,7 +69,7 @@ export interface ScanOptions {
 
 export function isPhoto(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith('.jpg') || lower.endsWith('.jpeg');
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.dng');
 }
 
 export function mediaTypeOf(file: string): MediaType {

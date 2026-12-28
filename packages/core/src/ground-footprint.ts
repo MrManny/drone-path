@@ -75,21 +75,45 @@ function parseCameraModel(camera: GroundCamera, fov: CameraFov): ParsedCameraMod
   };
 }
 
+function clipFrameToHorizon(model: ParsedCameraModel): [number, number][] {
+  const { sinPitch, cosPitch, sinRoll, cosRoll, halfWidth, halfHeight } = model;
+  const margin = (x: number, y: number): number => {
+    const up = x * halfWidth * sinRoll + y * halfHeight * cosRoll;
+    return sinPitch - up * cosPitch - MIN_DOWN;
+  };
+
+  const clipped: [number, number][] = [];
+  for (let i = 0; i < CORNERS.length; i += 1) {
+    const [ax, ay] = CORNERS[i];
+    const [bx, by] = CORNERS[(i + 1) % CORNERS.length];
+    const ma = margin(ax, ay);
+    const mb = margin(bx, by);
+    if (ma >= 0) clipped.push([ax, ay]);
+    if ((ma >= 0) !== (mb >= 0)) {
+      const t = ma / (ma - mb);
+      clipped.push([ax + t * (bx - ax), ay + t * (by - ay)]);
+    }
+  }
+  return clipped;
+}
+
 export function projectGroundFootprint(
   camera: GroundCamera, fov: CameraFov = DEFAULT_CAMERA_FOV,
 ): GroundFootprint | null {
   const model = parseCameraModel(camera, fov);
   if (!model) return null;
+  const vertices = clipFrameToHorizon(model);
+  if (vertices.length < 3) return null;
   const {
     lat, lon, altitudeM, cosLat, sinPitch, cosPitch, sinYaw, cosYaw, sinRoll, cosRoll, halfWidth, halfHeight,
   } = model;
   const polygon: GroundFootprint = [];
   const offsets: number[] = [];
-  for (const [x, y] of CORNERS) {
+  for (const [x, y] of vertices) {
     const right = x * halfWidth * cosRoll - y * halfHeight * sinRoll;
     const up = x * halfWidth * sinRoll + y * halfHeight * cosRoll;
     const down = sinPitch - up * cosPitch;
-    if (down < MIN_DOWN * Math.hypot(1, right, up)) return null;
+    if (down < MIN_DOWN - EDGE_EPSILON) return null;
     const depth = altitudeM / down;
     const forward = cosPitch + up * sinPitch;
     const north = depth * (forward * cosYaw - right * sinYaw);

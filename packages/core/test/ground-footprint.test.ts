@@ -46,9 +46,33 @@ it.each([[0, 100, 0], [90, 0, 100], [-90, 0, -100], [180, -100, 0]])(
 );
 
 it.each([
-  { pitchDeg: 1 }, { pitchDeg: 0 }, { pitchDeg: -26 }, { altitudeM: -1 }, { altitudeM: NaN }, { yawDeg: NaN },
-])('omits an invalid or near-horizon footprint: %j', (change) => {
+  { pitchDeg: 1 }, { pitchDeg: 0 }, { altitudeM: -1 }, { altitudeM: NaN }, { yawDeg: NaN },
+])('omits an invalid or above-horizon footprint: %j', (change) => {
   expect(projectGroundFootprint({ ...position, ...change })).toBeNull();
+});
+
+it.each([-11, -14, -26])(
+  'produces a valid horizon-clipped ground footprint for oblique pitch %s°',
+  (pitchDeg) => {
+    const oblique: GroundCamera = { ...position, pitchDeg, yawDeg: 45 };
+    const polygon = projectGroundFootprint(oblique);
+    expect(polygon).not.toBeNull();
+    expect(polygon!.length).toBeGreaterThanOrEqual(3);
+    // Lower-frame ground point should lie inside the clipped footprint.
+    const lowerPoint = forwardGroundPoint(oblique, 0, -0.5, { horizontalDeg: 75, verticalDeg: 50 });
+    expect(footprintContains(polygon!, lowerPoint)).toBe(true);
+    // Clipped vertices stay bounded (<= ~1.5 km at 100 m altitude with 5° horizon clip).
+    for (const vertex of polygon!) {
+      expect(haversineM(position, vertex)).toBeLessThan(2000);
+    }
+  },
+);
+
+it('produces a valid horizon-clipped polygon when oblique camera is rolled', () => {
+  const rolled: GroundCamera = { ...position, pitchDeg: -14, yawDeg: 0, rollDeg: 15 };
+  const polygon = projectGroundFootprint(rolled);
+  expect(polygon).not.toBeNull();
+  expect(polygon!.length).toBeGreaterThanOrEqual(3);
 });
 
 it('contains points on both sides of the antimeridian', () => {

@@ -9,7 +9,7 @@ import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import { measureContinuousPointShots } from '../src/gaze.js';
 import type { GazeSample } from '../src/gaze.js';
 import { inspectClipInput } from '../src/indexed-scan.js';
-import { findShotsAtPoint, listArchive, nearArchive } from '../src/query.js';
+import { findShotsAtPoint, listArchive, listArchiveFlights, nearArchive } from '../src/query.js';
 import { discoverRecordings, isPhoto, scanRecording } from '../src/scanner.js';
 import type { ScanRecord } from '../src/scanner.js';
 import { ARCHIVE_SCHEMA_VERSION, ArchiveStore, CLIP_FINGERPRINT_VERSION } from '../src/store.js';
@@ -84,12 +84,13 @@ function makeGazeSample(lat: number, lon: number, tSec = 0): GazeSample {
 }
 
 describe('photo indexing and querying', () => {
-  it('discovers .jpg and .jpeg files alongside .mp4 and skips _map.mp4', async () => {
+  it('discovers .jpg, .jpeg, and .dng files alongside .mp4 and skips _map.mp4', async () => {
     const dir = tmpDir();
     writeFileSync(path.join(dir, 'DJI_0001.MP4'), '');
     writeFileSync(path.join(dir, 'DJI_0001_map.mp4'), '');
     writeFileSync(path.join(dir, 'DJI_0002.JPG'), '');
     writeFileSync(path.join(dir, 'DJI_0003.jpeg'), '');
+    writeFileSync(path.join(dir, 'DJI_0004.DNG'), '');
     writeFileSync(path.join(dir, 'notes.txt'), '');
 
     const files = await discoverRecordings([dir]);
@@ -97,9 +98,11 @@ describe('photo indexing and querying', () => {
       'DJI_0001.MP4',
       'DJI_0002.JPG',
       'DJI_0003.jpeg',
+      'DJI_0004.DNG',
     ]);
     expect(isPhoto('DJI_0002.JPG')).toBe(true);
     expect(isPhoto('DJI_0003.jpeg')).toBe(true);
+    expect(isPhoto('DJI_0004.DNG')).toBe(true);
     expect(isPhoto('DJI_0001.MP4')).toBe(false);
   });
 
@@ -361,5 +364,40 @@ describe('photo indexing and querying', () => {
 
     const outOfFrame = measureContinuousPointShots([sample], [], [], { lat: 38.5, lon: -122.0 });
     expect(outOfFrame).toEqual([]);
+  });
+
+  it('groups photos with nearby video flights in ArchiveStore', () => {
+    const dir = tmpDir();
+    const store = new ArchiveStore(':memory:');
+    try {
+      const lat = 37.7749;
+      const lon = -122.4194;
+      const videoPath = path.join(dir, 'DJI_0001.MP4');
+      const photoPath = path.join(dir, 'DJI_0002.JPG');
+      const updates: ClipUpdate[] = [
+        {
+          key: videoPath.toLowerCase(),
+          availability: 'online',
+          fingerprint: { size: 1000, mtimeMs: 1_700_000_000_000, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+          record: makeRecord(videoPath, lat, lon, 'video'),
+          overview: [[{ tSec: 0, lat, lon }]],
+          samples: [{ segment: 0, tSec: 0, lat, lon }, { segment: 0, tSec: 10, lat, lon }],
+        },
+        {
+          key: photoPath.toLowerCase(),
+          availability: 'online',
+          fingerprint: { size: 1000, mtimeMs: 1_700_000_000_000, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+          record: { ...makeRecord(photoPath, lat, lon, 'photo'), cameraCreationTime: '2026-06-15T12:30:05Z' },
+          overview: [[{ tSec: 0, lat, lon }]],
+          samples: [{ segment: 0, tSec: 0, lat, lon }],
+        },
+      ];
+      store.commit(store.currentIndexRevision(), updates, [], [], []);
+      const flights = listArchiveFlights(store);
+      expect(flights).toHaveLength(1);
+      expect(flights[0].clips.map((c) => c.path)).toEqual([videoPath, photoPath]);
+    } finally {
+      store.close();
+    }
   });
 });
