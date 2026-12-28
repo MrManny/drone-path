@@ -236,6 +236,17 @@ describe('createFrameDriver stale frames during a seek (#984)', () => {
     expect(onIndex.mock.calls).toEqual([[240]]);
   });
 
+  it('follows the landing frame when it is presented before the seek settles', () => {
+    const { video, present } = fakeVideoRvfc();
+    const { onIndex, driver } = build(video);
+    driver.start();
+    driver.scrub(240);
+    flushRaf();
+    video.seeking = true;
+    present(239 / 30);
+    expect(onIndex.mock.calls).toEqual([[240], [239]]);
+  });
+
   it('follows presented frames again once the seek settles', () => {
     const { video, present } = fakeVideoRvfc();
     const { onIndex, driver } = build(video);
