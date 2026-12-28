@@ -104,7 +104,7 @@ it('reports unavailable and keeps the cache empty when no provider returns usabl
   const directory = tmpDir();
   const request = vi.fn<typeof fetch>()
     .mockRejectedValueOnce(new Error('network failure'))
-    .mockResolvedValueOnce(new Response('invalid json'))
+    .mockResolvedValueOnce(new Response('invalid\n[drone-path] forged'))
     .mockResolvedValueOnce(new Response('{"elements":[],"remark":"runtime error: timeout"}'));
   const log = vi.fn();
   const lookup = createBuildingLookup(directory, log, request);
@@ -113,6 +113,7 @@ it('reports unavailable and keeps the cache empty when no provider returns usabl
   expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(
     /^replay buildings unavailable: all building lookup providers failed \(overpass-api\.de: network failure; overpass\.private\.coffee: .+; maps\.mail\.ru: .+\)$/,
   ));
+  expect(log.mock.calls[0][0]).not.toMatch(/[\r\n]/);
   expect(await readdir(directory)).toEqual([]);
 });
 

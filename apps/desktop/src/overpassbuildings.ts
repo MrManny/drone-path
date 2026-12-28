@@ -141,7 +141,8 @@ export function createBuildingLookup(
         void cache.write(key, body);
         return { ok: true, data, trees };
       } catch (e) {
-        if (!controller.signal.aborted) log(`replay buildings unavailable: ${errorMessage(e)}`);
+        // Parser messages quote provider text, so control characters must not forge log lines.
+        if (!controller.signal.aborted) log(`replay buildings unavailable: ${errorMessage(e).replace(/\p{Cc}+/gu, ' ')}`);
         return { ok: false, reason: 'unavailable' };
       } finally {
         active = null;
