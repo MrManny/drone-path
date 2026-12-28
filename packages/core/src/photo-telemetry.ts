@@ -1,0 +1,481 @@
+import { readFile } from 'node:fs/promises';
+
+import { ERR_NO_TELEMETRY, codedError } from './errors.js';
+
+export type PhotoTelemetrySource = 'xmp' | 'exif';
+
+export interface PhotoVelocity {
+  x: number | null;
+  y: number | null;
+  z: number | null;
+}
+
+export interface PhotoOptics {
+  focalLengthMm: number | null;
+  focalLength35mm: number | null;
+  digitalZoomRatio: number | null;
+}
+
+export interface PhotoExposure {
+  shutterTimeSec: number | null;
+  fNumber: number | null;
+  iso: number | null;
+}
+
+export interface PhotoDimensions {
+  width: number;
+  height: number;
+}
+
+export interface PhotoTelemetry {
+  source: PhotoTelemetrySource;
+  lat: number;
+  lng: number;
+  altAbs: number | null;
+  altRel: number | null;
+  gimbalYawDeg: number | null;
+  gimbalPitchDeg: number | null;
+  gimbalRollDeg: number | null;
+  flightYawDeg: number | null;
+  flightPitchDeg: number | null;
+  flightRollDeg: number | null;
+  velocity: PhotoVelocity | null;
+  createdAt: string | null;
+  optics: PhotoOptics;
+  exposure: PhotoExposure;
+  dimensions: PhotoDimensions | null;
+  make: string | null;
+  model: string | null;
+}
+
+const JPEG_SOI = 0xffd8;
+const MARKER_APP1 = 0xffe1;
+const MARKER_SOS = 0xffda;
+const MARKER_EOI = 0xffd9;
+
+const EXIF_HEADER = Buffer.from('Exif\0\0', 'ascii');
+const XMP_HEADER = Buffer.from('http://ns.adobe.com/xap/1.0/\0', 'ascii');
+
+const TIFF_LITTLE_ENDIAN = 0x4949;
+const TIFF_BIG_ENDIAN = 0x4d4d;
+const TIFF_MAGIC = 42;
+
+const TAG_IMAGE_WIDTH = 0x0100;
+const TAG_IMAGE_LENGTH = 0x0101;
+const TAG_MAKE = 0x010f;
+const TAG_MODEL = 0x0110;
+const TAG_EXIF_IFD = 0x8769;
+const TAG_GPS_IFD = 0x8825;
+
+const TAG_EXPOSURE_TIME = 0x829a;
+const TAG_F_NUMBER = 0x829d;
+const TAG_ISO_SPEED_RATINGS = 0x8827;
+const TAG_DATE_TIME_ORIGINAL = 0x9003;
+const TAG_OFFSET_TIME_ORIGINAL = 0x9011;
+const TAG_FOCAL_LENGTH = 0x920a;
+const TAG_PIXEL_X_DIMENSION = 0xa002;
+const TAG_PIXEL_Y_DIMENSION = 0xa003;
+const TAG_DIGITAL_ZOOM_RATIO = 0xa404;
+const TAG_FOCAL_LENGTH_35MM = 0xa405;
+
+const TAG_GPS_LAT_REF = 0x0001;
+const TAG_GPS_LAT = 0x0002;
+const TAG_GPS_LNG_REF = 0x0003;
+const TAG_GPS_LNG = 0x0004;
+const TAG_GPS_ALT_REF = 0x0005;
+const TAG_GPS_ALT = 0x0006;
+
+interface ParsedXmp {
+  lat: number | null;
+  lng: number | null;
+  altAbs: number | null;
+  altRel: number | null;
+  gimbalYawDeg: number | null;
+  gimbalPitchDeg: number | null;
+  gimbalRollDeg: number | null;
+  flightYawDeg: number | null;
+  flightPitchDeg: number | null;
+  flightRollDeg: number | null;
+  velocity: PhotoVelocity | null;
+  createdAt: string | null;
+}
+
+interface ParsedExif {
+  lat: number | null;
+  lng: number | null;
+  altAbs: number | null;
+  createdAt: string | null;
+  optics: PhotoOptics;
+  exposure: PhotoExposure;
+  dimensions: PhotoDimensions | null;
+  make: string | null;
+  model: string | null;
+}
+
+interface JpegSegments {
+  exif: Buffer | null;
+  xmp: string | null;
+  sofDimensions: PhotoDimensions | null;
+}
+
+function isSofMarker(marker: number): boolean {
+  // Baseline, extended sequential, and progressive SOF markers carry frame dimensions.
+  return marker === 0xffc0 || marker === 0xffc1 || marker === 0xffc2;
+}
+
+function extractJpegSegments(bytes: Buffer): JpegSegments {
+  if (bytes.length < 4 || bytes.readUInt16BE(0) !== JPEG_SOI) {
+    throw new Error('input is not a valid JPEG or MPO file');
+  }
+
+  let exif: Buffer | null = null;
+  let xmp: string | null = null;
+  let sofDimensions: PhotoDimensions | null = null;
+  let offset = 2;
+
+  while (offset + 1 < bytes.length) {
+    if (bytes[offset] !== 0xff) {
+      break;
+    }
+    // Skip any 0xff fill bytes.
+    while (offset < bytes.length && bytes[offset] === 0xff) {
+      offset += 1;
+    }
+    if (offset >= bytes.length) {
+      break;
+    }
+    const marker = 0xff00 | bytes[offset];
+    offset += 1;
+
+    if (marker === MARKER_SOS || marker === MARKER_EOI) {
+      break;
+    }
+    // Standalone markers without a length field.
+    if (marker === 0xff01 || (marker >= 0xffd0 && marker <= 0xffd9)) {
+      continue;
+    }
+    if (offset + 2 > bytes.length) {
+      break;
+    }
+
+    const segmentLength = bytes.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) {
+      break;
+    }
+    const payload = bytes.subarray(offset + 2, offset + segmentLength);
+
+    if (marker === MARKER_APP1) {
+      if (exif === null && payload.length >= EXIF_HEADER.length && payload.subarray(0, EXIF_HEADER.length).equals(EXIF_HEADER)) {
+        exif = payload.subarray(EXIF_HEADER.length);
+      } else if (xmp === null && payload.length >= XMP_HEADER.length && payload.subarray(0, XMP_HEADER.length).equals(XMP_HEADER)) {
+        xmp = payload.subarray(XMP_HEADER.length).toString('utf8');
+      }
+    } else if (sofDimensions === null && isSofMarker(marker) && payload.length >= 5) {
+      const height = payload.readUInt16BE(1);
+      const width = payload.readUInt16BE(3);
+      if (width > 0 && height > 0) {
+        sofDimensions = { width, height };
+      }
+    }
+
+    offset += segmentLength;
+  }
+
+  return { exif, xmp, sofDimensions };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function readXmpTag(xml: string, tagName: string): string | null {
+  const escaped = escapeRegExp(tagName);
+  const attrMatch = xml.match(new RegExp(`(?:^|\\s)${escaped}\\s*=\\s*"([^"]*)"`, 'i'));
+  if (attrMatch) {
+    const trimmed = attrMatch[1].trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  const singleAttrMatch = xml.match(new RegExp(`(?:^|\\s)${escaped}\\s*=\\s*'([^']*)'`, 'i'));
+  if (singleAttrMatch) {
+    const trimmed = singleAttrMatch[1].trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  const elemMatch = xml.match(new RegExp(`<${escaped}(?:\\s[^>]*)?>([^<]*)</${escaped}>`, 'i'));
+  if (elemMatch) {
+    const trimmed = elemMatch[1].trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return null;
+}
+
+function parseFiniteNumber(raw: string | null): number | null {
+  if (raw === null) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+function parseXmp(xml: string): ParsedXmp {
+  const vx = parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightXSpeed'));
+  const vy = parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightYSpeed'));
+  const vz = parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightZSpeed'));
+  const velocity = vx !== null || vy !== null || vz !== null ? { x: vx, y: vy, z: vz } : null;
+
+  return {
+    lat: parseFiniteNumber(readXmpTag(xml, 'drone-dji:GpsLatitude') ?? readXmpTag(xml, 'drone-dji:GPSLatitude')),
+    lng: parseFiniteNumber(readXmpTag(xml, 'drone-dji:GpsLongitude') ?? readXmpTag(xml, 'drone-dji:GPSLongitude')),
+    altAbs: parseFiniteNumber(readXmpTag(xml, 'drone-dji:AbsoluteAltitude')),
+    altRel: parseFiniteNumber(readXmpTag(xml, 'drone-dji:RelativeAltitude')),
+    gimbalYawDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:GimbalYawDegree')),
+    gimbalPitchDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:GimbalPitchDegree')),
+    gimbalRollDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:GimbalRollDegree')),
+    flightYawDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightYawDegree')),
+    flightPitchDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightPitchDegree')),
+    flightRollDeg: parseFiniteNumber(readXmpTag(xml, 'drone-dji:FlightRollDegree')),
+    velocity,
+    createdAt: readXmpTag(xml, 'xmp:CreateDate') ?? readXmpTag(xml, 'photoshop:DateCreated'),
+  };
+}
+
+interface TiffReader {
+  buf: Buffer;
+  le: boolean;
+  u16(offset: number): number;
+  u32(offset: number): number;
+  i32(offset: number): number;
+}
+
+function createTiffReader(buf: Buffer): TiffReader | null {
+  if (buf.length < 8) return null;
+  const byteOrder = buf.readUInt16BE(0);
+  const le = byteOrder === TIFF_LITTLE_ENDIAN ? true : byteOrder === TIFF_BIG_ENDIAN ? false : null;
+  if (le === null) return null;
+
+  const reader: TiffReader = {
+    buf,
+    le,
+    u16: (off) => (le ? buf.readUInt16LE(off) : buf.readUInt16BE(off)),
+    u32: (off) => (le ? buf.readUInt32LE(off) : buf.readUInt32BE(off)),
+    i32: (off) => (le ? buf.readInt32LE(off) : buf.readInt32BE(off)),
+  };
+
+  if (reader.u16(2) !== TIFF_MAGIC) return null;
+  return reader;
+}
+
+interface IfdEntry {
+  tag: number;
+  type: number;
+  count: number;
+  valueOffset: number;
+  inlineOffset: number;
+}
+
+const TIFF_TYPE_SIZES: Record<number, number> = {
+  1: 1, // BYTE
+  2: 1, // ASCII
+  3: 2, // SHORT
+  4: 4, // LONG
+  5: 8, // RATIONAL
+  7: 1, // UNDEFINED
+  9: 4, // SLONG
+  10: 8, // SRATIONAL
+};
+
+function readIfdEntries(reader: TiffReader, ifdOffset: number): Map<number, IfdEntry> {
+  const entries = new Map<number, IfdEntry>();
+  if (ifdOffset <= 0 || ifdOffset + 2 > reader.buf.length) return entries;
+
+  const count = reader.u16(ifdOffset);
+  let cursor = ifdOffset + 2;
+  for (let i = 0; i < count; i += 1) {
+    if (cursor + 12 > reader.buf.length) break;
+    const tag = reader.u16(cursor);
+    const type = reader.u16(cursor + 2);
+    const valueCount = reader.u32(cursor + 4);
+    const inlineOffset = cursor + 8;
+    const valueOffset = reader.u32(inlineOffset);
+    entries.set(tag, { tag, type, count: valueCount, valueOffset, inlineOffset });
+    cursor += 12;
+  }
+  return entries;
+}
+
+function entryDataOffset(reader: TiffReader, entry: IfdEntry): number | null {
+  const unitSize = TIFF_TYPE_SIZES[entry.type];
+  if (!unitSize) return null;
+  const totalBytes = unitSize * entry.count;
+  const offset = totalBytes <= 4 ? entry.inlineOffset : entry.valueOffset;
+  if (offset < 0 || offset + totalBytes > reader.buf.length) return null;
+  return offset;
+}
+
+function readAscii(reader: TiffReader, entry: IfdEntry | undefined): string | null {
+  if (!entry || entry.type !== 2 || entry.count === 0) return null;
+  const offset = entryDataOffset(reader, entry);
+  if (offset === null) return null;
+  const raw = reader.buf.subarray(offset, offset + entry.count).toString('ascii').replace(/\0+$/, '').trim();
+  return raw.length > 0 ? raw : null;
+}
+
+function readUInt(reader: TiffReader, entry: IfdEntry | undefined): number | null {
+  if (!entry || entry.count === 0) return null;
+  const offset = entryDataOffset(reader, entry);
+  if (offset === null) return null;
+  if (entry.type === 1) return reader.buf[offset];
+  if (entry.type === 3) return reader.u16(offset);
+  if (entry.type === 4) return reader.u32(offset);
+  return null;
+}
+
+function readRational(reader: TiffReader, entry: IfdEntry | undefined, index = 0): number | null {
+  if (!entry || (entry.type !== 5 && entry.type !== 10) || index >= entry.count) return null;
+  const offset = entryDataOffset(reader, entry);
+  if (offset === null) return null;
+  const pos = offset + index * 8;
+  const numerator = entry.type === 10 ? reader.i32(pos) : reader.u32(pos);
+  const denominator = entry.type === 10 ? reader.i32(pos + 4) : reader.u32(pos + 4);
+  if (denominator === 0) return null;
+  const value = numerator / denominator;
+  return Number.isFinite(value) ? value : null;
+}
+
+function readGpsCoord(reader: TiffReader, coordEntry: IfdEntry | undefined, refEntry: IfdEntry | undefined): number | null {
+  if (!coordEntry || coordEntry.count < 3) return null;
+  const deg = readRational(reader, coordEntry, 0);
+  const min = readRational(reader, coordEntry, 1);
+  const sec = readRational(reader, coordEntry, 2);
+  if (deg === null || min === null || sec === null) return null;
+
+  let decimal = deg + min / 60 + sec / 3600;
+  const ref = readAscii(reader, refEntry)?.toUpperCase();
+  if (ref === 'S' || ref === 'W') {
+    decimal = -decimal;
+  }
+  return Number.isFinite(decimal) ? decimal : null;
+}
+
+function formatExifDateTime(dateTime: string | null, offsetTime: string | null): string | null {
+  if (!dateTime) return null;
+  // Convert EXIF "YYYY:MM:DD HH:MM:SS" to ISO-8601.
+  const match = dateTime.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}:\d{2}:\d{2})$/);
+  if (!match) return dateTime;
+  const [, year, month, day, time] = match;
+  return `${year}-${month}-${day}T${time}${offsetTime ?? ''}`;
+}
+
+function parseExif(exifBuf: Buffer): ParsedExif {
+  const empty: ParsedExif = {
+    lat: null,
+    lng: null,
+    altAbs: null,
+    createdAt: null,
+    optics: { focalLengthMm: null, focalLength35mm: null, digitalZoomRatio: null },
+    exposure: { shutterTimeSec: null, fNumber: null, iso: null },
+    dimensions: null,
+    make: null,
+    model: null,
+  };
+
+  const reader = createTiffReader(exifBuf);
+  if (!reader) return empty;
+
+  const ifd0Offset = reader.u32(4);
+  const ifd0 = readIfdEntries(reader, ifd0Offset);
+
+  const exifIfdOffset = readUInt(reader, ifd0.get(TAG_EXIF_IFD));
+  const exifIfd = exifIfdOffset !== null ? readIfdEntries(reader, exifIfdOffset) : new Map<number, IfdEntry>();
+
+  const gpsIfdOffset = readUInt(reader, ifd0.get(TAG_GPS_IFD));
+  const gpsIfd = gpsIfdOffset !== null ? readIfdEntries(reader, gpsIfdOffset) : new Map<number, IfdEntry>();
+
+  const lat = readGpsCoord(reader, gpsIfd.get(TAG_GPS_LAT), gpsIfd.get(TAG_GPS_LAT_REF));
+  const lng = readGpsCoord(reader, gpsIfd.get(TAG_GPS_LNG), gpsIfd.get(TAG_GPS_LNG_REF));
+
+  const rawAlt = readRational(reader, gpsIfd.get(TAG_GPS_ALT));
+  const altRef = readUInt(reader, gpsIfd.get(TAG_GPS_ALT_REF));
+  const altAbs = rawAlt === null ? null : altRef === 1 ? -rawAlt : rawAlt;
+
+  const width =
+    readUInt(reader, exifIfd.get(TAG_PIXEL_X_DIMENSION)) ??
+    readUInt(reader, ifd0.get(TAG_IMAGE_WIDTH));
+  const height =
+    readUInt(reader, exifIfd.get(TAG_PIXEL_Y_DIMENSION)) ??
+    readUInt(reader, ifd0.get(TAG_IMAGE_LENGTH));
+
+  return {
+    lat,
+    lng,
+    altAbs,
+    createdAt: formatExifDateTime(
+      readAscii(reader, exifIfd.get(TAG_DATE_TIME_ORIGINAL)),
+      readAscii(reader, exifIfd.get(TAG_OFFSET_TIME_ORIGINAL)),
+    ),
+    optics: {
+      focalLengthMm: readRational(reader, exifIfd.get(TAG_FOCAL_LENGTH)),
+      focalLength35mm: readUInt(reader, exifIfd.get(TAG_FOCAL_LENGTH_35MM)),
+      digitalZoomRatio: readRational(reader, exifIfd.get(TAG_DIGITAL_ZOOM_RATIO)),
+    },
+    exposure: {
+      shutterTimeSec: readRational(reader, exifIfd.get(TAG_EXPOSURE_TIME)),
+      fNumber: readRational(reader, exifIfd.get(TAG_F_NUMBER)),
+      iso: readUInt(reader, exifIfd.get(TAG_ISO_SPEED_RATINGS)),
+    },
+    dimensions: width !== null && height !== null && width > 0 && height > 0 ? { width, height } : null,
+    make: readAscii(reader, ifd0.get(TAG_MAKE)),
+    model: readAscii(reader, ifd0.get(TAG_MODEL)),
+  };
+}
+
+/**
+ * Parses a single-sample telemetry record from a JPEG or MPO photo buffer.
+ * Prefers APP1 `drone-dji` XMP tags and falls back to EXIF GPS when absent.
+ */
+export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry {
+  const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+  const { exif: exifBuf, xmp: xmpXml, sofDimensions } = extractJpegSegments(bytes);
+
+  const xmp = xmpXml ? parseXmp(xmpXml) : null;
+  const exif = exifBuf ? parseExif(exifBuf) : null;
+
+  const hasXmpGps = xmp !== null && xmp.lat !== null && xmp.lng !== null;
+  const hasExifGps = exif !== null && exif.lat !== null && exif.lng !== null;
+
+  if (!hasXmpGps && !hasExifGps) {
+    throw codedError(`${ERR_NO_TELEMETRY}no GPS coordinates found in JPEG XMP or EXIF metadata`, {
+      code: 'NO_TELEMETRY',
+    });
+  }
+
+  const source: PhotoTelemetrySource = hasXmpGps ? 'xmp' : 'exif';
+  const lat = hasXmpGps ? xmp.lat! : exif!.lat!;
+  const lng = hasXmpGps ? xmp.lng! : exif!.lng!;
+
+  return {
+    source,
+    lat,
+    lng,
+    altAbs: xmp?.altAbs ?? exif?.altAbs ?? null,
+    altRel: xmp?.altRel ?? null,
+    gimbalYawDeg: xmp?.gimbalYawDeg ?? null,
+    gimbalPitchDeg: xmp?.gimbalPitchDeg ?? null,
+    gimbalRollDeg: xmp?.gimbalRollDeg ?? null,
+    flightYawDeg: xmp?.flightYawDeg ?? null,
+    flightPitchDeg: xmp?.flightPitchDeg ?? null,
+    flightRollDeg: xmp?.flightRollDeg ?? null,
+    velocity: xmp?.velocity ?? null,
+    createdAt: xmp?.createdAt ?? exif?.createdAt ?? null,
+    optics: exif?.optics ?? { focalLengthMm: null, focalLength35mm: null, digitalZoomRatio: null },
+    exposure: exif?.exposure ?? { shutterTimeSec: null, fNumber: null, iso: null },
+    dimensions: exif?.dimensions ?? sofDimensions ?? null,
+    make: exif?.make ?? null,
+    model: exif?.model ?? null,
+  };
+}
+
+/**
+ * Reads a JPEG or MPO photo from disk and parses its telemetry record.
+ */
+export async function readPhotoTelemetry(filePath: string): Promise<PhotoTelemetry> {
+  const bytes = await readFile(filePath);
+  return parsePhotoTelemetry(bytes);
+}
