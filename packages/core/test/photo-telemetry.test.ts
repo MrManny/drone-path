@@ -309,7 +309,7 @@ describe('photo-telemetry', () => {
   });
 
   it('reads photo telemetry from disk with readPhotoTelemetry', async () => {
-    const dir = tmpDir('photo-telemetry-');
+    const dir = tmpDir();
     const filePath = join(dir, 'sample.jpg');
     const jpeg = buildJpeg([
       app1Exif({
