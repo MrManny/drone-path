@@ -1,5 +1,4 @@
 import { Command } from 'commander';
-import { isPhoto } from 'drone-path-archive/scanner';
 
 import {
   DEFAULT_CONTACT_SHEET_COLS,
@@ -11,6 +10,7 @@ import {
 } from 'drone-path-core/contact-sheet';
 
 import { requiredTools, withInterrupt } from './long-running.js';
+import { assertVideoInput } from './media-type.js';
 import { integerInRange } from './option-parsers.js';
 
 interface ContactSheetCliOptions {
@@ -75,9 +75,7 @@ export async function runContactSheet(argv: string[]): Promise<void> {
 
   program.parse(argv, { from: 'user' });
   const [video] = program.args;
-  if (isPhoto(video)) {
-    throw new Error('contact-sheet only supports video recordings; photos are already still images');
-  }
+  assertVideoInput('contact-sheet', video, 'still-image');
   const opts = program.opts<ContactSheetCliOptions>();
 
   await withInterrupt('contact sheet generation canceled', async (signal) => {

@@ -463,6 +463,12 @@ it('fails fast when export-markers or segment list is invoked with --media-type 
     expect(process.exitCode).toBe(1);
     expect(listArchiveSegments).not.toHaveBeenCalled();
     expect(error.mock.calls.at(-1)?.[0]).toContain('shot segment filters only apply to video recordings');
+
+    process.exitCode = previous;
+    await main(['node', 'drone-path', 'archive', 'list', '--group-by', 'flight', '--min-smoothness', '0.5', '--media-type', 'photo']);
+    expect(process.exitCode).toBe(1);
+    expect(listArchiveFlights).not.toHaveBeenCalled();
+    expect(error.mock.calls.at(-1)?.[0]).toContain('shot segment filters only apply to video recordings');
   } finally {
     process.exitCode = previous;
   }

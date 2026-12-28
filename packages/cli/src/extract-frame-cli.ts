@@ -1,9 +1,9 @@
 import { Command } from 'commander';
-import { isPhoto } from 'drone-path-archive/scanner';
 
 import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
 import { requiredTools, withInterrupt } from './long-running.js';
+import { assertVideoInput } from './media-type.js';
 import { integerInRange } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
 
@@ -32,9 +32,7 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
 
   program.parse(argv, { from: 'user' });
   const [video] = program.args;
-  if (isPhoto(video)) {
-    throw new Error('extract-frame only supports video recordings; photos are already still images');
-  }
+  assertVideoInput('extract-frame', video, 'still-image');
   const opts = program.opts<ExtractFrameOptions>();
   const requests = parseKeyframeSpecs(opts.at);
 
