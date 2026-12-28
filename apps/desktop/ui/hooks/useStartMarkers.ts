@@ -126,7 +126,8 @@ export function useStartMarkers(
       // Keep native focus while viewport queries replace overview tracks with detail.
       const isPhotoItem = !cluster && item.clip.mediaType === 'photo';
       const isOffline = clipPaths.every((path) => itemByPath.get(path)?.clip.availability === 'offline');
-      const showPhotoThumb = isPhotoItem && !isOffline;
+      const posterId = item.clip.posterId;
+      const showPhotoThumb = isPhotoItem && !isOffline && Boolean(posterId);
       const button = existing?.button ?? document.createElement('button');
       button.type = 'button';
       button.className = `archive-start-button${cluster ? ' is-cluster' : ''}${isPhotoItem ? ' is-photo' : ''}${showPhotoThumb ? ' has-thumb' : ''}`;
@@ -138,8 +139,8 @@ export function useStartMarkers(
       button.setAttribute('aria-label', button.title);
       if (cluster) {
         button.textContent = String(clipPaths.length);
-      } else if (showPhotoThumb) {
-        const posterUrl = archivePosterUrlFor(item.clip.path);
+      } else if (showPhotoThumb && posterId) {
+        const posterUrl = archivePosterUrlFor(posterId);
         let img = button.querySelector<HTMLImageElement>('img.archive-start-thumb');
         if (!img) {
           button.textContent = '';
