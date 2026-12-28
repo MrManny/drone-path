@@ -35,7 +35,7 @@ import {
   MAX_CONTACT_SHEET_GRID_SIDE,
   extractContactSheet,
 } from 'drone-path-core/contact-sheet';
-import { ERR_NO_TELEMETRY, errorMessage } from 'drone-path-core/errors';
+import { errorMessage } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Fps } from 'drone-path-core/frametime';
@@ -1005,7 +1005,7 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
             samples,
           };
         } catch (err) {
-          if (typeof err === 'object' && err !== null && 'code' in err && err.code === ERR_NO_TELEMETRY) {
+          if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'NO_TELEMETRY') {
             return {
               videoPath,
               mediaType: 'photo' as const,
