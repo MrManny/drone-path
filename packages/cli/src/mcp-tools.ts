@@ -167,8 +167,20 @@ function isMcpOverwriteAllowed(): boolean {
   return envOverwrite === '1' || envOverwrite === 'true';
 }
 
-function assertMcpCanOverwrite(file: string, kind: string): void {
-  if (fs.existsSync(file) && !isMcpOverwriteAllowed()) {
+// `env` defers to DRONE_PATH_MCP_ALLOW_OVERWRITE; `always` leaves replacement to the writer (ffmpeg `-y`).
+type McpOverwritePolicy = 'env' | 'never' | 'always';
+
+interface McpOutputTarget {
+  kind: string;
+  overwrite: McpOverwritePolicy;
+}
+
+function assertMcpCanOverwrite(file: string, { kind, overwrite }: McpOutputTarget): void {
+  if (overwrite === 'always' || !fs.existsSync(file)) return;
+  if (overwrite === 'never') {
+    throw new Error(`refusing to overwrite existing ${kind} file`);
+  }
+  if (!isMcpOverwriteAllowed()) {
     throw new Error(
       `refusing to overwrite existing ${kind} output file (set DRONE_PATH_MCP_ALLOW_OVERWRITE=1 to allow)`,
     );
@@ -181,10 +193,24 @@ function assertOutputPath(target: string, ctx: McpToolContext): string {
   return resolved;
 }
 
-function writeMcpOutput(file: string, content: string, kind: string, archiveDb: string): void {
+/** Validates an MCP file output against the allowed roots, the archive database, and its overwrite policy. */
+function assertMcpOutputTarget(target: string, ctx: McpToolContext, policy: McpOutputTarget): string {
+  const resolved = assertOutputPath(target, ctx);
+  assertMcpCanOverwrite(resolved, policy);
+  return resolved;
+}
+
+const MARKER_OUTPUT: McpOutputTarget = { kind: 'marker', overwrite: 'env' };
+const RENDER_OUTPUT: McpOutputTarget = { kind: 'render', overwrite: 'env' };
+const TRACK_OUTPUT: McpOutputTarget = { kind: 'track', overwrite: 'env' };
+const SHARPNESS_EXPORT_OUTPUT: McpOutputTarget = { kind: 'sharpness export', overwrite: 'never' };
+const KEYFRAME_OUTPUT: McpOutputTarget = { kind: 'keyframe', overwrite: 'always' };
+const CONTACT_SHEET_OUTPUT: McpOutputTarget = { kind: 'contact sheet', overwrite: 'always' };
+
+function writeMcpOutput(file: string, content: string, ctx: McpToolContext, policy: McpOutputTarget): void {
   // Re-checked at write time: the path may be relinked to the archive while marker clips are probed.
-  assertNotArchiveDb(file, archiveDb);
-  assertMcpCanOverwrite(file, kind);
+  assertNotArchiveDb(file, ctx.archiveDb);
+  assertMcpCanOverwrite(file, policy);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content, 'utf8');
 }
@@ -486,7 +512,7 @@ function segmentMarkerRanges(
     isAllowed(seg.clip.path),
   );
   // Refuse before converting so an existing file wins over missing clip timing metadata.
-  assertMcpCanOverwrite(outputPath, 'marker');
+  assertMcpCanOverwrite(outputPath, MARKER_OUTPUT);
   return allowedSegments.map(segmentToMarkerRange);
 }
 
@@ -825,10 +851,7 @@ function registerArchiveGetSharpnessTool(sdkServer: SdkMcpServer, ctx: McpToolCo
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       assertNotArchiveDb(videoPath, ctx.archiveDb);
       if (args.outPath !== undefined) {
-        const outPath = assertOutputPath(args.outPath, ctx);
-        if (fs.existsSync(outPath)) {
-          throw new Error('refusing to overwrite existing sharpness export file');
-        }
+        const outPath = assertMcpOutputTarget(args.outPath, ctx, SHARPNESS_EXPORT_OUTPUT);
         const exported = exportArchiveSharpnessNdjson(ctx.archiveDb, videoPath, {
           mode: args.mode,
           startSec: args.startSec,
@@ -986,7 +1009,7 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
     },
     toolHandler(ctx.log, async (args) => {
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
-      const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
+      const outDir = assertMcpOutputTarget(args.outDir ?? path.dirname(videoPath), ctx, KEYFRAME_OUTPUT);
       const requests = parseAtSpec(args.at);
       const tools = await ctx.getTools();
       const keyframes = await extractKeyframes(videoPath, {
@@ -1030,7 +1053,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       let outPath: string | undefined;
       if (args.outPath !== undefined) {
-        outPath = assertOutputPath(args.outPath, ctx);
+        outPath = assertMcpOutputTarget(args.outPath, ctx, CONTACT_SHEET_OUTPUT);
       } else {
         assertOutputPath(path.dirname(videoPath), ctx);
       }
@@ -1043,7 +1066,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
         tileWidth: args.tileWidth,
         timestamps: args.timestamps,
         outPath,
-        validateOutPath: (target) => assertOutputPath(target, ctx),
+        validateOutPath: (target) => assertMcpOutputTarget(target, ctx, CONTACT_SHEET_OUTPUT),
         tools,
       });
       return { ...result };
@@ -1080,7 +1103,7 @@ function registerExportMarkersTool(sdkServer: SdkMcpServer, ctx: McpToolContext)
       const markers = args.ranges !== undefined
         ? await resolveMarkerRanges(args.ranges, ctx)
         : segmentMarkerRanges(args.filters, outputPath, ctx);
-      writeMcpOutput(outputPath, serializeMarkers(format, markers), 'marker', ctx.archiveDb);
+      writeMcpOutput(outputPath, serializeMarkers(format, markers), ctx, MARKER_OUTPUT);
       return { outputPath, format, count: markers.length };
     }),
   );
@@ -1187,10 +1210,9 @@ function assertRenderOutputsWritable(
   config: RenderConfig,
   ctx: McpToolContext,
 ): void {
-  if (config.trackOut) assertMcpCanOverwrite(config.trackOut, 'track');
+  if (config.trackOut) assertMcpOutputTarget(config.trackOut, ctx, TRACK_OUTPUT);
   for (const plan of planOutputs(videos, config)) {
-    assertOutputPath(plan.out, ctx);
-    assertMcpCanOverwrite(plan.out, 'render');
+    assertMcpOutputTarget(plan.out, ctx, RENDER_OUTPUT);
   }
 }
 
