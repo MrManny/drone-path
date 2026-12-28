@@ -9,6 +9,7 @@ import type { UiSession } from '../../shared/ipc.js';
 import { PlayerPane } from '../../ui/components/PlayerPane.js';
 import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
+import { mountDesktopStyles } from './stylesheet.js';
 
 const fakeScene = vi.hoisted((): Scene => ({
   setFrame: vi.fn(() => Promise.resolve()),
@@ -54,7 +55,7 @@ describe('PlayerPane still-photo mode', () => {
     },
   };
 
-  it('renders the full still photo beside the map while hiding timeline, transport, and video render controls', () => {
+  function renderPhoto() {
     const controlsRef = createRef<PlayerViewControls | null>();
     render(
       <PlayerPane
@@ -68,8 +69,23 @@ describe('PlayerPane still-photo mode', () => {
       />,
     );
 
-    const img = screen.getByRole<HTMLImageElement>('img', { name: 'DJI_0042.JPG' });
-    expect(img).toBeTruthy();
+    return screen.getByRole<HTMLImageElement>('img', { name: 'DJI_0042.JPG' });
+  }
+
+  it('fits a high-resolution photo inside the player frame without cropping or stretching it', () => {
+    const stylesheet = mountDesktopStyles();
+    try {
+      const photo = getComputedStyle(renderPhoto());
+      expect(photo.width).toBe('100%');
+      expect(photo.height).toBe('100%');
+      expect(photo.objectFit).toBe('contain');
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
+  it('renders the full still photo beside the map while hiding timeline, transport, and video render controls', () => {
+    const img = renderPhoto();
     expect(img.getAttribute('src')).toBe('/media?v=photo');
     expect(document.querySelector('video')).toBeNull();
     expect(document.querySelector('.transport')).toBeNull();
