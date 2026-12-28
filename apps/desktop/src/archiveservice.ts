@@ -136,6 +136,7 @@ const QUERY_FILTERS_SCHEMA = strictShape(
     hasGps: z.boolean().optional(),
     query: z.string().optional(),
     availability: z.enum(['online', 'offline']).optional(),
+    mediaType: z.enum(['video', 'photo']).optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     folderRoot: z.string().min(1).optional(),
@@ -520,6 +521,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           if (clip.availability === 'offline') offlineCount += 1;
           const registration: PosterRegistration = {
             path: clip.path,
+            ...(clip.mediaType !== undefined ? { mediaType: clip.mediaType } : {}),
             mtimeMs: clip.mtimeMs,
             size: clip.size,
             durationSec: clip.video?.durationSec ?? null,

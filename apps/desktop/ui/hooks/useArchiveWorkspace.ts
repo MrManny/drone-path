@@ -14,6 +14,7 @@ import {
   filterFlightsBySearch,
   flightDurationSec,
   flightMatchesFilters,
+  narrowFlightClips,
 } from '../lib/archivefilters.js';
 import type { ArchiveFilterState } from '../lib/archivefilters.js';
 import { createArrayStabilizer, reuseUnchangedClipTracks } from '../lib/archivestable.js';
@@ -446,11 +447,8 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
             .filter((flight) =>
               flightMatchesFilters(flight, filters, viewportBounds, locationClipPaths, shotTypeClipPaths),
             )
-            .map((flight) =>
-              filters.shotType !== '' && shotTypeClipPaths !== null
-                ? { ...flight, clips: flight.clips.filter((clip) => shotTypeClipPaths.has(clip.path)) }
-                : flight,
-            )
+            .map((flight) => narrowFlightClips(flight, filters, shotTypeClipPaths))
+            .filter((flight) => flight.clips.length > 0)
             .filter((flight) => flight.clips.length > 0)
         : flights;
     return stabilizeVisibleFlights(filtered);

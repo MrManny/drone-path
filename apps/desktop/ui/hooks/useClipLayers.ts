@@ -116,11 +116,13 @@ export function useClipLayers(
       const styleOptions = pathStyleFor(item, selectedRef.current, hoveredRef.current, colors);
       const created: Leaflet.Path[] = [];
 
+      const isPhotoItem = item.clip.mediaType === 'photo';
+      const pointRadius = isPhotoItem ? 6 : 5;
       const segments = item.track.filter((seg) => seg.length > 0);
-      if (segments.length === 0) {
+      if (segments.length === 0 || isPhotoItem) {
         const dot = L.circleMarker([item.lat, item.lon], {
           renderer,
-          radius: 5,
+          radius: pointRadius,
           ...pointStyleFor(styleOptions),
         });
         created.push(dot);
@@ -130,7 +132,7 @@ export function useClipLayers(
             segment.length === 1
               ? L.circleMarker([segment[0].lat, segment[0].lon], {
                   renderer,
-                  radius: 5,
+                  radius: pointRadius,
                   ...pointStyleFor(styleOptions),
                 })
               : L.polyline(

@@ -111,6 +111,7 @@ function beginWindowDrag(
 
 interface PlayerStageProps {
   video: PageVideo;
+  isPhoto?: boolean;
   offline?: boolean;
   ready?: boolean;
   fileName?: string;
@@ -154,6 +155,7 @@ interface PlayerStageProps {
 
 export function PlayerStage({
   video,
+  isPhoto = false,
   offline = false,
   ready = false,
   fileName,
@@ -385,6 +387,19 @@ export function PlayerStage({
                 </button>
               ) : null}
             </div>
+          ) : isPhoto ? (
+            <img
+              src={video.src}
+              alt={fileName ?? ''}
+              className="review-still-photo"
+              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  setMediaAspect({ src: video.src, ratio: naturalWidth / naturalHeight });
+                }
+                setVideoLoading(false);
+              }}
+              onError={() => setVideoLoading(false)}
+            />
           ) : (
             <video
               ref={videoRef}
@@ -414,7 +429,7 @@ export function PlayerStage({
             trailColor={sceneData?.trailColor}
             headingFormat={sceneData?.headingFormat}
           />
-          {fullscreen ? (
+          {fullscreen && !isPhoto ? (
             <FullscreenControls
               dispatch={dispatch}
               offline={offline}

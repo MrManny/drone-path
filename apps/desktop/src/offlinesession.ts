@@ -211,6 +211,7 @@ export function loadOfflineArchiveSession(
     session: {
       fileName: path.basename(resolved),
       filePath: resolved,
+      ...(record.mediaType !== undefined ? { mediaType: record.mediaType } : {}),
       offline: true,
       recordingDate: record.cameraCreationTime ?? undefined,
       scene,

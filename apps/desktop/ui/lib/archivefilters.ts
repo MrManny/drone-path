@@ -19,6 +19,7 @@ import { clipBounds } from './archivecluster.js';
 export const DEFAULT_LOCATION_RADIUS_M = 5_000;
 
 export type ArchiveAvailabilityFilter = 'all' | 'online' | 'offline';
+export type ArchiveMediaTypeFilter = 'all' | 'video' | 'photo';
 
 export interface ArchiveFilterState {
   minDurationSec: number;
@@ -29,6 +30,7 @@ export interface ArchiveFilterState {
   inMapView: boolean;
   location: string;
   availability: ArchiveAvailabilityFilter;
+  mediaType: ArchiveMediaTypeFilter;
   folderRoot: string;
   shotType: ShotType | '';
 }
@@ -42,6 +44,7 @@ export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
   inMapView: false,
   location: '',
   availability: 'all',
+  mediaType: 'all',
   folderRoot: '',
   shotType: '',
 };
@@ -94,7 +97,13 @@ export function countPopoverFilters(filters: ArchiveFilterState): number {
 export function countActiveFilters(filters: ArchiveFilterState): number {
   const mapViewActive = filters.inMapView;
   const availabilityActive = filters.availability !== 'all';
-  return countPopoverFilters(filters) + Number(mapViewActive) + Number(availabilityActive);
+  const mediaTypeActive = filters.mediaType !== 'all';
+  return (
+    countPopoverFilters(filters) +
+    Number(mapViewActive) +
+    Number(availabilityActive) +
+    Number(mediaTypeActive)
+  );
 }
 
 export function flightStartMs(flight: ArchiveFlightDto): number | null {
@@ -265,6 +274,13 @@ export function flightMatchesFilters(
       : flight.clips.some(({ availability }) => availability === 'online');
     if (!matchesAvailability) return false;
   }
+  if (filters.mediaType !== 'all') {
+    const matchesMediaType =
+      filters.mediaType === 'photo'
+        ? flight.clips.some(({ mediaType }) => mediaType === 'photo')
+        : flight.clips.some(({ mediaType }) => (mediaType ?? 'video') === 'video');
+    if (!matchesMediaType) return false;
+  }
   if (filters.folderRoot.trim() !== '') {
     const root = filters.folderRoot;
     const platform = absolutePathPlatform(root);
@@ -288,6 +304,22 @@ export function flightMatchesFilters(
     return false;
   }
   return true;
+}
+
+/** Filters a flight's clip list for clip-level filters (media type and shot type). */
+export function narrowFlightClips(
+  flight: ArchiveFlightDto,
+  filters: Pick<ArchiveFilterState, 'mediaType' | 'shotType'>,
+  shotTypeClipPaths: ReadonlySet<string> | null,
+): ArchiveFlightDto {
+  let clips = flight.clips;
+  if (filters.mediaType !== 'all') {
+    clips = clips.filter((clip) => (clip.mediaType ?? 'video') === filters.mediaType);
+  }
+  if (filters.shotType !== '' && shotTypeClipPaths !== null) {
+    clips = clips.filter((clip) => shotTypeClipPaths.has(clip.path));
+  }
+  return clips === flight.clips ? flight : { ...flight, clips };
 }
 
 const CLIP_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {

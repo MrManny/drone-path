@@ -5,7 +5,7 @@ import { ChevronDown, Download, Funnel, Map as MapIcon, Search, Tag, X } from 'l
 
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import { countPopoverFilters } from '../lib/archivefilters.js';
-import type { ArchiveAvailabilityFilter } from '../lib/archivefilters.js';
+import type { ArchiveAvailabilityFilter, ArchiveMediaTypeFilter } from '../lib/archivefilters.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ShareScopeKind } from '../lib/sharetracks.js';
@@ -13,6 +13,7 @@ import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { AtlasFilterPopover } from './AtlasFilterPopover.js';
 
 const AVAILABILITY_OPTIONS: readonly ArchiveAvailabilityFilter[] = ['all', 'online', 'offline'];
+const MEDIA_TYPE_OPTIONS: readonly ArchiveMediaTypeFilter[] = ['all', 'video', 'photo'];
 
 interface AtlasToolbarProps {
   archive: ArchiveWorkspaceState;
@@ -154,6 +155,29 @@ export function AtlasToolbar({
                 className={`atlas-availability-pill${active ? ' is-active' : ''}`}
                 aria-pressed={active}
                 onClick={() => setFilters({ ...filters, availability: opt })}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="atlas-availability-pills" role="group" aria-label={t('atlasToolbar.mediaTypeLabel')}>
+          {MEDIA_TYPE_OPTIONS.map((opt) => {
+            const active = filters.mediaType === opt;
+            const label =
+              opt === 'all'
+                ? t('atlasToolbar.mediaTypeAll')
+                : opt === 'video'
+                  ? t('atlasToolbar.mediaTypeVideo')
+                  : t('atlasToolbar.mediaTypePhoto');
+            return (
+              <button
+                key={opt}
+                type="button"
+                className={`atlas-availability-pill${active ? ' is-active' : ''}`}
+                aria-pressed={active}
+                onClick={() => setFilters({ ...filters, mediaType: opt })}
               >
                 {label}
               </button>

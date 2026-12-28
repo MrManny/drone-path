@@ -123,14 +123,20 @@ export function useStartMarkers(
       activeKeys.add(key);
       const existing = layers.get(key);
       // Keep native focus while viewport queries replace overview tracks with detail.
+      const isPhotoItem = !cluster && item.clip.mediaType === 'photo';
       const button = existing?.button ?? document.createElement('button');
       button.type = 'button';
-      button.className = `archive-start-button${cluster ? ' is-cluster' : ''}`;
-      button.title = cluster ? t('archiveWorkspace.recordingCount', { count: clipPaths.length })
-        : t('archiveMap.recordingStart', { name: leafName(item.clip.path) });
+      button.className = `archive-start-button${cluster ? ' is-cluster' : ''}${isPhotoItem ? ' is-photo' : ''}`;
+      button.title = cluster
+        ? t('archiveWorkspace.recordingCount', { count: clipPaths.length })
+        : isPhotoItem
+          ? t('archiveMap.photoPin', { name: leafName(item.clip.path) })
+          : t('archiveMap.recordingStart', { name: leafName(item.clip.path) });
       button.setAttribute('aria-label', button.title);
       if (cluster) button.textContent = String(clipPaths.length);
       button.dataset.offline = String(clipPaths.every((path) => itemByPath.get(path)?.clip.availability === 'offline'));
+      if (isPhotoItem) button.dataset.mediaType = 'photo';
+      else delete button.dataset.mediaType;
       const highlight = () => {
         setHoveredCluster(cluster ?? null);
         setHoveredClipPath(cluster ? null : item.clip.path);
