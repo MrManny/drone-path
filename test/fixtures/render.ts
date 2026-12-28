@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   spawnOpts: [] as Array<childProcessModule.SpawnOptions | undefined>,
   spawnError: null as Error | null,
   killed: 0,
+  killedWithStdinDestroyed: 0,
   closeDelayMs: 0,
 }));
 
@@ -53,6 +54,7 @@ vi.mock('node:child_process', async (importOriginal) => {
       };
       proc.kill = () => {
         mocks.killed++;
+        if (proc.stdin.destroyed) mocks.killedWithStdinDestroyed++;
         if (mocks.closeDelayMs > 0) {
           setTimeout(() => emitClose(null), mocks.closeDelayMs);
         } else {
@@ -112,6 +114,7 @@ beforeEach(() => {
   mocks.spawnOpts = [];
   mocks.spawnError = null;
   mocks.killed = 0;
+  mocks.killedWithStdinDestroyed = 0;
   mocks.closeDelayMs = 0;
 });
 

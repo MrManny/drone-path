@@ -91,7 +91,10 @@ function spawnEncoder(
     closed,
     stderrText: () => stderr,
     spawnError: () => procError,
-    kill: () => ffmpegProcess.kill(),
+    kill: () => {
+      ffmpegProcess.stdin.destroy();
+      ffmpegProcess.kill();
+    },
   };
 }
 

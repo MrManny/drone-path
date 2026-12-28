@@ -24,6 +24,14 @@ describe('renderVideo encode and capture failures', () => {
     await expect(renderVideo(renderOpts())).rejects.toThrow('frame render failed');
   });
 
+  it('destroys ffmpeg stdin before killing it when a worker fails before the first frame', async () => {
+    mocks.frameFailAt = 1;
+
+    await expect(renderVideo(renderOpts({ workers: 1 }))).rejects.toThrow('frame render failed');
+    expect(mocks.writtenFrames).toEqual([]);
+    expect(mocks.killedWithStdinDestroyed).toBe(1);
+  });
+
   it('rejects cleanly without an unhandled error when ffmpeg fails to spawn', async () => {
     mocks.spawnError = new Error('spawn /opt/ff/ffmpeg ENOENT');
     await expect(renderVideo(renderOpts())).rejects.toThrow(
@@ -71,6 +79,7 @@ describe('renderVideo cancellation', () => {
     expect(err.message).toBe(ERR_RENDER_CANCELED);
     expect(err.code).toBe('RENDER_CANCELED');
     expect(killedOnAbort).toBe(1);
+    expect(mocks.killedWithStdinDestroyed).toBe(1);
     expect(mocks.captures).toBeLessThan(20);
     expect(Date.now() - start).toBeGreaterThanOrEqual(30);
   });
