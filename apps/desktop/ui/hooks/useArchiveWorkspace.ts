@@ -16,7 +16,7 @@ import {
   flightMatchesFilters,
 } from '../lib/archivefilters.js';
 import type { ArchiveFilterState } from '../lib/archivefilters.js';
-import { createArrayStabilizer } from '../lib/archivestable.js';
+import { createArrayStabilizer, reuseUnchangedClipTracks } from '../lib/archivestable.js';
 import { countArchiveTags } from '../lib/archivetagsuggestions.js';
 import type { ArchiveTagSuggestion } from '../lib/archivetagsuggestions.js';
 import { tryAppBridge, tryBridgeMethod } from '../lib/backend.js';
@@ -168,7 +168,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
         isLatest: querySequence.next(),
         onValue: (result) => {
           const activeRoots = nextRoots ?? rootsRef.current;
-          setFlights(result.flights);
+          setFlights((prev) => reuseUnchangedClipTracks(prev, result.flights));
           setTotalCount(result.totalCount);
           setOfflineCount(result.offlineCount);
           setOfflineRoots(computeOfflineRoots(activeRoots, result.flights, result.offlineRoots));
