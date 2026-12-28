@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { createCanvas, loadImage, Path2D } from '@napi-rs/canvas';
 import type { Canvas, Image } from '@napi-rs/canvas';
+import PQueue from 'p-queue';
 
 import { createExportCompositor } from './renderer/export-compositor.js';
 import type { SceneData } from './renderer/scene.js';
@@ -21,6 +22,7 @@ async function loadCachedTile(file: string, placeholder: string): Promise<Image 
 
 export function createNodeCompositor(data: SceneData, tileCache: string) {
   const canvas = createCanvas(data.width, data.height);
+  const tileReads = new PQueue({ concurrency: 16 });
   const compositor = createExportCompositor<Canvas, Image, Path2D>(canvas.getContext('2d'), data, {
     createCanvas(width, height) {
       const surface = createCanvas(width, height);
@@ -29,7 +31,7 @@ export function createNodeCompositor(data: SceneData, tileCache: string) {
     createPath2D: (svg) => new Path2D(svg),
     loadTile(z, x, y) {
       const { file, placeholder } = tilePaths(tileCache, data.style, { z, x, y });
-      return loadCachedTile(file, placeholder);
+      return tileReads.add(() => loadCachedTile(file, placeholder));
     },
   });
   return { ...compositor, canvas };
