@@ -1,10 +1,9 @@
-// @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { project } from 'drone-path-core/geo';
 import type { SceneData } from '../../src/renderer/scene.js';
 import {
-  bootExportCompositor,
+  createExportCompositor,
   projectMercator,
 } from '../../src/renderer/export-compositor.js';
 import { TILE_SOURCES } from '../../src/tilesources.js';
@@ -14,7 +13,17 @@ interface RecordedCall {
   args: unknown[];
 }
 
-function makeFakeContext(calls: RecordedCall[], width: number, height: number): CanvasRenderingContext2D {
+interface FakeImage {
+  readonly tile: string;
+}
+
+interface FakePath {
+  readonly d: string;
+}
+
+type FakeContext = Parameters<typeof createExportCompositor<FakeImage, FakeImage, FakePath>>[0];
+
+function makeFakeContext(calls: RecordedCall[]): FakeContext {
   const grad = { addColorStop: vi.fn() };
   const record = (op: string) =>
     vi.fn((...args: unknown[]) => {
@@ -41,19 +50,14 @@ function makeFakeContext(calls: RecordedCall[], width: number, height: number): 
     setLineDash: record('setLineDash'),
     createRadialGradient: vi.fn(() => grad),
     measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
-    getImageData: vi.fn(() => ({
-      data: new Uint8ClampedArray(width * height * 4).fill(128),
-      width,
-      height,
-    })),
-  } as unknown as CanvasRenderingContext2D;
+  } as unknown as FakeContext;
 }
 
 function sceneData(overrides: Partial<SceneData> = {}): SceneData {
   return {
     style: 'satellite',
     trailColor: null,
-    tileUrl: '/tiles/satellite/{z}/{x}/{y}.png',
+    tileUrl: '',
     tileSource: TILE_SOURCES.satellite,
     view: 'overview',
     width: 256,
@@ -89,101 +93,45 @@ describe('projectMercator', () => {
   });
 });
 
-describe('bootExportCompositor', () => {
+describe('createExportCompositor', () => {
   let calls: RecordedCall[];
-  let fetchedUrls: string[];
-  let postedFrames: Array<{ url: string; contentType: string; body: Blob }>;
-  let postStatus: number;
-  let origPath2D: typeof globalThis.Path2D;
-  let origCreateImageBitmap: typeof globalThis.createImageBitmap;
-  let origFetch: typeof globalThis.fetch;
+  let loadedTiles: Array<[z: number, x: number, y: number]>;
 
   beforeEach(() => {
     calls = [];
-    fetchedUrls = [];
-    postedFrames = [];
-    postStatus = 200;
-
-    origPath2D = globalThis.Path2D;
-    origCreateImageBitmap = globalThis.createImageBitmap;
-    origFetch = globalThis.fetch;
-
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
-      this: HTMLCanvasElement,
-    ) {
-      return makeFakeContext(calls, this.width || 256, this.height || 256);
-    });
-
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
-      cb: BlobCallback,
-      type?: string,
-    ) {
-      cb(new Blob(['encoded-frame'], { type: type ?? 'image/jpeg' }));
-    });
-
-    globalThis.Path2D = class FakePath2D {
-      constructor(public readonly d?: string) {}
-    } as unknown as typeof Path2D;
-
-    globalThis.createImageBitmap = vi.fn(async () => ({
-      width: 256,
-      height: 256,
-      close: vi.fn(),
-    }));
-
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (init?.method === 'POST') {
-        const headers = init.headers as Record<string, string> | undefined;
-        postedFrames.push({
-          url,
-          contentType: headers?.['Content-Type'] ?? '',
-          body: init.body as Blob,
-        });
-        return { ok: postStatus === 200, status: postStatus } as Response;
-      }
-      fetchedUrls.push(url);
-      return { ok: true, status: 200, blob: async () => new Blob([]) } as Response;
-    });
+    loadedTiles = [];
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    globalThis.Path2D = origPath2D;
-    globalThis.createImageBitmap = origCreateImageBitmap;
-    globalThis.fetch = origFetch;
-  });
+  function compose(data: SceneData) {
+    return createExportCompositor<FakeImage, FakeImage, FakePath>(makeFakeContext(calls), data, {
+      createCanvas: () => ({ canvas: { tile: 'offscreen' }, ctx: makeFakeContext([]) }),
+      createPath2D: (d) => ({ d }),
+      loadTile: async (z, x, y) => {
+        loadedTiles.push([z, x, y]);
+        return { tile: `${z}/${x}/${y}` };
+      },
+    });
+  }
 
-  it('fetches visible tiles once, renders frames, and uploads encoded frames to /frame/:idx', async () => {
-    const canvas = document.createElement('canvas');
-    const compositor = bootExportCompositor(canvas, sceneData());
+  it('loads visible tiles once and renders frames without further tile loads', async () => {
+    const compositor = compose(sceneData());
     await compositor.ready;
 
-    expect(canvas.width).toBe(256);
-    expect(canvas.height).toBe(256);
-    expect(fetchedUrls.length).toBeGreaterThan(0);
-    expect(fetchedUrls.every((u) => u.startsWith('/tiles/satellite/16/'))).toBe(true);
+    expect(loadedTiles.length).toBeGreaterThan(0);
+    expect(loadedTiles.every(([z]) => z === 16)).toBe(true);
 
-    const tileFetchesBefore = fetchedUrls.length;
-    await compositor.captureFrame(0, 'jpeg');
-    await compositor.captureFrame(2, 'png');
+    const tileLoadsBefore = loadedTiles.length;
+    compositor.renderFrame(0);
+    compositor.renderFrame(2);
 
-    // Zero additional tile fetches per frame
-    expect(fetchedUrls.length).toBe(tileFetchesBefore);
-    expect(postedFrames.map((f) => [f.url, f.contentType])).toEqual([
-      ['/frame/0', 'image/jpeg'],
-      ['/frame/2', 'image/png'],
-    ]);
-    expect(postedFrames[0].body.size).toBeGreaterThan(0);
+    expect(loadedTiles.length).toBe(tileLoadsBefore);
+    expect(calls.some((c) => c.op === 'drawImage')).toBe(true);
   });
 
   it('clamps tile zoom to maxNativeZoom for topo style', async () => {
-    const canvas = document.createElement('canvas');
-    const compositor = bootExportCompositor(
-      canvas,
+    const compositor = compose(
       sceneData({
         style: 'topo',
-        tileUrl: '/tiles/topo/{z}/{x}/{y}.png',
         tileSource: TILE_SOURCES.topo,
         zoom: 19,
         view: 'follow',
@@ -191,14 +139,12 @@ describe('bootExportCompositor', () => {
     );
     await compositor.ready;
 
-    expect(fetchedUrls.length).toBeGreaterThan(0);
-    expect(fetchedUrls.every((u) => u.startsWith('/tiles/topo/17/'))).toBe(true);
+    expect(loadedTiles.length).toBeGreaterThan(0);
+    expect(loadedTiles.every(([z]) => z === 17)).toBe(true);
   });
 
   it('renders degrees heading format and respects hudPills=false and attributionOnMap=false', async () => {
-    const canvas = document.createElement('canvas');
-    const compositor = bootExportCompositor(
-      canvas,
+    const compositor = compose(
       sceneData({
         headingFormat: 'degrees',
         hudPills: true,
@@ -219,9 +165,7 @@ describe('bootExportCompositor', () => {
   });
 
   it('wraps tile columns across the antimeridian instead of leaving blank strips', async () => {
-    const canvas = document.createElement('canvas');
-    const compositor = bootExportCompositor(
-      canvas,
+    const compositor = compose(
       sceneData({
         zoom: 4,
         center: { lat: 0, lon: 179.9 },
@@ -236,17 +180,8 @@ describe('bootExportCompositor', () => {
 
     // At z=4 (16 columns, 0..15), a 256px viewport centered at lon 179.9 spans
     // both column 15 (west of 180°) and wrapped column 0 (east of -180°).
-    const cols = new Set(fetchedUrls.map((u) => Number(u.split('/').at(-2))));
+    const cols = new Set(loadedTiles.map(([, x]) => x));
     expect(cols.has(15)).toBe(true);
     expect(cols.has(0)).toBe(true);
-  });
-
-  it('throws when the frame upload endpoint returns an error status', async () => {
-    const canvas = document.createElement('canvas');
-    const compositor = bootExportCompositor(canvas, sceneData());
-    await compositor.ready;
-
-    postStatus = 500;
-    await expect(compositor.captureFrame(0)).rejects.toThrow('frame 0 upload failed with status 500');
   });
 });
