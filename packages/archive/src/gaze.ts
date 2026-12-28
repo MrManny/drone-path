@@ -171,6 +171,22 @@ function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: Kin
   };
 }
 
+function measureSingleSamplePointShot(sample: GazeSample, point: LatLon): PointShotRange[] {
+  const { inFrame, projection } = evaluateGazeSample(sample, point);
+  if (!inFrame) return [];
+  return [{
+    startSec: sample.tSec,
+    endSec: sample.tSec,
+    durationSec: 0,
+    motionType: 'hover',
+    smoothness: 1,
+    meanCenterDistancePct: projection === null ? null : roundTo(projection.centerDistancePct, 2),
+    framingStability: projection === null ? null : 1,
+    closestSampleTimeSec: projection === null ? null : sample.tSec,
+    footprint: sample.polygon,
+  }];
+}
+
 /**
  * Groups consecutive gaze samples where `point` is in frame, splitting at out-of-frame samples,
  * missing-sample gaps exceeding {@link MAX_GAZE_CONTINUITY_GAP_SEC}, telemetry breaks, and motion segment boundaries.
@@ -181,6 +197,9 @@ export function measureContinuousPointShots(
   trackSegments: readonly TrackSegmentBounds[],
   point: LatLon,
 ): PointShotRange[] {
+  if (gaze.length === 1) {
+    return segments.length === 0 ? measureSingleSamplePointShot(gaze[0], point) : [];
+  }
   if (gaze.length < 2 || segments.length === 0) return [];
   const sortedGaze = [...gaze].sort((a, b) => a.tSec - b.tSec);
   const sortedSegments = [...segments].sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);

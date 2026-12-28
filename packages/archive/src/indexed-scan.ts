@@ -6,7 +6,7 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { createSrtSidecarLookup } from 'drone-path-core/srt-sidecar';
 
 import { decimateSegments, sampleSegments } from './scan-track.js';
-import { discoverRecordings, scanRecording, scanRecordings } from './scanner.js';
+import { discoverRecordings, isPhoto, scanRecording, scanRecordings } from './scanner.js';
 import type { ScanOptions, ScanRecord } from './scanner.js';
 import { CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStoreAsync } from './store.js';
 import type { ArchiveStore, ClipFingerprint, ClipUpdate } from './store.js';
@@ -74,6 +74,16 @@ export async function inspectClipInput(
 ): Promise<ClipInput | null> {
   const video = await fileStats(file);
   if (!video) return null;
+  if (isPhoto(file)) {
+    return {
+      sidecar: null,
+      fingerprint: {
+        size: video.size, mtimeMs: video.mtimeMs,
+        srtSize: null, srtMtimeMs: null,
+        schemaVersion: CLIP_FINGERPRINT_VERSION,
+      },
+    };
+  }
   let sidecar: string | null;
   try {
     sidecar = await sidecarFor(file);

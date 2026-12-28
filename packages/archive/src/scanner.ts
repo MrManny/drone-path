@@ -2,15 +2,17 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import PQueue from 'p-queue';
-import { errorMessage } from 'drone-path-core/errors';
+import { errorMessage, ERR_NO_TELEMETRY } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Bbox } from 'drone-path-core/geo';
+import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import type { SourceSamples } from 'drone-path-core/telemetry';
+import type { TrackRecord } from 'drone-path-core/track';
 
 import { sampleGaze } from './gaze.js';
 import type { GazeSample } from './gaze.js';
@@ -19,10 +21,13 @@ import type { ScanPoint } from './scan-track.js';
 
 export type ScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
 
+export type MediaType = 'video' | 'photo';
+
 type ScanVideo = Pick<VideoProbe, 'fps' | 'frames' | 'width' | 'height'> & { durationSec: number | null };
 
 export interface ScanRecord {
   path: string;
+  mediaType?: MediaType;
   size: number | null;
   mtimeMs: number | null;
   status: ScanStatus;
@@ -30,8 +35,8 @@ export interface ScanRecord {
   /** Original camera tag, with unverified accuracy and time zone. */
   cameraCreationTime: string | null;
   telemetry: {
-    source: SourceSamples['source'];
-    method: SourceSamples['method'];
+    source: SourceSamples['source'] | 'xmp' | 'exif';
+    method: SourceSamples['method'] | 'photo-xmp' | 'photo-exif';
     fixCount: number;
     noLock: number;
     trackDistanceM: number;
@@ -53,9 +58,18 @@ export interface ScanOptions {
   onSegments?: (file: string, segments: KinematicShot[]) => void;
 }
 
+export function isPhoto(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg');
+}
+
+export function mediaTypeOf(file: string): MediaType {
+  return isPhoto(file) ? 'photo' : 'video';
+}
+
 function isRecording(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith('.mp4') && !lower.endsWith('_map.mp4');
+  return (lower.endsWith('.mp4') && !lower.endsWith('_map.mp4')) || isPhoto(lower);
 }
 
 export async function discoverRecordings(
@@ -81,13 +95,77 @@ export async function discoverRecordings(
   return found.sort();
 }
 
+async function scanPhotoRecording(
+  file: string,
+  { signal, onTrack, onGaze }: Pick<ScanOptions, 'signal' | 'onTrack' | 'onGaze'>,
+): Promise<ScanRecord> {
+  signal?.throwIfAborted();
+  const record: ScanRecord = {
+    path: file, mediaType: 'photo', size: null, mtimeMs: null, status: 'error', video: null,
+    cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+  };
+  try {
+    const stats = await stat(file);
+    if (!stats.isFile()) throw new Error('photo is no longer a regular file');
+    record.size = stats.size;
+    record.mtimeMs = stats.mtimeMs;
+    signal?.throwIfAborted();
+
+    const photo = await readPhotoTelemetry(file);
+    signal?.throwIfAborted();
+    record.cameraCreationTime = photo.createdAt;
+    const sample: TrackRecord = {
+      tSec: 0,
+      lat: photo.lat,
+      lng: photo.lng,
+      altAbs: photo.altAbs,
+      altRel: photo.altRel,
+      gimbalYawDeg: photo.gimbalYawDeg,
+      gimbalPitchDeg: photo.gimbalPitchDeg,
+      gimbalRollDeg: photo.gimbalRollDeg,
+      yawDeg: photo.flightYawDeg,
+      pitchDeg: photo.flightPitchDeg,
+      rollDeg: photo.flightRollDeg,
+    };
+    const { bbox, track, fixCount, trackDistanceM } = summarizeTrack(
+      [sample], onTrack && ((segments) => onTrack(file, segments)),
+    );
+    record.bbox = bbox;
+    record.track = track;
+    record.telemetry = {
+      source: photo.source,
+      method: photo.source === 'xmp' ? 'photo-xmp' : 'photo-exif',
+      fixCount,
+      noLock: 0,
+      trackDistanceM,
+    };
+    if (onGaze) {
+      const gaze = sampleGaze([sample]);
+      if (gaze.length > 0) onGaze(file, gaze);
+    }
+    record.status = fixCount > 0 ? 'ok' : 'no-gps';
+  } catch (error) {
+    signal?.throwIfAborted();
+    const message = errorMessage(error);
+    if ((error as { code?: string })?.code === 'NO_TELEMETRY' || message.includes(ERR_NO_TELEMETRY)) {
+      record.status = 'no-telemetry';
+    } else {
+      record.error = message;
+    }
+  }
+  return record;
+}
+
 export async function scanRecording(
   file: string, { tools, signal, sidecarFor, onTrack, onGaze, onSegments }:
     Pick<ScanOptions, 'tools' | 'signal' | 'sidecarFor' | 'onTrack' | 'onGaze' | 'onSegments'>,
 ): Promise<ScanRecord> {
+  if (isPhoto(file)) {
+    return scanPhotoRecording(file, { signal, onTrack, onGaze });
+  }
   signal?.throwIfAborted();
   const record: ScanRecord = {
-    path: file, size: null, mtimeMs: null, status: 'error', video: null,
+    path: file, mediaType: 'video', size: null, mtimeMs: null, status: 'error', video: null,
     cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
   };
   try {
