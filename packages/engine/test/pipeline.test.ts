@@ -226,7 +226,7 @@ describe('processRecording tile pre-warm', () => {
       },
       renderVideo: async () => {
         rendered.push('render');
-        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+        return { profile: { captureMs: 0, emitMs: 0 } };
       },
     });
 
@@ -424,7 +424,7 @@ describe('processRecording encoder settings', () => {
     const deps = stubDeps({
       renderVideo: async (opts) => {
         encode = { codec: opts.codec, quality: opts.quality, preset: opts.preset };
-        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+        return { profile: { captureMs: 0, emitMs: 0 } };
       },
     });
     const out = path.join(tmpDir(), 'encoded.mp4');
@@ -454,7 +454,7 @@ describe('tool threading', () => {
       },
       renderVideo: async (opts) => {
         seen.push(['renderVideo', opts.tools]);
-        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+        return { profile: { captureMs: 0, emitMs: 0 } };
       },
       verifyOutput: async (t) => {
         seen.push(['verifyOutput', t]);
@@ -499,7 +499,7 @@ describe('tool threading', () => {
       },
       renderVideo: async () => {
         renders++;
-        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+        return { profile: { captureMs: 0, emitMs: 0 } };
       },
     });
     const result = await runBatch(
@@ -524,7 +524,7 @@ describe('processRecording full-recording render', () => {
       probe: probeFixture({ frames: 40 }),
       renderVideo: async (opts) => {
         calls.render = { frames: opts.frames };
-        return { profile: { evalMs: 0, captureMs: 0, emitMs: 0 } };
+        return { profile: { captureMs: 0, emitMs: 0 } };
       },
       verifyOutput: async (_tools, _outPath, expected) => {
         calls.verify = expected;

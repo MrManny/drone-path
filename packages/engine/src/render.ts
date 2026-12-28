@@ -242,7 +242,6 @@ export interface RenderJobOptions
 }
 
 interface RenderProfile {
-  evalMs: number;
   captureMs: number;
   emitMs: number;
 }
@@ -337,7 +336,7 @@ export async function renderVideo(opts: RenderJobOptions): Promise<{ profile: Re
   }
 
   const workerCount = Math.max(1, Math.min(workers, frames));
-  const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
+  const timing: RenderProfile = { captureMs: 0, emitMs: 0 };
   const encoder = spawnEncoder(
     tools.ffmpeg, sceneData.style, sceneData, fpsStr, { codec, quality, preset }, outPath,
   );
