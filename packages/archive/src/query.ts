@@ -12,7 +12,7 @@ import type { PointFramingSample, PointShotRange } from './gaze.js';
 import { SHOTS_AT_POINT_SORTS, comparePointShots } from './point-shots.js';
 import type { PointFramingOptions, ShotsAtPointOptions } from './point-shots.js';
 import { groupSamples } from './scan-track.js';
-import type { ScanRecord } from './scanner.js';
+import type { MediaType, ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveSource } from './store.js';
 import type { ArchiveSource, ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
 
@@ -43,6 +43,7 @@ export interface ListFilters {
   hasGps?: boolean;
   query?: string;
   availability?: ArchiveAvailability;
+  mediaType?: MediaType;
   segmentType?: ShotType;
   minSmoothness?: number;
   tags?: readonly string[];
@@ -127,8 +128,8 @@ function matchingClips(
   validateDurationBounds(filters);
   const segmentFilter = segmentFilterOf(filters);
   const clips = overview
-    ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter, filters.tags)
-    : store.listClips(filters.bbox, filters.availability, segmentFilter, filters.tags);
+    ? store.listClipOverviews(filters.bbox, filters.availability, segmentFilter, filters.tags, filters.mediaType)
+    : store.listClips(filters.bbox, filters.availability, segmentFilter, filters.tags, filters.mediaType);
   const needle = filters.query?.trim().toLowerCase() ?? '';
   return clips.flatMap((indexed) => {
     const clip = toClip(indexed);
@@ -219,7 +220,7 @@ export function listArchiveSegments(db: ArchiveSource, filters: ListFilters = {}
 /** With `includeTrack` off, each hit's `clip.track` is empty. */
 export function nearArchive(
   db: ArchiveSource, point: LatLon, radiusM: number = DEFAULT_RADIUS_M, includeGaze = false, tags?: readonly string[],
-  includeTrack = true,
+  includeTrack = true, mediaType?: MediaType,
 ): NearHit[] {
   return withArchiveSource(db, (store) => {
     const { selection: hits, fullTracks } = store.readNearSelection(
@@ -228,6 +229,7 @@ export function nearArchive(
         const matches = matchNearCandidates(point, radiusM, candidates);
         return { selection: matches, trackKeys: includeTrack ? [...new Set(matches.map(({ key }) => key))] : [] };
       },
+      mediaType,
     );
     if (includeTrack) for (const { key, hit } of hits) hit.clip.track = fullTracks.get(key) ?? [];
     // Stable sorting preserves clip-key order within each match type for equal distances.
@@ -301,7 +303,7 @@ export function findShotsAtPoint(
     const includeTrack = options.includeTrack !== false;
     const { selection: matches, fullTracks } = store.readPointShotSelection(
       point,
-      { availability: options.availability, tags: options.tags, includeTrack },
+      { availability: options.availability, mediaType: options.mediaType, tags: options.tags, includeTrack },
       (candidates) => {
         const selected: PointShotMatch[] = [];
         const trackKeys = new Set<string>();

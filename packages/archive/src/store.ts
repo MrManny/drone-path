@@ -18,12 +18,12 @@ import { gazeBbox } from './gaze.js';
 import type { GazeSample, TrackSegmentBounds } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
-import type { ScanRecord } from './scanner.js';
+import type { MediaType, ScanRecord } from './scanner.js';
 import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
 
-export const ARCHIVE_SCHEMA_VERSION = 10;
+export const ARCHIVE_SCHEMA_VERSION = 11;
 export const CLIP_FINGERPRINT_VERSION = 1;
 const BUSY_TIMEOUT_MS = 5000;
 // Codes that leave the archive in rollback mode: another connection is open, or the file is read-only.
@@ -42,6 +42,7 @@ export interface SegmentFilter {
 interface ClipFilter {
   bbox?: Bbox;
   availability?: IndexedClip['availability'];
+  mediaType?: MediaType;
   segmentFilter?: SegmentFilter;
   tags?: readonly string[];
 }
@@ -196,6 +197,7 @@ interface SegmentRow {
 }
 
 function decodeClip(row: ClipRow): IndexedClip {
+  const record = JSON.parse(row.record_json) as ScanRecord;
   return {
     key: row.clip_key,
     availability: row.availability,
@@ -204,7 +206,7 @@ function decodeClip(row: ClipRow): IndexedClip {
       srtSize: row.srt_size, srtMtimeMs: row.srt_mtime_ms,
       schemaVersion: row.schema_version,
     },
-    record: JSON.parse(row.record_json) as ScanRecord,
+    record: { ...record, mediaType: record.mediaType ?? 'video' },
   };
 }
 
@@ -313,9 +315,11 @@ const SCHEMA = `
     max_lon REAL,
     record_json TEXT NOT NULL,
     overview_json TEXT NOT NULL,
-    segments_indexed INTEGER NOT NULL DEFAULT 0
+    segments_indexed INTEGER NOT NULL DEFAULT 0,
+    media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))
   ) STRICT;
   CREATE INDEX clips_bbox ON clips (min_lat, max_lat, min_lon, max_lon);
+  CREATE INDEX clips_media_type ON clips (media_type);
   CREATE TABLE clip_samples (
     clip_key TEXT NOT NULL REFERENCES clips (clip_key) ON DELETE CASCADE,
     segment INTEGER NOT NULL,
@@ -429,13 +433,17 @@ function clipTagFilter(tags: readonly string[] | undefined): { clause: string; v
 }
 
 function clipAttributeClauses(
-  { availability, tags }: Pick<ClipFilter, 'availability' | 'tags'>,
+  { availability, mediaType, tags }: Pick<ClipFilter, 'availability' | 'mediaType' | 'tags'>,
 ): { clauses: string[]; values: SQLInputValue[] } {
   const clauses: string[] = [];
   const values: SQLInputValue[] = [];
   if (availability !== undefined) {
     clauses.push('clips.availability = ?');
     values.push(availability);
+  }
+  if (mediaType !== undefined) {
+    clauses.push('clips.media_type = ?');
+    values.push(mediaType);
   }
   const filter = clipTagFilter(tags);
   if (filter.clause) {
@@ -644,6 +652,14 @@ export class ArchiveStore {
       if (version < 10) {
         this.db.exec(FLIGHT_NAMES_SCHEMA);
       }
+      if (version < 11) {
+        const columns = allRows<{ name: string }>(this.db.prepare('PRAGMA table_info(clips)'));
+        if (!columns.some((col) => col.name === 'media_type')) {
+          this.db.exec("ALTER TABLE clips ADD COLUMN media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))");
+        }
+        this.db.exec("UPDATE clips SET record_json = json_set(record_json, '$.mediaType', 'video') WHERE json_extract(record_json, '$.mediaType') IS NULL");
+        this.db.exec('CREATE INDEX IF NOT EXISTS clips_media_type ON clips (media_type)');
+      }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
   }
@@ -713,8 +729,9 @@ export class ArchiveStore {
     availability?: IndexedClip['availability'],
     segmentFilter?: SegmentFilter,
     tags?: readonly string[],
+    mediaType?: MediaType,
   ): IndexedFlightClip[] {
-    return this.listMatchingClips({ bbox, availability, segmentFilter, tags });
+    return this.listMatchingClips({ bbox, availability, mediaType, segmentFilter, tags });
   }
 
   listClipOverviews(
@@ -722,8 +739,9 @@ export class ArchiveStore {
     availability?: IndexedClip['availability'],
     segmentFilter?: SegmentFilter,
     tags?: readonly string[],
+    mediaType?: MediaType,
   ): IndexedFlightClip[] {
-    return this.listMatchingClips({ bbox, availability, segmentFilter, tags, overviewOnly: true });
+    return this.listMatchingClips({ bbox, availability, mediaType, segmentFilter, tags, overviewOnly: true });
   }
 
   private listMatchingClips(query: Omit<ClipQuery, 'includeArcs'>): IndexedFlightClip[] {
@@ -817,8 +835,8 @@ export class ArchiveStore {
     return endpoints;
   }
 
-  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[]): NearCandidates {
-    return this.transaction('BEGIN', () => this.selectNearCandidates(bbox, point, tags, false));
+  readNearCandidates(bbox: Bbox, point?: LatLon, tags?: readonly string[], mediaType?: MediaType): NearCandidates {
+    return this.transaction('BEGIN', () => this.selectNearCandidates(bbox, point, tags, false, mediaType));
   }
 
   /**
@@ -828,9 +846,10 @@ export class ArchiveStore {
   readNearSelection<T>(
     bbox: Bbox, point: LatLon | undefined, tags: readonly string[] | undefined,
     select: (candidates: NearCandidates) => { selection: T; trackKeys: readonly string[] },
+    mediaType?: MediaType,
   ): NearSelection<T> {
     return this.transaction('BEGIN', () => {
-      const { selection, trackKeys } = select(this.selectNearCandidates(bbox, point, tags, true));
+      const { selection, trackKeys } = select(this.selectNearCandidates(bbox, point, tags, true, mediaType));
       return { selection, fullTracks: this.readClipTracks(trackKeys) };
     });
   }
@@ -841,7 +860,7 @@ export class ArchiveStore {
    */
   readPointShotSelection<T>(
     point: LatLon,
-    filter: Pick<ClipFilter, 'availability' | 'tags'> & { includeTrack?: boolean },
+    filter: Pick<ClipFilter, 'availability' | 'mediaType' | 'tags'> & { includeTrack?: boolean },
     select: (candidates: PointShotCandidate[]) => { selection: T; trackKeys: readonly string[] },
   ): NearSelection<T> {
     return this.transaction('BEGIN', () => {
@@ -859,11 +878,11 @@ export class ArchiveStore {
 
   private selectPointShotCandidates(
     point: LatLon,
-    { availability, tags }: Pick<ClipFilter, 'availability' | 'tags'>,
+    { availability, mediaType, tags }: Pick<ClipFilter, 'availability' | 'mediaType' | 'tags'>,
   ): PointShotCandidate[] {
     const { clauses, values } = gazePointClauses(point);
-    clauses.push('EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key)');
-    const attributes = clipAttributeClauses({ availability, tags });
+    clauses.push("(clips.media_type = 'photo' OR EXISTS (SELECT 1 FROM segments WHERE segments.clip_key = clips.clip_key))");
+    const attributes = clipAttributeClauses({ availability, mediaType, tags });
     clauses.push(...attributes.clauses);
     values.push(...attributes.values);
     const rows = this.all<TaggedClipRow & { samples_json: string }>(`
@@ -911,19 +930,19 @@ export class ArchiveStore {
   }
 
   private selectNearCandidates(
-    bbox: Bbox, point: LatLon | undefined, tags: readonly string[] | undefined, trackless: boolean,
+    bbox: Bbox, point: LatLon | undefined, tags: readonly string[] | undefined, trackless: boolean, mediaType?: MediaType,
   ): NearCandidates {
-    const clips = this.selectClips({ bbox, tags, includeArcs: true, tracklessOnly: trackless });
+    const clips = this.selectClips({ bbox, mediaType, tags, includeArcs: true, tracklessOnly: trackless });
     const samples = this.readSamplesByClip(clips.map(({ key }) => key));
     return {
       tracks: clips.map((clip) => ({ clip, samples: samples.get(clip.key) ?? [] })),
-      gaze: point ? this.selectGazeCandidates(point, tags, trackless) : [],
+      gaze: point ? this.selectGazeCandidates(point, tags, trackless, mediaType) : [],
     };
   }
 
-  private selectGazeCandidates(point: LatLon, tags?: readonly string[], trackless = false) {
+  private selectGazeCandidates(point: LatLon, tags?: readonly string[], trackless = false, mediaType?: MediaType) {
     const { clauses, values } = gazePointClauses(point);
-    const attributes = clipAttributeClauses({ tags });
+    const attributes = clipAttributeClauses({ mediaType, tags });
     clauses.push(...attributes.clauses);
     values.push(...attributes.values);
     const columns = trackless ? TRACKLESS_CLIP_COLUMNS : 'clips.*';
@@ -1290,9 +1309,9 @@ export class ArchiveStore {
   }
 
   private clipFilterClauses(
-    { bbox, availability, segmentFilter, tags, flightIds, clipKeys, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
+    { bbox, availability, mediaType, segmentFilter, tags, flightIds, clipKeys, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
   ): { clauses: string[]; values: SQLInputValue[] } {
-    const { clauses, values } = clipAttributeClauses({ availability });
+    const { clauses, values } = clipAttributeClauses({ availability, mediaType });
     if (flightIds !== undefined) {
       clauses.push('clips.clip_key IN (SELECT clip_key FROM clip_flights WHERE flight_id IN (SELECT value FROM json_each(?)))');
       values.push(JSON.stringify(flightIds));
@@ -1533,11 +1552,12 @@ export class ArchiveStore {
     const { size, mtimeMs, srtSize, srtMtimeMs, schemaVersion } = fingerprint;
     const bbox = record.bbox;
     const segmentsIndexed = segments !== undefined ? 1 : 0;
+    const mediaType: MediaType = record.mediaType ?? 'video';
     this.statement(`
       INSERT INTO clips (
         clip_key, availability, size, mtime_ms, srt_size, srt_mtime_ms, schema_version,
-        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        min_lat, min_lon, max_lat, max_lon, record_json, overview_json, segments_indexed, media_type
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (clip_key) DO UPDATE SET
         availability = excluded.availability,
         size = excluded.size, mtime_ms = excluded.mtime_ms,
@@ -1546,11 +1566,12 @@ export class ArchiveStore {
         min_lat = excluded.min_lat, min_lon = excluded.min_lon,
         max_lat = excluded.max_lat, max_lon = excluded.max_lon,
         record_json = excluded.record_json, overview_json = excluded.overview_json,
-        segments_indexed = excluded.segments_indexed
+        segments_indexed = excluded.segments_indexed,
+        media_type = excluded.media_type
     `).run(
       key, availability, size, mtimeMs, srtSize, srtMtimeMs, schemaVersion,
       bbox?.minLat ?? null, bbox?.minLon ?? null, bbox?.maxLat ?? null, bbox?.maxLon ?? null,
-      JSON.stringify(record), JSON.stringify(overview), segmentsIndexed,
+      JSON.stringify({ ...record, mediaType }), JSON.stringify(overview), segmentsIndexed, mediaType,
     );
     this.statement('DELETE FROM clip_samples WHERE clip_key = ?').run(key);
     this.writeGaze(key, gaze);

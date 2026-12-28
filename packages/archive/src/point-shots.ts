@@ -1,6 +1,7 @@
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
 import type { PointShotRange } from './gaze.js';
+import type { MediaType } from './scanner.js';
 import type { IndexedClip } from './store.js';
 
 export const SHOTS_AT_POINT_SORTS = ['duration', 'smoothness', 'closest-to-center'] as const;
@@ -12,6 +13,7 @@ export interface ShotsAtPointOptions {
   minSmoothness?: number;
   sortBy?: ShotsAtPointSort;
   availability?: IndexedClip['availability'];
+  mediaType?: MediaType;
   tags?: readonly string[];
   includeTrack?: boolean;
 }
