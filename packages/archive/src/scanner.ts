@@ -25,6 +25,14 @@ export type MediaType = 'video' | 'photo';
 
 type ScanVideo = Pick<VideoProbe, 'fps' | 'frames' | 'width' | 'height'> & { durationSec: number | null };
 
+export interface ScanPhotoMetadata {
+  altAbs: number | null;
+  altRel: number | null;
+  gimbalYawDeg: number | null;
+  gimbalPitchDeg: number | null;
+  gimbalRollDeg?: number | null;
+}
+
 export interface ScanRecord {
   path: string;
   mediaType?: MediaType;
@@ -32,6 +40,7 @@ export interface ScanRecord {
   mtimeMs: number | null;
   status: ScanStatus;
   video: ScanVideo | null;
+  photo?: ScanPhotoMetadata | null;
   /** Original camera tag, with unverified accuracy and time zone. */
   cameraCreationTime: string | null;
   telemetry: {
@@ -114,6 +123,13 @@ async function scanPhotoRecording(
     const photo = await readPhotoTelemetry(file);
     signal?.throwIfAborted();
     record.cameraCreationTime = photo.createdAt;
+    record.photo = {
+      altAbs: photo.altAbs,
+      altRel: photo.altRel,
+      gimbalYawDeg: photo.gimbalYawDeg,
+      gimbalPitchDeg: photo.gimbalPitchDeg,
+      gimbalRollDeg: photo.gimbalRollDeg,
+    };
     const sample: TrackRecord = {
       tSec: 0,
       lat: photo.lat,

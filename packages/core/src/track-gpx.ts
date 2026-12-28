@@ -3,7 +3,16 @@
 // wall-clock or version strings, so identical input yields identical bytes.
 
 import { isoUtc } from './track.js';
-import type { TrackSegment, TrackVertex } from './track.js';
+import type { TrackSegment, TrackVertex, TrackWaypoint } from './track.js';
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
 
 function decimal(value: number): string {
   const text = String(value);
@@ -35,15 +44,50 @@ function trkptLines(vertex: TrackVertex): string[] {
   ];
 }
 
+function wptLines(waypoint: TrackWaypoint): string[] {
+  const lat = decimal(waypoint.lat);
+  const lon = decimal(waypoint.lon === 180 ? GPX_EAST_EDGE : waypoint.lon);
+  const children: string[] = [];
+  if (waypoint.altM !== null) children.push(`<ele>${decimal(waypoint.altM)}</ele>`);
+  const time = waypoint.timeMs !== null && waypoint.timeMs !== undefined
+    ? isoUtc(waypoint.timeMs)
+    : waypoint.time ?? null;
+  if (time) children.push(`<time>${escapeXml(time)}</time>`);
+  if (waypoint.name) children.push(`<name>${escapeXml(waypoint.name)}</name>`);
+  const details: string[] = [];
+  if (waypoint.altRelM !== null && waypoint.altRelM !== undefined) {
+    details.push(`altRel=${decimal(waypoint.altRelM)}m`);
+  }
+  if (waypoint.gimbalYawDeg !== null && waypoint.gimbalYawDeg !== undefined) {
+    details.push(`gimbalYaw=${decimal(waypoint.gimbalYawDeg)}`);
+  }
+  if (waypoint.gimbalPitchDeg !== null && waypoint.gimbalPitchDeg !== undefined) {
+    details.push(`gimbalPitch=${decimal(waypoint.gimbalPitchDeg)}`);
+  }
+  if (details.length > 0) children.push(`<desc>${escapeXml(details.join(', '))}</desc>`);
+  if (children.length === 0) return [`  <wpt lat="${lat}" lon="${lon}"/>`];
+  return [
+    `  <wpt lat="${lat}" lon="${lon}">`,
+    ...children.map((child) => `    ${child}`),
+    '  </wpt>',
+  ];
+}
+
 export function serializeGpx(segments: readonly TrackSegment[]): string {
   return serializeGpxTracks([segments]);
 }
 
-export function serializeGpxTracks(tracks: readonly (readonly TrackSegment[])[]): string {
+export function serializeGpxTracks(
+  tracks: readonly (readonly TrackSegment[])[],
+  waypoints: readonly TrackWaypoint[] = [],
+): string {
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<gpx version="1.1" creator="drone-path" xmlns="http://www.topografix.com/GPX/1/1">',
   ];
+  for (const waypoint of waypoints) {
+    lines.push(...wptLines(waypoint));
+  }
   for (const segments of tracks) {
     lines.push('  <trk>');
     for (const segment of segments) {

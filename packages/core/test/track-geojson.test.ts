@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { serializeGeoJson } from '../src/track-geojson.js';
-import type { TrackSegment } from '../src/track.js';
+import { serializeGeoJson, serializeGeoJsonTracks } from '../src/track-geojson.js';
+import type { TrackSegment, TrackWaypoint } from '../src/track.js';
 import { buildTrack } from '../src/track.js';
 import { TRACK_GEOJSON_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
 
@@ -64,5 +64,59 @@ describe('serializeGeoJson', () => {
     };
     expect(doc.geometry.coordinates).toEqual([]);
     expect(doc.properties).toEqual({});
+  });
+});
+
+describe('serializeGeoJsonTracks', () => {
+  it('emits Point features with metadata for photo waypoints alongside MultiLineString tracks', () => {
+    const track: TrackSegment[] = [[
+      { lat: 46.61307, lon: 14.262388, altM: 313.2, timeMs: null },
+      { lat: 46.61308, lon: 14.262399, altM: 314.0, timeMs: null },
+    ]];
+    const waypoints: TrackWaypoint[] = [
+      {
+        lat: 46.6135,
+        lon: 14.263,
+        altM: 350.5,
+        altRelM: 60,
+        time: '2026-06-15T12:30:00Z',
+        name: 'DJI_0001.JPG',
+        gimbalYawDeg: 45,
+        gimbalPitchDeg: -90,
+      },
+      {
+        lat: 46.614,
+        lon: 14.264,
+        altM: null,
+        time: null,
+      },
+    ];
+    const text = serializeGeoJsonTracks([track], waypoints);
+    expect(serializeGeoJsonTracks([track], waypoints)).toBe(text);
+    const doc = JSON.parse(text) as {
+      type: string;
+      features: { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }[];
+    };
+    expect(doc.type).toBe('FeatureCollection');
+    expect(doc.features).toHaveLength(3);
+    expect(doc.features[0].geometry.type).toBe('MultiLineString');
+    expect(doc.features[1]).toEqual({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [14.263, 46.6135, 350.5] },
+      properties: {
+        mediaType: 'photo',
+        name: 'DJI_0001.JPG',
+        timestamp: '2026-06-15T12:30:00Z',
+        altitudeM: 350.5,
+        relativeAltitudeM: 60,
+        gimbalYawDeg: 45,
+        gimbalPitchDeg: -90,
+      },
+    });
+    expect(doc.features[2]).toEqual({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [14.264, 46.614] },
+      properties: { mediaType: 'photo' },
+    });
   });
 });

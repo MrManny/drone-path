@@ -5,11 +5,16 @@ import path from 'node:path';
 import { BASEMAPS as SHARED_BASEMAPS } from 'drone-path-core/basemaps';
 import type { LatLon } from 'drone-path-core/geo';
 
+import type { MediaType, ScanPhotoMetadata } from './scanner.js';
+
 interface MapClip {
   track: LatLon[][];
   gaze: (readonly LatLon[])[];
   label?: string;
   availability?: 'online' | 'offline';
+  mediaType?: MediaType;
+  timestamp?: string;
+  photo?: ScanPhotoMetadata;
 }
 
 export interface MapFlight {
@@ -94,7 +99,28 @@ function coordinates(points) {
 }
 function popup(clip, index) {
   const box = document.createElement('div');
-  box.textContent = clip.label ? clip.label + ' (' + clip.availability + ')' : 'Flight ' + (index + 1);
+  const title = clip.label
+    ? clip.label + (clip.availability ? ' (' + clip.availability + ')' : '')
+    : 'Flight ' + (index + 1);
+  if (clip.mediaType !== 'photo') {
+    box.textContent = title;
+    return box;
+  }
+  const addLine = (text) => {
+    const line = document.createElement('div');
+    line.textContent = text;
+    box.appendChild(line);
+  };
+  addLine(title);
+  if (clip.timestamp) addLine('Time: ' + clip.timestamp);
+  const altParts = [];
+  if (clip.photo && clip.photo.altAbs != null) altParts.push(clip.photo.altAbs + ' m ASL');
+  if (clip.photo && clip.photo.altRel != null) altParts.push(clip.photo.altRel + ' m rel');
+  if (altParts.length) addLine('Altitude: ' + altParts.join(' / '));
+  const gimbalParts = [];
+  if (clip.photo && clip.photo.gimbalYawDeg != null) gimbalParts.push('yaw ' + clip.photo.gimbalYawDeg + '°');
+  if (clip.photo && clip.photo.gimbalPitchDeg != null) gimbalParts.push('pitch ' + clip.photo.gimbalPitchDeg + '°');
+  if (gimbalParts.length) addLine('Gimbal: ' + gimbalParts.join(', '));
   return box;
 }
 for (const [index, flight] of flights.entries()) {
@@ -102,8 +128,11 @@ for (const [index, flight] of flights.entries()) {
   for (const clip of flight.clips) {
     for (const segment of clip.track) {
       const positions = coordinates(segment);
-      const layer = positions.length === 1 ? L.circleMarker(positions[0], { color, radius: 4 }) :
-        L.polyline(positions, { color, weight: 3, smoothFactor: 0 });
+      const layer = positions.length === 1
+        ? L.circleMarker(positions[0], clip.mediaType === 'photo'
+          ? { color, fillColor: color, fillOpacity: 0.7, radius: 6 }
+          : { color, radius: 4 })
+        : L.polyline(positions, { color, weight: 3, smoothFactor: 0 });
       layer.bindPopup(() => popup(clip, index)).addTo(layers);
       for (const position of positions) bounds.extend(position);
     }

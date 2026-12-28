@@ -15,7 +15,7 @@ import { serializeGeoJsonTracks } from 'drone-path-core/track-geojson';
 import { serializeGpxTracks } from 'drone-path-core/track-gpx';
 import { serializeKmlTracks } from 'drone-path-core/track-kml';
 import { kmzBytes } from 'drone-path-core/track-kmz';
-import type { TrackSegment } from 'drone-path-core/track';
+import type { TrackSegment, TrackWaypoint } from 'drone-path-core/track';
 
 import { archiveMapHtml } from './export-map.js';
 import type { MapFlight } from './export-map.js';
@@ -62,6 +62,11 @@ function exportFlights(
           gaze: gaze.map(({ polygon }) => polygon),
           label: redact ? undefined : record.path.split(/[\\/]/u).at(-1),
           availability: redact ? undefined : availability,
+          ...(record.mediaType === 'photo' ? {
+            mediaType: 'photo' as const,
+            timestamp: redact ? undefined : (record.cameraCreationTime ?? undefined),
+            photo: record.photo ?? undefined,
+          } : {}),
         }];
       });
       return selected.length > 0 ? [{ clips: selected }] : [];
@@ -83,16 +88,39 @@ export function exportArchiveMap(db: string, output: string, options: ExportOpti
 export function exportArchiveTracks(db: string, output: string, options: Omit<ExportOptions, 'includeGaze'> = {}): void {
   const format = trackFormatOf(output);
   if (format === 'json') throw new Error('expected a .gpx, .geojson, .kml, or .kmz output file');
-  const tracks: TrackSegment[][] = exportFlights(db, { ...options, includeGaze: false }, true).map(({ clips }) =>
-    clips.flatMap(({ track }) => track.map((segment) =>
-      segment.map(({ lat, lon }) => ({ lat, lon, altM: null, timeMs: null })),
-    )),
-  );
+  const flights = exportFlights(db, { ...options, includeGaze: false }, true);
+  const tracks: TrackSegment[][] = [];
+  const waypoints: TrackWaypoint[] = [];
+  for (const { clips } of flights) {
+    const flightSegments: TrackSegment[] = [];
+    for (const clip of clips) {
+      if (clip.mediaType === 'photo') {
+        const point = clip.track[0]?.[0];
+        if (point) {
+          waypoints.push({
+            lat: point.lat,
+            lon: point.lon,
+            altM: clip.photo?.altAbs ?? null,
+            altRelM: clip.photo?.altRel ?? null,
+            time: clip.timestamp ?? null,
+            name: clip.label ?? null,
+            gimbalYawDeg: clip.photo?.gimbalYawDeg ?? null,
+            gimbalPitchDeg: clip.photo?.gimbalPitchDeg ?? null,
+          });
+        }
+      } else {
+        for (const segment of clip.track) {
+          flightSegments.push(segment.map(({ lat, lon }) => ({ lat, lon, altM: null, timeMs: null })));
+        }
+      }
+    }
+    if (flightSegments.length > 0) tracks.push(flightSegments);
+  }
   switch (format) {
-    case 'gpx': return writeExport(db, output, serializeGpxTracks(tracks));
-    case 'geojson': return writeExport(db, output, serializeGeoJsonTracks(tracks));
-    case 'kml': return writeExport(db, output, serializeKmlTracks(tracks));
-    case 'kmz': return writeExport(db, output, kmzBytes(serializeKmlTracks(tracks)));
+    case 'gpx': return writeExport(db, output, serializeGpxTracks(tracks, waypoints));
+    case 'geojson': return writeExport(db, output, serializeGeoJsonTracks(tracks, waypoints));
+    case 'kml': return writeExport(db, output, serializeKmlTracks(tracks, waypoints));
+    case 'kmz': return writeExport(db, output, kmzBytes(serializeKmlTracks(tracks, waypoints)));
   }
 }
 

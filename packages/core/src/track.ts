@@ -16,6 +16,25 @@ export interface TrackVertex {
   timeMs: number | null;
 }
 
+export interface TrackWaypoint {
+  lat: number;
+  lon: number;
+  /** Absolute/GPS altitude in meters above mean sea level; null when unknown. */
+  altM: number | null;
+  /** Relative altitude in meters above takeoff/ground; null when unknown. */
+  altRelM?: number | null;
+  /** Timestamp string (ISO-8601 or camera creation time); null when unknown. */
+  time?: string | null;
+  /** Epoch milliseconds, trustworthy UTC only; null when unknown. */
+  timeMs?: number | null;
+  /** Optional display name (e.g. filename). */
+  name?: string | null;
+  /** Gimbal yaw angle in degrees; null when unknown. */
+  gimbalYawDeg?: number | null;
+  /** Gimbal pitch angle in degrees; null when unknown. */
+  gimbalPitchDeg?: number | null;
+}
+
 export type TrackSegment = TrackVertex[];
 
 // The one rendering of a vertex's timeMs shared by the GPX, GeoJSON and KML

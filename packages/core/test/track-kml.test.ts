@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { serializeKml } from '../src/track-kml.js';
-import type { TrackSegment } from '../src/track.js';
+import { serializeKml, serializeKmlTracks } from '../src/track-kml.js';
+import type { TrackSegment, TrackWaypoint } from '../src/track.js';
 import { buildTrack } from '../src/track.js';
 import { TRACK_KML_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
 
@@ -97,5 +97,34 @@ describe('serializeKml', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('writes <Point> placemarks with metadata for photo waypoints alongside flight folders', () => {
+    const track: TrackSegment[] = [[
+      { lat: 46.61307, lon: 14.262388, altM: null, timeMs: null },
+      { lat: 46.61308, lon: 14.262399, altM: null, timeMs: null },
+    ]];
+    const waypoints: TrackWaypoint[] = [
+      {
+        lat: 46.6135,
+        lon: 14.263,
+        altM: 350.5,
+        altRelM: 60,
+        time: '2026-06-15T12:30:00Z',
+        name: 'DJI_0001.JPG',
+        gimbalYawDeg: 45,
+        gimbalPitchDeg: -90,
+      },
+      { lat: 46.614, lon: 14.264, altM: null },
+    ];
+    const kml = serializeKmlTracks([track], waypoints);
+    expect(kml).toContain('<Folder>');
+    expect(kml).toContain('<name>DJI_0001.JPG</name>');
+    expect(kml).toContain('<TimeStamp><when>2026-06-15T12:30:00Z</when></TimeStamp>');
+    expect(kml).toContain('<Data name="relativeAltitudeM"><value>60</value></Data>');
+    expect(kml).toContain('<Data name="gimbalYawDeg"><value>45</value></Data>');
+    expect(kml).toContain('<Data name="gimbalPitchDeg"><value>-90</value></Data>');
+    expect(kml).toContain('<Point>\n        <altitudeMode>absolute</altitudeMode>\n        <coordinates>14.263,46.6135,350.5</coordinates>\n      </Point>');
+    expect(kml).toContain('<Point>\n        <altitudeMode>clampToGround</altitudeMode>\n        <coordinates>14.264,46.614,0</coordinates>\n      </Point>');
   });
 });
