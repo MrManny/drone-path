@@ -11,10 +11,11 @@ import {
   CONFIG_FILE_OPTION,
   CONFIG_OPTIONS,
   OVERRIDE_NORMALIZERS,
-  RETIRED_RENDER_OPTIONS,
+  RETIRED_OPTIONS,
   TELEMETRY_JSON_ALIAS,
   cliDefaultOf,
-  retiredRenderWarning,
+  longFlagOf,
+  retiredOptionWarning,
 } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
 import type { ConfigOverrides, RenderConfig, TrackOutSpelling } from 'drone-path-engine/config';
@@ -24,6 +25,10 @@ import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { runBatch } from 'drone-path-engine/pipeline';
 import type { LogFn } from 'drone-path-engine/logging';
 import type { RecordingSummary } from 'drone-path-engine/pipeline';
+
+// The CLI is a strict caller: only retirements that survive strict mode stay
+// accepted as hidden flags.
+const CLI_RETIRED_OPTIONS = RETIRED_OPTIONS.filter(({ rejectWhenStrict }) => !rejectWhenStrict);
 
 interface ParsedCli {
   inputs: string[];
@@ -55,7 +60,7 @@ export function buildProgram(): Command {
     program.addOption(option);
   }
   program.addOption(new Option(TELEMETRY_JSON_ALIAS.flags, TELEMETRY_JSON_ALIAS.help));
-  for (const { flags } of RETIRED_RENDER_OPTIONS) program.addOption(new Option(flags).hideHelp());
+  for (const { flags } of CLI_RETIRED_OPTIONS) program.addOption(new Option(flags).hideHelp());
   program.option(CONFIG_FILE_OPTION.flags, CONFIG_FILE_OPTION.help);
   return program.addHelpText(
     'after',
@@ -73,10 +78,7 @@ function givenOnCommandLine(
   return program.getOptionValueSource(name) === 'cli';
 }
 
-export function longFlagOf(flags: string): string {
-  const tokens = flags.split(/[ ,|]+/);
-  return tokens.find((token) => token.startsWith('--')) ?? tokens[0];
-}
+export { longFlagOf };
 
 function collectOverrides(
   program: Command,
@@ -90,8 +92,8 @@ function collectOverrides(
     const raw = row.cli.parse ? row.cli.parse(opts[row.key]) : opts[row.key];
     Object.assign(cli, row.normalize(raw, flag));
   }
-  for (const { key, flags } of RETIRED_RENDER_OPTIONS) {
-    if (givenOnCommandLine(program, key)) onDeprecated(retiredRenderWarning(longFlagOf(flags)));
+  for (const { key, flags } of CLI_RETIRED_OPTIONS) {
+    if (givenOnCommandLine(program, key)) onDeprecated(retiredOptionWarning(longFlagOf(flags)));
   }
   const hasAlias = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.inputKey);
   const hasCanonical = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.key);
@@ -168,7 +170,7 @@ function resolveInvocation(argv: string[]): Invocation {
     cli: parsed.cli,
     configPath: parsed.configPath,
     cliTrackOutSpelling: parsed.trackOutSpelling,
-    rejectRetiredZoom: true,
+    rejectStrictRetired: true,
     onDeprecated: (message) => deprecationWarnings.push(message),
   });
   return { inputs: parsed.inputs, config, configPath, deprecationWarnings };

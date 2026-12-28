@@ -56,11 +56,11 @@ import {
   HEADING_FORMAT_VALUES,
   MAP_STYLE_VALUES,
   QUALITY_VALUES,
-  RETIRED_ZOOM_HELP,
-  RETIRED_ZOOM_OPTIONS,
+  RETIRED_OPTIONS,
+  RETIRED_OPTION_HELP,
   asTrailColor,
   parseHud,
-  retiredZoomWarning,
+  retiredOptionWarning,
 } from 'drone-path-engine/config';
 import type { ConfigOverrides, RenderConfig } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
@@ -1077,8 +1077,8 @@ const RenderMapVideoSchema = z
     camera: z.enum(['follow', 'overview']).optional(),
     zoom: z.number().finite().min(0).optional(),
     zoomOut: z.number().finite().min(0).optional(),
-    introSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
-    outroSec: z.number().finite().min(0).optional().describe(RETIRED_ZOOM_HELP),
+    introSec: z.number().finite().min(0).optional().describe(RETIRED_OPTION_HELP),
+    outroSec: z.number().finite().min(0).optional().describe(RETIRED_OPTION_HELP),
     trailColor: z.string().nullable().optional(),
     hud: HudInputSchema.optional(),
     headingFormat: z.enum(HEADING_FORMAT_VALUES).optional(),
@@ -1193,9 +1193,9 @@ function registerRenderMapVideoTool(sdkServer: SdkMcpServer, ctx: McpToolContext
       }
 
       const inputs = args.inputs.map((item) => assertPathInAllowedRoots(item, ctx.allowedRoots));
-      const warnings = RETIRED_ZOOM_OPTIONS
-        .filter(({ key }) => args[key] !== undefined)
-        .map(({ key }) => retiredZoomWarning(key));
+      const warnings = RETIRED_OPTIONS
+        .filter(({ key }) => key in args && args[key as keyof typeof args] !== undefined)
+        .map(({ key }) => retiredOptionWarning(key));
       const config = resolveRenderConfig(args, ctx);
       const videos = collectRenderVideos(inputs, config, ctx);
       assertRenderOutputsWritable(videos, config, ctx);

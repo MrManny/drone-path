@@ -10,7 +10,7 @@ import {
   normalizeOverrides,
   trackOutSpellingOf,
 } from './config.js';
-import type { ConfigOverrides, RenderConfig, TrackOutSpelling } from './config.js';
+import type { ConfigOverrides, RenderConfig, RetiredOptionPolicy, TrackOutSpelling } from './config.js';
 import { errorMessage } from 'drone-path-core/errors';
 
 export function defaultTileCache(): string {
@@ -38,7 +38,7 @@ interface ConfigFileLayer {
 export function loadConfigFile(
   file: string,
   onDeprecated?: (message: string) => void,
-  options?: { rejectRetiredZoom?: boolean },
+  options?: RetiredOptionPolicy,
 ): ConfigFileLayer {
   let text: string;
   try {
@@ -106,6 +106,8 @@ export function resolveConfig(opts: {
   cwd?: string;
   discover?: boolean;
   resolveOutDir?: boolean;
+  rejectStrictRetired?: boolean;
+  /** @deprecated Use `rejectStrictRetired`. */
   rejectRetiredZoom?: boolean;
   onDeprecated?: (message: string) => void;
   cliTrackOutSpelling?: TrackOutSpelling | null;
@@ -119,7 +121,10 @@ export function resolveConfig(opts: {
         ? discoverConfigFile(cwd)
         : null;
   const fileLayer: ConfigFileLayer = configPath
-    ? loadConfigFile(configPath, opts.onDeprecated, { rejectRetiredZoom: opts.rejectRetiredZoom })
+    ? loadConfigFile(configPath, opts.onDeprecated, {
+        rejectStrictRetired: opts.rejectStrictRetired,
+        rejectRetiredZoom: opts.rejectRetiredZoom,
+      })
     : { overrides: {}, trackOutSpelling: null };
   // The merged effective config may use only one spelling of the trackOut
   // key - across origins, not just within one of them.
