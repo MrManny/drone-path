@@ -21,6 +21,7 @@ import {
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
 import type { ScanStatus } from 'drone-path-archive/scanner';
+import type { ArchiveStore } from 'drone-path-archive/store';
 import {
   MAX_SHARPNESS_QUERY_LIMIT,
   analyzeArchiveSharpness,
@@ -79,10 +80,46 @@ import {
 
 export interface McpToolContext {
   archiveDb: string;
+  /** The server's long-lived store for `archiveDb`, opened on first use. */
+  archiveStore: () => ArchiveStore;
   allowedRoots: readonly string[];
   getTools: () => Promise<FfmpegToolPaths>;
   runBatch: typeof runBatch;
   log: LogFn;
+}
+
+// Each cached list holds one filtered, trackless result set, so a few entries bound memory.
+const LIST_CACHE_ENTRIES = 4;
+
+type CachedList = <T>(tool: string, filters: ListFilters, load: () => T[]) => readonly T[];
+
+interface ListToolContext extends McpToolContext {
+  cachedList: CachedList;
+}
+
+// Pages of one listing slice a cached result; every archive write bumps the revision and drops it.
+function createListCache(archiveStore: () => ArchiveStore): CachedList {
+  let revision: number | undefined;
+  const entries = new Map<string, readonly unknown[]>();
+  return <T>(tool: string, filters: ListFilters, load: () => T[]): readonly T[] => {
+    // Read the revision before the list so a concurrent write can only cause a miss, never a stale hit.
+    const current = archiveStore().currentRevision();
+    if (current !== revision) {
+      entries.clear();
+      revision = current;
+    }
+    const key = `${tool}\0${JSON.stringify(filters)}`;
+    const cached = entries.get(key);
+    if (cached) {
+      entries.delete(key);
+      entries.set(key, cached);
+      return cached as readonly T[];
+    }
+    const list = load();
+    entries.set(key, list);
+    if (entries.size > LIST_CACHE_ENTRIES) entries.delete(entries.keys().next().value as string);
+    return list;
+  };
 }
 
 interface MarkerClipMeta {
@@ -115,14 +152,13 @@ function allowedCandidates(
 // lookup candidate inside the allowed roots.
 // Out-of-root paths are skipped here and rejected by the caller's per-range check.
 function readMarkerArchiveMeta(
-  archiveDb: string,
-  allowedRoots: readonly string[],
+  ctx: McpToolContext,
   ranges: readonly { clipPath: string }[],
 ): Map<string, MarkerClipMeta> {
   const meta = new Map<string, MarkerClipMeta>();
-  const lookups = ranges.flatMap(({ clipPath }) => allowedCandidates(clipPath, allowedRoots) ?? []);
-  if (lookups.length === 0 || !fs.existsSync(archiveDb)) return meta;
-  const videos = readArchiveVideos(archiveDb, lookups.flatMap(({ candidates }) => candidates));
+  const lookups = ranges.flatMap(({ clipPath }) => allowedCandidates(clipPath, ctx.allowedRoots) ?? []);
+  if (lookups.length === 0 || !fs.existsSync(ctx.archiveDb)) return meta;
+  const videos = readArchiveVideos(ctx.archiveStore(), lookups.flatMap(({ candidates }) => candidates));
   for (const { canonical, candidates } of lookups) {
     const found = candidates.map((candidate) => markerClipMetaOf(videos.get(candidate))).find(Boolean);
     if (found) meta.set(canonical, found);
@@ -447,8 +483,7 @@ async function resolveMarkerRanges(
   ctx: McpToolContext,
 ): Promise<MarkerRange[]> {
   const archiveMeta = readMarkerArchiveMeta(
-    ctx.archiveDb,
-    ctx.allowedRoots,
+    ctx,
     ranges.filter((r) => r.durationSec === undefined || r.fps === undefined),
   );
 
@@ -487,7 +522,7 @@ function segmentMarkerRanges(
 ): MarkerRange[] {
   const filters = rawFilters ? toListFilters(rawFilters) : {};
   const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-  const allowedSegments = listArchiveSegments(ctx.archiveDb, filters, false).filter((seg) =>
+  const allowedSegments = listArchiveSegments(ctx.archiveStore(), filters, false).filter((seg) =>
     isAllowed(seg.clip.path),
   );
   // Refuse before converting so an existing file wins over missing clip timing metadata.
@@ -529,6 +564,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
     },
     toolHandler(ctx.log, async (args) => {
       const dirs = args.dirs.map((dir) => assertPathInAllowedRoots(dir, ctx.allowedRoots));
+      // Scans outlive awaits, so they keep their own connection instead of the shared store that shutdown closes.
       const records = await scanArchive(dirs, {
         db: ctx.archiveDb,
         recurse: args.recurse,
@@ -548,7 +584,7 @@ function registerArchiveScanTool(sdkServer: SdkMcpServer, ctx: McpToolContext): 
   );
 }
 
-function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: ListToolContext): void {
   sdkServer.registerTool(
     'archive_list_clips',
     {
@@ -563,17 +599,20 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: McpToolConte
       },
     },
     toolHandler(ctx.log, async (args) => {
-      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-      const clips = listArchiveClipOverviews(ctx.archiveDb, toListFilters(args)).filter((clip) =>
-        isAllowed(clip.path),
-      );
+      const filters = toListFilters(args);
+      const clips = ctx.cachedList('archive_list_clips', filters, () => {
+        const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
+        return listArchiveClipOverviews(ctx.archiveStore(), filters)
+          .filter((clip) => isAllowed(clip.path))
+          .map(withoutTrack);
+      });
       const { items, ...page } = pageOf(clips, args);
-      return { ...page, clips: items.map(withoutTrack) };
+      return { ...page, clips: items };
     }),
   );
 }
 
-function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: ListToolContext): void {
   sdkServer.registerTool(
     'archive_list_flights',
     {
@@ -588,18 +627,18 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: McpToolCon
       },
     },
     toolHandler(ctx.log, async (args) => {
-      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-      const flights = listArchiveFlightOverviews(ctx.archiveDb, toListFilters(args))
-        .map((flight) => ({
-          ...flight,
-          clips: flight.clips.filter((clip) => isAllowed(clip.path)),
-        }))
-        .filter((flight) => flight.clips.length > 0);
+      const filters = toListFilters(args);
+      const flights = ctx.cachedList('archive_list_flights', filters, () => {
+        const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
+        return listArchiveFlightOverviews(ctx.archiveStore(), filters)
+          .map((flight) => ({
+            ...flight,
+            clips: flight.clips.filter((clip) => isAllowed(clip.path)).map(withoutTrack),
+          }))
+          .filter((flight) => flight.clips.length > 0);
+      });
       const { items, ...page } = pageOf(flights, args);
-      return {
-        ...page,
-        flights: items.map((flight) => ({ ...flight, clips: flight.clips.map(withoutTrack) })),
-      };
+      return { ...page, flights: items };
     }),
   );
 }
@@ -628,7 +667,7 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     toolHandler(ctx.log, async (args) => {
       const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const hits = nearArchive(
-        ctx.archiveDb,
+        ctx.archiveStore(),
         { lat: args.lat, lon: args.lon },
         args.radiusM ?? DEFAULT_RADIUS_M,
         args.includeGaze ?? false,
@@ -673,7 +712,7 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
     toolHandler(ctx.log, async (args) => {
       const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
       const allowed = findShotsAtPoint(
-        ctx.archiveDb,
+        ctx.archiveStore(),
         { lat: args.lat, lon: args.lon },
         {
           minDurationSec: args.minDurationSec,
@@ -694,7 +733,7 @@ function registerArchiveFindShotsAtPointTool(sdkServer: SdkMcpServer, ctx: McpTo
   );
 }
 
-function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
+function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: ListToolContext): void {
   sdkServer.registerTool(
     'archive_list_segments',
     {
@@ -709,12 +748,15 @@ function registerArchiveListSegmentsTool(sdkServer: SdkMcpServer, ctx: McpToolCo
       },
     },
     toolHandler(ctx.log, async (args) => {
-      const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-      const segments = listArchiveSegments(ctx.archiveDb, toListFilters(args), false).filter((seg) =>
-        isAllowed(seg.clip.path),
-      );
+      const filters = toListFilters(args);
+      const segments = ctx.cachedList('archive_list_segments', filters, () => {
+        const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
+        return listArchiveSegments(ctx.archiveStore(), filters, false)
+          .filter((seg) => isAllowed(seg.clip.path))
+          .map((seg) => ({ ...seg, clip: withoutTrack(seg.clip) }));
+      });
       const { items, ...page } = pageOf(segments, args);
-      return { ...page, segments: items.map((seg) => ({ ...seg, clip: withoutTrack(seg.clip) })) };
+      return { ...page, segments: items };
     }),
   );
 }
@@ -749,7 +791,7 @@ function registerArchiveClipTagTools(sdkServer: SdkMcpServer, ctx: McpToolContex
       { description, inputSchema: ArchiveClipTagsSchema, annotations },
       toolHandler(ctx.log, async (args) => {
         const clipPath = assertPathInAllowedRoots(args.clipPath, ctx.allowedRoots);
-        const tags = updateArchiveClipTags(ctx.archiveDb, clipPath, operation, args.tags);
+        const tags = updateArchiveClipTags(ctx.archiveStore(), clipPath, operation, args.tags);
         return { clipPath, tags };
       }),
     );
@@ -1265,5 +1307,6 @@ const MCP_TOOL_REGISTRATIONS = [
 ] as const;
 
 export function registerMcpTools(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
-  for (const register of MCP_TOOL_REGISTRATIONS) register(sdkServer, ctx);
+  const toolCtx: ListToolContext = { ...ctx, cachedList: createListCache(ctx.archiveStore) };
+  for (const register of MCP_TOOL_REGISTRATIONS) register(sdkServer, toolCtx);
 }

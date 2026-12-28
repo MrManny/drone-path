@@ -84,8 +84,11 @@ function createToolRegistry(
     },
   } as unknown as SdkMcpServer;
 
+  const archiveDb = path.join(allowedRoot, 'archive.sqlite');
+  let archiveStore: ArchiveStore | undefined;
   registerMcpTools(fakeServer, {
-    archiveDb: path.join(allowedRoot, 'archive.sqlite'),
+    archiveDb,
+    archiveStore: () => (archiveStore ??= new ArchiveStore(archiveDb)),
     allowedRoots: [allowedRoot],
     getTools,
     runBatch: render,
@@ -1017,6 +1020,7 @@ describe('export_markers MCP tool', () => {
       },
     } as unknown as SdkMcpServer, {
       archiveDb: path.join(root, 'archive.sqlite'),
+      archiveStore: () => new ArchiveStore(path.join(root, 'archive.sqlite')),
       allowedRoots: [root],
       getTools,
       runBatch,

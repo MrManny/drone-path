@@ -3,6 +3,7 @@ import type { Readable, Writable } from 'node:stream';
 import { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { archiveDbPath } from 'drone-path-archive/paths';
+import { ArchiveStore } from 'drone-path-archive/store';
 import { errorMessage } from 'drone-path-core/errors';
 import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
@@ -70,8 +71,16 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
     log(`mcp error: ${sanitizeMcpErrorMessage(errorMessage(err))}`);
   };
 
+  // One connection per server keeps prepared statements and SQLite's page cache warm across tool calls.
+  let archiveStore: ArchiveStore | null = null;
+  const closeArchiveStore = () => {
+    archiveStore?.close();
+    archiveStore = null;
+  };
+
   registerMcpTools(sdkServer, {
     archiveDb,
+    archiveStore: () => (archiveStore ??= new ArchiveStore(archiveDb)),
     allowedRoots,
     getTools: createGetTools(options),
     runBatch: options.runBatch ?? runBatch,
@@ -93,6 +102,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
     const prevOnClose = sdkServer.server.onclose;
     sdkServer.server.onclose = () => {
       prevOnClose?.();
+      closeArchiveStore();
       started = false;
       const done = closeResolve;
       closeResolve = null;
@@ -114,6 +124,7 @@ export function createMcpServer(options: McpServerOptions = {}): McpServer {
 
   async function close(): Promise<void> {
     await sdkServer.close();
+    closeArchiveStore();
     started = false;
     const done = closeResolve;
     closeResolve = null;
