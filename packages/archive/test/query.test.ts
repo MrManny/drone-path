@@ -253,7 +253,7 @@ it('assembles filtered flight members in recording order with their split predec
   }
   const [remaining] = listArchiveFlights(db);
   expect(remaining.flightId).not.toBe(flight.flightId);
-  expect(remaining.clips).toEqual([{ ...next.record, availability: 'online', splitFromKey: null, tags: [] }]);
+  expect(remaining.clips).toEqual([{ ...next.record, mediaType: 'video', availability: 'online', splitFromKey: null, tags: [] }]);
 });
 
 it('exposes custom flight names on flight queries and matches them in query filters', () => {

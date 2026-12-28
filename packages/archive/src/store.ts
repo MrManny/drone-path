@@ -319,7 +319,6 @@ const SCHEMA = `
     media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))
   ) STRICT;
   CREATE INDEX clips_bbox ON clips (min_lat, max_lat, min_lon, max_lon);
-  CREATE INDEX clips_media_type ON clips (media_type);
   CREATE TABLE clip_samples (
     clip_key TEXT NOT NULL REFERENCES clips (clip_key) ON DELETE CASCADE,
     segment INTEGER NOT NULL,
@@ -657,7 +656,6 @@ export class ArchiveStore {
         if (!columns.some((col) => col.name === 'media_type')) {
           this.db.exec("ALTER TABLE clips ADD COLUMN media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))");
         }
-        this.db.exec('CREATE INDEX IF NOT EXISTS clips_media_type ON clips (media_type)');
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
     });
