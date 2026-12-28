@@ -45,8 +45,11 @@ export interface ExtractKeyframesOptions {
   at: readonly KeyframeRequest[];
   maxWidth?: number;
   outDir?: string;
-  /** Optional hook to validate or canonicalize each planned output path before any frame is written. */
-  validateOutPath?: (outPath: string) => string | void;
+  /**
+   * Optional hook that checks each planned output path before any frame is written;
+   * throw to refuse. FFmpeg still writes to the planned path so the `.jpg` name decides the format.
+   */
+  validateOutPath?: (outPath: string) => void;
   sharpness?: boolean;
   tools: FfmpegToolPaths;
   signal?: AbortSignal;
@@ -268,8 +271,9 @@ export async function extractKeyframes(
   const usedPaths = new Set<string>();
   // Validate every output up front so a refused path leaves no partial set of frames behind.
   const planned = targets.map(({ tSec, frame }) => {
-    const rawOutPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
-    return { tSec, frame, outPath: options.validateOutPath?.(rawOutPath) ?? rawOutPath };
+    const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
+    options.validateOutPath?.(outPath);
+    return { tSec, frame, outPath };
   });
   fs.mkdirSync(outDir, { recursive: true });
 

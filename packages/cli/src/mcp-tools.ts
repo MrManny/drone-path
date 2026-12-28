@@ -1016,7 +1016,9 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
         at: requests,
         maxWidth: args.maxWidth,
         outDir,
-        validateOutPath: (target) => assertMcpOutputTarget(target, ctx, KEYFRAME_OUTPUT),
+        validateOutPath: (target) => {
+          assertMcpOutputTarget(target, ctx, KEYFRAME_OUTPUT);
+        },
         sharpness: args.sharpness,
         tools,
       });

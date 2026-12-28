@@ -236,7 +236,7 @@ describe('extractKeyframes', () => {
     expect(execTool.runTool).not.toHaveBeenCalled();
   });
 
-  it('writes keyframes to the paths returned by validateOutPath', async () => {
+  it('writes keyframes to the planned .jpg paths even if validateOutPath resolves elsewhere', async () => {
     const dir = tmpDir();
     const videoPath = path.join(dir, 'clip.mp4');
     const canonicalDir = path.join(dir, 'canonical');
@@ -248,12 +248,15 @@ describe('extractKeyframes', () => {
 
     const results = await extractKeyframes(videoPath, {
       at: [{ kind: 'time', tSec: 1 }],
-      validateOutPath: (outPath) => path.join(canonicalDir, path.basename(outPath)),
+      validateOutPath: (outPath) => path.join(canonicalDir, path.basename(outPath, '.jpg') + '.png'),
       tools,
     });
 
-    expect(results[0].path).toBe(path.join(canonicalDir, 'clip_f30_1000ms.jpg'));
+    expect(results[0].path).toBe(path.join(dir, 'clip_f30_1000ms.jpg'));
     expect(vi.mocked(execTool.runTool).mock.calls[0][1]).toContain(results[0].path);
+    expect(vi.mocked(execTool.runTool).mock.calls[0][1]).not.toContain(
+      path.join(canonicalDir, 'clip_f30_1000ms.png'),
+    );
   });
 
   it('avoids filename collisions when multiple targets round to the same frame or timestamp', async () => {
