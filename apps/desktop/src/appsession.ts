@@ -314,6 +314,57 @@ export interface PreparedUiSession {
   track: TrackStream | null;
 }
 
+type MapFreeSession = Omit<UiSession, 'scene' | 'bbox' | 'trackDistanceM'>;
+
+// No-GPS fallback: the media still opens, just without map, track, or exports.
+function withoutMap(base: MapFreeSession): PreparedUiSession {
+  return {
+    session: { ...base, scene: null, bbox: null, trackDistanceM: null },
+    telemetry: null,
+    track: null,
+  };
+}
+
+function photoMedia(
+  photoPath: string,
+  dimensions: { width: number; height: number } | null,
+): MapFreeSession {
+  return {
+    fileName: path.basename(photoPath),
+    filePath: path.resolve(photoPath),
+    mediaType: 'photo',
+    offline: false,
+    video: {
+      src: mediaUrlFor(photoPath),
+      fps: 1,
+      frames: 1,
+      width: dimensions?.width ?? 0,
+      height: dimensions?.height ?? 0,
+    },
+    tileBase: TILE_BASE,
+    durationSec: 0,
+  };
+}
+
+function recordingMedia(videoPath: string, probe: VideoProbe): MapFreeSession {
+  return {
+    fileName: path.basename(videoPath),
+    filePath: path.resolve(videoPath),
+    offline: false,
+    recordingDate: probe.creationTime,
+    fpsSpec: probe.fps,
+    video: {
+      src: mediaUrlFor(videoPath),
+      fps: probe.fps.value,
+      frames: probe.frames,
+      width: probe.width,
+      height: probe.height,
+    },
+    tileBase: TILE_BASE,
+    durationSec: frameExactDuration(probe),
+  };
+}
+
 async function preparePhotoSession(
   photoPath: string,
   config: RenderConfig,
@@ -321,10 +372,8 @@ async function preparePhotoSession(
   deps?: PrepareUiSessionDeps,
 ): Promise<PreparedUiSession> {
   const readPhoto = deps?.readPhotoTelemetry ?? readPhotoTelemetry;
-  const resolved = path.resolve(photoPath);
-  const fileName = path.basename(photoPath);
   try {
-    const photo = await readPhoto(resolved);
+    const photo = await readPhoto(path.resolve(photoPath));
     const alt = photo.altRel ?? photo.altAbs ?? null;
     const heading = photo.gimbalYawDeg ?? photo.flightYawDeg ?? 0;
     const bbox = {
@@ -363,26 +412,14 @@ async function preparePhotoSession(
     const cameraView = reviewCamera([trackRecord], scene.lat, scene.lon, 1, 1);
     return {
       session: {
-        fileName,
-        filePath: resolved,
-        mediaType: 'photo',
-        offline: false,
+        ...photoMedia(photoPath, photo.dimensions),
         recordingDate: photo.createdAt ?? undefined,
         scene,
         altitude: [alt],
         ...(cameraView ? { cameraView } : {}),
         trackDistanceM: null,
         maxAltitudeM: alt,
-        video: {
-          src: mediaUrlFor(photoPath),
-          fps: 1,
-          frames: 1,
-          width: photo.dimensions?.width ?? 0,
-          height: photo.dimensions?.height ?? 0,
-        },
-        tileBase: TILE_BASE,
         bbox,
-        durationSec: 0,
       },
       telemetry: null,
       track: { records: [trackRecord], fpsValue: 1, frameCount: 1 },
@@ -390,29 +427,7 @@ async function preparePhotoSession(
   } catch (error) {
     if (!isNoGpsTelemetryError(error)) throw error;
     log('telemetry: photo has no GPS fixes; opening photo without map');
-    return {
-      session: {
-        fileName,
-        filePath: resolved,
-        mediaType: 'photo',
-        offline: false,
-        scene: null,
-        trackDistanceM: null,
-        maxAltitudeM: null,
-        video: {
-          src: mediaUrlFor(photoPath),
-          fps: 1,
-          frames: 1,
-          width: 0,
-          height: 0,
-        },
-        tileBase: TILE_BASE,
-        bbox: null,
-        durationSec: 0,
-      },
-      telemetry: null,
-      track: null,
-    };
+    return withoutMap({ ...photoMedia(photoPath, null), maxAltitudeM: null });
   }
 }
 
@@ -484,27 +499,14 @@ export const prepareUiSession: PrepareUiSessionFn = async (
     );
     return {
       session: {
-        fileName: path.basename(videoPath),
-        filePath: path.resolve(videoPath),
-        offline: false,
-        recordingDate: prep.probe.creationTime,
+        ...recordingMedia(videoPath, prep.probe),
         scene,
         replayAltitude: replayAltitude(prep.trackValues, prep.probe.frames, prep.probe.fps.value),
         ...(cameraView ? { cameraView } : {}),
         shots: segmentFlightShots(prep.trackValues),
         trackDistanceM: computeTrackDistanceM(prep.trackValues),
         maxAltitudeM: computeMaxAltitudeM(prep.trackValues),
-        fpsSpec: prep.probe.fps,
-        video: {
-          src: mediaUrlFor(videoPath),
-          fps: prep.probe.fps.value,
-          frames: prep.probe.frames,
-          width: prep.probe.width,
-          height: prep.probe.height,
-        },
-        tileBase: TILE_BASE,
         bbox: prep.tel.bbox,
-        durationSec: frameExactDuration(prep.probe),
       },
       telemetry: telemetryExportInput(prep),
       track: trackExportStream(prep),
@@ -517,31 +519,11 @@ export const prepareUiSession: PrepareUiSessionFn = async (
       ? frameAltitudes(samples.trackValues, probe.frames, probe.fps.value)
       : undefined;
     log('telemetry: no GPS fixes; opening recording without map');
-    return {
-      session: {
-        fileName: path.basename(videoPath),
-        filePath: path.resolve(videoPath),
-        offline: false,
-        recordingDate: probe.creationTime,
-        scene: null,
-        ...(altitude ? { altitude } : {}),
-        trackDistanceM: null,
-        maxAltitudeM: samples ? computeMaxAltitudeM(samples.trackValues) : null,
-        fpsSpec: probe.fps,
-        video: {
-          src: mediaUrlFor(videoPath),
-          fps: probe.fps.value,
-          frames: probe.frames,
-          width: probe.width,
-          height: probe.height,
-        },
-        tileBase: TILE_BASE,
-        bbox: null,
-        durationSec: frameExactDuration(probe),
-      },
-      telemetry: null,
-      track: null,
-    };
+    return withoutMap({
+      ...recordingMedia(videoPath, probe),
+      ...(altitude ? { altitude } : {}),
+      maxAltitudeM: samples ? computeMaxAltitudeM(samples.trackValues) : null,
+    });
   }
 };
 
