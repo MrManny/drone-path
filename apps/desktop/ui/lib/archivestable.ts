@@ -1,4 +1,4 @@
-import type { ArchiveTrackPoint } from '../../shared/ipc.js';
+import type { ArchiveFlightDto, ArchiveTrackPoint } from '../../shared/ipc.js';
 
 function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   if (a.length !== b.length) return false;
@@ -61,4 +61,30 @@ export function reuseUnchangedTracks(
     }
   }
   return changed ? merged : previous;
+}
+
+/**
+ * Swaps in the previous overview track array for every reloaded clip whose
+ * track is point-for-point identical, so map layers keyed on track identity
+ * survive metadata-only reloads such as tag edits and renames.
+ */
+export function reuseUnchangedClipTracks(
+  previous: readonly ArchiveFlightDto[],
+  next: ArchiveFlightDto[],
+): ArchiveFlightDto[] {
+  const priorTracks = new Map<string, ArchiveTrackPoint[][]>();
+  for (const flight of previous) {
+    for (const clip of flight.clips) priorTracks.set(clip.path, clip.track);
+  }
+  if (priorTracks.size === 0) return next;
+  return next.map((flight) => {
+    let reused = false;
+    const clips = flight.clips.map((clip) => {
+      const prior = priorTracks.get(clip.path);
+      if (prior === undefined || prior === clip.track || !sameTrack(prior, clip.track)) return clip;
+      reused = true;
+      return { ...clip, track: prior };
+    });
+    return reused ? { ...flight, clips } : flight;
+  });
 }
