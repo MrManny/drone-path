@@ -14,8 +14,8 @@ internet access for uncached map tiles.
 
 Drone Path indexes both `.mp4` video recordings and DJI `.jpg`/`.jpeg` photos.
 Video telemetry comes from the embedded DJI CAM-meta (DVTM) stream or a matching
-`.SRT` sidecar; photo telemetry comes from embedded DJI XMP and EXIF metadata
-(no FFmpeg/FFprobe required). Video-only commands (`render`, `extract-frame`,
+`.SRT` sidecar; photo telemetry comes from embedded DJI XMP and EXIF metadata.
+Video-only commands (`render`, `extract-frame`,
 `contact-sheet`, `export-markers`, and `archive_list_segments`) reject photos
 immediately with a clear error. Scouting, cut-point selection, and motion or
 altitude checks need no stream parsing — the commands below cover them.

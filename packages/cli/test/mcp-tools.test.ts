@@ -1322,7 +1322,7 @@ describe('MCP photo support', () => {
       gaze: [],
       segments: [],
     });
-    store.commit(0, [makeUpdate(videoPath, 'video'), makeUpdate(photoPath, 'photo')]);
+    store.commit(0, [makeUpdate(videoPath, 'video'), makeUpdate(photoPath, 'photo')], [], [], []);
     store.close();
 
     const tools = createToolRegistry(root);
