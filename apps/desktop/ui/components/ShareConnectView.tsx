@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Check, ChevronDown, FolderOpen, X } from 'lucide-react';
 
@@ -12,7 +12,7 @@ import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import { appBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import {
-  buildPrivacyPreview,
+  applyPrivacyRadius,
   buildShareExportRequest,
   clampPrivacyRadiusM,
   COMBINED_TRACK_FORMATS,
@@ -22,6 +22,7 @@ import {
   formatFromOutputPath,
   MAX_PRIVACY_RADIUS_M,
   MIN_PRIVACY_RADIUS_M,
+  preparePrivacyPreview,
   PRIVACY_RADIUS_STEP_M,
   RECOMMENDED_PRIVACY_RADIUS_M,
   resolveShareScope,
@@ -222,12 +223,18 @@ export function ShareConnectView({
     const byId = new Map(allFlights.map((flight) => [flight.flightId, flight]));
     return resolvedScope.flights.map((flight) => byId.get(flight.flightId) ?? flight);
   }, [allFlights, resolvedScope.flights]);
+  const privacyPreviewSource = useMemo(
+    () => preparePrivacyPreview(resolvedScope.flights, endpointFlights),
+    [endpointFlights, resolvedScope.flights],
+  );
+  // Slider drags only re-mask at the radius React can keep up with; the map and warning follow it.
+  const previewRadiusM = useDeferredValue(redactRadiusM);
   const privacyPreview = useMemo(
-    () => buildPrivacyPreview(resolvedScope.flights, redactRadiusM, endpointFlights),
-    [endpointFlights, redactRadiusM, resolvedScope.flights],
+    () => applyPrivacyRadius(privacyPreviewSource, previewRadiusM),
+    [previewRadiusM, privacyPreviewSource],
   );
   const allPointsRedacted =
-    redacted && privacyPreview.totalPoints > 0 && privacyPreview.keptPointCount === 0;
+    previewRadiusM > 0 && privacyPreview.totalPoints > 0 && privacyPreview.keptPointCount === 0;
   const exportBlockedReason = scanning
     ? t('archiveWorkspace.exportWaitForScan')
     : resolvedScope.flights.length === 0
@@ -515,7 +522,7 @@ export function ShareConnectView({
               preview={privacyPreview}
               scope={scope}
               scopeSummary={scopeSummary}
-              redactRadiusM={redactRadiusM}
+              redactRadiusM={previewRadiusM}
               style={mapStyle}
               hasFolders={hasFolders}
               onAddFolder={onAddFolder}
@@ -580,7 +587,7 @@ export function ShareConnectView({
               </div>
               {allPointsRedacted ? (
                 <Notice tone="warning">
-                  {t('shareConnect.privacyAllRedacted', { radius: redactRadiusM })}
+                  {t('shareConnect.privacyAllRedacted', { radius: previewRadiusM })}
                 </Notice>
               ) : null}
             </div>

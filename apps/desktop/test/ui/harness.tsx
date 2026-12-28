@@ -285,6 +285,7 @@ export function createLeafletFake() {
     bringToBack: () => void;
     bindTooltip: (text: string, opts?: unknown) => FakeLayer;
     setLatLng: (point: [number, number]) => void;
+    setRadius: (radius: number) => void;
   }
 
   function makeLayer(kind: 'polyline' | 'polygon' | 'circleMarker' | 'marker', options: Record<string, unknown>, points?: [number, number][]): FakeLayer {
@@ -308,6 +309,9 @@ export function createLeafletFake() {
       },
       remove: vi.fn(),
       setLatLng: vi.fn(),
+      setRadius(radius) {
+        layer.options = { ...layer.options, radius };
+      },
       setStyle(opts) {
         layer.options = { ...layer.options, ...opts };
         layer.styleHistory.push(opts);

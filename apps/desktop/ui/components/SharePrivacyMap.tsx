@@ -2,14 +2,16 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { FolderPlus, RotateCcw } from 'lucide-react';
+import type * as Leaflet from 'leaflet';
 
+import type { LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import { useLeafletMap } from '../hooks/useLeafletMap.js';
 import { toLeafletBounds } from '../lib/archivemapgeometry.js';
 import { useTranslation } from '../lib/i18n.js';
 import { endpointsAreCoincident } from '../lib/sharetracks.js';
-import type { PrivacyPreviewData, ShareScopeKind } from '../lib/sharetracks.js';
+import type { FlightPrivacyEndpoint, PrivacyPreviewData, ShareScopeKind } from '../lib/sharetracks.js';
 
 export interface SharePrivacyMapProps {
   flights: readonly ArchiveFlightDto[];
@@ -24,6 +26,55 @@ export interface SharePrivacyMapProps {
 }
 
 const PERMANENT_LABEL_FLIGHT_LIMIT = 3;
+
+interface DrawnHalo {
+  circle: Leaflet.Circle;
+  label: string;
+  permanent: boolean;
+}
+
+interface DrawnPreview {
+  group: Leaflet.LayerGroup;
+  omitted: Map<LatLon[], Leaflet.Polyline>;
+  kept: Map<LatLon[], Leaflet.Polyline>;
+  points: Map<LatLon, Leaflet.CircleMarker>;
+  halos: Map<FlightPrivacyEndpoint, DrawnHalo>;
+}
+
+function toLeafletPath(segment: readonly LatLon[]): [number, number][] {
+  return segment.map(({ lat, lon }) => [lat, lon]);
+}
+
+/**
+ * Keeps the layer drawn for each geometry the preview still returns by reference, adds the new ones,
+ * and removes the rest, so a radius change only redraws clips the redaction actually touches.
+ */
+function reconcileLayers<K, V extends Leaflet.Path>(
+  group: Leaflet.LayerGroup,
+  previous: Map<K, V> | undefined,
+  keys: readonly K[],
+  create: (key: K) => V,
+  sendNewToBack = false,
+): { layers: Map<K, V>; added: boolean } {
+  const stale = new Map(previous);
+  const layers = new Map<K, V>();
+  let added = false;
+  for (const key of keys) {
+    if (layers.has(key)) continue;
+    const existing = stale.get(key);
+    if (existing) {
+      stale.delete(key);
+      layers.set(key, existing);
+      continue;
+    }
+    const layer = create(key).addTo(group);
+    if (sendNewToBack) layer.bringToBack();
+    layers.set(key, layer);
+    added = true;
+  }
+  for (const layer of stale.values()) group.removeLayer(layer);
+  return { layers, added };
+}
 
 export function SharePrivacyMap({
   flights,
@@ -46,6 +97,7 @@ export function SharePrivacyMap({
     [flights, scope],
   );
   const lastFitKeyRef = useRef<string | null>(null);
+  const drawnRef = useRef<DrawnPreview | null>(null);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -55,36 +107,29 @@ export function SharePrivacyMap({
     const renderer = rendererRef.current;
     if (!mapReady || !L || !map || !group || !colors || !renderer) return;
 
-    group.clearLayers();
-
-    for (const segment of preview.omittedSegments) {
-      L.polyline(
-        segment.map(({ lat, lon }) => [lat, lon] as [number, number]),
-        {
-          color: colors.danger,
-          weight: 2.5,
-          opacity: 0.7,
-          dashArray: '5 6',
-          interactive: false,
-          renderer,
-        },
-      ).addTo(group);
-    }
-
-    for (const segment of preview.keptSegments) {
-      L.polyline(
-        segment.map(({ lat, lon }) => [lat, lon] as [number, number]),
-        {
-          color: colors.selected,
-          weight: 3.5,
-          opacity: 0.96,
-          interactive: false,
-          renderer,
-        },
-      ).addTo(group);
-    }
-
-    for (const point of preview.keptPoints) {
+    const previous = drawnRef.current?.group === group ? drawnRef.current : null;
+    // New dashed omitted edges go beneath everything already drawn, as when they were drawn first.
+    const omitted = reconcileLayers(group, previous?.omitted, preview.omittedSegments, (segment) =>
+      L.polyline(toLeafletPath(segment), {
+        color: colors.danger,
+        weight: 2.5,
+        opacity: 0.7,
+        dashArray: '5 6',
+        interactive: false,
+        renderer,
+      }),
+      true,
+    );
+    const kept = reconcileLayers(group, previous?.kept, preview.keptSegments, (segment) =>
+      L.polyline(toLeafletPath(segment), {
+        color: colors.selected,
+        weight: 3.5,
+        opacity: 0.96,
+        interactive: false,
+        renderer,
+      }),
+    );
+    const points = reconcileLayers(group, previous?.points, preview.keptPoints, (point) =>
       L.circleMarker([point.lat, point.lon], {
         radius: 4,
         color: colors.selected,
@@ -93,11 +138,13 @@ export function SharePrivacyMap({
         weight: 1.5,
         interactive: false,
         renderer,
-      }).addTo(group);
-    }
+      }),
+    );
 
+    const halos = new Map<FlightPrivacyEndpoint, DrawnHalo>();
+    const previousHalos = previous?.halos ?? new Map<FlightPrivacyEndpoint, DrawnHalo>();
     if (redactRadiusM > 0 && preview.endpoints.length > 0) {
-      const permanentLabels = flights.length <= PERMANENT_LABEL_FLIGHT_LIMIT;
+      const permanent = flights.length <= PERMANENT_LABEL_FLIGHT_LIMIT;
       // Only merge takeoff & landing halos when their circles substantially overlap at the active radius.
       const coincidentThresholdM = Math.min(25, redactRadiusM * 0.5);
       const takeoffByFlight = new Map<string, { lat: number; lon: number }>();
@@ -139,6 +186,16 @@ export function SharePrivacyMap({
               ? t('shareConnect.takeoffHidden')
               : t('shareConnect.landingHidden');
 
+        const existing = previousHalos.get(endpoint);
+        if (existing && existing.label === label && existing.permanent === permanent) {
+          // Slider steps only resize halos instead of rebuilding them and their tooltips.
+          existing.circle.setRadius(redactRadiusM);
+          if (kept.added || points.added) existing.circle.bringToFront();
+          previousHalos.delete(endpoint);
+          halos.set(endpoint, existing);
+          continue;
+        }
+
         const circle = L.circle([endpoint.point.lat, endpoint.point.lon], {
           radius: redactRadiusM,
           color: colors.danger,
@@ -146,19 +203,23 @@ export function SharePrivacyMap({
           fillOpacity: 0.16,
           weight: 1.5,
           dashArray: '5 5',
-          interactive: !permanentLabels,
+          interactive: !permanent,
           renderer,
         }).addTo(group);
 
         if (typeof circle.bindTooltip === 'function') {
           circle.bindTooltip(label, {
-            permanent: permanentLabels,
+            permanent,
             direction: 'center',
             className: 'share-privacy-halo-label',
           });
         }
+        halos.set(endpoint, { circle, label, permanent });
       }
     }
+    for (const { circle } of previousHalos.values()) group.removeLayer(circle);
+
+    drawnRef.current = { group, omitted: omitted.layers, kept: kept.layers, points: points.layers, halos };
 
     if (preview.bounds && lastFitKeyRef.current !== scopeFitKey) {
       lastFitKeyRef.current = scopeFitKey;
