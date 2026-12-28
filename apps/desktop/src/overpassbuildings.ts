@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { errorMessage } from 'drone-path-core/errors';
 import type { Bbox } from 'drone-path-core/geo';
 import type { ReplayBuildingData, ReplayBuildingsResult, ReplayTreeInstance } from '#shared/ipc.js';
 import { isBuildingBounds } from '#shared/buildingbounds.js';
@@ -85,6 +86,7 @@ async function responseText(response: Response, signal: AbortSignal): Promise<st
 }
 
 async function fetchBuildings(request: typeof fetch, query: string, bounds: Bbox, signal: AbortSignal, attemptMs: number) {
+  const errors: Error[] = [];
   for (const endpoint of ENDPOINTS) {
     signal.throwIfAborted();
     const attempt = AbortSignal.any([signal, AbortSignal.timeout(attemptMs)]);
@@ -97,15 +99,17 @@ async function fetchBuildings(request: typeof fetch, query: string, bounds: Bbox
       const { buildings, trees } = decodeSurroundings(JSON.parse(body), bounds);
       attempt.throwIfAborted();
       return { body, data: buildings, trees };
-    } catch {
+    } catch (e) {
       signal.throwIfAborted();
+      errors.push(new Error(`${new URL(endpoint).host}: ${errorMessage(e)}`, { cause: e }));
     }
   }
-  throw new Error('all building lookup providers failed');
+  throw new AggregateError(errors, `all building lookup providers failed (${errors.map(errorMessage).join('; ')})`);
 }
 
 export function createBuildingLookup(
   directory: string,
+  log: (msg: string) => void = () => {},
   request: typeof fetch = (...args) => fetch(...args),
   deadlineMs = DEADLINE_MS,
   attemptMs = ATTEMPT_MS,
@@ -136,7 +140,9 @@ export function createBuildingLookup(
         recent = { key, data, trees, expires: Date.now() + BUILDING_CACHE_TTL_MS };
         void cache.write(key, body);
         return { ok: true, data, trees };
-      } catch {
+      } catch (e) {
+        // Parser messages quote provider text, so control characters must not forge log lines.
+        if (!controller.signal.aborted) log(`replay buildings unavailable: ${errorMessage(e).replace(/\p{Cc}+/gu, ' ')}`);
         return { ok: false, reason: 'unavailable' };
       } finally {
         active = null;

@@ -487,7 +487,7 @@ export function registerIpcHandlers(
   { devUrl, log, onStopExportResponse, onStopExportAck },
 ) {
   registerSessionHandlers(controller, devUrl);
-  const buildings = createBuildingLookup(replayBuildingCacheDir());
+  const buildings = createBuildingLookup(replayBuildingCacheDir(), log);
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.loadReplayBuildings, buildings.load);
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.cancelReplayBuildings, buildings.cancel);
   registerSettingsHandlers(controller, devUrl);
