@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 
 import { ERR_NO_TELEMETRY, codedError } from './errors.js';
 import type { TrackRecord } from './track.js';
@@ -145,12 +146,17 @@ interface JpegSegments {
   sofDimensions: PhotoDimensions | null;
 }
 
+// Signals that parsing reached `end` past a file prefix; with complete input it is a no-op.
+type NeedBytes = (end: number) => void;
+const COMPLETE_INPUT: NeedBytes = () => {};
+
 function isSofMarker(marker: number): boolean {
   // Baseline, extended sequential, and progressive SOF markers carry frame dimensions.
   return marker === 0xffc0 || marker === 0xffc1 || marker === 0xffc2;
 }
 
-function extractJpegSegments(bytes: Buffer): JpegSegments {
+function extractJpegSegments(bytes: Buffer, need: NeedBytes): JpegSegments {
+  if (bytes.length < 4) need(4);
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== JPEG_SOI) {
     throw new Error('input is not a valid JPEG or MPO file');
   }
@@ -160,7 +166,11 @@ function extractJpegSegments(bytes: Buffer): JpegSegments {
   let sofDimensions: PhotoDimensions | null = null;
   let offset = 2;
 
-  while (offset + 1 < bytes.length) {
+  while (true) {
+    if (offset + 1 >= bytes.length) {
+      need(offset + 2);
+      break;
+    }
     if (bytes[offset] !== 0xff) {
       break;
     }
@@ -169,6 +179,7 @@ function extractJpegSegments(bytes: Buffer): JpegSegments {
       offset += 1;
     }
     if (offset >= bytes.length) {
+      need(offset + 1);
       break;
     }
     const marker = 0xff00 | bytes[offset];
@@ -182,11 +193,16 @@ function extractJpegSegments(bytes: Buffer): JpegSegments {
       continue;
     }
     if (offset + 2 > bytes.length) {
+      need(offset + 2);
       break;
     }
 
     const segmentLength = bytes.readUInt16BE(offset);
-    if (segmentLength < 2 || offset + segmentLength > bytes.length) {
+    if (segmentLength < 2) {
+      break;
+    }
+    if (offset + segmentLength > bytes.length) {
+      need(offset + segmentLength);
       break;
     }
     const payload = bytes.subarray(offset + 2, offset + segmentLength);
@@ -266,12 +282,14 @@ function parseXmp(xml: string): ParsedXmp {
 interface TiffReader {
   buf: Buffer;
   le: boolean;
+  need: NeedBytes;
   u16(offset: number): number;
   u32(offset: number): number;
   i32(offset: number): number;
 }
 
-function createTiffReader(buf: Buffer): TiffReader | null {
+function createTiffReader(buf: Buffer, need: NeedBytes): TiffReader | null {
+  if (buf.length < 8) need(8);
   if (buf.length < 8) return null;
   const byteOrder = buf.readUInt16BE(0);
   const le = byteOrder === TIFF_LITTLE_ENDIAN ? true : byteOrder === TIFF_BIG_ENDIAN ? false : null;
@@ -280,6 +298,7 @@ function createTiffReader(buf: Buffer): TiffReader | null {
   const reader: TiffReader = {
     buf,
     le,
+    need,
     u16: (off) => (le ? buf.readUInt16LE(off) : buf.readUInt16BE(off)),
     u32: (off) => (le ? buf.readUInt32LE(off) : buf.readUInt32BE(off)),
     i32: (off) => (le ? buf.readInt32LE(off) : buf.readInt32BE(off)),
@@ -310,12 +329,17 @@ const TIFF_TYPE_SIZES: Record<number, number> = {
 
 function readIfdEntries(reader: TiffReader, ifdOffset: number): Map<number, IfdEntry> {
   const entries = new Map<number, IfdEntry>();
-  if (ifdOffset <= 0 || ifdOffset + 2 > reader.buf.length) return entries;
+  if (ifdOffset <= 0) return entries;
+  if (ifdOffset + 2 > reader.buf.length) reader.need(ifdOffset + 2);
+  if (ifdOffset + 2 > reader.buf.length) return entries;
 
   const count = reader.u16(ifdOffset);
   let cursor = ifdOffset + 2;
   for (let i = 0; i < count; i += 1) {
-    if (cursor + 12 > reader.buf.length) break;
+    if (cursor + 12 > reader.buf.length) {
+      reader.need(cursor + 12);
+      break;
+    }
     const tag = reader.u16(cursor);
     const type = reader.u16(cursor + 2);
     const valueCount = reader.u32(cursor + 4);
@@ -332,7 +356,9 @@ function entryDataOffset(reader: TiffReader, entry: IfdEntry): number | null {
   if (!unitSize) return null;
   const totalBytes = unitSize * entry.count;
   const offset = totalBytes <= 4 ? entry.inlineOffset : entry.valueOffset;
-  if (offset < 0 || offset + totalBytes > reader.buf.length) return null;
+  if (offset < 0) return null;
+  if (offset + totalBytes > reader.buf.length) reader.need(offset + totalBytes);
+  if (offset + totalBytes > reader.buf.length) return null;
   return offset;
 }
 
@@ -390,7 +416,7 @@ function formatExifDateTime(dateTime: string | null, offsetTime: string | null):
   return `${year}-${month}-${day}T${time}${offsetTime ?? ''}`;
 }
 
-function parseExif(exifBuf: Buffer): ParsedExif {
+function parseExif(exifBuf: Buffer, need: NeedBytes): ParsedExif {
   const empty: ParsedExif = {
     lat: null,
     lng: null,
@@ -403,7 +429,7 @@ function parseExif(exifBuf: Buffer): ParsedExif {
     model: null,
   };
 
-  const reader = createTiffReader(exifBuf);
+  const reader = createTiffReader(exifBuf, need);
   if (!reader) return empty;
 
   const ifd0Offset = reader.u32(4);
@@ -453,8 +479,8 @@ function parseExif(exifBuf: Buffer): ParsedExif {
   };
 }
 
-function extractDngSegments(bytes: Buffer): JpegSegments | null {
-  const reader = createTiffReader(bytes);
+function extractDngSegments(bytes: Buffer, need: NeedBytes): JpegSegments | null {
+  const reader = createTiffReader(bytes, need);
   if (!reader) return null;
 
   const ifd0Offset = reader.u32(4);
@@ -478,11 +504,17 @@ function extractDngSegments(bytes: Buffer): JpegSegments | null {
  */
 export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+  return parsePhotoBytes(bytes, COMPLETE_INPUT);
+}
+
+function parsePhotoBytes(bytes: Buffer, need: NeedBytes): PhotoTelemetry {
+  if (bytes.length < 2) need(2);
+  const isJpeg = bytes.length >= 2 && bytes.readUInt16BE(0) === JPEG_SOI;
   let segments: JpegSegments;
-  if (bytes.length >= 2 && bytes.readUInt16BE(0) === JPEG_SOI) {
-    segments = extractJpegSegments(bytes);
+  if (isJpeg) {
+    segments = extractJpegSegments(bytes, need);
   } else {
-    const dngSegments = extractDngSegments(bytes);
+    const dngSegments = extractDngSegments(bytes, need);
     if (!dngSegments) {
       throw new Error('input is not a valid JPEG, MPO, or DNG file');
     }
@@ -491,7 +523,8 @@ export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry 
   const { exif: exifBuf, xmp: xmpXml, sofDimensions } = segments;
 
   const xmp = xmpXml ? parseXmp(xmpXml) : null;
-  const exif = exifBuf ? parseExif(exifBuf) : null;
+  // A JPEG EXIF payload is a complete segment; a DNG's EXIF is the file prefix itself.
+  const exif = exifBuf ? parseExif(exifBuf, isJpeg ? COMPLETE_INPUT : need) : null;
 
   const hasXmpGps = xmp !== null && xmp.lat !== null && xmp.lng !== null;
   const hasExifGps = exif !== null && exif.lat !== null && exif.lng !== null;
@@ -530,25 +563,55 @@ export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry 
 
 // Cap metadata reads so large RAW (.dng) payloads are never loaded into memory.
 const MAX_METADATA_READ_BYTES = 2 * 1024 * 1024;
+// JPEG APPn headers and DNG IFD0 usually fit here, so most photos need one read.
+const INITIAL_METADATA_READ_BYTES = 64 * 1024;
+
+class MoreBytesNeeded extends Error {
+  constructor(readonly end: number) {
+    super('photo metadata extends past the bytes read');
+  }
+}
 
 /**
  * Reads a JPEG, MPO, or DNG photo from disk and parses its telemetry record
- * without loading large RAW image payloads into memory.
+ * without loading large RAW image payloads into memory. Reads grow on demand
+ * up to {@link MAX_METADATA_READ_BYTES}, so the result matches parsing that
+ * capped prefix in one go.
  */
 export async function readPhotoTelemetry(filePath: string): Promise<PhotoTelemetry> {
   const handle = await open(filePath, 'r');
   try {
     const { size } = await handle.stat();
-    const toRead = Math.min(size, MAX_METADATA_READ_BYTES);
-    const bytes = Buffer.allocUnsafe(toRead);
-    let offset = 0;
-    while (offset < toRead) {
-      const { bytesRead } = await handle.read(bytes, offset, toRead - offset, offset);
-      if (bytesRead === 0) break;
-      offset += bytesRead;
+    const limit = Math.min(size, MAX_METADATA_READ_BYTES);
+    let bytes: Buffer = Buffer.alloc(0);
+    let want = Math.min(limit, INITIAL_METADATA_READ_BYTES);
+    for (;;) {
+      bytes = await readPrefix(handle, bytes, want);
+      const complete = bytes.length < want || bytes.length >= limit;
+      try {
+        return parsePhotoBytes(bytes, complete ? COMPLETE_INPUT : needMoreBytes);
+      } catch (error) {
+        if (!(error instanceof MoreBytesNeeded)) throw error;
+        want = Math.min(limit, Math.max(error.end, bytes.length * 2));
+      }
     }
-    return parsePhotoTelemetry(offset === toRead ? bytes : bytes.subarray(0, offset));
   } finally {
     await handle.close();
   }
+}
+
+function needMoreBytes(end: number): never {
+  throw new MoreBytesNeeded(end);
+}
+
+async function readPrefix(handle: FileHandle, prefix: Buffer, length: number): Promise<Buffer> {
+  const bytes = Buffer.allocUnsafe(length);
+  prefix.copy(bytes);
+  let offset = prefix.length;
+  while (offset < length) {
+    const { bytesRead } = await handle.read(bytes, offset, length - offset, offset);
+    if (bytesRead === 0) break;
+    offset += bytesRead;
+  }
+  return offset === length ? bytes : bytes.subarray(0, offset);
 }

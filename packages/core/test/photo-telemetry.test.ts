@@ -430,4 +430,43 @@ describe('photo-telemetry', () => {
     expect(result.lng).toBeCloseTo(16.3738, 4);
     expect(result.altAbs).toBe(210);
   });
+
+  it.for([
+    {
+      name: 'JPEG metadata segments past the first 64 KiB',
+      file: 'late-segments.jpg',
+      bytes: () =>
+        buildJpeg([
+          jpegSegment(0xffe2, Buffer.alloc(40_000)),
+          jpegSegment(0xffe2, Buffer.alloc(40_000)),
+          app1Exif({ lat: [48, 12, 29.52], latRef: 'N', lng: [16, 22, 25.68], lngRef: 'E', make: 'DJI' }),
+          app1Xmp(`<x drone-dji:GpsLatitude="48.5" drone-dji:GpsLongitude="16.5"/>${' '.repeat(30_000)}`),
+          Buffer.alloc(3 * 1024 * 1024),
+        ]),
+    },
+    {
+      name: 'DNG XMP and GPS IFD past the first 64 KiB',
+      file: 'late-ifds.dng',
+      bytes: () =>
+        Buffer.concat([
+          buildTiff({
+            xmpXml: `<x drone-dji:RelativeAltitude="+42.5"/>${' '.repeat(100_000)}`,
+            lat: [48, 12, 29.52],
+            latRef: 'N',
+            lng: [16, 22, 25.68],
+            lngRef: 'E',
+            model: 'FC4382',
+          }),
+          Buffer.alloc(3 * 1024 * 1024),
+        ]),
+    },
+  ])('reads $name from disk as parsing the whole file does', async ({ file, bytes }) => {
+    const filePath = join(tmpDir(), file);
+    const data = bytes();
+    await writeFile(filePath, data);
+
+    const result = await readPhotoTelemetry(filePath);
+    expect(result).toEqual(parsePhotoTelemetry(data));
+    expect(result.lat).toBeCloseTo(file.endsWith('.jpg') ? 48.5 : 48.2082, 4);
+  });
 });
