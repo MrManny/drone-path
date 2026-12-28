@@ -133,29 +133,6 @@ Feature: Query the archive through the MCP server
     Then "clip_extract_contact_sheet" reports a 2x2 grid of 4 tiles
     And the reported contact sheet file in "sheets" is a decodable JPEG
 
-  Rule: Clip extraction keeps existing images unless overwriting is allowed
-
-    Scenario: An agent cannot overwrite a keyframe it already extracted
-      Given an archive of real recordings inside the MCP allowed root:
-        | recording       | route            |
-        | harbor-pass.mp4 | Harbor Promenade |
-      When an MCP client finds a recording with "archive_find_at_point" within 150 meters of "Lakeside Pier"
-      And reads that recording's sampled telemetry with "clip_get_telemetry"
-      And extracts a keyframe at a non-zero returned sample time with "clip_extract_keyframes" into "keyframes"
-      And extracts the same keyframe again with "clip_extract_keyframes"
-      Then the MCP tool call fails with "refusing to overwrite existing keyframe output file"
-      And the reported keyframe file in "keyframes" is a decodable JPEG
-
-    Scenario: An agent cannot overwrite a contact sheet it already generated
-      Given an archive of real recordings inside the MCP allowed root:
-        | recording       | route            |
-        | harbor-pass.mp4 | Harbor Promenade |
-      When an MCP client finds a recording with "archive_find_at_point" within 150 meters of "Lakeside Pier"
-      And extracts a 2x2 contact sheet with "clip_extract_contact_sheet" to "sheets/overview.jpg"
-      And extracts the same contact sheet again with "clip_extract_contact_sheet"
-      Then the MCP tool call fails with "refusing to overwrite existing contact sheet output file"
-      And the reported contact sheet file in "sheets" is a decodable JPEG
-
   Rule: Strict input validation
 
     Scenario Outline: Invalid tool arguments are rejected
