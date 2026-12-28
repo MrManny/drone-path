@@ -62,29 +62,34 @@ describe('useWorkspaceMode', () => {
     expect(hook.result.current.mode).toBe('atlas');
   });
 
-  it('restores the Atlas list scroll and focus after Back to Atlas', () => {
+  it('restores the Atlas list and landmark scroll and focus after Back to Atlas', () => {
     const stage = document.createElement('div');
     const list = document.createElement('div');
     const clip = document.createElement('button');
     clip.dataset.archiveClip = 'a.MP4';
+    const landmark = document.createElement('div');
+    landmark.className = 'atlas-landmark-scroll';
     list.append(clip);
-    stage.append(list);
+    stage.append(list, landmark);
     document.body.append(stage);
     try {
       const { hook, rerender } = mount();
       hook.result.current.stageRef.current = stage;
       hook.result.current.listRef.current = list;
       list.scrollTop = 120;
+      landmark.scrollTop = 80;
       clip.focus();
       act(() => hook.result.current.openFromArchive('a.MP4'));
       rerender({ loaded: session(1, 'a.MP4') });
       expect(hook.result.current.mode).toBe('player');
       list.scrollTop = 0;
+      landmark.scrollTop = 0;
       clip.blur();
       act(() => hook.result.current.returnToAtlas());
       rerender({ loaded: null });
       expect(hook.result.current.mode).toBe('atlas');
       expect(list.scrollTop).toBe(120);
+      expect(landmark.scrollTop).toBe(80);
       expect(document.activeElement).toBe(clip);
     } finally {
       stage.remove();

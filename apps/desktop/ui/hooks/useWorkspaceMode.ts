@@ -115,7 +115,7 @@ export function useWorkspaceMode({
         clip: origin?.archiveClip,
         result: origin?.pointResult,
         listTop: listRef.current?.scrollTop ?? 0,
-        landmarkTop: stage?.querySelector('.atlas-landmark-body')?.scrollTop ?? 0,
+        landmarkTop: stage?.querySelector('.atlas-landmark-scroll')?.scrollTop ?? 0,
       };
       setPendingStudioClipPath(null);
       onOpenClip(...args);
@@ -144,7 +144,7 @@ export function useWorkspaceMode({
     reviewOrigin.current = null;
     if (!stage) return;
     if (origin && listRef.current) listRef.current.scrollTop = origin.listTop;
-    const landmarkBody = stage.querySelector('.atlas-landmark-body');
+    const landmarkBody = stage.querySelector('.atlas-landmark-scroll');
     if (landmarkBody && origin) landmarkBody.scrollTop = origin.landmarkTop;
     const target = Array.from(stage.querySelectorAll<HTMLElement>('[data-point-result], [data-archive-clip]')).find(
       ({ dataset }) =>
