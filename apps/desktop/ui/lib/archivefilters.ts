@@ -185,15 +185,51 @@ function segmentIntersectsRect(
   return t0 <= t1;
 }
 
+type ClipTrack = ArchiveFlightClipDto['track'];
+
+interface TrackViewportGeometry {
+  hasTrack: boolean;
+  splitSegments: LatLon[][];
+  rawBounds?: Bbox;
+  coarseBounds?: Bbox;
+}
+
+// Every pan reruns the in-view filter, but this geometry depends only on the track.
+const trackViewportGeometry = new WeakMap<ClipTrack, TrackViewportGeometry>();
+
+function viewportGeometry(track: ClipTrack): TrackViewportGeometry {
+  let geometry = trackViewportGeometry.get(track);
+  if (geometry === undefined) {
+    const hasTrack = track.some((segment) => segment.length > 0);
+    geometry = { hasTrack, splitSegments: hasTrack ? splitTrackAtAntimeridian(track) : [] };
+    trackViewportGeometry.set(track, geometry);
+  }
+  return geometry;
+}
+
+function sameBbox(a: Bbox, b: Bbox): boolean {
+  return a.minLat === b.minLat && a.maxLat === b.maxLat && a.minLon === b.minLon && a.maxLon === b.maxLon;
+}
+
+function coarseTrackBounds(geometry: TrackViewportGeometry, rawBounds: Bbox, track: ClipTrack): Bbox {
+  // Reused track arrays may belong to clips with a different stored bbox.
+  const cached = geometry.rawBounds !== undefined && sameBbox(geometry.rawBounds, rawBounds);
+  if (!cached || geometry.coarseBounds === undefined) {
+    geometry.rawBounds = { ...rawBounds };
+    geometry.coarseBounds = resolveTrackBbox(rawBounds, track);
+  }
+  return geometry.coarseBounds;
+}
+
 function clipIntersectsViewport(clip: ArchiveFlightClipDto, mapBounds: Bbox): boolean {
   const rawBounds = clipBounds(clip);
   if (rawBounds === null) return false;
-  const hasTrack = clip.track.some((segment) => segment.length > 0);
-  const coarseBounds = hasTrack ? resolveTrackBbox(rawBounds, clip.track) : rawBounds;
+  const geometry = viewportGeometry(clip.track);
+  const coarseBounds = geometry.hasTrack ? coarseTrackBounds(geometry, rawBounds, clip.track) : rawBounds;
   if (!bboxIntersects(coarseBounds, mapBounds)) return false;
-  if (!hasTrack) return true;
+  if (!geometry.hasTrack) return true;
 
-  const splitSegments = splitTrackAtAntimeridian(clip.track);
+  const { splitSegments } = geometry;
   const lonRanges = longitudeRanges(mapBounds);
   for (const segment of splitSegments) {
     if (segment.length === 0) continue;
