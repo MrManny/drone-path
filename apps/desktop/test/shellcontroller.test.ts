@@ -331,6 +331,49 @@ describe('createShellController IPC coordination and update state', () => {
     expect(pruneOffline).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a missing archive photo as an offline clip', async () => {
+    const { controller } = makeController();
+    const photo = path.resolve('clips', 'DJI_0001.JPG');
+    const session: AppSession = {
+      pick: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
+      openFile: vi.fn(async (): Promise<PickResult> => ({ ok: true })),
+      getSession: () => null,
+      videoPath: () => photo,
+      saveTrack: vi.fn(),
+    };
+    controller.attachSession(session);
+    controller.attachArchiveService({
+      listRoots: () => [],
+      addRoot: () => [],
+      removeRoot: () => [],
+      scan: async () => ({ scanned: 0 }),
+      cancelScan: () => {},
+      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      tagState: () => ({ revision: 0 }),
+      editTag: vi.fn(),
+      setFlightName: vi.fn(),
+      findAtPoint: () => [],
+      findShotsAtPoint: () => [],
+      readPointFraming: () => [],
+      exportArchive: vi.fn(),
+      pruneOffline: () => 0,
+      resetIndex: () => {},
+      clipAvailability: () => 'online',
+      fileExists: () => false,
+    });
+
+    await expect(
+      controller.ipc.openArchiveClip({ path: photo, settings: settingsPatchOf(DEFAULT_CONFIG) }),
+    ).rejects.toMatchObject({
+      code: 'ARCHIVE_CLIP_OFFLINE',
+      params: { name: 'DJI_0001.JPG', path: photo },
+    });
+    expect(session.openFile).toHaveBeenCalledWith(
+      photo,
+      expect.objectContaining({ offlineOnly: true }),
+    );
+  });
+
   it('validates revealArchiveClip, archive export approvals, and poster resolution', async () => {
     const { controller } = makeController();
     const video = path.resolve('clips', 'flight.mp4');

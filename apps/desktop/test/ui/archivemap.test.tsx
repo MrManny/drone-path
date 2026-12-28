@@ -28,6 +28,7 @@ const FLIGHTS: ArchiveFlightDto[] = [
     clips: [
       {
         path: 'E:\\Flights\\DJI_0001.MP4',
+        mediaType: 'video',
         size: 1000,
         mtimeMs: 1000,
         status: 'ok',
@@ -53,6 +54,7 @@ const FLIGHTS: ArchiveFlightDto[] = [
       },
       {
         path: 'E:\\Flights\\DJI_0002.MP4',
+        mediaType: 'video',
         size: 1000,
         mtimeMs: 2000,
         status: 'ok',

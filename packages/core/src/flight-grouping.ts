@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { haversineM } from './geo.js';
 import type { LatLon } from './geo.js';
+import { mediaTypeOf } from './media.js';
+import type { MediaType } from './media.js';
 
 interface TimedFix extends LatLon {
   tSec: number;
@@ -13,7 +15,7 @@ export interface FlightClip {
   size: number;
   startMs: number | null;
   durationSec: number | null;
-  mediaType?: 'video' | 'photo';
+  mediaType?: MediaType;
   firstFix?: TimedFix;
   lastFix?: TimedFix;
 }
@@ -133,10 +135,7 @@ function compareKeys(a: string, b: string): number {
 }
 
 function isPhotoClip(clip: FlightClip): boolean {
-  if (clip.mediaType === 'photo') return true;
-  if (clip.mediaType === 'video') return false;
-  const lower = clip.key.toLowerCase();
-  return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.dng');
+  return (clip.mediaType ?? mediaTypeOf(clip.key)) === 'photo';
 }
 
 interface VideoFlightSpan {

@@ -945,6 +945,7 @@ describe('recording switch modal safety (#392, #393)', () => {
           clips: [
             {
               path: clipPath,
+              mediaType: 'video',
               size: 1024,
               mtimeMs: 1000,
               status: 'ok',
@@ -1013,6 +1014,7 @@ describe('recording switch modal safety (#392, #393)', () => {
           clips: [
             {
               path: clipPath,
+              mediaType: 'video',
               size: 1024,
               mtimeMs: 1000,
               status: 'no-gps',

@@ -7,6 +7,8 @@ import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Bbox } from 'drone-path-core/geo';
+import { isPhoto } from 'drone-path-core/media';
+import type { MediaType } from 'drone-path-core/media';
 import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
@@ -21,7 +23,8 @@ import type { ScanPoint } from './scan-track.js';
 
 export type ScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
 
-export type MediaType = 'video' | 'photo';
+export { isPhoto, mediaTypeOf } from 'drone-path-core/media';
+export type { MediaType } from 'drone-path-core/media';
 
 type ScanVideo = Pick<VideoProbe, 'fps' | 'frames' | 'width' | 'height'> & { durationSec: number | null };
 
@@ -65,15 +68,6 @@ export interface ScanOptions {
   onTrack?: (file: string, segments: ScanPoint[][]) => void;
   onGaze?: (file: string, samples: GazeSample[]) => void;
   onSegments?: (file: string, segments: KinematicShot[]) => void;
-}
-
-export function isPhoto(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.dng');
-}
-
-export function mediaTypeOf(file: string): MediaType {
-  return isPhoto(file) ? 'photo' : 'video';
 }
 
 function isRecording(name: string): boolean {

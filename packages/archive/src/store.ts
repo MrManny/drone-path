@@ -7,6 +7,7 @@ import { codedError } from 'drone-path-core/errors';
 import { groupFlights } from 'drone-path-core/flight-grouping';
 import type { FlightMembership } from 'drone-path-core/flight-grouping';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
+import { DEFAULT_MEDIA_TYPE, MEDIA_TYPES } from 'drone-path-core/media';
 import { foldPathCase, isWithinRoot } from 'drone-path-core/paths';
 import type { ClipSharpnessSample, SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import type { KinematicShot, ShotType } from 'drone-path-core/shot-segmentation';
@@ -28,6 +29,9 @@ export const CLIP_FINGERPRINT_VERSION = 1;
 const BUSY_TIMEOUT_MS = 5000;
 // Codes that leave the archive in rollback mode: another connection is open, or the file is read-only.
 const WAL_SWITCH_SKIPPED_CODES = new Set([5, 8]);
+const MEDIA_TYPE_COLUMN = `media_type TEXT NOT NULL DEFAULT '${DEFAULT_MEDIA_TYPE}' CHECK (media_type IN (${
+  MEDIA_TYPES.map((type) => `'${type}'`).join(', ')
+}))`;
 
 export function archiveClipKey(filePath: string): string {
   return foldPathCase(filePath);
@@ -206,7 +210,7 @@ function decodeClip(row: ClipRow): IndexedClip {
       srtSize: row.srt_size, srtMtimeMs: row.srt_mtime_ms,
       schemaVersion: row.schema_version,
     },
-    record: { ...record, mediaType: record.mediaType ?? 'video' },
+    record: { ...record, mediaType: record.mediaType ?? DEFAULT_MEDIA_TYPE },
   };
 }
 
@@ -316,7 +320,7 @@ const SCHEMA = `
     record_json TEXT NOT NULL,
     overview_json TEXT NOT NULL,
     segments_indexed INTEGER NOT NULL DEFAULT 0,
-    media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))
+    ${MEDIA_TYPE_COLUMN}
   ) STRICT;
   CREATE INDEX clips_bbox ON clips (min_lat, max_lat, min_lon, max_lon);
   CREATE TABLE clip_samples (
@@ -467,7 +471,7 @@ function gazePointClauses({ lat, lon }: LatLon): { clauses: string[]; values: SQ
 interface FlightInputRow {
   clip_key: string;
   size: number;
-  media_type: 'video' | 'photo';
+  media_type: MediaType;
   camera_time: string | null;
   duration_sec: number | null;
   first_lat: number | null;
@@ -655,7 +659,7 @@ export class ArchiveStore {
       if (version < 11) {
         const columns = allRows<{ name: string }>(this.db.prepare('PRAGMA table_info(clips)'));
         if (!columns.some((col) => col.name === 'media_type')) {
-          this.db.exec("ALTER TABLE clips ADD COLUMN media_type TEXT NOT NULL DEFAULT 'video' CHECK (media_type IN ('video', 'photo'))");
+          this.db.exec(`ALTER TABLE clips ADD COLUMN ${MEDIA_TYPE_COLUMN}`);
         }
       }
       this.db.exec(`PRAGMA user_version = ${ARCHIVE_SCHEMA_VERSION}`);
@@ -1437,7 +1441,7 @@ export class ArchiveStore {
         last_fix.lat AS last_lat, last_fix.lon AS last_lon, last_fix.t_sec AS last_t_sec
       FROM (
         SELECT clip_key, size,
-          COALESCE(json_extract(trackless_record_json, '$.mediaType'), 'video') AS media_type,
+          COALESCE(json_extract(trackless_record_json, '$.mediaType'), '${DEFAULT_MEDIA_TYPE}') AS media_type,
           json_extract(trackless_record_json, '$.cameraCreationTime') AS camera_time,
           json_extract(trackless_record_json, '$.video.durationSec') AS duration_sec,
           (SELECT rowid FROM clip_samples WHERE clip_samples.clip_key = clips.clip_key
@@ -1551,7 +1555,7 @@ export class ArchiveStore {
     const { size, mtimeMs, srtSize, srtMtimeMs, schemaVersion } = fingerprint;
     const bbox = record.bbox;
     const segmentsIndexed = segments !== undefined ? 1 : 0;
-    const mediaType: MediaType = record.mediaType ?? 'video';
+    const mediaType: MediaType = record.mediaType ?? DEFAULT_MEDIA_TYPE;
     this.statement(`
       INSERT INTO clips (
         clip_key, availability, size, mtime_ms, srt_size, srt_mtime_ms, schema_version,

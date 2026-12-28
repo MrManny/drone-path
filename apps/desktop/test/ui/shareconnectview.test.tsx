@@ -24,6 +24,7 @@ const AUSTRIA_FLIGHT: ArchiveFlightDto = {
   clips: [
     {
       path: '/footage/Austria_Castle.MP4',
+      mediaType: 'video',
       size: 2048,
       mtimeMs: 1000,
       status: 'ok',
@@ -54,6 +55,7 @@ const OTHER_FLIGHT: ArchiveFlightDto = {
   clips: [
     {
       path: '/footage/Other_Coast.MP4',
+      mediaType: 'video',
       size: 1024,
       mtimeMs: 2000,
       status: 'ok',

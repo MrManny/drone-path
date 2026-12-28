@@ -580,8 +580,12 @@ export interface AppSession {
   updateSharpness?(clipPath: string, samples: UiSession['sharpness']): void;
 }
 
+export function isOpenableMedia(filePath: string): boolean {
+  return isRecordingName(filePath) || isPhoto(filePath);
+}
+
 function isReadableVideo(filePath: string, isFile: (path: string) => boolean): boolean {
-  return (isRecordingName(filePath) || isPhoto(filePath)) && isFile(filePath);
+  return isOpenableMedia(filePath) && isFile(filePath);
 }
 
 export function createAppSession(options: AppSessionOptions): AppSession {

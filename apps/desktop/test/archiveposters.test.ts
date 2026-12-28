@@ -47,6 +47,7 @@ describe('createArchivePosters', () => {
     });
     const id = posters.register({
       path: videoPath,
+      mediaType: 'video',
       mtimeMs: 1234,
       size: 5678,
       durationSec: 12,
@@ -98,6 +99,7 @@ describe('createArchivePosters', () => {
 
     const uncachedOfflineId = posters.register({
       path: offlineVideo,
+      mediaType: 'video',
       mtimeMs: 1,
       size: 2,
       durationSec: 10,
@@ -107,6 +109,7 @@ describe('createArchivePosters', () => {
 
     const missingId = posters.register({
       path: missingOnline,
+      mediaType: 'video',
       mtimeMs: 3,
       size: 4,
       durationSec: 10,
@@ -160,6 +163,7 @@ describe('createArchivePosters', () => {
     const ids = clips.map((clip, i) =>
       posters.register({
         path: clip,
+        mediaType: 'video',
         mtimeMs: i,
         size: 100,
         durationSec: 0,
@@ -214,6 +218,7 @@ describe('createArchivePosters', () => {
     });
     const id = posters.register({
       path: videoPath,
+      mediaType: 'video',
       mtimeMs: 1,
       size: 3,
       durationSec: null,
@@ -237,7 +242,7 @@ describe('createArchivePosters', () => {
       fs.writeFileSync(args.at(-1)!, 'strip');
     });
     const posters = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
-    const registration = { path: videoPath, mtimeMs: 1, size: 2, durationSec: 16 } as const;
+    const registration = { path: videoPath, mediaType: 'video', mtimeMs: 1, size: 2, durationSec: 16 } as const;
     const id = posters.register({ ...registration, availability: 'online' });
     const file = path.join(root, 'previews', `${id}.jpg`);
     await expect(posters.resolvePreview(id)).resolves.toBe(file);
@@ -277,7 +282,7 @@ describe('createArchivePosters', () => {
     const posters = createArchivePosters({
       cacheDir: path.join(root, 'posters'), getTools: async () => TOOLS, runFfmpeg,
     });
-    const id = posters.register({ path: videoPath, mtimeMs: 1, size: 2, durationSec: 5, availability: 'online' });
+    const id = posters.register({ path: videoPath, mediaType: 'video', mtimeMs: 1, size: 2, durationSec: 5, availability: 'online' });
     const file = path.join(root, 'previews', `${id}.jpg`);
     await expect(posters.resolvePreview(id)).resolves.toBe(file);
     expect(runFfmpeg).toHaveBeenCalledTimes(2);
@@ -303,7 +308,7 @@ describe('createArchivePosters', () => {
     const posters = createArchivePosters({
       cacheDir: path.join(root, 'posters'), getTools: async () => TOOLS, runFfmpeg,
     });
-    const id = posters.register({ path: videoPath, mtimeMs: 1, size: 2, durationSec, availability: 'online' });
+    const id = posters.register({ path: videoPath, mediaType: 'video', mtimeMs: 1, size: 2, durationSec, availability: 'online' });
     await expect(posters.resolvePreview(id)).resolves.toBe(path.join(root, 'previews', `${id}.jpg`));
     const args = runFfmpeg.mock.calls[0][1];
     expect(args.filter((arg) => arg === '-i')).toHaveLength(1);
@@ -326,6 +331,7 @@ describe('createArchivePosters', () => {
     const posters = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
     const midId = posters.register({
       path: videoPath,
+      mediaType: 'video',
       mtimeMs: 1000,
       size: 2000,
       durationSec: 20,
@@ -333,6 +339,7 @@ describe('createArchivePosters', () => {
     });
     const shotId = posters.register({
       path: videoPath,
+      mediaType: 'video',
       mtimeMs: 1000,
       size: 2000,
       durationSec: 20,

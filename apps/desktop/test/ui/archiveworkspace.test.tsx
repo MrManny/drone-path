@@ -58,6 +58,7 @@ const MULTI_CLIP_FLIGHT: ArchiveFlightDto = {
   clips: [
     {
       path: `${ONLINE_ROOT}\\DJI_0010.MP4`,
+      mediaType: 'video',
       size: 1024,
       mtimeMs: 1000,
       status: 'ok',
@@ -73,6 +74,7 @@ const MULTI_CLIP_FLIGHT: ArchiveFlightDto = {
     },
     {
       path: `${ONLINE_ROOT}\\DJI_0011.MP4`,
+      mediaType: 'video',
       size: 2048,
       mtimeMs: 2000,
       status: 'ok',
@@ -94,6 +96,7 @@ const OFFLINE_FLIGHT: ArchiveFlightDto = {
   clips: [
     {
       path: `${OFFLINE_ROOT}\\Alps_Ridge.MP4`,
+      mediaType: 'video',
       size: 4096,
       mtimeMs: 3000,
       status: 'ok',

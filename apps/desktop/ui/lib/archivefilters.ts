@@ -275,11 +275,7 @@ export function flightMatchesFilters(
     if (!matchesAvailability) return false;
   }
   if (filters.mediaType !== 'all') {
-    const matchesMediaType =
-      filters.mediaType === 'photo'
-        ? flight.clips.some(({ mediaType }) => mediaType === 'photo')
-        : flight.clips.some(({ mediaType }) => (mediaType ?? 'video') === 'video');
-    if (!matchesMediaType) return false;
+    if (!flight.clips.some(({ mediaType }) => mediaType === filters.mediaType)) return false;
   }
   if (filters.folderRoot.trim() !== '') {
     const root = filters.folderRoot;
@@ -314,7 +310,7 @@ export function narrowFlightClips(
 ): ArchiveFlightDto {
   let clips = flight.clips;
   if (filters.mediaType !== 'all') {
-    clips = clips.filter((clip) => (clip.mediaType ?? 'video') === filters.mediaType);
+    clips = clips.filter((clip) => clip.mediaType === filters.mediaType);
   }
   if (filters.shotType !== '' && shotTypeClipPaths !== null) {
     clips = clips.filter((clip) => shotTypeClipPaths.has(clip.path));

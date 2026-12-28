@@ -9,6 +9,7 @@ afterEach(cleanup);
 
 function makeFlight(): ArchiveFlightDto {
   const baseClip = {
+    mediaType: 'video' as const,
     size: 1000,
     sizeBytes: 1000,
     mtimeMs: 1000,

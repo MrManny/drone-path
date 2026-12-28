@@ -6,6 +6,7 @@ import { archiveSidebar } from '../../ui/lib/archivesidebar.js';
 function makeClip(path: string, cameraCreationTime: string | null): ArchiveFlightClipDto {
   return {
     path,
+    mediaType: 'video',
     size: 1024,
     mtimeMs: 1000,
     status: 'no-gps',

@@ -15,6 +15,7 @@ function makeFlight(overrides: Partial<ArchiveFlightDto> = {}, offline = false):
     clips: [
       {
         path: '/clips/DJI_0001.MP4',
+        mediaType: 'video',
         size: 1000,
         mtimeMs: 1000,
         status: 'ok',
