@@ -1324,20 +1324,32 @@ describe('MCP photo support', () => {
 
     const tools = createToolRegistry(root);
     const listTool = tools.get('archive_list_clips')!;
+    const flightsTool = tools.get('archive_list_flights')!;
     const nearTool = tools.get('archive_find_at_point')!;
 
     const allClips = await listTool.handler({ mediaType: 'all' });
+    expect(allClips.isError).toBeUndefined();
     expect(allClips.structuredContent?.total).toBe(2);
 
     const photosOnly = await listTool.handler({ mediaType: 'photo' });
+    expect(photosOnly.isError).toBeUndefined();
     expect(photosOnly.structuredContent?.total).toBe(1);
     expect((photosOnly.structuredContent?.clips as { mediaType?: string }[])[0].mediaType).toBe('photo');
 
+    const photoFlights = await flightsTool.handler({ mediaType: 'photo' });
+    expect(photoFlights.isError).toBeUndefined();
+    expect(photoFlights.structuredContent?.total).toBe(1);
+    const flights = photoFlights.structuredContent?.flights as { clips: { mediaType?: string }[] }[];
+    expect(flights[0].clips).toHaveLength(1);
+    expect(flights[0].clips[0].mediaType).toBe('photo');
+
     const videosOnly = await listTool.handler({ mediaType: 'video' });
+    expect(videosOnly.isError).toBeUndefined();
     expect(videosOnly.structuredContent?.total).toBe(1);
     expect((videosOnly.structuredContent?.clips as { mediaType?: string }[])[0].mediaType).toBe('video');
 
     const nearPhotos = await nearTool.handler({ lat: 46.6, lon: 14.3, radiusM: 500, mediaType: 'photo' });
+    expect(nearPhotos.isError).toBeUndefined();
     expect(nearPhotos.structuredContent?.count).toBe(1);
     expect((nearPhotos.structuredContent?.hits as { clip: { mediaType?: string } }[])[0].clip.mediaType).toBe('photo');
   });

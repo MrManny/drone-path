@@ -610,9 +610,6 @@ function registerArchiveListClipsTool(sdkServer: SdkMcpServer, ctx: ListToolCont
       },
     },
     toolHandler(ctx.log, async (args) => {
-      if (args.mediaType === 'photo') {
-        throw new Error('archive_list_segments only supports video recordings; photos have no kinematic shot segments');
-      }
       const filters = toListFilters(args);
       const clips = ctx.cachedList('archive_list_clips', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
@@ -641,9 +638,6 @@ function registerArchiveListFlightsTool(sdkServer: SdkMcpServer, ctx: ListToolCo
       },
     },
     toolHandler(ctx.log, async (args) => {
-      if (args.mediaType === 'photo') {
-        throw new Error('archive_list_segments only supports video recordings; photos have no kinematic shot segments');
-      }
       const filters = toListFilters(args);
       const flights = ctx.cachedList('archive_list_flights', filters, () => {
         const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
