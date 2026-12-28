@@ -21,15 +21,17 @@ afterEach(cleanupTmpDirs);
 
 const TOOLS: FfmpegToolPaths = { ffmpeg: '/bin/ffmpeg', ffprobe: '/bin/ffprobe' };
 
-describe('photo thumbnail serving without FFmpeg', () => {
-  it('returns the photo file path directly without invoking FFmpeg or getTools', async () => {
+describe('photo thumbnail serving', () => {
+  it('downscales the photo once into the poster cache without seeking and never builds a preview', async () => {
     const root = tmpDir();
     const cacheDir = path.join(root, 'posters');
     const photoPath = path.join(root, 'DJI_0001.JPG');
     fs.writeFileSync(photoPath, 'fake-jpeg-bytes');
 
     const getTools = vi.fn(async () => TOOLS);
-    const runFfmpeg = vi.fn(async () => {});
+    const runFfmpeg = vi.fn(async (_cmd: string, args: readonly string[]) => {
+      fs.writeFileSync(args.at(-1)!, 'thumb-bytes');
+    });
 
     const posters = createArchivePosters({ cacheDir, getTools, runFfmpeg });
     const id = posters.register({
@@ -39,15 +41,23 @@ describe('photo thumbnail serving without FFmpeg', () => {
       size: 15,
       durationSec: null,
       availability: 'online',
+      seekSec: 3,
     });
 
-    await expect(posters.resolvePoster(id)).resolves.toBe(path.resolve(photoPath));
     await expect(posters.resolvePreview(id)).resolves.toBeNull();
-    expect(getTools).not.toHaveBeenCalled();
     expect(runFfmpeg).not.toHaveBeenCalled();
+
+    const cacheFile = path.join(cacheDir, `${id}.jpg`);
+    await expect(posters.resolvePoster(id)).resolves.toBe(cacheFile);
+    await expect(posters.resolvePoster(id)).resolves.toBe(cacheFile);
+    expect(fs.readFileSync(cacheFile, 'utf8')).toBe('thumb-bytes');
+    expect(runFfmpeg).toHaveBeenCalledTimes(1);
+    const args = runFfmpeg.mock.calls[0][1];
+    expect(args).not.toContain('-ss');
+    expect(args).toEqual(expect.arrayContaining(['-i', path.resolve(photoPath), '-vf', 'scale=320:-2', '-frames:v', '1']));
   });
 
-  it('returns null for offline photos without invoking FFmpeg', async () => {
+  it('returns null for offline photos without a cached thumbnail and without invoking FFmpeg', async () => {
     const root = tmpDir();
     const cacheDir = path.join(root, 'posters');
     const photoPath = path.join(root, 'offline.JPG');
@@ -68,6 +78,30 @@ describe('photo thumbnail serving without FFmpeg', () => {
     await expect(posters.resolvePoster(id)).resolves.toBeNull();
     expect(getTools).not.toHaveBeenCalled();
     expect(runFfmpeg).not.toHaveBeenCalled();
+  });
+
+  it('returns null when FFmpeg cannot decode the photo', async () => {
+    const root = tmpDir();
+    const cacheDir = path.join(root, 'posters');
+    const photoPath = path.join(root, 'DJI_0002.DNG');
+    fs.writeFileSync(photoPath, 'raw-bytes');
+
+    const runFfmpeg = vi.fn(async () => {
+      throw new Error('unsupported codec');
+    });
+
+    const posters = createArchivePosters({ cacheDir, getTools: async () => TOOLS, runFfmpeg });
+    const id = posters.register({
+      path: photoPath,
+      mediaType: 'photo',
+      mtimeMs: 1,
+      size: 9,
+      durationSec: null,
+      availability: 'online',
+    });
+
+    await expect(posters.resolvePoster(id)).resolves.toBeNull();
+    expect(fs.existsSync(path.join(cacheDir, `${id}.jpg`))).toBe(false);
   });
 });
 

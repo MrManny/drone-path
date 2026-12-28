@@ -75,8 +75,8 @@ function positiveDuration(durationSec: number | null): number {
   return durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
 }
 
-function posterArgs({ videoPath, durationSec, seekSec }: PosterEntry): string[] {
-  const targetSeek = seekSec ?? positiveDuration(durationSec) / 2;
+function posterArgs({ videoPath, mediaType, durationSec, seekSec }: PosterEntry): string[] {
+  const targetSeek = mediaType === 'photo' ? 0 : seekSec ?? positiveDuration(durationSec) / 2;
   return [
     ...(targetSeek > 0 ? ['-ss', targetSeek.toFixed(3)] : []),
     '-i', videoPath, '-vf', 'scale=320:-2',
@@ -180,11 +180,7 @@ export function createArchivePosters(options: ArchivePostersOptions): ArchivePos
     if (!POSTER_ID_RE.test(posterId)) return null;
 
     const entry = registry.get(posterId);
-    if (entry?.mediaType === 'photo') {
-      if (kind === 'preview') return null;
-      if (entry.availability === 'offline' || !(await isFile(entry.videoPath))) return null;
-      return entry.videoPath;
-    }
+    if (kind === 'preview' && entry?.mediaType === 'photo') return null;
 
     const cacheFile = path.join(kind === 'poster' ? cacheDir : previewDir, `${posterId}.jpg`);
     if (await isFile(cacheFile)) return cacheFile;
