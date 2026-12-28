@@ -42,14 +42,11 @@ function exportFlights(
   }
   const redact = redactLaunchM > 0;
   const segmentFilter = segmentFilterOf(filters);
-  const selectedFlightIds = flightIds === undefined ? undefined : new Set(flightIds);
-  const selectedClipKeys = clipKeys === undefined ? undefined : new Set(clipKeys);
   return withArchiveStore(db, (store) => {
     const { clips, endpoints } = store.readExportCandidates(
       filters.bbox, filters.availability,
-      ({ key, record, flight }) => (selectedFlightIds === undefined || selectedFlightIds.has(flight.flightId)) &&
-        (selectedClipKeys === undefined || selectedClipKeys.has(key)) && matchesMetadata(record, filters),
-      { redact, includeGaze: includeGaze && !redact },
+      ({ record }) => matchesMetadata(record, filters),
+      { redact, includeGaze: includeGaze && !redact, flightIds, clipKeys },
       segmentFilter,
       filters.tags,
     );

@@ -65,6 +65,10 @@ export interface PointShotCandidate {
 }
 
 interface ClipQuery extends ClipFilter {
+  /** Restrict to clips of these flights. */
+  flightIds?: readonly string[];
+  /** Restrict to these clip keys. */
+  clipKeys?: readonly string[];
   /** Widen the bbox match to clips whose great-circle arcs may cross it. */
   includeArcs?: boolean;
   /** Select overview records (decimated track) instead of full tracks. */
@@ -766,23 +770,32 @@ export class ArchiveStore {
     return clips.filter(this.viewportMatcher(query.bbox, clips, query.overviewOnly));
   }
 
+  /** `flightIds`/`clipKeys` narrow the read in SQL; `matches` then filters the decoded clips. */
   readExportCandidates(
     bbox: Bbox | undefined, availability: IndexedClip['availability'] | undefined,
-    matches: (clip: IndexedFlightClip) => boolean, options: { includeGaze: boolean; redact: boolean },
+    matches: (clip: IndexedFlightClip) => boolean,
+    options: { includeGaze: boolean; redact: boolean; flightIds?: readonly string[]; clipKeys?: readonly string[] },
     segmentFilter?: SegmentFilter,
     tags?: readonly string[],
   ) {
+    const { flightIds, clipKeys } = options;
     return this.transaction('BEGIN', () => {
-      const clips = this.selectClipViewport({ bbox, availability, segmentFilter, tags }).filter(matches);
+      const clips = this.selectClipViewport({ bbox, availability, segmentFilter, tags, flightIds, clipKeys }).filter(matches);
       const endpoints = options.redact ? this.readLaunchEndpoints(new Set(clips.map(({ flight }) => flight.flightId))) : [];
+      const gaze = options.includeGaze ? this.readGazeByClip(clips.map(({ key }) => key)) : new Map<string, GazeSample[]>();
       return {
         endpoints,
-        clips: clips.map((clip) => ({
-          ...clip,
-          gaze: options.includeGaze ? this.readClipGaze(clip.key) : [],
-        })),
+        clips: clips.map((clip) => ({ ...clip, gaze: gaze.get(clip.key) ?? [] })),
       };
     });
+  }
+
+  private readGazeByClip(keys: readonly string[]): Map<string, GazeSample[]> {
+    if (keys.length === 0) return new Map();
+    const rows = this.all<{ clip_key: string; samples_json: string }>(`
+      SELECT clip_key, samples_json FROM clip_gaze WHERE clip_key IN (SELECT value FROM json_each(?))
+    `, JSON.stringify(keys));
+    return new Map(rows.map(({ clip_key, samples_json }) => [clip_key, JSON.parse(samples_json) as GazeSample[]]));
   }
 
   private readLaunchEndpoints(flightIds: ReadonlySet<string>): LatLon[] {
@@ -1277,9 +1290,17 @@ export class ArchiveStore {
   }
 
   private clipFilterClauses(
-    { bbox, availability, segmentFilter, tags, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
+    { bbox, availability, segmentFilter, tags, flightIds, clipKeys, includeArcs = false }: Omit<ClipQuery, 'overviewOnly' | 'tracklessOnly'>,
   ): { clauses: string[]; values: SQLInputValue[] } {
     const { clauses, values } = clipAttributeClauses({ availability });
+    if (flightIds !== undefined) {
+      clauses.push('clips.clip_key IN (SELECT clip_key FROM clip_flights WHERE flight_id IN (SELECT value FROM json_each(?)))');
+      values.push(JSON.stringify(flightIds));
+    }
+    if (clipKeys !== undefined) {
+      clauses.push('clips.clip_key IN (SELECT value FROM json_each(?))');
+      values.push(JSON.stringify(clipKeys));
+    }
     if (bbox !== undefined) {
       const ranges = longitudeRanges(bbox);
       const longitude = ranges.map(() => '(clips.min_lon <= ? AND clips.max_lon >= ?)').join(' OR ');
