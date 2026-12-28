@@ -15,16 +15,18 @@ function session(id: number, filePath: string, offline = false): UseWorkspaceMod
 function mount(initial: Partial<UseWorkspaceModeOptions> = {}) {
   const pause = vi.fn();
   const onOpenClip = vi.fn();
+  const onReturnToMap = vi.fn();
   const options: UseWorkspaceModeOptions = {
     loaded: null,
     openState: { kind: 'idle' },
     onOpenClip,
+    onReturnToMap,
     playerControlsRef: { current: { pause } as unknown as PlayerViewControls },
     ...initial,
   };
   const hook = renderHook((props: UseWorkspaceModeOptions) => useWorkspaceMode(props), { initialProps: options });
   const rerender = (next: Partial<UseWorkspaceModeOptions>) => hook.rerender({ ...options, ...next });
-  return { hook, rerender, pause, onOpenClip };
+  return { hook, rerender, pause, onOpenClip, onReturnToMap };
 }
 
 describe('useWorkspaceMode', () => {
@@ -49,6 +51,44 @@ describe('useWorkspaceMode', () => {
     act(() => hook.result.current.changeMode('share'));
     expect(pause).toHaveBeenCalledTimes(1);
     expect(hook.result.current.mode).toBe('share');
+  });
+
+  it('returns to Atlas from the Player by pausing and unloading the recording', () => {
+    const { hook, pause, onReturnToMap } = mount({ loaded: session(1, 'a.MP4') });
+    act(() => hook.result.current.setMode('player'));
+    act(() => hook.result.current.returnToAtlas());
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(onReturnToMap).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.mode).toBe('atlas');
+  });
+
+  it('restores the Atlas list scroll and focus after Back to Atlas', () => {
+    const stage = document.createElement('div');
+    const list = document.createElement('div');
+    const clip = document.createElement('button');
+    clip.dataset.archiveClip = 'a.MP4';
+    list.append(clip);
+    stage.append(list);
+    document.body.append(stage);
+    try {
+      const { hook, rerender } = mount();
+      hook.result.current.stageRef.current = stage;
+      hook.result.current.listRef.current = list;
+      list.scrollTop = 120;
+      clip.focus();
+      act(() => hook.result.current.openFromArchive('a.MP4'));
+      rerender({ loaded: session(1, 'a.MP4') });
+      expect(hook.result.current.mode).toBe('player');
+      list.scrollTop = 0;
+      clip.blur();
+      act(() => hook.result.current.returnToAtlas());
+      rerender({ loaded: null });
+      expect(hook.result.current.mode).toBe('atlas');
+      expect(list.scrollTop).toBe(120);
+      expect(document.activeElement).toBe(clip);
+    } finally {
+      stage.remove();
+    }
   });
 
   it('opens Map Studio on the loaded recording', () => {

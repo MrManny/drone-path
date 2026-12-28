@@ -99,13 +99,20 @@ export function ArchiveWorkspace({
     mode,
     setMode,
     changeMode,
+    returnToAtlas,
     studioRequest,
     stageRef,
     listRef,
     openFromArchive,
     openMapStudio,
     openMapStudioForClip,
-  } = useWorkspaceMode({ loaded, openState, onOpenClip, playerControlsRef });
+  } = useWorkspaceMode({
+    loaded,
+    openState,
+    onOpenClip,
+    onReturnToMap,
+    playerControlsRef,
+  });
 
   const [railTab, setRailTab] = useState<AtlasRailTab>('flights');
   const [showCameraCones, setShowCameraCones] = useState(true);
@@ -454,10 +461,7 @@ export function ArchiveWorkspace({
                 flight={flightOfClip(flights, loaded.value.filePath) ?? null}
                 mapMode={mapMode}
                 onChangeMapMode={setMapMode}
-                onReturnToAtlas={() => {
-                  onReturnToMap();
-                  setMode('atlas');
-                }}
+                onReturnToAtlas={returnToAtlas}
                 onSelectClip={(clipPath) => openFromArchive(clipPath)}
                 onOpenRecording={onOpen}
                 onExportTelemetry={onExportTelemetry}
@@ -496,10 +500,7 @@ export function ArchiveWorkspace({
                     <button
                       type="button"
                       className="primary"
-                      onClick={() => {
-                        onReturnToMap();
-                        setMode('atlas');
-                      }}
+                      onClick={returnToAtlas}
                     >
                       <MapIcon size={15} aria-hidden="true" />
                       <span>{t('shell.browseAtlas')}</span>
