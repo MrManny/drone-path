@@ -103,7 +103,7 @@ describe('normalizeOverrides', () => {
     expect(normalizeOverrides({ outDir: undefined, zoom: undefined }, 'test')).toEqual({});
   });
 
-  it.each(['outDir', 'trailColor', 'browser', 'ffmpeg', 'ffprobe', 'trackOut'] as const)(
+  it.each(['outDir', 'trailColor', 'ffmpeg', 'ffprobe', 'trackOut'] as const)(
     'normalizes null and empty string to null for nullable key %s',
     (key) => {
       expect(normalizeOverrides({ [key]: null }, 'test')).toEqual({ [key]: null });
@@ -407,7 +407,7 @@ describe('parseExportRequest', () => {
 });
 
 describe('export request boundary', () => {
-  const base = { ...DEFAULT_CONFIG, outDir: '/recs', tileCache: '/main/cache', browser: null, workers: 4 };
+  const base = { ...DEFAULT_CONFIG, outDir: '/recs', tileCache: '/main/cache', workers: 4 };
   const modalSnapshot = { ...DEFAULT_CONFIG, width: 768, height: 768, tileCache: '' };
 
   it('accepts the modal payload', () => {
@@ -442,8 +442,9 @@ describe('export request boundary', () => {
       },
       base,
     );
+    expect(request.config).not.toHaveProperty('browser');
     expect(request.config).toMatchObject({
-      tileCache: '/main/cache', browser: null, workers: 4, outDir: '/recs',
+      tileCache: '/main/cache', workers: 4, outDir: '/recs',
       ffmpeg: null, ffprobe: null, trackOut: null,
     });
   });

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { planView } from '../src/plan.js';
-import { buildPageHtml, buildSceneData } from '../src/render-page.js';
+import { buildSceneData } from '../src/render-page.js';
 import { serializeGpx } from 'drone-path-core/track-gpx';
 import { buildTrack } from 'drone-path-core/track';
 import {
@@ -128,7 +128,7 @@ describe('prepareSession', () => {
     const prep = await prepareSession(VIDEO, config, () => {}, { deps });
     const opts = recordingPageOpts(prep, config);
     const preview = buildSceneData(opts, 'app://bundle/tiles');
-    const pageData = JSON.parse(/window\.__DATA = (\{.*\});/.exec(buildPageHtml(opts))![1]);
+    const pageData = buildSceneData(opts, '');
 
     expect(preview.speed.slice(0, 25)).toEqual([
       ...Array(12).fill(0), ...Array(12).fill(1.2), 2.4,

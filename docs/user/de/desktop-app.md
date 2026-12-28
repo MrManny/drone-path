@@ -122,8 +122,6 @@ Aktiviere **Gebäude & Bäume** (standardmäßig aus), um den Flug im Verhältni
 2. Wähle unter **Export** Größe, **Qualität / Codec** (H.264 oder H.265), **Ausgabeordner** und optional eine begleitende Flugspur.
 3. Starte den Rendervorgang. Der Fortschritt erscheint direkt im Inspektor und nennt nach Abschluss die Ausgabedatei.
 
-Zum Rendern brauchst du Chrome, Edge oder Playwright Chromium. Siehe [Voraussetzungen](getting-started.md#voraussetzungen).
-
 ![Map-Studio-Inspektor im Exportbereich mit Größe, Qualität / Codec, Ausgabeordner und Render-Schaltfläche](../../images/app-export-form.jpg)
 
 ## Telemetrie exportieren

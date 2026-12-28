@@ -23,8 +23,7 @@ node packages/cli/bin/drone-path.mjs "my-flight.mp4"
 - **Node.js 24 or 26**
 - **ffmpeg + ffprobe** for telemetry extraction and video encoding: bundled with the desktop app and the npm package, overridable with `--ffmpeg <path>` / `--ffprobe <path>`, and looked up on `PATH` as a fallback.
   - Installing (including a first `npx drone-path` run) downloads the binaries in a postinstall step (~250 MB for both tools).
-  - With `--omit=optional` or offline installs the `PATH` fallback applies: `winget install Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS, `apt install ffmpeg` on Linux.
-- **Google Chrome or Microsoft Edge** for rendering video — from the CLI and from the desktop app's **Export map video…**. With neither browser installed, `npx playwright install chromium` works too. Any Chromium executable can be forced with `--browser <path>`.
+  - If the bundled tools are unavailable after an offline install, Drone Path looks for them on `PATH`. To use the tools on `PATH` instead of the bundled copies, pass `--ffmpeg ffmpeg` and `--ffprobe ffprobe`. Install them with `winget install Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS, or `apt install ffmpeg` on Linux.
 - **Internet on the first run**: map tiles are fetched and then cached permanently (see [Tiles and attribution](tiles-and-attribution.md)).
 
 ## Quick start

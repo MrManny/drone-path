@@ -122,8 +122,6 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 2. Under **Export**, choose **Size**, **Quality / Codec** (H.264 or H.265), **Output folder**, and an optional **Sidecar flight track**.
 3. Click **Render Map Video**. Progress appears in the inspector and names the output file when rendering finishes.
 
-Rendering requires Chrome, Edge, or Playwright Chromium; see [Requirements](getting-started.md#requirements).
-
 ![Map Studio inspector scrolled to the Export section with Size, Quality / Codec, Output folder, Sidecar flight track, and Render Map Video](../images/app-export-form.jpg)
 
 ## Exporting telemetry

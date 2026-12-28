@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -6,9 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
-const { ffmpegDownloadExclusions, verifyBackendModules, verifyPackageDependencies } = createRequire(import.meta.url)('../build/verify-asar.cjs') as {
+const requireAtTest = createRequire(import.meta.url);
+const verifyScript = requireAtTest.resolve('../build/verify-asar.cjs');
+const { ffmpegDownloadExclusions, verifyBackendModules, verifyNativeCanvas, verifyPackageDependencies } = requireAtTest(verifyScript) as {
   ffmpegDownloadExclusions: (appDirectory: string) => string[];
   verifyBackendModules: (archive: string) => Promise<void>;
+  verifyNativeCanvas: (archive: string) => void;
   verifyPackageDependencies: (appDirectory: string, archive: string) => string[];
 };
 
@@ -71,6 +75,49 @@ function fixture() {
 }
 
 afterEach(cleanupTmpDirs);
+
+describe('desktop ASAR native Canvas', () => {
+  const wrapper = path.dirname(requireAtTest.resolve('@napi-rs/canvas'));
+  requireAtTest('@napi-rs/canvas');
+  const native = Object.keys(requireAtTest.cache).find((file) =>
+    file.endsWith('.node') && path.basename(path.dirname(file)).startsWith('canvas-'),
+  )!;
+
+  function canvasFixture() {
+    const { archive } = fixture();
+    const scope = path.join(archive, 'node_modules', '@napi-rs');
+    fs.cpSync(wrapper, path.join(scope, 'canvas'), { recursive: true });
+    const bindingDirectory = path.join(scope, path.basename(path.dirname(native)));
+    fs.mkdirSync(bindingDirectory);
+    fs.copyFileSync(path.join(path.dirname(native), 'package.json'), path.join(bindingDirectory, 'package.json'));
+    const binary = path.join(bindingDirectory, path.basename(native));
+    const unpacked = path.join(archive + '.unpacked', path.relative(archive, binary));
+    return { archive, binary, unpacked };
+  }
+
+  it('requires the matching native canvas package', () => {
+    const { archive, binary } = canvasFixture();
+    fs.rmSync(path.dirname(binary), { recursive: true });
+    expect(() => verifyNativeCanvas(archive)).toThrow(/no canvas binding for/);
+  });
+
+  it('rejects a canvas binary that is not unpacked', () => {
+    const { archive } = canvasFixture();
+    expect(() => verifyNativeCanvas(archive)).toThrow(/must unpack the canvas binary/);
+  });
+
+  it('loads the packaged native canvas binding', () => {
+    const { archive, binary, unpacked } = canvasFixture();
+    fs.mkdirSync(path.dirname(unpacked), { recursive: true });
+    fs.copyFileSync(native, unpacked, fs.constants.COPYFILE_FICLONE);
+    // This fixture uses a directory in place of ASAR-aware Electron fs.
+    fs.linkSync(unpacked, binary);
+    // Windows locks a loaded .node file until its process exits, so load it in
+    // a child process to let the temporary fixture be removed afterwards.
+    const script = `require(${JSON.stringify(verifyScript)}).verifyNativeCanvas(${JSON.stringify(archive)})`;
+    expect(() => execFileSync(process.execPath, ['-e', script], { stdio: 'pipe' })).not.toThrow();
+  });
+});
 
 describe('desktop ASAR backend module resolution', () => {
   it.each([

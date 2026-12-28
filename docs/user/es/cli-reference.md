@@ -19,13 +19,11 @@ Las opciones omitidas en el [archivo de configuración](config-file.md) toman lo
 | `trailColor` | `--trail-color <hex>` | — | Color del rastro en hexadecimal RGB o RGBA (p. ej., e63946 o #e63946cc). Por defecto se usa el color del estilo del mapa |
 | `hud` | `--hud <list>` | `heading` | Lista separada por comas de heading,alt,speed o none (alt se oculta si falta la altitud) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Formato del rumbo cuando se muestra (Valores: arrow, degrees) |
-| `workers` | `--workers <n>` | `4` | Páginas del navegador en paralelo |
-| `capture` | `--capture <mode>` | `jpeg` | Modo de captura de fotogramas (canvas está en espera) (Valores: jpeg, png) |
+| `workers` | `--workers <n>` | `4` | Procesos de renderizado en paralelo |
 | `codec` | `--codec <name>` | `h264` | Códec de vídeo en contenedor MP4 (Valores: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Calidad de codificación (Valores: near-lossless, high, medium, low) |
 | `preset` | `--preset <name>` | `medium` | Velocidad de codificación (Valores: medium, veryfast) |
 | `tileCache` | `--tile-cache <dir>` | — | Directorio de caché de teselas (por defecto, la caché del usuario) |
-| `browser` | `--browser <path>` | — | Ejecutable de Chromium, Chrome o Edge (por defecto, Chrome o Edge del sistema) |
 | `ffmpeg` | `--ffmpeg <path>` | — | Ejecutable de ffmpeg (primero el incluido y luego PATH) |
 | `ffprobe` | `--ffprobe <path>` | — | Ejecutable de ffprobe (primero el incluido y luego PATH) |
 | `skipExisting` | `--skip-existing` | off | Omite las grabaciones cuya salida ya existe y coincide con el origen |

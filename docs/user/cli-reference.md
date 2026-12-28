@@ -20,13 +20,11 @@ below. Run `npx drone-path --help` for terminal help.
 | `trailColor` | `--trail-color <hex>` | — | trail color as hex, RGB or RGBA (e.g. e63946 or #e63946cc; default: the map style's color) |
 | `hud` | `--hud <list>` | `heading` | comma list of heading,alt,speed - or none (alt hides when unavailable) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | heading readout format when heading is shown (choices: arrow, degrees) |
-| `workers` | `--workers <n>` | `4` | parallel browser pages |
-| `capture` | `--capture <mode>` | `jpeg` | frame capture mode (canvas is parked) (choices: jpeg, png) |
+| `workers` | `--workers <n>` | `4` | parallel render workers |
 | `codec` | `--codec <name>` | `h264` | video codec (mp4 container) (choices: h264, h265) |
 | `quality` | `--quality <level>` | `high` | encoding quality (choices: near-lossless, high, medium, low) |
 | `preset` | `--preset <name>` | `medium` | encoding speed (choices: medium, veryfast) |
 | `tileCache` | `--tile-cache <dir>` | — | tile cache directory (default: per-user cache dir) |
-| `browser` | `--browser <path>` | — | Chromium/Chrome/Edge executable (default: system Chrome/Edge) |
 | `ffmpeg` | `--ffmpeg <path>` | — | ffmpeg executable (default: embedded binary, then PATH) |
 | `ffprobe` | `--ffprobe <path>` | — | ffprobe executable (default: embedded binary, then PATH) |
 | `skipExisting` | `--skip-existing` | off | skip recordings whose output already exists and matches the source |

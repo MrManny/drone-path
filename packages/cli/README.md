@@ -27,10 +27,9 @@ footage in a video editor.
   sidecar when the recording has no CAM-meta stream.
 - **FFmpeg and FFprobe:** normally downloaded as an optional npm dependency. If
   they aren't installed with the package, put both tools on your `PATH`.
-- **For rendering:** a Chromium browser such as Google Chrome or Microsoft Edge,
-  and an internet connection to fetch uncached map tiles. See
+- **For rendering:** an internet connection to fetch uncached map tiles. See
   [Getting started](https://github.com/MrManny/drone-path/blob/main/docs/user/getting-started.md)
-  for browser and FFmpeg setup options.
+  for FFmpeg setup options.
 
 ## Quick start
 

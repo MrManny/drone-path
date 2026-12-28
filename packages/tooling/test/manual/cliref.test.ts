@@ -30,13 +30,18 @@ describe('generateCliReference', () => {
   });
 
   it('marks empty defaults and boolean defaults', () => {
-    expect(text).toContain('| `browser` | `--browser <path>` | — |');
+    expect(text).toContain('| `ffmpeg` | `--ffmpeg <path>` | — |');
     expect(text).toContain('| `quiet` | `-q, --quiet` | off |');
   });
 
   it('lists enum choices', () => {
     expect(text).toContain('(choices: satellite, topo)');
-    expect(text).toContain('(choices: jpeg, png)');
+    expect(text).toContain('(choices: h264, h265)');
+  });
+
+  it('omits retired options', () => {
+    expect(text).not.toContain('--capture');
+    expect(text).not.toContain('--browser');
   });
 
   it('is deterministic', () => {

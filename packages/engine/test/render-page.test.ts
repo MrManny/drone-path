@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPageHtml, buildSceneData, planPageOpts } from '../src/render-page.js';
+import { buildSceneData, planPageOpts } from '../src/render-page.js';
 import type { RenderPageOpts } from '../src/render-page.js';
 import type { Bbox } from 'drone-path-core/geo';
 
@@ -24,12 +24,6 @@ function baseOpts(overrides: Partial<RenderPageOpts> = {}): RenderPageOpts {
     decimated: { lat: [46.61, 46.612], lon: [14.26, 14.262], frame: [0, 2] },
     ...overrides,
   };
-}
-
-function dataOf(html: string): Record<string, unknown> {
-  const m = /window\.__DATA = (\{.*\});/.exec(html);
-  expect(m, 'page embeds __DATA').toBeTruthy();
-  return JSON.parse((m as RegExpExecArray)[1]) as Record<string, unknown>;
 }
 
 describe('buildSceneData', () => {
@@ -125,39 +119,15 @@ describe('planPageOpts', () => {
   });
 });
 
-describe('buildPageHtml (headless)', () => {
-  it('mounts the Canvas2D export compositor with no Leaflet or app chrome', () => {
-    const html = buildPageHtml(baseOpts());
-    expect(html).toContain('<canvas id="export-canvas"></canvas>');
-    expect(html).not.toContain('/leaflet/leaflet.js');
-    expect(html).toContain('<title>flight map</title>');
-    expect(html).not.toContain('<video');
-    expect(html).not.toContain('id="controls"');
-    expect(html).not.toContain('/api/pick');
-    expect(html).not.toContain('requestVideoFrameCallback');
-  });
-
-  it('imports the Canvas2D export compositor and bridges the capture globals', () => {
-    const html = buildPageHtml(baseOpts());
-    expect(html).toContain("import { bootExportCompositor } from '/renderer/export-compositor.js'");
-    expect(html).toContain("bootExportCompositor(document.getElementById('export-canvas'), D)");
-    expect(html).toContain('window.__captureFrame = function (i, format, token)');
-    expect(html).toContain('compositor.ready.then(function () { window.__READY = true; })');
-  });
-
-  it('passes the scene data and the decimated trail arrays through to the page', () => {
-    const data = dataOf(buildPageHtml(baseOpts()));
-    expect(data['tileUrl']).toBe('/tiles/satellite/{z}/{x}/{y}.png');
+describe('buildSceneData export channels', () => {
+  it('preserves the frame and decimated trail arrays', () => {
+    const data = buildSceneData(baseOpts(), '');
+    expect(data['tileUrl']).toBe('/satellite/{z}/{x}/{y}.png');
     expect(data['style']).toBe('satellite');
     expect(data['trailLat']).toEqual([46.61, 46.612]);
     expect(data['trailLon']).toEqual([14.26, 14.262]);
     expect(data['trailFrame']).toEqual([0, 2]);
     expect(data['lat']).toEqual([46.61, 46.611, 46.612]);
     expect(data['lon']).toEqual([14.26, 14.261, 14.262]);
-  });
-
-  it('escapes "</" in the inlined JSON', () => {
-    const html = buildPageHtml(baseOpts({ attribution: 'x</script>y' }));
-    expect(html).toContain('x\\u003c/script>y');
   });
 });

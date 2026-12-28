@@ -19,13 +19,11 @@ Für fehlende Optionen in der [Konfigurationsdatei](config-file.md) gelten die f
 | `trailColor` | `--trail-color <hex>` | — | Spurfarbe als RGB- oder RGBA-Hexwert (z. B. e63946 oder #e63946cc), sonst Farbe des Kartenstils |
 | `hud` | `--hud <list>` | `heading` | Kommagetrennte Liste aus heading,alt,speed oder none (alt entfällt bei fehlenden Daten) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Anzeigeformat des Kurses (Auswahl: arrow, degrees) |
-| `workers` | `--workers <n>` | `4` | Parallele Browserseiten |
-| `capture` | `--capture <mode>` | `jpeg` | Bildaufnahmeformat (canvas ist zurückgestellt) (Auswahl: jpeg, png) |
+| `workers` | `--workers <n>` | `4` | Parallele Render-Worker |
 | `codec` | `--codec <name>` | `h264` | Videocodec im MP4-Container (Auswahl: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Kodierqualität (Auswahl: near-lossless, high, medium, low) |
 | `preset` | `--preset <name>` | `medium` | Kodiergeschwindigkeit (Auswahl: medium, veryfast) |
 | `tileCache` | `--tile-cache <dir>` | — | Ordner für den Kachelcache (Standard ist der benutzerspezifische Cache) |
-| `browser` | `--browser <path>` | — | Programmdatei für Chromium, Chrome oder Edge (standardmäßig Chrome oder Edge des Systems) |
 | `ffmpeg` | `--ffmpeg <path>` | — | ffmpeg-Programmdatei (zuerst mitgelieferte Version, dann PATH) |
 | `ffprobe` | `--ffprobe <path>` | — | ffprobe-Programmdatei (zuerst mitgelieferte Version, dann PATH) |
 | `skipExisting` | `--skip-existing` | off | Aufnahmen überspringen, wenn die vorhandene Ausgabe zur Quelle passt |

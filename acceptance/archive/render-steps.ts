@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import { Given, Then, When } from '@cucumber/cucumber';
@@ -36,15 +35,6 @@ interface GpxTrackPoint {
 
 function tileCacheDirFor(dbPath: string): string {
   return path.join(path.dirname(dbPath), 'tile-cache');
-}
-
-function userPlaywrightBrowsersPath(): string {
-  const home = os.homedir();
-  if (process.platform === 'win32') {
-    return path.join(process.env['LOCALAPPDATA'] ?? path.join(home, 'AppData', 'Local'), 'ms-playwright');
-  }
-  if (process.platform === 'darwin') return path.join(home, 'Library', 'Caches', 'ms-playwright');
-  return path.join(process.env['XDG_CACHE_HOME'] ?? path.join(home, '.cache'), 'ms-playwright');
 }
 
 function routeBbox(route: readonly RouteWaypoint[]): Bbox {
@@ -153,14 +143,13 @@ Given(
 );
 
 When('I run the render command {string}', function (this: ArchiveWorld, command: string) {
-  const { dbPath, env } = this.driver.mcpLaunch();
+  const { dbPath } = this.driver.mcpLaunch();
   const args = splitCommandLine(command);
   assert.ok(args.length > 0, 'expected render command arguments');
   this.lastCommand = this.driver.runCli('render', args, {
     timeoutMs: RENDER_TIMEOUT_MS,
     extraEnv: {
       DRONEPATH_TILE_CACHE: tileCacheDirFor(dbPath),
-      PLAYWRIGHT_BROWSERS_PATH: env['PLAYWRIGHT_BROWSERS_PATH'] ?? userPlaywrightBrowsersPath(),
     },
   });
 });

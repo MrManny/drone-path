@@ -11,8 +11,10 @@ import {
   CONFIG_FILE_OPTION,
   CONFIG_OPTIONS,
   OVERRIDE_NORMALIZERS,
+  RETIRED_RENDER_OPTIONS,
   TELEMETRY_JSON_ALIAS,
   cliDefaultOf,
+  retiredRenderWarning,
 } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
 import type { ConfigOverrides, RenderConfig, TrackOutSpelling } from 'drone-path-engine/config';
@@ -53,6 +55,7 @@ export function buildProgram(): Command {
     program.addOption(option);
   }
   program.addOption(new Option(TELEMETRY_JSON_ALIAS.flags, TELEMETRY_JSON_ALIAS.help));
+  for (const { flags } of RETIRED_RENDER_OPTIONS) program.addOption(new Option(flags).hideHelp());
   program.option(CONFIG_FILE_OPTION.flags, CONFIG_FILE_OPTION.help);
   return program.addHelpText(
     'after',
@@ -86,6 +89,9 @@ function collectOverrides(
     const flag = longFlagOf(row.cli.flags);
     const raw = row.cli.parse ? row.cli.parse(opts[row.key]) : opts[row.key];
     Object.assign(cli, row.normalize(raw, flag));
+  }
+  for (const { key, flags } of RETIRED_RENDER_OPTIONS) {
+    if (givenOnCommandLine(program, key)) onDeprecated(retiredRenderWarning(longFlagOf(flags)));
   }
   const hasAlias = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.inputKey);
   const hasCanonical = givenOnCommandLine(program, TELEMETRY_JSON_ALIAS.key);

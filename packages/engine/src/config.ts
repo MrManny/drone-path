@@ -7,8 +7,6 @@ export const MAP_STYLE_VALUES = ['satellite', 'topo'] as const;
 export type MapStyle = (typeof MAP_STYLE_VALUES)[number];
 const VIEW_MODE_VALUES = ['follow', 'overview'] as const;
 export type ViewMode = (typeof VIEW_MODE_VALUES)[number];
-const CAPTURE_FORMAT_VALUES = ['jpeg', 'png'] as const;
-export type CaptureFormat = (typeof CAPTURE_FORMAT_VALUES)[number];
 export const CODEC_VALUES = ['h264', 'h265'] as const;
 export type Codec = (typeof CODEC_VALUES)[number];
 export const QUALITY_VALUES = ['near-lossless', 'high', 'medium', 'low'] as const;
@@ -37,12 +35,10 @@ export interface RenderConfig extends FfmpegToolOverrides {
   hud: HudLayout;
   headingFormat: HeadingFormat;
   workers: number;
-  capture: CaptureFormat;
   codec: Codec;
   quality: Quality;
   preset: EncoderPreset;
   tileCache: string;
-  browser: string | null;
   skipExisting: boolean;
   recurse: boolean;
   trackOut: string | null;
@@ -221,12 +217,10 @@ export const OVERRIDE_NORMALIZERS = {
   hud: (v, name) => ({ hud: parseHud(parseValue(stringValue(name), v)) }),
   headingFormat: (v, name) => ({ headingFormat: parseValue(enumValue(name, HEADING_FORMAT_VALUES), v) }),
   workers: (v, name) => ({ workers: parseValue(numberValue(name), v) }),
-  capture: (v, name) => ({ capture: parseValue(enumValue(name, CAPTURE_FORMAT_VALUES), v) }),
   codec: (v, name) => ({ codec: parseValue(enumValue(name, CODEC_VALUES), v) }),
   quality: (v, name) => ({ quality: parseValue(enumValue(name, QUALITY_VALUES), v) }),
   preset: (v, name) => ({ preset: parseValue(enumValue(name, ENCODER_PRESET_VALUES), v) }),
   tileCache: (v, name) => ({ tileCache: parseValue(stringValue(name), v) }),
-  browser: (v, name) => ({ browser: parseValue(nullableStringValue(name), v) }),
   ffmpeg: (v, name) => ({ ffmpeg: parseValue(nullableStringValue(name), v) }),
   ffprobe: (v, name) => ({ ffprobe: parseValue(nullableStringValue(name), v) }),
   skipExisting: (v, name) => ({ skipExisting: parseValue(boolValue(name), v) }),
@@ -321,15 +315,9 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
   },
   {
     key: 'workers',
-    cli: { flags: '--workers <n>', help: 'parallel browser pages', parse: cliNumber },
+    cli: { flags: '--workers <n>', help: 'parallel render workers', parse: cliNumber },
     default: 4,
     normalize: OVERRIDE_NORMALIZERS.workers,
-  },
-  {
-    key: 'capture',
-    cli: { flags: '--capture <mode>', help: 'frame capture mode (canvas is parked)', choices: CAPTURE_FORMAT_VALUES },
-    default: 'jpeg',
-    normalize: OVERRIDE_NORMALIZERS.capture,
   },
   {
     key: 'codec',
@@ -354,12 +342,6 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
     cli: { flags: '--tile-cache <dir>', help: 'tile cache directory (default: per-user cache dir)' },
     default: '',
     normalize: OVERRIDE_NORMALIZERS.tileCache,
-  },
-  {
-    key: 'browser',
-    cli: { flags: '--browser <path>', help: 'Chromium/Chrome/Edge executable (default: system Chrome/Edge)' },
-    default: null,
-    normalize: OVERRIDE_NORMALIZERS.browser,
   },
   {
     key: 'ffmpeg',
@@ -498,6 +480,22 @@ export function retiredZoomWarning(option: string): string {
   return `deprecated option ${option} is ignored: automatic opening and closing zoom has been removed`;
 }
 
+// Options made obsolete by the native renderer stay accepted, ignored with a
+// warning, through one deprecation window so existing commands and config
+// files keep working. They are hidden from help and the reference.
+export const RETIRED_RENDER_OPTIONS = [
+  { key: 'capture', flags: '--capture <mode>', reason: 'frames always stream to FFmpeg as raw RGBA' },
+  { key: 'browser', flags: '--browser <path>', reason: 'rendering no longer needs a browser' },
+] as const;
+
+export function retiredRenderWarning(option: string): string {
+  const retired = RETIRED_RENDER_OPTIONS.find(
+    ({ key, flags }) => option === key || option === flags.split(' ')[0],
+  );
+  if (!retired) throw new Error(`unknown retired option ${option}`);
+  return `deprecated option ${option} is ignored: ${retired.reason}`;
+}
+
 const OVERRIDE_SHAPE = {
   ...Object.fromEntries(
     CONFIG_OPTIONS.map((row) => [row.key, z.unknown().optional()]),
@@ -505,6 +503,7 @@ const OVERRIDE_SHAPE = {
   // The deprecated alias is accepted as an input spelling only; it never
   // becomes its own config key.
   [TELEMETRY_JSON_ALIAS.inputKey]: z.unknown().optional(),
+  ...Object.fromEntries(RETIRED_RENDER_OPTIONS.map(({ key }) => [key, z.unknown().optional()])),
 } as z.ZodRawShape;
 
 const LEGACY_OVERRIDE_SHAPE = {
@@ -530,6 +529,10 @@ export function normalizeOverrides(
     if (key === TELEMETRY_JSON_ALIAS.inputKey) continue;
     if (RETIRED_ZOOM_OPTIONS.some((option) => option.key === key)) {
       onDeprecated?.(retiredZoomWarning(key));
+      continue;
+    }
+    if (RETIRED_RENDER_OPTIONS.some((option) => option.key === key)) {
+      onDeprecated?.(retiredRenderWarning(key));
       continue;
     }
     const normalize = OVERRIDE_NORMALIZERS[key as keyof RenderConfig];
@@ -734,7 +737,7 @@ export interface ExportRequest {
 const MAIN_OWNED_KEYS = [
   // TELEMETRY_JSON_ALIAS.inputKey stays stripped as a legacy spelling of
   // trackOut, so neither spelling can leak into an export request's config.
-  'outDir', 'outSuffix', 'tileCache', 'browser', 'ffmpeg', 'ffprobe', 'workers', 'capture',
+  'outDir', 'outSuffix', 'tileCache', 'ffmpeg', 'ffprobe', 'workers',
   'skipExisting', 'recurse', 'trackOut', TELEMETRY_JSON_ALIAS.inputKey, 'json', 'quiet',
 ] as const;
 

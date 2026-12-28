@@ -80,7 +80,7 @@ Se exporta solo el mapa. Superpón el vídeo resultante al original en una capa 
 
 1. Con una grabación abierta en **Reproductor**, abre **Map Studio** en el encabezado (o **Archivo → Exportar vídeo del mapa…**).
 2. En **Exportar**, elige tamaño, **Calidad / Códec** (H.264 o H.265), **Carpeta de salida** y pista de vuelo adicional opcional.
-3. Inicia el renderizado. El progreso y el nombre final aparecen en el panel. Requiere [Chrome, Edge o Chromium](getting-started.md#requisitos).
+3. Inicia el renderizado. El progreso y el nombre final aparecen en el panel.
 
 ![Inspector Map Studio en la sección Exportar](../../images/app-export-form.jpg)
 
