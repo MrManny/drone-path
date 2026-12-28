@@ -123,6 +123,28 @@ describe('resolveConfig', () => {
     expect(() => resolveConfig({ cwd, rejectRetiredZoom: true })).toThrow(/unknown config key introSec/);
   });
 
+  it('ignores retired render keys with a warning even under strict retirement', () => {
+    const cwd = tmpDir();
+    fs.writeFileSync(
+      path.join(cwd, '.dronepath.json'),
+      JSON.stringify({ capture: 'png', browser: '/opt/chrome', style: 'topo' }),
+    );
+    const warnings: string[] = [];
+
+    const { config } = resolveConfig({
+      cwd,
+      rejectRetiredZoom: true,
+      onDeprecated: (message) => warnings.push(message),
+    });
+    expect(config.style).toBe('topo');
+    expect(config).not.toHaveProperty('capture');
+    expect(config).not.toHaveProperty('browser');
+    expect(warnings).toEqual([
+      'deprecated option capture is ignored: frames always stream to FFmpeg as raw RGBA',
+      'deprecated option browser is ignored: rendering no longer needs a browser',
+    ]);
+  });
+
   it('applies precedence CLI > file > defaults and resolves paths', () => {
     const root = tmpDir();
     const file = path.join(root, '.dronepath.json');

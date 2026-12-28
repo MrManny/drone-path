@@ -153,12 +153,6 @@ describe('renderVideo cancellation', () => {
 });
 
 describe('renderVideo options', () => {
-  it('warns and ignores a deprecated browser path', async () => {
-    const log = vi.fn();
-    await renderVideo(renderOpts({ browserPath: '/missing/browser', log }));
-    expect(log).toHaveBeenCalledWith('warning: --browser is deprecated and ignored');
-  });
-
   it('rejects an empty scene without starting FFmpeg', async () => {
     await expect(renderVideo(renderOpts({ frames: 0 }))).rejects.toThrow('positive frame count');
     expect(mocks.spawnCmds).toEqual([]);
@@ -198,18 +192,6 @@ describe('encoder arguments', () => {
         '-movflags', '+faststart+write_colr', opts.outPath,
       ],
     ]);
-  });
-
-  it('preserves the explicit PNG input mode', async () => {
-    await renderVideo(renderOpts({ capture: 'png' }));
-    expect(mocks.spawnArgs[0].slice(4, 12)).toEqual([
-      '-f', 'image2pipe', '-c:v', 'png', '-framerate', '30', '-i', '-',
-    ]);
-  });
-
-  it('treats the legacy jpeg mode as raw input', async () => {
-    await renderVideo(renderOpts({ capture: 'jpeg' }));
-    expect(mocks.spawnArgs[0].slice(4, 8)).toEqual(['-f', 'rawvideo', '-pix_fmt', 'rgba']);
   });
 
   it('omits the ffmpeg color-grading filter for topo style', async () => {

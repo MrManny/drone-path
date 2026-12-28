@@ -69,10 +69,23 @@ describe('parseCliArgs', () => {
 
   it('rejects invalid enum values', () => {
     expect(() => parseCliArgs(['x.mp4', '--style', 'nope'])).toThrow();
-    expect(() => parseCliArgs(['x.mp4', '--capture', 'canvas'])).toThrow();
     expect(() => parseCliArgs(['x.mp4', '--codec', 'av1'])).toThrow();
     expect(() => parseCliArgs(['x.mp4', '--quality', 'ultra'])).toThrow();
     expect(() => parseCliArgs(['x.mp4', '--preset', 'slow'])).toThrow();
+  });
+
+  it.for([
+    ['--capture', 'png', 'frames always stream to FFmpeg as raw RGBA'],
+    ['--browser', '/opt/chrome', 'rendering no longer needs a browser'],
+  ] as const)('accepts and ignores the retired %s flag with a warning', ([flag, value, reason]) => {
+    const parsed = parseCliArgs(['x.mp4', flag, value]);
+    expect(parsed.cli).toEqual({});
+    expect(parsed.deprecationWarnings).toEqual([`deprecated option ${flag} is ignored: ${reason}`]);
+  });
+
+  it('hides the retired flags from the help output', () => {
+    const help = buildProgram().helpInformation();
+    expect(help).not.toMatch(/--capture|--browser/);
   });
 
   it('rejects the removed --trail flag', () => {
@@ -108,7 +121,6 @@ describe('parseCliArgs', () => {
     const { config } = resolveConfig({ cli, configPath: null, cwd: os.tmpdir() });
     expect(config.tileCache).toBe(defaultTileCache());
     expect(config.outDir).toBe(path.resolve(os.tmpdir(), 'out'));
-    expect(config.browser).toBeNull();
     expect(config.trailColor).toBeNull();
   });
 

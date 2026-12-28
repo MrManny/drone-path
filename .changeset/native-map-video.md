@@ -4,4 +4,4 @@
 "drone-path-desktop": patch
 ---
 
-Render map video in native Canvas workers and stream raw RGBA to FFmpeg by default. Map export no longer requires Chrome or Edge. The `--browser` option is deprecated and ignored, and explicit PNG capture remains available.
+Render map video in native Canvas workers that stream raw RGBA frames to FFmpeg. Map export no longer requires Chrome or Edge. The `--browser` and `--capture` options (and their config keys) are deprecated and ignored with a warning.

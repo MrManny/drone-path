@@ -1,13 +1,11 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
-import type { CaptureFormat } from './config.js';
 import { createNodeCompositor } from './node-compositor.js';
 import type { SceneData } from './renderer/scene.js';
 
 export interface RenderWorkerData {
   sceneData: SceneData;
   tileCache: string;
-  capture: CaptureFormat;
 }
 
 export interface FrameMessage {
@@ -16,15 +14,14 @@ export interface FrameMessage {
 
 if (parentPort) {
   const port = parentPort;
-  const { sceneData, tileCache, capture } = workerData as RenderWorkerData;
+  const { sceneData, tileCache } = workerData as RenderWorkerData;
   const compositor = createNodeCompositor(sceneData, tileCache);
   await compositor.ready;
   port.on('message', (index: number) => {
     compositor.renderFrame(index);
-    const { canvas } = compositor;
-    const nativeBytes = capture === 'png' ? canvas.toBuffer('image/png') : canvas.data();
-    // A native or pooled buffer may not be transferable or may back the canvas.
-    const bytes = Uint8Array.from(nativeBytes).buffer;
+    // The canvas's native pixel buffer is reused for the next frame and is not
+    // transferable, so each reply carries its own copy.
+    const bytes = Uint8Array.from(compositor.canvas.data()).buffer;
     port.postMessage({ bytes } satisfies FrameMessage, [bytes]);
   });
 }

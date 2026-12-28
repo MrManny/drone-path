@@ -21,12 +21,10 @@ below. Run `npx drone-path --help` for terminal help.
 | `hud` | `--hud <list>` | `heading` | comma list of heading,alt,speed - or none (alt hides when unavailable) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | heading readout format when heading is shown (choices: arrow, degrees) |
 | `workers` | `--workers <n>` | `4` | parallel render workers |
-| `capture` | `--capture <mode>` | `raw` | frame input to FFmpeg (jpeg is a legacy alias for raw) (choices: raw, png, jpeg) |
 | `codec` | `--codec <name>` | `h264` | video codec (mp4 container) (choices: h264, h265) |
 | `quality` | `--quality <level>` | `high` | encoding quality (choices: near-lossless, high, medium, low) |
 | `preset` | `--preset <name>` | `medium` | encoding speed (choices: medium, veryfast) |
 | `tileCache` | `--tile-cache <dir>` | — | tile cache directory (default: per-user cache dir) |
-| `browser` | `--browser <path>` | — | deprecated and ignored; rendering no longer needs a browser |
 | `ffmpeg` | `--ffmpeg <path>` | — | ffmpeg executable (default: embedded binary, then PATH) |
 | `ffprobe` | `--ffprobe <path>` | — | ffprobe executable (default: embedded binary, then PATH) |
 | `skipExisting` | `--skip-existing` | off | skip recordings whose output already exists and matches the source |

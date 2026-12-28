@@ -140,7 +140,6 @@ export function renderOpts(
     workers: 2,
     outPath: path.join(tmpDir(), 'out.mp4'),
     tools: TOOLS,
-    capture: 'raw',
     codec: 'h264',
     quality: 'high',
     preset: 'veryfast',

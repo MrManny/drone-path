@@ -20,12 +20,10 @@ Für fehlende Optionen in der [Konfigurationsdatei](config-file.md) gelten die f
 | `hud` | `--hud <list>` | `heading` | Kommagetrennte Liste aus heading,alt,speed oder none (alt entfällt bei fehlenden Daten) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Anzeigeformat des Kurses (Auswahl: arrow, degrees) |
 | `workers` | `--workers <n>` | `4` | Parallele Render-Worker |
-| `capture` | `--capture <mode>` | `raw` | Bildformat für FFmpeg (jpeg ist ein älterer Alias für raw) (Auswahl: raw, png, jpeg) |
 | `codec` | `--codec <name>` | `h264` | Videocodec im MP4-Container (Auswahl: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Kodierqualität (Auswahl: near-lossless, high, medium, low) |
 | `preset` | `--preset <name>` | `medium` | Kodiergeschwindigkeit (Auswahl: medium, veryfast) |
 | `tileCache` | `--tile-cache <dir>` | — | Ordner für den Kachelcache (Standard ist der benutzerspezifische Cache) |
-| `browser` | `--browser <path>` | — | Veraltet und ignoriert; zum Rendern ist kein Browser mehr nötig |
 | `ffmpeg` | `--ffmpeg <path>` | — | ffmpeg-Programmdatei (zuerst mitgelieferte Version, dann PATH) |
 | `ffprobe` | `--ffprobe <path>` | — | ffprobe-Programmdatei (zuerst mitgelieferte Version, dann PATH) |
 | `skipExisting` | `--skip-existing` | off | Aufnahmen überspringen, wenn die vorhandene Ausgabe zur Quelle passt |

@@ -411,7 +411,7 @@ describe('resolveDesktopConfig (#401)', () => {
     expect(resolved.configPath).toBeNull();
     expect(resolved.config.ffmpeg).toBeNull();
     expect(resolved.config.ffprobe).toBeNull();
-    expect(resolved.config.browser).toBeNull();
+    expect(resolved.config).not.toHaveProperty('browser');
     expect(resolved.config.outDir).toBe(DEFAULT_CONFIG.outDir);
   });
 

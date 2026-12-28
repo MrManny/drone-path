@@ -517,7 +517,6 @@ async function renderToOutput(env: RunStageEnv): Promise<void> {
   await renderWithOutputCleanup(ctx.outPath, ctx.log, async () => {
     await deps.renderVideo({
       sceneData,
-      capture: ctx.config.capture,
       codec: ctx.config.codec,
       quality: ctx.config.quality,
       preset: ctx.config.preset,
@@ -527,7 +526,6 @@ async function renderToOutput(env: RunStageEnv): Promise<void> {
       fpsStr: ctx.probe.fps.str,
       workers: ctx.config.workers,
       outPath: ctx.outPath,
-      browserPath: ctx.config.browser,
       signal: options.signal,
       log: ctx.log,
       onCapture: options.onCapture,

@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 import { ERR_RENDER_CANCELED } from 'drone-path-core/errors';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
-import type { CaptureFormat, Codec, EncodeSettings, Quality, MapStyle, RenderConfig } from './config.js';
+import type { Codec, EncodeSettings, Quality, MapStyle, RenderConfig } from './config.js';
 import type { LogFn } from './logging.js';
 import { renderCanceledError } from './render-cancellation.js';
 import type { FrameMessage, RenderWorkerData } from './render-worker.js';
@@ -35,7 +35,6 @@ function spawnEncoder(
   style: MapStyle,
   { width, height }: Pick<SceneData, 'width' | 'height'>,
   fpsStr: string,
-  capture: CaptureFormat,
   encode: EncodeSettings,
   outPath: string,
 ): Encoder {
@@ -44,12 +43,10 @@ function spawnEncoder(
     encode.codec === 'h265' ? ['-c:v', 'libx265', '-tag:v', 'hvc1'] : ['-c:v', 'libx264'];
   const vf = ffmpegFilterForStyle(style);
   const filterArgs = vf ? ['-vf', vf] : [];
-  const inputArgs = capture === 'png'
-    ? ['-f', 'image2pipe', '-c:v', 'png']
-    : ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`];
   const ffmpegProcess = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y',
-    ...inputArgs, '-framerate', fpsStr, '-i', '-',
+    '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`,
+    '-framerate', fpsStr, '-i', '-',
     ...filterArgs,
     ...codecArgs,
     '-preset', encode.preset,
@@ -230,7 +227,6 @@ export interface RenderJobOptions
     RenderConfig,
     | 'tileCache'
     | 'workers'
-    | 'capture'
     | 'codec'
     | 'quality'
     | 'preset'
@@ -240,7 +236,6 @@ export interface RenderJobOptions
   fpsStr: string;
   outPath: string;
   log?: LogFn;
-  browserPath?: string | null;
   tools: FfmpegToolPaths;
   signal?: AbortSignal;
   onCapture?: (progress: CaptureProgress) => void;
@@ -282,8 +277,8 @@ async function runWorkers(
   timing: RenderProfile,
   stopped: Promise<never>,
 ): Promise<void> {
-  const { sceneData, tileCache, capture, frames, log, onCapture } = opts;
-  const data: RenderWorkerData = { sceneData, tileCache, capture };
+  const { sceneData, tileCache, frames, log, onCapture } = opts;
+  const data: RenderWorkerData = { sceneData, tileCache };
   const workers: Worker[] = [];
   const stopRequests = new AbortController();
   let cursor = 0;
@@ -333,21 +328,18 @@ async function runWorkers(
 
 export async function renderVideo(opts: RenderJobOptions): Promise<{ profile: RenderProfile }> {
   const {
-    sceneData, frames, fpsStr, workers, outPath, log = () => {}, browserPath,
-    tools, capture = 'raw', codec = 'h264', quality = 'high', preset = 'medium', signal,
+    sceneData, frames, fpsStr, workers, outPath, log = () => {},
+    tools, codec = 'h264', quality = 'high', preset = 'medium', signal,
   } = opts;
   if (signal?.aborted) throw renderCanceledError();
   if (!Number.isInteger(frames) || frames < 1 || frames !== sceneData.lat.length) {
     throw new Error('render requires a positive frame count matching the scene');
   }
-  if (browserPath !== null && browserPath !== undefined) {
-    log('warning: --browser is deprecated and ignored');
-  }
 
   const workerCount = Math.max(1, Math.min(workers, frames));
   const timing: RenderProfile = { evalMs: 0, captureMs: 0, emitMs: 0 };
   const encoder = spawnEncoder(
-    tools.ffmpeg, sceneData.style, sceneData, fpsStr, capture, { codec, quality, preset }, outPath,
+    tools.ffmpeg, sceneData.style, sceneData, fpsStr, { codec, quality, preset }, outPath,
   );
   const stream = new OrderedFrameStream(encoder, workerCount);
   const stopped = encoder.stopped.then((message): never => {
@@ -361,7 +353,7 @@ export async function renderVideo(opts: RenderJobOptions): Promise<{ profile: Re
   };
   signal?.addEventListener('abort', abortEncode, { once: true });
   try {
-    await runWorkers({ ...opts, capture }, stream, workerCount, timing, stopped);
+    await runWorkers(opts, stream, workerCount, timing, stopped);
     if (signal?.aborted) throw renderCanceledError();
     await finishEncode(encoder, stream);
     if (signal?.aborted) throw renderCanceledError();
