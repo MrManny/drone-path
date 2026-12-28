@@ -551,7 +551,8 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   border-radius: 0;
   background: var(--frame-bg);
 }
-.review-video-frame video {
+.review-video-frame video,
+.review-video-frame .review-still-photo {
   position: absolute;
   inset: 0;
   width: 100%;
