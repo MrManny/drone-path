@@ -17,7 +17,8 @@ description: Release workflow. Use when preparing a release.
 
 5. Rewrite the new `CHANGELOG.md` sections (root and workspaces) as prose release notes before committing
   - group changes by "Core libraries", "CLI", and "Desktop"
-  - Always focus on user value
+  - you may aggregate closely related entries into one
+  - always focus on user value
   - terse, scannable, and labeled lines: `**New:**` what users can do now that they could not before, `**Fixed:**` which known issues were fixed, `**Updated:**` for polish, `**Internal:**` (optional, last) changes with no user impact
   - no commit hashes, issue numbers or fragment bookkeeping; strip changeset-generated `### Minor Changes` / `### Patch Changes` / `Updated dependencies` boilerplate and follow the voice of existing `CHANGELOG.md` sections
   - fold any unshipped pre-release sections (e.g. `1.0.0-rc1`) into the final release section across both root and workspace changelogs
