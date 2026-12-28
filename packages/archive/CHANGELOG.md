@@ -1,5 +1,18 @@
 # drone-path-archive
 
+## 2.8.0
+
+- **New:** Index DJI JPEG and DNG photos alongside MP4 videos, group them
+  into flights, search by position or camera view, and export photo markers
+  or waypoints. Schema 11 adds `mediaType` (`photo` or `video`). Use
+  `summarizePhotoTelemetry` to get the scanner’s sample, bounds, and summary.
+- **Updated:** Replace `nearArchive(db, point, 500, true)` with
+  `nearArchive(db, point, { radiusM: 500, includeGaze: true })`.
+  Otherwise the search defaults to 100 meters without camera views. The
+  `ArchiveStore` methods `listClips`, `listClipOverviews`, `readExportCandidates`,
+  `readNearCandidates`, and `readNearSelection` also take filter objects
+  instead of positional filters.
+
 ## 2.7.1
 
 - **New:** Export `SQLITE_SIDECAR_SUFFIXES` from `drone-path-archive/paths`

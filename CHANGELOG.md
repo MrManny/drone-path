@@ -1,5 +1,48 @@
 # drone-path
 
+## 2.8.0
+
+### Core libraries
+
+- **New:** Index DJI JPEG and DNG photos alongside MP4 videos. Group photos
+  with flights by time and location, search by drone position or camera
+  view, and export photo locations as GPX waypoints or GeoJSON and KML
+  points. Map popups show available altitude and gimbal data.
+- **Updated:** Map video export uses native Canvas instead of a browser.
+- **Updated:** In library code, replace positional filters in `nearArchive`
+  and `ArchiveStore` queries with options objects. Old calls
+  can silently use default filters. Pass `sceneData` to `renderVideo`;
+  calls that supply only `html` will fail.
+
+### CLI
+
+- **New:** Use `--media-type photo`, `video`, or `all` to filter archive
+  searches and map or track exports. In MCP, use `mediaType` to filter
+  searches and `clip_get_telemetry` to inspect a photo. Samples report
+  aircraft heading in `yawDeg` and camera heading in `gimbalYawDeg`.
+- **Updated:** Remove `--browser` and `--capture` from commands and their
+  equivalents from configuration files. Drone Path ignores these options
+  and prints a warning.
+- **Fixed:** MCP keyframe and contact sheet extraction no longer overwrite
+  existing JPEGs unless you set `DRONE_PATH_MCP_ALLOW_OVERWRITE=1`.
+- **Fixed:** MCP sharpness tools return absolute paths you can pass directly
+  to other tools.
+
+### Desktop
+
+- **New:** Filter Atlas by **Photos** or **Videos**. Zoom in to see individual
+  photo thumbnails on the map, then open a JPEG in Player to see the still
+  image and its GPS position. Atlas indexes DNG metadata, but Player needs
+  a JPEG to display the image.
+- **Fixed:** Player fits high-resolution photos in the frame instead of
+  showing only the top-left corner.
+- **Fixed:** Opening a shot or scrubbing the timeline no longer briefly
+  jumps the playhead, map, and telemetry back to the previous position.
+- **Fixed:** **Back to Atlas** and **Browse Atlas** restore the flight list’s
+  scroll position and keyboard focus.
+- **Updated:** If buildings fail to load in 3D replay, the app log shows
+  why each map provider failed.
+
 ## 2.7.1
 
 ### Core libraries

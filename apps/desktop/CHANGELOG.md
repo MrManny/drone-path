@@ -1,5 +1,23 @@
 # drone-path-desktop
 
+## 2.8.0
+
+- **New:** Filter Atlas by **Photos** or **Videos**. Zoom in to see individual
+  photo thumbnails on the map, then open a JPEG in Player to see the still
+  image and its GPS position. Atlas indexes DNG metadata, but Player needs
+  a JPEG to display the image.
+- **Fixed:** Player fits high-resolution photos in the frame instead of
+  showing only the top-left corner.
+- **Fixed:** Opening a shot or scrubbing the timeline no longer briefly
+  jumps the playhead, map, and telemetry back to the previous position.
+- **Fixed:** **Back to Atlas** and **Browse Atlas** restore the flight list’s
+  scroll position and keyboard focus.
+- **Updated:** If buildings fail to load in 3D replay, the app log shows
+  why each map provider failed.
+- **Updated:** Export map videos without Chrome or Edge.
+- **Updated:** Atlas caches smaller photo thumbnails and reuses track data
+  when filtering by map view.
+
 ## 2.7.1
 
 - **Fixed:** Connect AI Assistants fetches the real launcher from the app when

@@ -1,5 +1,15 @@
 # drone-path-core
 
+## 2.8.0
+
+- **New:** Read DJI JPEG, MPO, and DNG telemetry from files
+  (`readPhotoTelemetry`) or buffers (`parsePhotoTelemetry`) using DJI XMP
+  or EXIF GPS. Group photos with nearby videos in the same folder by
+  capture time, match landmarks even when the horizon is in view, and
+  export photo locations as GPX waypoints or GeoJSON and KML points.
+- **New:** Pass `validateOutPath` to `extractKeyframes` to check all planned
+  output paths before writing the first frame.
+
 ## 2.7.1
 
 No changes in this release.
