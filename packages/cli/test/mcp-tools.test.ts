@@ -1194,6 +1194,7 @@ describe('MCP photo support', () => {
           drone-dji:RelativeAltitude="+45.0"
           drone-dji:GimbalYawDegree="-120.5"
           drone-dji:GimbalPitchDegree="-35.0"
+          drone-dji:FlightYawDegree="88.0"
           xmp:CreateDate="2026-07-15T10:20:30+02:00"
         />
       </rdf:RDF>
@@ -1220,7 +1221,18 @@ describe('MCP photo support', () => {
         fixCount: 1,
       },
     });
-    expect(res.structuredContent?.samples).toHaveLength(1);
+    expect(res.structuredContent?.samples).toEqual([{
+      tSec: 0,
+      lat: 46.62,
+      lon: 14.31,
+      altRelM: 45,
+      altAbsM: 520.5,
+      yawDeg: 88,
+      gimbalYawDeg: -120.5,
+      gimbalPitchDeg: -35,
+      iso: null,
+      shutterTime: null,
+    }]);
   });
 
   it('returns no-telemetry status in clip_get_telemetry for a JPEG without GPS', async () => {

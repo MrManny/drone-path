@@ -1,6 +1,7 @@
 import { open } from 'node:fs/promises';
 
 import { ERR_NO_TELEMETRY, codedError } from './errors.js';
+import type { TrackRecord } from './track.js';
 
 export type PhotoTelemetrySource = 'xmp' | 'exif';
 
@@ -46,6 +47,31 @@ export interface PhotoTelemetry {
   dimensions: PhotoDimensions | null;
   make: string | null;
   model: string | null;
+}
+
+export type PhotoTelemetryMethod = 'photo-xmp' | 'photo-exif';
+
+export function photoTelemetryMethod(source: PhotoTelemetrySource): PhotoTelemetryMethod {
+  return source === 'xmp' ? 'photo-xmp' : 'photo-exif';
+}
+
+/** The photo as a single track record at t=0; `yawDeg` is aircraft yaw, as for video records. */
+export function photoTrackRecord(photo: PhotoTelemetry): TrackRecord {
+  return {
+    tSec: 0,
+    lat: photo.lat,
+    lng: photo.lng,
+    altAbs: photo.altAbs,
+    altRel: photo.altRel,
+    gimbalYawDeg: photo.gimbalYawDeg,
+    gimbalPitchDeg: photo.gimbalPitchDeg,
+    gimbalRollDeg: photo.gimbalRollDeg,
+    yawDeg: photo.flightYawDeg,
+    pitchDeg: photo.flightPitchDeg,
+    rollDeg: photo.flightRollDeg,
+    iso: photo.exposure.iso,
+    shutterTime: photo.exposure.shutterTimeSec,
+  };
 }
 
 const JPEG_SOI = 0xffd8;

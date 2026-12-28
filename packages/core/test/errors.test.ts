@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ERROR_PREFIX, codedError, errorMessage, runToolMain } from '../src/errors.js';
+import { ERROR_PREFIX, ERR_NO_TELEMETRY, codedError, errorMessage, isNoTelemetryError, runToolMain } from '../src/errors.js';
 
 it.for([
   { name: 'Error', value: new Error('boom'), want: 'boom' },
@@ -10,6 +10,16 @@ it.for([
   { name: 'null throw', value: null, want: 'null' },
 ])('errorMessage: $name', ({ value, want }) => {
   expect(errorMessage(value)).toBe(want);
+});
+
+it.for([
+  { name: 'NO_TELEMETRY code', value: codedError('missing', { code: 'NO_TELEMETRY' }), want: true },
+  { name: 'no-telemetry message', value: new Error(`${ERR_NO_TELEMETRY}no sidecar`), want: true },
+  { name: 'other code', value: codedError('boom', { code: 'OTHER' }), want: false },
+  { name: 'plain error', value: new Error('boom'), want: false },
+  { name: 'null throw', value: null, want: false },
+])('isNoTelemetryError: $name', ({ value, want }) => {
+  expect(isNoTelemetryError(value)).toBe(want);
 });
 
 describe('runToolMain', () => {

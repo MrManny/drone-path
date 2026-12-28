@@ -20,7 +20,7 @@ import {
   updateArchiveClipTags,
 } from 'drone-path-archive/query';
 import type { ListFilters } from 'drone-path-archive/query';
-import { isPhoto } from 'drone-path-archive/scanner';
+import { isPhoto, summarizePhotoTelemetry } from 'drone-path-archive/scanner';
 import type { MediaType, ScanStatus } from 'drone-path-archive/scanner';
 import type { ArchiveStore } from 'drone-path-archive/store';
 import {
@@ -35,7 +35,7 @@ import {
   MAX_CONTACT_SHEET_GRID_SIDE,
   extractContactSheet,
 } from 'drone-path-core/contact-sheet';
-import { errorMessage } from 'drone-path-core/errors';
+import { errorMessage, isNoTelemetryError } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Fps } from 'drone-path-core/frametime';
@@ -369,6 +369,7 @@ function sampleTrackRecords(records: readonly TrackRecord[], maxSamples: number)
       altRelM: r.altRel ?? null,
       altAbsM: absoluteAltitudeM(r),
       yawDeg: r.yawDeg ?? null,
+      gimbalYawDeg: r.gimbalYawDeg ?? null,
       gimbalPitchDeg: r.gimbalPitchDeg ?? null,
       iso: r.iso ?? null,
       shutterTime: r.shutterTime ?? null,
@@ -958,23 +959,14 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
       if (isPhoto(videoPath)) {
         try {
           const photo = await readPhotoTelemetry(videoPath);
+          const { sample, bbox, telemetry } = summarizePhotoTelemetry(photo);
           const samples = args.includeSamples === false
             ? []
-            : [{
-                tSec: 0,
-                lat: photo.lat,
-                lon: photo.lng,
-                altRelM: photo.altRel,
-                altAbsM: photo.altAbs,
-                yawDeg: photo.gimbalYawDeg ?? photo.flightYawDeg,
-                gimbalPitchDeg: photo.gimbalPitchDeg,
-                iso: photo.exposure.iso,
-                shutterTime: photo.exposure.shutterTimeSec,
-              }];
+            : sampleTrackRecords([sample], args.maxSamples ?? DEFAULT_MAX_SAMPLES);
           return {
             videoPath,
             mediaType: 'photo' as const,
-            status: 'ok' as const,
+            status: telemetry.fixCount > 0 ? 'ok' as const : 'no-gps' as const,
             video: null,
             photo: {
               width: photo.dimensions?.width ?? null,
@@ -986,26 +978,21 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
               exposure: photo.exposure,
             },
             telemetry: {
-              source: photo.source,
-              method: photo.source === 'xmp' ? 'photo-xmp' : 'photo-exif',
+              source: telemetry.source,
+              method: telemetry.method,
               headingMode: null,
-              fixCount: 1,
-              noLock: 0,
-              trackDistanceM: 0,
+              fixCount: telemetry.fixCount,
+              noLock: telemetry.noLock,
+              trackDistanceM: telemetry.trackDistanceM,
               sampleCount: 1,
-              bbox: {
-                minLat: photo.lat,
-                minLon: photo.lng,
-                maxLat: photo.lat,
-                maxLon: photo.lng,
-              },
+              bbox,
             },
             segments: [],
             totalTrackRecords: 1,
             samples,
           };
         } catch (err) {
-          if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'NO_TELEMETRY') {
+          if (isNoTelemetryError(err)) {
             return {
               videoPath,
               mediaType: 'photo' as const,

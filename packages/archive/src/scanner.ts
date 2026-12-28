@@ -2,19 +2,19 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import PQueue from 'p-queue';
-import { errorMessage, ERR_NO_TELEMETRY } from 'drone-path-core/errors';
+import { errorMessage, isNoTelemetryError } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Bbox } from 'drone-path-core/geo';
 import { isPhoto } from 'drone-path-core/media';
 import type { MediaType } from 'drone-path-core/media';
-import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
+import { photoTelemetryMethod, photoTrackRecord, readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
+import type { PhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import type { SourceSamples } from 'drone-path-core/telemetry';
-import type { TrackRecord } from 'drone-path-core/track';
 
 import { sampleGaze } from './gaze.js';
 import type { GazeSample } from './gaze.js';
@@ -58,6 +58,8 @@ export interface ScanRecord {
   error: string | null;
 }
 
+export type ScanTelemetry = NonNullable<ScanRecord['telemetry']>;
+
 export interface ScanOptions {
   tools: FfmpegToolPaths;
   recurse?: boolean;
@@ -98,6 +100,20 @@ export async function discoverRecordings(
   return found.sort();
 }
 
+// The one photo-to-track mapping shared by archive scans and direct probes such as MCP clip_get_telemetry.
+export function summarizePhotoTelemetry(photo: PhotoTelemetry, onTrack?: (segments: ScanPoint[][]) => void) {
+  const sample = photoTrackRecord(photo);
+  const { bbox, track, fixCount, trackDistanceM } = summarizeTrack([sample], onTrack);
+  const telemetry: ScanTelemetry = {
+    source: photo.source,
+    method: photoTelemetryMethod(photo.source),
+    fixCount,
+    noLock: 0,
+    trackDistanceM,
+  };
+  return { sample, bbox, track, telemetry };
+}
+
 async function scanPhotoRecording(
   file: string,
   { signal, onTrack, onGaze }: Pick<ScanOptions, 'signal' | 'onTrack' | 'onGaze'>,
@@ -124,43 +140,23 @@ async function scanPhotoRecording(
       gimbalPitchDeg: photo.gimbalPitchDeg,
       gimbalRollDeg: photo.gimbalRollDeg,
     };
-    const sample: TrackRecord = {
-      tSec: 0,
-      lat: photo.lat,
-      lng: photo.lng,
-      altAbs: photo.altAbs,
-      altRel: photo.altRel,
-      gimbalYawDeg: photo.gimbalYawDeg,
-      gimbalPitchDeg: photo.gimbalPitchDeg,
-      gimbalRollDeg: photo.gimbalRollDeg,
-      yawDeg: photo.flightYawDeg,
-      pitchDeg: photo.flightPitchDeg,
-      rollDeg: photo.flightRollDeg,
-    };
-    const { bbox, track, fixCount, trackDistanceM } = summarizeTrack(
-      [sample], onTrack && ((segments) => onTrack(file, segments)),
+    const { sample, bbox, track, telemetry } = summarizePhotoTelemetry(
+      photo, onTrack && ((segments) => onTrack(file, segments)),
     );
     record.bbox = bbox;
     record.track = track;
-    record.telemetry = {
-      source: photo.source,
-      method: photo.source === 'xmp' ? 'photo-xmp' : 'photo-exif',
-      fixCount,
-      noLock: 0,
-      trackDistanceM,
-    };
+    record.telemetry = telemetry;
     if (onGaze) {
       const gaze = sampleGaze([sample]);
       if (gaze.length > 0) onGaze(file, gaze);
     }
-    record.status = fixCount > 0 ? 'ok' : 'no-gps';
+    record.status = telemetry.fixCount > 0 ? 'ok' : 'no-gps';
   } catch (error) {
     signal?.throwIfAborted();
-    const message = errorMessage(error);
-    if ((error as { code?: string })?.code === 'NO_TELEMETRY' || message.includes(ERR_NO_TELEMETRY)) {
+    if (isNoTelemetryError(error)) {
       record.status = 'no-telemetry';
     } else {
-      record.error = message;
+      record.error = errorMessage(error);
     }
   }
   return record;
