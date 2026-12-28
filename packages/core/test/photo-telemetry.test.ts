@@ -138,12 +138,13 @@ function buildTiff(options: MockExifOptions): Buffer {
     (exifSpecs.length > 0 ? 1 : 0) +
     (gpsSpecs.length > 0 ? 1 : 0);
 
+  const extraLen = (s?: string) => (s && s.length + 1 > 4 ? s.length + 1 : 0);
   const estimatedIfd0Size =
     2 +
     baseIfd0Count * 12 +
     4 +
-    (options.make ? options.make.length + 1 : 0) +
-    (options.model ? options.model.length + 1 : 0);
+    extraLen(options.make) +
+    extraLen(options.model);
 
   const exifOffset = 8 + estimatedIfd0Size;
   const exifBuf = exifSpecs.length > 0 ? packIfd(exifOffset, exifSpecs) : Buffer.alloc(0);
