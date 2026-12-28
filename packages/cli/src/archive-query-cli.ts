@@ -228,10 +228,10 @@ export function addArchiveQueries(program: Command): void {
     .option('--include-gaze', 'also match points inside estimated camera ground footprints')
     .addOption(mediaTypeOption())
     .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean; tag?: string[]; mediaType?: MediaTypeFilter }) => {
-      const mediaType = resolveMediaType(options.mediaType);
-      const hits = mediaType === undefined
-        ? nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag)
-        : nearArchive(archiveDbPath(options.archiveDb), location, options.radius, options.includeGaze, options.tag, true, mediaType);
+      const hits = nearArchive(archiveDbPath(options.archiveDb), location, {
+        radiusM: options.radius, includeGaze: options.includeGaze, tags: options.tag,
+        mediaType: resolveMediaType(options.mediaType),
+      });
       if (options.json) writeJson(hits);
       else for (const hit of hits) {
         const label = hit.matchType === 'gaze' ? 'in camera view' : `${hit.distanceM.toFixed(1)} m`;

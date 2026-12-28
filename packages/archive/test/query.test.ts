@@ -107,14 +107,14 @@ it('ranks near clips, includes offline data, and does not interpolate over gaps'
     clip('gap', [samples[0], { ...samples[1], segment: 1 }]),
     clip('none', []),
   );
-  const hits = nearArchive(db, { lat: 1, lon: 180 }, 100);
+  const hits = nearArchive(db, { lat: 1, lon: 180 }, { radiusM: 100 });
   expect(hits.map(({ clip: { path: name }, matchType }) => [name, matchType])).toEqual([
     ['first', 'track'], ['tie', 'track'], ['second', 'track'],
   ]);
   expect(hits[0].tSec).toBeCloseTo(6, 8);
   expect(hits[1].clip.availability).toBe('offline');
   expect(hits[2].tSec).toBe(3);
-  expect(nearArchive(db, { lat: -30, lon: 0 }, 100)).toEqual([]);
+  expect(nearArchive(db, { lat: -30, lon: 0 }, { radiusM: 100 })).toEqual([]);
 });
 
 it('attaches full tracks to near hits only when includeTrack is on', () => {
@@ -122,8 +122,8 @@ it('attaches full tracks to near hits only when includeTrack is on', () => {
   const track = [[{ lat: 1, lon: 1, tSec: 0 }, { lat: 1.0001, lon: 1, tSec: 1 }]];
   const entry = clip('tracked', samples);
   const db = index({ ...entry, record: { ...entry.record, track } });
-  expect(nearArchive(db, { lat: 1, lon: 1 }, 10).map((hit) => hit.clip.track)).toEqual([track]);
-  expect(nearArchive(db, { lat: 1, lon: 1 }, 10, false, undefined, false).map((hit) => hit.clip.track)).toEqual([[]]);
+  expect(nearArchive(db, { lat: 1, lon: 1 }, { radiusM: 10 }).map((hit) => hit.clip.track)).toEqual([track]);
+  expect(nearArchive(db, { lat: 1, lon: 1 }, { radiusM: 10, includeTrack: false }).map((hit) => hit.clip.track)).toEqual([[]]);
 });
 
 it('finds a match in segment 31 via indexed spatial samples even when the 60-point overview drops it', () => {
@@ -152,7 +152,7 @@ it('finds a match in segment 31 via indexed spatial samples even when the 60-poi
   expect(listArchiveClipOverviews(db).map(({ path: name, track }) => [name, track.length]))
     .toEqual([['many-segments.mp4', 30]]);
 
-  const hits = nearArchive(db, { lat: 46.6005, lon: 14.2005 }, 5000, false);
+  const hits = nearArchive(db, { lat: 46.6005, lon: 14.2005 }, { radiusM: 5000, includeGaze: false });
   expect(hits).toHaveLength(1);
   expect(hits[0].clip.path).toBe('many-segments.mp4');
 });
@@ -214,7 +214,7 @@ it('keeps arcs that reach outside the raw latitude bounds in the SQL prefilter',
     { lat: 60, lon: 60, tSec: 10, segment: 0 },
   ]));
   const lat = Math.atan(Math.tan(Math.PI / 3) / 0.5) * 180 / Math.PI;
-  const hits = nearArchive(db, { lat, lon: 0 }, 1);
+  const hits = nearArchive(db, { lat, lon: 0 }, { radiusM: 1 });
   expect(hits).toHaveLength(1);
   expect(hits[0].tSec).toBeCloseTo(6, 8);
 });
@@ -290,12 +290,12 @@ it('finds a gaze match outside the track radius without adding gaze to SRT clips
   ];
   dvtm.gaze = [{ tSec: 7, polygon }];
   const db = index(dvtm, clip('srt', [far]));
-  expect(nearArchive(db, point, 15)).toEqual([]);
-  expect(nearArchive(db, point, 15, true)).toMatchObject([
+  expect(nearArchive(db, point, { radiusM: 15 })).toEqual([]);
+  expect(nearArchive(db, point, { radiusM: 15, includeGaze: true })).toMatchObject([
     { clip: { path: 'dvtm', availability: 'offline' }, matchType: 'gaze', tSec: 7, distanceM: 0, footprint: polygon },
   ]);
-  expect(nearArchive(db, { lat: 45, lon: 0 }, 15, true)).toEqual([]);
-  const combined = nearArchive(db, point, 500, true);
+  expect(nearArchive(db, { lat: 45, lon: 0 }, { radiusM: 15, includeGaze: true })).toEqual([]);
+  const combined = nearArchive(db, point, { radiusM: 500, includeGaze: true });
   expect(combined.map(({ matchType }) => matchType)).toEqual(['gaze', 'track', 'track']);
   expect(combined[0].footprint).toEqual(polygon);
   expect(combined[1].footprint).toBeUndefined();
@@ -361,11 +361,11 @@ it('matches all exact tags case-insensitively across clip, flight, segment and p
   expect(listArchiveSegments(db, { tags, segmentType: 'smooth-glide' })).toMatchObject([
     { clip: { path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] } },
   ]);
-  expect(nearArchive(db, { lat: 46, lon: 14 }, 50, true, tags)).toMatchObject([
+  expect(nearArchive(db, { lat: 46, lon: 14 }, { radiusM: 50, includeGaze: true, tags })).toMatchObject([
     { clip: { path: 'alpha.mp4', tags: ['Castle', 'Golden hour'] } },
   ]);
   expect(listArchive(db, { tags: ['cast'] })).toEqual([]);
-  expect(nearArchive(db, { lat: 46, lon: 14 }, 50, true, ['missing'])).toEqual([]);
+  expect(nearArchive(db, { lat: 46, lon: 14 }, { radiusM: 50, includeGaze: true, tags: ['missing'] })).toEqual([]);
 });
 
 describe.for([

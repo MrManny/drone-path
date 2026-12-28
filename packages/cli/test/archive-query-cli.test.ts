@@ -52,7 +52,9 @@ it('routes negative near coordinates followed by flags', async () => {
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '-20,179.5', '--json', '--radius', '50']);
-  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, 50, undefined, undefined);
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, {
+    radiusM: 50, includeGaze: undefined, tags: undefined, mediaType: undefined,
+  });
   expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
@@ -62,7 +64,9 @@ it('opts into camera coverage and prints the gaze result as JSON', async () => {
   vi.mocked(nearArchive).mockReturnValue(hits);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '45,14', '--include-gaze', '--json']);
-  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, 100, true, undefined);
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, {
+    radiusM: 100, includeGaze: true, tags: undefined, mediaType: undefined,
+  });
   expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
 });
 
@@ -85,7 +89,9 @@ it('collects each repeatable --tag for list and near', async () => {
   await main(['node', 'drone-path', 'archive', 'list', ...flags]);
   await main(['node', 'drone-path', 'archive', 'near', '45,14', ...flags]);
   expect(listArchive).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ tags: ['Castle', 'Golden hour'] }));
-  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, 100, undefined, ['Castle', 'Golden hour']);
+  expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, expect.objectContaining({
+    radiusM: 100, tags: ['Castle', 'Golden hour'],
+  }));
   expect(output.mock.calls).toEqual([['[]\n'], ['[]\n']]);
 });
 
@@ -422,7 +428,7 @@ it('forwards --media-type to list, near, shots-at, export-map, and export-tracks
 
   await main(['node', 'drone-path', 'archive', 'near', '46.5,14.3', '--media-type', 'photo', '--json']);
   expect(nearArchive).toHaveBeenLastCalledWith(
-    expect.any(String), { lat: 46.5, lon: 14.3 }, 100, undefined, undefined, true, 'photo',
+    expect.any(String), { lat: 46.5, lon: 14.3 }, expect.objectContaining({ radiusM: 100, mediaType: 'photo' }),
   );
 
   await main(['node', 'drone-path', 'archive', 'shots-at', '46.5,14.3', '--media-type', 'video', '--json']);

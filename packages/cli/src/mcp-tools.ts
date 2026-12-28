@@ -678,15 +678,12 @@ function registerArchiveFindAtPointTool(sdkServer: SdkMcpServer, ctx: McpToolCon
     },
     toolHandler(ctx.log, async (args) => {
       const isAllowed = createAllowedRootsFilter(ctx.allowedRoots);
-      const hits = nearArchive(
-        ctx.archiveStore(),
-        { lat: args.lat, lon: args.lon },
-        args.radiusM ?? DEFAULT_RADIUS_M,
-        args.includeGaze ?? false,
-        undefined,
-        false,
-        resolveMediaType(args.mediaType),
-      )
+      const hits = nearArchive(ctx.archiveStore(), { lat: args.lat, lon: args.lon }, {
+        radiusM: args.radiusM ?? DEFAULT_RADIUS_M,
+        includeGaze: args.includeGaze ?? false,
+        includeTrack: false,
+        mediaType: resolveMediaType(args.mediaType),
+      })
         .filter((hit) => isAllowed(hit.clip.path))
         .map((hit) => ({ ...hit, clip: withoutTrack(hit.clip) }));
       return { count: hits.length, hits };

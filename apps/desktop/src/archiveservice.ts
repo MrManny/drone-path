@@ -583,7 +583,7 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           ? undefined
           : parseValue(z.number().finite().positive(), radiusM);
       const parsedGaze = parseValue(z.boolean(), includeGaze);
-      return nearArchiveFn(dbPath, parsedPoint, parsedRadius, parsedGaze);
+      return nearArchiveFn(dbPath, parsedPoint, { radiusM: parsedRadius, includeGaze: parsedGaze });
     },
 
     findShotsAtPoint(
