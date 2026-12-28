@@ -8,6 +8,7 @@ import type { MapStyle } from 'drone-path-engine/config';
 import { readArchiveMapColors } from '../lib/archivemapcolors.js';
 import type { ArchiveMapColors } from '../lib/archivemapcolors.js';
 import { tileOptionsFor, tileUrlFor } from '../lib/archivemapstyle.js';
+import { loadLeaflet } from '../lib/loadleaflet.js';
 
 export interface LeafletMapHandles {
   leafletRef: RefObject<typeof Leaflet | null>;
@@ -43,9 +44,7 @@ export function useLeafletMap(
     resizeObserver.observe(host);
 
     void (async () => {
-      const { default: L } = (await import('leaflet')) as unknown as {
-        default: typeof Leaflet;
-      };
+      const L = await loadLeaflet();
       if (cancelled || typeof L?.map !== 'function') return;
 
       leafletRef.current = L;
