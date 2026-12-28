@@ -249,3 +249,86 @@ it('exports matching archive shot segments as DaVinci Resolve CSV and FCPXML mar
     'cannot overwrite the archive database',
   );
 });
+
+it('exports photos as point/waypoint geometry alongside video tracks across GeoJSON, GPX, KML, and HTML map', () => {
+  const dir = tmpDir();
+  const db = path.join(dir, 'archive.sqlite');
+  const store = new ArchiveStore(db);
+  try {
+    const photoPoint = { lat: 46.6135, lon: 14.263, tSec: 0 };
+    const photoClip: ClipUpdate = {
+      key: '/survey/DJI_0010.JPG',
+      availability: 'online',
+      overview: [[photoPoint]],
+      samples: [{ ...photoPoint, segment: 0 }],
+      gaze: [],
+      fingerprint: { size: 1, mtimeMs: 0, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+      record: {
+        path: '/survey/DJI_0010.JPG',
+        mediaType: 'photo',
+        size: 1,
+        mtimeMs: 0,
+        cameraCreationTime: '2026-06-15T12:30:00Z',
+        video: null,
+        photo: { altAbs: 350.5, altRel: 60, gimbalYawDeg: 45, gimbalPitchDeg: -90 },
+        status: 'ok',
+        telemetry: { source: 'xmp', method: 'photo-xmp', fixCount: 1, noLock: 0, trackDistanceM: 0 },
+        bbox: { minLat: 46.6135, maxLat: 46.6135, minLon: 14.263, maxLon: 14.263 },
+        track: [[photoPoint]],
+        error: null,
+      },
+    };
+    store.commit(0, [
+      clip('/survey/DJI_0001.MP4', '2026-06-15T12:00:00Z', [14.26, 14.27], 'online'),
+      photoClip,
+    ], [], [], []);
+  } finally {
+    store.close();
+  }
+
+  const geojsonOut = path.join(dir, 'mixed.geojson');
+  exportArchiveTracks(db, geojsonOut);
+  const geojson = JSON.parse(fs.readFileSync(geojsonOut, 'utf8')) as {
+    features: { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }[];
+  };
+  expect(geojson.features).toHaveLength(2);
+  expect(geojson.features[0].geometry.type).toBe('MultiLineString');
+  expect(geojson.features[1]).toEqual({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [14.263, 46.6135, 350.5] },
+    properties: {
+      mediaType: 'photo',
+      name: 'DJI_0010.JPG',
+      timestamp: '2026-06-15T12:30:00Z',
+      altitudeM: 350.5,
+      relativeAltitudeM: 60,
+      gimbalYawDeg: 45,
+      gimbalPitchDeg: -90,
+    },
+  });
+
+  const gpxOut = path.join(dir, 'mixed.gpx');
+  exportArchiveTracks(db, gpxOut);
+  const gpx = fs.readFileSync(gpxOut, 'utf8');
+  expect(gpx.match(/<wpt /gu)).toHaveLength(1);
+  expect(gpx.match(/<trk>/gu)).toHaveLength(1);
+  expect(gpx).toContain('<name>DJI_0010.JPG</name>');
+  expect(gpx).toContain('<ele>350.5</ele>');
+  expect(gpx).toContain('<time>2026-06-15T12:30:00Z</time>');
+  expect(gpx).toContain('gimbalYaw=45, gimbalPitch=-90');
+
+  const kmlOut = path.join(dir, 'mixed.kml');
+  exportArchiveTracks(db, kmlOut);
+  const kml = fs.readFileSync(kmlOut, 'utf8');
+  expect(kml.match(/<LineString>/gu)).toHaveLength(1);
+  expect(kml.match(/<Point>/gu)).toHaveLength(1);
+  expect(kml).toContain('<coordinates>14.263,46.6135,350.5</coordinates>');
+  expect(kml).toContain('<Data name="gimbalPitchDeg"><value>-90</value></Data>');
+
+  const htmlOut = path.join(dir, 'mixed.html');
+  exportArchiveMap(db, htmlOut);
+  const html = fs.readFileSync(htmlOut, 'utf8');
+  expect(html).toContain('"mediaType":"photo"');
+  expect(html).toContain('"gimbalPitchDeg":-90');
+  expect(html).toContain('DJI_0010.JPG');
+});

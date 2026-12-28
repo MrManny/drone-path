@@ -5,9 +5,9 @@
 // input yields identical bytes.
 
 import { isoUtc } from './track.js';
-import type { TrackSegment, TrackVertex } from './track.js';
+import type { TrackSegment, TrackVertex, TrackWaypoint } from './track.js';
 
-function position(vertex: TrackVertex): string {
+function position(vertex: Pick<TrackVertex, 'lat' | 'lon' | 'altM'>): string {
   return vertex.altM !== null
     ? `[${vertex.lon}, ${vertex.lat}, ${vertex.altM}]`
     : `[${vertex.lon}, ${vertex.lat}]`;
@@ -26,10 +26,50 @@ function itemLines(indents: string, itemsBySegment: readonly string[][]): string
   return lines;
 }
 
-export function serializeGeoJsonTracks(tracks: readonly (readonly TrackSegment[])[]): string {
-  const features = tracks.map((segments) =>
-    serializeGeoJson(segments.map((segment) => segment.length === 1 ? [segment[0], segment[0]] : segment)).trimEnd(),
-  );
+function waypointTimestamp(waypoint: TrackWaypoint): string | null {
+  if (waypoint.timeMs !== null && waypoint.timeMs !== undefined) return isoUtc(waypoint.timeMs);
+  if (waypoint.time) return waypoint.time;
+  return null;
+}
+
+function serializeGeoJsonWaypoint(waypoint: TrackWaypoint): string {
+  const properties: Record<string, string | number> = { mediaType: 'photo' };
+  if (waypoint.name) properties.name = waypoint.name;
+  const timestamp = waypointTimestamp(waypoint);
+  if (timestamp) properties.timestamp = timestamp;
+  if (waypoint.altM !== null) properties.altitudeM = waypoint.altM;
+  if (waypoint.altRelM !== null && waypoint.altRelM !== undefined) {
+    properties.relativeAltitudeM = waypoint.altRelM;
+  }
+  if (waypoint.gimbalYawDeg !== null && waypoint.gimbalYawDeg !== undefined) {
+    properties.gimbalYawDeg = waypoint.gimbalYawDeg;
+  }
+  if (waypoint.gimbalPitchDeg !== null && waypoint.gimbalPitchDeg !== undefined) {
+    properties.gimbalPitchDeg = waypoint.gimbalPitchDeg;
+  }
+  const lines = [
+    '{',
+    '  "type": "Feature",',
+    '  "geometry": {',
+    '    "type": "Point",',
+    `    "coordinates": ${position(waypoint)}`,
+    '  },',
+    `  "properties": ${JSON.stringify(properties)}`,
+    '}',
+  ];
+  return lines.join('\n');
+}
+
+export function serializeGeoJsonTracks(
+  tracks: readonly (readonly TrackSegment[])[],
+  waypoints: readonly TrackWaypoint[] = [],
+): string {
+  const features = [
+    ...tracks.map((segments) =>
+      serializeGeoJson(segments.map((segment) => segment.length === 1 ? [segment[0], segment[0]] : segment)).trimEnd(),
+    ),
+    ...waypoints.map(serializeGeoJsonWaypoint),
+  ];
   return `{"type":"FeatureCollection","features":[${features.join(',\n')}]}\n`;
 }
 

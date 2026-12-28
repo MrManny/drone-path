@@ -7,7 +7,16 @@
 // identical input yields identical bytes.
 
 import { isoUtc } from './track.js';
-import type { TrackSegment, TrackVertex } from './track.js';
+import type { TrackSegment, TrackVertex, TrackWaypoint } from './track.js';
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
 
 function altitudeMode(segment: TrackSegment): 'absolute' | 'clampToGround' {
   return segment.every((vertex) => vertex.altM !== null) ? 'absolute' : 'clampToGround';
@@ -15,7 +24,7 @@ function altitudeMode(segment: TrackSegment): 'absolute' | 'clampToGround' {
 
 // One coordinate rendering for both KML spellings: space-separated inside
 // <gx:coord>, comma-separated inside <coordinates>.
-function coordOf(vertex: TrackVertex, separator: string): string {
+function coordOf(vertex: Pick<TrackVertex, 'lat' | 'lon' | 'altM'>, separator: string): string {
   return `${vertex.lon}${separator}${vertex.lat}${separator}${vertex.altM ?? 0}`;
 }
 
@@ -41,17 +50,58 @@ function placemarkLines(segment: TrackSegment): string[] {
   return lines;
 }
 
+function waypointPlacemarkLines(waypoint: TrackWaypoint): string[] {
+  const mode = waypoint.altM !== null ? 'absolute' : 'clampToGround';
+  const lines = ['    <Placemark>'];
+  if (waypoint.name) lines.push(`      <name>${escapeXml(waypoint.name)}</name>`);
+  const time = waypoint.timeMs !== null && waypoint.timeMs !== undefined
+    ? isoUtc(waypoint.timeMs)
+    : waypoint.time ?? null;
+  if (time) lines.push(`      <TimeStamp><when>${escapeXml(time)}</when></TimeStamp>`);
+  const dataEntries: [string, string][] = [];
+  if (waypoint.altRelM !== null && waypoint.altRelM !== undefined) {
+    dataEntries.push(['relativeAltitudeM', String(waypoint.altRelM)]);
+  }
+  if (waypoint.gimbalYawDeg !== null && waypoint.gimbalYawDeg !== undefined) {
+    dataEntries.push(['gimbalYawDeg', String(waypoint.gimbalYawDeg)]);
+  }
+  if (waypoint.gimbalPitchDeg !== null && waypoint.gimbalPitchDeg !== undefined) {
+    dataEntries.push(['gimbalPitchDeg', String(waypoint.gimbalPitchDeg)]);
+  }
+  if (dataEntries.length > 0) {
+    lines.push('      <ExtendedData>');
+    for (const [key, value] of dataEntries) {
+      lines.push(`        <Data name="${key}"><value>${escapeXml(value)}</value></Data>`);
+    }
+    lines.push('      </ExtendedData>');
+  }
+  lines.push(
+    '      <Point>',
+    `        <altitudeMode>${mode}</altitudeMode>`,
+    `        <coordinates>${coordOf(waypoint, ',')}</coordinates>`,
+    '      </Point>',
+    '    </Placemark>',
+  );
+  return lines;
+}
+
 export function serializeKml(segments: readonly TrackSegment[]): string {
   return kmlDocument(segments.flatMap(placemarkLines));
 }
 
-export function serializeKmlTracks(tracks: readonly (readonly TrackSegment[])[]): string {
-  return kmlDocument(tracks.flatMap((segments, index) => [
-    '    <Folder>', `      <name>Flight ${index + 1}</name>`,
-    ...segments.flatMap((segment) => placemarkLines(segment.length === 1 ? [segment[0], segment[0]] : segment))
-      .map((line) => `  ${line}`),
-    '    </Folder>',
-  ]));
+export function serializeKmlTracks(
+  tracks: readonly (readonly TrackSegment[])[],
+  waypoints: readonly TrackWaypoint[] = [],
+): string {
+  return kmlDocument([
+    ...tracks.flatMap((segments, index) => [
+      '    <Folder>', `      <name>Flight ${index + 1}</name>`,
+      ...segments.flatMap((segment) => placemarkLines(segment.length === 1 ? [segment[0], segment[0]] : segment))
+        .map((line) => `  ${line}`),
+      '    </Folder>',
+    ]),
+    ...waypoints.flatMap(waypointPlacemarkLines),
+  ]);
 }
 
 function kmlDocument(placemarks: readonly string[]): string {

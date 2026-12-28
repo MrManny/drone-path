@@ -108,3 +108,75 @@ it.each([false, true])('renders the expected map layers with offline=%s', (offli
     expect.objectContaining({ attribution: expect.stringMatching(/Powered by Esri.*Vantor/u) }),
   );
 });
+
+it('renders photo circle markers with metadata popups alongside video polylines', () => {
+  const flights = [{
+    clips: [
+      {
+        label: 'DJI_0001.MP4',
+        availability: 'online' as const,
+        mediaType: 'video' as const,
+        track: [[{ lat: 46.61, lon: 14.26 }, { lat: 46.62, lon: 14.27 }]],
+        gaze: [],
+      },
+      {
+        label: 'DJI_0010.JPG',
+        availability: 'online' as const,
+        mediaType: 'photo' as const,
+        timestamp: '2026-06-15T12:30:00Z',
+        photo: { altAbs: 350.5, altRel: 60, gimbalYawDeg: 45, gimbalPitchDeg: -90 },
+        track: [[{ lat: 46.615, lon: 14.265 }]],
+        gaze: [],
+      },
+    ],
+  }];
+  const html = archiveMapHtml(flights, { offline: true });
+  const popups: (() => { children: { textContent: string }[]; textContent: string })[] = [];
+  const layer = () => ({
+    addTo() { return this; },
+    bindPopup(fn: () => { children: { textContent: string }[]; textContent: string }) {
+      popups.push(fn);
+      return this;
+    },
+  });
+  const circleMarker = vi.fn(layer);
+  const polyline = vi.fn(layer);
+  const client = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gu)].at(-1)?.[1];
+  new Script(client!).runInNewContext({
+    document: {
+      querySelector: (selector: string) => selector === '#archive-data' ? { textContent: JSON.stringify(flights) } : { hidden: true },
+      createElement: () => {
+        const node = {
+          textContent: '',
+          children: [] as { textContent: string }[],
+          appendChild(child: { textContent: string }) { this.children.push(child); },
+        };
+        return node;
+      },
+    },
+    L: {
+      map: () => ({ fitBounds() {}, on() {}, hasLayer: () => false }),
+      latLngBounds: () => ({ extend() {}, isValid: () => true }),
+      layerGroup: layer,
+      circleMarker,
+      polyline,
+      polygon: layer,
+      control: { layers: layer },
+    },
+  });
+
+  expect(polyline).toHaveBeenCalledTimes(1);
+  expect(circleMarker).toHaveBeenCalledTimes(1);
+  expect(circleMarker).toHaveBeenCalledWith(
+    [46.615, 14.265],
+    expect.objectContaining({ radius: 6, fillOpacity: 0.7 }),
+  );
+  expect(popups).toHaveLength(2);
+  expect(popups[0]().textContent).toBe('DJI_0001.MP4 (online)');
+  expect(popups[1]().children.map((node) => node.textContent)).toEqual([
+    'DJI_0010.JPG (online)',
+    'Time: 2026-06-15T12:30:00Z',
+    'Altitude: 350.5 m ASL / 60 m rel',
+    'Gimbal: yaw 45°, pitch -90°',
+  ]);
+});
