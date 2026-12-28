@@ -29,6 +29,11 @@ export const ERR_NO_TELEMETRY = 'no telemetry found: ';
 export const ERR_OUTPUT_VERIFICATION = 'output verification failed: ';
 export const ERR_NO_FRAME_RATE = 'could not determine the frame rate of the video';
 
+export function isNoTelemetryError(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'NO_TELEMETRY'
+    || errorMessage(error).includes(ERR_NO_TELEMETRY);
+}
+
 // The mandated failure shell for generated-art tool entries (AGENTS.md): one
 // ERROR line on stderr and process.exitCode = 1, never a mid-flow exit.
 export async function runToolMain(fn: () => void | Promise<void>): Promise<void> {
