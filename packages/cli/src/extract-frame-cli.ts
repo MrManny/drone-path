@@ -1,8 +1,9 @@
 import { Command } from 'commander';
 
+import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
-import { requiredTools, withInterrupt } from './long-running.js';
+import { withInterrupt } from './long-running.js';
 import { assertVideoInput } from './media-type.js';
 import { integerInRange } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
@@ -67,12 +68,13 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
   const requests = parseKeyframeSpecs(opts.at);
 
   await withInterrupt('keyframe extraction canceled', async (signal) => {
-    const tools = await requiredTools({ ffmpeg: opts.ffmpeg ?? null, ffprobe: opts.ffprobe ?? null }, signal);
+    const tools = resolveFfmpegTools({ ffmpeg: opts.ffmpeg ?? null, ffprobe: opts.ffprobe ?? null });
     const keyframes = await extractKeyframes(video, {
       at: requests,
       maxWidth: opts.maxWidth,
       outDir: opts.outDir,
       sharpness: opts.sharpness,
+      includeTelemetry: Boolean(opts.json),
       tools,
       signal,
     });

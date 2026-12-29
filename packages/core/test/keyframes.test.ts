@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -407,5 +408,282 @@ describe('extractKeyframes', () => {
     await expect(
       extractKeyframes(videoPath, { at: [{ kind: 'time', tSec: 1 }], sharpness: true, tools }),
     ).rejects.toThrow(/no frame metadata at 1\.000s/u);
+  });
+
+  it('bounds FFmpeg concurrency to min(4, availableParallelism) and preserves output ordering', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(8);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const resolvers = new Map<string, () => void>();
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      const seek = args[args.indexOf('-ss') + 1];
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise<void>((resolve) => {
+        resolvers.set(seek, resolve);
+      });
+      inFlight--;
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractKeyframes(videoPath, {
+      at: [0, 1, 2, 3, 4, 5].map((tSec) => ({ kind: 'time' as const, tSec })),
+      tools,
+    });
+
+    // Wait for initial batch to fill the pool (capped at 4 even with 8 CPUs).
+    await vi.waitFor(() => expect(resolvers.size).toBe(4));
+    expect(maxInFlight).toBe(4);
+
+    // Resolve out of order (3s, 2s, 1s, 0s) and then finish 5s before 4s.
+    resolvers.get('3.000')?.();
+    resolvers.get('2.000')?.();
+    await vi.waitFor(() => expect(resolvers.size).toBe(6));
+    expect(maxInFlight).toBe(4);
+    resolvers.get('5.000')?.();
+    resolvers.get('1.000')?.();
+    resolvers.get('4.000')?.();
+    resolvers.get('0.000')?.();
+
+    const results = await promise;
+    expect(results.map((r) => r.tSec)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('respects lower availableParallelism when sizing the worker pool', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(2);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const resolvers: Array<() => void> = [];
+    vi.mocked(execTool.runTool).mockImplementation(async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise<void>((resolve) => resolvers.push(resolve));
+      inFlight--;
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractKeyframes(videoPath, {
+      at: [0, 1, 2, 3].map((tSec) => ({ kind: 'time' as const, tSec })),
+      tools,
+    });
+
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+    expect(maxInFlight).toBe(2);
+    resolvers[0]();
+    resolvers[1]();
+    await vi.waitFor(() => expect(resolvers).toHaveLength(4));
+    expect(maxInFlight).toBe(2);
+    resolvers[2]();
+    resolvers[3]();
+    await promise;
+    expect(maxInFlight).toBe(2);
+  });
+
+  it('cancels in-flight workers and skips queued frames when AbortSignal aborts', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(2);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+
+    const observedSignals: AbortSignal[] = [];
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, _args, opts) => {
+      const signal = opts?.signal as AbortSignal;
+      observedSignals.push(signal);
+      return await new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason ?? new Error('aborted')), { once: true });
+      });
+    });
+
+    const controller = new AbortController();
+    const promise = extractKeyframes(videoPath, {
+      at: [0, 1, 2, 3, 4].map((tSec) => ({ kind: 'time' as const, tSec })),
+      tools,
+      signal: controller.signal,
+    });
+
+    await vi.waitFor(() => expect(observedSignals).toHaveLength(2));
+    const reason = new Error('user canceled');
+    controller.abort(reason);
+
+    await expect(promise).rejects.toBe(reason);
+    expect(observedSignals.every((s) => s.aborted)).toBe(true);
+    expect(runSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips loading telemetry when includeTelemetry is false', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    const telemetrySpy = vi.mocked(telemetry.loadTelemetrySamples);
+    vi.mocked(execTool.runTool).mockResolvedValue({ stdout: '', stderr: '' });
+
+    const [kf] = await extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      includeTelemetry: false,
+      tools,
+    });
+
+    expect(telemetrySpy).not.toHaveBeenCalled();
+    expect(kf.telemetry).toBeNull();
+  });
+
+  it('overlaps telemetry loading with FFmpeg extraction when includeTelemetry is true', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+
+    let resolveTelemetry!: (value: SourceSamples | null) => void;
+    let ffmpegStartedWhileTelemetryPending = false;
+    let telemetryResolved = false;
+
+    vi.mocked(telemetry.loadTelemetrySamples).mockImplementation(
+      () => new Promise<SourceSamples | null>((resolve) => {
+        resolveTelemetry = (val) => {
+          telemetryResolved = true;
+          resolve(val);
+        };
+      }),
+    );
+    vi.mocked(execTool.runTool).mockImplementation(async () => {
+      ffmpegStartedWhileTelemetryPending = !telemetryResolved;
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      includeTelemetry: true,
+      tools,
+    });
+
+    await vi.waitFor(() => expect(ffmpegStartedWhileTelemetryPending).toBe(true));
+    resolveTelemetry({
+      source: 'cammeta',
+      method: 'dvtm-packets',
+      noLock: 0,
+      protoFile: null,
+      gimbalDevice: null,
+      samples: [],
+      frameValues: [],
+      trackValues: [{ tSec: 1, lat: 46.6, lng: 14.2, iso: 100 }],
+    });
+
+    const [kf] = await promise;
+    expect(kf.telemetry?.lat).toBe(46.6);
+    expect(kf.telemetry?.iso).toBe(100);
+  });
+
+  it('translates ffmpeg ENOENT into the install-hint error with the original cause', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    const enoent = Object.assign(new Error('spawn /opt/ff/ffmpeg ENOENT'), { code: 'ENOENT' });
+    vi.mocked(execTool.runTool).mockRejectedValue(enoent);
+
+    const err = await extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      tools,
+    }).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+
+    expect(err?.message).toContain('ffmpeg is required but could not be run (/opt/ff/ffmpeg)');
+    expect(err?.message).toContain('--ffmpeg/--ffprobe');
+    expect(err?.cause).toBe(enoent);
+  });
+
+  it('removes newly written keyframes when overlapped telemetry loading fails', async () => {
+    const dir = tmpDir();
+    const outDir = path.join(dir, 'frames');
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+
+    let rejectTelemetry!: (err: Error) => void;
+    let writtenPath = '';
+    vi.mocked(telemetry.loadTelemetrySamples).mockImplementation(
+      () => new Promise<SourceSamples | null>((_resolve, reject) => {
+        rejectTelemetry = reject;
+      }),
+    );
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writtenPath = args[args.length - 1];
+      fs.writeFileSync(writtenPath, 'jpeg');
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      outDir,
+      includeTelemetry: true,
+      tools,
+    });
+
+    await vi.waitFor(() => expect(writtenPath).not.toBe(''));
+    expect(fs.existsSync(writtenPath)).toBe(true);
+    rejectTelemetry(new Error('corrupted cam meta'));
+
+    await expect(promise).rejects.toThrow('corrupted cam meta');
+    expect(fs.existsSync(writtenPath)).toBe(false);
+  });
+
+  it('does not delete unstarted planned outputs or pre-existing dangling symlinks on failure', async () => {
+    const dir = tmpDir();
+    const outDir = path.join(dir, 'frames');
+    fs.mkdirSync(outDir, { recursive: true });
+    const videoPath = path.join(dir, 'clip.mp4');
+    const danglingPath = path.join(outDir, 'clip_f0_0ms.jpg');
+    fs.symlinkSync(path.join(dir, 'missing-target.jpg'), danglingPath);
+    const externalPath = path.join(outDir, 'clip_f60_2000ms.jpg');
+
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(1);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockImplementationOnce(async () => {
+      // Simulate another run creating the later planned path before this run starts it.
+      fs.writeFileSync(externalPath, 'other-run');
+      throw new Error('ffmpeg failed');
+    });
+
+    await expect(
+      extractKeyframes(videoPath, {
+        at: [
+          { kind: 'time', tSec: 0 },
+          { kind: 'time', tSec: 2 },
+        ],
+        outDir,
+        tools,
+      }),
+    ).rejects.toThrow(/ffmpeg failed/);
+
+    expect(fs.lstatSync(danglingPath).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(externalPath)).toBe(true);
   });
 });

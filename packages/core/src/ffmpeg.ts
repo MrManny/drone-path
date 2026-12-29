@@ -3,7 +3,7 @@ import { runTool } from './exec-tool.js';
 import { framesForSeconds, parseFpsRate } from './frametime.js';
 import type { Fps } from './frametime.js';
 import { FFMPEG_TOOL_NAMES } from './ffmpeg-tools.js';
-import type { FfmpegToolPaths } from './ffmpeg-tools.js';
+import type { FfmpegToolName, FfmpegToolPaths } from './ffmpeg-tools.js';
 
 export interface VideoProbe {
   fps: Fps;
@@ -31,16 +31,40 @@ const INSTALL_HINT =
 const FFPROBE_MAX_BUFFER = 64 * 1024 * 1024;
 const TOOL_VERSION_MAX_BUFFER = 1 << 20;
 
+export function missingFfmpegToolError(
+  tool: FfmpegToolName,
+  command: string,
+  cause: unknown,
+): Error {
+  return new Error(
+    `${tool} is required but could not be run (${command}) - ${INSTALL_HINT}`,
+    { cause },
+  );
+}
+
+export function translateMissingToolError(
+  tool: FfmpegToolName,
+  command: string,
+  err: unknown,
+): Error | null {
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 'ENOENT'
+  ) {
+    return missingFfmpegToolError(tool, command, err);
+  }
+  return null;
+}
+
 export async function requireFfmpegTools(tools: FfmpegToolPaths, signal?: AbortSignal): Promise<void> {
   for (const tool of FFMPEG_TOOL_NAMES) {
     const command = tools[tool];
     try {
       await runTool(command, ['-version'], { maxBuffer: TOOL_VERSION_MAX_BUFFER, signal });
     } catch (e) {
-      throw new Error(
-        `${tool} is required but could not be run (${command}) - ${INSTALL_HINT}`,
-        { cause: e },
-      );
+      throw missingFfmpegToolError(tool, command, e);
     }
   }
 }
@@ -51,11 +75,18 @@ export async function ffprobeJson(
   args: string[],
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-  const { stdout } = await runTool(
-    tools.ffprobe,
-    ['-v', 'error', ...args, videoPath],
-    { maxBuffer: FFPROBE_MAX_BUFFER, signal },
-  );
+  let stdout: string;
+  try {
+    ({ stdout } = await runTool(
+      tools.ffprobe,
+      ['-v', 'error', ...args, videoPath],
+      { maxBuffer: FFPROBE_MAX_BUFFER, signal },
+    ));
+  } catch (e) {
+    const missing = translateMissingToolError('ffprobe', tools.ffprobe, e);
+    if (missing) throw missing;
+    throw e;
+  }
   return JSON.parse(stdout || '{}') as Record<string, unknown>;
 }
 

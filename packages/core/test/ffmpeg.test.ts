@@ -115,4 +115,28 @@ describe('probeVideo', () => {
     const probe = await probeVideo(tools, 'portrait.mp4');
     expect(probe.rotationDeg).toBe(-90);
   });
+
+  it('translates ffprobe ENOENT into the install-hint error with the original cause', async () => {
+    const enoent = Object.assign(new Error('spawn /opt/ff/ffprobe ENOENT'), { code: 'ENOENT' });
+    mocks.execFile.mockImplementation(
+      (_cmd: string, _args: string[], _opts: unknown, cb: (e: Error) => void) => cb(enoent),
+    );
+
+    const err = await probeVideo(tools, 'recording.mp4').then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    expect(err?.message).toContain('ffprobe is required but could not be run (/opt/ff/ffprobe)');
+    expect(err?.message).toContain('--ffmpeg/--ffprobe');
+    expect(err?.cause).toBe(enoent);
+  });
+
+  it('rethrows non-ENOENT ffprobe errors unchanged', async () => {
+    const failure = Object.assign(new Error('invalid data'), { code: 1 });
+    mocks.execFile.mockImplementation(
+      (_cmd: string, _args: string[], _opts: unknown, cb: (e: Error) => void) => cb(failure),
+    );
+
+    await expect(probeVideo(tools, 'recording.mp4')).rejects.toBe(failure);
+  });
 });

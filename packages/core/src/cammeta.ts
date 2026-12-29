@@ -7,7 +7,7 @@ import {
 } from './cammeta-decode.js';
 import type { CamMetaPacket, CamMetaResult } from './cammeta-decode.js';
 import { runToolBinary } from './exec-tool.js';
-import { ffprobeJson, findCamMetaStream } from './ffmpeg.js';
+import { ffprobeJson, findCamMetaStream, translateMissingToolError } from './ffmpeg.js';
 import type { CamMetaStream } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { readCamMetaTrack } from './mp4-cammeta.js';
@@ -78,6 +78,8 @@ async function dumpCamMetaStream(
       { maxBuffer: constants.MAX_LENGTH, signal },
     );
   } catch (e) {
+    const missing = translateMissingToolError('ffmpeg', tools.ffmpeg, e);
+    if (missing) throw missing;
     throw new Error('ffmpeg failed while dumping the cam meta stream', { cause: e });
   }
 }

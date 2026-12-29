@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { runTool } from './exec-tool.js';
-import { probeVideo } from './ffmpeg.js';
+import { probeVideo, translateMissingToolError } from './ffmpeg.js';
 import type { VideoProbe } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
@@ -51,9 +52,13 @@ export interface ExtractKeyframesOptions {
    */
   validateOutPath?: (outPath: string) => void;
   sharpness?: boolean;
+  /** When false, skip loading clip telemetry and set each keyframe's telemetry to null. Defaults to true. */
+  includeTelemetry?: boolean;
   tools: FfmpegToolPaths;
   signal?: AbortSignal;
 }
+
+const MAX_EXTRACT_CONCURRENCY = 4;
 
 interface ResolvedTarget {
   tSec: number;
@@ -239,6 +244,78 @@ function allocateOutPath(
   return candidate;
 }
 
+interface ExtractedFrameRaw {
+  path: string;
+  tSec: number;
+  frame: number;
+  sharpness?: FrameSharpness;
+}
+
+interface ExtractSingleFrameParams {
+  tSec: number;
+  frame: number;
+  outPath: string;
+  scaleArgs: readonly string[];
+  sharpnessArgs: readonly string[];
+  sharpness: boolean;
+  tools: FfmpegToolPaths;
+  callerSignal?: AbortSignal;
+  workerSignal: AbortSignal;
+}
+
+function extractPoolSize(taskCount: number): number {
+  return Math.min(taskCount, Math.max(1, Math.min(MAX_EXTRACT_CONCURRENCY, os.availableParallelism())));
+}
+
+async function extractSingleFrame(
+  videoPath: string,
+  params: ExtractSingleFrameParams,
+): Promise<ExtractedFrameRaw> {
+  let output: { stdout: string; stderr: string };
+  try {
+    // Fast input seeking: -ss before -i avoids decoding preceding GOPs.
+    output = await runTool(
+      params.tools.ffmpeg,
+      [
+        '-v', 'error',
+        '-y',
+        '-ss', params.tSec.toFixed(3),
+        '-i', videoPath,
+        '-frames:v', '1',
+        ...params.scaleArgs,
+        params.outPath,
+        ...params.sharpnessArgs,
+      ],
+      { signal: params.workerSignal },
+    );
+  } catch (e) {
+    if (params.callerSignal?.aborted || params.workerSignal.aborted) throw e;
+    const missing = translateMissingToolError('ffmpeg', params.tools.ffmpeg, e);
+    if (missing) throw missing;
+    throw new Error(`ffmpeg failed while extracting keyframe at ${params.tSec.toFixed(3)}s`, {
+      cause: e,
+    });
+  }
+  const result: ExtractedFrameRaw = {
+    path: params.outPath,
+    tSec: params.tSec,
+    frame: params.frame,
+  };
+  if (params.sharpness) {
+    result.sharpness = scoreFrameSharpnessOutput(output.stdout, output.stderr, params.tSec);
+  }
+  return result;
+}
+
+function entryExists(targetPath: string): boolean {
+  try {
+    fs.lstatSync(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function extractKeyframes(
   videoPath: string,
   options: ExtractKeyframesOptions,
@@ -256,14 +333,6 @@ export async function extractKeyframes(
 
   const probe = await probeVideo(options.tools, videoPath, undefined, options.signal);
   const targets = resolveTargets(options.at, probe);
-  const loaded = await loadTelemetrySamples(
-    options.tools,
-    videoPath,
-    probe.durationSec,
-    probe.camMeta,
-    options.signal,
-  );
-  const snapshotAt = buildSnapshotLookup(loaded, probe);
   const { width, height, scaleArgs } = outputDimensions(probe, options.maxWidth);
 
   const outDir = options.outDir ?? path.dirname(videoPath);
@@ -273,7 +342,7 @@ export async function extractKeyframes(
   const planned = targets.map(({ tSec, frame }) => {
     const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
     options.validateOutPath?.(outPath);
-    return { tSec, frame, outPath };
+    return { tSec, frame, outPath, existedBefore: entryExists(outPath) };
   });
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -283,32 +352,95 @@ export async function extractKeyframes(
     ? ['-frames:v', '1', '-vf', buildSharpnessFilterGraph(), '-f', 'null', '-']
     : [];
 
-  const results: ExtractedKeyframe[] = [];
-  for (const { tSec, frame, outPath } of planned) {
-    options.signal?.throwIfAborted();
-    let output: { stdout: string; stderr: string };
-    try {
-      // Fast input seeking: -ss before -i avoids decoding preceding GOPs.
-      output = await runTool(
-        options.tools.ffmpeg,
-        [
-          '-v', 'error',
-          '-y',
-          '-ss', tSec.toFixed(3),
-          '-i', videoPath,
-          '-frames:v', '1',
-          ...scaleArgs,
-          outPath,
-          ...sharpnessArgs,
-        ],
-        { signal: options.signal },
-      );
-    } catch (e) {
-      if (options.signal?.aborted) throw e;
-      throw new Error(`ffmpeg failed while extracting keyframe at ${tSec.toFixed(3)}s`, {
-        cause: e,
-      });
+  const poolController = new AbortController();
+  const workerSignal = options.signal
+    ? AbortSignal.any([options.signal, poolController.signal])
+    : poolController.signal;
+  let hasError = false;
+  let firstError: unknown = null;
+  const recordError = (err: unknown): void => {
+    if (!hasError) {
+      hasError = true;
+      firstError = err;
+      poolController.abort();
     }
+  };
+
+  let loaded: SourceSamples | null = null;
+  const telemetryTask = options.includeTelemetry === false
+    ? Promise.resolve()
+    : loadTelemetrySamples(
+        options.tools,
+        videoPath,
+        probe.durationSec,
+        probe.camMeta,
+        workerSignal,
+      ).then(
+        (samples) => {
+          loaded = samples;
+        },
+        (err: unknown) => {
+          recordError(err);
+        },
+      );
+
+  const rawResults = new Array<ExtractedFrameRaw>(planned.length);
+  const attemptedPaths = new Set<string>();
+  let nextIndex = 0;
+
+  const worker = async (): Promise<void> => {
+    while (!hasError && !workerSignal.aborted) {
+      const index = nextIndex++;
+      if (index >= planned.length) return;
+      const { tSec, frame, outPath } = planned[index];
+      attemptedPaths.add(outPath);
+      try {
+        rawResults[index] = await extractSingleFrame(videoPath, {
+          tSec,
+          frame,
+          outPath,
+          scaleArgs,
+          sharpnessArgs,
+          sharpness: Boolean(options.sharpness),
+          tools: options.tools,
+          callerSignal: options.signal,
+          workerSignal,
+        });
+      } catch (e) {
+        recordError(e);
+        return;
+      }
+    }
+  };
+
+  const poolSize = extractPoolSize(planned.length);
+  await Promise.all([
+    telemetryTask,
+    ...Array.from({ length: poolSize }, () => worker()),
+  ]);
+
+  if (hasError || options.signal?.aborted) {
+    for (const { outPath, existedBefore } of planned) {
+      if (!existedBefore && attemptedPaths.has(outPath)) {
+        try {
+          fs.rmSync(outPath, { force: true });
+        } catch {
+          // Best-effort cleanup of newly written frames on failure or cancellation.
+        }
+      }
+    }
+  }
+
+  if (hasError) {
+    if (options.signal?.aborted) {
+      throw options.signal.reason ?? firstError;
+    }
+    throw firstError;
+  }
+  options.signal?.throwIfAborted();
+
+  const snapshotAt = buildSnapshotLookup(loaded, probe);
+  return rawResults.map(({ path: outPath, tSec, frame, sharpness }) => {
     const entry: ExtractedKeyframe = {
       path: outPath,
       tSec,
@@ -317,10 +449,9 @@ export async function extractKeyframes(
       height,
       telemetry: snapshotAt(tSec, frame),
     };
-    if (options.sharpness) {
-      entry.sharpness = scoreFrameSharpnessOutput(output.stdout, output.stderr, tSec);
+    if (sharpness !== undefined) {
+      entry.sharpness = sharpness;
     }
-    results.push(entry);
-  }
-  return results;
+    return entry;
+  });
 }
