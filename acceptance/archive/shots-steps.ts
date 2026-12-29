@@ -178,13 +178,17 @@ Then(
     expectedRecording: string,
     expectedAvailability: string,
   ) {
-    const shots = readShotsOutcome(this, parseInterface(rawIface));
+    const iface = parseInterface(rawIface);
+    const shots = readShotsOutcome(this, iface);
     assert.equal(shots.length, 1, `expected 1 shot, got ${JSON.stringify(shots)}`);
     assert.equal(path.basename(shots[0].clip.path), expectedRecording);
     assert.equal(shots[0].startSec, startSec);
     assert.equal(shots[0].endSec, endSec);
     assert.equal(shots[0].availability, expectedAvailability);
-    assert.equal(shots[0].clip.availability, expectedAvailability);
+    // CLI `shots-at --json` defaults to `clip: { path }` while top-level `availability` carries availability.
+    if (iface === 'MCP') {
+      assert.equal(shots[0].clip.availability, expectedAvailability);
+    }
   },
 );
 

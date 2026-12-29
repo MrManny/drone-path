@@ -142,14 +142,13 @@ describe('parseArchiveFields and resolveArchiveFieldSelection', () => {
 });
 
 describe('lean default projections', () => {
-  it('projects query clips to lean defaults with compact video or null', () => {
+  it('projects query clips conditionally omitting online availability, empty tags, and null video', () => {
     expect(projectArchiveClip(sampleClip, { kind: 'default' })).toEqual({
       path: sampleClip.path,
       mediaType: 'video',
-      availability: 'online',
       cameraCreationTime: sampleClip.cameraCreationTime,
       tags: ['Castle', 'Golden hour'],
-      video: { durationSec: 30, width: 3840, height: 2160 },
+      video: { durationSec: 30 },
     });
 
     expect(projectArchiveClip(samplePhotoClip, { kind: 'default' })).toEqual({
@@ -157,32 +156,40 @@ describe('lean default projections', () => {
       mediaType: 'photo',
       availability: 'offline',
       cameraCreationTime: samplePhotoClip.cameraCreationTime,
-      tags: [],
-      video: null,
     });
   });
 
-  it('projects scan records without availability, tags, telemetry, bbox, track, size, mtimeMs, status, photo, or error', () => {
+  it('projects scan records with status and conditional video/error while omitting availability and tags', () => {
     expect(projectScanRecord(sampleScanVideoRecord, { kind: 'default' })).toEqual({
       path: sampleScanVideoRecord.path,
       mediaType: 'video',
+      status: 'ok',
       cameraCreationTime: sampleScanVideoRecord.cameraCreationTime,
-      video: { durationSec: 30, width: 3840, height: 2160 },
+      video: { durationSec: 30 },
     });
 
-    expect(projectScanRecord(samplePhotoRecord, { kind: 'default' })).toEqual({
-      path: samplePhotoRecord.path,
+    const failedPhoto: ScanRecord = {
+      ...samplePhotoRecord,
+      status: 'error',
+      error: 'corrupt header',
+    };
+    expect(projectScanRecord(failedPhoto, { kind: 'default' })).toEqual({
+      path: failedPhoto.path,
       mediaType: 'photo',
-      cameraCreationTime: samplePhotoRecord.cameraCreationTime,
-      video: null,
+      status: 'error',
+      cameraCreationTime: failedPhoto.cameraCreationTime,
+      error: 'corrupt header',
     });
   });
 
-  it('projects grouped flights keeping flightId, optional name, and splitFromKey per clip', () => {
+  it('projects grouped flights keeping flightId, optional name, and non-null splitFromKey only', () => {
     const flight: ArchiveFlight = {
       flightId: 'flight-1',
       name: 'Morning flight',
-      clips: [{ ...sampleClip, splitFromKey: 'prev.mp4' }],
+      clips: [
+        { ...sampleClip, splitFromKey: null },
+        { ...samplePhotoClip, splitFromKey: 'prev.mp4' },
+      ],
     };
     expect(projectArchiveFlight(flight, { kind: 'default' })).toEqual({
       flightId: 'flight-1',
@@ -191,17 +198,22 @@ describe('lean default projections', () => {
         {
           path: sampleClip.path,
           mediaType: 'video',
-          availability: 'online',
           cameraCreationTime: sampleClip.cameraCreationTime,
           tags: ['Castle', 'Golden hour'],
-          video: { durationSec: 30, width: 3840, height: 2160 },
+          video: { durationSec: 30 },
+        },
+        {
+          path: samplePhotoClip.path,
+          mediaType: 'photo',
+          availability: 'offline',
+          cameraCreationTime: samplePhotoClip.cameraCreationTime,
           splitFromKey: 'prev.mp4',
         },
       ],
     });
   });
 
-  it('preserves top-level match fields for segment, near, and shots-at while projecting clip', () => {
+  it('preserves top-level match fields for segment, near, and shots-at while collapsing default clip to { path }', () => {
     const segment: ArchiveSegment = {
       type: 'smooth-glide',
       startSec: 2,
@@ -235,14 +247,36 @@ describe('lean default projections', () => {
       footprint: [{ lat: 46.6, lon: 14.2 }],
     };
 
-    const leanClip = projectArchiveClip(sampleClip, { kind: 'default' });
-    expect(projectArchiveMatch(segment, { kind: 'default' })).toEqual({ ...segment, clip: leanClip });
-    expect(projectArchiveMatch(nearHit, { kind: 'default' })).toEqual({ ...nearHit, clip: leanClip });
-    expect(projectArchiveMatch(shot, { kind: 'default' })).toEqual({ ...shot, clip: leanClip });
+    const minimalClip = { path: sampleClip.path };
+    expect(projectArchiveMatch(segment, { kind: 'default' })).toEqual({ ...segment, clip: minimalClip });
+    expect(projectArchiveMatch(nearHit, { kind: 'default' })).toEqual({ ...nearHit, clip: minimalClip });
+    expect(projectArchiveMatch(shot, { kind: 'default' })).toEqual({ ...shot, clip: minimalClip });
   });
 });
 
 describe('--fields custom selection and all', () => {
+  it('emits explicitly requested fields unconditionally even when null, empty, or online', () => {
+    const clipSel = parseArchiveFields('availability,tags,video,error');
+    expect(projectArchiveClip(
+      { ...samplePhotoClip, availability: 'online', tags: [] },
+      clipSel,
+    )).toEqual({
+      availability: 'online',
+      tags: [],
+      video: null,
+      error: null,
+    });
+
+    const flight: ArchiveFlight = {
+      flightId: 'f1',
+      clips: [{ ...sampleClip, splitFromKey: null }],
+    };
+    expect(projectArchiveFlight(flight, parseArchiveFields('path,splitFromKey', 'flight'))).toEqual({
+      flightId: 'f1',
+      clips: [{ path: sampleClip.path, splitFromKey: null }],
+    });
+  });
+
   it('selects dotted video.* subfields without bare video and handles video: null', () => {
     const selection = parseArchiveFields('path,video.fps,video.frames');
     expect(projectArchiveClip(sampleClip, selection)).toEqual({
@@ -277,15 +311,25 @@ describe('--fields custom selection and all', () => {
     });
     expect(projectScanRecord(sampleScanVideoRecord, scanSel)).not.toHaveProperty('photo');
 
-    const flight: ArchiveFlight = {
-      flightId: 'f1',
-      clips: [{ ...sampleClip, splitFromKey: 'first.mp4' }],
+    const shot: PointShotMatch = {
+      clip: sampleClip,
+      clipKey: sampleClip.path,
+      availability: 'online',
+      startSec: 1,
+      endSec: 5,
+      durationSec: 4,
+      motionType: 'orbit',
+      smoothness: 0.9,
+      meanCenterDistancePct: 10,
+      framingStability: 0.95,
+      closestSampleTimeSec: 3,
+      footprint: [{ lat: 46.6, lon: 14.2 }],
     };
-    const flightSel = parseArchiveFields('path,splitFromKey', 'flight');
-    expect(projectArchiveFlight(flight, flightSel)).toEqual({
-      flightId: 'f1',
-      clips: [{ path: sampleClip.path, splitFromKey: 'first.mp4' }],
+    expect(projectArchiveMatch(shot, parseArchiveFields('path,tags,video.width'))).toEqual({
+      ...shot,
+      clip: { path: sampleClip.path, tags: ['Castle', 'Golden hour'], video: { width: 3840 } },
     });
+    expect(projectArchiveMatch(shot, parseArchiveFields('all'))).toBe(shot);
   });
 
   it('returns unmodified records when --fields all is selected', () => {

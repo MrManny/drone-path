@@ -31,10 +31,11 @@ const clip: ArchiveClip = {
 const leanClip = {
   path: 'flight.mp4',
   mediaType: 'video',
-  availability: 'online',
   cameraCreationTime: null,
-  tags: [],
-  video: null,
+};
+
+const minimalMatchClip = {
+  path: 'flight.mp4',
 };
 
 it('routes list filters and writes a lean JSON array by default', async () => {
@@ -64,7 +65,7 @@ it('routes negative near coordinates followed by flags', async () => {
   expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, {
     radiusM: 50, includeGaze: undefined, tags: undefined, includeTrack: false, mediaType: undefined,
   });
-  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: leanClip }]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: minimalMatchClip }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -76,7 +77,7 @@ it('opts into camera coverage and prints the gaze result as lean JSON', async ()
   expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, {
     radiusM: 100, includeGaze: true, tags: undefined, includeTrack: false, mediaType: undefined,
   });
-  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: leanClip }]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: minimalMatchClip }]) + '\n']]);
 });
 
 it('lists flight groups as lean JSON while honoring clip filters', async () => {
@@ -90,7 +91,7 @@ it('lists flight groups as lean JSON while honoring clip filters', async () => {
     expect.objectContaining({ availability: 'online' }),
     { includeTrack: false },
   );
-  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [{ ...leanClip, splitFromKey: null }] }]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [leanClip] }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -164,7 +165,7 @@ it('routes shots-at filters, sort order, and repeatable tags as JSON', async () 
   );
   expect(output.mock.calls).toEqual([[JSON.stringify([{
     ...match,
-    clip: { ...leanClip, path: 'pier.mp4', availability: 'offline' },
+    clip: { path: 'pier.mp4' },
   }]) + '\n']]);
   expect(parseKeyframeSpecs(String(match.closestSampleTimeSec))).toEqual([{ kind: 'time', tSec: 32 }]);
   expect(error).not.toHaveBeenCalled();
@@ -313,7 +314,7 @@ it('queries ranked segments when --segment-type or --min-smoothness is given', a
     segmentType: 'smooth-glide', minSmoothness: 0.7,
   }, false);
   expect(listArchive).not.toHaveBeenCalled();
-  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...segments[0], clip: leanClip }]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...segments[0], clip: minimalMatchClip }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -330,7 +331,7 @@ it('keeps --group-by flight routing when combined with segment filters', async (
     { includeTrack: false },
   );
   expect(listArchiveSegments).not.toHaveBeenCalled();
-  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [{ ...leanClip, splitFromKey: null }] }]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [leanClip] }]) + '\n']]);
 });
 
 it('prints custom flight names in --group-by flight text and JSON output', async () => {

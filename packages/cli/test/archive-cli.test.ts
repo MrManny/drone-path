@@ -166,8 +166,9 @@ it('routes archive scan to the scanner and sends lean NDJSON to stdout by defaul
   expect(output.mock.calls).toEqual([[1, JSON.stringify({
     path: 'test.mp4',
     mediaType: 'video',
+    status: 'no-telemetry',
     cameraCreationTime: null,
-    video: { durationSec: 10, width: 1920, height: 1080 },
+    video: { durationSec: 10 },
   }) + '\n']]);
   expect(error.mock.calls).toEqual([
     ['[drone-path] no-telemetry: test.mp4\n'],

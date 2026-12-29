@@ -7,7 +7,7 @@ const VIDEO_SUBFIELDS = ['durationSec', 'width', 'height', 'fps', 'frames'] as c
 export type VideoSubfield = (typeof VIDEO_SUBFIELDS)[number];
 const VIDEO_SUBFIELD_SET: ReadonlySet<string> = new Set(VIDEO_SUBFIELDS);
 
-const DEFAULT_VIDEO_SUBFIELDS: readonly VideoSubfield[] = ['durationSec', 'width', 'height'];
+const DEFAULT_VIDEO_SUBFIELDS: readonly VideoSubfield[] = ['durationSec'];
 
 const SCAN_TOP_FIELDS = [
   'path',
@@ -33,12 +33,6 @@ const ALLOWED_FIELDS_BY_MODE: Record<ArchiveFieldMode, ReadonlySet<string>> = {
   scan: new Set(SCAN_TOP_FIELDS),
   clip: new Set(CLIP_TOP_FIELDS),
   flight: new Set(FLIGHT_TOP_FIELDS),
-};
-
-const DEFAULT_FIELDS_BY_MODE: Record<ArchiveFieldMode, readonly ArchiveTopField[]> = {
-  scan: ['path', 'mediaType', 'cameraCreationTime', 'video'],
-  clip: ['path', 'mediaType', 'availability', 'cameraCreationTime', 'tags', 'video'],
-  flight: ['path', 'mediaType', 'availability', 'cameraCreationTime', 'tags', 'video', 'splitFromKey'],
 };
 
 export type ArchiveFieldSelection =
@@ -123,25 +117,51 @@ function assignField(
   if (value !== undefined) target[field] = value;
 }
 
+function projectDefaultRecord(record: ProjectableRecord, mode: ArchiveFieldMode): Record<string, unknown> {
+  const projected: Record<string, unknown> = {};
+  assignField(projected, record, 'path');
+  assignField(projected, record, 'mediaType');
+  if (mode === 'scan') {
+    assignField(projected, record, 'status');
+    assignField(projected, record, 'cameraCreationTime');
+    if (record.video !== null) {
+      projected.video = projectVideoSubfields(record.video, DEFAULT_VIDEO_SUBFIELDS);
+    }
+    if (record.error !== null) {
+      projected.error = record.error;
+    }
+    return projected;
+  }
+
+  const clip = record as ArchiveClip | FlightListClip;
+  if (clip.availability !== 'online') {
+    projected.availability = clip.availability;
+  }
+  assignField(projected, clip, 'cameraCreationTime');
+  if (clip.tags.length > 0) {
+    projected.tags = clip.tags;
+  }
+  if (clip.video !== null) {
+    projected.video = projectVideoSubfields(clip.video, DEFAULT_VIDEO_SUBFIELDS);
+  }
+  if (mode === 'flight') {
+    const flightClip = clip as FlightListClip;
+    if (flightClip.splitFromKey !== null) {
+      projected.splitFromKey = flightClip.splitFromKey;
+    }
+  }
+  return projected;
+}
+
 function projectRecord(
   record: ProjectableRecord,
   selection: ArchiveFieldSelection,
   mode: ArchiveFieldMode,
 ): unknown {
   if (selection.kind === 'all') return record;
+  if (selection.kind === 'default') return projectDefaultRecord(record, mode);
 
   const projected: Record<string, unknown> = {};
-  if (selection.kind === 'default') {
-    for (const field of DEFAULT_FIELDS_BY_MODE[mode]) {
-      if (field === 'video') {
-        projected.video = projectVideoSubfields(record.video, DEFAULT_VIDEO_SUBFIELDS);
-      } else {
-        assignField(projected, record, field);
-      }
-    }
-    return projected;
-  }
-
   for (const field of selection.fields) {
     if (field === 'video') {
       projected.video = record.video;
@@ -179,6 +199,12 @@ export function projectArchiveMatch<T extends { clip: ArchiveClip }>(
   selection: ArchiveFieldSelection,
 ): Omit<T, 'clip'> & { clip: unknown } {
   if (selection.kind === 'all') return match;
+  if (selection.kind === 'default') {
+    return {
+      ...match,
+      clip: { path: match.clip.path },
+    };
+  }
   return {
     ...match,
     clip: projectRecord(match.clip, selection, 'clip'),
