@@ -91,6 +91,8 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
      "gimbalPitchDeg": -19, "gimbalYawDeg": -167.9, "iso": 100, "shutterTime": 0.002 } }]
 ```
 
+- `extract-frame` reads the video directly: never carry archive-only options such as
+  `--archive-db` over from archive commands.
 - Pass one video per call. `--at` takes comma-separated seconds or 0-based frame
   numbers (`f900`), not ranges. One value past the end fails the whole call, so
   check `video.durationSec` from `archive list --json` first.

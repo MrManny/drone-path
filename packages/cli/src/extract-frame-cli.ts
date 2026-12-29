@@ -17,7 +17,37 @@ interface ExtractFrameOptions {
   json?: boolean;
 }
 
+// Compatibility shim: extract-frame reads the video directly, so a carried-over `--archive-db`
+// is consumed as a no-op; an empty or missing value stays in argv and commander rejects it.
+export function stripArchiveDbOption(argv: string[]): { argv: string[]; ignored: boolean } {
+  const out: string[] = [];
+  let ignored = false;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--archive-db=') && arg.length > '--archive-db='.length) {
+      ignored = true;
+      continue;
+    }
+    // A value of another long option (`--json`) is a malformed invocation and stays
+    // rejected; single-dash paths like `-backup.sqlite` are values, as in archive commands.
+    if (arg === '--archive-db' && i + 1 < argv.length && argv[i + 1] !== '' && !argv[i + 1].startsWith('--')) {
+      ignored = true;
+      i++;
+      continue;
+    }
+    out.push(arg);
+  }
+  return { argv: out, ignored };
+}
+
 export async function runExtractFrame(argv: string[]): Promise<void> {
+  const stripped = stripArchiveDbOption(argv);
+  argv = stripped.argv;
+  if (stripped.ignored) {
+    process.stderr.write(
+      '[drone-path] WARNING: ignoring --archive-db; extract-frame reads the video directly and does not use the archive database\n',
+    );
+  }
   const program = new Command('drone-path extract-frame')
     .description('Extract targeted JPEG keyframes and telemetry snapshots from a recording.')
     .exitOverride()

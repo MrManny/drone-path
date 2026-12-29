@@ -392,6 +392,25 @@ export class ArchiveCliDriver {
   }
 
   /**
+   * Runs `drone-path extract-frame` like an agent harness that carried the archive query's
+   * `--archive-db` option over into the extraction call.
+   */
+  runExtractFrameWithArchiveDb(command: string): CliOutcome {
+    const { dbPath, recordingsDir } = this.ensureInitialized();
+    const args = splitCommandLine(command);
+    const video = path.join(this.mediaFolder().dir, args[0]);
+    const outcome = this.runCli('extract-frame', [
+      'extract-frame', video, ...args.slice(1), '--archive-db', dbPath,
+    ]);
+    const prefix = recordingsDir + path.sep;
+    return {
+      exitCode: outcome.exitCode,
+      stdout: outcome.stdout.replaceAll(prefix, ''),
+      stderr: outcome.stderr.replaceAll(prefix, ''),
+    };
+  }
+
+  /**
    * Runs `drone-path archive <command>` against the seeded archive from the recordings folder, so
    * recording names and relative output files resolve there. Paths under that folder are reported
    * relative to it in stdout and stderr.
