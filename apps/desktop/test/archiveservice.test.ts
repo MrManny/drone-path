@@ -11,10 +11,11 @@ import { updateArchiveClipTags } from 'drone-path-archive/query';
 import type { ArchiveFlight, NearHit, PointFramingSample, PointShotMatch } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
-import { ARCHIVE_SCHEMA_VERSION, archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
-import type { ArchiveStore } from 'drone-path-archive/store';
+import { ARCHIVE_SCHEMA_VERSION, ArchiveStore as RealArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey, withArchiveStore } from 'drone-path-archive/store';
+import type { ArchiveStore, ClipUpdate } from 'drone-path-archive/store';
 import { SHARPNESS_ANALYZER_METHOD, SHARPNESS_ANALYZER_VERSION } from 'drone-path-core/sharpness';
-import type { ArchiveScanProgress } from '../shared/ipc.js';
+import type { ShotType } from 'drone-path-core/shot-segmentation';
+import type { ArchiveQueryFilters, ArchiveScanProgress } from '../shared/ipc.js';
 import { createArchiveService, readArchiveSharpness } from '../src/archiveservice.js';
 import type { ArchiveService } from '../src/archiveservice.js';
 import { posterIdFor } from '../src/archiveposters.js';
@@ -244,6 +245,79 @@ function makeHarness(overrides: {
     registerPoster,
   };
 }
+
+function segmentedClip(file: string, start: string, segmentTypes: readonly ShotType[]): ClipUpdate {
+  const track = [{ lat: 46.6, lon: 14.2, tSec: 0 }, { lat: 46.61, lon: 14.21, tSec: 20 }];
+  return {
+    key: archiveClipKey(file), availability: 'online', overview: [track],
+    samples: track.map((point) => ({ ...point, segment: 0 })), gaze: [],
+    fingerprint: { size: 1, mtimeMs: 0, srtSize: null, srtMtimeMs: null, schemaVersion: CLIP_FINGERPRINT_VERSION },
+    record: {
+      ...makeScanRecord(file), cameraCreationTime: start, track: [track],
+    },
+    segments: segmentTypes.map((type, index) => ({
+      type, startSec: index * 5, endSec: index * 5 + 4, durationSec: 4, smoothness: index === 0 ? 0.95 : 0.7,
+      exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 1,
+    })),
+  };
+}
+
+describe('queryClipPaths', () => {
+  it.for([
+    { segmentType: 'orbit' },
+    { segmentType: 'smooth-glide' },
+    { segmentType: 'orbit', folderRoot: 'a' },
+    { segmentType: 'smooth-glide', minSmoothness: 0.9 },
+  ] satisfies ArchiveQueryFilters[])('returns exactly the clip paths query returns for %o', (filters) => {
+    const root = tmpDir();
+    const dbPath = path.join(root, 'archive.sqlite');
+    const store = new RealArchiveStore(dbPath);
+    try {
+      store.commit(0, [
+        segmentedClip(path.join(root, 'a', 'DJI_0001.MP4'), '2026-01-01T10:00:00Z', ['orbit', 'smooth-glide']),
+        segmentedClip(path.join(root, 'a', 'DJI_0002.MP4'), '2026-01-01T10:00:30Z', ['smooth-glide']),
+        segmentedClip(path.join(root, 'b', 'DJI_0003.MP4'), '2026-01-02T10:00:00Z', ['orbit']),
+        segmentedClip(path.join(root, 'b', 'DJI_0004.MP4'), '2026-01-03T10:00:00Z', []),
+      ], [], [], []);
+    } finally {
+      store.close();
+    }
+    const service = createTrackedArchiveService({
+      getRoots: () => [],
+      addRootState: () => [],
+      removeRootState: () => [],
+      deps: { dbPath },
+    });
+    const scoped = filters.folderRoot === undefined ? filters : { ...filters, folderRoot: path.join(root, filters.folderRoot) };
+
+    const expected = service.query(scoped).flights.flatMap((flight) => flight.clips.map((clip) => clip.path));
+    expect(expected.length).toBeGreaterThan(0);
+    expect(new Set(service.queryClipPaths(scoped))).toEqual(new Set(expected));
+  });
+
+  it('lists trackless flights scoped by folderRoot and flightId without registering posters', () => {
+    const rootA = path.join(tmpDir(), 'rootA');
+    const clipA = { ...makeScanRecord(path.join(rootA, 'DJI_0001.MP4')), availability: 'online' as const, splitFromKey: null, tags: [] };
+    const clipB = { ...makeScanRecord(path.join(tmpDir(), 'DJI_0002.MP4')), availability: 'offline' as const, splitFromKey: null, tags: [] };
+    const registerPoster = vi.fn(() => 'poster');
+    const { service, listArchiveFlights, listArchiveFlightOverviews } = makeHarness({
+      listArchiveFlights: () => [
+        { flightId: 'flight-a', clips: [clipA] },
+        { flightId: 'flight-b', clips: [clipB] },
+      ],
+      listArchiveFlightOverviews: () => [],
+      registerPoster,
+    });
+
+    expect(service.queryClipPaths({ segmentType: 'orbit' })).toEqual([clipA.path, clipB.path]);
+    expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), { segmentType: 'orbit' }, { includeTrack: false });
+    expect(service.queryClipPaths({ folderRoot: rootA })).toEqual([clipA.path]);
+    expect(service.queryClipPaths({ flightId: 'flight-b' })).toEqual([clipB.path]);
+    expect(() => service.queryClipPaths({ segmentType: 'loop' as ShotType })).toThrow();
+    expect(listArchiveFlightOverviews).not.toHaveBeenCalled();
+    expect(registerPoster).not.toHaveBeenCalled();
+  });
+});
 
 describe('createArchiveService', () => {
   it('validates watched folders and persists addRoot / removeRoot with clip pruning', () => {

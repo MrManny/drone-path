@@ -180,6 +180,7 @@ export interface IpcController {
   scanArchive(roots?: unknown): Promise<{ scanned: number }>;
   cancelArchiveScan(): void;
   queryArchive(filters?: unknown): ArchiveQueryResult;
+  queryArchiveClipPaths(filters?: unknown): string[];
   archiveTagState(knownRevision?: unknown): ReturnType<ArchiveService['tagState']>;
   editArchiveTag(raw: unknown): void;
   setArchiveFlightName(raw: unknown): void;
@@ -734,6 +735,9 @@ export function createShellController(options: ShellControllerOptions): ShellCon
     },
     queryArchive(filters?: unknown): ArchiveQueryResult {
       return requireArchiveService().query(filters as ArchiveQueryFilters | undefined);
+    },
+    queryArchiveClipPaths(filters?: unknown): string[] {
+      return requireArchiveService().queryClipPaths(filters as ArchiveQueryFilters | undefined);
     },
     archiveTagState(knownRevision?: unknown) {
       return requireArchiveService().tagState(knownRevision);

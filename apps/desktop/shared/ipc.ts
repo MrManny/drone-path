@@ -72,6 +72,7 @@ export const IPC_INVOKE_CHANNELS = {
   scanArchive: 'dronepath:archive:scan',
   cancelArchiveScan: 'dronepath:archive:cancel-scan',
   queryArchive: 'dronepath:archive:query',
+  queryArchiveClipPaths: 'dronepath:archive:query-clip-paths',
   archiveTagState: 'dronepath:archive:tag-state',
   editArchiveTag: 'dronepath:archive:edit-tag',
   setArchiveFlightName: 'dronepath:archive:set-flight-name',
@@ -670,6 +671,10 @@ export interface IpcInvokeMap<TLocale extends string = string> {
   [IPC_INVOKE_CHANNELS.queryArchive]: {
     args: [filters?: ArchiveQueryFilters];
     result: ArchiveQueryResult;
+  };
+  [IPC_INVOKE_CHANNELS.queryArchiveClipPaths]: {
+    args: [filters?: ArchiveQueryFilters];
+    result: string[];
   };
   [IPC_INVOKE_CHANNELS.archiveTagState]: {
     args: [knownRevision?: number];

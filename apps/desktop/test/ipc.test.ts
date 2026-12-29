@@ -609,7 +609,7 @@ describe('structured IPC error codes and contract parity (#394, #413)', () => {
       keyof typeof IPC_INVOKE_CHANNELS | keyof typeof IPC_EVENT_CHANNELS
     >();
     const allChannels = [...Object.values(IPC_INVOKE_CHANNELS), ...Object.values(IPC_EVENT_CHANNELS)];
-    expect(new Set(allChannels).size).toBe(72);
+    expect(new Set(allChannels).size).toBe(73);
     expectTypeOf<IpcEventChannel>().toEqualTypeOf<
       (typeof IPC_EVENT_CHANNELS)[keyof typeof IPC_EVENT_CHANNELS]
     >();
@@ -900,6 +900,7 @@ describe('archive IPC handlers (#326)', () => {
     const scan = vi.fn(async () => ({ scanned: 2 }));
     const cancelScan = vi.fn();
     const query = vi.fn(() => ({ flights: [], totalCount: 0, offlineCount: 0 }));
+    const queryClipPaths = vi.fn(() => [path.join(dir, 'clip.mp4')]);
     const findAtPoint = vi.fn(() => []);
     const findShotsAtPoint = vi.fn(() => []);
     const readPointFraming = vi.fn(() => []);
@@ -920,6 +921,7 @@ describe('archive IPC handlers (#326)', () => {
       scan,
       cancelScan,
       query,
+      queryClipPaths,
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       setFlightName: vi.fn(),
@@ -961,6 +963,11 @@ describe('archive IPC handlers (#326)', () => {
       offlineCount: 0,
     });
     expect(query).toHaveBeenCalledWith({ availability: 'online' });
+
+    expect(await invoke(IPC_INVOKE_CHANNELS.queryArchiveClipPaths, { segmentType: 'orbit' })).toEqual([
+      path.join(dir, 'clip.mp4'),
+    ]);
+    expect(queryClipPaths).toHaveBeenCalledWith({ segmentType: 'orbit' });
 
     expect(await invoke(IPC_INVOKE_CHANNELS.findArchiveAtPoint, { lat: 46.6, lon: 14.2 }, 50, false)).toEqual([]);
     expect(findAtPoint).toHaveBeenCalledWith({ lat: 46.6, lon: 14.2 }, 50, false);
@@ -1089,6 +1096,7 @@ describe('archive IPC handlers (#326)', () => {
       scan: async () => ({ scanned: 0 }),
       cancelScan: () => {},
       query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      queryClipPaths: () => [],
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       setFlightName: vi.fn(),
@@ -1214,6 +1222,7 @@ describe('archive IPC handlers (#326)', () => {
       scan: async () => ({ scanned: 0 }),
       cancelScan: () => {},
       query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
+      queryClipPaths: () => [],
       tagState: () => ({ revision: 0 }),
       editTag: vi.fn(),
       setFlightName: vi.fn(),

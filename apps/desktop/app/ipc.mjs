@@ -393,6 +393,9 @@ function registerArchiveHandlers(controller, devUrl, log) {
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.queryArchive, (filters) =>
     controller.queryArchive(filters),
   );
+  handleQuery(devUrl, IPC_INVOKE_CHANNELS.queryArchiveClipPaths, (filters) =>
+    controller.queryArchiveClipPaths(filters),
+  );
   handleQuery(devUrl, IPC_INVOKE_CHANNELS.archiveTagState, (revision) =>
     controller.archiveTagState(revision),
   );
