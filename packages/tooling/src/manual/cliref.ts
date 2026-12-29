@@ -55,7 +55,7 @@ export function generateCliReference(locale?: ReferenceLocale): string {
     'drone-path extract-frame <video> --at <specs> [options]',
     '```',
     '',
-    copy?.usage ?? 'Use `--at` with comma-separated timestamps in seconds or zero-based frame\nselectors such as `f90`. Add `--sharpness` to score each frame and `--json`\nto write the results as a JSON array to stdout. `extract-frame` reads the video\ndirectly: a carried-over `--archive-db` is accepted as a no-op for compatibility\nwith one stderr warning and has no effect; omit it in new commands.',
+    copy?.usage ?? 'Use `--at` with comma-separated timestamps in seconds or zero-based frame\nselectors such as `f90`. Add `--sharpness` to score each frame and `--json`\nto write the results as a JSON array to stdout.',
     '',
     copy?.more ?? 'See [Extract keyframes](cli.md#extract-keyframes) for the full option list,\noutput fields, and examples.',
     '',

@@ -45,9 +45,7 @@ drone-path extract-frame <video> --at <specs> [options]
 
 Use `--at` with comma-separated timestamps in seconds or zero-based frame
 selectors such as `f90`. Add `--sharpness` to score each frame and `--json`
-to write the results as a JSON array to stdout. `extract-frame` reads the video
-directly: a carried-over `--archive-db` is accepted as a no-op for compatibility
-with one stderr warning and has no effect; omit it in new commands.
+to write the results as a JSON array to stdout.
 
 See [Extract keyframes](cli.md#extract-keyframes) for the full option list,
 output fields, and examples.

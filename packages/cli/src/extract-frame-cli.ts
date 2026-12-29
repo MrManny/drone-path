@@ -17,9 +17,8 @@ interface ExtractFrameOptions {
   json?: boolean;
 }
 
-// Compatibility shim: agent harnesses often carry `--archive-db` over from
-// archive queries. extract-frame reads the video directly, so the option is
-// consumed as a no-op; an empty or missing value stays in argv and commander rejects it.
+// Compatibility shim: extract-frame reads the video directly, so a carried-over `--archive-db`
+// is consumed as a no-op; an empty or missing value stays in argv and commander rejects it.
 export function stripArchiveDbOption(argv: string[]): { argv: string[]; ignored: boolean } {
   const out: string[] = [];
   let ignored = false;
