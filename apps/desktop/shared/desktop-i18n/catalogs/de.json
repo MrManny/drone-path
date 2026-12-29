@@ -59,9 +59,7 @@
   "archiveTags.tags": "Tags",
   "archiveWorkspace.addFolder": "Ordner hinzufügen…",
   "archiveWorkspace.altitudeMeters": "{value} m",
-  "archiveWorkspace.availableStatus": "Verfügbar",
   "archiveWorkspace.cancelFlightRename": "Umbenennen abbrechen",
-  "archiveWorkspace.cancelScan": "Scan abbrechen",
   "archiveWorkspace.clearFlightName": "Namen löschen",
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
@@ -95,7 +93,6 @@
   "archiveWorkspace.openClip": "{name} in der Prüfung öffnen",
   "archiveWorkspace.openSingleFile": "Datei öffnen…",
   "archiveWorkspace.preparing": "Wird vorbereitet…",
-  "archiveWorkspace.pruneOffline": "Offline-Einträge entfernen…",
   "archiveWorkspace.pruneOfflineCancel": "Abbrechen",
   "archiveWorkspace.pruneOfflineConfirm": {
     "one": "{count} Offline-Aufnahme aus dem Archivindex entfernen? Die Aufnahmedateien bleiben auf dem Datenträger.",
@@ -129,11 +126,6 @@
     "one": "{count} Aufnahme indiziert.",
     "other": "{count} Aufnahmen indiziert."
   },
-  "archiveWorkspace.scanFiles": {
-    "one": "{count} Datei",
-    "other": "{count} Dateien"
-  },
-  "archiveWorkspace.scanning": "Wird gescannt…",
   "archiveWorkspace.sortFlights": "Flüge sortieren",
   "archiveWorkspace.title": "Archiv",
   "archiveWorkspace.undated": "Ohne Datum",
@@ -196,16 +188,8 @@
   "atlasToolbar.sortNewest": "Neueste",
   "atlasToolbar.sortOldest": "Älteste",
   "atlasToolbar.syncWithMap": "Mit Karte synchronisieren",
-  "cameraControls.autoFitOnly": "Nur automatisch",
   "cameraControls.autoFitZoom": "Automatischer Zoom",
   "cameraControls.framePadding": "Bildrand",
-  "cameraControls.paddingLevels": {
-    "one": "{count} Stufe",
-    "other": "{count} Stufen"
-  },
-  "cameraControls.resolvedZoom": "Automatisch → {zoom}",
-  "cameraControls.view": "Ansicht",
-  "cameraControls.zoomLevel": "Zoomstufe",
   "chipreadouts.altitude": "Höhe",
   "chipreadouts.altitudeValue": "{name}, {value} m",
   "chipreadouts.heading": "Kurs",

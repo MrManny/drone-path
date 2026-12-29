@@ -59,9 +59,7 @@
   "archiveTags.tags": "Etiquetas",
   "archiveWorkspace.addFolder": "Añadir carpeta…",
   "archiveWorkspace.altitudeMeters": "{value} m",
-  "archiveWorkspace.availableStatus": "Disponible",
   "archiveWorkspace.cancelFlightRename": "Cancelar cambio de nombre",
-  "archiveWorkspace.cancelScan": "Cancelar análisis",
   "archiveWorkspace.clearFlightName": "Borrar nombre",
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
@@ -95,7 +93,6 @@
   "archiveWorkspace.openClip": "Abrir {name} en Revisión",
   "archiveWorkspace.openSingleFile": "Abrir archivo…",
   "archiveWorkspace.preparing": "Preparando…",
-  "archiveWorkspace.pruneOffline": "Quitar entradas sin conexión…",
   "archiveWorkspace.pruneOfflineCancel": "Cancelar",
   "archiveWorkspace.pruneOfflineConfirm": {
     "one": "¿Quitar {count} grabación sin conexión del índice del archivo? Los archivos de grabación permanecen en el disco.",
@@ -129,11 +126,6 @@
     "one": "{count} grabación indexada.",
     "other": "{count} grabaciones indexadas."
   },
-  "archiveWorkspace.scanFiles": {
-    "one": "{count} archivo",
-    "other": "{count} archivos"
-  },
-  "archiveWorkspace.scanning": "Analizando…",
   "archiveWorkspace.sortFlights": "Ordenar vuelos",
   "archiveWorkspace.title": "Archivo",
   "archiveWorkspace.undated": "Sin fecha",
@@ -196,16 +188,8 @@
   "atlasToolbar.sortNewest": "Más recientes",
   "atlasToolbar.sortOldest": "Más antiguos",
   "atlasToolbar.syncWithMap": "Sincronizar con mapa",
-  "cameraControls.autoFitOnly": "solo ajuste automático",
   "cameraControls.autoFitZoom": "Ajustar zoom automáticamente",
   "cameraControls.framePadding": "Margen de encuadre",
-  "cameraControls.paddingLevels": {
-    "one": "{count} nivel",
-    "other": "{count} niveles"
-  },
-  "cameraControls.resolvedZoom": "ajuste automático → {zoom}",
-  "cameraControls.view": "Vista",
-  "cameraControls.zoomLevel": "Nivel de zoom",
   "chipreadouts.altitude": "Altitud",
   "chipreadouts.altitudeValue": "{name}, {value} m",
   "chipreadouts.heading": "Rumbo",
