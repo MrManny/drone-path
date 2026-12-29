@@ -1,5 +1,14 @@
 # drone-path
 
+## 2.8.1
+
+- **Updated:** Speed up `drone-path extract-frame` and MCP keyframe extraction
+  with parallel FFmpeg workers, lazy subcommand loading, and skipped or
+  overlapped telemetry parsing.
+- **Fixed:** `drone-path extract-frame` tolerates a misplaced `--archive-db`
+  option as a no-op with one warning on stderr (keeping `--json` stdout
+  parseable), while still rejecting other unknown options.
+
 ## 2.8.0
 
 - **New:** Filter archive searches, `export-map`, and `export-tracks` with

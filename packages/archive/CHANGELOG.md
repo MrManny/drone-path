@@ -1,5 +1,9 @@
 # drone-path-archive
 
+## 2.8.1
+
+No changes in this release.
+
 ## 2.8.0
 
 - **New:** Index DJI JPEG and DNG photos alongside MP4 videos, group them

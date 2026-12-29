@@ -1,5 +1,12 @@
 # drone-path-core
 
+## 2.8.1
+
+- **Updated:** Speed up `extractKeyframes` with bounded parallel FFmpeg
+  extractions (up to four workers), an `includeTelemetry` option to skip or
+  overlap telemetry parsing, and no upfront FFmpeg/FFprobe `-version`
+  pre-flight checks.
+
 ## 2.8.0
 
 - **New:** Read DJI JPEG, MPO, and DNG telemetry from files
