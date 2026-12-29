@@ -53,7 +53,7 @@ it('routes extract-frame with --json and writes only the JSON array to stdout', 
     ffmpeg: '/custom/ffmpeg',
     ffprobe: '/custom/ffprobe',
   });
-  expect(requireFfmpegTools).toHaveBeenCalledWith(tools, expect.any(AbortSignal));
+  expect(requireFfmpegTools).not.toHaveBeenCalled();
   expect(extractKeyframes).toHaveBeenCalledWith('clip.mp4', expect.objectContaining({
     at: [
       { kind: 'time', tSec: 2.5 },
@@ -61,6 +61,7 @@ it('routes extract-frame with --json and writes only the JSON array to stdout', 
     ],
     maxWidth: 640,
     outDir: '/out',
+    includeTelemetry: true,
     tools,
   }));
   expect(output.mock.calls).toEqual([[JSON.stringify(sampleResult) + '\n']]);
@@ -76,6 +77,10 @@ it('writes concise keyframe lines to stdout and summary to stderr in text mode',
 
   await main(['node', 'drone-path', 'extract-frame', 'clip.mp4', '--at', '2.5']);
 
+  expect(requireFfmpegTools).not.toHaveBeenCalled();
+  expect(extractKeyframes).toHaveBeenCalledWith('clip.mp4', expect.objectContaining({
+    includeTelemetry: false,
+  }));
   expect(output.mock.calls).toEqual([
     ['/out/clip_f75_2500ms.jpg (frame 75, 2.500s, 640x360)\n'],
   ]);

@@ -399,3 +399,50 @@ describe('render photo fail-fast', () => {
     }
   });
 });
+
+describe('lazy subcommand routing', () => {
+  it.for([
+    ['extract-frame', ['clip.mp4', '--at', '1'], 'extract-frame'],
+    ['archive', ['scan', '.'], 'archive'],
+    ['contact-sheet', ['clip.mp4'], 'contact-sheet'],
+    ['mcp', [], 'mcp'],
+    ['clip.mp4', [], 'render'],
+  ] as const)('only imports the %s handler when routing argv[2]', async ([cmd, rest, expected]) => {
+    const loaded: string[] = [];
+    const invoked: string[] = [];
+    vi.resetModules();
+    vi.doMock('../src/extract-frame-cli.js', () => {
+      loaded.push('extract-frame');
+      return { runExtractFrame: async () => { invoked.push('extract-frame'); } };
+    });
+    vi.doMock('../src/archive-cli.js', () => {
+      loaded.push('archive');
+      return { runArchive: async () => { invoked.push('archive'); } };
+    });
+    vi.doMock('../src/contact-sheet-cli.js', () => {
+      loaded.push('contact-sheet');
+      return { runContactSheet: async () => { invoked.push('contact-sheet'); } };
+    });
+    vi.doMock('../src/mcp-cli.js', () => {
+      loaded.push('mcp');
+      return { runMcp: async () => { invoked.push('mcp'); } };
+    });
+    vi.doMock('../src/render-cli.js', () => {
+      loaded.push('render');
+      return { runRender: async () => { invoked.push('render'); } };
+    });
+    try {
+      const { main: lazyMain } = await import('../src/main.js');
+      await lazyMain(['node', 'drone-path', cmd, ...rest]);
+      expect(loaded).toEqual([expected]);
+      expect(invoked).toEqual([expected]);
+    } finally {
+      vi.doUnmock('../src/extract-frame-cli.js');
+      vi.doUnmock('../src/archive-cli.js');
+      vi.doUnmock('../src/contact-sheet-cli.js');
+      vi.doUnmock('../src/mcp-cli.js');
+      vi.doUnmock('../src/render-cli.js');
+      vi.resetModules();
+    }
+  });
+});
