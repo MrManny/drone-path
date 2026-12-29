@@ -1,6 +1,7 @@
 ---
 name: drone-path
-version: 2.8.0
+metadata:
+  version: "2.8.0"
 description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
