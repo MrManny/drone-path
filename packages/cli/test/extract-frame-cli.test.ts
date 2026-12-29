@@ -165,6 +165,7 @@ it('forwards --sharpness in --json mode without altering JSON payload structure'
 it.each([
   [['--archive-db', '/tmp/archive.sqlite']],
   [['--archive-db=/tmp/archive.sqlite']],
+  [['--archive-db', '-backup.sqlite']],
 ])('ignores a carried-over %j with one stderr warning and parseable stdout', async (spelling) => {
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
@@ -209,6 +210,8 @@ it.each([
   [['clip.mp4'], "required option '--at <specs>'"],
   [['clip.mp4', '--at', '2.5', '--archive-db'], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--archive-db', '--json'], 'unknown option'],
+  [['clip.mp4', '--at', '2.5', '--archive-db', ''], 'unknown option'],
+  [['clip.mp4', '--at', '2.5', '--archive-db='], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--unknown'], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--max-width', '0'], 'expected a positive integer for --max-width'],
   [['clip.mp4', '--at', '2.5', '--max-width', '12px'], 'expected a positive integer for --max-width'],

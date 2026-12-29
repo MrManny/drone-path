@@ -19,17 +19,19 @@ interface ExtractFrameOptions {
 
 // Compatibility shim: agent harnesses often carry `--archive-db` over from
 // archive queries. extract-frame reads the video directly, so the option is
-// consumed as a no-op; a missing value stays in argv and commander rejects it.
+// consumed as a no-op; an empty or missing value stays in argv and commander rejects it.
 export function stripArchiveDbOption(argv: string[]): { argv: string[]; ignored: boolean } {
   const out: string[] = [];
   let ignored = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg.startsWith('--archive-db=')) {
+    if (arg.startsWith('--archive-db=') && arg.length > '--archive-db='.length) {
       ignored = true;
       continue;
     }
-    if (arg === '--archive-db' && i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
+    // A value of another long option (`--json`) is a malformed invocation and stays
+    // rejected; single-dash paths like `-backup.sqlite` are values, as in archive commands.
+    if (arg === '--archive-db' && i + 1 < argv.length && argv[i + 1] !== '' && !argv[i + 1].startsWith('--')) {
       ignored = true;
       i++;
       continue;
