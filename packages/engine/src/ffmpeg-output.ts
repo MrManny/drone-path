@@ -4,6 +4,7 @@ import { runTool } from 'drone-path-core/exec-tool';
 import { ffprobeJson, firstVideoStream } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { parseRate } from 'drone-path-core/frametime';
+import { renderCanceledError } from './render-cancellation.js';
 
 interface OutputVerifyResult {
   frames: number;
@@ -38,7 +39,12 @@ export async function verifyOutput(
   };
 }
 
-async function probeRateFrames(ffprobe: string, file: string): Promise<string> {
+async function probeRateFrames(
+  ffprobe: string,
+  file: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (signal?.aborted) throw renderCanceledError();
   const { stdout } = await runTool(
     ffprobe,
     [
@@ -46,7 +52,7 @@ async function probeRateFrames(ffprobe: string, file: string): Promise<string> {
       '-show_entries', 'stream=avg_frame_rate,nb_frames',
       '-of', 'csv=p=0', '--', file,
     ],
-    { maxBuffer: RATE_PROBE_MAX_BUFFER },
+    { maxBuffer: RATE_PROBE_MAX_BUFFER, signal },
   );
   return stdout.trim();
 }
@@ -56,10 +62,15 @@ function isFileRejected(err: unknown): boolean {
   return typeof (err as { code?: unknown } | null)?.code === 'number';
 }
 
-async function probeOutputRateFrames(ffprobe: string, out: string): Promise<string | null> {
+async function probeOutputRateFrames(
+  ffprobe: string,
+  out: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
   try {
-    return await probeRateFrames(ffprobe, out);
+    return await probeRateFrames(ffprobe, out, signal);
   } catch (err) {
+    if (signal?.aborted) throw renderCanceledError(err);
     // A truncated or corrupt output from an interrupted render still means "render it again".
     if (isFileRejected(err)) return null;
     throw new Error(`cannot probe existing output ${out}`, { cause: err });
@@ -70,15 +81,18 @@ export async function outputMatchesSource(
   tools: FfmpegToolPaths,
   src: string,
   out: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
+  if (signal?.aborted) throw renderCanceledError();
   if (!fs.existsSync(out)) return false;
   let srcProbe: string;
   try {
-    srcProbe = await probeRateFrames(tools.ffprobe, src);
+    srcProbe = await probeRateFrames(tools.ffprobe, src, signal);
   } catch (err) {
+    if (signal?.aborted) throw renderCanceledError(err);
     throw new Error(`cannot probe source ${src}`, { cause: err });
   }
-  const outProbe = await probeOutputRateFrames(tools.ffprobe, out);
+  const outProbe = await probeOutputRateFrames(tools.ffprobe, out, signal);
   if (outProbe === null) return false;
   const [srcRate, srcFrames] = srcProbe.split(',');
   const [outRate, outFrames] = outProbe.split(',');

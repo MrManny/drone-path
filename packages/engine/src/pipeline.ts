@@ -606,6 +606,114 @@ export async function processRecording(
   return buildOkSummary(ctx, Math.round((Date.now() - t0) / 1000));
 }
 
+const SKIP_CHECK_CONCURRENCY = 4;
+const FATAL_SPAWN_CODES = new Set(['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR', 'ENOEXEC']);
+
+type SkipCheckOutcome =
+  | { status: 'checked'; skip: boolean }
+  | { status: 'error'; error: unknown }
+  | { status: 'unsettled' };
+
+interface SkipCheckBatch {
+  outcomes: SkipCheckOutcome[];
+  fatalError: unknown;
+  hasFatalError: boolean;
+}
+
+function hasCodeProp(value: unknown): value is { code?: unknown } {
+  return typeof value === 'object' && value !== null && 'code' in value;
+}
+
+// Spawn failures (ENOENT, EACCES, non-numeric cause codes) affect every clip,
+// whereas numeric exit codes or generic errors only reject a single recording.
+function isFatalSkipError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 4 && current !== null && current !== undefined; depth++) {
+    if (hasCodeProp(current)) {
+      const { code } = current;
+      if (typeof code === 'string' && FATAL_SPAWN_CODES.has(code)) return true;
+      if (depth === 0 && code === null) return true;
+      if (
+        depth > 0 &&
+        code !== undefined &&
+        typeof code !== 'number' &&
+        code !== 'ABORT_ERR' &&
+        code !== 'RENDER_CANCELED'
+      ) {
+        return true;
+      }
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return false;
+}
+
+async function waitWithSignal(promise: Promise<unknown>, signal?: AbortSignal): Promise<void> {
+  if (!signal) {
+    await promise;
+    return;
+  }
+  if (signal.aborted) throw renderCanceledError();
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => reject(renderCanceledError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function checkSkipCandidates(
+  videos: readonly string[],
+  plans: readonly PlannedOutput[],
+  deps: PipelineDeps,
+  tools: FfmpegToolPaths,
+  signal?: AbortSignal,
+): Promise<SkipCheckBatch> {
+  if (signal?.aborted) throw renderCanceledError();
+  const outcomes: SkipCheckOutcome[] = Array.from(
+    { length: videos.length },
+    () => ({ status: 'unsettled' }),
+  );
+  let nextIndex = 0;
+  let hasFatalError = false;
+  let fatalError: unknown = null;
+
+  async function worker(): Promise<void> {
+    while (!hasFatalError && !signal?.aborted) {
+      const idx = nextIndex++;
+      if (idx >= videos.length) return;
+      const video = videos[idx];
+      const plan = plans[idx];
+      try {
+        const matched = signal
+          ? await deps.outputMatchesSource(tools, video, plan.out, signal)
+          : await deps.outputMatchesSource(tools, video, plan.out);
+        outcomes[idx] = { status: 'checked', skip: matched };
+      } catch (err) {
+        outcomes[idx] = { status: 'error', error: err };
+        if (!signal?.aborted && !hasFatalError && isFatalSkipError(err)) {
+          hasFatalError = true;
+          fatalError = err;
+        }
+      }
+    }
+  }
+
+  const workerCount = Math.min(SKIP_CHECK_CONCURRENCY, videos.length);
+  const pool = Promise.all(Array.from({ length: workerCount }, () => worker()));
+  await waitWithSignal(pool, signal);
+  if (signal?.aborted) throw renderCanceledError();
+  return { outcomes, fatalError, hasFatalError };
+}
+
 export async function runBatch(
   videos: string[],
   config: RenderConfig,
@@ -622,6 +730,10 @@ export async function runBatch(
   }
 
   const plans = planOutputs(videos, config);
+  const skipBatch =
+    config.skipExisting && videos.length > 0
+      ? await checkSkipCandidates(videos, plans, deps, tools, options.signal)
+      : null;
 
   function collisionWarning(base: string, plan: PlannedOutput): void {
     if (plan.out !== plan.plain) {
@@ -631,12 +743,16 @@ export async function runBatch(
     }
   }
 
-  async function maybeSkip(video: string, plan: PlannedOutput): Promise<'skipped' | null> {
-    if (!(config.skipExisting && (await deps.outputMatchesSource(tools, video, plan.out)))) {
-      return null;
+  function skipDecision(idx: number, plan: PlannedOutput): 'skipped' | null {
+    if (!skipBatch) return null;
+    const outcome = skipBatch.outcomes[idx];
+    if (outcome.status === 'error') throw outcome.error;
+    if (outcome.status === 'checked' && outcome.skip) {
+      log(`SKIP  ${plan.out}  (exists and matches the source)`);
+      return 'skipped';
     }
-    log(`SKIP  ${plan.out}  (exists and matches the source)`);
-    return 'skipped';
+    if (skipBatch.hasFatalError) throw skipBatch.fatalError;
+    return null;
   }
 
   async function runOne(video: string, plan: PlannedOutput): Promise<RecordingSummary> {
@@ -650,7 +766,7 @@ export async function runBatch(
     const plan = plans[idx];
     collisionWarning(base, plan);
     try {
-      if ((await maybeSkip(video, plan)) !== null) {
+      if (skipDecision(idx, plan) !== null) {
         emit({ video, out: plan.out, status: 'skipped', elapsedSec: 0 });
         result.skipped++;
         continue;
