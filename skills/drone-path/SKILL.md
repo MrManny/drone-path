@@ -1,7 +1,7 @@
 ---
 name: drone-path
 metadata:
-  version: "2.8.0"
+  version: "2.8.1"
 description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
@@ -78,13 +78,17 @@ npx drone-path@latest archive shots-at 46.7554,14.4532 --min-duration 4 --sort c
   Photo matches last zero seconds, so omit positive `--min-duration` filters to include them.
   Clips with only an `.SRT` sidecar match by drone track alone.
 
-### Extract stills and telemetry
+### Browse clips and extract stills
 
-`extract-frame --json` returns the telemetry nearest to each frame, without
-rendering a map:
+Use **wide pass → narrow drill** instead of sweeping a clip with long `--at` lists:
 
 ```sh
-npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 --max-width 1280 --out-dir "./keyframes" --json
+# 1. Wide pass: one timestamped 4x3 contact sheet (--tile-width 480, --no-timestamps to omit labels)
+npx drone-path@latest contact-sheet "./flights/my-flight.mp4" --out "./keyframes/sheet.jpg" --json
+# 2. Narrow drill (optional): zoom into a candidate window before extracting individual frames
+npx drone-path@latest contact-sheet "./flights/my-flight.mp4" --from 20 --to 32 --cols 4 --rows 2 --out "./keyframes/drill.jpg" --json
+# 3. Chosen stills + nearest telemetry (no map rendering)
+npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 24.5,28.5,f900 --max-width 1280 --out-dir "./keyframes" --json
 ```
 
 ```json
@@ -93,34 +97,11 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 2.5,10,f900 -
      "gimbalPitchDeg": -19, "gimbalYawDeg": -167.9, "iso": 100, "shutterTime": 0.002 } }]
 ```
 
-- `extract-frame` reads the video directly: never carry archive-only options such as
-  `--archive-db` over from archive commands.
-- Pass one video per call. `--at` takes comma-separated seconds or 0-based frame
-  numbers (`f900`), not ranges. One value past the end fails the whole call, so
-  check `video.durationSec` from `archive list --json` first.
-- Browse at `--max-width 1280`, then extract the chosen moments again without it
-  for full resolution before cropping or judging small details.
-- `--sharpness` adds a `sharpness` object to each JSON entry; `sharpnessScore`
-  is higher-is-sharper but `null` when the frame is too blurry or featureless
-  to score — treat `null` as a reject.
-- For clip-wide timelines, `archive analyze-sharpness <video>` caches runs in
-  SQLite (`--mode sampled|every-frame`, default `sampled` at 1/sec; `--force`
-  to re-run). Query stored timelines offline with `archive sharpness <video>`
-  (`--mode`, `--start-sec`/`--end-sec`, `--limit`/`--offset`, or `--ndjson` /
-  `--out <file>` with `--overwrite` for the full timeline).
-- To profile motion or altitude across a window, sample every one or two
-  seconds (`--at 44,45,46,47,48`) and read the telemetry each entry carries —
-  no map rendering needed.
-- Always set `--out-dir`. Otherwise stills are written next to the source video.
-- To inspect a `shots-at` match, pass its `closestSampleTimeSec` to `--at` and its
-  `clip.path` as the video.
-- To browse an unfamiliar clip before picking timestamps, run `contact-sheet <video> --json`.
-  It renders a timestamped grid (`4x3`, `--tile-width 480` by default; pass
-  `--no-timestamps` to omit labels, `--out <file.jpg>` to avoid writing beside
-  the source video) and returns
-  `{ path, width, height, cols, rows, fromSec, toSec, tiles }`, where each tile
-  maps `{ index, row, col, tSec, frame }` for drilling into a `--from`/`--to` sub-range or
-  `extract-frame`.
+- `contact-sheet --json` returns `{ path, width, height, cols, rows, fromSec, toSec, tiles }` (`{ index, row, col, tSec, frame }` per tile).
+- Both commands read one video directly: never pass `--archive-db`. Always set `--out` (`contact-sheet`) or `--out-dir` (`extract-frame`) to avoid writing beside the source video.
+- `--at` takes comma-separated seconds or 0-based frames (`f900`), not ranges; any value past `video.durationSec` fails the call. Browse at `--max-width 1280`, then re-extract chosen moments without it for full resolution.
+- For short-window telemetry profiling, sample a few moments with `extract-frame --at 44,45,46,47,48 --json` (or MCP `clip_get_telemetry`). For a `shots-at` match, pass its `closestSampleTimeSec` and `clip.path`.
+- `--sharpness` adds `sharpnessScore` to `extract-frame` entries (`null` = too blurry/featureless — reject). For clip-wide timelines, run `archive analyze-sharpness <video>` (`--mode sampled|every-frame`, default `sampled` at 1/sec; `--force`), then query offline with `archive sharpness <video>` (`--mode`, `--start-sec`/`--end-sec`, `--limit`/`--offset`, `--ndjson`, or `--out <file>` with `--overwrite`).
 
 Read the telemetry with care:
 
