@@ -140,6 +140,15 @@ describe('createArchivePosters', () => {
     let active = 0;
     let maxObserved = 0;
     const pendingResolvers: Array<() => void> = [];
+    const waiters: Array<() => void> = [];
+    const notify = (): void => {
+      while (waiters.length > 0) waiters.shift()!();
+    };
+    const waitForEvent = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        waiters.push(resolve);
+      });
+
     const runFfmpeg = vi.fn(
       (_cmd: string, args: readonly string[]) =>
         new Promise<void>((resolve) => {
@@ -151,6 +160,7 @@ describe('createArchivePosters', () => {
             active -= 1;
             resolve();
           });
+          notify();
         }),
     );
 
@@ -180,18 +190,28 @@ describe('createArchivePosters', () => {
       posters.resolvePreview(ids[0]),
     ];
 
-    // Wait a tick for the queue to dispatch the first 2 tasks.
-    await new Promise((r) => setTimeout(r, 10));
+    let settled = false;
+    const allResults = Promise.all(promises);
+    const markSettled = (): void => {
+      settled = true;
+      notify();
+    };
+    void allResults.then(markSettled, markSettled);
+
+    // Wait for the queue to dispatch the first 2 tasks.
+    while (pendingResolvers.length < 2 && !settled) {
+      await waitForEvent();
+    }
     expect(maxObserved).toBe(2);
     expect(runFfmpeg).toHaveBeenCalledTimes(2);
 
-    while (pendingResolvers.length > 0 || active > 0) {
+    while (!settled) {
       const next = pendingResolvers.shift();
       if (next) next();
-      await new Promise((r) => setTimeout(r, 5));
+      else await waitForEvent();
     }
 
-    const results = await Promise.all(promises);
+    const results = await allResults;
     expect(results[0]).toBe(results[1]);
     expect(results.at(-2)).not.toBe(results[0]);
     expect(results.at(-2)).toBe(results.at(-1));
