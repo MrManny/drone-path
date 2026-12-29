@@ -16,7 +16,7 @@ import {
   nearArchive as defaultNearArchive,
   readArchivePointFraming as defaultReadArchivePointFraming,
 } from 'drone-path-archive/query';
-import type { ListFilters } from 'drone-path-archive/query';
+import type { ArchiveFlight, ListFilters } from 'drone-path-archive/query';
 import type { MediaType, ScanRecord } from 'drone-path-archive/scanner';
 import {
   analyzeArchiveSharpness as defaultAnalyzeArchiveSharpness,
@@ -93,6 +93,8 @@ export interface ArchiveService {
   scan(roots?: string[]): Promise<{ scanned: number }>;
   cancelScan(): void;
   query(filters?: ArchiveQueryFilters): ArchiveQueryResult;
+  /** Paths of the clips `query` would return, without reading tracks or registering posters. */
+  queryClipPaths(filters?: ArchiveQueryFilters): string[];
   tagState(knownRevision?: unknown): { revision: number; suggestions?: string[] };
   editTag(raw: unknown): void;
   setFlightName(raw: unknown): string | null;
@@ -187,6 +189,18 @@ export function parseArchiveExportRequest(raw: unknown): ArchiveExportRequest {
 
 function withMediaType<T extends { mediaType?: MediaType }>(clip: T): T & { mediaType: MediaType } {
   return { ...clip, mediaType: clip.mediaType ?? DEFAULT_MEDIA_TYPE };
+}
+
+function scopeFlightClips<F extends ArchiveFlight>(
+  flights: readonly F[],
+  { folderRoot, flightId }: ArchiveQueryFilters,
+): { flight: F; clips: F['clips'] }[] {
+  const root = folderRoot ? path.resolve(folderRoot) : null;
+  return flights.flatMap((flight) => {
+    if (flightId !== undefined && flight.flightId !== flightId) return [];
+    const clips = root ? flight.clips.filter((clip) => isWithinRoot(root, clip.path)) : flight.clips;
+    return clips.length > 0 ? [{ flight, clips }] : [];
+  });
 }
 
 function toListFilters(filters: ArchiveQueryFilters): ListFilters {
@@ -509,18 +523,11 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
         parsed.detail === 'full'
           ? listArchiveFlightsFn(dbPath, listFilters)
           : listArchiveFlightOverviewsFn(dbPath, listFilters);
-      const folderRoot = parsed.folderRoot ? path.resolve(parsed.folderRoot) : null;
       const flights: ArchiveFlightDto[] = [];
       let totalCount = 0;
       let offlineCount = 0;
 
-      for (const flight of rawFlights) {
-        if (parsed.flightId !== undefined && flight.flightId !== parsed.flightId) continue;
-        const matchedClips = folderRoot
-          ? flight.clips.filter((clip) => isWithinRoot(folderRoot, clip.path))
-          : flight.clips;
-        if (matchedClips.length === 0) continue;
-
+      for (const { flight, clips: matchedClips } of scopeFlightClips(rawFlights, parsed)) {
         const mappedClips = matchedClips.map((clip) => {
           totalCount += 1;
           if (clip.availability === 'offline') offlineCount += 1;
@@ -547,6 +554,13 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
       return offlineRoots.length > 0
         ? { flights, totalCount, offlineCount, offlineRoots }
         : { flights, totalCount, offlineCount };
+    },
+
+    queryClipPaths(filters?: ArchiveQueryFilters): string[] {
+      const parsed =
+        filters === undefined ? {} : parseValue(QUERY_FILTERS_SCHEMA, filters);
+      const rawFlights = listArchiveFlightsFn(dbPath, toListFilters(parsed), { includeTrack: false });
+      return scopeFlightClips(rawFlights, parsed).flatMap(({ clips }) => clips.map((clip) => clip.path));
     },
 
     tagState(knownRevision?: unknown) {

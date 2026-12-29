@@ -15,6 +15,7 @@ interface ShotTypeMatch {
 /**
  * Resolves the shot-type filter against the SQLite archive index, returning
  * the set of matching clip paths (or null while no shot type is selected).
+ * `flights` only signals archive reloads; its contents are not read.
  */
 export function useShotTypeFilter(
   shotType: ShotType | '',
@@ -28,13 +29,10 @@ export function useShotTypeFilter(
     const isLatest = sequence.next();
     if (!shotType) return;
     let cancelled = false;
-    void bridgeCalls.run('queryArchive', [{ segmentType: shotType }], {
+    void bridgeCalls.run('queryArchiveClipPaths', [{ segmentType: shotType }], {
       isLatest: () => !cancelled && isLatest(),
-      onValue: (result) => {
-        setMatch({
-          shotType,
-          clipPaths: new Set(result.flights.flatMap((flight) => flight.clips.map((clip) => clip.path))),
-        });
+      onValue: (clipPaths) => {
+        setMatch({ shotType, clipPaths: new Set(clipPaths) });
       },
     });
     return () => {
