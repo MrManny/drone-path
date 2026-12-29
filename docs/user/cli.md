@@ -161,14 +161,15 @@ The document follows the checked-in `docs/telemetry-json.schema.json`; `SensorTe
 ## Extract keyframes
 
 ```sh
-drone-path extract-frame <video> --at <specs> [options]
+drone-path extract-frame <video> (--at <specs> | --range <start-end@step>) [options]
 ```
 
 Extracts targeted JPEG keyframes and nearest telemetry snapshots from a single recording without rendering a map video.
 
 | Option | Description |
 | --- | --- |
-| `--at <specs>` | Required comma-separated selectors: timestamps in seconds (`2.5`, `2.5s`) or 0-based frames (`f90`, `frame:90`). |
+| `--at <specs>` | Comma-separated selectors: timestamps in seconds (`2.5`, `2.5s`) or 0-based frames (`f90`, `frame:90`). Required unless `--range` is set. |
+| `--range <start-end@step>` | Uniform time range in seconds (`10-20@0.5` or `10s-20s@0.5s`). Mutually exclusive with `--at`. |
 | `--max-width <px>` | Maximum output width in pixels, preserving aspect ratio (with even JPEG height). |
 | `--out-dir <dir>` | Output directory (defaults to the source video's directory). |
 | `--sharpness` | Analyze decoded luminance sharpness for each extracted frame (off by default). |
@@ -176,7 +177,7 @@ Extracts targeted JPEG keyframes and nearest telemetry snapshots from a single r
 | `--ffprobe <path>` | Path to the `ffprobe` executable. |
 | `--json` | Write the extracted keyframes JSON array to stdout. |
 
-- **Selectors & seeking:** Time selectors must fall within `[0, duration]` and frame selectors within `[0, frames - 1]`. Extraction uses fast input seeking (`-ss` before `-i`) so preceding GOPs do not need to be decoded, and writes `<stem>_f<frame>_<ms>ms.jpg` files.
+- **Selectors & seeking:** Time selectors must fall within `[0, duration]` and frame selectors within `[0, frames - 1]`. `--range` expands `[start, end]` at `step` intervals (up to 1000 frames) and validates `end` against clip duration. Extraction uses fast input seeking (`-ss` before `-i`) so preceding GOPs do not need to be decoded, and writes `<stem>_f<frame>_<ms>ms.jpg` files.
 - **Output & telemetry snapshots:** Without `--json`, each extracted frame prints `<path> (frame <n>, <t>s, <w>x<h>)` on stdout (with `, sharpness <score> (edge coverage <pct>%)` appended when `--sharpness` is enabled) and a summary count on stderr. Each JSON entry includes `path`, `tSec`, `frame`, `width`, `height`, and a `telemetry` snapshot (`lat`, `lon`, `altRelM`, `altAbsM`, `speedMps`, `headingDeg`, `gimbalPitchDeg`, `gimbalYawDeg`, `iso`, `shutterTime`, or `null` if the recording has no telemetry).
 - **Sharpness scoring (`--sharpness` / MCP `sharpness`):** Off by default. When enabled, `extract-frame --sharpness` and MCP `clip_extract_keyframes` (`sharpness: true`) run the shared `ffmpeg-blurdetect` (`version: "1"`) analyzer on decoded grayscale luminance scaled to 640 px width before JPEG encoding, so scores are independent of JPEG compression and comparable across source resolutions. Each entry gains `sharpness: { sharpnessScore, edgeCoverage, analyzer }`:
   - `sharpnessScore` (`number | null` in `(0, 100]`): monotonic higher-is-sharper score (`100 / (1 + blurWidth / 4)`). Use it to rank candidate frames within the same shot or similar scenes.
@@ -199,12 +200,13 @@ Generates a tiled JPEG contact sheet from a recording or time range using fast i
 | `--rows <n>` | Number of grid rows (`1`–`20`, default: `3`). |
 | `--tile-width <px>` | Tile width in pixels, preserving aspect ratio with even height (default: `480`). |
 | `--no-timestamps` | Omit burned-in timestamp labels (`MM:SS.d`) on tiles. |
+| `--telemetry` | Include the nearest telemetry snapshot for each tile in JSON output (requires `--json`). |
 | `--out <path>` | Explicit output JPEG path (defaults to `<stem>_sheet.jpg`, or `<stem>_sheet_<from>-<to>.jpg` for a range). |
 | `--ffmpeg <path>` | Path to the `ffmpeg` executable. |
 | `--ffprobe <path>` | Path to the `ffprobe` executable. |
 | `--json` | Write the contact sheet metadata JSON object to stdout. |
 
-- **Sampling & output:** Samples `cols * rows` evenly spaced timestamps across the clip or `[fromSec, toSec]` range in left-to-right, top-to-bottom order. Without `--json`, stdout prints `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` and stderr prints a summary line. With `--json`, stdout prints `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+- **Sampling & output:** Samples `cols * rows` evenly spaced timestamps across the clip or `[fromSec, toSec]` range in left-to-right, top-to-bottom order. Without `--json`, stdout prints `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` and stderr prints a summary line. With `--json`, stdout prints `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`. Passing `--telemetry` with `--json` attaches `telemetry` (`TelemetrySnapshot | null`, same fields as `extract-frame`) to each tile.
 
 ## Spatial archive
 
@@ -407,8 +409,8 @@ Starts a stdio JSON-RPC 2.0 Model Context Protocol (MCP) server over `stdin` and
 | `archive_analyze_sharpness` | Opt in to clip-wide sharpness analysis and cache the timeline in SQLite | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
 | `archive_get_sharpness` | Query stored sharpness timelines offline (bounded) or export full NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, default 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Probe a video or DJI photo (JPEG/DNG) and return telemetry summary, shot segments (videos only), and sampled track records | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, default 100) |
-| `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores (videos only) | `videoPath`, `at` (string or array), `maxWidth?`, `outDir?`, `sharpness?` |
-| `clip_extract_contact_sheet` | Generate a tiled JPEG contact sheet with optional timestamp labels and per-tile metadata (videos only) | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
+| `clip_extract_keyframes` | Extract JPEG keyframes, telemetry snapshots, and optional sharpness scores (videos only) | `videoPath`, `at?` (string or array) or `range?` (`"start-end@step"` or `{ startSec, endSec, stepSec }`), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Generate a tiled JPEG contact sheet with optional timestamp labels, per-tile metadata, and optional tile telemetry (videos only) | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `includeTelemetry?`, `outPath?` |
 | `export_markers` | Write DaVinci Resolve CSV or FCPXML markers from explicit ranges or archive filters (videos only) | `outputPath`, `ranges?` or `filters?` |
 | `render_map_video` | Render flight-path map overlay videos (and optional track export; videos only) | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (deprecated), `outroSec?` (deprecated), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

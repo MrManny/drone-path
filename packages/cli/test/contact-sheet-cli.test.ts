@@ -91,7 +91,28 @@ it('uses default options and writes human-readable summary in text mode', async 
   ]);
 });
 
+it('forwards --telemetry with --json to include per-tile telemetry snapshots', async () => {
+  vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
+  vi.mocked(requireFfmpegTools).mockResolvedValue();
+  const resultWithTelemetry: ContactSheetResult = {
+    ...sampleResult,
+    tiles: sampleResult.tiles.map((tile) => ({ ...tile, telemetry: null })),
+  };
+  vi.mocked(extractContactSheet).mockResolvedValue(resultWithTelemetry);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main(['node', 'drone-path', 'contact-sheet', 'clip.mp4', '--telemetry', '--json']);
+
+  expect(extractContactSheet).toHaveBeenCalledWith('clip.mp4', expect.objectContaining({
+    includeTelemetry: true,
+  }));
+  expect(output.mock.calls).toEqual([[JSON.stringify(resultWithTelemetry) + '\n']]);
+  expect(error).not.toHaveBeenCalled();
+});
+
 it.each([
+  [['clip.mp4', '--telemetry'], '--telemetry requires --json'],
   [['clip.mp4', '--from', '-1'], 'from timestamp must be non-negative'],
   [['clip.mp4', '--to', 'abc'], 'invalid to timestamp'],
   [['clip.mp4', '--cols', '0'], 'expected an integer between 1 and 20 for --cols'],

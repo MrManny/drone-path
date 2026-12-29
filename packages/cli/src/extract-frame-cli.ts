@@ -1,7 +1,11 @@
 import { Command } from 'commander';
 
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
-import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
+import {
+  extractKeyframes,
+  parseKeyframeRange,
+  parseKeyframeSpecs,
+} from 'drone-path-core/keyframes';
 
 import { withInterrupt } from './long-running.js';
 import { assertVideoInput } from './media-type.js';
@@ -9,7 +13,8 @@ import { integerInRange } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
 
 interface ExtractFrameOptions {
-  at: string;
+  at?: string;
+  range?: string;
   maxWidth?: number;
   outDir?: string;
   sharpness?: boolean;
@@ -53,7 +58,8 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
     .description('Extract targeted JPEG keyframes and telemetry snapshots from a recording.')
     .exitOverride()
     .argument('<video>', 'recording video file')
-    .requiredOption('--at <specs>', 'comma-separated timestamps (s) or frames (fN, frame:N)')
+    .option('--at <specs>', 'comma-separated timestamps (s) or frames (fN, frame:N)')
+    .option('--range <start-end@step>', 'uniform time range in seconds (for example 10-20@0.5)')
     .option('--max-width <px>', 'maximum output width in pixels, preserving aspect ratio', integerInRange(1, undefined, 'a positive integer for --max-width'))
     .option('--out-dir <dir>', 'output directory (defaults to video directory)')
     .option('--sharpness', 'analyze decoded luminance sharpness for each extracted frame')
@@ -65,12 +71,20 @@ export async function runExtractFrame(argv: string[]): Promise<void> {
   const [video] = program.args;
   assertVideoInput('extract-frame', video, 'still-image');
   const opts = program.opts<ExtractFrameOptions>();
-  const requests = parseKeyframeSpecs(opts.at);
+  if (opts.at !== undefined && opts.range !== undefined) {
+    throw new Error('specify either --at or --range, not both');
+  }
+  if (opts.at === undefined && opts.range === undefined) {
+    throw new Error('either --at or --range is required');
+  }
+  const target = opts.at !== undefined
+    ? { at: parseKeyframeSpecs(opts.at) }
+    : { range: parseKeyframeRange(opts.range as string) };
 
   await withInterrupt('keyframe extraction canceled', async (signal) => {
     const tools = resolveFfmpegTools({ ffmpeg: opts.ffmpeg ?? null, ffprobe: opts.ffprobe ?? null });
     const keyframes = await extractKeyframes(video, {
-      at: requests,
+      ...target,
       maxWidth: opts.maxWidth,
       outDir: opts.outDir,
       sharpness: opts.sharpness,

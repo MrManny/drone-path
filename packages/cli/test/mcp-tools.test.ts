@@ -165,6 +165,53 @@ describe('clip_extract_keyframes MCP tool', () => {
     });
   });
 
+  it('supports string and object range inputs and requires exactly one of at or range', async () => {
+    const root = tmpDir();
+    const realRoot = fs.realpathSync(root);
+    const videoPath = path.join(root, 'clip.mp4');
+    fs.writeFileSync(videoPath, 'mp4');
+    const tools = createToolRegistry(root);
+    const tool = tools.get('clip_extract_keyframes')!;
+    const schema = tool.config.inputSchema;
+    const extractSpy = vi.mocked(extractKeyframes).mockResolvedValue([]);
+
+    await tool.handler({ videoPath, range: '0-2s@0.5' });
+    expect(extractSpy).toHaveBeenNthCalledWith(
+      1,
+      path.join(realRoot, 'clip.mp4'),
+      expect.objectContaining({ range: { startSec: 0, endSec: 2, stepSec: 0.5 } }),
+    );
+
+    const objRange = { startSec: 1, endSec: 3, stepSec: 1 };
+    expect(() => schema.parse({ videoPath, range: objRange })).not.toThrow();
+    await tool.handler({ videoPath, range: objRange });
+    expect(extractSpy).toHaveBeenNthCalledWith(
+      2,
+      path.join(realRoot, 'clip.mp4'),
+      expect.objectContaining({ range: objRange }),
+    );
+
+    expect(() => schema.parse({ videoPath })).toThrow();
+    expect(() => schema.parse({ videoPath, at: '1.0', range: '0-2@1' })).toThrow();
+    expect(() =>
+      schema.parse({ videoPath, range: { startSec: 3, endSec: 1, stepSec: 1 } }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath, range: { startSec: 0, endSec: 2, stepSec: 0 } }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath, range: { startSec: 0, endSec: 2, stepSec: 1, extra: true } }),
+    ).toThrow();
+
+    const bothErr = await tool.handler({ videoPath, at: '1.0', range: '0-2@1' });
+    expect(bothErr.isError).toBe(true);
+    expect(bothErr.content[0]?.text).toContain('specify either at or range');
+
+    const neitherErr = await tool.handler({ videoPath });
+    expect(neitherErr.isError).toBe(true);
+    expect(neitherErr.content[0]?.text).toContain('specify either at or range');
+  });
+
   it('rejects non-boolean sharpness arguments in inputSchema', () => {
     const root = tmpDir();
     const tools = createToolRegistry(root);
@@ -289,10 +336,40 @@ describe('clip_extract_contact_sheet MCP tool', () => {
     expect(() => validateOutPath(defaultLink)).toThrow(/outside allowed roots/);
   });
 
-  it('rejects invalid grid or timestamp parameters in inputSchema', () => {
+  it('forwards includeTelemetry and rejects invalid grid, telemetry, or timestamp parameters in inputSchema', async () => {
     const root = tmpDir();
+    const realRoot = fs.realpathSync(root);
+    const videoPath = path.join(root, 'clip.mp4');
+    fs.writeFileSync(videoPath, 'mp4');
     const tools = createToolRegistry(root);
-    const schema = tools.get('clip_extract_contact_sheet')!.config.inputSchema;
+    const tool = tools.get('clip_extract_contact_sheet')!;
+    const schema = tool.config.inputSchema;
+
+    const extractSpy = vi.mocked(extractContactSheet).mockResolvedValueOnce({
+      videoPath: path.join(realRoot, 'clip.mp4'),
+      path: path.join(realRoot, 'clip_sheet.jpg'),
+      width: 960,
+      height: 540,
+      cols: 2,
+      rows: 1,
+      fromSec: 0,
+      toSec: 10,
+      tiles: [
+        { index: 0, row: 0, col: 0, tSec: 2.5, frame: 75, telemetry: null },
+        { index: 1, row: 0, col: 1, tSec: 7.5, frame: 225, telemetry: null },
+      ],
+    });
+
+    const response = await tool.handler({ videoPath, cols: 2, rows: 1, includeTelemetry: true });
+    expect(extractSpy).toHaveBeenCalledWith(
+      path.join(realRoot, 'clip.mp4'),
+      expect.objectContaining({ includeTelemetry: true }),
+    );
+    expect((response.structuredContent?.tiles as Array<{ telemetry?: unknown }>)[0]).toHaveProperty(
+      'telemetry',
+      null,
+    );
+
     expect(() =>
       schema.parse({ videoPath: path.join(root, 'clip.mp4'), cols: 0 }),
     ).toThrow();
@@ -304,6 +381,9 @@ describe('clip_extract_contact_sheet MCP tool', () => {
     ).toThrow();
     expect(() =>
       schema.parse({ videoPath: path.join(root, 'clip.mp4'), timestamps: 'no' }),
+    ).toThrow();
+    expect(() =>
+      schema.parse({ videoPath: path.join(root, 'clip.mp4'), includeTelemetry: 'yes' }),
     ).toThrow();
   });
 });

@@ -39,8 +39,12 @@ import { errorMessage, isNoTelemetryError } from 'drone-path-core/errors';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { Fps } from 'drone-path-core/frametime';
-import { extractKeyframes, parseKeyframeSpecs } from 'drone-path-core/keyframes';
-import type { KeyframeRequest } from 'drone-path-core/keyframes';
+import {
+  extractKeyframes,
+  parseKeyframeRange,
+  parseKeyframeSpecs,
+} from 'drone-path-core/keyframes';
+import type { KeyframeRange, KeyframeRequest } from 'drone-path-core/keyframes';
 import { markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
@@ -1074,24 +1078,42 @@ function registerClipGetTelemetryTool(sdkServer: SdkMcpServer, ctx: McpToolConte
   );
 }
 
+const KeyframeRangeSchema = z.union([
+  z.string().min(1),
+  z
+    .object({
+      startSec: z.number().finite().min(0),
+      endSec: z.number().finite().min(0),
+      stepSec: z.number().finite().positive(),
+    })
+    .strict()
+    .refine((r) => r.endSec >= r.startSec, {
+      message: 'range endSec must be at or after startSec',
+    }),
+]);
+
 function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolContext): void {
   sdkServer.registerTool(
     'clip_extract_keyframes',
     {
       description:
-        'Extract targeted JPEG keyframes, nearest telemetry snapshots, and optional luminance sharpness scores from a recording at specified timestamps or frame numbers.',
+        'Extract targeted JPEG keyframes, nearest telemetry snapshots, and optional luminance sharpness scores from a recording at specified timestamps, frame numbers, or a uniform time range.',
       inputSchema: z
         .object({
           videoPath: z.string().min(1),
           at: z.union([
             z.string().min(1),
             z.array(z.union([z.string().min(1), z.number().finite().min(0)])).min(1),
-          ]),
+          ]).optional(),
+          range: KeyframeRangeSchema.optional(),
           maxWidth: z.number().int().min(1).optional(),
           outDir: z.string().min(1).optional(),
           sharpness: z.boolean().optional(),
         })
-        .strict(),
+        .strict()
+        .refine((args) => (args.at !== undefined) !== (args.range !== undefined), {
+          message: 'specify exactly one of at or range',
+        }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -1100,17 +1122,30 @@ function registerClipExtractKeyframesTool(sdkServer: SdkMcpServer, ctx: McpToolC
       },
     },
     toolHandler(ctx.log, async (args) => {
+      if (args.at !== undefined && args.range !== undefined) {
+        throw new Error('specify either at or range, not both');
+      }
+      if (args.at === undefined && args.range === undefined) {
+        throw new Error('specify either at or range');
+      }
       const videoPath = assertPathInAllowedRoots(args.videoPath, ctx.allowedRoots);
       assertVideoInput('clip_extract_keyframes', videoPath, 'still-image');
       const outDir = assertOutputPath(args.outDir ?? path.dirname(videoPath), ctx);
-      const requests = parseAtSpec(args.at);
+      const target = args.at !== undefined
+        ? { at: parseAtSpec(args.at) }
+        : {
+            range:
+              typeof args.range === 'string'
+                ? parseKeyframeRange(args.range)
+                : (args.range as KeyframeRange),
+          };
       const tools = await ctx.getTools();
       const keyframes = await extractKeyframes(videoPath, {
-        at: requests,
+        ...target,
         maxWidth: args.maxWidth,
         outDir,
-        validateOutPath: (target) => {
-          assertMcpOutputTarget(target, ctx, KEYFRAME_OUTPUT);
+        validateOutPath: (targetPath) => {
+          assertMcpOutputTarget(targetPath, ctx, KEYFRAME_OUTPUT);
         },
         sharpness: args.sharpness,
         tools,
@@ -1125,7 +1160,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
     'clip_extract_contact_sheet',
     {
       description:
-        'Generate a tiled JPEG contact sheet with optional timestamp labels and structured per-tile metadata from a recording or time range.',
+        'Generate a tiled JPEG contact sheet with optional timestamp labels, per-tile metadata, and optional per-tile telemetry snapshots from a recording or time range.',
       inputSchema: z
         .object({
           videoPath: z.string().min(1),
@@ -1135,6 +1170,7 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
           rows: z.number().int().min(1).max(MAX_CONTACT_SHEET_GRID_SIDE).optional(),
           tileWidth: z.number().int().min(1).optional(),
           timestamps: z.boolean().optional(),
+          includeTelemetry: z.boolean().optional(),
           outPath: z.string().min(1).optional(),
         })
         .strict(),
@@ -1162,8 +1198,9 @@ function registerClipExtractContactSheetTool(sdkServer: SdkMcpServer, ctx: McpTo
         rows: args.rows,
         tileWidth: args.tileWidth,
         timestamps: args.timestamps,
+        includeTelemetry: args.includeTelemetry,
         outPath,
-        validateOutPath: (target) => assertMcpOutputTarget(target, ctx, CONTACT_SHEET_OUTPUT),
+        validateOutPath: (targetPath) => assertMcpOutputTarget(targetPath, ctx, CONTACT_SHEET_OUTPUT),
         tools,
       });
       return { ...result };

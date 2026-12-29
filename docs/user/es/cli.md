@@ -161,14 +161,15 @@ El documento sigue el esquema `docs/telemetry-json.schema.json` del repositorio.
 ## extract-frame
 
 ```sh
-drone-path extract-frame <video> --at <specs> [options]
+drone-path extract-frame <video> (--at <specs> | --range <start-end@step>) [options]
 ```
 
 Extrae fotogramas clave JPEG concretos y las muestras de telemetría más cercanas de una grabación sin renderizar el mapa.
 
 | Opción | Descripción |
 | --- | --- |
-| `--at <specs>` | Lista obligatoria de selectores separados por comas. Usa segundos (`2.5`, `2.5s`) o fotogramas desde cero (`f90`, `frame:90`). |
+| `--at <specs>` | Lista de selectores separados por comas: segundos (`2.5`, `2.5s`) o fotogramas desde cero (`f90`, `frame:90`). Obligatoria salvo si se usa `--range`. |
+| `--range <start-end@step>` | Intervalo uniforme en segundos (`10-20@0.5` o `10s-20s@0.5s`). Incompatible con `--at`. |
 | `--max-width <px>` | Ancho máximo en píxeles. Conserva la proporción con altura JPEG par. |
 | `--out-dir <dir>` | Directorio de salida (por defecto, el del vídeo original). |
 | `--sharpness` | Analiza la nitidez de la luminancia decodificada de cada fotograma (desactivado por defecto). |
@@ -176,7 +177,7 @@ Extrae fotogramas clave JPEG concretos y las muestras de telemetría más cercan
 | `--ffprobe <path>` | Ruta del ejecutable `ffprobe`. |
 | `--json` | Escribe en stdout la matriz JSON de fotogramas extraídos. |
 
-- **Selección y búsqueda.** El tiempo debe estar en `[0, duration]` y el fotograma en `[0, frames - 1]`. La búsqueda rápida de entrada (`-ss` antes de `-i`) evita decodificar los GOP anteriores. Los archivos se llaman `<stem>_f<frame>_<ms>ms.jpg`.
+- **Selección y búsqueda.** El tiempo debe estar en `[0, duration]` y el fotograma en `[0, frames - 1]`. `--range` expande `[start, end]` a intervalos `step` (hasta 1000 fotogramas) y valida `end` frente a la duración del clip. La búsqueda rápida de entrada (`-ss` antes de `-i`) evita decodificar los GOP anteriores. Los archivos se llaman `<stem>_f<frame>_<ms>ms.jpg`.
 - **Salida y telemetría.** Sin `--json` se imprime `<path> (frame <n>, <t>s, <w>x<h>)` por fotograma en stdout y un recuento en stderr. Con `--sharpness` se añade `, sharpness <score> (edge coverage <pct>%)`. Cada entrada JSON contiene `path`, `tSec`, `frame`, `width`, `height` y una muestra `telemetry` (`lat`, `lon`, `altRelM`, `altAbsM`, `speedMps`, `headingDeg`, `gimbalPitchDeg`, `gimbalYawDeg`, `iso`, `shutterTime` o `null` si no hay telemetría).
 - **Nitidez (`--sharpness` o `sharpness` en MCP).** Desactivada por defecto. Tanto `extract-frame --sharpness` como `clip_extract_keyframes` de MCP (`sharpness: true`) aplican `ffmpeg-blurdetect` (`version: "1"`) a la luminancia decodificada en escala de grises con ancho de 640 px antes de codificar el JPEG. Así, la compresión JPEG no afecta a la puntuación y se pueden comparar resoluciones. Se añade `sharpness: { sharpnessScore, edgeCoverage, analyzer }` a cada entrada.
   - `sharpnessScore` (`number | null` en `(0, 100]`) aumenta con la nitidez (`100 / (1 + blurWidth / 4)`). Úsalo para ordenar fotogramas de una toma o escenas similares.
@@ -199,12 +200,13 @@ Genera una hoja de contactos JPEG en cuadrícula de una grabación o un interval
 | `--rows <n>` | Número de filas de la cuadrícula (`1`–`20`, por defecto `3`). |
 | `--tile-width <px>` | Ancho de cada miniatura en píxeles, conservando la proporción con altura par (por defecto `480`). |
 | `--no-timestamps` | Omite las etiquetas de tiempo (`MM:SS.d`) sobre las miniaturas. |
+| `--telemetry` | Incluye la muestra de telemetría más cercana de cada miniatura en la salida JSON (requiere `--json`). |
 | `--out <path>` | Ruta explícita del JPEG de salida (por defecto `<stem>_sheet.jpg` o `<stem>_sheet_<from>-<to>.jpg` para un intervalo). |
 | `--ffmpeg <path>` | Ruta del ejecutable `ffmpeg`. |
 | `--ffprobe <path>` | Ruta del ejecutable `ffprobe`. |
 | `--json` | Escribe en stdout el objeto JSON con los metadatos de la hoja de contactos. |
 
-- **Muestreo y salida.** Toma `cols * rows` instantes espaciados uniformemente en todo el clip o en `[fromSec, toSec]` de izquierda a derecha y de arriba abajo. Sin `--json`, stdout imprime `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` y stderr un resumen. Con `--json`, stdout imprime `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+- **Muestreo y salida.** Toma `cols * rows` instantes espaciados uniformemente en todo el clip o en `[fromSec, toSec]` de izquierda a derecha y de arriba abajo. Sin `--json`, stdout imprime `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` y stderr un resumen. Con `--json`, stdout imprime `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`. Al combinar `--telemetry` con `--json`, cada miniatura incluye `telemetry` (`TelemetrySnapshot | null`, con los mismos campos que `extract-frame`).
 
 ## Archivo espacial
 
@@ -403,8 +405,8 @@ Inicia un servidor Model Context Protocol (MCP) con JSON-RPC 2.0 por `stdin` y `
 | `archive_analyze_sharpness` | Analiza la nitidez del clip completo y guarda la serie en SQLite | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
 | `archive_get_sharpness` | Consulta la nitidez guardada sin conexión con límites o exporta todo en NDJSON | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, por defecto 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Devuelve la telemetría y muestras de ruta de un vídeo o foto DJI, y segmentos solo para vídeos | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, por defecto 100) |
-| `clip_extract_keyframes` | Extrae JPEG, muestras de telemetría y, opcionalmente, puntuaciones de nitidez | `videoPath`, `at` (cadena o matriz), `maxWidth?`, `outDir?`, `sharpness?` |
-| `clip_extract_contact_sheet` | Genera una hoja de contactos JPEG con marcas de tiempo opcionales y metadatos por miniatura | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
+| `clip_extract_keyframes` | Extrae JPEG, muestras de telemetría y, opcionalmente, puntuaciones de nitidez | `videoPath`, `at?` (cadena o matriz) o `range?` (`"start-end@step"` o `{ startSec, endSec, stepSec }`), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Genera una hoja de contactos JPEG con marcas de tiempo opcionales, metadatos por miniatura y telemetría opcional | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `includeTelemetry?`, `outPath?` |
 | `export_markers` | Genera marcadores CSV de DaVinci Resolve o FCPXML a partir de intervalos explícitos o filtros del archivo | `outputPath`, `ranges?` o `filters?` |
 | `render_map_video` | Renderiza vídeos del mapa de vuelo y opcionalmente exporta la ruta | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (obsoleto), `outroSec?` (obsoleto), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

@@ -161,14 +161,15 @@ Das Dokument folgt `docs/telemetry-json.schema.json` im Repository. `SensorTempe
 ## `extract-frame`
 
 ```sh
-drone-path extract-frame <video> --at <specs> [options]
+drone-path extract-frame <video> (--at <specs> | --range <start-end@step>) [options]
 ```
 
 Extrahiert gezielt JPEG-Einzelbilder und die zeitlich nächsten Telemetriedaten aus einer Aufnahme, ohne ein Kartenvideo zu rendern.
 
 | Option | Beschreibung |
 | --- | --- |
-| `--at <specs>` | Erforderliche kommagetrennte Auswahl nach Zeit in Sekunden (`2.5`, `2.5s`) oder Bildnummer ab null (`f90`, `frame:90`). |
+| `--at <specs>` | Kommagetrennte Auswahl nach Zeit in Sekunden (`2.5`, `2.5s`) oder Bildnummer ab null (`f90`, `frame:90`). Erforderlich, wenn `--range` fehlt. |
+| `--range <start-end@step>` | Gleichmäßiger Zeitbereich in Sekunden (`10-20@0.5` oder `10s-20s@0.5s`). Schließt `--at` aus. |
 | `--max-width <px>` | Maximale Breite in Pixeln bei gleichem Seitenverhältnis und gerader JPEG-Höhe. |
 | `--out-dir <dir>` | Ausgabeverzeichnis (standardmäßig das Verzeichnis des Quellvideos). |
 | `--sharpness` | Schärfe der dekodierten Luminanz für jedes Bild analysieren (standardmäßig aus). |
@@ -176,7 +177,7 @@ Extrahiert gezielt JPEG-Einzelbilder und die zeitlich nächsten Telemetriedaten 
 | `--ffprobe <path>` | Pfad zur Programmdatei `ffprobe`. |
 | `--json` | JSON-Array der extrahierten Bilder auf stdout schreiben. |
 
-- **Auswahl und Positionierung** — Zeiten müssen in `[0, duration]` liegen, Bildnummern in `[0, frames - 1]`. Die schnelle Positionierung am Eingang (`-ss` vor `-i`) erspart das Dekodieren vorheriger Bildgruppen. Dateinamen folgen dem Muster `<stem>_f<frame>_<ms>ms.jpg`.
+- **Auswahl und Positionierung** — Zeiten müssen in `[0, duration]` liegen, Bildnummern in `[0, frames - 1]`. `--range` dehnt `[start, end]` im Abstand `step` aus (maximal 1000 Bilder) und prüft `end` gegen die Cliplänge. Die schnelle Positionierung am Eingang (`-ss` vor `-i`) erspart das Dekodieren vorheriger Bildgruppen. Dateinamen folgen dem Muster `<stem>_f<frame>_<ms>ms.jpg`.
 - **Ausgabe und Telemetrie** — Ohne `--json` erscheint pro Bild `<path> (frame <n>, <t>s, <w>x<h>)` auf stdout, ergänzt um `, sharpness <score> (edge coverage <pct>%)` bei aktivem `--sharpness`. Die Gesamtzahl geht an stderr. Jeder JSON-Eintrag enthält `path`, `tSec`, `frame`, `width`, `height` und eine Momentaufnahme `telemetry` (`lat`, `lon`, `altRelM`, `altAbsM`, `speedMps`, `headingDeg`, `gimbalPitchDeg`, `gimbalYawDeg`, `iso`, `shutterTime` oder `null` bei fehlender Telemetrie).
 - **Schärfebewertung (`--sharpness` / MCP `sharpness`)** — Standardmäßig aus. Bei aktivierter Analyse verwenden `extract-frame --sharpness` und MCP `clip_extract_keyframes` (`sharpness: true`) denselben Analysator `ffmpeg-blurdetect` (`version: "1"`). Er prüft die dekodierte Graustufenluminanz bei 640 px Breite vor der JPEG-Kodierung. So bleiben die Werte unabhängig von der JPEG-Kompression und über Auflösungen hinweg vergleichbar. Jeder Eintrag erhält `sharpness: { sharpnessScore, edgeCoverage, analyzer }`.
   - `sharpnessScore` (`number | null` in `(0, 100]`) steigt mit der Schärfe (`100 / (1 + blurWidth / 4)`). Vergleiche damit Bilder desselben Shots oder ähnlicher Szenen.
@@ -199,12 +200,13 @@ Erzeugt ein gekacheltes JPEG-Kontaktblatt aus einer Aufnahme oder einem Zeitbere
 | `--rows <n>` | Anzahl der Rasterzeilen (`1`–`20`, Standard: `3`). |
 | `--tile-width <px>` | Kachelbreite in Pixeln bei gleichem Seitenverhältnis und gerader Höhe (Standard: `480`). |
 | `--no-timestamps` | Eingebrannte Zeitstempel (`MM:SS.d`) auf den Kacheln weglassen. |
+| `--telemetry` | Nächste Telemetriedaten je Kachel in der JSON-Ausgabe aufnehmen (erfordert `--json`). |
 | `--out <path>` | Expliziter Ausgabepfad für das JPEG (standardmäßig `<stem>_sheet.jpg` oder `<stem>_sheet_<from>-<to>.jpg` bei einem Zeitbereich). |
 | `--ffmpeg <path>` | Pfad zur Programmdatei `ffmpeg`. |
 | `--ffprobe <path>` | Pfad zur Programmdatei `ffprobe`. |
 | `--json` | Metadaten des Kontaktblatts als JSON-Objekt auf stdout schreiben. |
 
-- **Abtastung und Ausgabe** — Wählt `cols * rows` gleichmäßig verteilte Zeitpunkte über den Clip oder `[fromSec, toSec]` von links nach rechts und oben nach unten. Ohne `--json` schreibt stdout `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` und stderr eine Zusammenfassung. Mit `--json` enthält stdout `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`.
+- **Abtastung und Ausgabe** — Wählt `cols * rows` gleichmäßig verteilte Zeitpunkte über den Clip oder `[fromSec, toSec]` von links nach rechts und oben nach unten. Ohne `--json` schreibt stdout `<path> (<w>x<h>, <cols>x<rows>, <from>s-<to>s)` und stderr eine Zusammenfassung. Mit `--json` enthält stdout `{ videoPath, path, width, height, cols, rows, fromSec, toSec, tiles: [{ index, row, col, tSec, frame }] }`. Mit `--telemetry` und `--json` erhält jede Kachel zusätzlich `telemetry` (`TelemetrySnapshot | null`, gleiche Felder wie `extract-frame`).
 
 ## Räumliches Archiv
 
@@ -407,8 +409,8 @@ Startet einen stdio-Server für das Model Context Protocol (MCP) mit JSON-RPC 2.
 | `archive_analyze_sharpness` | Schärfe des gesamten Clips analysieren und Verlauf in SQLite speichern | `videoPath`, `mode?` (`sampled` \| `every-frame`), `analysisWidth?`, `minEdgeCoverage?`, `force?` |
 | `archive_get_sharpness` | Gespeicherte Schärfeverläufe offline abfragen (begrenzt) oder als vollständiges NDJSON exportieren | `videoPath`, `mode?`, `startSec?`, `endSec?`, `limit?` (1–2000, Standard 200), `offset?`, `outPath?` |
 | `clip_get_telemetry` | Telemetrie und Spurproben eines Videos oder DJI-Fotos sowie Shotsegmente (nur Videos) liefern | `videoPath`, `includeSamples?`, `maxSamples?` (1–2000, Standard 100) |
-| `clip_extract_keyframes` | JPEG-Bilder, Telemetriedaten und optional Schärfewerte extrahieren | `videoPath`, `at` (Zeichenkette oder Array), `maxWidth?`, `outDir?`, `sharpness?` |
-| `clip_extract_contact_sheet` | Gekacheltes JPEG-Kontaktblatt mit optionalen Zeitstempeln und Kachelmetadaten erzeugen | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `outPath?` |
+| `clip_extract_keyframes` | JPEG-Bilder, Telemetriedaten und optional Schärfewerte extrahieren | `videoPath`, `at?` (Zeichenkette oder Array) oder `range?` (`"start-end@step"` oder `{ startSec, endSec, stepSec }`), `maxWidth?`, `outDir?`, `sharpness?` |
+| `clip_extract_contact_sheet` | Gekacheltes JPEG-Kontaktblatt mit optionalen Zeitstempeln, Kachelmetadaten und optionaler Kacheltelemetrie erzeugen | `videoPath`, `fromSec?`, `toSec?`, `cols?`, `rows?`, `tileWidth?`, `timestamps?`, `includeTelemetry?`, `outPath?` |
 | `export_markers` | DaVinci-Resolve-CSV- oder FCPXML-Marker aus Zeitbereichen oder Archivfiltern schreiben | `outputPath`, `ranges?` oder `filters?` |
 | `render_map_video` | Kartenvideos mit Flugspur rendern und optional Spuren exportieren | `inputs`, `outDir?`, `outSuffix?`, `width?`, `height?`, `style?`, `view?`/`camera?`, `zoom?`, `zoomOut?`, `introSec?` (veraltet), `outroSec?` (veraltet), `trailColor?`, `hud?`, `codec?`, `quality?`, `preset?`, `trackOut?`, `skipExisting?`, `recurse?` |
 

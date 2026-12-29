@@ -211,8 +211,33 @@ it('warns in text mode as well when --archive-db is carried over', async () => {
   ]);
 });
 
+it('routes extract-frame with --range and --json', async () => {
+  const tools = { ffmpeg: '/custom/ffmpeg', ffprobe: '/custom/ffprobe' };
+  vi.mocked(resolveFfmpegTools).mockReturnValue(tools);
+  vi.mocked(requireFfmpegTools).mockResolvedValue();
+  vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main([
+    'node', 'drone-path', 'extract-frame', 'clip.mp4',
+    '--range', '0-2s@0.5', '--out-dir', '/out', '--json',
+  ]);
+
+  expect(extractKeyframes).toHaveBeenCalledWith('clip.mp4', expect.objectContaining({
+    range: { startSec: 0, endSec: 2, stepSec: 0.5 },
+    outDir: '/out',
+    includeTelemetry: true,
+  }));
+  expect(output.mock.calls).toEqual([[JSON.stringify(sampleResult) + '\n']]);
+  expect(error).not.toHaveBeenCalled();
+});
+
 it.each([
-  [['clip.mp4'], "required option '--at <specs>'"],
+  [['clip.mp4'], 'either --at or --range is required'],
+  [['clip.mp4', '--at', '1', '--range', '0-2@1'], 'specify either --at or --range, not both'],
+  [['clip.mp4', '--range', '10-5@1'], 'keyframe range end (5s) must be at or after start (10s)'],
+  [['clip.mp4', '--range', 'bad'], 'invalid keyframe range: bad'],
   [['clip.mp4', '--at', '2.5', '--archive-db'], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--archive-db', '--json'], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--archive-db', ''], 'unknown option'],
