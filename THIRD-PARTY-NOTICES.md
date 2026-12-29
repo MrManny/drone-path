@@ -11,7 +11,6 @@ package's own LICENSE file ships with every install. Lucide releases its icons
 under the ISC License below. Icons Lucide derives from the Feather project
 additionally carry the MIT License below — among the icons this app renders,
 `x`, `power`, `info` and `help-circle` are Feather-derived.
-`apps/desktop/ui/icons/` holds only the GitHub brand mark; see its note below.
 
 ## Lucide — ISC License
 
@@ -201,10 +200,3 @@ the npm install. The `ffmpeg-ffprobe-static` wrapper code itself is not part of
 the desktop distribution; its LICENSE file is BSD-3-Clause (Copyright (c) 2020,
 Eugene Ware and contributors) while its npm metadata declares
 GPL-3.0-or-later.
-
-## GitHub mark
-
-`apps/desktop/ui/icons/GitHubIcon.tsx` draws the GitHub octocat mark,
-used nominatively and solely to link to the project's own GitHub repository from the About dialog.
-The mark is a trademark of GitHub, Inc.; this use implies no affiliation with
-or endorsement by GitHub.

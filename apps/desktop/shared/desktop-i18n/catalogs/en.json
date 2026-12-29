@@ -59,9 +59,7 @@
   "archiveTags.tags": "Tags",
   "archiveWorkspace.addFolder": "Add folder…",
   "archiveWorkspace.altitudeMeters": "{value} m",
-  "archiveWorkspace.availableStatus": "Available",
   "archiveWorkspace.cancelFlightRename": "Cancel rename",
-  "archiveWorkspace.cancelScan": "Cancel scan",
   "archiveWorkspace.clearFlightName": "Clear Name",
   "archiveWorkspace.distanceKilometers": "{value} km",
   "archiveWorkspace.distanceMeters": "{value} m",
@@ -95,7 +93,6 @@
   "archiveWorkspace.openClip": "Open {name} in Review",
   "archiveWorkspace.openSingleFile": "Open file…",
   "archiveWorkspace.preparing": "Preparing…",
-  "archiveWorkspace.pruneOffline": "Remove offline entries…",
   "archiveWorkspace.pruneOfflineCancel": "Cancel",
   "archiveWorkspace.pruneOfflineConfirm": {
     "one": "Remove {count} offline recording from the archive index. The recording files stay on disk.",
@@ -129,11 +126,6 @@
     "one": "Indexed {count} recording.",
     "other": "Indexed {count} recordings."
   },
-  "archiveWorkspace.scanFiles": {
-    "one": "{count} file",
-    "other": "{count} files"
-  },
-  "archiveWorkspace.scanning": "Scanning…",
   "archiveWorkspace.sortFlights": "Sort flights",
   "archiveWorkspace.title": "Archive",
   "archiveWorkspace.undated": "Undated",
@@ -196,16 +188,8 @@
   "atlasToolbar.sortNewest": "Newest",
   "atlasToolbar.sortOldest": "Oldest",
   "atlasToolbar.syncWithMap": "Sync with map",
-  "cameraControls.autoFitOnly": "auto-fit only",
   "cameraControls.autoFitZoom": "Auto-fit zoom",
   "cameraControls.framePadding": "Frame padding",
-  "cameraControls.paddingLevels": {
-    "one": "{count} level",
-    "other": "{count} levels"
-  },
-  "cameraControls.resolvedZoom": "auto-fit → {zoom}",
-  "cameraControls.view": "View",
-  "cameraControls.zoomLevel": "Zoom level",
   "chipreadouts.altitude": "Altitude",
   "chipreadouts.altitudeValue": "{name}, {value} m",
   "chipreadouts.heading": "Heading",

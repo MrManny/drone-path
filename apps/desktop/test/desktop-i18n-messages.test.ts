@@ -52,8 +52,8 @@ describe('desktop message translation', () => {
   });
 
   it('applies the fallback language plural rules to English copy', () => {
-    expect(t('cameraControls.paddingLevels', { count: 1 })).toBe('1 level');
-    expect(t('cameraControls.paddingLevels', { count: 2 })).toBe('2 levels');
+    expect(t('archiveWorkspace.recordingCount', { count: 1 })).toBe('1 recording');
+    expect(t('archiveWorkspace.recordingCount', { count: 2 })).toBe('2 recordings');
   });
 
   it('reuses the translator instance per locale', () => {
