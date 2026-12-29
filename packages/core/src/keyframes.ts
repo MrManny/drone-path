@@ -55,6 +55,11 @@ export interface ExtractKeyframesOptions {
 }
 
 const MAX_EXTRACT_CONCURRENCY = 4;
+// Steps under about one DJI GOP make per-frame seeks re-decode the same GOP prefix.
+const DENSE_RANGE_MAX_STEP_SEC = 1;
+// Bounds the ffmpeg outputs (and argv length) of one shared decode pass.
+const MAX_FRAMES_PER_DECODE_PASS = 16;
+const KEYFRAME_TAG_KEY = 'drone_path_keyframe';
 const RANGE_TIME_DECIMALS = 9;
 const RANGE_EPSILON = 1e-9;
 
@@ -224,28 +229,24 @@ function resolveTargets(
 function outputDimensions(
   probe: VideoProbe,
   maxWidth: number | undefined,
-): { width: number; height: number; scaleArgs: string[] } {
+): { width: number; height: number; scaleFilter: string | null } {
   const scaled = maxWidth !== undefined && probe.width > 0 && maxWidth < probe.width;
   const width = scaled ? maxWidth : probe.width;
   if (probe.width <= 0 || probe.height <= 0) {
     return {
       width,
       height: 0,
-      scaleArgs: scaled ? ['-vf', `scale=${width}:-2`] : [],
+      scaleFilter: scaled ? `scale=${width}:-2` : null,
     };
   }
   if (!scaled) {
-    return { width, height: probe.height, scaleArgs: [] };
+    return { width, height: probe.height, scaleFilter: null };
   }
   // YUV420 JPEG encoders require even heights; compute the exact even height so
   // the reported dimensions match what ffmpeg writes.
   const rawHeight = (probe.height * width) / probe.width;
   const height = probe.height === 1 ? 1 : Math.max(2, Math.round(rawHeight / 2) * 2);
-  return {
-    width,
-    height,
-    scaleArgs: ['-vf', `scale=${width}:${height}`],
-  };
+  return { width, height, scaleFilter: `scale=${width}:${height}` };
 }
 
 function allocateOutPath(
@@ -278,7 +279,7 @@ interface ExtractSingleFrameParams {
   tSec: number;
   frame: number;
   outPath: string;
-  scaleArgs: readonly string[];
+  scaleFilter: string | null;
   sharpnessArgs: readonly string[];
   sharpness: boolean;
   tools: FfmpegToolPaths;
@@ -288,6 +289,118 @@ interface ExtractSingleFrameParams {
 
 function extractPoolSize(taskCount: number): number {
   return Math.min(taskCount, Math.max(1, Math.min(MAX_EXTRACT_CONCURRENCY, os.availableParallelism())));
+}
+
+interface PlannedFrame {
+  tSec: number;
+  frame: number;
+  outPath: string;
+}
+
+interface ExtractFramePassParams {
+  frames: readonly PlannedFrame[];
+  scaleFilter: string | null;
+  sharpness: boolean;
+  tools: FfmpegToolPaths;
+  callerSignal?: AbortSignal;
+  workerSignal: AbortSignal;
+}
+
+/**
+ * Groups planned indices into per-process tasks: dense ranges share decode passes
+ * split evenly across the worker pool; sparse ranges and `at` lists seek per frame.
+ */
+function planExtractTasks(count: number, range: KeyframeRange | undefined): number[][] {
+  const perTask = range !== undefined && range.stepSec < DENSE_RANGE_MAX_STEP_SEC
+    ? Math.min(MAX_FRAMES_PER_DECODE_PASS, Math.ceil(count / extractPoolSize(count)))
+    : 1;
+  const tasks: number[][] = [];
+  for (let start = 0; start < count; start += perTask) {
+    tasks.push(Array.from({ length: Math.min(perTask, count - start) }, (_, i) => start + i));
+  }
+  return tasks;
+}
+
+/**
+ * Builds one ffmpeg invocation that decodes from the earliest target once and
+ * feeds every output its own simple filtergraph, trimmed to the first frame at
+ * or after its timestamp exactly like a per-frame `-ss` seek. Per-output `-vf`
+ * keeps ffmpeg's default video stream selection and scaler flags.
+ */
+function buildFramePassArgs(
+  videoPath: string,
+  frames: readonly PlannedFrame[],
+  scaleFilter: string | null,
+  sharpnessFilter: string | null,
+): string[] {
+  const seekSec = Math.min(...frames.map((f) => f.tSec));
+  const outputArgs = frames.flatMap(({ tSec, outPath }, k) => {
+    const start = tSec.toFixed(3);
+    // Rebase to the per-seek timestamp: the JPEG encoder's rate control depends on it.
+    const pick = `trim=start=${start},trim=end_frame=1,setpts=PTS-round(${start}/TB)`;
+    const jpeg = ['-frames:v', '1', '-vf', scaleFilter === null ? pick : `${pick},${scaleFilter}`, outPath];
+    if (sharpnessFilter === null) return jpeg;
+    return [
+      ...jpeg,
+      '-frames:v', '1',
+      '-vf', `${pick},metadata=mode=add:key=${KEYFRAME_TAG_KEY}:value=${k},${sharpnessFilter}`,
+      '-f', 'null',
+      '-',
+    ];
+  });
+  return [
+    '-v', 'error',
+    '-y',
+    '-copyts', '-start_at_zero',
+    '-ss', seekSec.toFixed(3),
+    '-i', videoPath,
+    ...outputArgs,
+  ];
+}
+
+/** Splits tagged `metadata=mode=print` output into one text block per pass branch. */
+function splitTaggedFrameMetadata(output: string, count: number): string[] {
+  const blocks = new Array<string>(count).fill('');
+  const tagPattern = new RegExp(`^${KEYFRAME_TAG_KEY}=(\\d+)$`, 'mu');
+  for (const block of output.split(/^(?=frame:\d+\s+pts:)/mu)) {
+    const tag = tagPattern.exec(block);
+    const index = tag ? Number(tag[1]) : -1;
+    if (index >= 0 && index < count) blocks[index] += block;
+  }
+  return blocks;
+}
+
+/** Returns null when ffmpeg fails, so callers can retry per frame and pinpoint the failing target. */
+async function extractFramePass(
+  videoPath: string,
+  params: ExtractFramePassParams,
+): Promise<ExtractedFrameRaw[] | null> {
+  const { frames } = params;
+  const sharpnessFilter = params.sharpness ? buildSharpnessFilterGraph() : null;
+  let output: { stdout: string; stderr: string };
+  try {
+    output = await runTool(
+      params.tools.ffmpeg,
+      buildFramePassArgs(videoPath, frames, params.scaleFilter, sharpnessFilter),
+      { signal: params.workerSignal },
+    );
+  } catch (e) {
+    if (params.callerSignal?.aborted || params.workerSignal.aborted) throw e;
+    const missing = translateMissingToolError('ffmpeg', params.tools.ffmpeg, e);
+    if (missing) throw missing;
+    return null;
+  }
+  // Older ffmpeg exits cleanly when a target lies past the last frame; the per-frame retry reports it.
+  if (!frames.every(({ outPath }) => fs.existsSync(outPath))) return null;
+  const stdoutBlocks = params.sharpness ? splitTaggedFrameMetadata(output.stdout, frames.length) : [];
+  const stderrBlocks = params.sharpness ? splitTaggedFrameMetadata(output.stderr, frames.length) : [];
+  return frames.map(({ tSec, frame, outPath }, k) => {
+    const result: ExtractedFrameRaw = { path: outPath, tSec, frame };
+    if (params.sharpness) {
+      result.sharpness = scoreFrameSharpnessOutput(stdoutBlocks[k], stderrBlocks[k], tSec);
+    }
+    return result;
+  });
 }
 
 async function extractSingleFrame(
@@ -305,7 +418,7 @@ async function extractSingleFrame(
         '-ss', params.tSec.toFixed(3),
         '-i', videoPath,
         '-frames:v', '1',
-        ...params.scaleArgs,
+        ...(params.scaleFilter === null ? [] : ['-vf', params.scaleFilter]),
         params.outPath,
         ...params.sharpnessArgs,
       ],
@@ -370,7 +483,7 @@ export async function extractKeyframes(
     }
   }
   const targets = resolveTargets(requests, probe);
-  const { width, height, scaleArgs } = outputDimensions(probe, options.maxWidth);
+  const { width, height, scaleFilter } = outputDimensions(probe, options.maxWidth);
 
   const outDir = options.outDir ?? path.dirname(videoPath);
   const stem = path.basename(videoPath, path.extname(videoPath));
@@ -417,26 +530,50 @@ export async function extractKeyframes(
 
   const rawResults = new Array<ExtractedFrameRaw>(planned.length);
   const attemptedPaths = new Set<string>();
-  let nextIndex = 0;
+
+  const tasks = planExtractTasks(planned.length, options.range);
+  let nextTask = 0;
+
+  const runTask = async (indices: readonly number[]): Promise<void> => {
+    const frames = indices.map((index) => planned[index]);
+    for (const { outPath } of frames) attemptedPaths.add(outPath);
+    const shared = frames.length > 1
+      ? await extractFramePass(videoPath, {
+        frames,
+        scaleFilter,
+        sharpness: Boolean(options.sharpness),
+        tools: options.tools,
+        callerSignal: options.signal,
+        workerSignal,
+      })
+      : null;
+    for (const [k, index] of indices.entries()) {
+      if (shared !== null) {
+        rawResults[index] = shared[k];
+        continue;
+      }
+      if (workerSignal.aborted) return;
+      const { tSec, frame, outPath } = frames[k];
+      rawResults[index] = await extractSingleFrame(videoPath, {
+        tSec,
+        frame,
+        outPath,
+        scaleFilter,
+        sharpnessArgs,
+        sharpness: Boolean(options.sharpness),
+        tools: options.tools,
+        callerSignal: options.signal,
+        workerSignal,
+      });
+    }
+  };
 
   const worker = async (): Promise<void> => {
     while (!hasError && !workerSignal.aborted) {
-      const index = nextIndex++;
-      if (index >= planned.length) return;
-      const { tSec, frame, outPath } = planned[index];
-      attemptedPaths.add(outPath);
+      const task = tasks[nextTask++];
+      if (task === undefined) return;
       try {
-        rawResults[index] = await extractSingleFrame(videoPath, {
-          tSec,
-          frame,
-          outPath,
-          scaleArgs,
-          sharpnessArgs,
-          sharpness: Boolean(options.sharpness),
-          tools: options.tools,
-          callerSignal: options.signal,
-          workerSignal,
-        });
+        await runTask(task);
       } catch (e) {
         recordError(e);
         return;
@@ -444,7 +581,7 @@ export async function extractKeyframes(
     }
   };
 
-  const poolSize = extractPoolSize(planned.length);
+  const poolSize = extractPoolSize(tasks.length);
   await Promise.all([
     telemetryTask,
     ...Array.from({ length: poolSize }, () => worker()),

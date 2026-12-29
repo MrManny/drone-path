@@ -832,3 +832,166 @@ describe('extractKeyframes', () => {
     expect(fs.existsSync(externalPath)).toBe(true);
   });
 });
+
+describe('extractKeyframes dense range passes', () => {
+  const writeJpegOutputs = (args: readonly string[]): void => {
+    for (const arg of args) {
+      if (arg.endsWith('.jpg')) fs.writeFileSync(arg, 'jpeg');
+    }
+  };
+
+  const mockClip = (parallelism: number): string => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(parallelism);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    return path.join(tmpDir(), 'clip.mp4');
+  };
+
+  const jpegOutputs = (args: readonly string[]): string[] => args.filter((a) => a.endsWith('.jpg'));
+
+  it('decodes each worker chunk of a sub-second range in one ffmpeg pass', async () => {
+    const videoPath = mockClip(4);
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writeJpegOutputs(args);
+      return { stdout: '', stderr: '' };
+    });
+
+    const results = await extractKeyframes(videoPath, {
+      range: { startSec: 1, endSec: 2.9, stepSec: 0.1 },
+      maxWidth: 640,
+      tools,
+    });
+
+    expect(results).toHaveLength(20);
+    expect(runSpy).toHaveBeenCalledTimes(4);
+    const calls = runSpy.mock.calls.map((call) => call[1]);
+    expect(calls.flatMap(jpegOutputs)).toEqual(results.map((r) => r.path));
+    expect(results.every((r) => fs.existsSync(r.path))).toBe(true);
+    expect(calls.map((args) => args[args.indexOf('-ss') + 1])).toEqual([
+      '1.000', '1.500', '2.000', '2.500',
+    ]);
+    expect(calls[0]).toEqual([
+      '-v', 'error',
+      '-y',
+      '-copyts', '-start_at_zero',
+      '-ss', '1.000',
+      '-i', videoPath,
+      ...['1.000', '1.100', '1.200', '1.300', '1.400'].flatMap((t, k) => [
+        '-frames:v', '1',
+        '-vf', `trim=start=${t},trim=end_frame=1,setpts=PTS-round(${t}/TB),scale=640:360`,
+        results[k].path,
+      ]),
+    ]);
+    expect(results.map((r) => r.frame)).toEqual(
+      Array.from({ length: 20 }, (_, i) => 30 + i * 3),
+    );
+  });
+
+  it('caps the frames decoded by one ffmpeg pass', async () => {
+    const videoPath = mockClip(1);
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writeJpegOutputs(args);
+      return { stdout: '', stderr: '' };
+    });
+
+    const results = await extractKeyframes(videoPath, {
+      range: { startSec: 0, endSec: 3.3, stepSec: 0.1 },
+      tools,
+    });
+
+    expect(results).toHaveLength(34);
+    expect(runSpy.mock.calls.map((call) => jpegOutputs(call[1]).length)).toEqual([16, 16, 2]);
+  });
+
+  it.for([
+    ['a range stepping at least one second', { range: { startSec: 0, endSec: 3, stepSec: 1 } }],
+    ['explicit at requests', { at: [0, 0.1, 0.2, 0.3].map((tSec) => ({ kind: 'time' as const, tSec })) }],
+  ] as const)('keeps one seeking ffmpeg per frame for %s', async ([, request]) => {
+    const videoPath = mockClip(4);
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writeJpegOutputs(args);
+      return { stdout: '', stderr: '' };
+    });
+
+    const results = await extractKeyframes(videoPath, { ...request, tools });
+
+    expect(runSpy).toHaveBeenCalledTimes(4);
+    for (const [k, call] of runSpy.mock.calls.entries()) {
+      expect(call[1]).toEqual([
+        '-v', 'error',
+        '-y',
+        '-ss', results[k].tSec.toFixed(3),
+        '-i', videoPath,
+        '-frames:v', '1',
+        results[k].path,
+      ]);
+    }
+  });
+
+  it('routes tagged sharpness metadata from the shared pass to each frame', async () => {
+    const videoPath = mockClip(1);
+    const blurByTag = ['4', '12', '8'];
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writeJpegOutputs(args);
+      const block = (tag: number, ptsTime: string): string => [
+        `frame:0    pts:0       pts_time:${ptsTime}`,
+        `drone_path_keyframe=${tag}`,
+        `lavfi.blur=${blurByTag[tag]}`,
+        'lavfi.signalstats.YAVG=12.75',
+      ].join('\n');
+      return { stdout: [block(2, '0.2'), block(0, '0'), block(1, '0.1')].join('\n'), stderr: '' };
+    });
+
+    const results = await extractKeyframes(videoPath, {
+      range: { startSec: 0, endSec: 0.2, stepSec: 0.1 },
+      sharpness: true,
+      tools,
+    });
+
+    expect(runSpy).toHaveBeenCalledTimes(1);
+    const args = runSpy.mock.calls[0][1];
+    const pick = 'trim=start=0.100,trim=end_frame=1,setpts=PTS-round(0.100/TB)';
+    const outIndex = args.indexOf(results[1].path);
+    expect(args.slice(outIndex - 4, outIndex + 8)).toEqual([
+      '-frames:v', '1', '-vf', pick, results[1].path,
+      '-frames:v', '1',
+      '-vf', `${pick},metadata=mode=add:key=drone_path_keyframe:value=1,${buildSharpnessFilterGraph()}`,
+      '-f', 'null', '-',
+    ]);
+    expect(results.map((kf) => kf.sharpness?.sharpnessScore)).toEqual([50, 25, 33.33]);
+  });
+
+  it.for([
+    ['fails', (): never => {
+      throw new Error('ffmpeg exited with code 1');
+    }],
+    ['skips a JPEG', (args: readonly string[]): void => {
+      writeJpegOutputs(args.filter((a) => !a.includes('200ms')));
+    }],
+  ] as const)('retries per frame when the shared pass %s to report the failing target', async ([, pass]) => {
+    const videoPath = mockClip(1);
+    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      if (args.includes('-copyts')) {
+        pass(args);
+        return { stdout: '', stderr: '' };
+      }
+      if (args.includes('0.200')) {
+        throw new Error('ffmpeg exited with code 1');
+      }
+      writeJpegOutputs(args);
+      return { stdout: '', stderr: '' };
+    });
+
+    await expect(extractKeyframes(videoPath, {
+      range: { startSec: 0, endSec: 0.3, stepSec: 0.1 },
+      tools,
+    })).rejects.toThrow('ffmpeg failed while extracting keyframe at 0.200s');
+
+    expect(runSpy.mock.calls.map((call) => call[1][call[1].indexOf('-ss') + 1])).toEqual([
+      '0.000', '0.000', '0.100', '0.200',
+    ]);
+    expect(fs.readdirSync(path.dirname(videoPath))).toEqual([]);
+  });
+});
