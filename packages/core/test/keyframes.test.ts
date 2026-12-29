@@ -8,7 +8,13 @@ import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/cor
 import * as execTool from '../src/exec-tool.js';
 import * as ffmpeg from '../src/ffmpeg.js';
 import type { FfmpegToolPaths } from '../src/ffmpeg-tools.js';
-import { extractKeyframes, parseKeyframeSpecs } from '../src/keyframes.js';
+import {
+  MAX_KEYFRAME_RANGE_FRAMES,
+  expandKeyframeRange,
+  extractKeyframes,
+  parseKeyframeRange,
+  parseKeyframeSpecs,
+} from '../src/keyframes.js';
 import { buildSharpnessFilterGraph } from '../src/sharpness.js';
 import * as telemetry from '../src/telemetry.js';
 import type { SourceSamples } from '../src/telemetry.js';
@@ -74,6 +80,100 @@ describe('parseKeyframeSpecs', () => {
   });
 });
 
+describe('parseKeyframeRange', () => {
+  it.for([
+    ['0-10@1', { startSec: 0, endSec: 10, stepSec: 1 }],
+    ['2.5s-12.5S@0.5s', { startSec: 2.5, endSec: 12.5, stepSec: 0.5 }],
+    [' 1.5 - 4.5 @ 0.5 ', { startSec: 1.5, endSec: 4.5, stepSec: 0.5 }],
+    ['5-5@1', { startSec: 5, endSec: 5, stepSec: 1 }],
+    ['.5-1.5@.25', { startSec: 0.5, endSec: 1.5, stepSec: 0.25 }],
+  ] as const)('parses valid keyframe range %s', ([spec, expected]) => {
+    expect(parseKeyframeRange(spec)).toEqual(expected);
+  });
+
+  it.for([
+    '',
+    '   ',
+    '0-10',
+    '0-10@1@2',
+    '0-10@',
+    '@1',
+    '10@1',
+    '1-2-3@1',
+    '1 2-5@1',
+    '-1-5@1',
+    '1--5@1',
+    '0-10@0',
+    '0-10@-1',
+    '0-10@NaN',
+    '0-10@Infinity',
+    '10-5@1',
+    '0-10@12ms',
+  ])('rejects invalid keyframe range %j with a lowercase Error', (spec) => {
+    expect(() => parseKeyframeRange(spec)).toThrow();
+    try {
+      parseKeyframeRange(spec);
+    } catch (err) {
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toMatch(/^[a-z]/u);
+    }
+  });
+});
+
+describe('expandKeyframeRange', () => {
+  it.for([
+    [
+      { startSec: 0, endSec: 1, stepSec: 0.2 },
+      [0, 0.2, 0.4, 0.6, 0.8, 1],
+    ],
+    [
+      { startSec: 0.1, endSec: 0.7, stepSec: 0.2 },
+      [0.1, 0.3, 0.5, 0.7],
+    ],
+    [
+      { startSec: 0, endSec: 0.6, stepSec: 0.2 },
+      [0, 0.2, 0.4, 0.6],
+    ],
+    [
+      { startSec: 0, endSec: 0.3, stepSec: 0.1 },
+      [0, 0.1, 0.2, 0.3],
+    ],
+    [
+      { startSec: 0, endSec: 0.59, stepSec: 0.2 },
+      [0, 0.2, 0.4],
+    ],
+    [
+      { startSec: 5, endSec: 5, stepSec: 1 },
+      [5],
+    ],
+  ] as const)('expands %j cleanly without IEEE-754 drift', ([range, expectedTimes]) => {
+    expect(expandKeyframeRange(range)).toEqual(
+      expectedTimes.map((tSec) => ({ kind: 'time', tSec })),
+    );
+  });
+
+  it('rejects huge frame counts and invalid range bounds', () => {
+    expect(() =>
+      expandKeyframeRange({ startSec: 0, endSec: MAX_KEYFRAME_RANGE_FRAMES, stepSec: 1 }),
+    ).toThrow(/too many frames/);
+    expect(() =>
+      expandKeyframeRange({ startSec: 0, endSec: 10, stepSec: 0.0001 }),
+    ).toThrow(/too many frames/);
+    expect(() =>
+      expandKeyframeRange({ startSec: -1, endSec: 5, stepSec: 1 }),
+    ).toThrow(/non-negative/);
+    expect(() =>
+      expandKeyframeRange({ startSec: 5, endSec: 2, stepSec: 1 }),
+    ).toThrow(/at or after start/);
+    expect(() =>
+      expandKeyframeRange({ startSec: 0, endSec: 5, stepSec: 0 }),
+    ).toThrow(/positive/);
+    expect(() =>
+      expandKeyframeRange({ startSec: 0, endSec: 5, stepSec: Number.NaN }),
+    ).toThrow(/positive/);
+  });
+});
+
 describe('extractKeyframes', () => {
   it('validates requests against duration and frame count before invoking ffmpeg', async () => {
     const dir = tmpDir();
@@ -95,8 +195,53 @@ describe('extractKeyframes', () => {
     await expect(
       extractKeyframes(videoPath, { at: [{ kind: 'time', tSec: 1 }], maxWidth: 0, tools }),
     ).rejects.toThrow(/positive integer/);
+    await expect(
+      extractKeyframes(videoPath, {
+        at: [{ kind: 'time', tSec: 1 }],
+        range: { startSec: 0, endSec: 2, stepSec: 1 },
+        tools,
+      }),
+    ).rejects.toThrow(/either at or range/);
+    await expect(
+      extractKeyframes(videoPath, {
+        range: { startSec: 0, endSec: 3.5, stepSec: 2 },
+        tools,
+      }),
+    ).rejects.toThrow(/out of range/);
 
     expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it('extracts uniformly sampled frames from a range option', async () => {
+    const dir = tmpDir();
+    const outDir = path.join(dir, 'frames');
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 90,
+        durationSec: 3,
+        width: 1280,
+        height: 720,
+      }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], 'jpeg');
+      return { stdout: '', stderr: '' };
+    });
+
+    const results = await extractKeyframes(videoPath, {
+      range: { startSec: 0, endSec: 1, stepSec: 0.5 },
+      outDir,
+      tools,
+    });
+
+    expect(results.map((r) => ({ tSec: r.tSec, frame: r.frame }))).toEqual([
+      { tSec: 0, frame: 0 },
+      { tSec: 0.5, frame: 15 },
+      { tSec: 1, frame: 30 },
+    ]);
   });
 
   it('uses fast input seeking (-ss before -i), scales preserving even aspect ratio, and attaches telemetry snapshots', async () => {

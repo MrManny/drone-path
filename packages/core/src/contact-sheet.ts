@@ -6,6 +6,10 @@ import { probeVideo } from './ffmpeg.js';
 import type { VideoProbe } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
+import { loadTelemetrySnapshotLookup } from './telemetry-snapshot.js';
+import type { SnapshotLookup, TelemetrySnapshot } from './telemetry-snapshot.js';
+
+export type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
 export const DEFAULT_CONTACT_SHEET_COLS = 4;
 export const DEFAULT_CONTACT_SHEET_ROWS = 3;
@@ -19,6 +23,7 @@ export interface ContactSheetTile {
   col: number;
   tSec: number;
   frame: number;
+  telemetry?: TelemetrySnapshot | null;
 }
 
 export interface ContactSheetResult {
@@ -40,6 +45,8 @@ export interface ExtractContactSheetOptions {
   rows?: number;
   tileWidth?: number;
   timestamps?: boolean;
+  /** When true, load clip telemetry once and attach nearest snapshot per tile. Defaults to false. */
+  includeTelemetry?: boolean;
   outPath?: string;
   /** Optional hook to validate or canonicalize the resolved output path before writing. */
   validateOutPath?: (outPath: string) => string | void;
@@ -281,6 +288,15 @@ export function buildContactSheetFfmpegArgs(params: {
   return args;
 }
 
+function entryExists(targetPath: string): boolean {
+  try {
+    fs.lstatSync(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function extractContactSheet(
   videoPath: string,
   options: ExtractContactSheetOptions,
@@ -302,6 +318,7 @@ export async function extractContactSheet(
     options.outPath ??
     defaultContactSheetPath(videoPath, hasExplicitRange ? { fromSec, toSec } : undefined);
   const outPath = options.validateOutPath?.(rawOutPath) ?? rawOutPath;
+  const existedBefore = entryExists(outPath);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
   const ffmpegArgs = buildContactSheetFfmpegArgs({
@@ -314,18 +331,78 @@ export async function extractContactSheet(
   });
 
   options.signal?.throwIfAborted();
-  try {
-    await runTool(options.tools.ffmpeg, ffmpegArgs, { signal: options.signal });
-  } catch (e) {
-    if (options.signal?.aborted) throw e;
-    throw new Error(`ffmpeg failed while generating contact sheet for ${path.basename(videoPath)}`, {
-      cause: e,
-    });
+
+  const poolController = new AbortController();
+  const workerSignal = options.signal
+    ? AbortSignal.any([options.signal, poolController.signal])
+    : poolController.signal;
+  let hasError = false;
+  let firstError: unknown = null;
+  const recordError = (err: unknown): void => {
+    if (!hasError) {
+      hasError = true;
+      firstError = err;
+      poolController.abort();
+    }
+  };
+
+  let snapshotAt: SnapshotLookup | undefined;
+  const telemetryTask = options.includeTelemetry
+    ? loadTelemetrySnapshotLookup(options.tools, videoPath, probe, workerSignal).then(
+        (lookup) => {
+          snapshotAt = lookup;
+        },
+        (err: unknown) => {
+          recordError(err);
+        },
+      )
+    : Promise.resolve();
+
+  const ffmpegTask = runTool(options.tools.ffmpeg, ffmpegArgs, { signal: workerSignal }).catch(
+    (e: unknown) => {
+      if (options.signal?.aborted || poolController.signal.aborted) {
+        recordError(e);
+        return;
+      }
+      recordError(
+        new Error(`ffmpeg failed while generating contact sheet for ${path.basename(videoPath)}`, {
+          cause: e,
+        }),
+      );
+    },
+  );
+
+  await Promise.all([telemetryTask, ffmpegTask]);
+
+  if (hasError || options.signal?.aborted) {
+    if (!existedBefore) {
+      try {
+        fs.rmSync(outPath, { force: true });
+      } catch {
+        // Best-effort cleanup of newly created contact sheet on failure or cancellation.
+      }
+    }
+    if (options.signal?.aborted) {
+      throw options.signal.reason ?? firstError;
+    }
+    throw firstError;
   }
+  options.signal?.throwIfAborted();
 
   if (!fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+    if (!existedBefore) {
+      try {
+        fs.rmSync(outPath, { force: true });
+      } catch {
+        // Best-effort cleanup of empty sheet file.
+      }
+    }
     throw new Error(`ffmpeg did not produce a contact sheet for ${path.basename(videoPath)}`);
   }
+
+  const finalTiles: ContactSheetTile[] = snapshotAt
+    ? tiles.map((tile) => ({ ...tile, telemetry: snapshotAt!(tile.tSec, tile.frame) }))
+    : tiles;
 
   return {
     videoPath,
@@ -336,6 +413,6 @@ export async function extractContactSheet(
     rows,
     fromSec,
     toSec,
-    tiles,
+    tiles: finalTiles,
   };
 }

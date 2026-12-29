@@ -20,6 +20,7 @@ interface ContactSheetCliOptions {
   rows: number;
   tileWidth: number;
   timestamps: boolean;
+  telemetry?: boolean;
   out?: string;
   ffmpeg?: string;
   ffprobe?: string;
@@ -68,6 +69,7 @@ export async function runContactSheet(argv: string[]): Promise<void> {
       DEFAULT_CONTACT_SHEET_TILE_WIDTH,
     )
     .option('--no-timestamps', 'omit burned-in timestamp labels on tiles')
+    .option('--telemetry', 'include nearest telemetry snapshot for each tile (requires --json)')
     .option('--out <path>', 'output JPEG file path (defaults beside the source video)')
     .option('--ffmpeg <path>', 'path to the ffmpeg executable')
     .option('--ffprobe <path>', 'path to the ffprobe executable')
@@ -77,6 +79,9 @@ export async function runContactSheet(argv: string[]): Promise<void> {
   const [video] = program.args;
   assertVideoInput('contact-sheet', video, 'still-image');
   const opts = program.opts<ContactSheetCliOptions>();
+  if (opts.telemetry && !opts.json) {
+    throw new Error('--telemetry requires --json');
+  }
 
   await withInterrupt('contact sheet generation canceled', async (signal) => {
     const tools = await requiredTools(
@@ -90,6 +95,7 @@ export async function runContactSheet(argv: string[]): Promise<void> {
       rows: opts.rows,
       tileWidth: opts.tileWidth,
       timestamps: opts.timestamps,
+      includeTelemetry: Boolean(opts.telemetry),
       outPath: opts.out,
       tools,
       signal,

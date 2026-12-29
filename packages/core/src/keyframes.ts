@@ -7,30 +7,25 @@ import { probeVideo, translateMissingToolError } from './ffmpeg.js';
 import type { VideoProbe } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
+import { roundTo } from './rounding.js';
 import { buildSharpnessFilterGraph, scoreFrameSharpnessOutput } from './sharpness.js';
 import type { FrameSharpness } from './sharpness.js';
-import { loadTelemetrySamples } from './telemetry.js';
-import type { SourceSamples } from './telemetry.js';
-import { absoluteAltitudeM, computeTelemetryIfFixed } from './telemetry-math.js';
-import type { Telemetry } from './telemetry-math.js';
-import type { TrackRecord } from './track.js';
+import { loadTelemetrySnapshotLookup } from './telemetry-snapshot.js';
+import type { SnapshotLookup, TelemetrySnapshot } from './telemetry-snapshot.js';
+
+export type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
 export type KeyframeRequest =
   | { kind: 'time'; tSec: number }
   | { kind: 'frame'; frame: number };
 
-export interface TelemetrySnapshot {
-  lat: number | null;
-  lon: number | null;
-  altRelM: number | null;
-  altAbsM: number | null;
-  speedMps: number | null;
-  headingDeg: number | null;
-  gimbalPitchDeg: number | null;
-  gimbalYawDeg: number | null;
-  iso: number | null;
-  shutterTime: number | null;
+export interface KeyframeRange {
+  startSec: number;
+  endSec: number;
+  stepSec: number;
 }
+
+export const MAX_KEYFRAME_RANGE_FRAMES = 1000;
 
 export interface ExtractedKeyframe {
   path: string;
@@ -43,7 +38,8 @@ export interface ExtractedKeyframe {
 }
 
 export interface ExtractKeyframesOptions {
-  at: readonly KeyframeRequest[];
+  at?: readonly KeyframeRequest[];
+  range?: KeyframeRange;
   maxWidth?: number;
   outDir?: string;
   /**
@@ -59,6 +55,8 @@ export interface ExtractKeyframesOptions {
 }
 
 const MAX_EXTRACT_CONCURRENCY = 4;
+const RANGE_TIME_DECIMALS = 9;
+const RANGE_EPSILON = 1e-9;
 
 interface ResolvedTarget {
   tSec: number;
@@ -76,16 +74,23 @@ function parseFrameToken(raw: string, token: string): KeyframeRequest {
   return { kind: 'frame', frame };
 }
 
-function parseTimeToken(token: string): KeyframeRequest {
+function parseTimeNumber(token: string, errorLabel: string, nonNegativeLabel: string): number {
   const raw = token.endsWith('s') || token.endsWith('S') ? token.slice(0, -1) : token;
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/u.test(raw)) {
-    throw new Error(`invalid keyframe timestamp: ${token}`);
+    throw new Error(`invalid ${errorLabel}: ${token}`);
   }
   const tSec = Number(raw);
   if (!Number.isFinite(tSec) || tSec < 0) {
-    throw new Error(`keyframe timestamp must be non-negative: ${token}`);
+    throw new Error(`${nonNegativeLabel} must be non-negative: ${token}`);
   }
-  return { kind: 'time', tSec };
+  return tSec;
+}
+
+function parseTimeToken(token: string): KeyframeRequest {
+  return {
+    kind: 'time',
+    tSec: parseTimeNumber(token, 'keyframe timestamp', 'keyframe timestamp'),
+  };
 }
 
 export function parseKeyframeSpecs(spec: string): KeyframeRequest[] {
@@ -100,6 +105,87 @@ export function parseKeyframeSpecs(spec: string): KeyframeRequest[] {
     const frameMatch = /^(?:frame:|f)(.*)$/iu.exec(token);
     return frameMatch ? parseFrameToken(frameMatch[1], token) : parseTimeToken(token);
   });
+}
+
+/** Parses a `<start>-<end>@<stepSec>` range specification into numeric seconds. */
+export function parseKeyframeRange(spec: string): KeyframeRange {
+  if (typeof spec !== 'string' || spec.trim() === '') {
+    throw new Error('keyframe range must not be empty');
+  }
+  const atParts = spec.split('@');
+  if (atParts.length !== 2) {
+    throw new Error(`invalid keyframe range: ${spec}`);
+  }
+  const [boundsRaw, stepRaw] = atParts;
+  const boundsMatch = /^([+-]?[^-\s]+)\s*-\s*([+-]?[^-\s]+)$/u.exec(boundsRaw.trim());
+  if (!boundsMatch) {
+    throw new Error(`invalid keyframe range: ${spec}`);
+  }
+  const startSec = parseTimeNumber(
+    boundsMatch[1],
+    'keyframe range start',
+    'keyframe range start',
+  );
+  const endSec = parseTimeNumber(
+    boundsMatch[2],
+    'keyframe range end',
+    'keyframe range end',
+  );
+  const stepToken = stepRaw.trim();
+  const stepSec = parseTimeNumber(stepToken, 'keyframe range step', 'keyframe range step');
+  if (stepSec <= 0) {
+    throw new Error(`keyframe range step must be positive: ${stepToken}`);
+  }
+  if (endSec < startSec) {
+    throw new Error(
+      `keyframe range end (${endSec}s) must be at or after start (${startSec}s)`,
+    );
+  }
+  return { startSec, endSec, stepSec };
+}
+
+/** Expands `[startSec, endSec]` at `stepSec` intervals using an integer step index. */
+export function expandKeyframeRange(range: KeyframeRange): KeyframeRequest[] {
+  const { startSec, endSec, stepSec } = range;
+  if (!Number.isFinite(startSec) || startSec < 0) {
+    throw new Error(`keyframe range start must be non-negative: ${startSec}`);
+  }
+  if (!Number.isFinite(endSec) || endSec < 0) {
+    throw new Error(`keyframe range end must be non-negative: ${endSec}`);
+  }
+  if (endSec < startSec) {
+    throw new Error(
+      `keyframe range end (${endSec}s) must be at or after start (${startSec}s)`,
+    );
+  }
+  if (!Number.isFinite(stepSec) || stepSec <= 0) {
+    throw new Error(`keyframe range step must be positive: ${stepSec}`);
+  }
+
+  const approxSteps = (endSec - startSec) / stepSec;
+  if (!Number.isFinite(approxSteps) || approxSteps + 1 > MAX_KEYFRAME_RANGE_FRAMES + RANGE_EPSILON) {
+    throw new Error(
+      `keyframe range produces too many frames (maximum ${MAX_KEYFRAME_RANGE_FRAMES})`,
+    );
+  }
+
+  const requests: KeyframeRequest[] = [];
+  const limit = endSec + RANGE_EPSILON * Math.max(1, endSec, stepSec);
+  for (let i = 0; ; i++) {
+    const raw = startSec + i * stepSec;
+    if (raw > limit) break;
+    if (requests.length >= MAX_KEYFRAME_RANGE_FRAMES) {
+      throw new Error(
+        `keyframe range produces too many frames (maximum ${MAX_KEYFRAME_RANGE_FRAMES})`,
+      );
+    }
+    const clamped = Math.min(raw, endSec);
+    const tSec = clamped * 10 ** RANGE_TIME_DECIMALS <= Number.MAX_SAFE_INTEGER
+      ? roundTo(clamped, RANGE_TIME_DECIMALS)
+      : clamped;
+    requests.push({ kind: 'time', tSec });
+  }
+  return requests;
 }
 
 function maxDurationOf(probe: VideoProbe): number {
@@ -133,69 +219,6 @@ function resolveTargets(
     }
     return { tSec: timeAt(req.frame, probe.fps.value), frame: req.frame };
   });
-}
-
-function nearestTrackRecord(
-  records: readonly TrackRecord[],
-  tSec: number,
-): TrackRecord | null {
-  if (records.length === 0) return null;
-  let lo = 0;
-  let hi = records.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (records[mid].tSec <= tSec) lo = mid;
-    else hi = mid;
-  }
-  return Math.abs(tSec - records[lo].tSec) <= Math.abs(records[hi].tSec - tSec)
-    ? records[lo]
-    : records[hi];
-}
-
-function hasAnySnapshotValue(snapshot: TelemetrySnapshot): boolean {
-  return (
-    snapshot.lat !== null ||
-    snapshot.lon !== null ||
-    snapshot.altRelM !== null ||
-    snapshot.altAbsM !== null ||
-    snapshot.speedMps !== null ||
-    snapshot.headingDeg !== null ||
-    snapshot.gimbalPitchDeg !== null ||
-    snapshot.gimbalYawDeg !== null ||
-    snapshot.iso !== null ||
-    snapshot.shutterTime !== null
-  );
-}
-
-function buildSnapshotLookup(
-  loaded: SourceSamples | null,
-  probe: VideoProbe,
-): (tSec: number, frame: number) => TelemetrySnapshot | null {
-  if (!loaded || loaded.trackValues.length === 0) {
-    return () => null;
-  }
-  const telemetry: Telemetry | null = computeTelemetryIfFixed(loaded, {
-    frames: probe.frames,
-    fpsValue: probe.fps.value,
-  });
-
-  return (tSec: number, frame: number): TelemetrySnapshot | null => {
-    const record = nearestTrackRecord(loaded.trackValues, tSec);
-    const frameData = telemetry?.frames[frame];
-    const snapshot: TelemetrySnapshot = {
-      lat: frameData?.fix?.lat ?? record?.lat ?? null,
-      lon: frameData?.fix?.lon ?? record?.lng ?? null,
-      altRelM: record?.altRel ?? null,
-      altAbsM: record ? absoluteAltitudeM(record) : null,
-      speedMps: frameData?.speed ?? null,
-      headingDeg: frameData?.headingDeg ?? record?.yawDeg ?? null,
-      gimbalPitchDeg: record?.gimbalPitchDeg ?? null,
-      gimbalYawDeg: record?.gimbalYawDeg ?? null,
-      iso: record?.iso ?? null,
-      shutterTime: record?.shutterTime ?? null,
-    };
-    return hasAnySnapshotValue(snapshot) ? snapshot : null;
-  };
 }
 
 function outputDimensions(
@@ -320,7 +343,13 @@ export async function extractKeyframes(
   videoPath: string,
   options: ExtractKeyframesOptions,
 ): Promise<ExtractedKeyframe[]> {
-  if (options.at.length === 0) {
+  if (options.at !== undefined && options.range !== undefined) {
+    throw new Error('specify either at or range, not both');
+  }
+  const requests = options.range !== undefined
+    ? expandKeyframeRange(options.range)
+    : options.at;
+  if (!requests || requests.length === 0) {
     throw new Error('at least one keyframe target is required');
   }
   if (
@@ -332,7 +361,15 @@ export async function extractKeyframes(
   options.signal?.throwIfAborted();
 
   const probe = await probeVideo(options.tools, videoPath, undefined, options.signal);
-  const targets = resolveTargets(options.at, probe);
+  if (options.range !== undefined) {
+    const maxDurationSec = maxDurationOf(probe);
+    if (options.range.endSec > maxDurationSec) {
+      throw new Error(
+        `keyframe range end ${options.range.endSec}s is out of range [0, ${maxDurationSec}]`,
+      );
+    }
+  }
+  const targets = resolveTargets(requests, probe);
   const { width, height, scaleArgs } = outputDimensions(probe, options.maxWidth);
 
   const outDir = options.outDir ?? path.dirname(videoPath);
@@ -366,18 +403,12 @@ export async function extractKeyframes(
     }
   };
 
-  let loaded: SourceSamples | null = null;
+  let snapshotAt: SnapshotLookup = () => null;
   const telemetryTask = options.includeTelemetry === false
     ? Promise.resolve()
-    : loadTelemetrySamples(
-        options.tools,
-        videoPath,
-        probe.durationSec,
-        probe.camMeta,
-        workerSignal,
-      ).then(
-        (samples) => {
-          loaded = samples;
+    : loadTelemetrySnapshotLookup(options.tools, videoPath, probe, workerSignal).then(
+        (lookup) => {
+          snapshotAt = lookup;
         },
         (err: unknown) => {
           recordError(err);
@@ -439,7 +470,6 @@ export async function extractKeyframes(
   }
   options.signal?.throwIfAborted();
 
-  const snapshotAt = buildSnapshotLookup(loaded, probe);
   return rawResults.map(({ path: outPath, tSec, frame, sharpness }) => {
     const entry: ExtractedKeyframe = {
       path: outPath,

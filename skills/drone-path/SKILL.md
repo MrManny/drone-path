@@ -1,7 +1,7 @@
 ---
 name: drone-path
 metadata:
-  version: "2.8.1"
+  version: "2.8.2"
 description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
@@ -34,8 +34,8 @@ Prefix each command with `npx drone-path@latest`.
 | Group recordings into flights | `archive list --group-by flight` |
 | Find recordings that pass near or view a point | `archive near <lat,lon> --radius <m> --include-gaze --media-type <video\|photo\|all>` |
 | Find continuous shots or photos of a point | `archive shots-at <lat,lon> --sort closest-to-center --media-type <video\|photo\|all>` |
-| Get stills, or telemetry at given moments | `extract-frame <video> --at <specs> --out-dir <dir>` |
-| Generate a visual contact sheet grid | `contact-sheet <video> --cols 4 --rows 3 --out <file.jpg>` |
+| Get stills, or telemetry at given moments | `extract-frame <video> (--at <specs> \| --range <start-end@step>) --out-dir <dir>` |
+| Generate a visual contact sheet grid | `contact-sheet <video> --cols 4 --rows 3 --out <file.jpg>` (add `--telemetry --json` for per-tile telemetry) |
 | Export simplified tracks without rendering | `archive export-tracks <out.gpx>` (or `.geojson`, `.kml`, `.kmz`) |
 | Export shot markers for an editor | `archive export-markers <out.csv>` (or `.fcpxml`) |
 | Export an HTML map | `archive export-map <out.html> --include-gaze` (`--offline` blocks tile requests) |
@@ -97,10 +97,10 @@ npx drone-path@latest extract-frame "./flights/my-flight.mp4" --at 24.5,28.5,f90
      "gimbalPitchDeg": -19, "gimbalYawDeg": -167.9, "iso": 100, "shutterTime": 0.002 } }]
 ```
 
-- `contact-sheet --json` returns `{ path, width, height, cols, rows, fromSec, toSec, tiles }` (`{ index, row, col, tSec, frame }` per tile).
+- `contact-sheet --json` returns `{ path, width, height, cols, rows, fromSec, toSec, tiles }` (`{ index, row, col, tSec, frame }` per tile). Add `--telemetry` (or MCP `includeTelemetry: true`) to attach `telemetry` (`TelemetrySnapshot | null`, same schema as `extract-frame`) to each tile.
 - Both commands read one video directly: never pass `--archive-db`. Always set `--out` (`contact-sheet`) or `--out-dir` (`extract-frame`) to avoid writing beside the source video.
-- `--at` takes comma-separated seconds or 0-based frames (`f900`), not ranges; any value past `video.durationSec` fails the call. Browse at `--max-width 1280`, then re-extract chosen moments without it for full resolution.
-- For short-window telemetry profiling, sample a few moments with `extract-frame --at 44,45,46,47,48 --json` (or MCP `clip_get_telemetry`). For a `shots-at` match, pass its `closestSampleTimeSec` and `clip.path`.
+- `--at` takes comma-separated seconds or 0-based frames (`f900`); `--range <start-end@step>` (mutually exclusive with `--at`) samples `[start, end]` uniformly at `step` seconds (up to 1000 frames). Any value past `video.durationSec` fails the call. Browse at `--max-width 1280`, then re-extract chosen moments without it for full resolution.
+- For short-window telemetry profiling, sample a few moments with `extract-frame --range 44-48@1 --json` (or `--at 44,45,46,47,48`, or MCP `clip_get_telemetry`). For a `shots-at` match, pass its `closestSampleTimeSec` and `clip.path`.
 - `--sharpness` adds `sharpnessScore` to `extract-frame` entries (`null` = too blurry/featureless — reject). For clip-wide timelines, run `archive analyze-sharpness <video>` (`--mode sampled|every-frame`, default `sampled` at 1/sec; `--force`), then query offline with `archive sharpness <video>` (`--mode`, `--start-sec`/`--end-sec`, `--limit`/`--offset`, `--ndjson`, or `--out <file>` with `--overwrite`).
 
 Read the telemetry with care:

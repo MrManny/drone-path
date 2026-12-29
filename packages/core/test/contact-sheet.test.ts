@@ -15,9 +15,11 @@ import {
 import * as execTool from '../src/exec-tool.js';
 import * as ffmpeg from '../src/ffmpeg.js';
 import type { FfmpegToolPaths } from '../src/ffmpeg-tools.js';
+import * as telemetry from '../src/telemetry.js';
 
 vi.mock('../src/exec-tool.js', { spy: true });
 vi.mock('../src/ffmpeg.js', { spy: true });
+vi.mock('../src/telemetry.js', { spy: true });
 
 const tools: FfmpegToolPaths = { ffmpeg: '/opt/ff/ffmpeg', ffprobe: '/opt/ff/ffprobe' };
 
@@ -404,5 +406,257 @@ describe('extractContactSheet', () => {
     await expect(
       extractContactSheet(videoPath, { tools, signal: controller.signal }),
     ).rejects.toThrow('canceled');
+  });
+
+  it('skips telemetry loading and omits tile telemetry when includeTelemetry is false or omitted', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
+    );
+    const telemetrySpy = vi.mocked(telemetry.loadTelemetrySamples);
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await extractContactSheet(videoPath, {
+      cols: 2,
+      rows: 1,
+      includeTelemetry: false,
+      tools,
+    });
+
+    expect(telemetrySpy).not.toHaveBeenCalled();
+    expect(result.tiles.every((tile) => !('telemetry' in tile))).toBe(true);
+  });
+
+  it('loads telemetry once and attaches nearest snapshot per tile when includeTelemetry is true', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'DJI_0001.MP4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 120,
+        durationSec: 4,
+        width: 1920,
+        height: 1080,
+        camMeta: { index: 2, trackId: 3 },
+      }),
+    );
+    const telemetrySpy = vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue({
+      source: 'cammeta',
+      method: 'dvtm-packets',
+      noLock: 0,
+      protoFile: null,
+      gimbalDevice: null,
+      samples: [
+        { tSec: 1, fix: { lat: 46.6, lon: 14.2 }, relAlt: 20, absAlt: 320, yawDeg: 90 },
+        { tSec: 3, fix: { lat: 46.601, lon: 14.201 }, relAlt: 25, absAlt: 325, yawDeg: 100 },
+      ],
+      frameValues: [],
+      trackValues: [
+        {
+          tSec: 1,
+          lat: 46.6,
+          lng: 14.2,
+          altRel: 20,
+          altAbs: 320,
+          yawDeg: 90,
+          gimbalPitchDeg: -15,
+          gimbalYawDeg: 5,
+          iso: 100,
+          shutterTime: 0.0025,
+        },
+        {
+          tSec: 3,
+          lat: 46.601,
+          lng: 14.201,
+          altRel: 25,
+          altAbs: 325,
+          yawDeg: 100,
+          gimbalPitchDeg: -30,
+          gimbalYawDeg: 15,
+          iso: 200,
+          shutterTime: 0.005,
+        },
+      ],
+    });
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await extractContactSheet(videoPath, {
+      cols: 2,
+      rows: 1,
+      includeTelemetry: true,
+      tools,
+    });
+
+    expect(telemetrySpy).toHaveBeenCalledTimes(1);
+    expect(result.tiles[0].telemetry).toMatchObject({
+      lat: 46.6,
+      lon: 14.2,
+      altRelM: 20,
+      altAbsM: 320,
+      gimbalPitchDeg: -15,
+      gimbalYawDeg: 5,
+      iso: 100,
+      shutterTime: 0.0025,
+    });
+    expect(result.tiles[0].telemetry?.speedMps).toBeTypeOf('number');
+    expect(result.tiles[1].telemetry).toMatchObject({
+      lat: 46.601,
+      lon: 14.201,
+      altRelM: 25,
+      altAbsM: 325,
+      gimbalPitchDeg: -30,
+      gimbalYawDeg: 15,
+      iso: 200,
+      shutterTime: 0.005,
+    });
+  });
+
+  it('attaches SRT sidecar telemetry with null gimbal fields when DVTM is absent', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'srt_clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({
+        fps: { num: 30, den: 1, value: 30, str: '30' },
+        frames: 120,
+        durationSec: 4,
+        width: 1280,
+        height: 720,
+      }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue({
+      source: 'srt',
+      method: 'srt-cues',
+      noLock: 0,
+      protoFile: null,
+      gimbalDevice: null,
+      samples: [
+        { tSec: 1, fix: { lat: 46.5, lon: 14.1 }, relAlt: 12, absAlt: 512, yawDeg: null },
+        { tSec: 3, fix: { lat: 46.501, lon: 14.101 }, relAlt: 14, absAlt: 514, yawDeg: null },
+      ],
+      frameValues: [],
+      trackValues: [
+        { tSec: 1, lat: 46.5, lng: 14.1, altRel: 12, altAbs: 512, iso: 100, shutterTime: 0.004 },
+        { tSec: 3, lat: 46.501, lng: 14.101, altRel: 14, altAbs: 514, iso: 200, shutterTime: 0.008 },
+      ],
+    });
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await extractContactSheet(videoPath, {
+      cols: 2,
+      rows: 1,
+      includeTelemetry: true,
+      tools,
+    });
+
+    expect(result.tiles[0].telemetry).toMatchObject({
+      lat: 46.5,
+      lon: 14.1,
+      altRelM: 12,
+      altAbsM: 512,
+      gimbalPitchDeg: null,
+      gimbalYawDeg: null,
+      iso: 100,
+      shutterTime: 0.004,
+    });
+    expect(result.tiles[1].telemetry).toMatchObject({
+      lat: 46.501,
+      lon: 14.101,
+      altRelM: 14,
+      altAbsM: 514,
+      gimbalPitchDeg: null,
+      gimbalYawDeg: null,
+      iso: 200,
+      shutterTime: 0.008,
+    });
+  });
+
+  it('attaches null telemetry on each tile when clip has no telemetry', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'plain.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 120, durationSec: 4, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await extractContactSheet(videoPath, {
+      cols: 2,
+      rows: 1,
+      includeTelemetry: true,
+      tools,
+    });
+
+    expect(result.tiles.map((t) => t.telemetry)).toEqual([null, null]);
+  });
+
+  it('cleans up newly created sheet file if overlapped telemetry loading fails, without deleting pre-existing files', async () => {
+    const dir = tmpDir();
+    const videoPath = path.join(dir, 'clip.mp4');
+    const freshOut = path.join(dir, 'fresh_sheet.jpg');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 120, durationSec: 4, width: 1280, height: 720 }),
+    );
+
+    let rejectTelemetry!: (err: Error) => void;
+    vi.mocked(telemetry.loadTelemetrySamples).mockImplementation(
+      () => new Promise((_, reject) => {
+        rejectTelemetry = reject;
+      }),
+    );
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractContactSheet(videoPath, {
+      outPath: freshOut,
+      includeTelemetry: true,
+      tools,
+    });
+    await vi.waitFor(() => expect(fs.existsSync(freshOut)).toBe(true));
+    rejectTelemetry(new Error('corrupted cam meta'));
+
+    await expect(promise).rejects.toThrow('corrupted cam meta');
+    expect(fs.existsSync(freshOut)).toBe(false);
+
+    // Pre-existing file or symlink must never be deleted on failure.
+    const existingOut = path.join(dir, 'existing_sheet.jpg');
+    fs.writeFileSync(existingOut, 'preexisting');
+    vi.mocked(execTool.runTool).mockResolvedValueOnce({ stdout: '', stderr: '' });
+    vi.mocked(telemetry.loadTelemetrySamples).mockRejectedValueOnce(new Error('srt parse failed'));
+    await expect(
+      extractContactSheet(videoPath, {
+        outPath: existingOut,
+        includeTelemetry: true,
+        tools,
+      }),
+    ).rejects.toThrow('srt parse failed');
+    expect(fs.readFileSync(existingOut, 'utf8')).toBe('preexisting');
+
+    const danglingLink = path.join(dir, 'dangling_sheet.jpg');
+    fs.symlinkSync(path.join(dir, 'missing-target.jpg'), danglingLink);
+    vi.mocked(execTool.runTool).mockResolvedValueOnce({ stdout: '', stderr: '' });
+    vi.mocked(telemetry.loadTelemetrySamples).mockRejectedValueOnce(new Error('telemetry failed'));
+    await expect(
+      extractContactSheet(videoPath, {
+        outPath: danglingLink,
+        includeTelemetry: true,
+        tools,
+      }),
+    ).rejects.toThrow('telemetry failed');
+    expect(fs.lstatSync(danglingLink).isSymbolicLink()).toBe(true);
   });
 });
