@@ -323,8 +323,9 @@ function planExtractTasks(count: number, range: KeyframeRange | undefined): numb
 
 /**
  * Builds one ffmpeg invocation that decodes from the earliest target once and
- * gives every target its own branch, trimmed to the first frame at or after its
- * timestamp exactly like a per-frame `-ss` seek, with its own encoder and output.
+ * feeds every output its own simple filtergraph, trimmed to the first frame at
+ * or after its timestamp exactly like a per-frame `-ss` seek. Per-output `-vf`
+ * keeps ffmpeg's default video stream selection and scaler flags.
  */
 function buildFramePassArgs(
   videoPath: string,
@@ -333,30 +334,19 @@ function buildFramePassArgs(
   sharpnessFilter: string | null,
 ): string[] {
   const seekSec = Math.min(...frames.map((f) => f.tSec));
-  const chains: string[] = [
-    // `-vf` graphs default to bicubic scaling, but older ffmpeg uses bilinear in complex graphs.
-    'sws_flags=bicubic',
-    `[0:v]split=${frames.length}${frames.map((_, k) => `[r${k}]`).join('')}`,
-  ];
-  const outputArgs: string[] = [];
-  frames.forEach(({ tSec, outPath }, k) => {
+  const outputArgs = frames.flatMap(({ tSec, outPath }, k) => {
     const start = tSec.toFixed(3);
     // Rebase to the per-seek timestamp: the JPEG encoder's rate control depends on it.
-    const pick = `[r${k}]trim=start=${start},trim=end_frame=1,setpts=PTS-round(${start}/TB)`;
-    const scale = scaleFilter === null ? '' : `,${scaleFilter}`;
-    if (sharpnessFilter === null) {
-      chains.push(`${pick}${scale}[j${k}]`);
-    } else {
-      chains.push(
-        `${pick},split=2[p${k}][q${k}]`,
-        `[p${k}]null${scale}[j${k}]`,
-        `[q${k}]metadata=mode=add:key=${KEYFRAME_TAG_KEY}:value=${k},${sharpnessFilter}[s${k}]`,
-      );
-    }
-    outputArgs.push('-map', `[j${k}]`, '-frames:v', '1', outPath);
-    if (sharpnessFilter !== null) {
-      outputArgs.push('-map', `[s${k}]`, '-frames:v', '1', '-f', 'null', '-');
-    }
+    const pick = `trim=start=${start},trim=end_frame=1,setpts=PTS-round(${start}/TB)`;
+    const jpeg = ['-frames:v', '1', '-vf', scaleFilter === null ? pick : `${pick},${scaleFilter}`, outPath];
+    if (sharpnessFilter === null) return jpeg;
+    return [
+      ...jpeg,
+      '-frames:v', '1',
+      '-vf', `${pick},metadata=mode=add:key=${KEYFRAME_TAG_KEY}:value=${k},${sharpnessFilter}`,
+      '-f', 'null',
+      '-',
+    ];
   });
   return [
     '-v', 'error',
@@ -364,7 +354,6 @@ function buildFramePassArgs(
     '-copyts', '-start_at_zero',
     '-ss', seekSec.toFixed(3),
     '-i', videoPath,
-    '-filter_complex', chains.join(';'),
     ...outputArgs,
   ];
 }
@@ -401,6 +390,8 @@ async function extractFramePass(
     if (missing) throw missing;
     return null;
   }
+  // Older ffmpeg exits cleanly when a target lies past the last frame; the per-frame retry reports it.
+  if (!frames.every(({ outPath }) => fs.existsSync(outPath))) return null;
   const stdoutBlocks = params.sharpness ? splitTaggedFrameMetadata(output.stdout, frames.length) : [];
   const stderrBlocks = params.sharpness ? splitTaggedFrameMetadata(output.stderr, frames.length) : [];
   return frames.map(({ tSec, frame, outPath }, k) => {

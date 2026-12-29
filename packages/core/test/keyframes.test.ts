@@ -872,23 +872,18 @@ describe('extractKeyframes dense range passes', () => {
     expect(calls.map((args) => args[args.indexOf('-ss') + 1])).toEqual([
       '1.000', '1.500', '2.000', '2.500',
     ]);
-    const first = calls[0];
-    expect(first.slice(0, first.indexOf('-filter_complex'))).toEqual([
+    expect(calls[0]).toEqual([
       '-v', 'error',
       '-y',
       '-copyts', '-start_at_zero',
       '-ss', '1.000',
       '-i', videoPath,
+      ...['1.000', '1.100', '1.200', '1.300', '1.400'].flatMap((t, k) => [
+        '-frames:v', '1',
+        '-vf', `trim=start=${t},trim=end_frame=1,setpts=PTS-round(${t}/TB),scale=640:360`,
+        results[k].path,
+      ]),
     ]);
-    expect(first[first.indexOf('-filter_complex') + 1].split(';')).toEqual([
-      'sws_flags=bicubic',
-      '[0:v]split=5[r0][r1][r2][r3][r4]',
-      ...['1.000', '1.100', '1.200', '1.300', '1.400'].map((t, k) =>
-        `[r${k}]trim=start=${t},trim=end_frame=1,setpts=PTS-round(${t}/TB),scale=640:360[j${k}]`),
-    ]);
-    expect(first.slice(first.indexOf('-filter_complex') + 2)).toEqual(
-      results.slice(0, 5).flatMap((r, k) => ['-map', `[j${k}]`, '-frames:v', '1', r.path]),
-    );
     expect(results.map((r) => r.frame)).toEqual(
       Array.from({ length: 20 }, (_, i) => 30 + i * 3),
     );
@@ -957,21 +952,32 @@ describe('extractKeyframes dense range passes', () => {
 
     expect(runSpy).toHaveBeenCalledTimes(1);
     const args = runSpy.mock.calls[0][1];
-    const graph = args[args.indexOf('-filter_complex') + 1].split(';');
-    expect(graph).toContain(
-      `[q1]metadata=mode=add:key=drone_path_keyframe:value=1,${buildSharpnessFilterGraph()}[s1]`,
-    );
-    expect(args.slice(args.indexOf(results[1].path) - 4, args.indexOf(results[1].path) + 8)).toEqual([
-      '-map', '[j1]', '-frames:v', '1', results[1].path,
-      '-map', '[s1]', '-frames:v', '1', '-f', 'null', '-',
+    const pick = 'trim=start=0.100,trim=end_frame=1,setpts=PTS-round(0.100/TB)';
+    const outIndex = args.indexOf(results[1].path);
+    expect(args.slice(outIndex - 4, outIndex + 8)).toEqual([
+      '-frames:v', '1', '-vf', pick, results[1].path,
+      '-frames:v', '1',
+      '-vf', `${pick},metadata=mode=add:key=drone_path_keyframe:value=1,${buildSharpnessFilterGraph()}`,
+      '-f', 'null', '-',
     ]);
     expect(results.map((kf) => kf.sharpness?.sharpnessScore)).toEqual([50, 25, 33.33]);
   });
 
-  it('retries a failed shared pass per frame to report the failing target', async () => {
+  it.for([
+    ['fails', (): never => {
+      throw new Error('ffmpeg exited with code 1');
+    }],
+    ['skips a JPEG', (args: readonly string[]): void => {
+      writeJpegOutputs(args.filter((a) => !a.includes('200ms')));
+    }],
+  ] as const)('retries per frame when the shared pass %s to report the failing target', async ([, pass]) => {
     const videoPath = mockClip(1);
     const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      if (args.includes('-filter_complex') || args.includes('0.200')) {
+      if (args.includes('-copyts')) {
+        pass(args);
+        return { stdout: '', stderr: '' };
+      }
+      if (args.includes('0.200')) {
         throw new Error('ffmpeg exited with code 1');
       }
       writeJpegOutputs(args);
