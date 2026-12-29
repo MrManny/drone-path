@@ -163,7 +163,53 @@ it('forwards --sharpness in --json mode without altering JSON payload structure'
 });
 
 it.each([
+  [['--archive-db', '/tmp/archive.sqlite']],
+  [['--archive-db=/tmp/archive.sqlite']],
+])('ignores a carried-over %j with one stderr warning and parseable stdout', async (spelling) => {
+  vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
+  vi.mocked(requireFfmpegTools).mockResolvedValue();
+  vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main([
+    'node', 'drone-path', 'extract-frame', 'clip.mp4',
+    '--at', '2.5', '--json', ...spelling,
+  ]);
+
+  expect(output.mock.calls).toEqual([[JSON.stringify(sampleResult) + '\n']]);
+  expect(JSON.parse(output.mock.calls[0][0] as string)).toEqual(JSON.parse(JSON.stringify(sampleResult)));
+  expect(error.mock.calls).toEqual([
+    ['[drone-path] WARNING: ignoring --archive-db; extract-frame reads the video directly and does not use the archive database\n'],
+  ]);
+});
+
+it('warns in text mode as well when --archive-db is carried over', async () => {
+  vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
+  vi.mocked(requireFfmpegTools).mockResolvedValue();
+  vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main([
+    'node', 'drone-path', 'extract-frame', 'clip.mp4',
+    '--at', '2.5', '--archive-db', '/tmp/archive.sqlite',
+  ]);
+
+  expect(output.mock.calls).toEqual([
+    ['/out/clip_f75_2500ms.jpg (frame 75, 2.500s, 640x360)\n'],
+  ]);
+  expect(error.mock.calls).toEqual([
+    ['[drone-path] WARNING: ignoring --archive-db; extract-frame reads the video directly and does not use the archive database\n'],
+    ['[drone-path] extracted 1 keyframe(s)\n'],
+  ]);
+});
+
+it.each([
   [['clip.mp4'], "required option '--at <specs>'"],
+  [['clip.mp4', '--at', '2.5', '--archive-db'], 'unknown option'],
+  [['clip.mp4', '--at', '2.5', '--archive-db', '--json'], 'unknown option'],
+  [['clip.mp4', '--at', '2.5', '--unknown'], 'unknown option'],
   [['clip.mp4', '--at', '2.5', '--max-width', '0'], 'expected a positive integer for --max-width'],
   [['clip.mp4', '--at', '2.5', '--max-width', '12px'], 'expected a positive integer for --max-width'],
   [['clip.mp4', '--at', '-5'], 'keyframe timestamp must be non-negative'],

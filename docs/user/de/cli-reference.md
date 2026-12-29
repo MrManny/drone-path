@@ -42,6 +42,6 @@ Einzelbilder im JPEG-Format und die zugehörigen Telemetriedaten aus einer Aufna
 drone-path extract-frame <video> --at <specs> [options]
 ```
 
-Gib mit `--at` durch Kommas getrennte Zeitpunkte in Sekunden oder Bildnummern ab null wie `f90` an. `--sharpness` bewertet die Schärfe jedes Bildes. `--json` schreibt die Ergebnisse als JSON-Array auf die Standardausgabe.
+Gib mit `--at` durch Kommas getrennte Zeitpunkte in Sekunden oder Bildnummern ab null wie `f90` an. `--sharpness` bewertet die Schärfe jedes Bildes. `--json` schreibt die Ergebnisse als JSON-Array auf die Standardausgabe. `extract-frame` liest das Video direkt: Ein übernommenes `--archive-db` wird aus Kompatibilitätsgründen wirkungslos akzeptiert und einmal auf stderr gemeldet; in neuen Befehlen weglassen.
 
 [Einzelbilder extrahieren](cli.md#extract-frame) enthält alle Optionen, Ausgabefelder und Beispiele.

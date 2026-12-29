@@ -42,6 +42,6 @@ Extrae fotogramas clave en JPEG y los datos de telemetría correspondientes de u
 drone-path extract-frame <video> --at <specs> [options]
 ```
 
-Con `--at`, indica tiempos en segundos o fotogramas numerados desde cero, como `f90`, separados por comas. Usa `--sharpness` para evaluar la nitidez de cada fotograma y `--json` para escribir los resultados como una matriz JSON en la salida estándar.
+Con `--at`, indica tiempos en segundos o fotogramas numerados desde cero, como `f90`, separados por comas. Usa `--sharpness` para evaluar la nitidez de cada fotograma y `--json` para escribir los resultados como una matriz JSON en la salida estándar. `extract-frame` lee el vídeo directamente: un `--archive-db` arrastrado se acepta sin efecto por compatibilidad y se avisa una vez en stderr; omítelo en comandos nuevos.
 
 Consulta [Extraer fotogramas clave](cli.md#extract-frame) para ver las opciones, los campos de salida y ejemplos.

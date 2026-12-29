@@ -93,6 +93,28 @@ When('I run the archive command {string}', function (this: ArchiveWorld, command
   this.lastCommand = this.driver.runArchiveCommand(command);
 });
 
+When(
+  'I run the extract-frame command {string} with the archive database option carried over',
+  function (this: ArchiveWorld, command: string) {
+    this.lastCommand = this.driver.runExtractFrameWithArchiveDb(command);
+  },
+);
+
+Then('standard error warns that {string} is ignored', function (this: ArchiveWorld, option: string) {
+  assertSucceeded(lastCommand(this));
+  assert.equal(
+    lastCommand(this).stderr,
+    `[drone-path] WARNING: ignoring ${option}; extract-frame reads the video directly and does not use the archive database\n`,
+  );
+});
+
+Then('standard output is a JSON array with {int} extracted keyframe(s)', function (this: ArchiveWorld, count: number) {
+  const outcome = lastCommand(this);
+  assertSucceeded(outcome);
+  const keyframes = JSON.parse(outcome.stdout) as unknown[];
+  assert.equal(keyframes.length, count);
+});
+
 Then('the command succeeds', function (this: ArchiveWorld) {
   assertSucceeded(lastCommand(this));
 });
