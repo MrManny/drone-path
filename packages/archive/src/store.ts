@@ -819,22 +819,26 @@ export class ArchiveStore {
   }
 
   private readLaunchEndpoints(flightIds: ReadonlySet<string>): LatLon[] {
-    const endpoints: LatLon[] = [];
-    for (const direction of ['ASC', 'DESC']) {
-      const sql = `
-        SELECT lat, lon FROM clip_samples WHERE clip_key = (
-          SELECT clip_key FROM clip_flights
-          WHERE flight_id = ? AND EXISTS (SELECT 1 FROM clip_samples WHERE clip_samples.clip_key = clip_flights.clip_key)
-          ORDER BY flight_order ${direction} LIMIT 1
-        )
-        ORDER BY segment ${direction}, sample_index ${direction} LIMIT 1
-      `;
-      for (const id of flightIds) {
-        const point = this.get<LatLon>(sql, id);
-        if (point) endpoints.push(point);
-      }
-    }
-    return endpoints;
+    if (flightIds.size === 0) return [];
+    const endpointId = (direction: 'ASC' | 'DESC') => `(
+      SELECT rowid FROM clip_samples WHERE clip_key = (
+        SELECT clip_key FROM clip_flights
+        WHERE flight_id = ids.value AND EXISTS (SELECT 1 FROM clip_samples WHERE clip_samples.clip_key = clip_flights.clip_key)
+        ORDER BY flight_order ${direction} LIMIT 1
+      )
+      ORDER BY segment ${direction}, sample_index ${direction} LIMIT 1
+    )`;
+    const rows = this.all<{ first_lat: number | null; first_lon: number; last_lat: number | null; last_lon: number }>(`
+      SELECT launch.lat AS first_lat, launch.lon AS first_lon, landing.lat AS last_lat, landing.lon AS last_lon
+      FROM json_each(?) AS ids
+      LEFT JOIN clip_samples AS launch ON launch.rowid = ${endpointId('ASC')}
+      LEFT JOIN clip_samples AS landing ON landing.rowid = ${endpointId('DESC')}
+      ORDER BY ids.key
+    `, JSON.stringify([...flightIds]));
+    return [
+      ...rows.flatMap(({ first_lat, first_lon }) => first_lat === null ? [] : [{ lat: first_lat, lon: first_lon }]),
+      ...rows.flatMap(({ last_lat, last_lon }) => last_lat === null ? [] : [{ lat: last_lat, lon: last_lon }]),
+    ];
   }
 
   readNearCandidates(bbox: Bbox, point?: LatLon, filter: NearFilter = {}): NearCandidates {
