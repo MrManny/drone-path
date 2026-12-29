@@ -735,8 +735,11 @@ export class ArchiveStore {
       : []));
   }
 
-  listClips({ bbox, availability, mediaType, segmentFilter, tags }: ClipFilter = {}): IndexedFlightClip[] {
-    return this.listMatchingClips({ bbox, availability, mediaType, segmentFilter, tags });
+  listClips(
+    { bbox, availability, mediaType, segmentFilter, tags }: ClipFilter = {},
+    { trackless = false }: { trackless?: boolean } = {},
+  ): IndexedFlightClip[] {
+    return this.listMatchingClips({ bbox, availability, mediaType, segmentFilter, tags, tracklessOnly: trackless });
   }
 
   listClipOverviews({ bbox, availability, mediaType, segmentFilter, tags }: ClipFilter = {}): IndexedFlightClip[] {
@@ -784,7 +787,9 @@ export class ArchiveStore {
   private selectClipViewport(query: Omit<ClipQuery, 'includeArcs'>): IndexedFlightClip[] {
     const clips = this.selectClips(query);
     if (query.bbox === undefined) return clips;
-    return clips.filter(this.viewportMatcher(query.bbox, clips, query.overviewOnly));
+    return clips.filter(
+      this.viewportMatcher(query.bbox, clips, query.overviewOnly === true || query.tracklessOnly === true),
+    );
   }
 
   /** `flightIds`/`clipKeys` narrow the read in SQL; `matches` then filters the decoded clips. */

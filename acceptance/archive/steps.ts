@@ -6,6 +6,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import type { DataTable } from '@cucumber/cucumber';
 
 import type { ArchiveAvailability } from 'drone-path-archive/query';
+import type { MediaType } from 'drone-path-archive/scanner';
 
 import type { ArchiveWorld } from './world.js';
 
@@ -26,6 +27,19 @@ function parseAvailability(raw: string | undefined): ArchiveAvailability | undef
   throw new Error(`unexpected availability '${raw}'`);
 }
 
+function parseMediaType(raw: string | undefined): MediaType | undefined {
+  const value = optionalCell(raw);
+  if (value === undefined) return undefined;
+  if (value === 'video' || value === 'photo') return value;
+  throw new Error(`unexpected media type '${raw}'`);
+}
+
+function parseTags(raw: string | undefined): string[] | undefined {
+  const value = optionalCell(raw);
+  if (value === undefined) return undefined;
+  return value.split(',').map((tag) => tag.trim()).filter((tag) => tag.length > 0);
+}
+
 Given('an archive containing these indexed recordings:', function (this: ArchiveWorld, table: DataTable) {
   const rows = table.hashes();
   this.driver.seedRecordings(
@@ -35,6 +49,8 @@ Given('an archive containing these indexed recordings:', function (this: Archive
       availability: parseAvailability(row['availability']),
       cameraTime: optionalCell(row['camera time']),
       fileSize: parseFileSize(row['file size']),
+      mediaType: parseMediaType(row['media type']),
+      tags: parseTags(row['tags']),
     })),
   );
 });

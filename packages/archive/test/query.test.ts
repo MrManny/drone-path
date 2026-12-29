@@ -690,3 +690,65 @@ describe('findShotsAtPoint and readArchivePointFraming', () => {
     expect(() => findShotsAtPoint(db, pier, { minSmoothness: 2 })).toThrow('expected a smoothness score between 0 and 1');
   });
 });
+
+it('omits tracks in listArchive and listArchiveFlights when includeTrack is false while preserving filters and grouping', () => {
+  const crossingSamples = [
+    { lat: 10, lon: 179, tSec: 1, segment: 0 },
+    { lat: 10, lon: -179, tSec: 20, segment: 0 },
+  ];
+  const crossing = clip('dji_0001.mp4', crossingSamples, 'online', '2026-01-01T10:00:00Z', 600);
+  crossing.record.video = probeFixture({ durationSec: 20 });
+  crossing.record.track = [
+    [{ lat: 10, lon: 179, tSec: 1 }, { lat: 10, lon: 0, tSec: 2 }, { lat: 10, lon: -179, tSec: 3 }],
+  ];
+  crossing.segments = [{
+    type: 'smooth-glide', startSec: 0, endSec: 20, durationSec: 20,
+    smoothness: 0.9, exposureStable: true, meanSpeedMps: 5, meanYawRateDegPerSec: 0.1,
+  }];
+
+  const followUp = clip(
+    'dji_0002.mp4',
+    [{ lat: 10, lon: -179, tSec: 0, segment: 0 }, { lat: 10, lon: -179, tSec: 15, segment: 0 }],
+    'online',
+    '2026-01-01T10:00:25Z',
+    300,
+  );
+  followUp.record.video = probeFixture({ durationSec: 15 });
+  followUp.record.track = [[{ lat: 10, lon: -179, tSec: 0 }, { lat: 10, lon: -179, tSec: 15 }]];
+
+  const greenwich = clip('dji_0003.mp4', [{ lat: 10, lon: 0, tSec: 0, segment: 0 }], 'offline', '2026-01-01T12:00:00Z', 100);
+  greenwich.record.track = [[{ lat: 10, lon: 0, tSec: 0 }]];
+
+  const db = index(crossing, followUp, greenwich);
+  updateArchiveClipTags(db, 'dji_0001.mp4', 'add', ['Ocean']);
+
+  expect(listArchive(db, {}, { includeTrack: false }).map((c) => [c.path, c.track.length])).toEqual([
+    ['dji_0001.mp4', 0],
+    ['dji_0002.mp4', 0],
+    ['dji_0003.mp4', 0],
+  ]);
+
+  const filtered = listArchive(db, {
+    bbox: { minLat: 9, maxLat: 11, minLon: -0.5, maxLon: 0.5 },
+    minDistanceM: 500,
+    hasGps: true,
+    minDurationSec: 10,
+    segmentType: 'smooth-glide',
+    tags: ['ocean'],
+  }, { includeTrack: false });
+  expect(filtered).toHaveLength(1);
+  expect(filtered[0]).toMatchObject({
+    path: 'dji_0001.mp4',
+    track: [],
+    tags: ['Ocean'],
+    telemetry: { trackDistanceM: 600 },
+  });
+
+  const flights = listArchiveFlights(db, {}, { includeTrack: false });
+  expect(flights.map((flight) => flight.clips.map((c) => [c.path, c.track.length]))).toEqual([
+    [['dji_0001.mp4', 0], ['dji_0002.mp4', 0]],
+    [['dji_0003.mp4', 0]],
+  ]);
+  expect(listArchive(db)[0].track).toEqual(crossing.record.track);
+  expect(listArchiveFlights(db)[0].clips[0].track).toEqual(crossing.record.track);
+});

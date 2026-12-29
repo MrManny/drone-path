@@ -22,7 +22,44 @@ interface JsonFlight {
 
 interface JsonSegment {
   type: string;
-  clip: JsonClip;
+  clip: Record<string, unknown>;
+}
+
+const FULL_ARCHIVE_CLIP_KEYS = [
+  'path',
+  'mediaType',
+  'availability',
+  'cameraCreationTime',
+  'tags',
+  'size',
+  'mtimeMs',
+  'status',
+  'telemetry',
+  'bbox',
+  'track',
+  'error',
+  'video',
+] as const;
+
+function parseFieldList(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((field) => field.trim())
+    .filter((field) => field.length > 0);
+}
+
+function assertExactVideoFields(clip: Record<string, unknown>, expectedVideoFields: readonly string[], includeVideoKey: boolean): void {
+  if (expectedVideoFields.length === 0) {
+    if (includeVideoKey) {
+      assert.equal(clip['video'], null);
+    } else {
+      assert.equal(Object.hasOwn(clip, 'video'), false);
+    }
+    return;
+  }
+  const video = clip['video'];
+  assert.ok(video !== null && typeof video === 'object' && !Array.isArray(video), 'expected video object');
+  assert.deepEqual(Object.keys(video).sort(), [...expectedVideoFields].sort());
 }
 
 function lastCommand(world: ArchiveWorld): CliOutcome {
@@ -163,8 +200,52 @@ Then('the listed flights are:', function (this: ArchiveWorld, table: DataTable) 
 Then('the listed shot segments are:', function (this: ArchiveWorld, table: DataTable) {
   const segments = jsonOutput<JsonSegment[]>(this);
   assert.deepEqual(
-    segments.map((segment) => ({ recording: recordingName(segment.clip.path), type: segment.type })),
+    segments.map((segment) => ({ recording: recordingName(String(segment.clip['path'])), type: segment.type })),
     table.hashes().map((row) => ({ recording: row['recording'], type: row['type'] })),
+  );
+});
+
+Then('the listed JSON clips have exact fields:', function (this: ArchiveWorld, table: DataTable) {
+  const clips = jsonOutput<Record<string, unknown>[]>(this);
+  const expected = table.hashes();
+  assert.equal(clips.length, expected.length, `expected ${expected.length} clips, got ${JSON.stringify(clips)}`);
+  for (const [index, row] of expected.entries()) {
+    const clip = clips[index];
+    assert.equal(recordingName(String(clip['path'])), row['recording']);
+    const expectedFields = parseFieldList(row['fields']);
+    assert.deepEqual(Object.keys(clip).sort(), [...expectedFields].sort());
+    assertExactVideoFields(clip, parseFieldList(row['video fields']), expectedFields.includes('video'));
+  }
+});
+
+Then('each listed JSON clip includes the full archive fields:', function (this: ArchiveWorld, table: DataTable) {
+  const clips = jsonOutput<Record<string, unknown>[]>(this);
+  const expected = table.hashes();
+  assert.equal(clips.length, expected.length, `expected ${expected.length} clips, got ${JSON.stringify(clips)}`);
+  for (const [index, row] of expected.entries()) {
+    const clip = clips[index];
+    assert.equal(recordingName(String(clip['path'])), row['recording']);
+    for (const key of FULL_ARCHIVE_CLIP_KEYS) {
+      assert.equal(Object.hasOwn(clip, key), true, `expected full clip to include '${key}'`);
+    }
+    assertExactVideoFields(clip, parseFieldList(row['video fields']), true);
+  }
+});
+
+Then('the listed shot segments have lean clip references:', function (this: ArchiveWorld, table: DataTable) {
+  const segments = jsonOutput<JsonSegment[]>(this);
+  const expected = table.hashes();
+  assert.deepEqual(
+    segments.map((segment) => ({
+      recording: recordingName(String(segment.clip['path'])),
+      type: segment.type,
+      clipKeys: Object.keys(segment.clip),
+    })),
+    expected.map((row) => ({
+      recording: row['recording'],
+      type: row['type'],
+      clipKeys: ['path'],
+    })),
   );
 });
 

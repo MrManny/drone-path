@@ -221,13 +221,14 @@ drone-path archive scan <dirs...> [options]
 | `--recurse` | Incluye las subcarpetas de `<dirs...>`. |
 | `--prune` | Elimina del índice las grabaciones ausentes en las carpetas analizadas. |
 | `--archive-db <path>` | Usa otra ruta para la base de datos SQLite del usuario. |
-| `--json` | Escribe un registro JSON por clip en stdout, ordenado por ruta (NDJSON). |
+| `--json` | Escribe un registro JSON ligero por clip en stdout, ordenado por ruta (NDJSON). |
+| `--fields <list>` | Requiere `--json`. Campos separados por comas (`path`, `mediaType`, `size`, `mtimeMs`, `status`, `video`, `video.*`, `photo`, `cameraCreationTime`, `telemetry`, `bbox`, `track`, `error`) o `all` para registros completos. |
 
 Drone Path indexa vídeos `.mp4` y fotos DJI (`.jpg`, `.jpeg`, `.dng`). Omite los vídeos de mapa generados (`*_map.mp4`) y muestra el progreso en stderr.
 
 - **Base de datos.** Cada usuario tiene una base SQLite en `%LOCALAPPDATA%/drone-path/archive.sqlite` en Windows, `~/Library/Application Support/drone-path/archive.sqlite` en macOS y `$XDG_DATA_HOME/drone-path/archive.sqlite` en Linux (`~/.local/share/drone-path/archive.sqlite` por defecto).
 - **Actualización y disponibilidad.** Si la grabación y su archivo adjunto `.SRT` no han cambiado, se reutiliza el registro. Se reintentan los clips con errores previos. Los clips ausentes se conservan como `offline`. Al conectar la unidad y analizar la misma carpeta vuelven a figurar como `online`. Con `--prune` se eliminan del índice los clips ausentes de las carpetas analizadas.
-- **Datos indexados.** Cada registro incluye ruta canónica, tamaño, fecha de modificación, tipo de medio, metadatos y estado (`ok`, `no-telemetry`, `no-gps` o `error`). Si existe, `cameraCreationTime` conserva la etiqueta original de la cámara sin verificar. Para vídeos con GPS se guardan rectángulos delimitadores, rutas resumidas (hasta 60 vértices) y detalladas (hasta 500), muestras GPS aproximadamente cada segundo (con `tSec` relativo al clip), cobertura estimada de la cámara (DVTM) y segmentos de toma según el movimiento.
+- **Datos indexados y JSON ligero.** Por defecto, `archive scan --json` devuelve registros ligeros con `path`, `mediaType`, `status` y `cameraCreationTime`, más `video: { durationSec }` cuando hay vídeo y `error` cuando no es `null` (omitiendo `video` si es `null`, `error` si es `null` y las rutas). Usa `--fields <list>` para incluir `size`, `mtimeMs`, `telemetry`, `bbox`, `track`, `photo`, `video` completo o subcampos `video.*` (`fps`, `frames`, `durationSec`, `width`, `height`), o `--fields all` para registros completos. Para vídeos con GPS se guardan rectángulos delimitadores, rutas resumidas (hasta 60 vértices) y detalladas (hasta 500), muestras GPS aproximadamente cada segundo (con `tSec` relativo al clip), cobertura estimada de la cámara (DVTM) y segmentos de toma según el movimiento.
 - **Fotos.** El análisis usa los datos XMP de DJI y, si faltan las coordenadas, el GPS de EXIF. Una foto geolocalizada tiene una sola posición en `tSec: 0`. Para analizar fotos no se necesita FFmpeg ni un archivo SRT.
 
 ### Consultar la biblioteca
@@ -254,6 +255,7 @@ Opciones de `drone-path archive list`
 | `--group-by flight` | Agrupa las coincidencias en vuelos por orden de grabación. |
 | `--archive-db <path>` | Usa otra ruta para la base de datos SQLite del usuario. |
 | `--json` | Escribe una matriz JSON en stdout (`[]` si no hay coincidencias). |
+| `--fields <list>` | Requiere `--json`. Campos de clip separados por comas (o subcampos `video.*`), o `all` para registros completos. |
 
 Opciones de `drone-path archive near <lat,lon>`
 
@@ -265,6 +267,7 @@ Opciones de `drone-path archive near <lat,lon>`
 | `--tag <tag>` | Exige una etiqueta exacta sin distinguir mayúsculas. Repite la opción para exigir todas. |
 | `--archive-db <path>` | Usa otra ruta para la base de datos SQLite del usuario. |
 | `--json` | Escribe una matriz JSON en stdout (`[]` si no hay coincidencias). |
+| `--fields <list>` | Requiere `--json`. Campos de `clip` separados por comas (o subcampos `video.*`), o `all` para registros completos. |
 
 Opciones de `drone-path archive shots-at <lat,lon>`
 
@@ -279,9 +282,12 @@ Opciones de `drone-path archive shots-at <lat,lon>`
 | `--tag <tag>` | Exige una etiqueta exacta sin distinguir mayúsculas. Repite la opción para exigir todas. |
 | `--archive-db <path>` | Usa otra ruta para la base de datos SQLite del usuario. |
 | `--json` | Escribe una matriz JSON en stdout (`[]` si no hay coincidencias). |
+| `--fields <list>` | Requiere `--json`. Campos de `clip` separados por comas (o subcampos `video.*`), o `all` para registros completos. |
+
+- **JSON ligero y `--fields`.** Por defecto, `archive list --json` (incluso con `--group-by flight`) proyecta cada clip a `path`, `mediaType` y `cameraCreationTime`, añadiendo `availability: "offline"` cuando está sin conexión, `tags` cuando no está vacío, `video: { durationSec }` cuando hay vídeo y `splitFromKey` cuando no es `null` con `--group-by flight` (conservando `flightId` y `name` en el vuelo). En los modos de coincidencia (`archive near --json`, `archive shots-at --json` y `archive list` con `--segment-type`/`--min-smoothness`), se conservan todos los campos de nivel superior y el `clip` incrustado por defecto es `{ path }`. Pasa `--fields <list>` para incluir campos concretos incondicionalmente (`availability`, `tags`, `telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey` al agrupar, `video` completo o `video.durationSec`, `video.width`, `video.height`, `video.fps`, `video.frames`), o `--fields all` para obtener los registros completos incluyendo `track`. `--fields` requiere `--json`.
 
 - **Fechas.** `--after` y `--before` aceptan `YYYY-MM-DD` a medianoche UTC o una marca ISO con zona horaria explícita. Solo se compara `cameraCreationTime` si incluye zona horaria. Se excluyen fechas de modificación y horas locales sin zona.
-- **Vuelos.** `--group-by flight` detecta vuelos a partir de números de clip DJI consecutivos en la misma carpeta, fechas de cámara con zona horaria y extremos GPS cercanos. Una pausa de más de 45 segundos inicia otro vuelo. Los clips cercanos al límite de división de 4 GB se enlazan si hay continuidad temporal y espacial. El JSON agrupado devuelve entradas `{ flightId, clips }`. Cada clip contiene `splitFromKey`, la clave de ruta canónica del anterior en el archivo (en minúsculas en Windows) o `null`.
+- **Vuelos.** `--group-by flight` detecta vuelos a partir de números de clip DJI consecutivos en la misma carpeta, fechas de cámara con zona horaria y extremos GPS cercanos. Una pausa de más de 45 segundos inicia otro vuelo. Los clips cercanos al límite de división de 4 GB se enlazan si hay continuidad temporal y espacial. El JSON agrupado devuelve entradas `{ flightId, clips }`, donde `splitFromKey` (la clave de ruta canónica del anterior en el archivo, en minúsculas en Windows) se incluye por defecto solo en continuaciones divididas y siempre al pedir `--fields splitFromKey` o `--fields all` (o `null`).
 - **Segmentos por movimiento.** Sin `--group-by flight`, si usas `--segment-type` o `--min-smoothness`, `archive list` devuelve segmentos ordenados por suavidad (de `0` a `1`) en vez de clips completos. Incluye tipo, intervalo `startSec`–`endSec`, suavidad y estabilidad de la exposición.
 - **Buscar fotos.** `archive near <lat,lon> --media-type photo` busca por posición de la cámara. Añade `--include-gaze` o usa `archive shots-at` para buscar por campo de visión estimado si hay datos de altitud relativa y orientación del estabilizador. Una foto dura cero segundos, así que omite los valores positivos de `--min-duration`.
 - **Solo vídeos.** La generación de vídeos de mapa, la extracción de fotogramas, las hojas de contacto y la exportación de marcadores requieren vídeo. En `archive list`, no combines `--media-type photo` con `--segment-type` ni `--min-smoothness`, ni siquiera con `--group-by flight`.
@@ -312,7 +318,7 @@ drone-path archive near 46.62,14.31 --tag castle --json
 drone-path archive tag remove "/footage/DJI_0001.MP4" CASTLE
 ```
 
-Indica la ruta de un clip indexado aunque la unidad esté desconectada. Ambos comandos admiten `--archive-db <path>` para usar otra base. La CLI y MCP comparten las [reglas de etiquetado](archive.md#etiquetas-de-grabaciones). Cada argumento de la CLI, valor de `--tag` o elemento de `tags` en MCP admite una lista separada por comas. Entrecomilla los valores con espacios en la CLI. En los resultados JSON de `list` y `near` cada clip incluye una matriz `tags`, vacía si no tiene etiquetas.
+Indica la ruta de un clip indexado aunque la unidad esté desconectada. Ambos comandos admiten `--archive-db <path>` para usar otra base. La CLI y MCP comparten las [reglas de etiquetado](archive.md#etiquetas-de-grabaciones). Cada argumento de la CLI, valor de `--tag` o elemento de `tags` en MCP admite una lista separada por comas. Entrecomilla los valores con espacios en la CLI. En `archive list --json`, `tags` se incluye cuando el clip tiene etiquetas (o siempre con `--fields tags` o `--fields all`; `archive near --json` incluye `clip.tags` con `--fields tags` o `--fields all`).
 
 ### Exportar la biblioteca
 

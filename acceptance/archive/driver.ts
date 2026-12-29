@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { sampleGaze } from 'drone-path-archive/gaze';
 import type { ArchiveAvailability, NearHit, PointShotMatch, ShotsAtPointSort } from 'drone-path-archive/query';
-import type { ScanRecord } from 'drone-path-archive/scanner';
+import type { MediaType, ScanRecord } from 'drone-path-archive/scanner';
 import { decimateSegments, sampleSegments, summarizeTrack } from 'drone-path-archive/scan-track';
 import type { ScanPoint } from 'drone-path-archive/scan-track';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
@@ -45,6 +45,8 @@ export interface SeededRecordingSpec {
   availability?: 'online' | 'offline';
   cameraTime?: string;
   fileSize?: number;
+  mediaType?: MediaType;
+  tags?: readonly string[];
 }
 
 export interface CliRunOptions {
@@ -99,6 +101,7 @@ interface SeededClipSource {
   availability: ArchiveAvailability;
   cameraTimeMs: number;
   size: number;
+  mediaType?: MediaType;
   telemetry: Pick<NonNullable<ScanRecord['telemetry']>, 'source' | 'method'>;
   srtSize: number | null;
   includeGaze: boolean;
@@ -106,6 +109,7 @@ interface SeededClipSource {
 
 function buildSeededClip(filePath: string, trackRecords: readonly TrackRecord[], source: SeededClipSource): ClipUpdate {
   const { availability, cameraTimeMs, size, srtSize } = source;
+  const mediaType = source.mediaType ?? 'video';
   const segments: ScanPoint[][] = [];
   const summary = summarizeTrack(trackRecords, (rawSegments) => {
     segments.push(...rawSegments);
@@ -117,7 +121,7 @@ function buildSeededClip(filePath: string, trackRecords: readonly TrackRecord[],
     samples: sampleSegments(segments),
     overview: decimateSegments(segments, SEEDED_OVERVIEW_MAX_POINTS, SEEDED_OVERVIEW_ZOOM),
     ...(source.includeGaze ? { gaze: sampleGaze(trackRecords) } : {}),
-    segments: segmentFlightShots(trackRecords),
+    segments: mediaType === 'photo' ? [] : segmentFlightShots(trackRecords),
     fingerprint: {
       size,
       mtimeMs: cameraTimeMs,
@@ -127,16 +131,30 @@ function buildSeededClip(filePath: string, trackRecords: readonly TrackRecord[],
     },
     record: {
       path: filePath,
+      mediaType,
       size,
       mtimeMs: cameraTimeMs,
       status: summary.fixCount > 0 ? 'ok' : 'no-gps',
-      video: {
-        fps: { num: SEEDED_FPS, den: 1, value: SEEDED_FPS, str: String(SEEDED_FPS) },
-        frames: Math.max(1, Math.round(durationSec * SEEDED_FPS)),
-        width: SEEDED_VIDEO_WIDTH,
-        height: SEEDED_VIDEO_HEIGHT,
-        durationSec,
-      },
+      video: mediaType === 'photo'
+        ? null
+        : {
+            fps: { num: SEEDED_FPS, den: 1, value: SEEDED_FPS, str: String(SEEDED_FPS) },
+            frames: Math.max(1, Math.round(durationSec * SEEDED_FPS)),
+            width: SEEDED_VIDEO_WIDTH,
+            height: SEEDED_VIDEO_HEIGHT,
+            durationSec,
+          },
+      ...(mediaType === 'photo'
+        ? {
+            photo: {
+              altAbs: 300,
+              altRel: 50,
+              gimbalYawDeg: 0,
+              gimbalPitchDeg: -90,
+              gimbalRollDeg: 0,
+            },
+          }
+        : {}),
       cameraCreationTime: new Date(cameraTimeMs).toISOString(),
       telemetry: {
         ...source.telemetry,
@@ -174,18 +192,29 @@ export class ArchiveCliDriver {
     const updates: ClipUpdate[] = entries.map((entry, index) => {
       const cameraTimeMs = entry.cameraTime === undefined ? seededClipTimeMs(index) : Date.parse(entry.cameraTime);
       if (!Number.isFinite(cameraTimeMs)) throw new Error(`invalid camera time '${entry.cameraTime}'`);
-      return buildSeededClip(path.join(recordingsDir, entry.recording), routeToTrackRecords(resolveRoute(entry.route)), {
+      const mediaType = entry.mediaType ?? 'video';
+      const routeRecords = routeToTrackRecords(resolveRoute(entry.route));
+      const trackRecords = mediaType === 'photo' ? routeRecords.slice(0, 1) : routeRecords;
+      return buildSeededClip(path.join(recordingsDir, entry.recording), trackRecords, {
         availability: entry.availability ?? 'online',
         cameraTimeMs,
         size: entry.fileSize ?? SEEDED_FILE_SIZE,
-        telemetry: { source: 'srt', method: 'srt-cues' },
-        srtSize: SEEDED_SRT_SIZE,
+        mediaType,
+        telemetry: mediaType === 'photo'
+          ? { source: 'xmp', method: 'photo-xmp' }
+          : { source: 'srt', method: 'srt-cues' },
+        srtSize: mediaType === 'photo' ? null : SEEDED_SRT_SIZE,
         includeGaze: false,
       });
     });
 
     withArchiveStore(dbPath, (store) => {
       store.commit(store.snapshot().revision, updates, [], [], []);
+      for (const [index, entry] of entries.entries()) {
+        if (entry.tags && entry.tags.length > 0) {
+          store.updateClipTags(updates[index].key, 'add', entry.tags);
+        }
+      }
     });
     for (const [index, entry] of entries.entries()) {
       this.seeded.set(entry.recording, updates[index]);
@@ -367,6 +396,8 @@ export class ArchiveCliDriver {
       '--archive-db',
       dbPath,
       '--json',
+      '--fields',
+      'all',
     ]);
     const records = outcome.exitCode === 0
       ? outcome.stdout.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as ScanRecord)

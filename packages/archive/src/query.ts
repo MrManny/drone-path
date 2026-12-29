@@ -122,7 +122,7 @@ export function toClip({ record, availability, tags }: TaggedIndexedClip): Archi
 function matchingClips(
   store: ArchiveStore,
   filters: ListFilters,
-  overview = false,
+  { overview = false, includeTrack = true }: { overview?: boolean; includeTrack?: boolean } = {},
   flightNames?: ReadonlyMap<string, string>,
 ) {
   validateDurationBounds(filters);
@@ -130,7 +130,11 @@ function matchingClips(
   const clipFilter = {
     bbox: filters.bbox, availability: filters.availability, mediaType: filters.mediaType, segmentFilter, tags: filters.tags,
   };
-  const clips = overview ? store.listClipOverviews(clipFilter) : store.listClips(clipFilter);
+  const clips = !includeTrack
+    ? store.listClips(clipFilter, { trackless: true })
+    : overview
+      ? store.listClipOverviews(clipFilter)
+      : store.listClips(clipFilter);
   const needle = filters.query?.trim().toLowerCase() ?? '';
   return clips.flatMap((indexed) => {
     const clip = toClip(indexed);
@@ -141,13 +145,20 @@ function matchingClips(
   });
 }
 
-export function listArchive(db: ArchiveSource, filters: ListFilters = {}): ArchiveClip[] {
-  return withArchiveSource(db, (store) => matchingClips(store, filters).map(({ clip }) => clip));
+/** With `includeTrack` off, each clip's `track` is empty. */
+export function listArchive(
+  db: ArchiveSource,
+  filters: ListFilters = {},
+  options: { includeTrack?: boolean } = {},
+): ArchiveClip[] {
+  return withArchiveSource(db, (store) =>
+    matchingClips(store, filters, { includeTrack: options.includeTrack }).map(({ clip }) => clip),
+  );
 }
 
 /** Like {@link listArchive}, but each clip's `track` is the small decimated overview, not the full track. */
 export function listArchiveClipOverviews(db: ArchiveSource, filters: ListFilters = {}): ArchiveClip[] {
-  return withArchiveSource(db, (store) => matchingClips(store, filters, true).map(({ clip }) => clip));
+  return withArchiveSource(db, (store) => matchingClips(store, filters, { overview: true }).map(({ clip }) => clip));
 }
 
 /** Reads only the video metadata of the indexed clips at `paths`, keyed by the requested path. */
@@ -168,14 +179,22 @@ export function setArchiveFlightName(db: ArchiveSource, flightId: string, name: 
   return withArchiveSource(db, (store) => store.setFlightName(flightId, name));
 }
 
+/** With `includeTrack` off, each flight clip's `track` is empty. */
 export function listArchiveFlights(
   db: ArchiveSource,
   filters: ListFilters = {},
-  options: { overview?: boolean } = {},
+  options: { overview?: boolean; includeTrack?: boolean } = {},
 ): ArchiveFlight[] {
   return withArchiveSource(db, (store) => {
     const allNames = filters.query?.trim() ? store.readFlightNames() : undefined;
-    const flights = [...groupFlightMembers(matchingClips(store, filters, options.overview === true, allNames))];
+    const flights = [...groupFlightMembers(
+      matchingClips(
+        store,
+        filters,
+        { overview: options.overview === true, includeTrack: options.includeTrack },
+        allNames,
+      ),
+    )];
     const names = allNames ?? store.readFlightNames(flights.map(([id]) => id));
     // Filters can omit the clip that started a flight.
     const starts = options.overview
