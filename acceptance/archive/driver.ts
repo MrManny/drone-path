@@ -367,6 +367,8 @@ export class ArchiveCliDriver {
       '--archive-db',
       dbPath,
       '--json',
+      '--fields',
+      'all',
     ]);
     const records = outcome.exitCode === 0
       ? outcome.stdout.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as ScanRecord)

@@ -24,11 +24,20 @@ vi.mock('drone-path-archive/sharpness');
 afterEach(() => vi.restoreAllMocks());
 
 const clip: ArchiveClip = {
-  path: 'flight.mp4', status: 'ok', availability: 'online', size: 1, mtimeMs: 1,
+  path: 'flight.mp4', mediaType: 'video', status: 'ok', availability: 'online', size: 1, mtimeMs: 1,
   video: null, cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null, tags: [],
 };
 
-it('routes list filters and writes only a JSON array', async () => {
+const leanClip = {
+  path: 'flight.mp4',
+  mediaType: 'video',
+  availability: 'online',
+  cameraCreationTime: null,
+  tags: [],
+  video: null,
+};
+
+it('routes list filters and writes a lean JSON array by default', async () => {
   vi.mocked(listArchive).mockReturnValue([clip]);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -41,8 +50,8 @@ it('routes list filters and writes only a JSON array', async () => {
     bbox: { minLat: 1, minLon: 175, maxLat: 3, maxLon: -175 },
     afterMs: parseDateBound('2025-01-01'), beforeMs: parseDateBound('2025-02-01T15:00:00+02:00'),
     minDistanceM: 250, availability: 'online',
-  });
-  expect(output.mock.calls).toEqual([[JSON.stringify([clip]) + '\n']]);
+  }, { includeTrack: false });
+  expect(output.mock.calls).toEqual([[JSON.stringify([leanClip]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -53,31 +62,35 @@ it('routes negative near coordinates followed by flags', async () => {
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '-20,179.5', '--json', '--radius', '50']);
   expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: -20, lon: 179.5 }, {
-    radiusM: 50, includeGaze: undefined, tags: undefined, mediaType: undefined,
+    radiusM: 50, includeGaze: undefined, tags: undefined, includeTrack: false, mediaType: undefined,
   });
-  expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: leanClip }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
-it('opts into camera coverage and prints the gaze result as JSON', async () => {
+it('opts into camera coverage and prints the gaze result as lean JSON', async () => {
   const hits = [{ clip, tSec: 2.75, distanceM: 0, matchType: 'gaze' as const }];
   vi.mocked(nearArchive).mockReturnValue(hits);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'near', '45,14', '--include-gaze', '--json']);
   expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, {
-    radiusM: 100, includeGaze: true, tags: undefined, mediaType: undefined,
+    radiusM: 100, includeGaze: true, tags: undefined, includeTrack: false, mediaType: undefined,
   });
-  expect(output.mock.calls).toEqual([[JSON.stringify(hits) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...hits[0], clip: leanClip }]) + '\n']]);
 });
 
-it('lists flight groups as JSON while honoring clip filters', async () => {
+it('lists flight groups as lean JSON while honoring clip filters', async () => {
   const grouped = [{ flightId: 'first', clips: [{ ...clip, splitFromKey: null }] }];
   vi.mocked(listArchiveFlights).mockReturnValue(grouped);
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await main(['node', 'drone-path', 'archive', 'list', '--group-by', 'flight', '--status', 'online', '--json']);
-  expect(listArchiveFlights).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ availability: 'online' }));
-  expect(output.mock.calls).toEqual([[JSON.stringify(grouped) + '\n']]);
+  expect(listArchiveFlights).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ availability: 'online' }),
+    { includeTrack: false },
+  );
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [{ ...leanClip, splitFromKey: null }] }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -88,7 +101,11 @@ it('collects each repeatable --tag for list and near', async () => {
   const flags = ['--tag', 'Castle', '--tag', 'Golden hour', '--json'];
   await main(['node', 'drone-path', 'archive', 'list', ...flags]);
   await main(['node', 'drone-path', 'archive', 'near', '45,14', ...flags]);
-  expect(listArchive).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ tags: ['Castle', 'Golden hour'] }));
+  expect(listArchive).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ tags: ['Castle', 'Golden hour'] }),
+    { includeTrack: false },
+  );
   expect(nearArchive).toHaveBeenCalledWith(expect.any(String), { lat: 45, lon: 14 }, expect.objectContaining({
     radiusM: 100, tags: ['Castle', 'Golden hour'],
   }));
@@ -142,9 +159,13 @@ it('routes shots-at filters, sort order, and repeatable tags as JSON', async () 
       minSmoothness: 0.8,
       sortBy: 'closest-to-center',
       tags: ['Pier', 'Golden hour'],
+      includeTrack: false,
     },
   );
-  expect(output.mock.calls).toEqual([[JSON.stringify([match]) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{
+    ...match,
+    clip: { ...leanClip, path: 'pier.mp4', availability: 'offline' },
+  }]) + '\n']]);
   expect(parseKeyframeSpecs(String(match.closestSampleTimeSec))).toEqual([{ kind: 'time', tSec: 32 }]);
   expect(error).not.toHaveBeenCalled();
 });
@@ -158,7 +179,7 @@ it('supports negative shots-at coordinates, empty JSON arrays, and readable outp
   expect(findShotsAtPoint).toHaveBeenLastCalledWith(
     expect.any(String),
     { lat: -33.86, lon: 151.21 },
-    { sortBy: 'duration' },
+    { sortBy: 'duration', includeTrack: false },
   );
   expect(output.mock.calls).toEqual([['[]\n']]);
 
@@ -290,9 +311,9 @@ it('queries ranked segments when --segment-type or --min-smoothness is given', a
   expect(listArchiveSegments).toHaveBeenCalledWith(path.resolve('query.sqlite'), {
     bbox: undefined, afterMs: undefined, beforeMs: undefined, minDistanceM: undefined, availability: undefined,
     segmentType: 'smooth-glide', minSmoothness: 0.7,
-  });
+  }, false);
   expect(listArchive).not.toHaveBeenCalled();
-  expect(output.mock.calls).toEqual([[JSON.stringify(segments) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ ...segments[0], clip: leanClip }]) + '\n']]);
   expect(error).not.toHaveBeenCalled();
 });
 
@@ -303,9 +324,13 @@ it('keeps --group-by flight routing when combined with segment filters', async (
   await main([
     'node', 'drone-path', 'archive', 'list', '--group-by', 'flight', '--segment-type', 'orbit', '--json',
   ]);
-  expect(listArchiveFlights).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ segmentType: 'orbit' }));
+  expect(listArchiveFlights).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ segmentType: 'orbit' }),
+    { includeTrack: false },
+  );
   expect(listArchiveSegments).not.toHaveBeenCalled();
-  expect(output.mock.calls).toEqual([[JSON.stringify(grouped) + '\n']]);
+  expect(output.mock.calls).toEqual([[JSON.stringify([{ flightId: 'first', clips: [{ ...leanClip, splitFromKey: null }] }]) + '\n']]);
 });
 
 it('prints custom flight names in --group-by flight text and JSON output', async () => {
@@ -424,7 +449,11 @@ it('forwards --media-type to list, near, shots-at, export-map, and export-tracks
   const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
 
   await main(['node', 'drone-path', 'archive', 'list', '--media-type', 'photo', '--json']);
-  expect(listArchive).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ mediaType: 'photo' }));
+  expect(listArchive).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({ mediaType: 'photo' }),
+    { includeTrack: false },
+  );
 
   await main(['node', 'drone-path', 'archive', 'near', '46.5,14.3', '--media-type', 'photo', '--json']);
   expect(nearArchive).toHaveBeenLastCalledWith(
@@ -469,6 +498,87 @@ it('fails fast when export-markers or segment list is invoked with --media-type 
     expect(process.exitCode).toBe(1);
     expect(listArchiveFlights).not.toHaveBeenCalled();
     expect(error.mock.calls.at(-1)?.[0]).toContain('shot segment filters only apply to video recordings');
+  } finally {
+    process.exitCode = previous;
+  }
+});
+
+it('supports --fields selection, dotted video.*, --fields all, and track opt-in across query commands', async () => {
+  const fullClip: ArchiveClip = {
+    ...clip,
+    video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 600, width: 1920, height: 1080, durationSec: 20 },
+    telemetry: { source: 'cammeta', method: 'dvtm-packets', fixCount: 2, noLock: 0, trackDistanceM: 45 },
+    bbox: { minLat: 46, minLon: 14, maxLat: 46.01, maxLon: 14.01 },
+    track: [[{ lat: 46, lon: 14, tSec: 0 }, { lat: 46.01, lon: 14.01, tSec: 20 }]],
+  };
+  vi.mocked(listArchive).mockReturnValue([fullClip]);
+  vi.mocked(listArchiveFlights).mockReturnValue([{ flightId: 'f1', clips: [{ ...fullClip, splitFromKey: 'prev.mp4' }] }]);
+  vi.mocked(listArchiveSegments).mockReturnValue([{
+    clip: fullClip, type: 'orbit', startSec: 1, endSec: 5, durationSec: 4,
+    smoothness: 0.9, exposureStable: true, meanSpeedMps: 3, meanYawRateDegPerSec: 10,
+  }]);
+  vi.mocked(nearArchive).mockReturnValue([{ clip: fullClip, tSec: 2, distanceM: 5, matchType: 'track' }]);
+  vi.mocked(findShotsAtPoint).mockReturnValue([{
+    clip: fullClip, clipKey: fullClip.path, availability: 'online',
+    startSec: 1, endSec: 5, durationSec: 4, motionType: 'orbit', smoothness: 0.9,
+    meanCenterDistancePct: 15, framingStability: 0.95, closestSampleTimeSec: 3,
+    footprint: [{ lat: 46, lon: 14 }],
+  }]);
+
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+  await main(['node', 'drone-path', 'archive', 'list', '--json', '--fields', 'path,video.durationSec,video.fps']);
+  expect(listArchive).toHaveBeenLastCalledWith(expect.any(String), expect.any(Object), { includeTrack: false });
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toEqual([
+    { path: 'flight.mp4', video: { durationSec: 20, fps: fullClip.video?.fps } },
+  ]);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'list', '--group-by', 'flight', '--json', '--fields', 'path,splitFromKey']);
+  expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), expect.any(Object), { includeTrack: false });
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toEqual([
+    { flightId: 'f1', clips: [{ path: 'flight.mp4', splitFromKey: 'prev.mp4' }] },
+  ]);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'list', '--segment-type', 'orbit', '--json', '--fields', 'track']);
+  expect(listArchiveSegments).toHaveBeenLastCalledWith(expect.any(String), expect.any(Object), true);
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))[0].clip).toEqual({ track: fullClip.track });
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'near', '46,14', '--json', '--fields', 'all']);
+  expect(nearArchive).toHaveBeenLastCalledWith(
+    expect.any(String), { lat: 46, lon: 14 }, expect.objectContaining({ includeTrack: true }),
+  );
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))[0].clip).toEqual(fullClip);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'shots-at', '46,14', '--json', '--fields', 'path,telemetry']);
+  expect(findShotsAtPoint).toHaveBeenLastCalledWith(
+    expect.any(String), { lat: 46, lon: 14 }, expect.objectContaining({ includeTrack: false }),
+  );
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))[0].clip).toEqual({
+    path: 'flight.mp4',
+    telemetry: fullClip.telemetry,
+  });
+});
+
+it.each([
+  [['list', '--fields', 'path'], '--fields requires --json'],
+  [['near', '46,14', '--fields', 'path'], '--fields requires --json'],
+  [['shots-at', '46,14', '--fields', 'path'], '--fields requires --json'],
+  [['list', '--json', '--fields', 'splitFromKey'], 'unknown --fields field: splitFromKey'],
+  [['list', '--json', '--fields', ''], 'expected non-empty field names in --fields'],
+  [['near', '46,14', '--json', '--fields', 'video.bogus'], 'unknown --fields field: video.bogus'],
+])('rejects invalid --fields usage %j', async (args, message) => {
+  const previous = process.exitCode;
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  try {
+    await main(['node', 'drone-path', 'archive', ...args]);
+    expect(process.exitCode).toBe(1);
+    expect(error.mock.calls).toEqual([[expect.stringContaining(`[drone-path] ERROR: ${message}`)]]);
+    expect(output).not.toHaveBeenCalled();
   } finally {
     process.exitCode = previous;
   }

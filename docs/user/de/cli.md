@@ -221,13 +221,14 @@ drone-path archive scan <dirs...> [options]
 | `--recurse` | Beim Scannen von `<dirs...>` Unterordner einbeziehen. |
 | `--prune` | Fehlende Aufnahmen in den gescannten Ordnern aus dem Index entfernen. |
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
-| `--json` | Pro Clip einen JSON-Datensatz nach Pfad sortiert auf stdout schreiben (NDJSON). |
+| `--json` | Pro Clip einen schlanken JSON-Datensatz nach Pfad sortiert auf stdout schreiben (NDJSON). |
+| `--fields <list>` | Erfordert `--json`. Kommagetrennte Felder (`path`, `mediaType`, `size`, `mtimeMs`, `status`, `video`, `video.*`, `photo`, `cameraCreationTime`, `telemetry`, `bbox`, `track`, `error`) oder `all` für vollständige Datensätze. |
 
 Drone Path indexiert `.mp4`-Videos und DJI-Fotos (`.jpg`, `.jpeg`, `.dng`), überspringt erzeugte Kartenvideos (`*_map.mp4`) und schreibt den Fortschritt nach stderr.
 
 - **Datenbankpfade** — Die benutzerspezifische SQLite-Datenbank liegt unter Windows in `%LOCALAPPDATA%/drone-path/archive.sqlite`, unter macOS in `~/Library/Application Support/drone-path/archive.sqlite` und unter Linux in `$XDG_DATA_HOME/drone-path/archive.sqlite` (Standard `~/.local/share/drone-path/archive.sqlite`).
 - **Folgescans und Verfügbarkeit** — Unveränderte Aufnahmen samt `.SRT`-Begleitdatei behalten ihre Einträge. Fehlerhafte Clips werden erneut geprüft. Fehlt ein Clip im gescannten Ordner, bleibt sein Datensatz als `offline` erhalten. Schließe das Laufwerk an und scanne denselben Ordner erneut, um ihn wieder als `online` zu markieren. `--prune` entfernt fehlende Clips aus den gescannten Ordnern.
-- **Indexdaten** — Jeder Datensatz enthält kanonischen Pfad, Größe, Änderungszeit, Medientyp, Metadaten und den Status `ok`, `no-telemetry`, `no-gps` oder `error`. Falls vorhanden, enthält `cameraCreationTime` das ursprüngliche ungeprüfte Kameratag. Bei Videos mit GPS-Positionen speichert der Index Begrenzungsrechtecke, Übersichts- und Detailspuren (bis zu 60 bzw. 500 Punkte), etwa sekündliche GPS-Werte mit cliprelativem `tSec`, geschätzte Kamerasichtflächen (DVTM) und bewegungsbasierte Shotsegmente.
+- **Indexdaten und schlankes JSON** — Standardmäßig gibt `archive scan --json` schlanke Datensätze mit `path`, `mediaType`, `cameraCreationTime` und kompaktem `video` (`{ durationSec, width, height }` oder `null`) ohne gespeicherte Spuren aus. Nutze `--fields <list>` für `status`, `size`, `mtimeMs`, `telemetry`, `bbox`, `track`, `photo`, `error` oder `video.*`-Unterfelder (`fps`, `frames`, `durationSec`, `width`, `height`), oder `--fields all` für vollständige Datensätze. Bei Videos mit GPS-Positionen speichert der Index Begrenzungsrechtecke, Übersichts- und Detailspuren (bis zu 60 bzw. 500 Punkte), etwa sekündliche GPS-Werte mit cliprelativem `tSec`, geschätzte Kamerasichtflächen (DVTM) und bewegungsbasierte Shotsegmente.
 - **Fotos** — Der Scanner liest zuerst DJI-XMP-Daten, ersatzweise EXIF-GPS-Daten. Ein Foto mit GPS hat eine Position bei `tSec: 0`. Zum Einlesen von Fotos sind weder FFmpeg noch SRT-Dateien nötig.
 
 ### Aufnahmebibliothek abfragen
@@ -254,6 +255,7 @@ Optionen für `drone-path archive list`
 | `--group-by flight` | Passende Clips in Aufnahmereihenfolge zu Flügen gruppieren. |
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--json` | JSON-Array auf stdout schreiben (`[]` ohne Treffer). |
+| `--fields <list>` | Erfordert `--json`. Kommagetrennte Clip-Felder (oder `video.*`-Unterfelder) oder `all` für vollständige Datensätze. |
 
 Optionen für `drone-path archive near <lat,lon>`
 
@@ -265,6 +267,7 @@ Optionen für `drone-path archive near <lat,lon>`
 | `--tag <tag>` | Exaktes Tag ohne Beachtung der Großschreibung. Wiederholen, um alle Tags zu verlangen. |
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--json` | JSON-Array auf stdout schreiben (`[]` ohne Treffer). |
+| `--fields <list>` | Erfordert `--json`. Kommagetrennte `clip`-Felder (oder `video.*`-Unterfelder) oder `all` für vollständige Datensätze. |
 
 Optionen für `drone-path archive shots-at <lat,lon>`
 
@@ -279,6 +282,9 @@ Optionen für `drone-path archive shots-at <lat,lon>`
 | `--tag <tag>` | Exaktes Tag ohne Beachtung der Großschreibung. Wiederholen, um alle Tags zu verlangen. |
 | `--archive-db <path>` | Pfad zur benutzerspezifischen SQLite-Datenbank ändern. |
 | `--json` | JSON-Array auf stdout schreiben (`[]` ohne Treffer). |
+| `--fields <list>` | Erfordert `--json`. Kommagetrennte `clip`-Felder (oder `video.*`-Unterfelder) oder `all` für vollständige Datensätze. |
+
+- **Schlankes JSON und `--fields`** — Standardmäßig reduzieren `archive list --json`, `archive near --json` und `archive shots-at --json` jeden Clip auf `path`, `mediaType`, `availability`, `cameraCreationTime`, `tags` und kompaktes `video` (`{ durationSec, width, height }` oder `null`, zuzüglich `splitFromKey` bei `--group-by flight`), während alle Felder der obersten Ebene für Flüge, Segmente, Treffer und Shots erhalten bleiben. Mit `--fields <list>` wählst du gezielt Felder (`telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey` bei Fluggruppierung oder `video.durationSec`, `video.width`, `video.height`, `video.fps`, `video.frames`), und `--fields all` liefert vollständige Clip-Einträge einschließlich `track`. `--fields` ohne `--json` wird abgelehnt.
 
 - **Datumsgrenzen** — `--after` und `--before` akzeptieren `YYYY-MM-DD` um Mitternacht UTC oder einen ISO-Zeitstempel mit expliziter Zeitzone. Der Vergleich verwendet `cameraCreationTime` nur mit Zeitzone. Dateiänderungszeiten und lokale Kamerazeiten ohne Zeitzone bleiben außer Betracht.
 - **Fluggruppierung** — `--group-by flight` erkennt Flüge anhand aufeinanderfolgender DJI-Clipnummern im selben Ordner, Kamerazeiten mit Zeitzone und naher GPS-Endpunkte. Lücken über 45 Sekunden beginnen einen neuen Flug. Clips nahe der 4-GB-Grenze werden bei zeitlich und räumlich lückenlosem Anschluss verbunden. Gruppiertes JSON liefert Einträge `{ flightId, clips }`. Jeder Clip enthält `splitFromKey` (kanonischer Archivpfadschlüssel des Vorgängers, unter Windows kleingeschrieben, oder `null`).

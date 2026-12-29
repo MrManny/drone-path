@@ -221,13 +221,14 @@ drone-path archive scan <dirs...> [options]
 | `--recurse` | Include subfolders when scanning `<dirs...>`. |
 | `--prune` | Remove missing recordings in the scanned folders from the index. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
-| `--json` | Write one JSON record per clip to stdout in path order (NDJSON). |
+| `--json` | Write one lean JSON record per clip to stdout in path order (NDJSON). |
+| `--fields <list>` | Requires `--json`. Comma-separated fields to include (`path`, `mediaType`, `size`, `mtimeMs`, `status`, `video`, `video.*`, `photo`, `cameraCreationTime`, `telemetry`, `bbox`, `track`, `error`), or `all` for full records. |
 
 Drone Path indexes `.mp4` videos and DJI photos (`.jpg`, `.jpeg`, `.dng`). It skips generated `*_map.mp4` overlays and writes progress to stderr.
 
 - **Database locations:** The archive uses a per-user SQLite database at `%LOCALAPPDATA%/drone-path/archive.sqlite` on Windows, `~/Library/Application Support/drone-path/archive.sqlite` on macOS, and `$XDG_DATA_HOME/drone-path/archive.sqlite` on Linux (`~/.local/share/drone-path/archive.sqlite` by default).
 - **Incremental rescans & availability:** Rescans reuse records when the recording and its `.SRT` sidecar are unchanged and retry clips that previously had a scan error. When a clip is missing from a scanned folder, its record stays in the database as `offline`; reconnecting the drive and scanning the same folder marks it `online` again, while `--prune` removes missing clips in the scanned folders.
-- **Indexed data:** Each record reports the canonical path, file size and modification time, media type and metadata, and a status of `ok`, `no-telemetry`, `no-gps`, or `error`. If present, `cameraCreationTime` holds the original, unverified camera tag. For videos with GPS fixes, the index stores bounding boxes, overview tracks (up to 60 vertices), detail tracks (up to 500 vertices), ~1-second GPS samples (with clip-relative `tSec`), estimated camera footprints (for DVTM clips), and kinematic shot segments.
+- **Indexed data & lean JSON:** By default, `archive scan --json` emits lean records containing `path`, `mediaType`, `cameraCreationTime`, and compact `video` (`{ durationSec, width, height }` or `null`), skipping stored tracks. Pass `--fields <list>` to include `status`, `size`, `mtimeMs`, `telemetry`, `bbox`, `track`, `photo`, `error`, or `video.*` subfields (`fps`, `frames`, `durationSec`, `width`, `height`), or `--fields all` for full records. For videos with GPS fixes, the index stores bounding boxes, overview tracks (up to 60 vertices), detail tracks (up to 500 vertices), ~1-second GPS samples (with clip-relative `tSec`), estimated camera footprints (for DVTM clips), and kinematic shot segments.
 - **Photos:** The scanner reads DJI XMP first and falls back to EXIF GPS. A geotagged photo has one position at `tSec: 0`. Scanning photos needs neither FFmpeg nor an SRT file.
 
 ### Query the recording library
@@ -254,6 +255,7 @@ Options for `drone-path archive list`:
 | `--group-by flight` | Group matching clips into inferred flights in recording order. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
+| `--fields <list>` | Requires `--json`. Comma-separated clip fields (or dotted `video.*` subfields) to include, or `all` for full clip records. |
 
 Options for `drone-path archive near <lat,lon>`:
 
@@ -265,6 +267,7 @@ Options for `drone-path archive near <lat,lon>`:
 | `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
+| `--fields <list>` | Requires `--json`. Comma-separated `clip` fields (or dotted `video.*` subfields) to include, or `all` for full clip records. |
 
 Options for `drone-path archive shots-at <lat,lon>`:
 
@@ -279,6 +282,9 @@ Options for `drone-path archive shots-at <lat,lon>`:
 | `--tag <tag>` | Require an exact tag, ignoring case. Repeat to require every listed tag. |
 | `--archive-db <path>` | Override the per-user SQLite database path. |
 | `--json` | Write a JSON array to stdout (`[]` when nothing matches). |
+| `--fields <list>` | Requires `--json`. Comma-separated `clip` fields (or dotted `video.*` subfields) to include, or `all` for full clip records. |
+
+- **Lean JSON & `--fields`:** By default, `archive list --json`, `archive near --json`, and `archive shots-at --json` project each clip to `path`, `mediaType`, `availability`, `cameraCreationTime`, `tags`, and compact `video` (`{ durationSec, width, height }` or `null`, plus `splitFromKey` under `--group-by flight`), keeping all top-level flight, segment, near-hit, and shot fields intact. Pass `--fields <list>` to select specific fields (`telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey` when grouped, or dotted `video.durationSec`, `video.width`, `video.height`, `video.fps`, `video.frames`), or `--fields all` for complete clip records including `track`. `--fields` is rejected without `--json`.
 
 - **Date bounds:** `--after` and `--before` accept `YYYY-MM-DD` at midnight UTC or an ISO timestamp with an explicit time zone. They compare `cameraCreationTime` only when the tag includes a time zone; file modification times and untagged local camera timestamps do not participate.
 - **Flight grouping:** `--group-by flight` infers flights from consecutive DJI clip numbers in the same folder, zoned camera tags, and nearby GPS endpoints (gaps over 45 seconds start a new flight; clips near the 4 GB split limit link when time and position are continuous). Grouped JSON returns `{ flightId, clips }` entries where each clip includes `splitFromKey` (the predecessor's canonical archive path key, lowercase on Windows, or `null`).

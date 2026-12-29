@@ -8,6 +8,7 @@ import { updateArchiveClipTags } from 'drone-path-archive/query';
 import { analyzeArchiveSharpness } from 'drone-path-archive/sharpness';
 import type { SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 
+import { fieldsNeedTrack, projectScanRecord, resolveArchiveFieldSelection } from './archive-fields.js';
 import { addArchiveQueries, archiveCommand } from './archive-query-cli.js';
 import { requiredTools, withInterrupt } from './long-running.js';
 import { integerInRange, unitInterval } from './option-parsers.js';
@@ -22,19 +23,26 @@ export async function runArchive(argv: string[]): Promise<void> {
     .option('--recurse', 'include subfolders')
     .option('--prune', 'remove missing recordings from the index')
     .option('--json', 'write one JSON record per clip to stdout')
+    .option('--fields <list>', 'comma-separated record fields to include in JSON output, or all')
     .action(async (dirs: string[]) => {
-      const { recurse, json, archiveDb, prune } = scan.opts<{
-        recurse?: boolean; json?: boolean; archiveDb?: string; prune?: boolean;
+      const { recurse, json, archiveDb, prune, fields } = scan.opts<{
+        recurse?: boolean; json?: boolean; archiveDb?: string; prune?: boolean; fields?: string;
       }>();
+      const selection = resolveArchiveFieldSelection(fields, json, 'scan');
+      const wantsTrack = Boolean(json) && fieldsNeedTrack(selection);
       await withInterrupt('archive scan canceled', async (signal) => {
         const records = await scanArchive(dirs, {
-          db: archiveDbPath(archiveDb), recurse, prune, signal, omitTracks: !json,
+          db: archiveDbPath(archiveDb), recurse, prune, signal, omitTracks: !wantsTrack,
           getTools: () => requiredTools({ ffmpeg: null, ffprobe: null }, signal),
           onRecord: (record) => {
             process.stderr.write(`[drone-path] ${record.status}: ${record.path}\n`);
           },
         });
-        if (json) for (const record of records) fs.writeSync(1, JSON.stringify(record) + '\n');
+        if (json) {
+          for (const record of records) {
+            fs.writeSync(1, JSON.stringify(projectScanRecord(record, selection)) + '\n');
+          }
+        }
         process.stderr.write(`[drone-path] scanned ${records.length} recording(s)\n`);
       });
     });

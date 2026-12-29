@@ -24,6 +24,13 @@ import type { SharpnessAnalysisMode } from 'drone-path-core/sharpness';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 
+import {
+  fieldsNeedTrack,
+  projectArchiveClip,
+  projectArchiveFlight,
+  projectArchiveMatch,
+  resolveArchiveFieldSelection,
+} from './archive-fields.js';
 import { decimal, integerInRange, unitInterval } from './option-parsers.js';
 import { formatSharpness } from './sharpness-format.js';
 import {
@@ -34,6 +41,7 @@ import type { MediaTypeFilter } from './media-type.js';
 interface QueryOptions {
   archiveDb?: string;
   json?: boolean;
+  fields?: string;
 }
 
 interface ShotFilterOptions {
@@ -129,6 +137,7 @@ export function archiveCommand(command: Command): Command {
 function queryOptions(command: Command): Command {
   return archiveCommand(command)
     .option('--json', 'write a JSON array to stdout')
+    .option('--fields <list>', 'comma-separated clip fields to include in JSON output, or all')
     .option('--tag <tag>', 'require an exact case-insensitive tag (repeatable)', (tag: string, tags: string[] = []) => [
       ...tags, tag,
     ]);
@@ -177,12 +186,18 @@ export function addArchiveQueries(program: Command): void {
   listFilters(queryOptions(program.command('list').description('List indexed recordings.')))
     .addOption(new Option('--group-by <kind>', 'group matching clips into flights').choices(['flight']))
     .action((options: ListOptions) => {
+      const selection = resolveArchiveFieldSelection(
+        options.fields,
+        options.json,
+        options.groupBy === 'flight' ? 'flight' : 'clip',
+      );
+      const includeTrack = Boolean(options.json) && fieldsNeedTrack(selection);
       const db = archiveDbPath(options.archiveDb);
       const filters = listOptions(options);
       assertSegmentFiltersAllowVideo(options);
       if (options.groupBy === 'flight') {
-        const flights = listArchiveFlights(db, filters);
-        if (options.json) writeJson(flights);
+        const flights = listArchiveFlights(db, filters, { includeTrack });
+        if (options.json) writeJson(flights.map((flight) => projectArchiveFlight(flight, selection)));
         else for (const { flightId, name, clips } of flights) {
           const header = name ? `Flight ${name} (${flightId})` : `Flight ${flightId}`;
           process.stdout.write(`${header}\n`);
@@ -194,8 +209,8 @@ export function addArchiveQueries(program: Command): void {
         return;
       }
       if (options.segmentType !== undefined || options.minSmoothness !== undefined) {
-        const segments = listArchiveSegments(db, filters);
-        if (options.json) writeJson(segments);
+        const segments = listArchiveSegments(db, filters, includeTrack);
+        if (options.json) writeJson(segments.map((segment) => projectArchiveMatch(segment, selection)));
         else for (const segment of segments) {
           const exposure = segment.exposureStable ? 'stable' : 'exposure-shift';
           process.stdout.write(
@@ -206,8 +221,8 @@ export function addArchiveQueries(program: Command): void {
         }
         return;
       }
-      const clips = listArchive(db, filters);
-      if (options.json) writeJson(clips);
+      const clips = listArchive(db, filters, { includeTrack });
+      if (options.json) writeJson(clips.map((clip) => projectArchiveClip(clip, selection)));
       else for (const clip of clips) process.stdout.write(`[${clip.availability}] ${clip.path}\n`);
     });
 
@@ -221,11 +236,14 @@ export function addArchiveQueries(program: Command): void {
     .option('--include-gaze', 'also match points inside estimated camera ground footprints')
     .addOption(mediaTypeOption())
     .action((location: LatLon, options: QueryOptions & { radius: number; includeGaze?: boolean; tag?: string[]; mediaType?: MediaTypeFilter }) => {
+      const selection = resolveArchiveFieldSelection(options.fields, options.json, 'clip');
+      const includeTrack = Boolean(options.json) && fieldsNeedTrack(selection);
       const hits = nearArchive(archiveDbPath(options.archiveDb), location, {
         radiusM: options.radius, includeGaze: options.includeGaze, tags: options.tag,
+        includeTrack,
         mediaType: resolveMediaType(options.mediaType),
       });
-      if (options.json) writeJson(hits);
+      if (options.json) writeJson(hits.map((hit) => projectArchiveMatch(hit, selection)));
       else for (const hit of hits) {
         const label = hit.matchType === 'gaze' ? 'in camera view' : `${hit.distanceM.toFixed(1)} m`;
         process.stdout.write(`${label} at ${hit.tSec.toFixed(2)} s [${hit.clip.availability}] ${hit.clip.path}\n`);
@@ -245,14 +263,17 @@ export function addArchiveQueries(program: Command): void {
         .default('duration'),
     )
     .action((location: LatLon, options: ShotsAtOptions) => {
+      const selection = resolveArchiveFieldSelection(options.fields, options.json, 'clip');
+      const includeTrack = Boolean(options.json) && fieldsNeedTrack(selection);
       const queryOpts: ShotsAtPointOptions = {
         sortBy: options.sort,
+        includeTrack,
         ...(options.minDuration !== undefined ? { minDurationSec: options.minDuration } : {}),
         ...shotFilterOptions(options),
       };
       const matches = findShotsAtPoint(archiveDbPath(options.archiveDb), location, queryOpts);
       if (options.json) {
-        writeJson(matches);
+        writeJson(matches.map((match) => projectArchiveMatch(match, selection)));
         return;
       }
       for (const match of matches) {

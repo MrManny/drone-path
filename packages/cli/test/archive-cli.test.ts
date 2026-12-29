@@ -139,10 +139,11 @@ it('queries continuous shots-at matches offline from SQLite with filtering, sort
   expect(output.mock.calls).toEqual([['[]\n']]);
 });
 
-it('routes archive scan to the scanner and sends only NDJSON to stdout', async () => {
+it('routes archive scan to the scanner and sends lean NDJSON to stdout by default', async () => {
   const record = {
-    path: 'test.mp4', status: 'no-telemetry' as const, size: 10, mtimeMs: 1,
-    video: null, cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
+    path: 'test.mp4', mediaType: 'video' as const, status: 'no-telemetry' as const, size: 10, mtimeMs: 1,
+    video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 300, width: 1920, height: 1080, durationSec: 10 },
+    cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
   };
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(scanArchive).mockImplementation(async (_dirs, options) => {
@@ -159,15 +160,73 @@ it('routes archive scan to the scanner and sends only NDJSON to stdout', async (
   ]);
 
   expect(scanArchive).toHaveBeenCalledWith(['dir1', 'dir2'], expect.objectContaining({
-    db: path.resolve('test.sqlite'), recurse: true, prune: true,
+    db: path.resolve('test.sqlite'), recurse: true, prune: true, omitTracks: true,
   }));
   expect(requireFfmpegTools).not.toHaveBeenCalled();
-  expect(output.mock.calls).toEqual([[1, JSON.stringify(record) + '\n']]);
+  expect(output.mock.calls).toEqual([[1, JSON.stringify({
+    path: 'test.mp4',
+    mediaType: 'video',
+    cameraCreationTime: null,
+    video: { durationSec: 10, width: 1920, height: 1080 },
+  }) + '\n']]);
   expect(error.mock.calls).toEqual([
     ['[drone-path] no-telemetry: test.mp4\n'],
     ['[drone-path] scanned 1 recording(s)\n'],
   ]);
   expect(process.listenerCount('SIGINT')).toBe(before);
+});
+
+it('supports --fields, --fields track, and --fields all on archive scan and rejects --fields without --json', async () => {
+  const record = {
+    path: 'test.mp4', mediaType: 'video' as const, status: 'ok' as const, size: 10, mtimeMs: 1,
+    video: { fps: { num: 30, den: 1, value: 30, str: '30' }, frames: 300, width: 1920, height: 1080, durationSec: 10 },
+    cameraCreationTime: '2026-06-15T10:00:00Z',
+    telemetry: { source: 'srt' as const, method: 'srt-cues' as const, fixCount: 2, noLock: 0, trackDistanceM: 42 },
+    bbox: { minLat: 46, minLon: 14, maxLat: 46.01, maxLon: 14.01 },
+    track: [[{ lat: 46, lon: 14, tSec: 0 }, { lat: 46.01, lon: 14.01, tSec: 10 }]],
+    error: null,
+  };
+  vi.mocked(scanArchive).mockResolvedValue([record]);
+  const output = vi.spyOn(fs, 'writeSync').mockReturnValue(0);
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+  await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'path,status,video.fps']);
+  expect(scanArchive).toHaveBeenLastCalledWith(['dir1'], expect.objectContaining({ omitTracks: true }));
+  expect(output.mock.calls).toEqual([[1, JSON.stringify({
+    path: 'test.mp4',
+    status: 'ok',
+    video: { fps: record.video.fps },
+  }) + '\n']]);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'path,track']);
+  expect(scanArchive).toHaveBeenLastCalledWith(['dir1'], expect.objectContaining({ omitTracks: false }));
+  expect(output.mock.calls).toEqual([[1, JSON.stringify({ path: 'test.mp4', track: record.track }) + '\n']]);
+
+  output.mockClear();
+  await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'all']);
+  expect(scanArchive).toHaveBeenLastCalledWith(['dir1'], expect.objectContaining({ omitTracks: false }));
+  expect(output.mock.calls).toEqual([[1, JSON.stringify(record) + '\n']]);
+
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const priorExit = process.exitCode;
+  try {
+    vi.mocked(scanArchive).mockClear();
+    process.exitCode = 0;
+    await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--fields', 'path']);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: --fields requires --json\n');
+    expect(scanArchive).not.toHaveBeenCalled();
+
+    stderr.mockClear();
+    process.exitCode = 0;
+    await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'availability']);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: unknown --fields field: availability\n');
+    expect(scanArchive).not.toHaveBeenCalled();
+  } finally {
+    process.exitCode = priorExit;
+  }
 });
 
 it('routes archive analyze-sharpness with options and writes JSON summary to stdout', async () => {

@@ -1,7 +1,7 @@
 ---
 name: drone-path
 metadata:
-  version: "2.8.2"
+  version: "3.0.0"
 description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
@@ -142,6 +142,8 @@ moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
 | `extract-frame`, `archive list` | One array |
 | `archive near`, `archive shots-at` | One array; the recording is under `clip` |
 | `archive analyze-sharpness`, `archive sharpness`, `contact-sheet` | One object |
+
+By default, `archive list --json`, `archive near --json`, and `archive shots-at --json` emit lean clip objects (`path`, `mediaType`, `availability`, `cameraCreationTime`, `tags`, and compact `video: { durationSec, width, height }` or `null`, plus `splitFromKey` under `--group-by flight`; `archive scan --json` omits `availability` and `tags`). Top-level flight, segment, near-hit, and shot fields stay intact. Pass `--fields <list>` (such as `--fields path,telemetry,video.fps`) to opt into extra fields (`telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey`, or `video.*` subfields `durationSec`, `width`, `height`, `fps`, `frames`), or `--fields all` for full records. `--fields` requires `--json`.
 
 See the [Drone Path CLI manual](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md)
 for all options, MCP tool schemas, and output formats.
