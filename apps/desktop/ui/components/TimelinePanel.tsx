@@ -144,8 +144,10 @@ export function TimelinePanel({
     input.value = String(index);
     seek(input, index);
   };
-  const ticks = fitted ? timelineTicks(durationSec) : timelineViewportTicks(view, fps);
-  const ruler = (
+  // Hover moves re-render the panel at pointer rate; keep hover-independent subtrees stable.
+  const ruler = useMemo(() => {
+    const ticks = fitted ? timelineTicks(durationSec) : timelineViewportTicks(view, fps);
+    return (
       <div className="ruler" ref={rulerRef}>
         {ticks.map((tick) => {
           const pct = timelinePercent(view, tick * fps);
@@ -164,10 +166,15 @@ export function TimelinePanel({
           );
         })}
       </div>
+    );
+  }, [fitted, durationSec, view, fps, rulerRef, locale]);
+  const filmstrip = useMemo(
+    () => (disabled || offline || !src ? null : <Filmstrip src={src} frames={frames} fps={fps} view={fitted ? undefined : view} />),
+    [disabled, offline, src, frames, fps, fitted, view],
   );
   const track = (
       <div className="track">
-        {disabled || offline || !src ? null : <Filmstrip src={src} frames={frames} fps={fps} view={fitted ? undefined : view} />}
+        {filmstrip}
         {!hasPlot && playhead}
         <input
           ref={scrubRef}
@@ -194,6 +201,76 @@ export function TimelinePanel({
         />
       </div>
   );
+
+  const shots = data?.shots;
+  const shotsLane = useMemo(() => {
+    if (!shots || shots.length === 0) return null;
+    const percentAt = (valueTime: number) => Math.max(0, Math.min(100, timelinePercent(view, valueTime * fps)));
+    return (
+      <div
+        ref={shotsLaneRef}
+        className="timeline-lane timeline-shots"
+        role="group"
+        aria-label={t('timelinePanel.shots')}
+      >
+        <span className="timeline-lane-label" aria-hidden="true">{t('timelinePanel.shots')}</span>
+        {shots.map((shot, index) => {
+          const { type, startSec, endSec: shotEndSec } = shot;
+          const label = shotLabel(type, t);
+          const left = percentAt(startSec);
+          const width = percentAt(shotEndSec) - left;
+          if (width <= 0) return null;
+          const { mode, borderInlineEndWidthPx } = shotSegmentLayout(width, shotsLaneWidth, label);
+          const precedingFrame = Math.floor(startSec * fps);
+          const startFrame = precedingFrame / fps < startSec ? precedingFrame + 1 : precedingFrame;
+          const meta = shotMetadataReadouts(shot, t, locale);
+          const descId = `${shotIdPrefix}-shot-desc-${index}`;
+          const modeClass =
+            mode === 'full' ? styles.shotFull : mode === 'icon' ? styles.shotIcon : styles.shotCompact;
+          return (
+            <span key={index} className="timeline-shot-wrap">
+              <button
+                type="button"
+                className={`timeline-shot ${styles.shotButton} ${modeClass}`}
+                data-shot={type}
+                data-mode={mode}
+                data-active={index === activeShotIndex ? 'true' : undefined}
+                aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec, locale) })}
+                aria-describedby={descId}
+                style={{
+                  left: `${left}%`,
+                  width: `${width}%`,
+                  borderInlineEndWidth:
+                    borderInlineEndWidthPx !== undefined ? `${borderInlineEndWidthPx}px` : undefined,
+                }}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'touch') return;
+                  setHoveredShotIndex(index);
+                }}
+                onPointerLeave={() => setHoveredShotIndex((prev) => (prev === index ? null : prev))}
+                onFocus={() => setFocusedShotIndex(index)}
+                onBlur={() => setFocusedShotIndex((prev) => (prev === index ? null : prev))}
+                onClick={() => scrubTo?.(startFrame)}
+              >
+                {mode !== 'compact' ? (
+                  <ShotMotionIcon type={type} className={styles.motionIcon} />
+                ) : null}
+                {mode === 'full' ? <span className={styles.shotLabel}>{label}</span> : null}
+              </button>
+              <span id={descId} className="sr-only">
+                {t('timelinePanel.shotAccessibleDetails', {
+                  type: meta.type,
+                  range: meta.range,
+                  smoothness: meta.smoothness,
+                  exposure: meta.exposure,
+                })}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  }, [shots, view, fps, shotsLaneWidth, activeShotIndex, t, locale, shotIdPrefix, scrubTo]);
 
   const highlightLeft = highlightRange && fps > 0 ? percentAt(highlightRange.startSec) : 0;
   const highlightRight = highlightRange && fps > 0 ? percentAt(highlightRange.endSec) : 0;
@@ -321,70 +398,7 @@ export function TimelinePanel({
           ) : null}
           {ruler}
           {track}
-          {data && data.shots.length > 0 && (
-            <div
-              ref={shotsLaneRef}
-              className="timeline-lane timeline-shots"
-              role="group"
-              aria-label={t('timelinePanel.shots')}
-            >
-              <span className="timeline-lane-label" aria-hidden="true">{t('timelinePanel.shots')}</span>
-              {data.shots.map((shot, index) => {
-                const { type, startSec, endSec: shotEndSec } = shot;
-                const label = shotLabel(type, t);
-                const left = percentAt(startSec);
-                const width = percentAt(shotEndSec) - left;
-                if (width <= 0) return null;
-                const { mode, borderInlineEndWidthPx } = shotSegmentLayout(width, shotsLaneWidth, label);
-                const precedingFrame = Math.floor(startSec * fps);
-                const startFrame = precedingFrame / fps < startSec ? precedingFrame + 1 : precedingFrame;
-                const meta = shotMetadataReadouts(shot, t, locale);
-                const descId = `${shotIdPrefix}-shot-desc-${index}`;
-                const modeClass =
-                  mode === 'full' ? styles.shotFull : mode === 'icon' ? styles.shotIcon : styles.shotCompact;
-                return (
-                  <span key={index} className="timeline-shot-wrap">
-                    <button
-                      type="button"
-                      className={`timeline-shot ${styles.shotButton} ${modeClass}`}
-                      data-shot={type}
-                      data-mode={mode}
-                      data-active={index === activeShotIndex ? 'true' : undefined}
-                      aria-label={t('timelinePanel.seekShot', { label, time: timelineTime(startSec, locale) })}
-                      aria-describedby={descId}
-                      style={{
-                        left: `${left}%`,
-                        width: `${width}%`,
-                        borderInlineEndWidth:
-                          borderInlineEndWidthPx !== undefined ? `${borderInlineEndWidthPx}px` : undefined,
-                      }}
-                      onPointerEnter={(event) => {
-                        if (event.pointerType === 'touch') return;
-                        setHoveredShotIndex(index);
-                      }}
-                      onPointerLeave={() => setHoveredShotIndex((prev) => (prev === index ? null : prev))}
-                      onFocus={() => setFocusedShotIndex(index)}
-                      onBlur={() => setFocusedShotIndex((prev) => (prev === index ? null : prev))}
-                      onClick={() => scrubTo?.(startFrame)}
-                    >
-                      {mode !== 'compact' ? (
-                        <ShotMotionIcon type={type} className={styles.motionIcon} />
-                      ) : null}
-                      {mode === 'full' ? <span className={styles.shotLabel}>{label}</span> : null}
-                    </button>
-                    <span id={descId} className="sr-only">
-                      {t('timelinePanel.shotAccessibleDetails', {
-                        type: meta.type,
-                        range: meta.range,
-                        smoothness: meta.smoothness,
-                        exposure: meta.exposure,
-                      })}
-                    </span>
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          {shotsLane}
           {(data?.lanes ?? []).map(({ metric }, index) => {
             const isCenterDistance = metric === 'centerDistance';
             return (
