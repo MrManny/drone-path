@@ -333,7 +333,7 @@ export async function extractKeyframes(
   const planned = targets.map(({ tSec, frame }) => {
     const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
     options.validateOutPath?.(outPath);
-    return { tSec, frame, outPath };
+    return { tSec, frame, outPath, existedBefore: fs.existsSync(outPath) };
   });
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -407,6 +407,18 @@ export async function extractKeyframes(
     telemetryTask,
     ...Array.from({ length: poolSize }, () => worker()),
   ]);
+
+  if (hasError || options.signal?.aborted) {
+    for (const { outPath, existedBefore } of planned) {
+      if (!existedBefore) {
+        try {
+          fs.rmSync(outPath, { force: true });
+        } catch {
+          // Best-effort cleanup of newly written frames on failure or cancellation.
+        }
+      }
+    }
+  }
 
   if (hasError) {
     if (options.signal?.aborted) {

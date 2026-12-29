@@ -615,4 +615,40 @@ describe('extractKeyframes', () => {
     expect(err?.message).toContain('--ffmpeg/--ffprobe');
     expect(err?.cause).toBe(enoent);
   });
+
+  it('removes newly written keyframes when overlapped telemetry loading fails', async () => {
+    const dir = tmpDir();
+    const outDir = path.join(dir, 'frames');
+    const videoPath = path.join(dir, 'clip.mp4');
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+
+    let rejectTelemetry!: (err: Error) => void;
+    let writtenPath = '';
+    vi.mocked(telemetry.loadTelemetrySamples).mockImplementation(
+      () => new Promise<SourceSamples | null>((_resolve, reject) => {
+        rejectTelemetry = reject;
+      }),
+    );
+    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+      writtenPath = args[args.length - 1];
+      fs.writeFileSync(writtenPath, 'jpeg');
+      return { stdout: '', stderr: '' };
+    });
+
+    const promise = extractKeyframes(videoPath, {
+      at: [{ kind: 'time', tSec: 1 }],
+      outDir,
+      includeTelemetry: true,
+      tools,
+    });
+
+    await vi.waitFor(() => expect(writtenPath).not.toBe(''));
+    expect(fs.existsSync(writtenPath)).toBe(true);
+    rejectTelemetry(new Error('corrupted cam meta'));
+
+    await expect(promise).rejects.toThrow('corrupted cam meta');
+    expect(fs.existsSync(writtenPath)).toBe(false);
+  });
 });
