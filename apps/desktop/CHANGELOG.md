@@ -1,5 +1,9 @@
 # drone-path-desktop
 
+## 2.8.1
+
+No changes in this release.
+
 ## 2.8.0
 
 - **New:** Filter Atlas by **Photos** or **Videos**. Zoom in to see individual
