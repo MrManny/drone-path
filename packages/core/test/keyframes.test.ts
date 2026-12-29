@@ -651,4 +651,39 @@ describe('extractKeyframes', () => {
     await expect(promise).rejects.toThrow('corrupted cam meta');
     expect(fs.existsSync(writtenPath)).toBe(false);
   });
+
+  it('does not delete unstarted planned outputs or pre-existing dangling symlinks on failure', async () => {
+    const dir = tmpDir();
+    const outDir = path.join(dir, 'frames');
+    fs.mkdirSync(outDir, { recursive: true });
+    const videoPath = path.join(dir, 'clip.mp4');
+    const danglingPath = path.join(outDir, 'clip_f0_0ms.jpg');
+    fs.symlinkSync(path.join(dir, 'missing-target.jpg'), danglingPath);
+    const externalPath = path.join(outDir, 'clip_f60_2000ms.jpg');
+
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(1);
+    vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
+      probeFixture({ frames: 90, durationSec: 3, width: 1280, height: 720 }),
+    );
+    vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
+    vi.mocked(execTool.runTool).mockImplementationOnce(async () => {
+      // Simulate another run creating the later planned path before this run starts it.
+      fs.writeFileSync(externalPath, 'other-run');
+      throw new Error('ffmpeg failed');
+    });
+
+    await expect(
+      extractKeyframes(videoPath, {
+        at: [
+          { kind: 'time', tSec: 0 },
+          { kind: 'time', tSec: 2 },
+        ],
+        outDir,
+        tools,
+      }),
+    ).rejects.toThrow(/ffmpeg failed/);
+
+    expect(fs.lstatSync(danglingPath).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(externalPath)).toBe(true);
+  });
 });

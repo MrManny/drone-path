@@ -307,6 +307,15 @@ async function extractSingleFrame(
   return result;
 }
 
+function entryExists(targetPath: string): boolean {
+  try {
+    fs.lstatSync(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function extractKeyframes(
   videoPath: string,
   options: ExtractKeyframesOptions,
@@ -333,7 +342,7 @@ export async function extractKeyframes(
   const planned = targets.map(({ tSec, frame }) => {
     const outPath = allocateOutPath(outDir, stem, frame, tSec, usedPaths);
     options.validateOutPath?.(outPath);
-    return { tSec, frame, outPath, existedBefore: fs.existsSync(outPath) };
+    return { tSec, frame, outPath, existedBefore: entryExists(outPath) };
   });
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -376,6 +385,7 @@ export async function extractKeyframes(
       );
 
   const rawResults = new Array<ExtractedFrameRaw>(planned.length);
+  const attemptedPaths = new Set<string>();
   let nextIndex = 0;
 
   const worker = async (): Promise<void> => {
@@ -383,6 +393,7 @@ export async function extractKeyframes(
       const index = nextIndex++;
       if (index >= planned.length) return;
       const { tSec, frame, outPath } = planned[index];
+      attemptedPaths.add(outPath);
       try {
         rawResults[index] = await extractSingleFrame(videoPath, {
           tSec,
@@ -410,7 +421,7 @@ export async function extractKeyframes(
 
   if (hasError || options.signal?.aborted) {
     for (const { outPath, existedBefore } of planned) {
-      if (!existedBefore) {
+      if (!existedBefore && attemptedPaths.has(outPath)) {
         try {
           fs.rmSync(outPath, { force: true });
         } catch {
