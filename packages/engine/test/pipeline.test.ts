@@ -517,6 +517,292 @@ describe('tool threading', () => {
   });
 });
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('runBatch skip-existing concurrency', () => {
+  it('does not run skip checks when skipExisting is false or videos is empty', async () => {
+    let checks = 0;
+    const deps = stubDeps({
+      outputMatchesSource: async () => {
+        checks++;
+        return true;
+      },
+    });
+    const nonSkip = await runBatch(
+      [path.join('clips', 'a.mp4'), path.join('clips', 'b.mp4')],
+      testConfig({ skipExisting: false }),
+      () => {},
+      () => {},
+      { deps },
+    );
+    const empty = await runBatch(
+      [],
+      testConfig({ skipExisting: true }),
+      () => {},
+      () => {},
+      { deps },
+    );
+    expect(checks).toBe(0);
+    expect(nonSkip).toEqual({ ok: 2, skipped: 0, failed: 0 });
+    expect(empty).toEqual({ ok: 0, skipped: 0, failed: 0 });
+  });
+
+  it('bounds skip-check concurrency to 4 across more than 4 recordings', async () => {
+    const videos = Array.from({ length: 10 }, (_, i) => path.join('clips', `clip${i}.mp4`));
+    const gates = new Map<string, ReturnType<typeof deferred<boolean>>>();
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const deps = stubDeps({
+      outputMatchesSource: async (_tools, src) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        const gate = deferred<boolean>();
+        gates.set(src, gate);
+        try {
+          return await gate.promise;
+        } finally {
+          inFlight--;
+        }
+      },
+    });
+
+    const pending = runBatch(
+      videos,
+      testConfig({ skipExisting: true }),
+      () => {},
+      () => {},
+      { deps },
+    );
+
+    // Wait for the initial pool of 4 workers to enter outputMatchesSource.
+    await vi.waitFor(() => expect(gates.size).toBe(4));
+    expect(inFlight).toBe(4);
+    expect(maxInFlight).toBe(4);
+
+    // Release checks one by one as new slots open until all 10 complete.
+    for (let i = 0; i < videos.length; i++) {
+      await vi.waitFor(() => expect(gates.has(videos[i])).toBe(true));
+      gates.get(videos[i])!.resolve(true);
+    }
+
+    const result = await pending;
+    expect(result).toEqual({ ok: 0, skipped: 10, failed: 0 });
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(4);
+  });
+
+  it('preserves deterministic log, collision warning, and emit order when later checks finish first', async () => {
+    const videos = [
+      path.join('a', 'clip.mp4'),
+      path.join('b', 'clip.mp4'),
+      path.join('c', 'render.mp4'),
+      path.join('d', 'fail.mp4'),
+      path.join('e', 'last.mp4'),
+    ];
+    const gates = new Map<string, ReturnType<typeof deferred<boolean>>>();
+    const deps = stubDeps({
+      outputMatchesSource: async (_tools, src) => {
+        const gate = deferred<boolean>();
+        gates.set(src, gate);
+        return gate.promise;
+      },
+    });
+    const logs: string[] = [];
+    const emitted: RecordingSummary[] = [];
+
+    const pending = runBatch(
+      videos,
+      testConfig({ skipExisting: true }),
+      (msg) => logs.push(msg),
+      (summary) => emitted.push(summary),
+      { deps },
+    );
+
+    await vi.waitFor(() => expect(gates.size).toBe(4));
+    // Resolve in reverse order among the first 4, then the 5th once a slot opens.
+    gates.get(videos[3])!.reject(new Error('cannot probe source fail.mp4', { cause: { code: 1 } }));
+    gates.get(videos[2])!.resolve(false);
+    gates.get(videos[1])!.resolve(true);
+    gates.get(videos[0])!.resolve(true);
+    await vi.waitFor(() => expect(gates.has(videos[4])).toBe(true));
+    gates.get(videos[4])!.resolve(true);
+
+    const result = await pending;
+    expect(result).toEqual({ ok: 1, skipped: 3, failed: 1 });
+    expect(emitted.map((s) => [path.basename(s.video), path.basename(s.out), s.status])).toEqual([
+      ['clip.mp4', 'clip_map.mp4', 'skipped'],
+      ['clip.mp4', 'clip_map-2.mp4', 'skipped'],
+      ['render.mp4', 'render_map.mp4', 'ok'],
+      ['fail.mp4', 'fail_map.mp4', 'error'],
+      ['last.mp4', 'last_map.mp4', 'skipped'],
+    ]);
+    expect(logs.filter((l) => l.startsWith('===') || l.startsWith('warning:') || /^(SKIP|OK|ERROR)\s/.test(l))).toEqual([
+      '=== clip.mp4 ===',
+      expect.stringMatching(/^SKIP\s.*clip_map\.mp4/),
+      '=== clip.mp4 ===',
+      'warning: output name collision for clip.mp4 - writing clip_map-2.mp4 instead',
+      expect.stringMatching(/^SKIP\s.*clip_map-2\.mp4/),
+      '=== render.mp4 ===',
+      expect.stringMatching(/^OK\s.*render_map\.mp4/),
+      '=== fail.mp4 ===',
+      'ERROR  fail.mp4: cannot probe source fail.mp4',
+      '=== last.mp4 ===',
+      expect.stringMatching(/^SKIP\s.*last_map\.mp4/),
+    ]);
+  });
+
+  it('handles mixed skip, render, and per-clip errors without stopping remaining checks', async () => {
+    const videos = Array.from({ length: 6 }, (_, i) => path.join('clips', `v${i}.mp4`));
+    const checked: string[] = [];
+    const rendered: string[] = [];
+    const deps = stubDeps({
+      outputMatchesSource: async (_tools, src) => {
+        checked.push(path.basename(src));
+        if (src.endsWith('v1.mp4')) {
+          throw new Error('cannot probe source v1.mp4', { cause: { code: 1 } });
+        }
+        return src.endsWith('v0.mp4') || src.endsWith('v3.mp4') || src.endsWith('v5.mp4');
+      },
+      renderVideo: async (opts) => {
+        rendered.push(path.basename(opts.outPath));
+        return { profile: { captureMs: 0, emitMs: 0 } };
+      },
+    });
+    const emitted: RecordingSummary[] = [];
+
+    const result = await runBatch(
+      videos,
+      testConfig({ skipExisting: true }),
+      () => {},
+      (summary) => emitted.push(summary),
+      { deps },
+    );
+
+    expect(checked).toHaveLength(6);
+    expect(rendered).toEqual(['v2_map.mp4', 'v4_map.mp4']);
+    expect(result).toEqual({ ok: 2, skipped: 3, failed: 1 });
+    expect(emitted.map((s) => s.status)).toEqual([
+      'skipped',
+      'error',
+      'ok',
+      'skipped',
+      'ok',
+      'skipped',
+    ]);
+  });
+
+  it.for([
+    ['ENOENT', Object.assign(new Error('spawn ffprobe ENOENT'), { code: 'ENOENT' })],
+    ['EACCES', Object.assign(new Error('spawn ffprobe EACCES'), { code: 'EACCES' })],
+    ['non-numeric exit code', Object.assign(new Error('ffprobe killed'), { code: null })],
+  ] as const)(
+    'stops scheduling new skip checks on fatal %s error without rendering',
+    async ([_label, cause]) => {
+      const videos = Array.from({ length: 8 }, (_, i) => path.join('clips', `v${i}.mp4`));
+      const gates = new Map<string, ReturnType<typeof deferred<boolean>>>();
+      let checks = 0;
+      let renders = 0;
+
+      const deps = stubDeps({
+        outputMatchesSource: async (_tools, src) => {
+          checks++;
+          const gate = deferred<boolean>();
+          gates.set(src, gate);
+          return gate.promise;
+        },
+        renderVideo: async () => {
+          renders++;
+          return { profile: { captureMs: 0, emitMs: 0 } };
+        },
+      });
+      const emitted: RecordingSummary[] = [];
+
+      const pending = runBatch(
+        videos,
+        testConfig({ skipExisting: true }),
+        () => {},
+        (summary) => emitted.push(summary),
+        { deps },
+      );
+
+      await vi.waitFor(() => expect(gates.size).toBe(4));
+      gates.get(videos[0])!.reject(new Error('cannot probe source v0.mp4', { cause }));
+      // Let remaining in-flight checks settle cleanly after fatal error.
+      gates.get(videos[1])!.reject(new Error('cannot probe source v1.mp4', { cause }));
+      gates.get(videos[2])!.resolve(false);
+      gates.get(videos[3])!.reject(new Error('cannot probe source v3.mp4', { cause }));
+
+      const result = await pending;
+      expect(checks).toBe(4);
+      expect(renders).toBe(0);
+      expect(result).toEqual({ ok: 0, skipped: 0, failed: 8 });
+      expect(emitted.every((s) => s.status === 'error')).toBe(true);
+    },
+  );
+
+  it('rejects immediately without starting checks when signal is already aborted', async () => {
+    let checks = 0;
+    const deps = stubDeps({
+      outputMatchesSource: async () => {
+        checks++;
+        return true;
+      },
+    });
+    await expect(
+      runBatch(
+        [VIDEO],
+        testConfig({ skipExisting: true }),
+        () => {},
+        () => {},
+        { deps, signal: AbortSignal.abort() },
+      ),
+    ).rejects.toThrow('render canceled');
+    expect(checks).toBe(0);
+  });
+
+  it('stops scheduling new skip checks and cancels when aborted mid-check', async () => {
+    const videos = Array.from({ length: 8 }, (_, i) => path.join('clips', `v${i}.mp4`));
+    const controller = new AbortController();
+    let checks = 0;
+    let renders = 0;
+
+    const deps = stubDeps({
+      outputMatchesSource: async () => {
+        checks++;
+        return new Promise<boolean>(() => {});
+      },
+      renderVideo: async () => {
+        renders++;
+        return { profile: { captureMs: 0, emitMs: 0 } };
+      },
+    });
+
+    const pending = runBatch(
+      videos,
+      testConfig({ skipExisting: true }),
+      () => {},
+      () => {},
+      { deps, signal: controller.signal },
+    );
+
+    await vi.waitFor(() => expect(checks).toBe(4));
+    controller.abort();
+
+    await expect(pending).rejects.toThrow('render canceled');
+    expect(checks).toBe(4);
+    expect(renders).toBe(0);
+  });
+});
+
 describe('processRecording full-recording render', () => {
   function renderDeps() {
     const calls: { render?: { frames: number }; verify?: number } = {};
