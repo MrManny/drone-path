@@ -112,19 +112,33 @@ export function projectGazeSample(sample: GazeSample, point: LatLon): PointFrami
   };
 }
 
-function hasTelemetryBreakBetween(
-  tPrev: number, tCurr: number, trackSegments: readonly TrackSegmentBounds[],
-): boolean {
+function firstIndexAtLeast(times: readonly number[], target: number, inclusive: boolean): number {
+  let lo = 0;
+  let hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (inclusive ? times[mid] < target : times[mid] <= target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Marks sample `j` when a telemetry break lies between sorted samples `j - 1` and `j`. */
+function telemetryBreaksBefore(times: readonly number[], trackSegments: readonly TrackSegmentBounds[]): boolean[] {
+  const breaks = new Array<boolean>(times.length).fill(false);
   for (let i = 0; i < trackSegments.length - 1; i++) {
     const endPrev = trackSegments[i].maxTSec;
     const startNext = trackSegments[i + 1].minTSec;
+    // On sorted times only the first sample past the boundary can have its predecessor on the other side.
     if (endPrev < startNext) {
-      if (tPrev <= endPrev && tCurr >= startNext) return true;
-    } else if (tPrev < startNext && tCurr > endPrev) {
-      return true;
+      const j = firstIndexAtLeast(times, startNext, true);
+      if (j > 0 && j < times.length && times[j - 1] <= endPrev) breaks[j] = true;
+    } else {
+      const j = firstIndexAtLeast(times, endPrev, false);
+      if (j > 0 && j < times.length && times[j - 1] < startNext) breaks[j] = true;
     }
   }
-  return false;
+  return breaks;
 }
 
 function summarizePointShotRun(run: readonly EvaluatedGazeSample[], segment: KinematicShot): PointShotRange | null {
@@ -205,8 +219,11 @@ export function measureContinuousPointShots(
   const sortedSegments = [...segments].sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
   const sortedTrack = [...trackSegments].sort((a, b) => a.minTSec - b.minTSec || a.maxTSec - b.maxTSec);
   const evaluated = sortedGaze.map((sample) => evaluateGazeSample(sample, point));
+  const roundedTimes = sortedGaze.map((sample) => roundTo(sample.tSec, 3));
+  const breakBefore = telemetryBreaksBefore(sortedGaze.map((sample) => sample.tSec), sortedTrack);
 
   const ranges: PointShotRange[] = [];
+  let startIdx = 0;
   for (const segment of sortedSegments) {
     let run: EvaluatedGazeSample[] = [];
     const flush = () => {
@@ -215,18 +232,20 @@ export function measureContinuousPointShots(
       run = [];
     };
 
-    for (const entry of evaluated) {
-      const roundedT = roundTo(entry.sample.tSec, 3);
-      if (roundedT < segment.startSec) continue;
-      if (roundedT > segment.endSec) break;
+    // Segments are sorted by start, so samples before this one's start precede every later segment too.
+    while (startIdx < evaluated.length && roundedTimes[startIdx] < segment.startSec) startIdx++;
+    for (let j = startIdx; j < evaluated.length; j++) {
+      if (roundedTimes[j] > segment.endSec) break;
+      const entry = evaluated[j];
       if (!entry.inFrame) {
         flush();
         continue;
       }
+      // A non-empty run always ends with sample j - 1, since out-of-frame samples flush it.
       const prev = run.at(-1);
       if (prev) {
         const dt = entry.sample.tSec - prev.sample.tSec;
-        if (dt > MAX_GAZE_CONTINUITY_GAP_SEC || hasTelemetryBreakBetween(prev.sample.tSec, entry.sample.tSec, sortedTrack)) {
+        if (dt > MAX_GAZE_CONTINUITY_GAP_SEC || breakBefore[j]) {
           flush();
         }
       }

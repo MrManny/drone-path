@@ -123,6 +123,38 @@ describe('measureContinuousPointShots', () => {
     ]);
   });
 
+  describe.each([
+    { name: 'a gap between track segments', tracks: [[0, 4.2], [4.6, 10]], expected: [[0, 4], [5, 10]] },
+    { name: 'overlapping track segments', tracks: [[0, 4.8], [4.2, 10]], expected: [[0, 4], [5, 10]] },
+    { name: 'an overlap no sample pair straddles', tracks: [[0, 5.5], [4.5, 10]], expected: [[0, 10]] },
+    { name: 'unsorted track segments with two breaks', tracks: [[6.6, 10], [0, 2.5], [2.7, 6.5]], expected: [[0, 2], [3, 6], [7, 10]] },
+    { name: 'a break before the first sample', tracks: [[-5, -1], [0, 10]], expected: [[0, 10]] },
+  ])('with $name', ({ tracks, expected }) => {
+    it('splits only where consecutive samples straddle a telemetry break', () => {
+      const inCenter = cameraAtFrame(landmark, 0, 0);
+      const gaze = Array.from({ length: 11 }, (_, t) => gazeSampleAt(t, inCenter));
+      const trackSegments = tracks.map(([minTSec, maxTSec]) => ({ minTSec, maxTSec }));
+      const ranges = measureContinuousPointShots(gaze, [shot(0, 10)], trackSegments, landmark);
+      expect(ranges.map(({ startSec, endSec }) => [startSec, endSec])).toEqual(expected);
+    });
+  });
+
+  it('measures every segment of a long clip with unsorted inputs and periodic telemetry breaks', () => {
+    const inCenter = cameraAtFrame(landmark, 0, 0);
+    const gaze = Array.from({ length: 600 }, (_, t) => gazeSampleAt(599 - t, inCenter));
+    const segments = Array.from({ length: 119 }, (_, k) => shot(5 * (118 - k), 5 * (119 - k), k % 2 ? 'orbit' : 'smooth-glide'));
+    const trackSegments = Array.from({ length: 12 }, (_, m) => ({ minTSec: 50 * m, maxTSec: 50 * m + 49.4 }));
+
+    const ranges = measureContinuousPointShots(gaze, segments, trackSegments, landmark);
+    expect(ranges.map(({ startSec, endSec, motionType }) => [startSec, endSec, motionType])).toEqual(
+      Array.from({ length: 119 }, (_, k) => [
+        5 * k,
+        (5 * k + 5) % 50 === 0 ? 5 * k + 4 : 5 * k + 5,
+        (118 - k) % 2 ? 'orbit' : 'smooth-glide',
+      ]),
+    );
+  });
+
   it('scores steady off-center shots as more stable than drifting centered shots and breaks closest ties earliest', () => {
     const steadyOffCenter: GazeSample[] = [0, 1, 2, 3].map((t) => gazeSampleAt(t, cameraAtFrame(landmark, 0.6, 0.4)));
     const driftingCentered: GazeSample[] = [-0.4, -0.2, 0.2, 0.4].map((x, idx) =>
