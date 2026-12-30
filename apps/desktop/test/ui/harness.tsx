@@ -112,6 +112,11 @@ export function installResizeObserverStub(): FakeObserver[] {
   return observers;
 }
 
+/**
+ * Builds a fresh scene of new mocks. Test files must call it inside
+ * `await vi.hoisted(async () => { const { createFakeScene } = await import('./harness.js'); ... })`
+ * because hoisted factories run before static imports are evaluated.
+ */
 export function createFakeScene(ready = Promise.resolve()): Scene {
   return {
     setFrame: vi.fn(() => Promise.resolve()),

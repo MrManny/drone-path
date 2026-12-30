@@ -13,13 +13,10 @@ import { FULLSCREEN_INACTIVITY_MS } from '../../ui/hooks/useFullscreenActivity.j
 import type { FakeObserver } from './harness.js';
 import { SESSION, installRafStub, installResizeObserverStub, pointer } from './harness.js';
 
-const fakeScene = vi.hoisted((): Scene => ({
-  setFrame: vi.fn(() => Promise.resolve()),
-  relayout: vi.fn(),
-  update: vi.fn(() => Promise.resolve()),
-  ready: Promise.resolve(),
-  dispose: vi.fn(),
-}));
+const fakeScene = await vi.hoisted(async (): Promise<Scene> => {
+  const { createFakeScene } = await import('./harness.js');
+  return createFakeScene();
+});
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');

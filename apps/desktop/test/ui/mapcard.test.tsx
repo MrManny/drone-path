@@ -10,13 +10,10 @@ import { createFrameStore } from '../../ui/lib/framestore.js';
 import { createDeferredScene } from './harness.js';
 import { desktopStyles as cssText } from './stylesheet.js';
 
-const fakeScene = vi.hoisted((): Scene => ({
-  setFrame: vi.fn(() => Promise.resolve()),
-  relayout: vi.fn(),
-  update: vi.fn(() => Promise.resolve()),
-  ready: Promise.resolve(),
-  dispose: vi.fn(),
-}));
+const fakeScene = await vi.hoisted(async (): Promise<Scene> => {
+  const { createFakeScene } = await import('./harness.js');
+  return createFakeScene();
+});
 
 const slots = vi.hoisted(() => ({ scene: fakeScene }));
 const replayCamera = vi.hoisted(() => ({ adjust: vi.fn() }));

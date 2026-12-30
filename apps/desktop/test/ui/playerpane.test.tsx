@@ -12,13 +12,10 @@ import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import type { FakeObserver } from './harness.js';
 import { SESSION, installBridge, installRafStub, installResizeObserverStub, pointer } from './harness.js';
 
-const fakeScene = vi.hoisted((): Scene => ({
-  setFrame: vi.fn(() => Promise.resolve()),
-  relayout: vi.fn(),
-  update: vi.fn(() => Promise.resolve()),
-  ready: Promise.resolve(),
-  dispose: vi.fn(),
-}));
+const fakeScene = await vi.hoisted(async (): Promise<Scene> => {
+  const { createFakeScene } = await import('./harness.js');
+  return createFakeScene();
+});
 
 const mapIslandData = vi.hoisted((): { current: SceneData | null } => ({ current: null }));
 
