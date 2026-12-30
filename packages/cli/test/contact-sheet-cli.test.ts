@@ -6,6 +6,7 @@ import { requireFfmpegTools } from 'drone-path-core/ffmpeg';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 
 import { main } from '../src/cli.js';
+import { captureExitCode, spyStderr, spyStdout } from './io-spies.js';
 
 vi.mock('drone-path-core/contact-sheet', { spy: true });
 vi.mock('drone-path-core/ffmpeg', { spy: true });
@@ -35,8 +36,8 @@ it('routes contact-sheet with --json and writes only the JSON object to stdout',
   vi.mocked(resolveFfmpegTools).mockReturnValue(tools);
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractContactSheet).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'contact-sheet', 'clip.mp4',
@@ -69,8 +70,8 @@ it('uses default options and writes human-readable summary in text mode', async 
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractContactSheet).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main(['node', 'drone-path', 'contact-sheet', 'clip.mp4']);
 
@@ -99,8 +100,8 @@ it('forwards --telemetry with --json to include per-tile telemetry snapshots', a
     tiles: sampleResult.tiles.map((tile) => ({ ...tile, telemetry: null })),
   };
   vi.mocked(extractContactSheet).mockResolvedValue(resultWithTelemetry);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main(['node', 'drone-path', 'contact-sheet', 'clip.mp4', '--telemetry', '--json']);
 
@@ -120,15 +121,9 @@ it.each([
   [['clip.mp4', '--tile-width', '0'], 'expected a positive integer for --tile-width'],
   [['DJI_0001.jpeg'], 'contact-sheet only supports video recordings; photos are already still images'],
 ])('rejects invalid contact-sheet arguments %j', async (args, message) => {
-  const previous = process.exitCode;
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  try {
-    await main(['node', 'drone-path', 'contact-sheet', ...args]);
-    expect(process.exitCode).toBe(1);
-    expect(error.mock.calls).toEqual([[expect.stringContaining(message)]]);
-    expect(output).not.toHaveBeenCalled();
-  } finally {
-    process.exitCode = previous;
-  }
+  const output = spyStdout();
+  const error = spyStderr();
+  expect(await captureExitCode(() => main(['node', 'drone-path', 'contact-sheet', ...args]))).toBe(1);
+  expect(error.mock.calls).toEqual([[expect.stringContaining(message)]]);
+  expect(output).not.toHaveBeenCalled();
 });

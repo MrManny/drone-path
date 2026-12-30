@@ -6,6 +6,7 @@ import { extractKeyframes } from 'drone-path-core/keyframes';
 import type { ExtractedKeyframe } from 'drone-path-core/keyframes';
 
 import { main } from '../src/cli.js';
+import { captureExitCode, spyStderr, spyStdout } from './io-spies.js';
 
 vi.mock('drone-path-core/ffmpeg', { spy: true });
 vi.mock('drone-path-core/ffmpeg-tools', { spy: true });
@@ -40,8 +41,8 @@ it('routes extract-frame with --json and writes only the JSON array to stdout', 
   vi.mocked(resolveFfmpegTools).mockReturnValue(tools);
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -72,8 +73,8 @@ it('writes concise keyframe lines to stdout and summary to stderr in text mode',
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main(['node', 'drone-path', 'extract-frame', 'clip.mp4', '--at', '2.5']);
 
@@ -116,8 +117,8 @@ it('forwards --sharpness and formats sharpness info in text mode when present', 
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(withSharpness);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -151,8 +152,8 @@ it('forwards --sharpness in --json mode without altering JSON payload structure'
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(withSharpness);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -175,8 +176,8 @@ it.each([
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -194,8 +195,8 @@ it('warns in text mode as well when --archive-db is carried over', async () => {
   vi.mocked(resolveFfmpegTools).mockReturnValue({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -216,8 +217,8 @@ it('routes extract-frame with --range and --json', async () => {
   vi.mocked(resolveFfmpegTools).mockReturnValue(tools);
   vi.mocked(requireFfmpegTools).mockResolvedValue();
   vi.mocked(extractKeyframes).mockResolvedValue(sampleResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
 
   await main([
     'node', 'drone-path', 'extract-frame', 'clip.mp4',
@@ -248,15 +249,9 @@ it.each([
   [['clip.mp4', '--at', '-5'], 'keyframe timestamp must be non-negative'],
   [['DJI_0001.JPG', '--at', '0'], 'extract-frame only supports video recordings; photos are already still images'],
 ])('rejects invalid extract-frame arguments %j', async (args, message) => {
-  const previous = process.exitCode;
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  try {
-    await main(['node', 'drone-path', 'extract-frame', ...args]);
-    expect(process.exitCode).toBe(1);
-    expect(error.mock.calls).toEqual([[expect.stringContaining(message)]]);
-    expect(output).not.toHaveBeenCalled();
-  } finally {
-    process.exitCode = previous;
-  }
+  const output = spyStdout();
+  const error = spyStderr();
+  expect(await captureExitCode(() => main(['node', 'drone-path', 'extract-frame', ...args]))).toBe(1);
+  expect(error.mock.calls).toEqual([[expect.stringContaining(message)]]);
+  expect(output).not.toHaveBeenCalled();
 });
