@@ -68,7 +68,7 @@ describe('createArchivePosters', () => {
         '-frames:v',
         '1',
         '-vf',
-        'scale=320:-2',
+        'scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2',
         '-q:v',
         '5',
       ]),

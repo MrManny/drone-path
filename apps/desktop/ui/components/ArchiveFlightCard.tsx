@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, FolderOpen, MoreHorizontal, Pencil, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, FolderOpen, MoreHorizontal, Pencil, Tag, X } from 'lucide-react';
 
 import { MAX_FLIGHT_NAME_LENGTH } from 'drone-path-archive/flight-names';
 import { archiveTagKey } from 'drone-path-archive/tags';
@@ -10,10 +10,20 @@ import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightClipDto, ArchiveFlightDto } from '../../shared/ipc.js';
 import { useDropdownMenu } from '../hooks/useDropdownMenu.js';
 import { formatArchiveDistance } from '../lib/archivedistance.js';
-import { formatTime } from '../lib/frametime.js';
 import { useTranslation } from '../lib/i18n.js';
+import { ArchiveThumbnail } from './ArchiveThumbnail.js';
 
 type Clip = ArchiveFlightClipDto;
+
+function splitMiddleName(name: string): { prefix: string; suffix: string } {
+  const chars = Array.from(name);
+  const suffixLength = Math.min(10, Math.floor(chars.length / 2));
+  const suffixStart = chars.length - suffixLength;
+  return {
+    prefix: chars.slice(0, suffixStart).join(''),
+    suffix: chars.slice(suffixStart).join(''),
+  };
+}
 
 function ClipBadge({ clip }: { clip: Clip }) {
   const t = useTranslation();
@@ -97,6 +107,8 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
   const t = useTranslation();
   const offline = clip.availability === 'offline';
   const clipName = leafName(clip.path);
+  const clipNameParts = splitMiddleName(clipName);
+  const isPhoto = clip.mediaType === 'photo';
   const duration = clip.video?.durationSec ?? null;
 
   return (
@@ -109,16 +121,27 @@ function ArchiveClipRow({ clip, actions, matching }: { clip: Clip; actions: Clip
         className={`archive-clip-row${offline ? ' archive-clip-row-offline' : ''}`}
         {...clipButton(clip, actions, t)}
       >
+        <ArchiveThumbnail
+          posterId={clip.posterId}
+          mediaType={clip.mediaType}
+          isOffline={offline}
+          durationSec={duration}
+          size="clip"
+          showPlayOverlay={!offline}
+        />
         <span className="archive-clip-main">
-          <span className="archive-clip-name" title={clip.path}>{clipName}</span>
+          <span className="archive-clip-name archive-flight-title" title={clip.path}>
+            <span className="archive-flight-name-prefix">{clipNameParts.prefix}</span>
+            <span>{clipNameParts.suffix}</span>
+          </span>
           <span className="archive-clip-subline">
             <span className="readout">
-              <span>{duration === null ? '--' : formatTime(duration)}</span>
-              {clip.telemetry ? (
-                <>
-                  <span aria-hidden="true">{' · '}</span>
-                  <span>{formatArchiveDistance(clip.telemetry.trackDistanceM, t)}</span>
-                </>
+              {isPhoto ? (
+                <span>{t('archiveWorkspace.photoLabel')}</span>
+              ) : clip.telemetry ? (
+                <span>{formatArchiveDistance(clip.telemetry.trackDistanceM, t)}</span>
+              ) : duration === null ? (
+                <span>--</span>
               ) : null}
             </span>
             <ClipBadge clip={clip} />
@@ -276,11 +299,7 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const fallbackName = leafName(clips[0].path);
   const customName = flight.name;
   const displayName = customName ?? fallbackName;
-  const nameCharacters = Array.from(fallbackName);
-  const suffixLength = Math.min(8, Math.floor(nameCharacters.length / 2));
-  const suffixStart = nameCharacters.length - suffixLength;
-  const namePrefix = nameCharacters.slice(0, suffixStart).join('');
-  const nameSuffix = nameCharacters.slice(suffixStart).join('');
+  const { prefix: namePrefix, suffix: nameSuffix } = splitMiddleName(fallbackName);
   const multiple = clips.length > 1;
   const selected = clips.some(({ path }) => path === actions.selectedClipPath);
   const durations = clips.map(({ video }) => video?.durationSec).filter((duration) => typeof duration === 'number');
@@ -288,6 +307,27 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
   const allOffline = clips.every(({ availability }) => availability === 'offline');
   const gpsClips = clips.filter(({ telemetry }) => (telemetry?.fixCount ?? 0) > 0);
   const totalDistance = gpsClips.reduce((sum, clip) => sum + (clip.telemetry?.trackDistanceM ?? 0), 0);
+  const isSinglePhoto = !multiple && representative.mediaType === 'photo';
+  const thumbDuration = multiple
+    ? (durations.length > 0 ? totalDuration : null)
+    : (representative.video?.durationSec ?? null);
+  const metaItems: ReactNode[] = [];
+  if (showDate && recordingDate) {
+    metaItems.push(<span key="date" className="archive-flight-date">{recordingDate}</span>);
+  }
+  if (multiple) {
+    metaItems.push(<span key="clips">{t('shell.clipCount', { count: clips.length })}</span>);
+  }
+  if (isSinglePhoto) {
+    metaItems.push(<span key="photo">{t('archiveWorkspace.photoLabel')}</span>);
+  } else {
+    if (gpsClips.length > 0) {
+      metaItems.push(<span key="distance">{formatArchiveDistance(totalDistance, t)}</span>);
+    }
+    if (durations.length === 0) {
+      metaItems.push(<span key="duration">--</span>);
+    }
+  }
   const detailsId = useId();
   const metaId = `${detailsId}-meta`;
   const offlineSummary = !multiple && allOffline;
@@ -373,6 +413,31 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
           />
         ) : (
           <>
+            {multiple && !allOffline ? (
+              <button
+                type="button"
+                className="archive-flight-thumb-btn"
+                data-archive-clip={representative.path}
+                disabled={actions.opening}
+                aria-label={t('archiveWorkspace.openClip', { name: displayName })}
+                title={t('atlasToolbar.openFlight')}
+                onFocus={() => actions.onSelectClip(representative.path)}
+                onMouseEnter={() => actions.onSelectClip(representative.path)}
+                onClick={() => {
+                  actions.onSelectClip(representative.path);
+                  actions.onOpenClip(representative.path);
+                }}
+              >
+                <ArchiveThumbnail
+                  posterId={representative.posterId}
+                  mediaType={representative.mediaType}
+                  isOffline={false}
+                  durationSec={thumbDuration}
+                  stacked
+                  showPlayOverlay
+                />
+              </button>
+            ) : null}
             <button
               className={`archive-flight-button${offlineSummary ? ' is-offline' : ''}`}
               {...(multiple
@@ -395,6 +460,16 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                   })}
               aria-describedby={metaId}
             >
+              {!multiple || allOffline ? (
+                <ArchiveThumbnail
+                  posterId={representative.posterId}
+                  mediaType={representative.mediaType}
+                  isOffline={allOffline}
+                  durationSec={thumbDuration}
+                  stacked={multiple}
+                  showPlayOverlay={!allOffline}
+                />
+              ) : null}
               <span className="archive-flight-details">
                 <span className="archive-flight-line-1">
                   {customName ? (
@@ -426,25 +501,12 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
 
                 <span className="archive-flight-line-2" id={metaId}>
                   <span className="archive-flight-meta readout">
-                    {showDate && recordingDate ? (
-                      <>
-                        <span className="archive-flight-date">{recordingDate}</span>
-                        <span aria-hidden="true">{' · '}</span>
-                      </>
-                    ) : null}
-                    {multiple ? (
-                      <>
-                        <span>{t('shell.clipCount', { count: clips.length })}</span>
-                        <span aria-hidden="true">{' · '}</span>
-                      </>
-                    ) : null}
-                    {gpsClips.length > 0 ? (
-                      <>
-                        <span>{formatArchiveDistance(totalDistance, t)}</span>
-                        <span aria-hidden="true">{' · '}</span>
-                      </>
-                    ) : null}
-                    <span>{durations.length > 0 ? formatTime(totalDuration) : '--'}</span>
+                    {metaItems.map((item, index) => (
+                      <span key={index}>
+                        {index > 0 ? <span aria-hidden="true">{' · '}</span> : null}
+                        {item}
+                      </span>
+                    ))}
                   </span>
                 </span>
               </span>
@@ -500,25 +562,6 @@ export const ArchiveFlightCard = memo(function ArchiveFlightCard({
                     </div>
                   ) : null}
                 </div>
-              ) : null}
-              {!allOffline ? (
-                // A single recording's row already opens it, so only pointer users need this second target.
-                <button
-                  type="button"
-                  className="archive-flight-open-btn"
-                  data-archive-clip={multiple ? undefined : representative.path}
-                  disabled={actions.opening}
-                  aria-hidden={multiple ? undefined : true}
-                  tabIndex={multiple ? undefined : -1}
-                  aria-label={t('archiveWorkspace.openClip', { name: displayName })}
-                  title={t('atlasToolbar.openFlight')}
-                  onClick={() => {
-                    actions.onSelectClip(representative.path);
-                    actions.onOpenClip(representative.path);
-                  }}
-                >
-                  <ArrowRight size={14} aria-hidden="true" />
-                </button>
               ) : null}
             </div>
           </>

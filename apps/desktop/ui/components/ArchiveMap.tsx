@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { Minus, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Image as ImageIcon, Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
@@ -34,6 +34,7 @@ import { useViewportSync } from '../hooks/useViewportSync.js';
 import { formatLandmarkCoords, LANDMARK_PROXIMITY_RADIUS_M } from '../lib/pointshots.js';
 import type { LandmarkGazeCone, PreviewTrackSection } from '../lib/pointshots.js';
 import { ArchiveExportMenu } from './ArchiveExportMenu.js';
+import { ArchiveMapPreview } from './ArchiveMapPreview.js';
 import { ArchiveMapStyleMenu } from './ArchiveMapStyleMenu.js';
 import { BusyStatus } from './BusyStatus.js';
 
@@ -95,6 +96,7 @@ export function ArchiveMap({
   const t = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const [hoveredClipPath, setHoveredClipPath] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(true);
   const [hoveredCluster, setHoveredCluster] = useState<ArchiveMapCluster | null>(null);
 
   const spatialItems = useMemo(() => extractClipSpatialItems(flights), [flights]);
@@ -293,68 +295,98 @@ export function ArchiveMap({
               </span>
             </div>
           ) : !pointQueryCoord && activeClipItem ? (
-            <div className="archive-map-readout" role="status" aria-live="polite">
-              <div className="archive-map-readout-info">
-                <span className="archive-map-readout-title">
-                  {leafName(activeClipItem.clip.path)}
-                </span>
-                <span className="archive-map-readout-meta readout">
-                  {activeFlight?.name ?? t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
-                  {' · '}
-                  {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
-                  {' · '}
-                  {activeClipItem.clip.video?.durationSec !== null &&
-                  activeClipItem.clip.video?.durationSec !== undefined
-                    ? formatTime(activeClipItem.clip.video.durationSec)
-                    : '--'}
-                </span>
-                {activeClipItem.clip.availability === 'offline' ? (
-                  <span className="archive-badge archive-badge-offline">
-                    {t('archiveWorkspace.offlineBadge')}
+            <div className="archive-map-dock">
+              {previewOpen ? (
+                <ArchiveMapPreview
+                  key={activeClipItem.clip.path}
+                  clip={activeClipItem.clip}
+                  onOpenClip={onOpenClip}
+                />
+              ) : null}
+              <div className="archive-map-readout" role="status" aria-live="polite">
+                <button
+                  type="button"
+                  className={`archive-map-preview-toggle${previewOpen ? ' is-active' : ''}`}
+                  aria-pressed={previewOpen}
+                  aria-label={previewOpen ? t('archiveMap.hidePreview') : t('archiveMap.showPreview')}
+                  title={previewOpen ? t('archiveMap.hidePreview') : t('archiveMap.showPreview')}
+                  onClick={() => setPreviewOpen((open) => !open)}
+                >
+                  <ImageIcon size={14} aria-hidden="true" />
+                  {previewOpen ? (
+                    <ChevronDown size={12} aria-hidden="true" />
+                  ) : (
+                    <ChevronUp size={12} aria-hidden="true" />
+                  )}
+                </button>
+                <div className="archive-map-readout-info">
+                  <span className="archive-map-readout-title">
+                    {leafName(activeClipItem.clip.path)}
                   </span>
+                  <span className="archive-map-readout-meta readout">
+                    {activeFlight?.name ?? t('archiveWorkspace.flightHeading', { index: activeClipItem.flightIndex + 1 })}
+                    {' · '}
+                    {activeClipItem.clip.mediaType === 'photo' ? (
+                      t('archiveWorkspace.photoLabel')
+                    ) : (
+                      <>
+                        {formatArchiveDistance(activeClipItem.clip.telemetry?.trackDistanceM, t)}
+                        {' · '}
+                        {activeClipItem.clip.video?.durationSec !== null &&
+                        activeClipItem.clip.video?.durationSec !== undefined
+                          ? formatTime(activeClipItem.clip.video.durationSec)
+                          : '--'}
+                      </>
+                    )}
+                  </span>
+                  {activeClipItem.clip.availability === 'offline' ? (
+                    <span className="archive-badge archive-badge-offline">
+                      {t('archiveWorkspace.offlineBadge')}
+                    </span>
+                  ) : null}
+                </div>
+                {selectedClipPath === activeClipItem.clip.path &&
+                (activeFlight ||
+                  (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
+                  <div className="archive-map-readout-actions">
+                    {(() => {
+                      const canOpenSelected = Boolean(
+                        onOpenClip && activeClipItem.clip.availability !== 'offline',
+                      );
+                      if (activeFlight) {
+                        return (
+                          <ArchiveExportMenu
+                            key={activeClipItem.clip.path}
+                            flight={activeFlight}
+                            onExportFlightTrack={onExportFlightTrack}
+                            onExportMapVideo={onExportMapVideo}
+                            primaryAction={
+                              canOpenSelected && onOpenClip
+                                ? {
+                                    label: t('archiveMap.openSelected'),
+                                    onClick: () => onOpenClip(activeClipItem.clip.path),
+                                  }
+                                : undefined
+                            }
+                          />
+                        );
+                      }
+                      if (canOpenSelected && onOpenClip) {
+                        return (
+                          <button
+                            type="button"
+                            className="archive-map-open-btn"
+                            onClick={() => onOpenClip(activeClipItem.clip.path)}
+                          >
+                            {t('archiveMap.openSelected')}
+                          </button>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
                 ) : null}
               </div>
-              {selectedClipPath === activeClipItem.clip.path &&
-              (activeFlight ||
-                (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
-                <div className="archive-map-readout-actions">
-                  {(() => {
-                    const canOpenSelected = Boolean(
-                      onOpenClip && activeClipItem.clip.availability !== 'offline',
-                    );
-                    if (activeFlight) {
-                      return (
-                        <ArchiveExportMenu
-                          key={activeClipItem.clip.path}
-                          flight={activeFlight}
-                          onExportFlightTrack={onExportFlightTrack}
-                          onExportMapVideo={onExportMapVideo}
-                          primaryAction={
-                            canOpenSelected && onOpenClip
-                              ? {
-                                  label: t('archiveMap.openSelected'),
-                                  onClick: () => onOpenClip(activeClipItem.clip.path),
-                                }
-                              : undefined
-                          }
-                        />
-                      );
-                    }
-                    if (canOpenSelected && onOpenClip) {
-                      return (
-                        <button
-                          type="button"
-                          className="archive-map-open-btn"
-                          onClick={() => onOpenClip(activeClipItem.clip.path)}
-                        >
-                          {t('archiveMap.openSelected')}
-                        </button>
-                      );
-                    }
-                    return null;
-                  })()}
-                </div>
-              ) : null}
             </div>
           ) : !pointQueryCoord && flights.length > 0 && spatialItems.length === 0 ? (
             <div className="archive-map-readout" role="status">

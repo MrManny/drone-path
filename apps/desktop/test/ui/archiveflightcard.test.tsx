@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { archivePosterUrlFor } from '../../shared/appurls.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import { ArchiveFlightCard } from '../../ui/components/ArchiveFlightCard.js';
 import { LanguageProvider } from '../../ui/lib/i18n.js';
@@ -20,6 +21,7 @@ function makeFlight(overrides: Partial<ArchiveFlightDto> = {}, offline = false):
         mtimeMs: 1000,
         status: 'ok',
         availability: offline ? 'offline' : 'online',
+        posterId: 'aaaaaaaaaaaaaaaa',
         video: {
           fps: { num: 30, den: 1, value: 30, str: '30' },
           frames: 900,
@@ -41,7 +43,9 @@ function makeFlight(overrides: Partial<ArchiveFlightDto> = {}, offline = false):
 
 function renderCard(props: {
   flight: ArchiveFlightDto;
+  expanded?: boolean;
   renaming?: boolean;
+  onToggle?: (flightId: string) => void;
   onOpenClip?: (path: string) => void;
   onEditTags?: (path: string) => void;
   onStartRename?: (flightId: string) => void;
@@ -55,8 +59,8 @@ function renderCard(props: {
           flight={props.flight}
           recordingDate="Jun 14, 2026"
           matches={null}
-          expanded={false}
-          onToggle={vi.fn()}
+          expanded={props.expanded ?? false}
+          onToggle={props.onToggle ?? vi.fn()}
           onHover={vi.fn()}
           onFilterTag={vi.fn()}
           exactTags={[]}
@@ -190,17 +194,102 @@ describe('ArchiveFlightCard flight naming', () => {
     expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Rename Flight']);
   });
 
-  it('opens the recording from the icon-only Open action, which offline flights omit', () => {
+  it('opens a multi-clip flight directly from its thumbnail button, which offline flights omit', () => {
+    const [clip] = makeFlight().clips;
+    const onlineFlight = makeFlight({ clips: [clip, { ...clip, path: '/clips/DJI_0002.MP4', posterId: 'bbbbbbbbbbbbbbbb' }] });
+    const offlineFlight = makeFlight(
+      {
+        clips: [
+          { ...clip, availability: 'offline' },
+          { ...clip, path: '/clips/DJI_0002.MP4', availability: 'offline' },
+        ],
+      },
+      true,
+    );
     const onOpenClip = vi.fn();
-    const { unmount } = renderCard({ flight: makeFlight(), onOpenClip });
-    const open = screen.getByTitle('Open');
-    expect(open.textContent).toBe('');
-    fireEvent.click(open);
+    const onToggle = vi.fn();
+    const { unmount } = renderCard({ flight: onlineFlight, onOpenClip, onToggle });
+
+    const thumbOpen = screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' });
+    fireEvent.click(thumbOpen);
     expect(onOpenClip).toHaveBeenCalledExactlyOnceWith('/clips/DJI_0001.MP4');
+    expect(onToggle).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show recordings for DJI_0001.MP4' }));
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith('flight-1');
     unmount();
 
-    renderCard({ flight: makeFlight({}, true), onOpenClip });
-    expect(screen.queryByTitle('Open')).toBeNull();
+    renderCard({ flight: offlineFlight, onOpenClip });
+    expect(screen.queryByRole('button', { name: 'Open DJI_0001.MP4 in Review' })).toBeNull();
+  });
+
+  it('renders poster thumbnails for both videos and photos, and cleans photo metadata (#1084)', () => {
+    const videoFlight = makeFlight();
+    const { unmount } = renderCard({ flight: videoFlight });
+
+    const videoImg = document.querySelector<HTMLImageElement>('img');
+    expect(videoImg?.getAttribute('src')).toBe(archivePosterUrlFor('aaaaaaaaaaaaaaaa'));
+    expect(screen.getByText('0:30')).toBeTruthy();
+    unmount();
+
+    const [baseClip] = makeFlight().clips;
+    const photoFlight = makeFlight({
+      flightId: 'flight-photo',
+      clips: [
+        {
+          ...baseClip,
+          path: '/clips/DJI_20261108131807_0063_D.JPG',
+          mediaType: 'photo',
+          posterId: 'cccccccccccccccc',
+          video: null,
+          telemetry: { source: 'exif', method: 'exif', fixCount: 1, noLock: 0, trackDistanceM: 0 },
+        },
+      ],
+    });
+    renderCard({ flight: photoFlight });
+
+    const photoImg = document.querySelector<HTMLImageElement>('img');
+    expect(photoImg?.getAttribute('src')).toBe(archivePosterUrlFor('cccccccccccccccc'));
+    expect(screen.getByText('Photo')).toBeTruthy();
+    expect(screen.queryByText('0 m')).toBeNull();
+    expect(screen.queryByText('--')).toBeNull();
+  });
+
+  it('uses cached poster for offline flights when it loads and falls back when missing (#1084)', () => {
+    const offlineFlight = makeFlight({}, true);
+    renderCard({ flight: offlineFlight });
+
+    const img = document.querySelector<HTMLImageElement>('img');
+    expect(img?.getAttribute('src')).toBe(archivePosterUrlFor('aaaaaaaaaaaaaaaa'));
+    fireEvent.load(img!);
+    expect(document.querySelector('img')).toBeTruthy();
+
+    fireEvent.error(img!);
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('renders thumbnails and middle-truncated names for expanded child clips (#1084)', () => {
+    const [clip] = makeFlight().clips;
+    const flight = makeFlight({
+      clips: [
+        { ...clip, path: '/clips/DJI_20261108132125_0065_D.MP4', posterId: '1111111111111111' },
+        {
+          ...clip,
+          path: '/clips/DJI_20261108132210_0066_D.JPG',
+          mediaType: 'photo',
+          posterId: '2222222222222222',
+          video: null,
+        },
+      ],
+    });
+    renderCard({ flight, expanded: true });
+
+    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('img')).map((el) => el.getAttribute('src'));
+    expect(imgs).toContain(archivePosterUrlFor('1111111111111111'));
+    expect(imgs).toContain(archivePosterUrlFor('2222222222222222'));
+    expect(screen.getAllByText('0065_D.MP4')).toHaveLength(2);
+    expect(screen.getByText('0066_D.JPG')).toBeTruthy();
+    expect(screen.getByText('Photo')).toBeTruthy();
   });
 
   it('saves a trimmed flight name inline, clears when blank, and cancels on Escape', async () => {

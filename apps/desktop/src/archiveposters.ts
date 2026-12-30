@@ -13,6 +13,7 @@ import { isRegularFileAsync } from './file-status.js';
 
 export const POSTER_ID_RE = /^[a-f0-9]{16,64}$/;
 const DEFAULT_MAX_CONCURRENCY = 2;
+const POSTER_SCALE = 'scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2';
 const PREVIEW_FRAMES = 8;
 const PREVIEW_SCALE = 'scale=480:270:force_original_aspect_ratio=increase,crop=480:270,setsar=1';
 type ArchiveImage = 'poster' | 'preview';
@@ -79,7 +80,7 @@ function posterArgs({ videoPath, mediaType, durationSec, seekSec }: PosterEntry)
   const targetSeek = mediaType === 'photo' ? 0 : seekSec ?? positiveDuration(durationSec) / 2;
   return [
     ...(targetSeek > 0 ? ['-ss', targetSeek.toFixed(3)] : []),
-    '-i', videoPath, '-vf', 'scale=320:-2',
+    '-i', videoPath, '-vf', POSTER_SCALE,
   ];
 }
 

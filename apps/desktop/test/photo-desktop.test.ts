@@ -58,7 +58,16 @@ describe('photo thumbnail serving', () => {
     expect(runFfmpeg).toHaveBeenCalledTimes(1);
     const args = runFfmpeg.mock.calls[0][1];
     expect(args).not.toContain('-ss');
-    expect(args).toEqual(expect.arrayContaining(['-i', path.resolve(photoPath), '-vf', 'scale=320:-2', '-frames:v', '1']));
+    expect(args).toEqual(
+      expect.arrayContaining([
+        '-i',
+        path.resolve(photoPath),
+        '-vf',
+        'scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2',
+        '-frames:v',
+        '1',
+      ]),
+    );
   });
 
   it('returns null for offline photos without a cached thumbnail and without invoking FFmpeg', async () => {

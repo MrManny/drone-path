@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ATLAS_RAIL_DEFAULT_PX,
+  ATLAS_RAIL_MAX_PX,
+  ATLAS_RAIL_MIN_PX,
+  DEFAULT_ATLAS_SPLIT_BOUNDS,
   DEFAULT_SPLIT_BOUNDS,
+  atlasSplitBoundsForStage,
   clampSplitWidth,
   fitSplitWidth,
+  resolveAtlasSplitWidth,
   resolveSplitWidth,
   splitBoundsForStage,
 } from '../../ui/lib/splitwidth.js';
@@ -54,5 +60,29 @@ describe('fitSplitWidth (#764)', () => {
     { stage: 1600, height: 576, ratio: Number.NaN },
   ])('waits for usable dimensions ($stage, $height, $ratio)', ({ stage, height, ratio }) => {
     expect(fitSplitWidth(stage, height, ratio)).toBeNull();
+  });
+});
+
+describe('atlasSplitBoundsForStage (#1084)', () => {
+  it('enforces 310-560px bounds on wide stages and reserves at least 440px for the map', () => {
+    expect(atlasSplitBoundsForStage(1440)).toEqual({ min: ATLAS_RAIL_MIN_PX, max: ATLAS_RAIL_MAX_PX });
+    expect(atlasSplitBoundsForStage(1000)).toEqual({ min: ATLAS_RAIL_MIN_PX, max: 544 });
+  });
+
+  it('keeps min <= max on narrow stages and falls back before measurement', () => {
+    expect(atlasSplitBoundsForStage(0)).toEqual(DEFAULT_ATLAS_SPLIT_BOUNDS);
+    expect(atlasSplitBoundsForStage(700)).toEqual({ min: ATLAS_RAIL_MIN_PX, max: ATLAS_RAIL_MIN_PX });
+    expect(atlasSplitBoundsForStage(200)).toEqual({ min: 184, max: 184 });
+  });
+
+  it('resolves default and custom widths within bounds', () => {
+    const wide = atlasSplitBoundsForStage(1440);
+    expect(resolveAtlasSplitWidth(null, wide)).toBe(ATLAS_RAIL_DEFAULT_PX);
+    expect(resolveAtlasSplitWidth(200, wide)).toBe(ATLAS_RAIL_MIN_PX);
+    expect(resolveAtlasSplitWidth(700, wide)).toBe(ATLAS_RAIL_MAX_PX);
+    expect(resolveAtlasSplitWidth(480, wide)).toBe(480);
+
+    const narrow = atlasSplitBoundsForStage(700);
+    expect(resolveAtlasSplitWidth(null, narrow)).toBe(ATLAS_RAIL_MIN_PX);
   });
 });
