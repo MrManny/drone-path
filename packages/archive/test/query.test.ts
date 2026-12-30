@@ -10,6 +10,7 @@ import { cleanupTmpDirs, probeFixture, tmpDir } from '../../../test/fixtures/cor
 import { dateRangeToBounds } from '../src/camera-time.js';
 import type { GazeSample } from '../src/gaze.js';
 import {
+  ARCHIVE_AVAILABILITIES,
   findShotsAtPoint,
   listArchive,
   listArchiveClipOverviews,
@@ -25,12 +26,25 @@ import {
   setArchiveFlightName,
   updateArchiveClipTags,
 } from '../src/query.js';
+import type { ArchiveAvailability } from '../src/query.js';
 import { decimateSegments } from '../src/scan-track.js';
 import type { SparseSample } from '../src/scan-track.js';
 import { ArchiveStore, CLIP_FINGERPRINT_VERSION } from '../src/store.js';
-import type { ClipUpdate } from '../src/store.js';
+import type { ClipUpdate, IndexedClip } from '../src/store.js';
 
 afterEach(cleanupTmpDirs);
+
+describe('archive availability single source', () => {
+  it('pins the availability literals', () => {
+    expect(ARCHIVE_AVAILABILITIES).toEqual(['online', 'offline']);
+  });
+
+  it('derives the same union as the indexed clip availability', () => {
+    const availability: IndexedClip['availability'] = 'online';
+    const derived: ArchiveAvailability = availability;
+    expect(derived).toBe(availability);
+  });
+});
 
 const time = '2025-02-02T06:00:00+06:00';
 
