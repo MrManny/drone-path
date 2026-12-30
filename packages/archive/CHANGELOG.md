@@ -1,5 +1,19 @@
 # drone-path-archive
 
+## 3.0.0
+
+- **Breaking:** Remove launch redaction: `redactLaunchM` from
+  `exportArchiveMap` and `exportArchiveTracks`, and the `redact` mode from
+  `ArchiveStore.readExportCandidates`. Exports always include the full track.
+- **New:** Pass `includeTrack: false` to `listArchive` or `listArchiveFlights`
+  to skip loading tracks you do not need.
+- **New:** Read a photo’s track record with `scanPhotoTrackRecord` from
+  `drone-path-archive/scanner`. Photos taken without a GPS lock are indexed as
+  `no-gps` instead of at `0, 0`, and opening an existing archive repairs
+  photos already indexed there.
+- **Updated:** Speed up landmark shot searches on long clips with many
+  segments.
+
 ## 2.8.1
 
 No changes in this release.

@@ -1,5 +1,21 @@
 # drone-path-core
 
+## 3.0.0
+
+- **Breaking:** Remove `drone-path-core/launch-redaction` (`launchRedactor`,
+  `launchRedactionMask`, and `RedactionMask`). Exports always include the full
+  track.
+- **New:** Export a photo’s position, altitude, and gimbal angles as GPX,
+  GeoJSON, KML, or KMZ with `writePhotoTrackFile` or `photoTrackFileBytes` from
+  `drone-path-core/track-write`.
+- **Fixed:** Photos taken without a GPS lock no longer report `0, 0` as their
+  location. `readPhotoTelemetry` and `parsePhotoTelemetry` use valid EXIF
+  coordinates if there are any, and otherwise return `null` for `lat` and
+  `lng`, so handle `null` before using them.
+- **New:** Sample frames at even intervals with the `range` option of
+  `extractKeyframes`, and attach the nearest telemetry to each contact sheet
+  tile with `includeTelemetry` in `extractContactSheet`.
+
 ## 2.8.1
 
 - **Updated:** Speed up `extractKeyframes` with bounded parallel FFmpeg

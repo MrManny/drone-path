@@ -1,5 +1,28 @@
 # drone-path-desktop
 
+## 3.0.0
+
+- **New:** Work with photos much like videos. Browse them by thumbnail in the
+  Atlas flight list, and export a photo’s position, altitude, and gimbal
+  angles from Player as GPX, GeoJSON, KML, or KMZ. Photos taken without a GPS
+  lock no longer appear at `0, 0` on the map, and photos opened from
+  Atlas keep their gimbal roll, ISO, and shutter time.
+- **New:** Recognize flights at a glance with preview thumbnails in the Atlas
+  flight list and a larger, collapsible preview above the map readout. Click a
+  thumbnail to open the recording, and drag the divider to resize the list.
+- **Breaking:** Remove **Hide Takeoff & Landing Zones** from **Share &
+  Connect**. Exports always include takeoff and landing points, so check
+  files before you share them.
+- **Updated:** Atlas puts the map first. The flight list follows the map view
+  (**Show all** turns this off), filters move into one popover, and clicking
+  an empty spot on the map opens **Landmark Shots**. **Open** and export share
+  one split button, and **Fit all** is gone.
+- **Updated:** Player gathers **Map**, **Shots**, and **Studio** in one right
+  rail, places map controls on the map, and keeps playback controls directly
+  below the video.
+- **Updated:** The top bar shows a larger logo and hides **Folders** until you
+  add a folder.
+
 ## 2.8.1
 
 No changes in this release.

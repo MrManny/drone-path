@@ -1,5 +1,73 @@
 # drone-path
 
+## 3.0.0
+
+Archive `--json` output is now lean by default, built for agentic sessions, and
+photos get thumbnails, track exports, and more reliable locations. Before
+upgrading, check scripts that read archive JSON or use `--redact-launch`.
+
+### Core libraries
+
+- **Breaking:** Remove launch redaction, including
+  `drone-path-core/launch-redaction`, `redactLaunchM` in archive exports, and
+  the `redact` mode of `ArchiveStore.readExportCandidates`. Exports always
+  include the full track.
+- **New:** Export a photo’s position, altitude, and gimbal angles with
+  `writePhotoTrackFile` or `photoTrackFileBytes`, and read its track record with
+  `scanPhotoTrackRecord`. Photos taken without a GPS lock are indexed as
+  `no-gps` instead of at `0, 0`; existing archives are repaired when opened.
+  `readPhotoTelemetry` now returns `null` for `lat` and `lng` in that case.
+- **New:** Sample frames at even intervals with `range` in `extractKeyframes`,
+  attach telemetry to contact sheet tiles with `includeTelemetry`, and skip
+  loading archive tracks with `includeTrack: false`.
+- **Updated:** Speed up landmark shot searches on long clips with many
+  segments.
+
+### CLI
+
+- **Breaking:** Archive `--json` output is now lean by default, so agentic
+  sessions spend far less context on each query. `archive scan`, `list`,
+  `near`, and `shots-at` return only the essentials, such as path, media type,
+  capture time, and video duration. Search matches keep all their own fields
+  and reduce the embedded `clip` to its `path`. Use `--fields <list>` to pick
+  fields (for example `--fields path,tags,video.fps`), or `--fields all` to
+  restore the previous full output. MCP archive tools are unchanged.
+- **Breaking:** Remove `--redact-launch` from `archive export-map` and
+  `archive export-tracks`. Exports always include takeoff and landing
+  points, so check files before you share them.
+- **New:** Sample frames at even intervals with
+  `extract-frame --range <start-end@step>`, and add the nearest telemetry to
+  each contact sheet tile with `contact-sheet --telemetry --json`. In MCP, use
+  `range` in `clip_extract_keyframes` and `includeTelemetry` in
+  `clip_extract_contact_sheet`.
+- **Fixed:** Photos taken without a GPS lock no longer appear at `0, 0` in
+  archive searches and exports.
+- **Updated:** Speed up `render --skip-existing` by checking up to four
+  existing outputs at a time (about 3× faster in a 30-clip benchmark).
+
+### Desktop
+
+- **New:** Work with photos much like videos. Browse them by thumbnail in the
+  Atlas flight list, and export a photo’s position, altitude, and gimbal
+  angles from Player as GPX, GeoJSON, KML, or KMZ. Photos taken without a GPS
+  lock no longer appear at `0, 0` on the map, and photos opened from
+  Atlas keep their gimbal roll, ISO, and shutter time.
+- **New:** Recognize flights at a glance with preview thumbnails in the Atlas
+  flight list and a larger, collapsible preview above the map readout. Click a
+  thumbnail to open the recording, and drag the divider to resize the list.
+- **Breaking:** Remove **Hide Takeoff & Landing Zones** from **Share &
+  Connect**. Exports always include takeoff and landing points, so check
+  files before you share them.
+- **Updated:** Atlas puts the map first. The flight list follows the map view
+  (**Show all** turns this off), filters move into one popover, and clicking
+  an empty spot on the map opens **Landmark Shots**. **Open** and export share
+  one split button, and **Fit all** is gone.
+- **Updated:** Player gathers **Map**, **Shots**, and **Studio** in one right
+  rail, places map controls on the map, and keeps playback controls directly
+  below the video.
+- **Updated:** The top bar shows a larger logo and hides **Folders** until you
+  add a folder.
+
 ## 2.8.1
 
 ### Core libraries

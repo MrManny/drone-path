@@ -1,5 +1,12 @@
 # drone-path-engine
 
+## 3.0.0
+
+- **Updated:** Speed up batch renders with `skipExisting` by checking up to
+  four existing outputs at a time (about 3× faster in a 30-clip benchmark).
+- **New:** Detect a missing or unusable FFprobe with `isProbeUnavailable` from
+  `drone-path-engine/ffmpeg-output`.
+
 ## 2.8.1
 
 No changes in this release.
