@@ -119,3 +119,32 @@ Then('{string} contains only the tracks for {string}', { timeout: EXPORT_TIMEOUT
 ) {
   await this.driver.assertGpxTracks(fileName, recordings.split(',').map((name) => name.trim()));
 });
+
+Given(
+  'a GPS photo {string} at {string} with altitude {float} m and heading {float} degrees',
+  function (this: DesktopWorld, recording: string, route: string, altitudeM: number, headingDeg: number) {
+    this.driver.requireWorkspace().addPhoto(null, { recording, route, altitudeM, headingDeg });
+  },
+);
+
+When(
+  'I export the photo track from the Telemetry tab and save it as {string}',
+  { timeout: EXPORT_TIMEOUT_MS },
+  async function (this: DesktopWorld, fileName: string) {
+    await this.driver.exportPhotoTrackFromTelemetryTab(fileName);
+  },
+);
+
+Then(
+  '{string} contains the GPX waypoint for {string} with altitude {float} m and heading {float} degrees',
+  { timeout: EXPORT_TIMEOUT_MS },
+  async function (
+    this: DesktopWorld,
+    fileName: string,
+    photoName: string,
+    altitudeM: number,
+    headingDeg: number,
+  ) {
+    await this.driver.assertGpxPhotoWaypoint(fileName, photoName, altitudeM, headingDeg);
+  },
+);

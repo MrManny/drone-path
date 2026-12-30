@@ -27,3 +27,10 @@ Feature: Export map video and telemetry from the Review player
     Then the "Export telemetry" dialog offers "Try again"
     When I choose "Try again" and save it as "review-track.gpx"
     Then "review-track.gpx" contains the GPX track for "harbor-pass.mp4"
+
+  Scenario: Export a photo track from the open player
+    Given a GPS photo "harbor-still.jpg" at "Harbor Promenade" with altitude 520 m and heading 135 degrees
+    When I open "harbor-still.jpg" using "File → Open…"
+    And I export the photo track from the Telemetry tab and save it as "photo-track.gpx"
+    Then "photo-track.gpx" contains the GPX waypoint for "harbor-still.jpg" with altitude 520 m and heading 135 degrees
+    And the main pane shows the player for "harbor-still.jpg"

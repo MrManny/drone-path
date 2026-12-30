@@ -24,6 +24,7 @@ const CODE_MESSAGES: Partial<Record<DesktopErrorCode, (error: StructuredError, t
   NOT_READABLE_MP4: (error, t) =>
     t('errors.invalidRecording', { name: String(error.params?.name ?? '') }),
   NO_TELEMETRY: (_error, t) => t('errors.noTelemetry'),
+  PHOTO_TELEMETRY_JSON_UNSUPPORTED: (_error, t) => t('errors.photoTelemetryJsonUnsupported'),
   OUTPUT_VERIFICATION: (error, t) => {
     const p = error.params;
     if (

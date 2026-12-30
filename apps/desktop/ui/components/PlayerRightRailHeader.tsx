@@ -13,6 +13,7 @@ export type PlayerRailTab = 'map' | 'shots' | 'studio';
 export interface PlayerRightRailHeaderProps {
   activeTab: PlayerRailTab;
   showMapTab: boolean;
+  isPhoto?: boolean;
   onSelectTab: (tab: PlayerRailTab) => void;
   hasMap: boolean;
   mapMode: ReviewMapMode;
@@ -35,6 +36,7 @@ interface LayoutMenuOption {
 export function PlayerRightRailHeader({
   activeTab,
   showMapTab,
+  isPhoto = false,
   onSelectTab,
   hasMap,
   mapMode,
@@ -141,17 +143,19 @@ export function PlayerRightRailHeader({
           aria-selected={activeTab === 'shots'}
           onClick={() => onSelectTab('shots')}
         >
-          {t('playerRail.shotsTab')}
+          {isPhoto ? t('playerRail.infoTab') : t('playerRail.shotsTab')}
         </button>
-        <button
-          type="button"
-          role="tab"
-          className="player-rail-tab"
-          aria-selected={activeTab === 'studio'}
-          onClick={() => onSelectTab('studio')}
-        >
-          {t('playerRail.studioTab')}
-        </button>
+        {!isPhoto ? (
+          <button
+            type="button"
+            role="tab"
+            className="player-rail-tab"
+            aria-selected={activeTab === 'studio'}
+            onClick={() => onSelectTab('studio')}
+          >
+            {t('playerRail.studioTab')}
+          </button>
+        ) : null}
       </div>
 
       <div className="player-rail-layout-menu" ref={rootRef}>

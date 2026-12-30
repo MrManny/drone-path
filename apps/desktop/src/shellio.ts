@@ -9,6 +9,7 @@ import { resolveConfig } from 'drone-path-engine/configfile';
 import { userDataDir } from 'drone-path-engine/paths';
 
 import { isRegularFile } from './file-status.js';
+import { writePhotoTrackFile } from './appsession.js';
 import type { SessionIo } from './appsession.js';
 import { emptyAppState, parseAppState, serializeAppState } from './appstate.js';
 import type { AppState } from './appstate.js';
@@ -77,6 +78,7 @@ export function createAppStateStore(
 export const nodeSessionIo: SessionIo = {
   isFile: isRegularFile,
   writeTrack: writeTrackFile,
+  writePhotoTrack: writePhotoTrackFile,
   writeTextFile: (file, content) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content, 'utf8');

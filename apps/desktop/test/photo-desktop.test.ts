@@ -7,8 +7,12 @@ import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { PhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
 import type { ArchiveFlightDto } from '../shared/ipc.js';
+import { classifyError } from '../shared/errors.js';
 import { createArchivePosters } from '../src/archiveposters.js';
-import { prepareUiSession } from '../src/appsession.js';
+import { createAppSession, prepareUiSession } from '../src/appsession.js';
+import { emptyAppState } from '../src/appstate.js';
+import { createShellController } from '../src/shellcontroller.js';
+import { nodeSessionIo } from '../src/shellio.js';
 import {
   DEFAULT_ARCHIVE_FILTERS,
   countPopoverFilters,
@@ -202,6 +206,161 @@ describe('prepareUiSession for drone photos', () => {
     expect(prepared.session.recordingDate).toBe('2026-05-01T10:05:00Z');
     expect(prepared.session.altitude).toEqual([18.5]);
     expect(prepared.session.maxAltitudeM).toBe(18.5);
+  });
+});
+
+describe('AppSession.saveTrack for drone photos (#1073)', () => {
+  const PHOTO_TELEMETRY: PhotoTelemetry = {
+    source: 'xmp',
+    lat: 47.3769,
+    lng: 8.5417,
+    altAbs: 520,
+    altRel: 85.4,
+    gimbalYawDeg: 135,
+    gimbalPitchDeg: -30,
+    gimbalRollDeg: 0,
+    flightYawDeg: 130,
+    flightPitchDeg: 0,
+    flightRollDeg: 0,
+    velocity: null,
+    createdAt: '2026-05-01T10:00:00Z',
+    optics: { focalLengthMm: 6.7, focalLength35mm: 24, digitalZoomRatio: 1 },
+    exposure: { shutterTimeSec: 0.001, fNumber: 1.7, iso: 100 },
+    dimensions: { width: 4000, height: 3000 },
+    make: 'DJI',
+    model: 'FC8482',
+  };
+
+  async function openPhotoSession(telemetry: PhotoTelemetry, fileName = 'DJI_0042.JPG') {
+    const root = tmpDir();
+    const photoPath = path.join(root, fileName);
+    fs.writeFileSync(photoPath, 'fake-jpeg');
+    const session = createAppSession({
+      config: DEFAULT_CONFIG,
+      pickFile: async () => photoPath,
+      io: nodeSessionIo,
+      prepare: (file, config, log, onProgress) =>
+        prepareUiSession(file, config, log, onProgress, {
+          probeVideo: vi.fn(),
+          readPhotoTelemetry: async () => telemetry,
+        }),
+    });
+    const res = await session.openFile(photoPath, { settings: DEFAULT_CONFIG });
+    expect(res).toEqual({ ok: true });
+    return { root, photoPath, session };
+  }
+
+  it('exports a GPS photo as GPX carrying position, altitude, timestamp, and heading', async () => {
+    const { root, session } = await openPhotoSession(PHOTO_TELEMETRY);
+    const out = path.join(root, 'DJI_0042.gpx');
+    session.saveTrack(out);
+
+    const gpx = fs.readFileSync(out, 'utf8');
+    expect(gpx).toContain('<wpt lat="47.3769" lon="8.5417">');
+    expect(gpx).toContain('<ele>520</ele>');
+    expect(gpx).toContain('<time>2026-05-01T10:00:00Z</time>');
+    expect(gpx).toContain('<name>DJI_0042.JPG</name>');
+    expect(gpx).toContain('<desc>altRel=85.4m, gimbalYaw=135, gimbalPitch=-30</desc>');
+  });
+
+  it('exports a GPS photo as GeoJSON, KML, and KMZ', async () => {
+    const { root, session } = await openPhotoSession(PHOTO_TELEMETRY);
+
+    const geojsonPath = path.join(root, 'DJI_0042.geojson');
+    session.saveTrack(geojsonPath);
+    const geojson = JSON.parse(fs.readFileSync(geojsonPath, 'utf8')) as {
+      type: string;
+      features: { geometry: { type: string; coordinates: number[] }; properties: Record<string, unknown> }[];
+    };
+    expect(geojson.type).toBe('FeatureCollection');
+    expect(geojson.features).toHaveLength(1);
+    expect(geojson.features[0].geometry).toEqual({
+      type: 'Point',
+      coordinates: [8.5417, 47.3769, 520],
+    });
+    expect(geojson.features[0].properties).toMatchObject({
+      mediaType: 'photo',
+      name: 'DJI_0042.JPG',
+      altitudeM: 520,
+      relativeAltitudeM: 85.4,
+      gimbalYawDeg: 135,
+      gimbalPitchDeg: -30,
+    });
+
+    const kmlPath = path.join(root, 'DJI_0042.kml');
+    session.saveTrack(kmlPath);
+    const kml = fs.readFileSync(kmlPath, 'utf8');
+    expect(kml).toContain('<Point>');
+    expect(kml).toContain('<coordinates>8.5417,47.3769,520</coordinates>');
+    expect(kml).toContain('<Data name="gimbalYawDeg"><value>135</value></Data>');
+
+    const kmzPath = path.join(root, 'DJI_0042.kmz');
+    session.saveTrack(kmzPath);
+    const kmz = fs.readFileSync(kmzPath);
+    expect(kmz.subarray(0, 2).toString('ascii')).toBe('PK');
+  });
+
+  it('falls back to aircraft yaw when gimbal yaw is absent', async () => {
+    const { root, session } = await openPhotoSession({
+      ...PHOTO_TELEMETRY,
+      gimbalYawDeg: null,
+      flightYawDeg: 210,
+    });
+    const out = path.join(root, 'aircraft-yaw.gpx');
+    session.saveTrack(out);
+    expect(fs.readFileSync(out, 'utf8')).toContain('gimbalYaw=210');
+  });
+
+  it('rejects .json telemetry export for photos with PHOTO_TELEMETRY_JSON_UNSUPPORTED', async () => {
+    const { root, session } = await openPhotoSession(PHOTO_TELEMETRY);
+    const out = path.join(root, 'DJI_0042.telemetry.json');
+
+    let caught: unknown;
+    try {
+      session.saveTrack(out);
+    } catch (error) {
+      caught = error;
+    }
+    expect(classifyError(caught).code).toBe('PHOTO_TELEMETRY_JSON_UNSUPPORTED');
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it('rejects track export for a photo without a GPS fix with NO_TELEMETRY', async () => {
+    const { root, session } = await openPhotoSession({
+      ...PHOTO_TELEMETRY,
+      lat: null,
+      lng: null,
+    });
+    const out = path.join(root, 'no-gps.gpx');
+
+    let caught: unknown;
+    try {
+      session.saveTrack(out);
+    } catch (error) {
+      caught = error;
+    }
+    expect(classifyError(caught).code).toBe('NO_TELEMETRY');
+  });
+
+  it('defaults beginTrackPick to .gpx and excludes json for photo sessions', async () => {
+    const { photoPath, session } = await openPhotoSession(PHOTO_TELEMETRY);
+    const state = emptyAppState();
+    const controller = createShellController({
+      config: DEFAULT_CONFIG,
+      appState: state,
+      stateStore: { read: () => state, write: vi.fn(), saveSafely: vi.fn() },
+      dirExists: () => true,
+      systemLanguages: ['en-US'],
+      log: vi.fn(),
+      quitApp: vi.fn(),
+      confirmStopExport: vi.fn(),
+    });
+    controller.attachSession(session);
+
+    const pick = controller.ipc.beginTrackPick();
+    expect(pick.defaultPath).toBe(path.join(path.dirname(photoPath), 'out', 'DJI_0042.gpx'));
+    expect(pick.defaultFormat).toBe('gpx');
+    expect(pick.formats).toEqual(['gpx', 'geojson', 'kml', 'kmz']);
   });
 });
 

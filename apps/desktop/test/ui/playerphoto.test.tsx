@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createRef } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from 'drone-path-engine/config';
@@ -52,14 +52,18 @@ describe('PlayerPane still-photo mode', () => {
     },
   };
 
-  function renderPhoto() {
+  function renderPhoto(
+    sessionOverride: Partial<UiSession> = {},
+    onExportTelemetry?: () => void,
+  ) {
     const controlsRef = createRef<PlayerViewControls | null>();
     render(
       <PlayerPane
         mapMode="sidebar"
-        session={PHOTO_SESSION}
+        session={{ ...PHOTO_SESSION, ...sessionOverride }}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
+        onExportTelemetry={onExportTelemetry}
         notice={null}
         dispatch={vi.fn()}
         controlsRef={controlsRef}
@@ -88,7 +92,32 @@ describe('PlayerPane still-photo mode', () => {
     expect(document.querySelector('.transport')).toBeNull();
     expect(document.querySelector('.timeline')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Shots' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Map Studio' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Shots' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Studio' })).toBeNull();
+  });
+
+  it('surfaces photo track export in the right rail Telemetry tab (#1073)', () => {
+    const onExportTelemetry = vi.fn();
+    renderPhoto({ maxAltitudeM: 85.4 }, onExportTelemetry);
+
+    const telemetryTab = screen.getByRole('tab', { name: 'Telemetry' });
+    fireEvent.click(telemetryTab);
+
+    expect(screen.queryByText('NLE Marker Export')).toBeNull();
+    const exportBtn = screen.getByRole('button', { name: /Export Track/i });
+    expect((exportBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(exportBtn);
+    expect(onExportTelemetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables photo track export when the photo has no GPS fix', () => {
+    const onExportTelemetry = vi.fn();
+    renderPhoto({ scene: null, bbox: null }, onExportTelemetry);
+
+    const expandBtn = screen.getByRole('button', { name: 'Show side panel' });
+    fireEvent.click(expandBtn);
+
+    const exportBtn = screen.getByRole('button', { name: /Export Track/i });
+    expect((exportBtn as HTMLButtonElement).disabled).toBe(true);
   });
 });
