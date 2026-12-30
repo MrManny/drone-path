@@ -129,29 +129,30 @@ const BBOX_SCHEMA = strictShape(
   },
 );
 
-const QUERY_FILTERS_SCHEMA = strictShape(
-  {
-    bbox: BBOX_SCHEMA.optional(),
-    afterMs: z.number().finite().optional(),
-    beforeMs: z.number().finite().optional(),
-    minDistanceM: z.number().finite().min(0).optional(),
-    minDurationSec: z.number().finite().min(0).optional(),
-    maxDurationSec: z.number().finite().min(0).optional(),
-    hasGps: z.boolean().optional(),
-    query: z.string().optional(),
-    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
-    mediaType: z.enum(['video', 'photo']).optional(),
-    segmentType: z.enum(SHOT_TYPES).optional(),
-    minSmoothness: z.number().finite().min(0).max(1).optional(),
-    folderRoot: z.string().min(1).optional(),
-    flightId: z.string().min(1).optional(),
-    detail: z.enum(['overview', 'full']).optional(),
-  },
-  {
-    invalid: 'invalid archive query filters',
-    unknownKey: (key) => `unknown archive query filter key ${key}`,
-  },
-);
+// Mapped over the IPC type so a new ListFilters field fails to compile until the schema accepts it.
+const QUERY_FILTERS_SHAPE = {
+  bbox: BBOX_SCHEMA.optional(),
+  afterMs: z.number().finite().optional(),
+  beforeMs: z.number().finite().optional(),
+  minDistanceM: z.number().finite().min(0).optional(),
+  minDurationSec: z.number().finite().min(0).optional(),
+  maxDurationSec: z.number().finite().min(0).optional(),
+  hasGps: z.boolean().optional(),
+  query: z.string().optional(),
+  availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
+  mediaType: z.enum(['video', 'photo']).optional(),
+  segmentType: z.enum(SHOT_TYPES).optional(),
+  minSmoothness: z.number().finite().min(0).max(1).optional(),
+  tags: z.array(z.string()).optional(),
+  folderRoot: z.string().min(1).optional(),
+  flightId: z.string().min(1).optional(),
+  detail: z.enum(['overview', 'full']).optional(),
+} satisfies { [K in keyof Required<ArchiveQueryFilters>]: z.ZodType<ArchiveQueryFilters[K]> };
+
+const QUERY_FILTERS_SCHEMA = strictShape(QUERY_FILTERS_SHAPE, {
+  invalid: 'invalid archive query filters',
+  unknownKey: (key) => `unknown archive query filter key ${key}`,
+});
 
 const ARCHIVE_EXPORT_SCHEMA = strictShape(
   {
