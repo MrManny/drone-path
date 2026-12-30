@@ -877,8 +877,8 @@ export class DesktopAppDriver {
       if (!videoBox || !mapBox) return false;
       const videoRight = videoBox.x + videoBox.width;
       if (layout === 'split') {
-        return mapBox.x >= videoRight && Math.abs(mapBox.y - videoBox.y) <= 1
-          && Math.abs(mapBox.height - videoBox.height) <= 1;
+        return mapBox.x >= videoRight && mapBox.y >= videoBox.y - 1
+          && mapBox.y + mapBox.height <= videoBox.y + videoBox.height + 60;
       }
       return mapBox.x > videoBox.x && mapBox.y > videoBox.y
         && mapBox.x + mapBox.width <= videoRight
@@ -2033,11 +2033,12 @@ export class DesktopAppDriver {
   }
 
   async assertMapStudioOpen(): Promise<void> {
-    const inspector = this.playerInspector();
-    await inspector.waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
-    const tab = inspector.getByRole('tab', { name: 'Map Studio', exact: true });
+    const rail = this.playerRail();
+    await rail.waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
+    const tab = rail.getByRole('tab', { name: 'Studio', exact: true });
     await tab.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await poll('Map Studio tab to be active', async () => (await tab.getAttribute('aria-selected')) === 'true');
+    await poll('Studio tab to be active', async () => (await tab.getAttribute('aria-selected')) === 'true');
+    await this.playerInspector().waitFor({ state: 'visible', timeout: SLOW_UI_WAIT_MS });
   }
 
   async renderMapVideoInMapStudio(): Promise<void> {
@@ -2241,7 +2242,7 @@ export class DesktopAppDriver {
     const telemetry = this.requirePage().locator('.map-strip-telemetry');
     await telemetry.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     const text = (await telemetry.textContent()) ?? '';
-    if (!/Speed:\s*-?\d+\.\d+\s*m\/s/.test(text) || !/Altitude:\s*-?\d+\s*m/.test(text)) {
+    if (!/-?\d+\.\d+\s*m\/s/.test(text) || !/-?\d+\s*m\b/.test(text)) {
       throw new Error(`expected speed and altitude in Review map strip, got '${text}'`);
     }
   }
@@ -2275,44 +2276,55 @@ export class DesktopAppDriver {
     }
   }
 
+  private playerRail(): Locator {
+    return this.requirePage().locator('section[aria-label="Player companion rail"]');
+  }
+
   private playerInspector(): Locator {
     return this.requirePage().locator('aside[aria-label="Player inspector"]');
   }
 
   async openMapStudio(): Promise<void> {
-    const btn = this.playerHeader().getByRole('button', { name: 'Map Studio', exact: true });
-    if ((await btn.getAttribute('aria-expanded')) !== 'true') {
-      await btn.click({ timeout: UI_WAIT_MS });
+    const rail = this.playerRail();
+    if (!(await rail.isVisible().catch(() => false))) {
+      await this.requirePage().getByRole('button', { name: 'Show side panel', exact: true }).click({ timeout: UI_WAIT_MS });
+      await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
+    const tab = rail.getByRole('tab', { name: 'Studio', exact: true });
+    if ((await tab.getAttribute('aria-selected')) !== 'true') {
+      await tab.click({ timeout: UI_WAIT_MS });
     }
     await this.playerInspector().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await this.playerInspector().getByRole('tab', { name: 'Map Studio', exact: true }).waitFor({
-      state: 'visible',
-      timeout: UI_WAIT_MS,
-    });
   }
 
   async closeMapStudio(): Promise<void> {
-    const btn = this.playerHeader().getByRole('button', { name: 'Map Studio', exact: true });
-    if ((await btn.getAttribute('aria-expanded')) === 'true') {
-      await btn.click({ timeout: UI_WAIT_MS });
+    const rail = this.playerRail();
+    const mapTab = rail.getByRole('tab', { name: 'Map', exact: true });
+    if (await mapTab.isVisible().catch(() => false)) {
+      await mapTab.click({ timeout: UI_WAIT_MS });
+    } else {
+      await rail.getByRole('button', { name: 'Panel layout', exact: true }).click({ timeout: UI_WAIT_MS });
+      await this.requirePage().getByRole('menuitemradio', { name: 'Hide panel', exact: true }).click({ timeout: UI_WAIT_MS });
     }
     await this.playerInspector().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
   }
 
   async openPlayerInspectorTab(tabName: 'Shots' | 'Map Studio'): Promise<void> {
-    const btn = this.playerHeader().getByRole('button', { name: tabName, exact: true });
-    if ((await btn.getAttribute('aria-expanded')) !== 'true') {
-      await btn.click({ timeout: UI_WAIT_MS });
+    const railTabName = tabName === 'Map Studio' ? 'Studio' : 'Shots';
+    const rail = this.playerRail();
+    if (!(await rail.isVisible().catch(() => false))) {
+      await this.requirePage().getByRole('button', { name: 'Show side panel', exact: true }).click({ timeout: UI_WAIT_MS });
+      await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    }
+    const tab = rail.getByRole('tab', { name: railTabName, exact: true });
+    if ((await tab.getAttribute('aria-selected')) !== 'true') {
+      await tab.click({ timeout: UI_WAIT_MS });
     }
     await this.playerInspector().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
-  async closePlayerInspector(tabName: 'Shots' | 'Map Studio'): Promise<void> {
-    const btn = this.playerHeader().getByRole('button', { name: tabName, exact: true });
-    if ((await btn.getAttribute('aria-expanded')) === 'true') {
-      await btn.click({ timeout: UI_WAIT_MS });
-    }
-    await this.playerInspector().waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+  async closePlayerInspector(_tabName: 'Shots' | 'Map Studio'): Promise<void> {
+    await this.closeMapStudio();
   }
 
   async assertExportHudChipsOff(labels: readonly string[]): Promise<void> {

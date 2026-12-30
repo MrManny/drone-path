@@ -9,6 +9,14 @@
   flex-shrink: 0;
 }
 
+.embedded {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .tabBar {
   display: grid;
   grid-template-columns: 1fr 1fr;

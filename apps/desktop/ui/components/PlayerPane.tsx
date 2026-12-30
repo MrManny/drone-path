@@ -26,6 +26,8 @@ import { Notice } from './Notice.js';
 import { PlayerHeader } from './PlayerHeader.js';
 import { PlayerInspector } from './PlayerInspector.js';
 import type { PlayerInspectorTab } from './PlayerInspector.js';
+import { PlayerRightRailHeader } from './PlayerRightRailHeader.js';
+import type { PlayerRailTab } from './PlayerRightRailHeader.js';
 import { PlayerStage } from './PlayerStage.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TransportBar } from './TransportBar.js';
@@ -86,29 +88,55 @@ export function PlayerPane({
   const t = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const [narrowWindow, setNarrowWindow] = useState(false);
-  const [inspectorState, setInspectorState] = useState<{
+  const hasMap = session.scene !== null;
+  const effectiveMapMode: ReviewMapMode =
+    narrowWindow && mapMode === 'sidebar' ? 'pip' : mapMode;
+  const showMapTab = hasMap && effectiveMapMode === 'sidebar';
+  const [railState, setRailState] = useState<{
     open: boolean;
-    tab: PlayerInspectorTab;
-  }>(() => ({
-    open: inspectorRequest !== null && inspectorRequest.nonce > 0,
-    tab: inspectorRequest?.tab ?? 'shots',
-  }));
+    tab: PlayerRailTab;
+  }>(() => {
+    if (inspectorRequest !== null && inspectorRequest.nonce > 0) {
+      return { open: true, tab: inspectorRequest.tab };
+    }
+    if (showMapTab) return { open: true, tab: 'map' };
+    return { open: false, tab: 'shots' };
+  });
   const [appliedInspectorNonce, setAppliedInspectorNonce] = useState(inspectorRequest?.nonce ?? 0);
   if (inspectorRequest && inspectorRequest.nonce !== appliedInspectorNonce) {
     setAppliedInspectorNonce(inspectorRequest.nonce);
-    setInspectorState({ open: true, tab: inspectorRequest.tab });
+    setRailState({ open: true, tab: inspectorRequest.tab });
   }
-  const activeInspectorTab: PlayerInspectorTab | null = inspectorState.open
-    ? inspectorState.tab
-    : null;
-  const handleToggleInspectorTab = useCallback((tab: PlayerInspectorTab) => {
-    setInspectorState((prev) =>
-      prev.open && prev.tab === tab ? { open: false, tab } : { open: true, tab },
-    );
+  const [prevEffectiveMapMode, setPrevEffectiveMapMode] = useState(effectiveMapMode);
+  if (effectiveMapMode !== prevEffectiveMapMode) {
+    setPrevEffectiveMapMode(effectiveMapMode);
+    if (effectiveMapMode === 'sidebar' && hasMap) {
+      setRailState({ open: true, tab: 'map' });
+    } else if (railState.tab === 'map') {
+      setRailState({ open: false, tab: 'shots' });
+    }
+  }
+  const activeRailTab: PlayerRailTab =
+    railState.tab === 'map' && !showMapTab ? 'shots' : railState.tab;
+  const handleSelectRailTab = useCallback((tab: PlayerRailTab) => {
+    setRailState({ open: true, tab });
   }, []);
-  const handleSelectInspectorTab = useCallback((tab: PlayerInspectorTab) => {
-    setInspectorState((prev) => (prev.tab === tab ? prev : { ...prev, tab }));
-  }, []);
+  const handleCollapseRail = useCallback(() => {
+    setRailState((prev) => ({ ...prev, open: false }));
+    if (hasMap && mapMode === 'sidebar') {
+      onChangeMapMode?.('off');
+    }
+  }, [hasMap, mapMode, onChangeMapMode]);
+  const handleExpandRail = useCallback(() => {
+    if (hasMap && effectiveMapMode === 'off' && !narrowWindow && onChangeMapMode) {
+      onChangeMapMode('sidebar');
+      return;
+    }
+    setRailState((prev) => ({
+      open: true,
+      tab: showMapTab ? 'map' : prev.tab === 'map' ? 'shots' : prev.tab,
+    }));
+  }, [effectiveMapMode, hasMap, narrowWindow, onChangeMapMode, showMapTab]);
   const [sharpnessOverride, setSharpnessOverride] = useState<UiSession['sharpness']>(undefined);
   const [sharpnessProgress, setSharpnessProgress] = useState<SharpnessProgress | null>(null);
   const [savingStill, setSavingStill] = useState(false);
@@ -160,9 +188,6 @@ export function PlayerPane({
       }
     });
   }, [session.filePath]);
-
-  const effectiveMapMode: ReviewMapMode =
-    narrowWindow && mapMode === 'sidebar' ? 'pip' : mapMode;
 
   const view = usePlayerView({
     session,
@@ -283,6 +308,8 @@ export function PlayerPane({
   );
 
   const isPhoto = session.mediaType === 'photo';
+  const railOpen = isPhoto ? hasMap && effectiveMapMode === 'sidebar' : railState.open;
+  const activeInspectorTab: PlayerInspectorTab = activeRailTab === 'studio' ? 'studio' : 'shots';
 
   return (
     <div ref={rootRef} className="explorer-player" style={view.mainStyle}>
@@ -292,13 +319,6 @@ export function PlayerPane({
         flight={flight}
         onReturnToAtlas={onReturnToAtlas}
         onSelectClip={onSelectClip}
-        mapMode={mapMode}
-        effectiveMapMode={effectiveMapMode}
-        narrowWindow={narrowWindow}
-        hasMap={session.scene !== null}
-        onChangeMapMode={onChangeMapMode}
-        activeInspectorTab={isPhoto ? null : activeInspectorTab}
-        onToggleInspectorTab={isPhoto ? undefined : handleToggleInspectorTab}
       />
       <div className="player-workspace-body">
         <div className="player-main-column">
@@ -309,47 +329,65 @@ export function PlayerPane({
             dispatch={dispatch}
             onSaveStillFrame={isPhoto ? undefined : handleSaveStillFrame}
             savingStill={savingStill}
+            transportBar={
+              !isPhoto ? (
+                <TransportBar
+                  dispatch={dispatch}
+                  {...view.transport}
+                  onSaveStillFrame={handleSaveStillFrame}
+                  savingStill={savingStill}
+                />
+              ) : undefined
+            }
+            railOpen={railOpen}
+            railHeader={
+              !isPhoto ? (
+                <PlayerRightRailHeader
+                  activeTab={activeRailTab}
+                  showMapTab={showMapTab}
+                  onSelectTab={handleSelectRailTab}
+                  hasMap={hasMap}
+                  mapMode={mapMode}
+                  effectiveMapMode={effectiveMapMode}
+                  narrowWindow={narrowWindow}
+                  onChangeMapMode={onChangeMapMode}
+                  onCollapseRail={handleCollapseRail}
+                />
+              ) : undefined
+            }
+            railContent={
+              !isPhoto && activeRailTab !== 'map' ? (
+                <PlayerInspector
+                  key={session.filePath}
+                  session={session}
+                  flight={flight}
+                  settings={settings}
+                  onSettingsChange={onSettingsChange}
+                  frame={view.stageProps.frame}
+                  onSeekToSec={handleSeekToSec}
+                  onExportNleMarkers={handleExportNleMarkers}
+                  exportingNle={exportingNle}
+                  onExportTelemetry={onExportTelemetry}
+                  activeTab={activeInspectorTab}
+                  onSelectTab={handleSelectRailTab}
+                  requestedTab={inspectorRequest?.tab}
+                  requestedTabNonce={inspectorRequest?.nonce}
+                  embedded
+                />
+              ) : undefined
+            }
+            mapHiddenInRail={!isPhoto && activeRailTab !== 'map'}
+            onExpandRail={isPhoto ? undefined : handleExpandRail}
           />
           {!isPhoto ? (
-            <>
-              <TransportBar
-                dispatch={dispatch}
-                {...view.transport}
-                onSaveStillFrame={handleSaveStillFrame}
-                savingStill={savingStill}
-              />
-              <TimelinePanel
-                {...view.timeline}
-                sharpnessProgress={sharpnessProgress}
-                onAnalyzeSharpness={handleAnalyzeSharpness}
-                onCancelSharpness={handleCancelSharpness}
-              />
-            </>
+            <TimelinePanel
+              {...view.timeline}
+              sharpnessProgress={sharpnessProgress}
+              onAnalyzeSharpness={handleAnalyzeSharpness}
+              onCancelSharpness={handleCancelSharpness}
+            />
           ) : null}
         </div>
-        {!isPhoto ? (
-          <div
-            hidden={!inspectorState.open}
-            style={inspectorState.open ? { display: 'contents' } : { display: 'none' }}
-          >
-            <PlayerInspector
-              key={session.filePath}
-              session={session}
-              flight={flight}
-              settings={settings}
-              onSettingsChange={onSettingsChange}
-              frame={view.stageProps.frame}
-              onSeekToSec={handleSeekToSec}
-              onExportNleMarkers={handleExportNleMarkers}
-              exportingNle={exportingNle}
-              onExportTelemetry={onExportTelemetry}
-              activeTab={inspectorState.tab}
-              onSelectTab={handleSelectInspectorTab}
-              requestedTab={inspectorRequest?.tab}
-              requestedTabNonce={inspectorRequest?.nonce}
-            />
-          </div>
-        ) : null}
       </div>
       {replacePromptPath ? (
         <ConfirmReplaceDialog path={replacePromptPath} onAnswer={answerReplace} />

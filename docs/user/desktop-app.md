@@ -45,15 +45,15 @@ Opening a recording switches to **Player**, which plays the recording and moves 
 
 ### Choose a layout
 
-Use the layout selector in the Player header or choose **View → Map layout** to change how the map is arranged. Your selection carries across recordings until you close the app.
+Use the layout button in the right rail header or choose **View → Map layout** to change how the map is arranged. Your selection carries across recordings until you close the app.
 
-- **Side-by-Side** places the map beside the video. Resize the map by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
+- **Side-by-Side** places the map beside the video inside the right rail (**Map | Shots | Studio**). Resize the rail by dragging the divider or focusing it and pressing `Left`, `Right`, `Home`, or `End`.
 - **PiP** (Picture-in-Picture) places the map as a floating overlay. Drag the move handle to reposition it, drag any edge or corner to resize it, or click the reset button to restore its default position and size.
 - **Hidden** hides the map.
 
-In both visible layouts, the toolbar below the map contains **2D/3D** and **Camera view**. In 2D, use **−** and **+** to zoom one level at a time. The scale bar shows the distance on the map.
+In both visible layouts, controls overlay the map canvas: **2D/3D** at top-left, **Camera view** (eye icon) at top-right, **+** / **−** zoom at bottom-right in 2D, and a compact telemetry pill at bottom-left. The scale bar shows the distance on the map.
 
-With **View → Live telemetry**, you can show live **Speed** and **Altitude** readouts below the map toolbar (default), on the map, or on the footage. A dash marks a missing reading.
+With **View → Live telemetry**, you can show live **Speed** and **Altitude** readouts in the map pill (default), in a 3-cell map strip, or on the footage. A dash marks a missing reading.
 
 In both layouts, map provider credits and the **Map credits** button sit in the playback bar below the video so they never cover the map. Choose **Map credits** to open a popover with full layer credits and links for the active 2D or 3D layers.
 
@@ -64,7 +64,7 @@ In both layouts, map provider credits and the **Map credits** button sit in the 
 ### Find a moment in the recording
 
 - **By location:** On the 2D map, hover over the trail for the playback time or click to jump there. At a crossing, the app picks the pass closest in time to the playhead. This works in either layout, paused or playing.
-- **By maneuver:** Hover over or focus a labeled shot segment on the timeline to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start. Click **Shots** in the Player header to open the **Shots & Markers** inspector for the full shot list, NLE timeline marker export (DaVinci Resolve, Premiere Pro, Final Cut Pro), and telemetry statistics.
+- **By maneuver:** Hover over or focus a labeled shot segment on the timeline to inspect its time range, motion type, smoothness, and exposure stability; click it or press `Enter` to jump to its start. Switch to the **Shots** tab in the right rail for the full shot list, NLE timeline marker export (DaVinci Resolve, Premiere Pro, Final Cut Pro), and telemetry statistics.
 - **By telemetry:** Hover over the timeline for time, speed, and altitude when available. For keyboard scrubbing and screen-reader readouts, focus the playback position slider and use the arrow keys. Click **Analyze Sharpness** in the **Sharpness** lane (or run the [CLI sharpness command](cli.md#analyze-and-query-sharpness-timelines)) to plot focus sharpness across the clip. When opened from a [Landmark Shots](archive.md#landmark-shots) search, a **Distance from frame center** lane plots the target point's framing distance across the recording (leaving gaps where projection is unavailable or outside the frame) and shows the estimated 2D position and distance on hover or keyboard focus, aligned with the playhead, zoom, scrolling, and **Sharpness**.
 
 Use **Zoom in** or hold `Ctrl` and scroll over the timeline for a closer look. Horizontal scrolling or `Shift` and scrolling pans the visible time range while playback continues from its current position. Choose **Fit to recording** to show the full timeline again.
@@ -85,7 +85,7 @@ The app estimates maneuvers from telemetry:
 
 ### Camera view
 
-Turn on **Camera view** (the camera icon beside the **2D/3D** switch, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. The pressed button shows when the overlay is enabled. Hover over it for estimation details. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
+Turn on **Camera view** (the eye icon at the top-right of the map, off by default) to see where the camera was pointing on the 2D or 3D Review map in split view or picture-in-picture. The pressed button shows when the overlay is enabled. Hover over it for estimation details. Your choice stays on for the current session as you switch clips or toggle between **2D** and **3D**.
 
 ![Review shows the estimated camera footprint in blue on the 2D map beside the synchronized footage](../images/app-review-camera-view.jpg)
 
@@ -120,7 +120,7 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 
 > **Use the map as an overlay.** Export captures the map, not the source recording. Add the map video as a separate layer over the original footage in your video editor.
 
-1. With a recording open in **Player**, click **Map Studio** in the Player header (or choose **File → Export map video…**) to open the **Map Studio** inspector beside the synchronized map.
+1. With a recording open in **Player**, select the **Studio** tab in the right rail (or choose **File → Export map video…**) to open **Map Studio**.
 2. Under **Export**, choose **Size**, **Quality / Codec** (H.264 or H.265), **Output folder**, and an optional **Sidecar flight track**.
 3. Click **Render Map Video**. Progress appears in the inspector and names the output file when rendering finishes.
 
@@ -141,7 +141,7 @@ Track formats use decoded GPS fixes, break the line at telemetry gaps, and repor
 
 ## Map appearance
 
-Open **Map Studio** from the Player header (or **View → Map appearance…**) to style the live map and export frame side by side. Changes apply immediately and are remembered between launches.
+Open the **Studio** tab in the right rail (or **View → Map appearance…**) to style the map and export frame. Changes apply immediately and are remembered between launches.
 
 - **Presets:** Switch between saved presets or click **Save preset** to store your current map look and HUD setup.
 - **Basemap & trail color:** Choose **Satellite** or **Topographic**. Keep **Style default**, pick a swatch (**Coral**, **White**, **Black**), or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.

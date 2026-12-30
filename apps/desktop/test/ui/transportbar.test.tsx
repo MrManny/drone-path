@@ -82,13 +82,14 @@ describe('TransportBar', () => {
 describe('TransportBar arrangement', () => {
   function regions() {
     const children = Array.from((document.querySelector('.transport') as HTMLElement).children);
-    return { children, cluster: children[0], actions: children[1] };
+    return { children, time: children[0], cluster: children[1], actions: children[2] };
   }
 
-  it('places the control cluster with time readout and the right-hand actions region', () => {
+  it('places the time readout on the left, playback cluster centered, and actions on the right', () => {
     renderBar();
     const { children, cluster } = regions();
     expect(children.map((region) => region.className)).toEqual([
+      'readout transport-time',
       'transport-group transport-cluster',
       'transport-actions',
     ]);
@@ -100,10 +101,10 @@ describe('TransportBar arrangement', () => {
     ).toEqual(['Step back one frame', 'Play', 'Step forward one frame']);
   });
 
-  it('holds the two regions while playback is not ready', () => {
+  it('holds the three regions while playback is not ready', () => {
     renderBar({ ready: false });
     const { children, cluster } = regions();
-    expect(children).toHaveLength(2);
+    expect(children).toHaveLength(3);
     expect(
       within(cluster as HTMLElement)
         .getAllByRole('button')
@@ -292,6 +293,7 @@ describe('TransportBar disabled mode', () => {
       (region) => region.className,
     );
     expect(regions).toEqual([
+      'readout transport-time readout-off',
       'transport-group transport-cluster',
       'transport-actions',
     ]);

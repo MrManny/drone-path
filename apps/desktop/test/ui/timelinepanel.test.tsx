@@ -278,18 +278,18 @@ describe('TimelinePanel viewport', () => {
       ruler, slider, scrubTo, frame,
       zoomIn: screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' }),
       zoomOut: screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }),
-      fit: screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' }),
       playhead: document.querySelector<HTMLDivElement>('.playhead')!,
     };
   }
 
   it('pans by one visible range and fits from the focused scrubber without seeking', () => {
-    const { fit, zoomIn, zoomOut, slider, frame, scrubTo, playhead } = renderLongRecording(createFrameStore(600));
+    const { zoomIn, zoomOut, slider, frame, scrubTo, playhead } = renderLongRecording(createFrameStore(600));
     expect(zoomOut.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Fit to recording' })).toBeNull();
     fireEvent.click(zoomIn);
     fireEvent.click(zoomIn);
     expect(playhead.style.left).toBe('50%');
-    expect(fit.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Fit to recording' })).toBeTruthy();
     slider.focus();
     expect(fireEvent.keyDown(slider, { key: 'PageDown' })).toBe(false);
     expect(playhead.hidden).toBe(true);
@@ -300,13 +300,13 @@ describe('TimelinePanel viewport', () => {
     expect(playhead.hidden).toBe(true);
     fireEvent.keyDown(slider, { key: '0' });
     expect(playhead.style.left).toBe('75%');
-    expect(fit.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Fit to recording' })).toBeNull();
     expect(frame.get()).toBe(900);
     expect(scrubTo).not.toHaveBeenCalled();
   });
 
   it('zooms around the pointer and pans with horizontal and Shift+wheel gestures', () => {
-    const { fit, ruler, frame, scrubTo, playhead } = renderLongRecording();
+    const { ruler, frame, scrubTo, playhead } = renderLongRecording();
     expect(playhead.style.left).toBe('25%');
     expect(fireEvent.wheel(ruler, { ctrlKey: true, deltaY: -180, clientX: 250 })).toBe(false);
     expect(playhead.style.left).toBe('25%');
@@ -318,15 +318,18 @@ describe('TimelinePanel viewport', () => {
     expect(playhead.style.left).toBe('25%');
     expect(frame.get()).toBe(300);
     expect(scrubTo).not.toHaveBeenCalled();
-    fireEvent.click(fit);
-    expect(fit.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to recording' }));
+    expect(screen.queryByRole('button', { name: 'Fit to recording' })).toBeNull();
   });
 
-  it('renders icon-only viewport controls with accessible labels and tooltips', () => {
-    const { zoomIn, zoomOut, fit } = renderLongRecording();
+  it('renders icon-only viewport controls with accessible labels and tooltips, revealing Fit only when zoomed in', () => {
+    const { zoomIn, zoomOut } = renderLongRecording();
+    expect(screen.queryByRole('button', { name: 'Fit to recording' })).toBeNull();
+    fireEvent.click(zoomIn);
+    const fit = screen.getByRole<HTMLButtonElement>('button', { name: 'Fit to recording' });
     for (const [button, label] of [
-      [zoomIn, 'Zoom in'],
       [zoomOut, 'Zoom out'],
+      [zoomIn, 'Zoom in'],
       [fit, 'Fit to recording'],
     ] as const) {
       expect(button.textContent).toBe('');
