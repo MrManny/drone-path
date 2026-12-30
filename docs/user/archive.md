@@ -21,7 +21,7 @@ The Atlas sidebar shows live scan progress in place, and the index uses the same
 
 ## Browsing and searching flights
 
-Choose **Photos** or **Videos** above the flight list to filter the list and map. Choose **All** to see both. Atlas can group a photo with a video taken nearby at about the same time. Expand the flight to see its recordings. Sort by **Newest** or **Oldest** to change the order.
+Atlas keeps the flight list synced to the current map viewport by default (`N in view · Show all`). Click **Show all** to browse the full library regardless of the map view, or click **Map only** to sync with the map again. Atlas can group a photo with a video taken nearby at about the same time. Expand a flight to see its recordings, and use the sort menu (**Newest**, **Oldest**, **Longest**, **Name**) to change the order.
 
 Type part of a filename or tag in **Search flights, tags, dates…** to narrow both the sidebar flight list and the paths displayed on the Archive map. Search ignores case and works alongside **Filters**. A flight appears if one or more of its clips match. Expand the card to see which clips matched. Exports use the active Archive filters.
 
@@ -95,12 +95,12 @@ The right-hand pane displays all matching GPS tracks on a Canvas-rendered map in
 
 Use **Landmark Shots** to find every recording whose camera pointed at a chosen spot (or flew nearby):
 
-1. Switch to the **Landmark Shots** tab in the left rail (beside **Flights**).
-2. Click any location on the map to drop an orange coordinate pin. Toggle **Camera view cones** at the top right of the map to preview estimated camera-gaze footprints.
+1. Click any empty location on the map to drop an orange coordinate pin and open the **Landmark Shots** drawer in the sidebar.
+2. Toggle **Camera view cones** at the top right of the map to preview estimated camera-gaze footprints.
 
 A photo pin marks the drone’s position, not the subject. To find a photo of the landmark, Atlas needs enough altitude and gimbal data to estimate what the camera saw.
 
-From the keyboard, focus the map, pan with the arrow keys (`+` / `-` zoom), and press `Enter` to pin the spot under the center reticle. Click **Clear pin** (or press `Esc`) to clear the pin.
+From the keyboard, focus the map, pan with the arrow keys (`+` / `-` zoom), and press `Enter` to pin the spot under the center reticle. Click **← Flights**, **Clear pin**, or press `Esc` to clear the pin and return to the flight list.
 
 For videos, the **Landmark Shots** rail lists continuous camera-gaze passes that framed the pinned coordinates as thumbnail cards with filename, time range, duration, maneuver type, estimated off-center percentage, and steadiness percentage. Sort matches by **Centered**, **Smoothest**, or **Longest**. When no direct camera-gaze pass framed the pin, any clips that flew within `250 m` can be revealed via **Show nearby clips**.
 
@@ -112,19 +112,21 @@ Hover over or focus a shot card to highlight its matching track section and esti
 
 ## Filtering recordings
 
-Click **Filters** above the recording list to expand or collapse the controls. The controls stay visible as you scroll through flights, the button displays the active filter count, and matching flights stay synchronized between the sidebar list and the Archive map.
+Click the **Filters** button beside the search box to open the filter popover. The button shows a badge count only when filters are active, active filters appear as removable chips below the search box, and matching flights stay synchronized between the sidebar list and the Archive map.
 
 | Filter | Effect |
 | --- | --- |
-| **Flight duration** | Set the minimum and maximum total flight duration with the two slider handles. A flight's duration includes all its clips, and both endpoints are inclusive. |
+| **Availability** | Choose **All**, **Online**, or **Offline** to filter by whether recording files are currently reachable. |
+| **Media type** | Choose **All**, **Videos**, or **Photos** to narrow the list and map by media type. |
 | **Date range** | Enter optional **From** and **To** dates (inclusive UTC calendar days) to narrow flights by recording date. |
-| **Location or folder** | Enter a folder/path fragment or `lat, lon` coordinates (matching tracks within `5 km`). |
-| **Only in current map view** | Restricts the list to flights intersecting the current Archive map viewport as you pan and zoom. |
+| **Shot type** | Narrow to flights containing a specific kinematic shot maneuver. |
+| **Folder** | Restrict results to one watched folder. |
 | **GPS** | Choose **Any** for all flights, **Yes** for flights with GPS fixes in at least one clip, or **No** for flights without GPS fixes. |
+| **Location or folder** | Enter a folder/path fragment or `lat, lon` coordinates (matching tracks within `5 km`). |
 
 When multiple filters are active, a flight must match all of them.
 
-Click **Clear all** inside the filter panel or beside **Filters** (shown when any search or filter is active) to reset every search and filter back to its default and restore the full library on both the list and map.
+Click any filter chip to remove that filter, or click **Clear all** inside the filter popover or beside the active chips to reset every search and filter and show the full library on both the list and map.
 
 ## Thumbnails, Reveal in folder, and archive exports
 

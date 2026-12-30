@@ -616,8 +616,8 @@ export class DesktopAppDriver {
   }
 
   async startPointSearch(): Promise<void> {
-    await this.sidepane().getByRole('tab', { name: /^Landmark Shots/ }).click({ timeout: UI_WAIT_MS });
-    await this.sidepane().locator('.atlas-landmark-empty, .atlas-landmark-panel').first().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    // Clicking the map opens the Landmark Shots drawer directly without a tab switch.
+    await this.mapCanvas().waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
   async clickLocationOnMap(locationName: string): Promise<void> {
@@ -1743,6 +1743,12 @@ export class DesktopAppDriver {
   }
 
   async filterByTagChip(tag: string): Promise<void> {
+    // Dismiss open search suggestions if they overlay the first flight card under the compact header.
+    const suggestions = this.sidepane().getByRole('listbox', { name: 'Suggested tags', exact: true });
+    if (await suggestions.isVisible().catch(() => false)) {
+      await this.searchBox().press('Escape');
+      await suggestions.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
+    }
     await this.sidepane().getByRole('button', { name: `Filter by tag: ${tag}`, exact: true }).first().click();
     await this.sidepane().getByRole('button', { name: `Clear tag filter: ${tag}`, exact: true }).waitFor();
   }
@@ -1824,9 +1830,12 @@ export class DesktopAppDriver {
 
   async setFilterToggle(label: string, on: boolean): Promise<void> {
     if (label === 'Only in current map view' || label === 'Sync with map') {
-      const btn = this.sidepane().locator('.atlas-sync-map-btn');
-      const pressed = (await btn.getAttribute('aria-pressed')) === 'true';
-      if (pressed !== on) await btn.click({ timeout: UI_WAIT_MS });
+      const showAll = this.sidepane().getByRole('button', { name: 'Show all', exact: true });
+      const mapOnly = this.sidepane().getByRole('button', { name: 'Map only', exact: true });
+      const active = await showAll.isVisible().catch(() => false);
+      if (active !== on) {
+        await (active ? showAll : mapOnly).click({ timeout: UI_WAIT_MS });
+      }
       return;
     }
     await (await this.filterField(label)).setChecked(on);
@@ -1834,9 +1843,9 @@ export class DesktopAppDriver {
 
   async assertFilterToggle(label: string, on: boolean): Promise<void> {
     if (label === 'Only in current map view' || label === 'Sync with map') {
-      const btn = this.sidepane().locator('.atlas-sync-map-btn');
-      const pressed = (await btn.getAttribute('aria-pressed')) === 'true';
-      if (pressed !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
+      const showAll = this.sidepane().getByRole('button', { name: 'Show all', exact: true });
+      const active = await showAll.isVisible().catch(() => false);
+      if (active !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
       return;
     }
     const checked = await (await this.filterField(label)).isChecked();

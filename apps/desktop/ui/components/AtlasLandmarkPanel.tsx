@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Film, MapPin, Navigation } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ArrowLeft, Film, Info, MapPin, Navigation } from 'lucide-react';
 
 import type { LatLon } from 'drone-path-core/geo';
 import { archivePosterUrlFor } from '../../shared/appurls.js';
@@ -35,6 +35,7 @@ export interface AtlasLandmarkPanelProps {
   shotFilters: PointShotFilterState;
   nearbyClipsOpen: boolean;
   onSortChange: (sortBy: ArchiveShotsAtPointSort) => void;
+  onBackToFlights?: () => void;
   onClearPin: () => void;
   onShowNearbyClips: () => void;
   onHideNearbyClips: () => void;
@@ -121,6 +122,7 @@ export function AtlasLandmarkPanel({
   shotFilters,
   nearbyClipsOpen,
   onSortChange,
+  onBackToFlights,
   onClearPin,
   onShowNearbyClips,
   onHideNearbyClips,
@@ -129,6 +131,8 @@ export function AtlasLandmarkPanel({
 }: AtlasLandmarkPanelProps) {
   const t = useTranslation();
   const locale = useLocale();
+  const tooltipId = useId();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
 
   if (coord === null) {
     return (
@@ -149,6 +153,54 @@ export function AtlasLandmarkPanel({
   return (
     <div className="atlas-landmark-panel">
       <div className="atlas-landmark-header">
+        <div className="atlas-landmark-topbar">
+          {onBackToFlights ? (
+            <button
+              type="button"
+              className="atlas-landmark-back-btn"
+              onClick={onBackToFlights}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>{t('atlasLandmark.backToFlights')}</span>
+            </button>
+          ) : null}
+          <div className="atlas-landmark-title-group">
+            <span className="atlas-landmark-title">{t('atlasLandmark.landmarkTab')}</span>
+            <span className="atlas-landmark-info-anchor">
+              <button
+                type="button"
+                className="atlas-landmark-info"
+                aria-label={t('atlasLandmark.explainHeading')}
+                aria-describedby={tooltipOpen ? tooltipId : undefined}
+                aria-expanded={tooltipOpen}
+                onMouseEnter={() => setTooltipOpen(true)}
+                onMouseLeave={() => setTooltipOpen(false)}
+                onFocus={() => setTooltipOpen(true)}
+                onBlur={() => setTooltipOpen(false)}
+                onClick={() => setTooltipOpen((open) => !open)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && tooltipOpen) {
+                    event.stopPropagation();
+                    setTooltipOpen(false);
+                  }
+                }}
+              >
+                <Info size={14} aria-hidden="true" />
+              </button>
+              {tooltipOpen ? (
+                <div id={tooltipId} role="tooltip" className="atlas-landmark-tooltip">
+                  <strong className="atlas-landmark-tooltip-title">
+                    {t('atlasLandmark.explainHeading')}
+                  </strong>
+                  <p className="atlas-landmark-tooltip-body">
+                    {t('atlasLandmark.explainBody')}
+                  </p>
+                </div>
+              ) : null}
+            </span>
+          </div>
+        </div>
+
         <div className="atlas-landmark-coord-row">
           <span className="atlas-landmark-pin-dot" aria-hidden="true" />
           <span className="atlas-landmark-coord readout" data-testid="landmark-coord">

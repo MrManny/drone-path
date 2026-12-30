@@ -26,7 +26,6 @@ import type { ShareScopeKind } from '../lib/sharetracks.js';
 import { ArchiveMap } from './ArchiveMap.js';
 import { AtlasScanStrip } from './AtlasScanStrip.js';
 import { AtlasSidebar } from './AtlasSidebar.js';
-import type { AtlasRailTab } from './AtlasSidebar.js';
 import { DesktopTopBar } from './DesktopTopBar.js';
 import { ErrorNotice } from './ErrorNotice.js';
 import { OpenNotice } from './OpenNotice.js';
@@ -114,7 +113,6 @@ export function ArchiveWorkspace({
     playerControlsRef,
   });
 
-  const [railTab, setRailTab] = useState<AtlasRailTab>('flights');
   const [showCameraCones, setShowCameraCones] = useState(true);
   const [hoveredShot, setHoveredShot] = useState<ArchivePointShotMatch | null>(null);
   const [cameraViewEnabled, setCameraViewEnabled] = useState(false);
@@ -269,7 +267,6 @@ export function ArchiveWorkspace({
     (point: LatLon, radiusM: number) => {
       setHoveredShot(null);
       setShowCameraCones(true);
-      setRailTab('landmark');
       void queryAtPoint(point, radiusM);
     },
     [queryAtPoint],
@@ -392,8 +389,6 @@ export function ArchiveWorkspace({
               <AtlasSidebar
                 archive={archive}
                 items={items}
-                railTab={railTab}
-                onRailTabChange={setRailTab}
                 sort={sort}
                 onSortChange={setSort}
                 isFiltered={isFiltered}
@@ -414,7 +409,6 @@ export function ArchiveWorkspace({
                 onOpenClip={openFromArchive}
                 onOpen={onOpen}
                 onOpenFolder={onOpenFolder}
-                onExport={openShareView}
                 onHoverShot={setHoveredShot}
                 onClearPin={handleClearPin}
               />

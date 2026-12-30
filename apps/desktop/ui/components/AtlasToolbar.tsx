@@ -1,19 +1,18 @@
 'use client';
 
-import { useRef } from 'react';
-import { ChevronDown, Download, Funnel, Map as MapIcon, Search, Tag, X } from 'lucide-react';
+import { useMemo, useRef } from 'react';
+import { ChevronDown, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 
 import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
-import { countPopoverFilters } from '../lib/archivefilters.js';
-import type { ArchiveAvailabilityFilter, ArchiveMediaTypeFilter } from '../lib/archivefilters.js';
+import { activeFilterChips, clearFilterChip } from '../lib/archivefilters.js';
+import type { ArchiveFilterChip } from '../lib/archivefilters.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
+import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { useTranslation } from '../lib/i18n.js';
-import type { ShareScopeKind } from '../lib/sharetracks.js';
+import { shotLabel } from '../lib/timelinedata.js';
+import { describeWatchedFolders } from '../lib/watchedpath.js';
 import { ArchiveTagCombobox } from './ArchiveTagCombobox.js';
 import { AtlasFilterPopover } from './AtlasFilterPopover.js';
-
-const AVAILABILITY_OPTIONS: readonly ArchiveAvailabilityFilter[] = ['all', 'online', 'offline'];
-const MEDIA_TYPE_OPTIONS: readonly ArchiveMediaTypeFilter[] = ['all', 'video', 'photo'];
 
 interface AtlasToolbarProps {
   archive: ArchiveWorkspaceState;
@@ -23,7 +22,32 @@ interface AtlasToolbarProps {
   isFiltered: boolean;
   onToggleTag: (tag: string) => void;
   onResetFilters: () => void;
-  onExport: (scope: ShareScopeKind) => void;
+}
+
+function chipLabel(chip: ArchiveFilterChip, t: Translate, folderNames: ReadonlyMap<string, string>): string {
+  switch (chip.kind) {
+    case 'date':
+      if (chip.fromDate && chip.toDate) return t('archiveFilters.chipDateRange', { from: chip.fromDate, to: chip.toDate });
+      return chip.fromDate
+        ? t('archiveFilters.chipDateFrom', { date: chip.fromDate })
+        : t('archiveFilters.chipDateTo', { date: chip.toDate });
+    case 'duration':
+      return t('archiveFilters.chipDuration');
+    case 'gps':
+      return t('archiveFilters.chipGps', {
+        value: chip.value === 'yes' ? t('archiveFilters.gpsYes') : t('archiveFilters.gpsNo'),
+      });
+    case 'location':
+      return chip.value;
+    case 'folder':
+      return folderNames.get(chip.root) ?? chip.root;
+    case 'shotType':
+      return shotLabel(chip.value, t);
+    case 'availability':
+      return chip.value === 'online' ? t('atlasToolbar.availabilityOnline') : t('atlasToolbar.availabilityOffline');
+    case 'mediaType':
+      return chip.value === 'video' ? t('atlasToolbar.mediaTypeVideo') : t('atlasToolbar.mediaTypePhoto');
+  }
 }
 
 export function AtlasToolbar({
@@ -34,21 +58,16 @@ export function AtlasToolbar({
   isFiltered,
   onToggleTag,
   onResetFilters,
-  onExport,
 }: AtlasToolbarProps) {
   const t = useTranslation();
   const {
     roots,
     totalLibraryFlights,
-    totalCount,
-    scanning,
     filtersOpen,
     search,
     exactTags,
     tagSuggestions,
     filters,
-    exportFlightIds,
-    exportClipPaths,
     setFiltersOpen,
     setSearch,
     addExactTag,
@@ -57,17 +76,14 @@ export function AtlasToolbar({
   } = archive;
   const filterToggleRef = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const popoverFilterCount = countPopoverFilters(filters) + exactTags.length;
-
-  const exportFiltered = exportClipPaths !== undefined || exportFlightIds !== undefined;
-  const exportLabel = exportFiltered ? t('archiveWorkspace.exportFiltered') : t('archiveWorkspace.exportArchive');
-  const exportBlocker = scanning
-    ? t('archiveWorkspace.exportWaitForScan')
-    : (exportClipPaths ?? exportFlightIds)?.length === 0
-      ? t('archiveWorkspace.exportNoMatches')
-      : totalCount === 0
-        ? t('archiveWorkspace.exportNoRecordings')
-        : undefined;
+  const chips = activeFilterChips(filters);
+  const filterCount = chips.length + exactTags.length;
+  const folderNames = useMemo(
+    () => new Map(describeWatchedFolders(roots).map(({ root, shortPath }) => [root, shortPath])),
+    [roots],
+  );
+  const filterToggleLabel =
+    filterCount > 0 ? t('archiveFilters.toggleCount', { count: filterCount }) : t('archiveFilters.toggle');
 
   return (
     <div className="atlas-toolbar">
@@ -83,31 +99,23 @@ export function AtlasToolbar({
           onChange={setSearch}
           onPick={addExactTag}
         />
-        <div className="atlas-sort-select">
-          <select
-            aria-label={t('archiveWorkspace.sortFlights')}
-            value={sort}
-            onChange={(event) => onSortChange(event.target.value as ArchiveSort)}
-          >
-            <option value="newest">{t('atlasToolbar.sortNewest')}</option>
-            <option value="oldest">{t('atlasToolbar.sortOldest')}</option>
-            <option value="longest">{t('atlasToolbar.sortLongest')}</option>
-            <option value="name">{t('atlasToolbar.sortName')}</option>
-          </select>
-          <ChevronDown size={13} className="atlas-sort-chevron" aria-hidden="true" />
-        </div>
         <div className="atlas-filter-anchor">
           <button
             ref={filterToggleRef}
             type="button"
-            className={`atlas-filter-btn${filtersOpen || popoverFilterCount > 0 ? ' is-active' : ''}`}
+            className={`atlas-filter-btn${filtersOpen || filterCount > 0 ? ' is-active' : ''}`}
             aria-haspopup="dialog"
             aria-expanded={filtersOpen}
+            aria-label={filterToggleLabel}
+            title={filterToggleLabel}
             onClick={() => setFiltersOpen((open) => !open)}
           >
-            <Funnel size={13} aria-hidden="true" />
-            <span>{t('archiveFilters.toggle')}</span>
-            {popoverFilterCount > 0 ? <span className="atlas-filter-badge">{popoverFilterCount}</span> : null}
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            {filterCount > 0 ? (
+              <span className="atlas-filter-badge" aria-hidden="true">
+                {filterCount}
+              </span>
+            ) : null}
           </button>
           {filtersOpen ? (
             <AtlasFilterPopover
@@ -123,90 +131,30 @@ export function AtlasToolbar({
             />
           ) : null}
         </div>
-        <button
-          type="button"
-          className="atlas-export-icon"
-          aria-disabled={exportBlocker !== undefined || undefined}
-          aria-label={exportLabel}
-          title={exportBlocker ?? exportLabel}
-          onClick={() => {
-            if (exportBlocker !== undefined) return;
-            onExport(exportFiltered ? 'atlas' : 'all');
-          }}
-        >
-          <Download size={14} aria-hidden="true" />
-        </button>
       </div>
 
-      <div className="atlas-toolbar-controls-row">
-        <div className="atlas-availability-pills" role="group" aria-label={t('atlasToolbar.availabilityLabel')}>
-          {AVAILABILITY_OPTIONS.map((opt) => {
-            const active = filters.availability === opt;
-            const label =
-              opt === 'all'
-                ? t('atlasToolbar.availabilityAll')
-                : opt === 'online'
-                  ? t('atlasToolbar.availabilityOnline')
-                  : t('atlasToolbar.availabilityOffline');
+      {filterCount > 0 ? (
+        <div className="atlas-filter-chips">
+          {chips.map((chip) => {
+            const label = chipLabel(chip, t, folderNames);
+            const removeLabel = t('archiveFilters.removeChip', { filter: label });
             return (
               <button
-                key={opt}
+                key={chip.kind}
                 type="button"
-                className={`atlas-availability-pill${active ? ' is-active' : ''}`}
-                aria-pressed={active}
-                onClick={() => setFilters({ ...filters, availability: opt })}
+                className="archive-tag-chip archive-tag-chip-active"
+                aria-label={removeLabel}
+                title={removeLabel}
+                onClick={() => setFilters(clearFilterChip(filters, chip.kind))}
               >
-                {label}
+                <span>{label}</span>
+                <X size={11} aria-hidden="true" />
               </button>
             );
           })}
-        </div>
-
-        <div className="atlas-availability-pills" role="group" aria-label={t('atlasToolbar.mediaTypeLabel')}>
-          {MEDIA_TYPE_OPTIONS.map((opt) => {
-            const active = filters.mediaType === opt;
-            const label =
-              opt === 'all'
-                ? t('atlasToolbar.mediaTypeAll')
-                : opt === 'video'
-                  ? t('atlasToolbar.mediaTypeVideo')
-                  : t('atlasToolbar.mediaTypePhoto');
-            return (
-              <button
-                key={opt}
-                type="button"
-                className={`atlas-availability-pill${active ? ' is-active' : ''}`}
-                aria-pressed={active}
-                onClick={() => setFilters({ ...filters, mediaType: opt })}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          className={`atlas-sync-map-btn${filters.inMapView ? ' is-active' : ''}`}
-          aria-pressed={filters.inMapView}
-          onClick={() => setFilters({ ...filters, inMapView: !filters.inMapView })}
-        >
-          <MapIcon size={13} aria-hidden="true" />
-          <span>{t('atlasToolbar.syncWithMap')}</span>
-        </button>
-
-        <span className="atlas-result-count readout" role="status">
-          {isFiltered
-            ? t('atlasToolbar.showingOf', { shown: shownCount, total: totalLibraryFlights })
-            : t('shell.flightCount', { count: shownCount })}
-        </span>
-      </div>
-
-      {exactTags.length > 0 ? (
-        <div className="archive-tag-filter">
           {exactTags.map((tag) => (
             <button
-              key={tag}
+              key={`tag:${tag}`}
               type="button"
               className="archive-tag-chip archive-tag-chip-active"
               aria-label={t('archiveTags.clearFilter', { tag })}
@@ -221,8 +169,45 @@ export function AtlasToolbar({
               <X size={11} aria-hidden="true" />
             </button>
           ))}
+          <button type="button" className="atlas-link-btn atlas-filter-chips-clear" onClick={onResetFilters}>
+            {t('archiveFilters.clearAll')}
+          </button>
         </div>
       ) : null}
+
+      <div className="atlas-toolbar-count-row">
+        <span className="atlas-result-count" role="status">
+          {filters.inMapView
+            ? t('atlasToolbar.inView', { count: shownCount })
+            : isFiltered
+              ? t('atlasToolbar.showingOf', { shown: shownCount, total: totalLibraryFlights })
+              : t('shell.flightCount', { count: shownCount })}
+        </span>
+        <span className="atlas-result-sep" aria-hidden="true">
+          ·
+        </span>
+        <button
+          type="button"
+          className="atlas-link-btn"
+          title={filters.inMapView ? t('atlasToolbar.showAllHint') : t('atlasToolbar.mapOnlyHint')}
+          onClick={() => setFilters({ ...filters, inMapView: !filters.inMapView })}
+        >
+          {filters.inMapView ? t('atlasToolbar.showAll') : t('atlasToolbar.mapOnly')}
+        </button>
+        <div className="atlas-sort-select">
+          <select
+            aria-label={t('archiveWorkspace.sortFlights')}
+            value={sort}
+            onChange={(event) => onSortChange(event.target.value as ArchiveSort)}
+          >
+            <option value="newest">{t('atlasToolbar.sortNewest')}</option>
+            <option value="oldest">{t('atlasToolbar.sortOldest')}</option>
+            <option value="longest">{t('atlasToolbar.sortLongest')}</option>
+            <option value="name">{t('atlasToolbar.sortName')}</option>
+          </select>
+          <ChevronDown size={13} className="atlas-sort-chevron" aria-hidden="true" />
+        </div>
+      </div>
     </div>
   );
 }

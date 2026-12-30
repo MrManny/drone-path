@@ -21,7 +21,7 @@ La barra lateral muestra el progreso en tiempo real. El índice comparte la base
 
 ## Explorar y buscar vuelos
 
-Elige **Fotos** o **Videos** encima de la lista de vuelos para filtrar la lista y el mapa. **Todos** muestra ambos tipos. Atlas puede agrupar fotos y vídeos tomados en el mismo lugar y a una hora similar en un solo vuelo. Despliega el vuelo para ver sus archivos. Ordena la lista por **Más recientes** o **Más antiguos**.
+De forma predeterminada, Atlas mantiene la lista de vuelos sincronizada con la vista actual del mapa (`N en vista · Mostrar todos`). Pulsa **Mostrar todos** para explorar toda la biblioteca sin importar el mapa, o **Solo mapa** para volver a sincronizar. Atlas puede agrupar fotos y vídeos tomados en el mismo lugar y a una hora similar en un solo vuelo. Despliega el vuelo para ver sus archivos y usa el menú de orden (**Más recientes**, **Más antiguos**, **Más largos**, **Nombre**) para cambiar el orden.
 
 Escribe parte de un nombre o etiqueta en **Buscar vuelos, etiquetas, fechas…** para limitar la lista y las rutas del mapa. La búsqueda no distingue mayúsculas y se combina con **Filtros**. Basta con que coincida un clip para que aparezca el vuelo. Despliega la tarjeta para ver las coincidencias. Las exportaciones respetan los filtros activos.
 
@@ -76,12 +76,12 @@ El panel derecho dibuja con Canvas las rutas GPS coincidentes en un tono neutro 
 
 Usa **Tomas del punto** para encontrar cada grabación cuya cámara apuntó a un lugar elegido (o pasó cerca):
 
-1. Cambia a la pestaña **Tomas del punto** en la barra izquierda (junto a **Vuelos**).
-2. Haz clic en cualquier punto del mapa para colocar un marcador naranja. Activa **Conos de vista de cámara** arriba a la derecha del mapa para previsualizar las huellas estimadas de la cámara.
+1. Haz clic en cualquier espacio vacío del mapa para colocar un marcador naranja y abrir el panel **Tomas del punto** en la barra lateral.
+2. Activa **Conos de vista de cámara** arriba a la derecha del mapa para previsualizar las huellas estimadas de la cámara.
 
 El marcador de una foto indica la posición del dron, no la del sujeto. Para encontrar fotos del punto elegido, Atlas necesita datos de altitud y orientación del estabilizador que permitan estimar el campo de visión.
 
-Con el teclado, enfoca el mapa, desplázate con las flechas (`+` / `-` para el zoom) y pulsa `Intro` para fijar el punto bajo la mira. Usa **Quitar marcador** o `Esc` para borrarlo.
+Con el teclado, enfoca el mapa, desplázate con las flechas (`+` / `-` para el zoom) y pulsa `Intro` para fijar el punto bajo la mira. Pulsa **← Vuelos**, **Quitar marcador** o `Esc` para borrar el marcador y volver a la lista de vuelos.
 
 El panel **Tomas del punto** muestra las pasadas continuas como tarjetas con miniatura, nombre, intervalo, duración, movimiento, porcentaje descentrado y estabilidad. Ordena por **Centradas**, **Más suaves** o **Más largas**. Si ninguna pasada encuadró el punto, puedes mostrar clips cercanos en `250 m` con **Mostrar clips cercanos**.
 
@@ -91,19 +91,21 @@ El panel **Tomas del punto** muestra las pasadas continuas como tarjetas con min
 
 ## Filtrar grabaciones
 
-Pulsa **Filtros** sobre la lista para mostrar u ocultar los controles. Permanecen visibles al desplazarte. El botón indica cuántos filtros están activos y el mapa y la lista muestran los mismos vuelos.
+Pulsa el botón **Filtros** junto al buscador para abrir el panel de filtros. El botón muestra un contador solo cuando hay filtros activos, los filtros activos aparecen como etiquetas extraíbles debajo del buscador y el mapa y la lista muestran los mismos vuelos.
 
 | Filtro | Efecto |
 | --- | --- |
-| **Duración del vuelo** | Ajusta con los dos tiradores el mínimo y el máximo inclusivos de la duración total de todos los clips del vuelo. |
+| **Disponibilidad** | Elige **Todos**, **En línea** o **Sin conexión** para filtrar según si los archivos están disponibles. |
+| **Tipo de medio** | Elige **Todos**, **Videos** o **Fotos** para limitar la lista y el mapa por tipo de medio. |
 | **Rango de fechas** | Introduce fechas opcionales **Desde** y **Hasta** para filtrar por día de grabación UTC, ambos incluidos. |
-| **Ubicación o carpeta** | Introduce parte de una ruta o carpeta, o coordenadas `lat, lon` para buscar trayectorias a menos de `5 km`. |
-| **Solo en la vista actual del mapa** | Al mover el mapa o cambiar el zoom, limita la lista a vuelos que cruzan el área visible. |
+| **Tipo de toma** | Filtra los vuelos que contienen una maniobra específica. |
+| **Carpeta** | Limita los resultados a una carpeta vigilada. |
 | **GPS** | Elige **Cualquiera** para todos los vuelos, **Sí** si al menos un clip debe tener posiciones GPS o **No** para vuelos sin posiciones GPS. |
+| **Ubicación o carpeta** | Introduce parte de una ruta o carpeta, o coordenadas `lat, lon` para buscar trayectorias a menos de `5 km`. |
 
 Cada vuelo debe cumplir todos los filtros activos.
 
-Pulsa **Limpiar todo** en el panel o junto a **Filtros** cuando haya una búsqueda o filtro activo para restablecer todos los valores y volver a mostrar la biblioteca completa en la lista y el mapa.
+Pulsa cualquier etiqueta de filtro para quitar solo ese filtro, o pulsa **Limpiar todo** en el panel o junto a las etiquetas activas para restablecer todos los valores y volver a mostrar la biblioteca completa en la lista y el mapa.
 
 ## Miniaturas, ubicación y exportaciones
 

@@ -9,6 +9,7 @@ import type { StructuredError } from '../../shared/errors.js';
 import type { ArchiveFlightDto, ArchiveScanProgress, ArchiveTagEdit } from '../../shared/ipc.js';
 import { computeItemsBounds, extractClipSpatialItems } from '../lib/archivecluster.js';
 import {
+  CLEARED_ARCHIVE_FILTERS,
   countActiveFilters,
   DEFAULT_ARCHIVE_FILTERS,
   filterFlightsBySearch,
@@ -253,7 +254,7 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     })) ?? false, [bridgeCalls, refreshQuery]);
 
   const clearFilters = useCallback(() => {
-    setFilters(DEFAULT_ARCHIVE_FILTERS);
+    setFilters(CLEARED_ARCHIVE_FILTERS);
     setSearch('');
     setTagFilters([]);
   }, []);
@@ -419,7 +420,11 @@ export function useArchiveWorkspace(onInitialRoots?: () => void): ArchiveWorkspa
     () => flights.reduce((limit, flight) => Math.max(limit, Math.ceil(flightDurationSec(flight))), 0),
     [flights],
   );
-  const activeFilterCount = countActiveFilters(filters);
+  // Map sync narrows nothing until the map reports its first viewport and the library has flights.
+  const activeFilterCount = countActiveFilters({
+    ...filters,
+    inMapView: filters.inMapView && mapBounds !== null && flights.length > 0,
+  });
   const hasAnyFilter = activeFilterCount > 0 || search.trim() !== '' || exactTags.length > 0;
   const tagSuggestions = useMemo(() => countArchiveTags(flights, knownTags), [flights, knownTags]);
   const [stabilizeVisibleFlights] = useState(() =>

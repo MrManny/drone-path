@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
 import {
+  activeFilterChips,
+  CLEARED_ARCHIVE_FILTERS,
+  clearFilterChip,
   countActiveFilters,
+  countPopoverFilters,
   DEFAULT_ARCHIVE_FILTERS,
   filterFlightsBySearch,
   flightMatchesFilters,
@@ -73,7 +77,11 @@ describe('archivefilters', () => {
     expect(isDateRangeValid('2026-01-05', '2026-01-10')).toBe(true);
     expect(isDateRangeValid('2026-01-10', '2026-01-05')).toBe(false);
 
-    expect(countActiveFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(0);
+    // Auto-sync map view is enabled by default; popover filters start at 0.
+    expect(DEFAULT_ARCHIVE_FILTERS.inMapView).toBe(true);
+    expect(countPopoverFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(0);
+    expect(countActiveFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(1);
+    expect(countActiveFilters(CLEARED_ARCHIVE_FILTERS)).toBe(0);
     expect(
       countActiveFilters({
         ...DEFAULT_ARCHIVE_FILTERS,
@@ -85,10 +93,22 @@ describe('archivefilters', () => {
         inMapView: true,
         location: 'Harbor',
         availability: 'offline',
+        mediaType: 'video',
         folderRoot: 'E:\\Drone\\Harbor',
         shotType: 'orbit',
       }),
-    ).toBe(8);
+    ).toBe(9);
+
+    const narrowed = {
+      ...DEFAULT_ARCHIVE_FILTERS,
+      availability: 'offline' as const,
+      mediaType: 'photo' as const,
+      gps: 'yes' as const,
+    };
+    expect(activeFilterChips(DEFAULT_ARCHIVE_FILTERS)).toEqual([]);
+    expect(activeFilterChips(narrowed).map((c) => c.kind)).toEqual(['availability', 'mediaType', 'gps']);
+    expect(clearFilterChip(narrowed, 'availability')).toEqual({ ...narrowed, availability: 'all' });
+    expect(clearFilterChip(narrowed, 'mediaType')).toEqual({ ...narrowed, mediaType: 'all' });
   });
 
   it('filters by availability, folder root, and shot type clip paths', () => {

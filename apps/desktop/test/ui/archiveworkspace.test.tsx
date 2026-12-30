@@ -356,8 +356,8 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
 
     await screen.findByRole('button', { name: 'Show recordings for DJI_0010.MP4' });
 
-    // Only the offline flight shows the Offline pill
-    expect(screen.getAllByText('Offline')).toHaveLength(2); // 1 availability pill + 1 offline flight badge
+    // Only the offline flight shows the Offline badge (availability pills live in the Filters popover)
+    expect(screen.getAllByText('Offline')).toHaveLength(1);
 
     // Expand multi-clip flight
     const toggle = screen.getByRole('button', { name: 'Show recordings for DJI_0010.MP4' });
@@ -380,26 +380,58 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(await screen.findByRole('tab', { name: 'Player', selected: true })).toBeTruthy();
   });
 
-  it('supports Atlas scale toolbar: search, sort, availability pills, Sync with map, and Filter popover', async () => {
+  it('supports Map-First Atlas sidebar: tab-free list, auto-sync map view, popover filters with chips, and sort', async () => {
     installArchiveBridge({ initialRoots: [ONLINE_ROOT, OFFLINE_ROOT] });
     render(<Page />);
 
     await screen.findByRole('button', { name: 'Show recordings for DJI_0010.MP4' });
 
-    // Availability pills: Offline only
-    const availabilityGroup = screen.getByRole('group', { name: 'Filter by availability' });
+    // No sidebar tabs (Flights / Landmark Shots) and no sidebar Export button
+    expect(screen.queryByRole('tab', { name: /Flights/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Landmark Shots/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Export archive/ })).toBeNull();
+
+    // Auto-synced to map view by default; one click switches between Show all and Map only
+    expect(screen.getByText('2 in view')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('2 flights')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Map only' }));
+    expect(screen.getByText('2 in view')).toBeTruthy();
+
+    // Zero filter chips at rest; Filters button shows no count
+    const filtersBtn = screen.getByRole('button', { name: 'Filters' });
+    expect(screen.queryByRole('button', { name: /^Remove filter:/ })).toBeNull();
+
+    // Open Filters popover: Availability (Online/Offline) and Media type (Videos/Photos) live inside it
+    fireEvent.click(filtersBtn);
+    const popover = screen.getByRole('dialog', { name: 'Filter flights' });
+    const availabilityGroup = within(popover).getByRole('group', { name: 'Filter by availability' });
+    const mediaTypeGroup = within(popover).getByRole('group', { name: 'Filter by media type' });
+
     fireEvent.click(within(availabilityGroup).getByRole('button', { name: 'Offline' }));
     expect(screen.queryByRole('button', { name: 'Show recordings for DJI_0010.MP4' })).toBeNull();
-    expect(screen.getByText('Showing 1 of 2')).toBeTruthy();
+    expect(screen.getByText('1 in view')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
 
-    // Online only
-    fireEvent.click(within(availabilityGroup).getByRole('button', { name: 'Online' }));
+    fireEvent.click(within(mediaTypeGroup).getByRole('button', { name: 'Videos' }));
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeTruthy();
+
+    // Close popover and remove individual filter chips from the sidebar
+    fireEvent.click(within(popover).getByRole('button', { name: 'Done' }));
+    const offlineChip = screen.getByRole('button', { name: 'Remove filter: Offline' });
+    const videosChip = screen.getByRole('button', { name: 'Remove filter: Videos' });
+    expect(offlineChip).toBeTruthy();
+    expect(videosChip).toBeTruthy();
+
+    fireEvent.click(offlineChip);
     expect(screen.getByRole('button', { name: 'Show recordings for DJI_0010.MP4' })).toBeTruthy();
-    expect(screen.getByText('Showing 1 of 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
 
-    // Back to All
-    fireEvent.click(within(availabilityGroup).getByRole('button', { name: 'All' }));
+    // Clear all removes remaining chips and switches map sync off so the full library is shown
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy();
     expect(screen.getByText('2 flights')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Map only' })).toBeTruthy();
 
     // Sort by Longest puts 120s Alps flight before 50s Harbor flight
     const sortSelect = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort flights' });
@@ -407,22 +439,5 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     const rows = document.querySelectorAll('.archive-flight-title');
     expect(rows[0].getAttribute('title')).toBe('Alps_Ridge.MP4');
     expect(rows[1].getAttribute('title')).toBe('DJI_0010.MP4');
-
-    // Sync with map toggles aria-pressed
-    const syncBtn = screen.getByRole('button', { name: 'Sync with map' });
-    expect(syncBtn.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(syncBtn);
-    expect(syncBtn.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(syncBtn);
-
-    // Floating Filter popover: folder filter + tag chip + clear all
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const popover = screen.getByRole('dialog', { name: 'Filter flights' });
-    const folderSelect = within(popover).getByLabelText<HTMLSelectElement>('Folder');
-    fireEvent.change(folderSelect, { target: { value: ONLINE_ROOT } });
-    expect(screen.getByText('Showing 1 of 2')).toBeTruthy();
-
-    fireEvent.click(within(popover).getByRole('button', { name: 'Clear all' }));
-    expect(screen.getByText('2 flights')).toBeTruthy();
   });
 });

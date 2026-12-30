@@ -21,7 +21,7 @@ Die Seitenleiste zeigt den Scanfortschritt laufend an. Der Index verwendet diese
 
 ## Flüge durchsuchen
 
-Wähle über der Flugliste **Fotos** oder **Videos**, um Liste und Karte zu filtern. **Alle** zeigt beides. Atlas kann Fotos und Videos desselben Orts mit ähnlicher Aufnahmezeit zu einem Flug zusammenfassen. Klappe den Flug auf, um seine Aufnahmen zu sehen. Mit **Neueste** oder **Älteste** änderst du die Reihenfolge.
+Atlas synchronisiert die Flugliste standardmäßig mit dem aktuellen Kartenausschnitt (`N im Ausschnitt · Alle anzeigen`). Klicke auf **Alle anzeigen**, um die gesamte Bibliothek unabhängig von der Karte zu sehen, oder auf **Nur Karte**, um wieder mit dem Kartenausschnitt zu synchronisieren. Atlas kann Fotos und Videos desselben Orts mit ähnlicher Aufnahmezeit zu einem Flug zusammenfassen. Klappe den Flug auf, um seine Aufnahmen zu sehen, und ändere über das Sortiermenü (**Neueste**, **Älteste**, **Längste**, **Name**) die Reihenfolge.
 
 Gib unter **Flüge, Tags, Daten suchen…** einen Teil eines Dateinamens oder Tags ein. Die Liste und die Spuren auf der Karte zeigen dann nur noch Treffer. Die Suche ignoriert Groß- und Kleinschreibung und funktioniert zusammen mit den **Filtern**. Ein passender Clip genügt, damit der Flug erscheint. Klappe den Eintrag auf, um die Treffer zu sehen. Exporte berücksichtigen die aktiven Archivfilter.
 
@@ -76,12 +76,12 @@ Rechts zeichnet die App alle passenden GPS-Spuren in neutraler Farbe auf eine Ca
 
 Mit **Zielpunkt-Shots** findest du alle Aufnahmen, bei denen die Kamera auf einen gewählten Ort gerichtet war (oder die Drohne in der Nähe vorbeiflog):
 
-1. Wechsle in der linken Leiste zum Tab **Zielpunkt-Shots** (neben **Flüge**).
-2. Klicke auf eine beliebige Stelle der Karte, um einen orangefarbenen Koordinaten-Pin zu setzen. Über **Kamerasichtkegel** rechts oben auf der Karte blendest du die geschätzten Sichtflächen ein oder aus.
+1. Klicke auf eine beliebige freie Stelle der Karte, um einen orangefarbenen Koordinaten-Pin zu setzen und den Bereich **Zielpunkt-Shots** in der Seitenleiste zu öffnen.
+2. Über **Kamerasichtkegel** rechts oben auf der Karte blendest du die geschätzten Sichtflächen ein oder aus.
 
 Ein Foto-Pin markiert die Position der Drohne, nicht das Motiv. Um Fotos eines Zielpunkts zu finden, braucht Atlas Höhen- und Gimbaldaten, aus denen sich das Sichtfeld schätzen lässt.
 
-Per Tastatur fokussierst du die Karte, verschiebst sie mit den Pfeiltasten (Zoom mit `+` / `-`) und drückst `Enter`, um den Punkt unter dem Fadenkreuz zu markieren. Mit **Pin entfernen** oder `Esc` entfernst du den Pin.
+Per Tastatur fokussierst du die Karte, verschiebst sie mit den Pfeiltasten (Zoom mit `+` / `-`) und drückst `Enter`, um den Punkt unter dem Fadenkreuz zu markieren. Klicke auf **← Flüge** oder **Pin entfernen** (oder drücke `Esc`), um den Pin zu entfernen und zur Flugliste zurückzukehren.
 
 Die Leiste **Zielpunkt-Shots** listet zusammenhängende Kamerablick-Passagen als Vorschaubildkarten mit Dateiname, Zeitraum, Dauer, Bewegungsart, Abstand zur Bildmitte und Ruhigkeit. Sortiere nach **Zentriert**, **Ruhigste** oder **Längste**. Wenn keine direkte Kamerablick-Passage den Punkt erfasst hat, lassen sich nahe Clips im Umkreis von `250 m` über **Nahe Clips anzeigen** einblenden.
 
@@ -93,19 +93,21 @@ Zeige auf einen Shot oder fokussiere ihn, um den zugehörigen Spurabschnitt und 
 
 ## Aufnahmen filtern
 
-Klicke über der Aufnahmeliste auf **Filter**, um die Steuerelemente ein- oder auszublenden. Sie bleiben beim Scrollen sichtbar. Die Schaltfläche zeigt die Anzahl aktiver Filter. Liste und Karte zeigen dieselben passenden Flüge.
+Klicke auf die Schaltfläche **Filter** neben dem Suchfeld, um das Filtermenü zu öffnen. Die Schaltfläche zeigt nur dann eine Anzahl an, wenn Filter aktiv sind; aktive Filter erscheinen als entfernbare Chips unter dem Suchfeld. Liste und Karte zeigen dieselben passenden Flüge.
 
 | Filter | Wirkung |
 | --- | --- |
-| **Flugdauer** | Stelle mit den beiden Griffen die kürzeste und längste Gesamtdauer eines Flugs ein. Alle Clips zählen mit, beide Grenzwerte sind eingeschlossen. |
+| **Verfügbarkeit** | Wähle **Alle**, **Online** oder **Offline**, um nach erreichbaren oder getrennten Dateien zu filtern. |
+| **Medientyp** | Wähle **Alle**, **Videos** oder **Fotos**, um Liste und Karte nach Medientyp einzugrenzen. |
 | **Zeitraum** | Grenze das Aufnahmedatum optional mit **Von** und **Bis** ein. Beide UTC-Kalendertage zählen mit. |
-| **Ort oder Ordner** | Gib einen Ordner- oder Pfadteil oder Koordinaten als `lat, lon` ein. Für Koordinaten gilt ein Radius von `5 km`. |
-| **Nur im aktuellen Kartenausschnitt** | Beim Verschieben und Zoomen bleiben nur Flüge in der Liste, die den aktuellen Kartenausschnitt schneiden. |
+| **Aufnahmeart** | Zeigt nur Flüge mit einer bestimmten Bewegungsart. |
+| **Ordner** | Beschränkt die Ergebnisse auf einen überwachten Ordner. |
 | **GPS** | **Beliebig** zeigt alle Flüge, **Ja** solche mit GPS-Positionen in mindestens einem Clip, **Nein** solche ohne GPS-Positionen. |
+| **Ort oder Ordner** | Gib einen Ordner- oder Pfadteil oder Koordinaten als `lat, lon` ein. Für Koordinaten gilt ein Radius von `5 km`. |
 
 Ein Flug muss alle aktiven Filter erfüllen.
 
-**Alle löschen** im Filterbereich oder neben **Filter** setzt alle Suchen und Filter zurück. Liste und Karte zeigen wieder die gesamte Bibliothek. Die zusätzliche Schaltfläche erscheint, sobald eine Suche oder ein Filter aktiv ist.
+Klicke auf einen Filter-Chip, um nur diesen Filter zu entfernen, oder wähle **Alle löschen** im Filtermenü bzw. neben den aktiven Chips, um alle Suchen und Filter zurückzusetzen und wieder die gesamte Bibliothek anzuzeigen.
 
 ## Vorschaubilder, Dateimanager und Archivexport
 

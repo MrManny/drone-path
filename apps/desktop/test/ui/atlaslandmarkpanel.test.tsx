@@ -262,4 +262,37 @@ describe('AtlasLandmarkPanel', () => {
     fireEvent.click(screen.getByText('SRT_001.MP4').closest('button')!);
     expect(onOpenClip).toHaveBeenCalledWith('/flights/SRT_001.MP4', 32, COORD);
   });
+
+  it('shows the Flights back button and explanatory Landmark Shots tooltip', () => {
+    const onBackToFlights = vi.fn();
+    render(
+      <AtlasLandmarkPanel
+        coord={COORD}
+        shots={[]}
+        hits={[]}
+        shotsLoading={false}
+        hitsLoading={false}
+        shotFilters={DEFAULT_POINT_SHOT_FILTERS}
+        nearbyClipsOpen={false}
+        onSortChange={() => {}}
+        onBackToFlights={onBackToFlights}
+        onClearPin={() => {}}
+        onShowNearbyClips={() => {}}
+        onHideNearbyClips={() => {}}
+        onHoverShot={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flights' }));
+    expect(onBackToFlights).toHaveBeenCalledTimes(1);
+
+    const infoBtn = screen.getByRole('button', { name: 'Landmark Shots vs. Flights' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.mouseEnter(infoBtn);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.textContent).toContain('Landmark Shots vs. Flights');
+    expect(tooltip.textContent).toContain('camera was aimed at a spot you pin on the map');
+    fireEvent.keyDown(infoBtn, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
 });

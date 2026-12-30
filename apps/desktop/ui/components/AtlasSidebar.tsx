@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useRef } from 'react';
+import { useCallback, useId } from 'react';
 import type { Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from 'react';
 
 import type { ArchivePointShotMatch, ArchiveShotsAtPointSort } from '../../shared/ipc.js';
@@ -9,7 +9,6 @@ import type { OpenClipHandler } from '../hooks/useWorkspaceMode.js';
 import { clipOfPath, ownClipPath } from '../lib/archiveclips.js';
 import type { ArchiveSort, archiveSidebar } from '../lib/archivesidebar.js';
 import { useTranslation } from '../lib/i18n.js';
-import type { ShareScopeKind } from '../lib/sharetracks.js';
 import { ArchiveEmptyState } from './ArchiveEmptyState.js';
 import { ArchiveFlightCard } from './ArchiveFlightCard.js';
 import { ArchiveTagEditor } from './ArchiveTagEditor.js';
@@ -17,15 +16,11 @@ import { AtlasLandmarkPanel } from './AtlasLandmarkPanel.js';
 import { AtlasToolbar } from './AtlasToolbar.js';
 import { Notice } from './Notice.js';
 
-export type AtlasRailTab = 'flights' | 'landmark';
-
 type AtlasSidebarItem = ReturnType<typeof archiveSidebar>['items'][number];
 
 interface AtlasSidebarProps {
   archive: ArchiveWorkspaceState;
   items: readonly AtlasSidebarItem[];
-  railTab: AtlasRailTab;
-  onRailTabChange: (tab: AtlasRailTab) => void;
   sort: ArchiveSort;
   onSortChange: (sort: ArchiveSort) => void;
   isFiltered: boolean;
@@ -46,7 +41,6 @@ interface AtlasSidebarProps {
   onOpenClip: OpenClipHandler;
   onOpen: () => void;
   onOpenFolder: () => void;
-  onExport: (scope: ShareScopeKind) => void;
   onHoverShot: (shot: ArchivePointShotMatch | null) => void;
   onClearPin: () => void;
 }
@@ -54,8 +48,6 @@ interface AtlasSidebarProps {
 export function AtlasSidebar({
   archive,
   items,
-  railTab,
-  onRailTabChange,
   sort,
   onSortChange,
   isFiltered,
@@ -76,14 +68,12 @@ export function AtlasSidebar({
   onOpenClip,
   onOpen,
   onOpenFolder,
-  onExport,
   onHoverShot,
   onClearPin,
 }: AtlasSidebarProps) {
   const t = useTranslation();
   const {
     roots,
-    totalLibraryFlights,
     flights,
     scanning,
     lastPrunedCount,
@@ -112,14 +102,7 @@ export function AtlasSidebar({
     dismissPruneStatus,
   } = archive;
   const hasFolders = roots.length > 0;
-
-  const flightsTabRef = useRef<HTMLButtonElement>(null);
-  const landmarkTabRef = useRef<HTMLButtonElement>(null);
   const sidebarId = useId();
-  const flightsTabId = useId();
-  const landmarkTabId = useId();
-  const flightsPanelId = useId();
-  const landmarkPanelId = useId();
 
   const tagEditorClip = clipOfPath(flights, tagEditorPath);
 
@@ -200,62 +183,11 @@ export function AtlasSidebar({
     [pointShotFilters, setPointShotFilters],
   );
 
-  const handleRailTabKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      const next = railTab === 'flights' ? 'landmark' : 'flights';
-      onRailTabChange(next);
-      (next === 'flights' ? flightsTabRef : landmarkTabRef).current?.focus();
-    },
-    [onRailTabChange, railTab],
-  );
-
   return (
     <aside id={sidebarId} className="archive-sidebar">
       <section className="archive-clips" aria-label={t('archiveWorkspace.title')}>
-        {hasFolders ? (
-          <div className="atlas-rail-tabs" role="tablist" aria-label={t('atlasLandmark.railTabsLabel')}>
-            <button
-              ref={flightsTabRef}
-              id={flightsTabId}
-              type="button"
-              role="tab"
-              className={`atlas-rail-tab${railTab === 'flights' ? ' is-active' : ''}`}
-              aria-selected={railTab === 'flights'}
-              aria-controls={flightsPanelId}
-              tabIndex={railTab === 'flights' ? 0 : -1}
-              onClick={() => onRailTabChange('flights')}
-              onKeyDown={handleRailTabKeyDown}
-            >
-              {isFiltered
-                ? t('atlasLandmark.flightsTabFiltered', {
-                    shown: items.length,
-                    total: totalLibraryFlights,
-                  })
-                : t('atlasLandmark.flightsTabCount', { count: items.length })}
-            </button>
-            <button
-              ref={landmarkTabRef}
-              id={landmarkTabId}
-              type="button"
-              role="tab"
-              className={`atlas-rail-tab${railTab === 'landmark' ? ' is-active' : ''}`}
-              aria-selected={railTab === 'landmark'}
-              aria-controls={landmarkPanelId}
-              tabIndex={railTab === 'landmark' ? 0 : -1}
-              onClick={() => onRailTabChange('landmark')}
-              onKeyDown={handleRailTabKeyDown}
-            >
-              {pointQueryCoord !== null && pointShots !== null
-                ? t('atlasLandmark.landmarkTabCount', { count: pointShots.length })
-                : t('atlasLandmark.landmarkTab')}
-            </button>
-          </div>
-        ) : null}
-
-        {hasFolders && railTab === 'landmark' ? (
-          <div id={landmarkPanelId} role="tabpanel" aria-labelledby={landmarkTabId} className="atlas-rail-tabpanel">
+        {hasFolders && pointQueryCoord !== null ? (
+          <div className="atlas-rail-tabpanel">
             {openNotice}
             <AtlasLandmarkPanel
               coord={pointQueryCoord}
@@ -266,6 +198,7 @@ export function AtlasSidebar({
               shotFilters={pointShotFilters}
               nearbyClipsOpen={nearbyClipsOpen}
               onSortChange={handleLandmarkSortChange}
+              onBackToFlights={onClearPin}
               onClearPin={onClearPin}
               onShowNearbyClips={() => void loadNearbyClips()}
               onHideNearbyClips={() => setNearbyClipsOpen(false)}
@@ -274,12 +207,7 @@ export function AtlasSidebar({
             />
           </div>
         ) : (
-          <div
-            id={flightsPanelId}
-            role={hasFolders ? 'tabpanel' : undefined}
-            aria-labelledby={hasFolders ? flightsTabId : undefined}
-            className="atlas-rail-tabpanel"
-          >
+          <div className="atlas-rail-tabpanel">
             {hasFolders ? (
               <AtlasToolbar
                 archive={archive}
@@ -289,7 +217,6 @@ export function AtlasSidebar({
                 isFiltered={isFiltered}
                 onToggleTag={toggleExactTag}
                 onResetFilters={resetAllFilters}
-                onExport={onExport}
               />
             ) : null}
 

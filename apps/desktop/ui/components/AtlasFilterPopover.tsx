@@ -7,11 +7,14 @@ import { archiveTagKey } from 'drone-path-archive/tags';
 import { SHOT_TYPES } from 'drone-path-core/shot-segmentation';
 import type { ShotType } from 'drone-path-core/shot-segmentation';
 import type { ArchiveTagSuggestion } from '../lib/archivetagsuggestions.js';
-import type { ArchiveFilterState } from '../lib/archivefilters.js';
+import type { ArchiveAvailabilityFilter, ArchiveFilterState, ArchiveMediaTypeFilter } from '../lib/archivefilters.js';
 import { countPopoverFilters, isDateRangeValid } from '../lib/archivefilters.js';
 import { useTranslation } from '../lib/i18n.js';
 import { shotLabel } from '../lib/timelinedata.js';
 import { describeWatchedFolders } from '../lib/watchedpath.js';
+
+const AVAILABILITY_OPTIONS: readonly ArchiveAvailabilityFilter[] = ['all', 'online', 'offline'];
+const MEDIA_TYPE_OPTIONS: readonly ArchiveMediaTypeFilter[] = ['all', 'video', 'photo'];
 
 export interface AtlasFilterPopoverProps {
   filters: ArchiveFilterState;
@@ -93,6 +96,58 @@ export function AtlasFilterPopover({
       </div>
 
       <div className="atlas-filter-popover-body">
+        <div className="atlas-filter-group">
+          <span className="atlas-filter-label">{t('atlasToolbar.availabilityLabel')}</span>
+          <div className="atlas-availability-pills" role="group" aria-label={t('atlasToolbar.availabilityLabel')}>
+            {AVAILABILITY_OPTIONS.map((opt) => {
+              const active = filters.availability === opt;
+              const label =
+                opt === 'all'
+                  ? t('atlasToolbar.availabilityAll')
+                  : opt === 'online'
+                    ? t('atlasToolbar.availabilityOnline')
+                    : t('atlasToolbar.availabilityOffline');
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  className={`atlas-availability-pill${active ? ' is-active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => setField('availability', opt)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="atlas-filter-group">
+          <span className="atlas-filter-label">{t('atlasToolbar.mediaTypeLabel')}</span>
+          <div className="atlas-availability-pills" role="group" aria-label={t('atlasToolbar.mediaTypeLabel')}>
+            {MEDIA_TYPE_OPTIONS.map((opt) => {
+              const active = filters.mediaType === opt;
+              const label =
+                opt === 'all'
+                  ? t('atlasToolbar.mediaTypeAll')
+                  : opt === 'video'
+                    ? t('atlasToolbar.mediaTypeVideo')
+                    : t('atlasToolbar.mediaTypePhoto');
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  className={`atlas-availability-pill${active ? ' is-active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => setField('mediaType', opt)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="atlas-filter-group">
           <span className="atlas-filter-label">{t('archiveFilters.dateRange')}</span>
           <div className="atlas-filter-date-row">
