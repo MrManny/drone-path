@@ -5424,6 +5424,11 @@ button.replay-buildings:focus-visible {
   flex: none;
 }
 
+.desktop-topbar-brand-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
 .desktop-topbar-brand-name {
   font-size: 15px;
   font-weight: 600;
