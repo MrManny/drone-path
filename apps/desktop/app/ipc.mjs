@@ -215,7 +215,7 @@ function registerExportHandlers(controller, devUrl) {
       dialog.showOpenDialog.bind(dialog),
       dialogOptions,
     );
-    if (canceled || !filePaths[0]) return { canceled: true };
+    if (canceled || !filePaths[0]) return { ok: false, canceled: true };
     controller.approveRenderOutputDir(filePaths[0]);
     return { ok: true, dir: filePaths[0] };
   });

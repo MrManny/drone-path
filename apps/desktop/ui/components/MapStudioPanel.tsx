@@ -252,9 +252,8 @@ export function MapStudioPanel({
     if (!pick) return;
     setRenderError(null);
     const result = await pick(outDir);
-    if ('canceled' in result && result.canceled) return;
     if (!result.ok) {
-      setRenderError(describeError(result, t).text);
+      if (!result.canceled) setRenderError(describeError(result, t).text);
       return;
     }
     setPendingOverwrite(null);
