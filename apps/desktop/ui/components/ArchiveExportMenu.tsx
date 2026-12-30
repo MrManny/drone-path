@@ -24,6 +24,11 @@ export interface ArchiveExportMenuProps {
   flight: ArchiveFlightDto;
   onExportFlightTrack?: (flightId: string) => void;
   onExportMapVideo?: (clip: ArchiveFlightClipDto) => void;
+  /** When set, renders a split button with this primary action beside the dropdown trigger. */
+  primaryAction?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 function hasGps(clip: ArchiveFlightClipDto): boolean {
@@ -38,7 +43,12 @@ export function mapVideoBlocker(clip: ArchiveFlightClipDto, t: Translate): strin
   return undefined;
 }
 
-export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVideo }: ArchiveExportMenuProps) {
+export function ArchiveExportMenu({
+  flight,
+  onExportFlightTrack,
+  onExportMapVideo,
+  primaryAction,
+}: ArchiveExportMenuProps) {
   const t = useTranslation();
   const menuId = useId();
   const [choosing, setChoosing] = useState(false);
@@ -125,19 +135,38 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
     navigateMenu(event);
   }
 
-  const menuLabel = choosing ? t('archiveExportMenu.chooseRecording') : t('archiveExportMenu.export');
+  const exportLabel = t('archiveExportMenu.export');
+  const menuLabel = choosing ? t('archiveExportMenu.chooseRecording') : exportLabel;
+  const isSplit = primaryAction !== undefined;
 
   return (
-    <div className="archive-export-menu" ref={rootRef}>
+    <div className={`archive-export-menu${isSplit ? ' archive-map-split' : ''}`} ref={rootRef}>
+      {primaryAction ? (
+        <button
+          type="button"
+          className="archive-map-open-btn"
+          onClick={() => {
+            if (open) close(false);
+            primaryAction.onClick();
+          }}
+        >
+          {primaryAction.label}
+        </button>
+      ) : null}
       <button
         type="button"
         ref={triggerRef}
-        className={`archive-map-btn archive-export-trigger${open ? ' is-open' : ''}`}
+        className={
+          isSplit
+            ? `archive-map-open-btn archive-map-split-trigger archive-export-trigger${open ? ' is-open' : ''}`
+            : `archive-map-btn archive-export-trigger${open ? ' is-open' : ''}`
+        }
+        aria-label={isSplit ? exportLabel : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-disabled={triggerReason !== undefined || undefined}
-        title={triggerReason}
+        title={triggerReason ?? (isSplit ? exportLabel : undefined)}
         onClick={() => {
           if (triggerReason !== undefined) return;
           if (open) close(true);
@@ -145,7 +174,7 @@ export function ArchiveExportMenu({ flight, onExportFlightTrack, onExportMapVide
         }}
         onKeyDown={onTriggerKeyDown}
       >
-        <span>{t('archiveExportMenu.export')}</span>
+        {isSplit ? null : <span>{exportLabel}</span>}
         <ChevronDown aria-hidden="true" />
       </button>
       {open ? (

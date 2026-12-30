@@ -30,7 +30,7 @@
   "archiveMap.controls": "Map controls",
   "archiveMap.fitAll": "Fit all",
   "archiveMap.noGpsInView": "No GPS tracks in the current view.",
-  "archiveMap.openSelected": "Open in Review",
+  "archiveMap.openSelected": "Open",
   "archiveMap.photoPin": "Photo: {name}",
   "archiveMap.recordingStart": "Recording start: {name}",
   "archiveMap.regionLabel": "Archive flight map",

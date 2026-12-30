@@ -4603,6 +4603,8 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
 .archive-export-menu-panel {
   top: auto;
   bottom: calc(100% + 8px);
+  left: auto;
+  right: 0;
   max-height: min(296px, calc(100vh - 240px));
   overflow-y: auto;
 }
@@ -4627,9 +4629,35 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   border-color: transparent;
   font-weight: 600;
 }
-.archive-map-open-btn:hover:not(:disabled) {
+.archive-map-open-btn:hover:not(:disabled):not([aria-disabled='true']),
+.archive-map-split-trigger.is-open {
   background: var(--accent-hover);
   border-color: transparent;
+}
+.archive-map-open-btn:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent-press);
+}
+.archive-map-split {
+  display: inline-flex;
+  align-items: stretch;
+}
+.archive-map-split > .archive-map-open-btn:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.archive-map-split > .archive-map-split-trigger {
+  padding: 0 8px;
+  border-left: 1px solid color-mix(in srgb, var(--accent-ink) 22%, transparent);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.archive-map-split > .archive-map-split-trigger svg {
+  color: var(--accent-ink);
+}
+.archive-map-split > button:active:not(:disabled):not([aria-disabled='true']) {
+  transform: none;
+}
+.archive-map-split > button:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 .archive-start-icon {
   background: transparent;

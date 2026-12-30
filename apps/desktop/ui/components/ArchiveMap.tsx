@@ -328,22 +328,41 @@ export function ArchiveMap({
               (activeFlight ||
                 (onOpenClip && activeClipItem.clip.availability !== 'offline')) ? (
                 <div className="archive-map-readout-actions">
-                  {activeFlight ? (
-                    <ArchiveExportMenu
-                      flight={activeFlight}
-                      onExportFlightTrack={onExportFlightTrack}
-                      onExportMapVideo={onExportMapVideo}
-                    />
-                  ) : null}
-                  {onOpenClip && activeClipItem.clip.availability !== 'offline' ? (
-                    <button
-                      type="button"
-                      className="archive-map-open-btn"
-                      onClick={() => onOpenClip(activeClipItem.clip.path)}
-                    >
-                      {t('archiveMap.openSelected')}
-                    </button>
-                  ) : null}
+                  {(() => {
+                    const canOpenSelected = Boolean(
+                      onOpenClip && activeClipItem.clip.availability !== 'offline',
+                    );
+                    if (activeFlight) {
+                      return (
+                        <ArchiveExportMenu
+                          key={activeClipItem.clip.path}
+                          flight={activeFlight}
+                          onExportFlightTrack={onExportFlightTrack}
+                          onExportMapVideo={onExportMapVideo}
+                          primaryAction={
+                            canOpenSelected && onOpenClip
+                              ? {
+                                  label: t('archiveMap.openSelected'),
+                                  onClick: () => onOpenClip(activeClipItem.clip.path),
+                                }
+                              : undefined
+                          }
+                        />
+                      );
+                    }
+                    if (canOpenSelected && onOpenClip) {
+                      return (
+                        <button
+                          type="button"
+                          className="archive-map-open-btn"
+                          onClick={() => onOpenClip(activeClipItem.clip.path)}
+                        >
+                          {t('archiveMap.openSelected')}
+                        </button>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
               ) : null}
             </div>
