@@ -3,13 +3,19 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { serializeGeoJson } from '../src/track-geojson.js';
-import { serializeGpx } from '../src/track-gpx.js';
-import { serializeKml } from '../src/track-kml.js';
+import { serializeGeoJson, serializeGeoJsonTracks } from '../src/track-geojson.js';
+import { serializeGpx, serializeGpxTracks } from '../src/track-gpx.js';
+import { serializeKml, serializeKmlTracks } from '../src/track-kml.js';
 import { kmzBytes } from '../src/track-kmz.js';
 import { buildTrack } from '../src/track.js';
+import type { TrackWaypoint } from '../src/track.js';
 import type { TrackExportInput } from '../src/track-write.js';
-import { trackFileBytes, writeTrackFile } from '../src/track-write.js';
+import {
+  photoTrackFileBytes,
+  trackFileBytes,
+  writePhotoTrackFile,
+  writeTrackFile,
+} from '../src/track-write.js';
 import {
   buildTelemetryDocument,
   serializeTelemetryDocument,
@@ -119,5 +125,55 @@ describe('writeTrackFile', () => {
       'unsupported track file extension',
     );
     expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe('photo track export', () => {
+  const waypoint: TrackWaypoint = {
+    lat: 47.3769,
+    lon: 8.5417,
+    altM: 520,
+    altRelM: 85.4,
+    time: '2026-05-01T10:00:00Z',
+    name: 'DJI_0042.JPG',
+    gimbalYawDeg: 135,
+    gimbalPitchDeg: -30,
+  };
+
+  it.each([
+    ['photo.gpx', serializeGpxTracks([], [waypoint])],
+    ['photo.geojson', serializeGeoJsonTracks([], [waypoint])],
+    ['photo.kml', serializeKmlTracks([], [waypoint])],
+  ] as const)('matches the waypoint serializer bytes for %s', (file, expected) => {
+    expect(photoTrackFileBytes(file, waypoint)).toBe(expected);
+  });
+
+  it('wraps the waypoint KML for .kmz', () => {
+    expect(
+      (photoTrackFileBytes('photo.kmz', waypoint) as Buffer).equals(
+        kmzBytes(serializeKmlTracks([], [waypoint])),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects .json with PHOTO_TELEMETRY_JSON_UNSUPPORTED before writing anything', () => {
+    const file = path.join(tmpDir(), 'photo.json');
+    let caught: unknown;
+    try {
+      writePhotoTrackFile(file, waypoint);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      code: 'PHOTO_TELEMETRY_JSON_UNSUPPORTED',
+      message: 'telemetry JSON export is not supported for photos; choose .gpx, .geojson, .kml, or .kmz',
+    });
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('writes the waypoint bytes under a created folder', () => {
+    const file = path.join(tmpDir(), 'nested', 'photo.gpx');
+    writePhotoTrackFile(file, waypoint);
+    expect(fs.readFileSync(file, 'utf8')).toBe(serializeGpxTracks([], [waypoint]));
   });
 });

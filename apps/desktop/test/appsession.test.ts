@@ -141,9 +141,11 @@ describe('createAppSession', () => {
   it('uses injected SessionIo without touching the real filesystem', async () => {
     const virtualFile = path.resolve('virtual', 'flight.mp4');
     const writeTrack = vi.fn();
+    const writePhotoTrack = vi.fn();
     const io: SessionIo = {
       isFile: (candidate) => candidate === virtualFile,
       writeTrack,
+      writePhotoTrack,
     };
     const prepare = vi.fn(async (): Promise<PreparedUiSession> => PREPARED);
     const session = createAppSession({ config: CONFIG, pickFile: async () => virtualFile, io, prepare });
