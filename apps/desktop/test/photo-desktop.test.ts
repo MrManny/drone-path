@@ -148,8 +148,7 @@ describe('prepareUiSession for drone photos', () => {
     expect(prepared.session.scene?.lon).toEqual([8.5417]);
     expect(prepared.session.cameraView).toHaveLength(1);
     expect(prepared.session.maxAltitudeM).toBe(85.4);
-    // Regression (#1070): the photo track record comes from core photoTrackRecord(),
-    // so it carries exposure fields consistent with the archive scan path.
+    // Regression (#1070): exposure fields match the archive scan path's record.
     expect(prepared.track?.records[0]).toMatchObject({
       tSec: 0,
       lat: 47.3769,

@@ -127,13 +127,11 @@ describe('renderer geo drift guard against drone-path-core/geo', () => {
     const engine = offsetLatLon(origin, northM, eastM);
     const core = coreOffsetLatLon(origin, northM, eastM);
     if (!engine || !core) throw new Error('expected offsets');
-    // Latitude is bitwise identical: both divide by the same EARTH_RADIUS_M *
-    // DEG_TO_RAD product (METERS_PER_DEGREE in core).
+    // Bitwise-safe: both divide by the same EARTH_RADIUS_M * DEG_TO_RAD product.
     expect(engine.lat).toBe(core.lat);
-    // Longitude may differ by the last ulp because core's normalizeLongitude()
-    // round-trips in-range values through modulo-360 arithmetic; that is
-    // representational noise, not drift. 1e-12 still catches any change to the
-    // radius, DEG_TO_RAD, or the offset formula (they move lon by >> 1e-12).
+    // Core's normalizeLongitude() round-trips through modulo-360 arithmetic, so
+    // in-range longitudes may differ by the last ulp; 1e-12 still catches any
+    // drift in the radius, DEG_TO_RAD, or the formula.
     expect(engine.lon).toBeCloseTo(core.lon, 12);
   });
 
@@ -167,10 +165,9 @@ describe('renderer geo drift guard against drone-path-core/geo', () => {
     const engine = offsetLatLon(origin, 50, 20000);
     const core = coreOffsetLatLon(origin, 50, 20000);
     if (!engine || !core) throw new Error('expected offsets');
-    // ~0.26° east at this latitude pushes the copy past +180. Core normalizes
-    // it back into [-180, 180); the renderer copy stays unwrapped so chevron
-    // and polygon longitudes remain continuous across the seam via
-    // unwrapLonNear. This divergence is a reviewed decision, not silent drift.
+    // Intentional: core normalizes the copy past +180 back into [-180, 180);
+    // the renderer keeps it unwrapped so chevron/polygon continuity holds
+    // across the seam via unwrapLonNear.
     expect(engine.lon).toBeGreaterThan(180);
     expect(core.lon).toBeLessThan(0);
     expect(engine.lat).toBe(core.lat);

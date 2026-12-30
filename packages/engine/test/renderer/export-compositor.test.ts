@@ -80,9 +80,8 @@ function sceneData(overrides: Partial<SceneData> = {}): SceneData {
 }
 
 describe('projectMercator', () => {
-  // Drift guard: projectMercator re-implements core geo.project with local
-  // TILE_SIZE_PX / MAX_MERCATOR_LAT / DEG_TO_RAD copies (unbundled renderer);
-  // bitwise equality pins those constants against drone-path-core/geo.
+  // Drift guard: bitwise equality against core pins projectMercator's local
+  // TILE_SIZE_PX / MAX_MERCATOR_LAT / DEG_TO_RAD copies (renderer is unbundled).
   it.each([
     [0, 0, 10],
     [14.456, 46.757, 17],

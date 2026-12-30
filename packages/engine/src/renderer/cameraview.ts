@@ -35,7 +35,7 @@ export type ResolvedCameraView =
 
 const DEG_TO_RAD = Math.PI / 180;
 // Must match drone-path-core/geo EARTH_RADIUS_M; renderer modules are served unbundled and cannot import it.
-// The offsetLatLon parity battery in packages/engine/test/renderer/cameraview.test.ts pins this value bitwise.
+// Pinned bitwise by the offsetLatLon parity battery in test/renderer/cameraview.test.ts.
 const EARTH_RADIUS_M = 6371008.8;
 const CHEVRON_BACK_ANGLE_DEG = 150;
 const CHEVRON_WING_RATIO = 0.22;
@@ -51,9 +51,8 @@ export function unwrapPointNear(point: LatLon, referenceLon: number): LatLon {
 }
 
 /**
- * Mirror of drone-path-core/geo `isValidLatLon`, tolerating null/undefined.
- * Exported for the drift-guard tests in
- * packages/engine/test/renderer/cameraview.test.ts.
+ * Mirror of drone-path-core/geo `isValidLatLon`, null-tolerant; exported for
+ * the drift-guard tests in test/renderer/cameraview.test.ts.
  */
 export function isValidLatLon(point: LatLon | null | undefined): point is LatLon {
   return (
@@ -69,8 +68,7 @@ export function isValidLatLon(point: LatLon | null | undefined): point is LatLon
 /**
  * Mirror of drone-path-core/geo `offsetLatLon` that intentionally skips longitude
  * normalization so chevron and polygon longitudes stay continuous across the
- * antimeridian via `unwrapLonNear`. Exported for the drift-guard tests in
- * packages/engine/test/renderer/cameraview.test.ts.
+ * antimeridian via `unwrapLonNear`; exported for the drift-guard tests.
  */
 export function offsetLatLon(origin: LatLon, northM: number, eastM: number): LatLon | null {
   const cosLat = Math.cos(origin.lat * DEG_TO_RAD);

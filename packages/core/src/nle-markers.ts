@@ -20,9 +20,9 @@ export interface MarkerRange {
 }
 
 /**
- * Boundary fields shared by the desktop session-level and CLI per-clip marker inputs.
- * Exported as a raw shape (not a wrapped schema) so each boundary keeps its own
- * strictness and error wording; cross-field ordering stays in `validateMarkerRange`.
+ * Marker boundary fields shared by the desktop session-level and CLI per-clip
+ * inputs. Raw shape so each boundary keeps its own strictness and error wording;
+ * cross-field ordering stays in `validateMarkerRange`.
  */
 export const MARKER_ITEM_SHAPE = {
   startSec: z.number().finite().min(0),

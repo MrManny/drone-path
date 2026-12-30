@@ -22,8 +22,8 @@ export type { PointFramingSample };
 export type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from './point-shots.js';
 
 export const DEFAULT_RADIUS_M = 100;
-// Single source of truth for clip availability; the store's SQL CHECK pins the same literals.
-// Owned here rather than store.ts because query.ts imports store.ts (a cycle would result).
+// Owned here to avoid a query.ts -> store.ts import cycle; the store's SQL
+// CHECK pins the same availability literals independently.
 export const ARCHIVE_AVAILABILITIES = ['online', 'offline'] as const;
 export type ArchiveAvailability = (typeof ARCHIVE_AVAILABILITIES)[number];
 export type ArchiveClip = ScanRecord & { availability: ArchiveAvailability; tags: string[] };
