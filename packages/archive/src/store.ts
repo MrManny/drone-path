@@ -19,7 +19,7 @@ import { gazeBbox } from './gaze.js';
 import type { GazeSample, TrackSegmentBounds } from './gaze.js';
 import { groupSamples } from './scan-track.js';
 import type { ScanPoint, SparseSample } from './scan-track.js';
-import type { MediaType, ScanRecord } from './scanner.js';
+import type { MediaType, ScanRecord, ScanStatus } from './scanner.js';
 import { archiveTagKey, parseArchiveTags } from './tags.js';
 
 type ArchiveVideo = NonNullable<ScanRecord['video']>;
@@ -29,6 +29,8 @@ export const CLIP_FINGERPRINT_VERSION = 1;
 const BUSY_TIMEOUT_MS = 5000;
 // Codes that leave the archive in rollback mode: another connection is open, or the file is read-only.
 const WAL_SWITCH_SKIPPED_CODES = new Set([5, 8]);
+const PHOTO_MEDIA_TYPE: MediaType = 'photo';
+const NO_GPS_STATUS: ScanStatus = 'no-gps';
 const MEDIA_TYPE_COLUMN = `media_type TEXT NOT NULL DEFAULT '${DEFAULT_MEDIA_TYPE}' CHECK (media_type IN (${
   MEDIA_TYPES.map((type) => `'${type}'`).join(', ')
 }))`;
@@ -677,13 +679,14 @@ export class ArchiveStore {
   }
 
   private cleanupNullIslandPhotos(): void {
+    // Unversioned because v2.8 readers of this schema version still index no-lock photos at (0, 0).
     const findAffected = this.db.prepare(`
       SELECT clip_key FROM clips
-      WHERE media_type = 'photo' AND min_lat = 0 AND max_lat = 0 AND min_lon = 0 AND max_lon = 0
+      WHERE media_type = ? AND min_lat = 0 AND max_lat = 0 AND min_lon = 0 AND max_lon = 0
     `);
-    if (allRows<{ clip_key: string }>(findAffected).length === 0) return;
+    if (allRows<{ clip_key: string }>(findAffected, PHOTO_MEDIA_TYPE).length === 0) return;
     this.transaction('BEGIN IMMEDIATE', () => {
-      const affected = allRows<{ clip_key: string }>(findAffected);
+      const affected = allRows<{ clip_key: string }>(findAffected, PHOTO_MEDIA_TYPE);
       if (affected.length === 0) return;
       const keys = affected.map(({ clip_key }) => clip_key);
       const keysJson = JSON.stringify(keys);
@@ -701,12 +704,12 @@ export class ArchiveStore {
           overview_json = '[]',
           record_json = json_set(
             record_json,
-            '$.status', 'no-gps',
+            '$.status', ?,
             '$.bbox', json('null'),
             '$.track', json('[]')
           )
         WHERE clip_key IN (SELECT value FROM json_each(?))
-      `).run(keysJson);
+      `).run(NO_GPS_STATUS, keysJson);
       this.db.prepare(`
         UPDATE clips SET
           record_json = json_set(
