@@ -6,8 +6,8 @@ import { probeVideo } from './ffmpeg.js';
 import type { VideoProbe } from './ffmpeg.js';
 import type { FfmpegToolPaths } from './ffmpeg-tools.js';
 import { timeAt } from './frametime.js';
-import { loadTelemetrySnapshotLookup } from './telemetry-snapshot.js';
-import type { SnapshotLookup, TelemetrySnapshot } from './telemetry-snapshot.js';
+import { entryExists, removeNewOutputs, runWithTelemetry } from './extraction-run.js';
+import type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
 export type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
@@ -288,15 +288,6 @@ export function buildContactSheetFfmpegArgs(params: {
   return args;
 }
 
-function entryExists(targetPath: string): boolean {
-  try {
-    fs.lstatSync(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function extractContactSheet(
   videoPath: string,
   options: ExtractContactSheetOptions,
@@ -332,76 +323,41 @@ export async function extractContactSheet(
 
   options.signal?.throwIfAborted();
 
-  const poolController = new AbortController();
-  const workerSignal = options.signal
-    ? AbortSignal.any([options.signal, poolController.signal])
-    : poolController.signal;
-  let hasError = false;
-  let firstError: unknown = null;
-  const recordError = (err: unknown): void => {
-    if (!hasError) {
-      hasError = true;
-      firstError = err;
-      poolController.abort();
-    }
-  };
-
-  let snapshotAt: SnapshotLookup | undefined;
-  const telemetryTask = options.includeTelemetry
-    ? loadTelemetrySnapshotLookup(options.tools, videoPath, probe, workerSignal).then(
-        (lookup) => {
-          snapshotAt = lookup;
-        },
-        (err: unknown) => {
-          recordError(err);
-        },
-      )
-    : Promise.resolve();
-
-  const ffmpegTask = runTool(options.tools.ffmpeg, ffmpegArgs, { signal: workerSignal }).catch(
-    (e: unknown) => {
-      if (options.signal?.aborted || poolController.signal.aborted) {
-        recordError(e);
-        return;
-      }
-      recordError(
-        new Error(`ffmpeg failed while generating contact sheet for ${path.basename(videoPath)}`, {
-          cause: e,
-        }),
-      );
-    },
-  );
-
-  await Promise.all([telemetryTask, ffmpegTask]);
-
-  if (hasError || options.signal?.aborted) {
-    if (!existedBefore) {
+  const newOutputs = existedBefore ? [] : [outPath];
+  const snapshotAt = await runWithTelemetry({
+    tools: options.tools,
+    videoPath,
+    probe,
+    includeTelemetry: Boolean(options.includeTelemetry),
+    signal: options.signal,
+    work: async (run) => {
       try {
-        fs.rmSync(outPath, { force: true });
-      } catch {
-        // Best-effort cleanup of newly created contact sheet on failure or cancellation.
+        await runTool(options.tools.ffmpeg, ffmpegArgs, { signal: run.signal });
+      } catch (e) {
+        if (run.signal.aborted) {
+          run.recordError(e);
+          return;
+        }
+        run.recordError(
+          new Error(
+            `ffmpeg failed while generating contact sheet for ${path.basename(videoPath)}`,
+            { cause: e },
+          ),
+        );
       }
-    }
-    if (options.signal?.aborted) {
-      throw options.signal.reason ?? firstError;
-    }
-    throw firstError;
-  }
-  options.signal?.throwIfAborted();
+    },
+    cleanup: () => {
+      removeNewOutputs(newOutputs);
+    },
+  });
 
   if (!fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
-    if (!existedBefore) {
-      try {
-        fs.rmSync(outPath, { force: true });
-      } catch {
-        // Best-effort cleanup of empty sheet file.
-      }
-    }
+    removeNewOutputs(newOutputs);
     throw new Error(`ffmpeg did not produce a contact sheet for ${path.basename(videoPath)}`);
   }
 
-  const finalTiles: ContactSheetTile[] = snapshotAt
-    ? tiles.map((tile) => ({ ...tile, telemetry: snapshotAt!(tile.tSec, tile.frame) }))
+  const finalTiles: ContactSheetTile[] = options.includeTelemetry
+    ? tiles.map((tile) => ({ ...tile, telemetry: snapshotAt(tile.tSec, tile.frame) }))
     : tiles;
 
   return {
