@@ -96,6 +96,7 @@
   "archiveWorkspace.offlineClipLabel": "{name} (offline)",
   "archiveWorkspace.openClip": "Open {name} in Review",
   "archiveWorkspace.openSingleFile": "Open file…",
+  "archiveWorkspace.photoLabel": "Photo",
   "archiveWorkspace.preparing": "Preparing…",
   "archiveWorkspace.pruneOfflineCancel": "Cancel",
   "archiveWorkspace.pruneOfflineConfirm": {
@@ -122,6 +123,7 @@
   "archiveWorkspace.rescan": "Rescan",
   "archiveWorkspace.resetIndex": "Reset and rebuild index",
   "archiveWorkspace.resettingIndex": "Resetting index…",
+  "archiveWorkspace.resizeFlightsPane": "Resize flights panel",
   "archiveWorkspace.revealClip": "Reveal in folder",
   "archiveWorkspace.revealClipLabel": "Reveal {name} in folder",
   "archiveWorkspace.saveFlightName": "Save flight name",

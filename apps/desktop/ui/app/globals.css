@@ -5207,11 +5207,15 @@ button.atlas-availability-pill.is-active:hover:not(:disabled):not([aria-disabled
   font-size: 12px;
 }
 
-/* Compact 2-Line Flight Rows (~56px) */
+/* Compact Thumbnailed Flight Rows */
 .archive-sidebar {
-  width: 400px;
-  min-width: 340px;
-  max-width: 440px;
+  width: var(--atlas-rail-w, 370px);
+  min-width: 0;
+  max-width: none;
+}
+
+.atlas-stage-splitter {
+  background: var(--page);
 }
 
 .archive-flight {
@@ -5232,10 +5236,174 @@ button.atlas-availability-pill.is-active:hover:not(:disabled):not([aria-disabled
 .archive-flight-summary {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 56px;
+  gap: 8px;
+  min-height: 58px;
   padding: 6px 10px;
   box-sizing: border-box;
+}
+
+.archive-flight-thumb-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+button.archive-flight-thumb-btn:hover:not(:disabled):not([aria-disabled='true']),
+button.archive-flight-thumb-btn:active:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  border-color: transparent;
+  transform: none;
+}
+
+.archive-flight-thumb-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.archive-thumb-wrap {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  width: 78px;
+  height: 44px;
+}
+
+.archive-thumb-wrap.is-clip {
+  width: 54px;
+  height: 32px;
+}
+
+.archive-thumb-wrap.is-stacked {
+  margin-top: 3px;
+}
+
+.archive-thumb-wrap.is-stacked::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--surface-4);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.archive-thumb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.archive-thumb.is-offline {
+  background: var(--page);
+  outline: 1px dashed var(--hairline-strong);
+  outline-offset: -1px;
+}
+
+.archive-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.archive-thumb-img.is-offline-cached {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+
+.archive-thumb-img.is-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.archive-thumb-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+
+.archive-thumb-chip {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bar);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.archive-thumb-wrap.is-clip .archive-thumb-chip {
+  right: 2px;
+  bottom: 2px;
+  padding: 1px 3px;
+  font-size: 9px;
+}
+
+.archive-thumb-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--page) 36%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion) var(--ease);
+}
+
+.archive-thumb-play-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-float);
+}
+
+.archive-thumb-wrap.is-clip .archive-thumb-play-badge {
+  width: 18px;
+  height: 18px;
+}
+
+.archive-flight-summary:hover .archive-thumb-play,
+.archive-flight.is-selected > .archive-flight-summary .archive-thumb-play,
+.archive-flight-summary:focus-within .archive-thumb-play,
+.archive-clip-card:hover .archive-thumb-play,
+.archive-clip-card.is-selected .archive-thumb-play,
+.archive-clip-card:focus-within .archive-thumb-play {
+  opacity: 1;
 }
 
 .archive-flight-button {
@@ -5450,37 +5618,6 @@ button.atlas-availability-pill.is-active:hover:not(:disabled):not([aria-disabled
 }
 
 .archive-flight-rename-btn.is-save:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.archive-flight-open-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-ink);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion) var(--ease), background var(--motion) var(--ease);
-}
-
-.archive-flight:hover .archive-flight-open-btn,
-.archive-flight.is-selected .archive-flight-open-btn,
-.archive-flight:focus-within .archive-flight-open-btn,
-.archive-flight.has-menu-open .archive-flight-open-btn {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.archive-flight-open-btn:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
@@ -6991,8 +7128,8 @@ button.share-format-card.is-selected:hover {
     display: none;
   }
   .archive-sidebar {
-    width: 340px;
-    min-width: 300px;
+    width: var(--atlas-rail-w, 340px);
+    min-width: 0;
   }
   .share-tracks-grid {
     grid-template-columns: 1fr;

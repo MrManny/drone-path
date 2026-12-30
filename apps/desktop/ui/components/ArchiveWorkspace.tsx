@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Film, Map as MapIcon, Play } from 'lucide-react';
 
 import type { LatLon } from 'drone-path-core/geo';
@@ -12,6 +13,7 @@ import type { ArchiveWorkspaceState } from '../hooks/useArchiveWorkspace.js';
 import type { ReviewMapMode } from '../lib/layout.js';
 import type { PlayerViewControls } from '../hooks/usePlayerView.js';
 import type { TimelineInitialRange } from '../hooks/useTimelineViewport.js';
+import { useLatestRef } from '../hooks/useLatestRef.js';
 import { usePlayerHotkeyHandlers } from '../hooks/usePlayerHotkeyHandlers.js';
 import { useWorkspaceMode } from '../hooks/useWorkspaceMode.js';
 import type { OpenClipHandler } from '../hooks/useWorkspaceMode.js';
@@ -20,6 +22,15 @@ import { archiveSidebar } from '../lib/archivesidebar.js';
 import type { ArchiveSort } from '../lib/archivesidebar.js';
 import { landmarkShotKey, partitionLandmarkProximityHits } from '../lib/pointshots.js';
 import type { PreviewTrackSection } from '../lib/pointshots.js';
+import {
+  DEFAULT_ATLAS_SPLIT_BOUNDS,
+  SPLIT_LARGE_STEP_PX,
+  SPLIT_STEP_PX,
+  atlasSplitBoundsForStage,
+  clampSplitWidth,
+  resolveAtlasSplitWidth,
+} from '../lib/splitwidth.js';
+import type { SplitBounds } from '../lib/splitwidth.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { PickState } from '../lib/pickstate.js';
 import type { ShareScopeKind } from '../lib/sharetracks.js';
@@ -125,10 +136,92 @@ export function ArchiveWorkspace({
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null);
   const [tagEditorPath, setTagEditorPath] = useState<string | null>(null);
   const [renamingFlightId, setRenamingFlightId] = useState<string | null>(null);
+  const [atlasRailWidth, setAtlasRailWidth] = useState<number | null>(null);
+  const [atlasBounds, setAtlasBounds] = useState<SplitBounds>(DEFAULT_ATLAS_SPLIT_BOUNDS);
+  const [atlasDragging, setAtlasDragging] = useState(false);
+  const atlasDragCleanupRef = useRef<(() => void) | null>(null);
+  const atlasBoundsRef = useLatestRef(atlasBounds);
+  const atlasRailWidthRef = useLatestRef(atlasRailWidth);
+  const currentAtlasWidth = resolveAtlasSplitWidth(atlasRailWidth, atlasBounds);
   const [shareLaunch, setShareLaunch] = useState<ShareLaunchRequest>({
     scope: 'all',
     nonce: 0,
   });
+
+  useLayoutEffect(() => {
+    if (mode !== 'atlas') return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const syncBounds = (measuredWidth: number): void => {
+      const next = atlasSplitBoundsForStage(measuredWidth);
+      setAtlasBounds((prev) => (prev.min === next.min && prev.max === next.max ? prev : next));
+      const custom = atlasRailWidthRef.current;
+      if (measuredWidth > 0 && custom !== null) {
+        const clamped = clampSplitWidth(custom, next);
+        if (clamped !== custom) setAtlasRailWidth(clamped);
+      }
+    };
+    syncBounds(stage.clientWidth);
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const measured = stage.clientWidth || entry?.contentRect?.width || 0;
+      syncBounds(measured);
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [atlasRailWidthRef, mode, stageRef]);
+
+  useEffect(() => () => atlasDragCleanupRef.current?.(), []);
+  useEffect(() => {
+    if (mode !== 'atlas') atlasDragCleanupRef.current?.();
+  }, [mode]);
+
+  const startAtlasDrag = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      if (typeof event.button === 'number' && event.button !== 0) return;
+      event.preventDefault();
+      atlasDragCleanupRef.current?.();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      setAtlasDragging(true);
+      const startX = event.clientX;
+      const startWidth = currentAtlasWidth;
+
+      const onMove = (ev: PointerEvent): void => {
+        setAtlasRailWidth(clampSplitWidth(startWidth + (ev.clientX - startX), atlasBoundsRef.current));
+      };
+      const stop = (): void => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+        setAtlasDragging(false);
+        if (atlasDragCleanupRef.current === stop) atlasDragCleanupRef.current = null;
+      };
+      atlasDragCleanupRef.current = stop;
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    },
+    [atlasBoundsRef, currentAtlasWidth],
+  );
+
+  const handleAtlasSeparatorKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+      const step = event.shiftKey ? SPLIT_LARGE_STEP_PX : SPLIT_STEP_PX;
+      let next: number | null = null;
+      if (event.key === 'ArrowRight') next = clampSplitWidth(currentAtlasWidth + step, atlasBounds);
+      else if (event.key === 'ArrowLeft') next = clampSplitWidth(currentAtlasWidth - step, atlasBounds);
+      else if (event.key === 'Home') next = atlasBounds.min;
+      else if (event.key === 'End') next = atlasBounds.max;
+      if (next !== null) {
+        event.preventDefault();
+        setAtlasRailWidth(next);
+      }
+    },
+    [atlasBounds, currentAtlasWidth],
+  );
+
+  const resetAtlasWidth = useCallback(() => setAtlasRailWidth(null), []);
 
   const {
     roots,
@@ -383,7 +476,11 @@ export function ArchiveWorkspace({
       }
       showFooterControls={false}
       stage={(dispatch) => (
-        <div className="archive-stage" ref={stageRef}>
+        <div
+          className="archive-stage"
+          ref={stageRef}
+          style={mode === 'atlas' ? ({ '--atlas-rail-w': `${currentAtlasWidth}px` } as CSSProperties) : undefined}
+        >
           {mode === 'atlas' ? (
             <>
               <AtlasSidebar
@@ -412,6 +509,26 @@ export function ArchiveWorkspace({
                 onHoverShot={setHoveredShot}
                 onClearPin={handleClearPin}
               />
+
+              <div
+                className={`stage-splitter atlas-stage-splitter${atlasDragging ? ' dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t('archiveWorkspace.resizeFlightsPane')}
+                aria-valuemin={atlasBounds.min}
+                aria-valuemax={atlasBounds.max}
+                aria-valuenow={currentAtlasWidth}
+                tabIndex={0}
+                onPointerDown={startAtlasDrag}
+                onDoubleClick={resetAtlasWidth}
+                onKeyDown={handleAtlasSeparatorKeyDown}
+              >
+                <div className="stage-splitter-thumb" aria-hidden="true">
+                  <span className="stage-splitter-dot" />
+                  <span className="stage-splitter-dot" />
+                  <span className="stage-splitter-dot" />
+                </div>
+              </div>
 
               <div className="explorer-main">
                 <section className="archive-map-pane">

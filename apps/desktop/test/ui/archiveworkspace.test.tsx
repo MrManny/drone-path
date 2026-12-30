@@ -222,7 +222,7 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(screen.getByRole('heading', { name: 'Combined Flight Tracks' })).toBeTruthy();
   });
 
-  it('returns focus to the flight after opening it from its Open icon', async () => {
+  it('returns focus to the flight after opening it and returning from Player', async () => {
     const [clip] = MULTI_CLIP_FLIGHT.clips;
     installArchiveBridge({
       initialRoots: [ONLINE_ROOT],
@@ -230,16 +230,46 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     });
     render(<Page />);
 
-    await screen.findByRole('button', { name: 'Open DJI_0010.MP4 in Review' });
-    const open = screen.getByTitle('Open');
-    open.focus();
-    fireEvent.click(open);
+    const flightBtn = await screen.findByRole('button', { name: 'Open DJI_0010.MP4 in Review' });
+    flightBtn.focus();
+    fireEvent.click(flightBtn);
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Player', selected: true })).toBeTruthy());
 
     fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0010.MP4 in Review' })),
     );
+  });
+
+  it('resizes the Atlas flights panel via keyboard, pointer drag, and double-click reset (#1084)', async () => {
+    installArchiveBridge({ initialRoots: [ONLINE_ROOT] });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Show recordings for DJI_0010.MP4' });
+    const separator = screen.getByRole('separator', { name: 'Resize flights panel' });
+    expect(separator.getAttribute('aria-valuenow')).toBe('370');
+    expect(separator.getAttribute('aria-valuemin')).toBe('310');
+    expect(separator.getAttribute('aria-valuemax')).toBe('560');
+
+    fireEvent.keyDown(separator, { key: 'ArrowRight' });
+    expect(separator.getAttribute('aria-valuenow')).toBe('386');
+
+    fireEvent.keyDown(separator, { key: 'ArrowLeft', shiftKey: true });
+    expect(separator.getAttribute('aria-valuenow')).toBe('338');
+
+    fireEvent.keyDown(separator, { key: 'End' });
+    expect(separator.getAttribute('aria-valuenow')).toBe('560');
+
+    fireEvent.keyDown(separator, { key: 'Home' });
+    expect(separator.getAttribute('aria-valuenow')).toBe('310');
+
+    fireEvent.pointerDown(separator, { button: 0, clientX: 310, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 430 });
+    fireEvent.pointerUp(window);
+    expect(separator.getAttribute('aria-valuenow')).toBe('430');
+
+    fireEvent.doubleClick(separator);
+    expect(separator.getAttribute('aria-valuenow')).toBe('370');
   });
 
   it('keeps the persistent Folders popover accessible across modes with add, rescan, remove, and cleanup', async () => {

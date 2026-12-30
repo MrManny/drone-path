@@ -4,12 +4,20 @@ export interface SplitBounds {
 }
 
 export const DEFAULT_SPLIT_BOUNDS: SplitBounds = { min: 280, max: 372 };
+export const ATLAS_RAIL_MIN_PX = 310;
+export const ATLAS_RAIL_DEFAULT_PX = 370;
+export const ATLAS_RAIL_MAX_PX = 560;
+export const DEFAULT_ATLAS_SPLIT_BOUNDS: SplitBounds = {
+  min: ATLAS_RAIL_MIN_PX,
+  max: ATLAS_RAIL_MAX_PX,
+};
 export const SPLIT_STEP_PX = 16;
 export const SPLIT_LARGE_STEP_PX = 48;
 
 const STAGE_PADDING_PX = 32;
 const SPLITTER_WIDTH_PX = 16;
 const MIN_VIDEO_WIDTH_PX = 360;
+const ATLAS_MIN_MAP_WIDTH_PX = 440;
 const MIN_RAIL_FLOOR_PX = 280;
 const DEFAULT_RAIL_CEIL_PX = 372;
 const DEFAULT_RAIL_RATIO = 0.28;
@@ -37,6 +45,20 @@ export function clampSplitWidth(width: number, bounds: SplitBounds): number {
 
 export function resolveSplitWidth(customWidth: number | null, bounds: SplitBounds): number {
   return customWidth === null ? bounds.min : clampSplitWidth(customWidth, bounds);
+}
+
+/** Computes the allowed Atlas flights rail width range for the current stage width. */
+export function atlasSplitBoundsForStage(stageWidth: number): SplitBounds {
+  if (stageWidth <= 0) return DEFAULT_ATLAS_SPLIT_BOUNDS;
+  const available = Math.max(0, stageWidth - SPLITTER_WIDTH_PX);
+  const min = Math.min(ATLAS_RAIL_MIN_PX, available);
+  const maxByMap = Math.max(min, available - ATLAS_MIN_MAP_WIDTH_PX);
+  const max = Math.max(min, Math.min(ATLAS_RAIL_MAX_PX, maxByMap));
+  return { min, max };
+}
+
+export function resolveAtlasSplitWidth(customWidth: number | null, bounds: SplitBounds): number {
+  return clampSplitWidth(customWidth ?? ATLAS_RAIL_DEFAULT_PX, bounds);
 }
 
 /** Gives the map the width left over after fitting the footage to the pane height. */
