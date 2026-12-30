@@ -35,19 +35,33 @@ export interface ArchiveFilterState {
   shotType: ShotType | '';
 }
 
+// Atlas starts map-first: the flight list follows the map viewport until the user picks "Show all".
 export const DEFAULT_ARCHIVE_FILTERS: ArchiveFilterState = {
   minDurationSec: 0,
   maxDurationSec: null,
   gps: 'any',
   fromDate: '',
   toDate: '',
-  inMapView: false,
+  inMapView: true,
   location: '',
   availability: 'all',
   mediaType: 'all',
   folderRoot: '',
   shotType: '',
 };
+
+// "Clear all" removes every narrowing, including the map viewport, so the whole library is listed again.
+export const CLEARED_ARCHIVE_FILTERS: ArchiveFilterState = { ...DEFAULT_ARCHIVE_FILTERS, inMapView: false };
+
+export type ArchiveFilterChip =
+  | { kind: 'date'; fromDate: string; toDate: string }
+  | { kind: 'duration' }
+  | { kind: 'gps'; value: 'yes' | 'no' }
+  | { kind: 'location'; value: string }
+  | { kind: 'folder'; root: string }
+  | { kind: 'shotType'; value: ShotType }
+  | { kind: 'availability'; value: 'online' | 'offline' }
+  | { kind: 'mediaType'; value: 'video' | 'photo' };
 
 const LOCATION_COORDS_RE = /^\s*(-?\d+(?:\.\d+)?)\s*(?:,|\s)\s*(-?\d+(?:\.\d+)?)\s*$/u;
 
@@ -77,33 +91,52 @@ export function isDateRangeValid(fromDate: string, toDate: string): boolean {
   }
 }
 
+/** One removable chip per narrowing set in the Filters popover, in popover order. */
+export function activeFilterChips(filters: ArchiveFilterState): ArchiveFilterChip[] {
+  const chips: ArchiveFilterChip[] = [];
+  const fromDate = filters.fromDate.trim();
+  const toDate = filters.toDate.trim();
+  if (fromDate !== '' || toDate !== '') chips.push({ kind: 'date', fromDate, toDate });
+  if (filters.availability !== 'all') chips.push({ kind: 'availability', value: filters.availability });
+  if (filters.mediaType !== 'all') chips.push({ kind: 'mediaType', value: filters.mediaType });
+  if (filters.shotType !== '') chips.push({ kind: 'shotType', value: filters.shotType });
+  if (filters.folderRoot.trim() !== '') chips.push({ kind: 'folder', root: filters.folderRoot });
+  if (filters.gps !== 'any') chips.push({ kind: 'gps', value: filters.gps });
+  if (filters.location.trim() !== '') chips.push({ kind: 'location', value: filters.location.trim() });
+  if (filters.minDurationSec > 0 || filters.maxDurationSec !== null) chips.push({ kind: 'duration' });
+  return chips;
+}
+
+/** Resets only the fields behind one chip, leaving every other filter and the map sync untouched. */
+export function clearFilterChip(filters: ArchiveFilterState, kind: ArchiveFilterChip['kind']): ArchiveFilterState {
+  const d = DEFAULT_ARCHIVE_FILTERS;
+  switch (kind) {
+    case 'date':
+      return { ...filters, fromDate: d.fromDate, toDate: d.toDate };
+    case 'duration':
+      return { ...filters, minDurationSec: d.minDurationSec, maxDurationSec: d.maxDurationSec };
+    case 'gps':
+      return { ...filters, gps: d.gps };
+    case 'location':
+      return { ...filters, location: d.location };
+    case 'folder':
+      return { ...filters, folderRoot: d.folderRoot };
+    case 'shotType':
+      return { ...filters, shotType: d.shotType };
+    case 'availability':
+      return { ...filters, availability: d.availability };
+    case 'mediaType':
+      return { ...filters, mediaType: d.mediaType };
+  }
+}
+
+/** Filters set in the Filters popover (everything except the map viewport sync). */
 export function countPopoverFilters(filters: ArchiveFilterState): number {
-  const durationActive = filters.minDurationSec > 0 || filters.maxDurationSec !== null;
-  const gpsActive = filters.gps !== 'any';
-  const dateActive = filters.fromDate.trim() !== '' || filters.toDate.trim() !== '';
-  const locationActive = filters.location.trim() !== '';
-  const folderActive = filters.folderRoot.trim() !== '';
-  const shotTypeActive = filters.shotType !== '';
-  return (
-    Number(durationActive) +
-    Number(gpsActive) +
-    Number(dateActive) +
-    Number(locationActive) +
-    Number(folderActive) +
-    Number(shotTypeActive)
-  );
+  return activeFilterChips(filters).length;
 }
 
 export function countActiveFilters(filters: ArchiveFilterState): number {
-  const mapViewActive = filters.inMapView;
-  const availabilityActive = filters.availability !== 'all';
-  const mediaTypeActive = filters.mediaType !== 'all';
-  return (
-    countPopoverFilters(filters) +
-    Number(mapViewActive) +
-    Number(availabilityActive) +
-    Number(mediaTypeActive)
-  );
+  return countPopoverFilters(filters) + Number(filters.inMapView);
 }
 
 export function flightStartMs(flight: ArchiveFlightDto): number | null {

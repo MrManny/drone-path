@@ -11,7 +11,7 @@ import { createArchivePosters } from '../src/archiveposters.js';
 import { prepareUiSession } from '../src/appsession.js';
 import {
   DEFAULT_ARCHIVE_FILTERS,
-  countActiveFilters,
+  countPopoverFilters,
   flightMatchesFilters,
   narrowFlightClips,
 } from '../ui/lib/archivefilters.js';
@@ -236,8 +236,8 @@ describe('Atlas media-type filtering', () => {
   };
 
   it('filters mixed flights by mediaType and counts active mediaType filter', () => {
-    expect(countActiveFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(0);
-    expect(countActiveFilters({ ...DEFAULT_ARCHIVE_FILTERS, mediaType: 'photo' })).toBe(1);
+    expect(countPopoverFilters(DEFAULT_ARCHIVE_FILTERS)).toBe(0);
+    expect(countPopoverFilters({ ...DEFAULT_ARCHIVE_FILTERS, mediaType: 'photo' })).toBe(1);
 
     expect(flightMatchesFilters(videoFlight, DEFAULT_ARCHIVE_FILTERS, null, null, null)).toBe(true);
     expect(flightMatchesFilters(photoFlight, DEFAULT_ARCHIVE_FILTERS, null, null, null)).toBe(true);
