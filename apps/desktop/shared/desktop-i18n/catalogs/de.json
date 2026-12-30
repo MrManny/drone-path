@@ -28,7 +28,6 @@
   "archiveMap.chooseRecordingHint": "Klicken, um eine Aufnahme auszuwählen",
   "archiveMap.clusterZoomHint": "Klicken zum Vergrößern",
   "archiveMap.controls": "Kartensteuerung",
-  "archiveMap.fitAll": "Alle zeigen",
   "archiveMap.noGpsInView": "Keine GPS-Spuren im aktuellen Ausschnitt.",
   "archiveMap.openSelected": "Öffnen",
   "archiveMap.photoPin": "Foto: {name}",

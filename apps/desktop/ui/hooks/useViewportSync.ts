@@ -29,13 +29,11 @@ export interface ViewportSyncOptions {
 
 export interface ViewportSync {
   zoom: number;
-  canFitAll: boolean;
-  handleFitAll: () => void;
 }
 
 /**
- * Restores or auto-fits the first view, fits all on request, and reports the
- * view, bounds and debounced detail viewport to the caller.
+ * Restores or auto-fits the first view, and reports the view, bounds and
+ * debounced detail viewport to the caller.
  */
 export function useViewportSync(
   { leafletRef, mapRef, mapReady }: LeafletMapHandles,
@@ -52,7 +50,6 @@ export function useViewportSync(
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const hasAutoFittedRef = useRef(false);
   const suppressViewportRef = useRef(false);
-  const pendingFitAllRef = useRef(false);
   const viewportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastDetailActiveRef = useRef(false);
 
@@ -179,30 +176,11 @@ export function useViewportSync(
     const map = mapRef.current;
     if (!mapReady || !L || !map || !fitTarget) return;
 
-    if (!hasAutoFittedRef.current || pendingFitAllRef.current) {
+    if (!hasAutoFittedRef.current) {
       hasAutoFittedRef.current = true;
-      pendingFitAllRef.current = false;
       fitMapTo(map, L, fitTarget);
     }
   }, [fitMapTo, fitTarget, leafletRef, mapReady, mapRef]);
 
-  const handleFitAll = useCallback(() => {
-    if (viewportTimerRef.current) {
-      clearTimeout(viewportTimerRef.current);
-      viewportTimerRef.current = null;
-    }
-    pendingFitAllRef.current = true;
-
-    const L = leafletRef.current;
-    const map = mapRef.current;
-    if (L && map && fitTarget) {
-      pendingFitAllRef.current = false;
-      fitMapTo(map, L, fitTarget);
-    } else if (lastDetailActiveRef.current) {
-      lastDetailActiveRef.current = false;
-      onDetailViewportChangeRef.current?.(null);
-    }
-  }, [fitMapTo, fitTarget, leafletRef, mapRef, onDetailViewportChangeRef]);
-
-  return { zoom, canFitAll: Boolean(fitTarget), handleFitAll };
+  return { zoom };
 }

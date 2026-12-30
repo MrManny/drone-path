@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { LocateFixed, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
@@ -107,7 +107,7 @@ export function ArchiveMap({
 
   const leaflet = useLeafletMap(hostRef, style);
   const { mapRef, mapReady, tilesLoading } = leaflet;
-  const { zoom, canFitAll, handleFitAll } = useViewportSync(leaflet, {
+  const { zoom } = useViewportSync(leaflet, {
     spatialItems,
     spatialBounds,
     libraryBounds,
@@ -279,16 +279,6 @@ export function ArchiveMap({
               onClick={handleZoomOut}
             >
               <Minus aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="archive-map-icon-btn"
-              aria-label={t('archiveMap.fitAll')}
-              title={t('archiveMap.fitAll')}
-              disabled={!canFitAll}
-              onClick={handleFitAll}
-            >
-              <LocateFixed aria-hidden="true" />
             </button>
           </div>
           {!pointQueryCoord && hoveredCluster ? (

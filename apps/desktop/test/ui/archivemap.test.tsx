@@ -220,9 +220,15 @@ describe('ArchiveMap', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Topographic' }));
     expect(onStyleChange).toHaveBeenCalledWith('topo');
 
-    const fitAll = screen.getByRole('button', { name: 'Fit all' });
-    expect(fitAll.getAttribute('title')).toBe('Fit all');
-    expect(fitAll.textContent).toBe('');
+    expect(screen.queryByRole('button', { name: 'Fit all' })).toBeNull();
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
+    const zoomOut = screen.getByRole('button', { name: 'Zoom out' });
+    expect(zoomIn.getAttribute('title')).toBe('Zoom in');
+    expect(zoomOut.getAttribute('title')).toBe('Zoom out');
+    fireEvent.click(zoomIn);
+    expect(leafletMock.fakeMap.zoomIn).toHaveBeenCalledTimes(1);
+    fireEvent.click(zoomOut);
+    expect(leafletMock.fakeMap.zoomOut).toHaveBeenCalledTimes(1);
 
     rerender(
       <LibraryArchiveMap
@@ -823,20 +829,21 @@ describe('ArchiveMap', () => {
   ])('when a programmatic fit fires zoomend and moveend $timing', ({ async }) => {
     it('reports detail tracks for the fitted view once the fit settles', async () => {
       const onDetailViewportChange = vi.fn();
-      render(
+      const { rerender } = render(
         <LibraryArchiveMap
-          flights={FLIGHTS}
+          flights={[]}
           style="satellite"
           selectedClipPath={null}
           onSelectClip={vi.fn()}
-            onDetailViewportChange={onDetailViewportChange}
+          onDetailViewportChange={onDetailViewportChange}
         />,
       );
 
       await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
 
       vi.useFakeTimers();
-      leafletMock.fakeMap.fitBounds.mockImplementationOnce(() => {
+      leafletMock.fakeMap.fitBounds.mockImplementationOnce((bounds: { _southWest: { lat: number; lng: number }; _northEast: { lat: number; lng: number } }) => {
+        leafletMock.setBounds(bounds._southWest, bounds._northEast);
         const settle = () => {
           leafletMock.setZoom(15);
           leafletMock.triggerMap('zoomend');
@@ -846,7 +853,15 @@ describe('ArchiveMap', () => {
         else settle();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
+      rerender(
+        <LibraryArchiveMap
+          flights={FLIGHTS}
+          style="satellite"
+          selectedClipPath={null}
+          onSelectClip={vi.fn()}
+          onDetailViewportChange={onDetailViewportChange}
+        />,
+      );
       act(() => {
         vi.advanceTimersByTime(1000);
       });
@@ -860,7 +875,7 @@ describe('ArchiveMap', () => {
     });
   });
 
-  it('reports onMapViewChange on moveend, zoomend, and Fit all', async () => {
+  it('reports onMapViewChange on initial auto-fit, moveend, and zoom controls', async () => {
     const onMapViewChange = vi.fn();
     render(
       <LibraryArchiveMap
@@ -872,7 +887,14 @@ describe('ArchiveMap', () => {
       />,
     );
 
-    await waitFor(() => expect(leafletMock.L.map).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(1));
+    const initialView = onMapViewChange.mock.calls.at(-1)?.[0] as {
+      center: { lat: number; lon: number };
+      zoom: number;
+    };
+    expect(initialView.center.lat).toBeCloseTo(46.605, 6);
+    expect(initialView.center.lon).toBeCloseTo(14.205, 6);
+    expect(initialView.zoom).toBe(13);
 
     leafletMock.setCenter(46.612, 194.25);
     leafletMock.setZoom(15);
@@ -884,23 +906,17 @@ describe('ArchiveMap', () => {
       zoom: 15,
     });
 
-    act(() => {
-      leafletMock.fakeMap.zoomIn();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(onMapViewChange).toHaveBeenLastCalledWith({
       center: { lat: 46.612, lon: -165.75 },
       zoom: 16,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fit all' }));
-    expect(leafletMock.fakeMap.fitBounds).toHaveBeenCalledTimes(2);
-    const fittedView = onMapViewChange.mock.calls.at(-1)?.[0] as {
-      center: { lat: number; lon: number };
-      zoom: number;
-    };
-    expect(fittedView.center.lat).toBeCloseTo(46.605, 6);
-    expect(fittedView.center.lon).toBeCloseTo(14.205, 6);
-    expect(fittedView.zoom).toBe(16);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(onMapViewChange).toHaveBeenLastCalledWith({
+      center: { lat: 46.612, lon: -165.75 },
+      zoom: 15,
+    });
   });
 
   it('emits onDetailViewportChange at zoom >= 14 and clears below 14', async () => {
