@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeGpx, serializeGpxTracks } from '../src/track-gpx.js';
 import type { TrackSegment, TrackWaypoint } from '../src/track.js';
 import { buildTrack } from '../src/track.js';
-import { TRACK_GPX_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
+import { PARTIALLY_TIMED_SEGMENT, TRACK_GPX_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
 
 describe('serializeGpx', () => {
   it('matches the golden bytes for the two-segment fixture', () => {
@@ -11,16 +11,7 @@ describe('serializeGpx', () => {
   });
 
   it('writes a <time> only for a vertex that carries trustworthy UTC', () => {
-    const segment: TrackSegment = [
-      {
-        lat: 46.61307,
-        lon: 14.262388,
-        altM: 313.227,
-        timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 123),
-      },
-      { lat: 46.613071, lon: 14.262389, altM: 313.427, timeMs: null },
-    ];
-    const gpx = serializeGpx([segment]);
+    const gpx = serializeGpx([PARTIALLY_TIMED_SEGMENT]);
     expect(gpx).toContain('<time>2026-10-17T14:30:40.123Z</time>');
     expect(gpx.match(/<time>/g)).toHaveLength(1);
   });

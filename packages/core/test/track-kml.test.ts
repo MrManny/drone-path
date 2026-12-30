@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeKml, serializeKmlTracks } from '../src/track-kml.js';
 import type { TrackSegment, TrackWaypoint } from '../src/track.js';
 import { buildTrack } from '../src/track.js';
-import { TRACK_KML_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
+import { PARTIALLY_TIMED_SEGMENT, TIMED_SEGMENT, TRACK_KML_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
 
 describe('serializeKml', () => {
   it('matches the golden bytes for the two-segment fixture', () => {
@@ -25,21 +25,7 @@ describe('serializeKml', () => {
   });
 
   it('writes a timed segment as one gx:Track with paired <when> and <gx:coord>', () => {
-    const segment: TrackSegment = [
-      {
-        lat: 46.61307,
-        lon: 14.262388,
-        altM: 313.227,
-        timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 123),
-      },
-      {
-        lat: 46.613071,
-        lon: 14.262389,
-        altM: 313.427,
-        timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 156),
-      },
-    ];
-    expect(serializeKml([segment])).toContain(
+    expect(serializeKml([TIMED_SEGMENT])).toContain(
       [
         '      <gx:Track>',
         '        <altitudeMode>absolute</altitudeMode>',
@@ -53,17 +39,7 @@ describe('serializeKml', () => {
   });
 
   it('stays a LineString when only part of a segment is timed', () => {
-    const text = serializeKml([
-      [
-        {
-          lat: 46.61307,
-          lon: 14.262388,
-          altM: 313.227,
-          timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 123),
-        },
-        { lat: 46.613071, lon: 14.262389, altM: 313.427, timeMs: null },
-      ],
-    ]);
+    const text = serializeKml([PARTIALLY_TIMED_SEGMENT]);
     expect(text).not.toContain('gx:Track');
     expect(text).toContain('<LineString>');
     expect(text).not.toContain('<when>');
