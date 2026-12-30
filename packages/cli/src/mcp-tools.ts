@@ -46,7 +46,7 @@ import {
   parseKeyframeSpecs,
 } from 'drone-path-core/keyframes';
 import type { KeyframeRange, KeyframeRequest } from 'drone-path-core/keyframes';
-import { markerFormatOf } from 'drone-path-core/nle-markers';
+import { MARKER_ITEM_SHAPE, markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { SHOT_TYPES, segmentFlightShots } from 'drone-path-core/shot-segmentation';
@@ -477,11 +477,7 @@ const ArchiveClipTagsSchema = z.object({
 const MarkerRangeInputSchema = z
   .object({
     clipPath: z.string().min(1),
-    startSec: z.number().finite().min(0),
-    endSec: z.number().finite().min(0),
-    label: z.string().min(1),
-    note: z.string().optional(),
-    color: z.string().optional(),
+    ...MARKER_ITEM_SHAPE,
     durationSec: z.number().finite().positive().optional(),
     fps: FpsSchema.optional(),
   })

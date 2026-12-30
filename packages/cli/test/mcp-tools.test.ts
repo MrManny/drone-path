@@ -1062,6 +1062,26 @@ describe('export_markers MCP tool', () => {
     expect(fs.existsSync(path.join(root, 'markers.csv'))).toBe(false);
   });
 
+  it('reports marker range boundary issues from the shared shape fields in declaration order', () => {
+    const root = fs.realpathSync(tmpDir());
+    const { inputSchema } = createToolRegistry(root).get('export_markers')!.config;
+    type SchemaIssue = { path: Array<string | number>; message: string };
+    let issues: SchemaIssue[] | undefined;
+    try {
+      inputSchema.parse({
+        outputPath: path.join(root, 'markers.csv'),
+        ranges: [{ clipPath: 'a.mp4', startSec: -1, endSec: -2, label: '' }],
+      });
+    } catch (error) {
+      issues = (error as { issues: SchemaIssue[] }).issues;
+    }
+    expect(issues?.map(({ path: issuePath, message }) => [issuePath, message])).toEqual([
+      [['ranges', 0, 'startSec'], 'Too small: expected number to be >=0'],
+      [['ranges', 0, 'endSec'], 'Too small: expected number to be >=0'],
+      [['ranges', 0, 'label'], 'Too small: expected string to have >=1 characters'],
+    ]);
+  });
+
   it('applies the overwrite policy to filtered exports that drop segments outside the allowed roots', async () => {
     const root = fs.realpathSync(tmpDir());
     const insideClip = path.join(root, 'inside.mp4');

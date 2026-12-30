@@ -5,6 +5,7 @@ import {
   frameExactDuration,
   parseOpenArchiveClipRequest,
   parsePickRequest,
+  parseSaveNleMarkersRequest,
   parseTrackSaveRequest,
   prepareUiSession,
 } from '../src/appsession.js';
@@ -283,6 +284,39 @@ describe('parseOpenArchiveClipRequest', () => {
     expect(() =>
       parseOpenArchiveClipRequest({ path: '/clips/a.mp4', settings: REQUEST.settings, extra: true }),
     ).toThrow();
+  });
+});
+
+describe('parseSaveNleMarkersRequest', () => {
+  it('accepts marker items carrying the shared boundary fields', () => {
+    const outPath = path.join(tmpDir(), 'markers.csv');
+    expect(
+      parseSaveNleMarkersRequest({
+        outPath,
+        format: 'csv',
+        markers: [{ startSec: 1, endSec: 6, label: 'Orbit', note: 'smooth', color: 'Blue' }],
+      }),
+    ).toEqual({
+      outPath,
+      format: 'csv',
+      markers: [{ startSec: 1, endSec: 6, label: 'Orbit', note: 'smooth', color: 'Blue' }],
+    });
+  });
+
+  it('rejects marker items violating the shared boundary rules', () => {
+    const outPath = path.join(tmpDir(), 'markers.csv');
+    expect(() =>
+      parseSaveNleMarkersRequest({ outPath, format: 'csv', markers: [{ startSec: -1, endSec: 6, label: 'Orbit' }] }),
+    ).toThrow('Too small: expected number to be >=0');
+    expect(() =>
+      parseSaveNleMarkersRequest({ outPath, format: 'csv', markers: [{ startSec: 1, endSec: 6, label: '' }] }),
+    ).toThrow('Too small: expected string to have >=1 characters');
+    expect(() =>
+      parseSaveNleMarkersRequest({ outPath, format: 'csv', markers: [{ startSec: 1, endSec: 6 }] }),
+    ).toThrow('Invalid input: expected string, received undefined');
+    expect(() =>
+      parseSaveNleMarkersRequest({ outPath, format: 'csv', markers: [{ startSec: 1, endSec: 6, label: 'Orbit', bogus: true }] }),
+    ).toThrow('unknown NLE marker item key bogus');
   });
 });
 
