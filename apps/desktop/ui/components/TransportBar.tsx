@@ -3,17 +3,12 @@
 import type { RefObject } from 'react';
 
 import { formatTimeReadout } from '../lib/frametime.js';
-import type { HotkeyAction } from '../lib/hotkeys.js';
 import type { MapCreditState } from '../lib/mapcredits.js';
 import { MapCredits } from './MapCredits.js';
+import type { TransportControlProps } from './TransportButtons.js';
 import { FullscreenButton, SaveStillButton, TransportStepCluster } from './TransportButtons.js';
 
-export interface TransportBarProps {
-  dispatch?: (action: HotkeyAction) => void;
-  disabled?: boolean;
-  offline?: boolean;
-  ready?: boolean;
-  playing?: boolean;
+export interface TransportBarProps extends TransportControlProps {
   fullscreen?: boolean;
   onSaveStillFrame?: () => void;
   savingStill?: boolean;

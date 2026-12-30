@@ -7,6 +7,8 @@ const path = require('node:path');
 const process = require('node:process');
 const { pathToFileURL } = require('node:url');
 
+const { runMain } = require('./run-main.cjs');
+
 const ffmpegDownloadPackage = 'ffmpeg-ffprobe-static';
 
 function readManifest(directory) {
@@ -217,10 +219,7 @@ async function main(archiveArgument) {
 }
 
 if (require.main === module) {
-  main(process.argv[2]).catch((error) => {
-    process.stderr.write(`[drone-path] ERROR: ${error.message}\n`);
-    process.exitCode = 1;
-  });
+  runMain(main);
 }
 
 module.exports = { ffmpegDownloadExclusions, verifyBackendModules, verifyNativeCanvas, verifyPackageDependencies };

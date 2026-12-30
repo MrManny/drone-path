@@ -8,6 +8,7 @@ import { computeItemsBounds } from '../lib/archivecluster.js';
 import type { ArchiveMapClipItem } from '../lib/archivecluster.js';
 import { boundsToBbox, latLonOf, toLeafletBounds } from '../lib/archivemapgeometry.js';
 import type { ArchiveMapView } from './useArchiveWorkspace.js';
+import { readyLeaflet } from './useLeafletMap.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
@@ -131,9 +132,9 @@ export function useViewportSync(
   // A layout effect sets the first view before the tile and layer effects draw, and its
   // cleanup flushes a pending detail viewport before useLeafletMap removes the map.
   useLayoutEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
-    if (!mapReady || !L || !map) return;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
+    if (!ready) return;
+    const { L, map } = ready;
 
     const initialBounds = computeItemsBounds(spatialItemsRef.current);
     const savedView = initialMapViewRef.current;
@@ -172,9 +173,9 @@ export function useViewportSync(
   }, [emitBounds, emitDetailViewport, emitMapView, fitMapTo, initialMapViewRef, leafletRef, mapReady, mapRef, runProgrammaticMove, scheduleViewportUpdate, spatialItemsRef]);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
-    if (!mapReady || !L || !map || !fitTarget) return;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
+    if (!ready || !fitTarget) return;
+    const { L, map } = ready;
 
     if (!hasAutoFittedRef.current) {
       hasAutoFittedRef.current = true;

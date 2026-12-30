@@ -4,16 +4,11 @@ import { useLayoutEffect, useRef } from 'react';
 
 import { formatTimeReadout } from '../lib/frametime.js';
 import type { FrameSource } from '../lib/framestore.js';
-import type { HotkeyAction } from '../lib/hotkeys.js';
 import { useTranslation } from '../lib/i18n.js';
+import type { TransportControlProps } from './TransportButtons.js';
 import { FullscreenButton, SaveStillButton, TransportStepCluster } from './TransportButtons.js';
 
-export interface FullscreenControlsProps {
-  dispatch?: (action: HotkeyAction) => void;
-  disabled?: boolean;
-  offline?: boolean;
-  ready?: boolean;
-  playing?: boolean;
+export interface FullscreenControlsProps extends TransportControlProps {
   fps?: number;
   frames?: number;
   durationSec?: number;

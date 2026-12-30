@@ -8,6 +8,7 @@ import { ARCHIVE_CLUSTER_MAX_ZOOM } from '../lib/archivecluster.js';
 import type { ArchiveClusterResult, ArchiveMapClipItem, ArchiveMapCluster } from '../lib/archivecluster.js';
 import { sameClipGeometry, toLeafletBounds } from '../lib/archivemapgeometry.js';
 import { pathStyleFor, pointStyleFor } from '../lib/archivemapstyle.js';
+import { readyLeaflet } from './useLeafletMap.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
@@ -54,12 +55,12 @@ export function useClipLayers(
   }, []);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const renderer = rendererRef.current;
     const group = vectorGroupRef.current;
     const colors = colorsRef.current;
-    if (!mapReady || !L || !map || !renderer || !group || !colors) return;
+    if (!ready || !renderer || !group || !colors) return;
+    const { L, map } = ready;
 
     for (const marker of clusterLayersRef.current) group.removeLayer(marker);
     clusterLayersRef.current = [];

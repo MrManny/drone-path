@@ -5,7 +5,8 @@ import { Camera, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play } 
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import { useTranslation } from '../lib/i18n.js';
 
-export interface TransportStepClusterProps {
+/** Props shared by the transport bar, the fullscreen controls, and the step-button cluster. */
+export interface TransportControlProps {
   dispatch?: (action: HotkeyAction) => void;
   disabled?: boolean;
   offline?: boolean;
@@ -20,7 +21,7 @@ export function TransportStepCluster({
   offline = false,
   ready = false,
   playing = false,
-}: TransportStepClusterProps) {
+}: TransportControlProps) {
   const t = useTranslation();
   return (
     <>

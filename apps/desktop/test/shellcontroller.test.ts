@@ -9,6 +9,7 @@ import { emptyAppState } from '../src/appstate.js';
 import type { AppState } from '../src/appstate.js';
 import { createShellController } from '../src/shellcontroller.js';
 import type { AppStateStore, ExportRunnerPort, ShellWindow } from '../src/shellcontroller.js';
+import { archiveServiceFixture } from './archiveservice-fixture.js';
 
 function makeStore(initial: AppState = emptyAppState()): {
   store: AppStateStore;
@@ -268,26 +269,12 @@ describe('createShellController IPC coordination and update state', () => {
     const exportArchive = vi.fn();
     controller.attachSession(session);
     controller.attachExportRunner(runner);
-    controller.attachArchiveService({
-      listRoots: () => [],
-      addRoot: () => [],
-      removeRoot: () => [],
-      scan: async () => ({ scanned: 0 }),
-      cancelScan: () => {},
-      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
-      queryClipPaths: () => [],
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
-      findAtPoint: () => [],
-      findShotsAtPoint: () => [],
-      readPointFraming: () => [],
+    controller.attachArchiveService(archiveServiceFixture({
       exportArchive,
       pruneOffline,
-      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => exists,
-    });
+    }));
 
     controller.ipc.approveExportOut(out);
     await expect(
@@ -343,26 +330,7 @@ describe('createShellController IPC coordination and update state', () => {
       saveTrack: vi.fn(),
     };
     controller.attachSession(session);
-    controller.attachArchiveService({
-      listRoots: () => [],
-      addRoot: () => [],
-      removeRoot: () => [],
-      scan: async () => ({ scanned: 0 }),
-      cancelScan: () => {},
-      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
-      queryClipPaths: () => [],
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
-      findAtPoint: () => [],
-      findShotsAtPoint: () => [],
-      readPointFraming: () => [],
-      exportArchive: vi.fn(),
-      pruneOffline: () => 0,
-      resetIndex: () => {},
-      clipAvailability: () => 'online',
-      fileExists: () => false,
-    });
+    controller.attachArchiveService(archiveServiceFixture({ fileExists: () => false }));
 
     await expect(
       controller.ipc.openArchiveClip({ path: photo, settings: settingsPatchOf(DEFAULT_CONFIG) }),
@@ -384,26 +352,11 @@ describe('createShellController IPC coordination and update state', () => {
     let exists = true;
     const exportArchive = vi.fn();
 
-    controller.attachArchiveService({
-      listRoots: () => [],
-      addRoot: () => [],
-      removeRoot: () => [],
-      scan: async () => ({ scanned: 0 }),
-      cancelScan: () => {},
-      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
-      queryClipPaths: () => [],
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
-      findAtPoint: () => [],
-      findShotsAtPoint: () => [],
-      readPointFraming: () => [],
+    controller.attachArchiveService(archiveServiceFixture({
       exportArchive,
-      pruneOffline: () => 0,
-      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => exists,
-    });
+    }));
 
     expect(() => controller.ipc.resolveArchiveClipForReveal('')).toThrow(
       expect.objectContaining({ code: 'INVALID_REQUEST' }),

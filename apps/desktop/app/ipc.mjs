@@ -69,6 +69,23 @@ function handleQuery(devUrl, channel, fn) {
   });
 }
 
+/**
+ * Registers a save handler: write through the controller, log the approved
+ * path, and answer the renderer with { ok: true }.
+ * @param {string | null} devUrl
+ * @param {string} channel
+ * @param {string} label
+ * @param {(message: string) => void} log
+ * @param {(raw: any) => unknown} save
+ */
+function handleSave(devUrl, channel, label, log, save) {
+  handle(devUrl, channel, async (raw) => {
+    const approved = await save(raw);
+    log(`${label}: wrote ${approved}`);
+    return { ok: true };
+  });
+}
+
 // The native dialog confirmed the name as typed, but the extension may have
 // been appended after it: report whether the final path already exists so
 // the UI can present the app-styled replacement confirmation.
@@ -273,11 +290,7 @@ function registerTrackHandlers(controller, devUrl, log) {
     if (result.ok) controller.approveTrackOut(result.path);
     return result;
   });
-  handle(devUrl, IPC_INVOKE_CHANNELS.saveTrack, (raw) => {
-    const approved = controller.saveTrack(raw);
-    log(`track: wrote ${approved}`);
-    return { ok: true };
-  });
+  handleSave(devUrl, IPC_INVOKE_CHANNELS.saveTrack, 'track', log, (raw) => controller.saveTrack(raw));
   handle(devUrl, IPC_INVOKE_CHANNELS.pickStillFrameOutput, async () => {
     const { defaultPath, t } = controller.beginStillFramePick();
     const result = await pickSavePath(controller, {
@@ -293,11 +306,7 @@ function registerTrackHandlers(controller, devUrl, log) {
     if (result.ok) controller.approveStillOut(result.path);
     return result;
   });
-  handle(devUrl, IPC_INVOKE_CHANNELS.saveStillFrame, async (raw) => {
-    const approved = await controller.saveStillFrame(raw);
-    log(`still: wrote ${approved}`);
-    return { ok: true };
-  });
+  handleSave(devUrl, IPC_INVOKE_CHANNELS.saveStillFrame, 'still', log, (raw) => controller.saveStillFrame(raw));
   handle(devUrl, IPC_INVOKE_CHANNELS.pickNleMarkersOutput, async (format) => {
     const { defaultPath, format: targetFormat, t } = controller.beginNleMarkersPick(format);
     const filters =
@@ -314,11 +323,7 @@ function registerTrackHandlers(controller, devUrl, log) {
     if (result.ok) controller.approveNleOut(result.path);
     return result;
   });
-  handle(devUrl, IPC_INVOKE_CHANNELS.saveNleMarkers, (raw) => {
-    const approved = controller.saveNleMarkers(raw);
-    log(`nle: wrote ${approved}`);
-    return { ok: true };
-  });
+  handleSave(devUrl, IPC_INVOKE_CHANNELS.saveNleMarkers, 'nle', log, (raw) => controller.saveNleMarkers(raw));
   handle(devUrl, IPC_INVOKE_CHANNELS.analyzeClipSharpness, (clipPath) =>
     controller.analyzeClipSharpness(clipPath),
   );
@@ -436,11 +441,7 @@ function registerArchiveHandlers(controller, devUrl, log) {
     if (result.ok) controller.approveArchiveExportOut(result.path);
     return result;
   });
-  handle(devUrl, IPC_INVOKE_CHANNELS.exportArchive, (raw) => {
-    const approved = controller.exportArchive(raw);
-    log(`archive: wrote ${approved}`);
-    return { ok: true };
-  });
+  handleSave(devUrl, IPC_INVOKE_CHANNELS.exportArchive, 'archive', log, (raw) => controller.exportArchive(raw));
   handle(devUrl, IPC_INVOKE_CHANNELS.pruneArchiveOffline, () => ({
     ok: true,
     removed: controller.pruneArchiveOffline(),
