@@ -197,7 +197,7 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     expect(screen.getByRole('tab', { name: 'Atlas', selected: true })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Player', selected: false })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Share & Connect', selected: false })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Folders \(0\)/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Folders/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Start your flight archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add folder…' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open file…' })).toBeTruthy();
@@ -278,6 +278,32 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Watched Folders' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes the Folders popover and hides the trigger when the last watched folder is removed', async () => {
+    const { bridge } = installArchiveBridge({ initialRoots: [ONLINE_ROOT] });
+    bridge.queryArchive.mockImplementation(async () => {
+      const currentRoots = await bridge.listArchiveRoots();
+      return currentRoots.length === 0
+        ? { totalCount: 0, offlineCount: 0, offlineRoots: [], flights: [] }
+        : SAMPLE_QUERY;
+    });
+    render(<Page />);
+
+    await screen.findByRole('button', { name: 'Show recordings for DJI_0010.MP4' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Folders \(1\)/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Watched Folders' });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Local' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Folders/ })).toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Watched Folders' })).toBeNull();
+
+    // Adding a folder afterwards leaves the popover closed
+    fireEvent.click(screen.getByRole('button', { name: 'Add folder…' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Folders \(1\)/ })).toBeTruthy());
+    expect(screen.queryByRole('dialog', { name: 'Watched Folders' })).toBeNull();
   });
 
   it('shows non-blocking indexing strip with OK, No GPS, and expandable Warnings drawer', async () => {

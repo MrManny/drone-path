@@ -63,6 +63,13 @@ export function DesktopTopBar({
   const t = useTranslation();
   const foldersBtnRef = useRef<HTMLButtonElement>(null);
   const wasFoldersOpenRef = useRef(false);
+  const hasFolders = roots.length > 0;
+
+  useEffect(() => {
+    if (foldersOpen && !hasFolders) {
+      onCloseFolders();
+    }
+  }, [foldersOpen, hasFolders, onCloseFolders]);
 
   useEffect(() => {
     if (wasFoldersOpenRef.current && !foldersOpen && document.activeElement === document.body) {
@@ -113,45 +120,47 @@ export function DesktopTopBar({
       </nav>
 
       <div className="desktop-topbar-right">
-        <button
-          ref={foldersBtnRef}
-          type="button"
-          className={`desktop-folders-trigger${foldersOpen ? ' is-open' : ''}`}
-          aria-haspopup="dialog"
-          aria-expanded={foldersOpen}
-          onClick={onToggleFolders}
-        >
-          <span className="desktop-folders-trigger-label">
-            <span>{t('shell.foldersButton', { count: roots.length })}</span>
-            <ChevronDown size={12} aria-hidden="true" />
-          </span>
-          {roots.length > 0 ? (
-            <span className="desktop-folders-trigger-summary">
-              {t('shell.librarySummary', { flights: flightsText, clips: clipsText })}
-            </span>
-          ) : null}
-        </button>
+        {hasFolders ? (
+          <>
+            <button
+              ref={foldersBtnRef}
+              type="button"
+              className={`desktop-folders-trigger${foldersOpen ? ' is-open' : ''}`}
+              aria-haspopup="dialog"
+              aria-expanded={foldersOpen}
+              onClick={onToggleFolders}
+            >
+              <span className="desktop-folders-trigger-label">
+                <span>{t('shell.foldersButton', { count: roots.length })}</span>
+                <ChevronDown size={12} aria-hidden="true" />
+              </span>
+              <span className="desktop-folders-trigger-summary">
+                {t('shell.librarySummary', { flights: flightsText, clips: clipsText })}
+              </span>
+            </button>
 
-        {foldersOpen ? (
-          <FoldersPopover
-            roots={roots}
-            offlineRoots={offlineRoots}
-            folderClipCounts={folderClipCounts}
-            offlineCount={offlineCount}
-            scanning={scanning}
-            pruning={pruning}
-            lastPrunedCount={lastPrunedCount}
-            error={error}
-            errorAction={errorAction}
-            anchorRef={foldersBtnRef}
-            onAddFolder={onAddFolder}
-            onRemoveFolder={onRemoveFolder}
-            onRescan={onRescan}
-            onPruneOffline={onPruneOffline}
-            onDismissPruneStatus={onDismissPruneStatus}
-            onDismissError={onDismissError}
-            onClose={onCloseFolders}
-          />
+            {foldersOpen ? (
+              <FoldersPopover
+                roots={roots}
+                offlineRoots={offlineRoots}
+                folderClipCounts={folderClipCounts}
+                offlineCount={offlineCount}
+                scanning={scanning}
+                pruning={pruning}
+                lastPrunedCount={lastPrunedCount}
+                error={error}
+                errorAction={errorAction}
+                anchorRef={foldersBtnRef}
+                onAddFolder={onAddFolder}
+                onRemoveFolder={onRemoveFolder}
+                onRescan={onRescan}
+                onPruneOffline={onPruneOffline}
+                onDismissPruneStatus={onDismissPruneStatus}
+                onDismissError={onDismissError}
+                onClose={onCloseFolders}
+              />
+            ) : null}
+          </>
         ) : null}
       </div>
     </header>
