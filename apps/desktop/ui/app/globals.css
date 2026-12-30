@@ -5388,13 +5388,13 @@ button.replay-buildings:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-h);
+  height: var(--control-h);
   flex: none;
 }
 
 .desktop-topbar-brand-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.01em;

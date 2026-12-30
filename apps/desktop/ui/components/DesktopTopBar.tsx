@@ -95,7 +95,7 @@ export function DesktopTopBar({
         onClick={() => onModeChange('atlas')}
       >
         <span className="desktop-topbar-brand-mark" aria-hidden="true">
-          <AppIcon size={24} />
+          <AppIcon size={36} />
         </span>
         <span className="desktop-topbar-brand-name">{t('app.title')}</span>
       </button>
