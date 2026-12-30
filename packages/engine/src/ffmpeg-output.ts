@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 
+import { codedError } from 'drone-path-core/errors';
 import { runTool } from 'drone-path-core/exec-tool';
 import { ffprobeJson, firstVideoStream } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
@@ -57,9 +58,32 @@ async function probeRateFrames(
   return stdout.trim();
 }
 
+const FFPROBE_UNAVAILABLE = 'FFPROBE_UNAVAILABLE';
+
+function processErrorCode(err: unknown): unknown {
+  return (err as { code?: unknown } | null)?.code;
+}
+
 // ffprobe ran but rejected the file (non-zero exit), as opposed to failing to start.
 function isFileRejected(err: unknown): boolean {
-  return typeof (err as { code?: unknown } | null)?.code === 'number';
+  return typeof processErrorCode(err) === 'number';
+}
+
+// Spawn errors (string codes) and signal kills (null code) mean no clip can be probed.
+function isProbeProcessFailure(err: unknown): boolean {
+  const code = processErrorCode(err);
+  return code === null || (typeof code === 'string' && code !== 'ABORT_ERR');
+}
+
+function probeFailure(message: string, err: unknown): Error {
+  return isProbeProcessFailure(err)
+    ? codedError(message, { code: FFPROBE_UNAVAILABLE, cause: err })
+    : new Error(message, { cause: err });
+}
+
+// True for `outputMatchesSource` failures where ffprobe itself could not run.
+export function isProbeUnavailable(err: unknown): boolean {
+  return processErrorCode(err) === FFPROBE_UNAVAILABLE;
 }
 
 async function probeOutputRateFrames(
@@ -73,7 +97,7 @@ async function probeOutputRateFrames(
     if (signal?.aborted) throw renderCanceledError(err);
     // A truncated or corrupt output from an interrupted render still means "render it again".
     if (isFileRejected(err)) return null;
-    throw new Error(`cannot probe existing output ${out}`, { cause: err });
+    throw probeFailure(`cannot probe existing output ${out}`, err);
   }
 }
 
@@ -90,7 +114,7 @@ export async function outputMatchesSource(
     srcProbe = await probeRateFrames(tools.ffprobe, src, signal);
   } catch (err) {
     if (signal?.aborted) throw renderCanceledError(err);
-    throw new Error(`cannot probe source ${src}`, { cause: err });
+    throw probeFailure(`cannot probe source ${src}`, err);
   }
   const outProbe = await probeOutputRateFrames(tools.ffprobe, out, signal);
   if (outProbe === null) return false;

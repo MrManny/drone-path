@@ -21,6 +21,7 @@ import {
 import type { PipelineDeps, PrepareProgress, RecordingSummary } from '../src/pipeline.js';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import { tilePaths } from '../src/tilecache.js';
+import { codedError } from 'drone-path-core/errors';
 import { stubDeps, testConfig } from '../../../test/fixtures/engine.js';
 import {
   cleanupTmpDirs,
@@ -700,54 +701,51 @@ describe('runBatch skip-existing concurrency', () => {
     ]);
   });
 
-  it.for([
-    ['ENOENT', Object.assign(new Error('spawn ffprobe ENOENT'), { code: 'ENOENT' })],
-    ['EACCES', Object.assign(new Error('spawn ffprobe EACCES'), { code: 'EACCES' })],
-    ['non-numeric exit code', Object.assign(new Error('ffprobe killed'), { code: null })],
-  ] as const)(
-    'stops scheduling new skip checks on fatal %s error without rendering',
-    async ([_label, cause]) => {
-      const videos = Array.from({ length: 8 }, (_, i) => path.join('clips', `v${i}.mp4`));
-      const gates = new Map<string, ReturnType<typeof deferred<boolean>>>();
-      let checks = 0;
-      let renders = 0;
+  it('stops scheduling new skip checks when ffprobe is unavailable without rendering', async () => {
+    const unavailable = (src: string) => codedError(`cannot probe source ${src}`, {
+      code: 'FFPROBE_UNAVAILABLE',
+      cause: Object.assign(new Error('spawn ffprobe ENOENT'), { code: 'ENOENT' }),
+    });
+    const videos = Array.from({ length: 8 }, (_, i) => path.join('clips', `v${i}.mp4`));
+    const gates = new Map<string, ReturnType<typeof deferred<boolean>>>();
+    let checks = 0;
+    let renders = 0;
 
-      const deps = stubDeps({
-        outputMatchesSource: async (_tools, src) => {
-          checks++;
-          const gate = deferred<boolean>();
-          gates.set(src, gate);
-          return gate.promise;
-        },
-        renderVideo: async () => {
-          renders++;
-          return { profile: { captureMs: 0, emitMs: 0 } };
-        },
-      });
-      const emitted: RecordingSummary[] = [];
+    const deps = stubDeps({
+      outputMatchesSource: async (_tools, src) => {
+        checks++;
+        const gate = deferred<boolean>();
+        gates.set(src, gate);
+        return gate.promise;
+      },
+      renderVideo: async () => {
+        renders++;
+        return { profile: { captureMs: 0, emitMs: 0 } };
+      },
+    });
+    const emitted: RecordingSummary[] = [];
 
-      const pending = runBatch(
-        videos,
-        testConfig({ skipExisting: true }),
-        () => {},
-        (summary) => emitted.push(summary),
-        { deps },
-      );
+    const pending = runBatch(
+      videos,
+      testConfig({ skipExisting: true }),
+      () => {},
+      (summary) => emitted.push(summary),
+      { deps },
+    );
 
-      await vi.waitFor(() => expect(gates.size).toBe(4));
-      gates.get(videos[0])!.reject(new Error('cannot probe source v0.mp4', { cause }));
-      // Let remaining in-flight checks settle cleanly after fatal error.
-      gates.get(videos[1])!.reject(new Error('cannot probe source v1.mp4', { cause }));
-      gates.get(videos[2])!.resolve(false);
-      gates.get(videos[3])!.reject(new Error('cannot probe source v3.mp4', { cause }));
+    await vi.waitFor(() => expect(gates.size).toBe(4));
+    gates.get(videos[0])!.reject(unavailable('v0.mp4'));
+    // Let remaining in-flight checks settle cleanly after fatal error.
+    gates.get(videos[1])!.reject(unavailable('v1.mp4'));
+    gates.get(videos[2])!.resolve(false);
+    gates.get(videos[3])!.reject(unavailable('v3.mp4'));
 
-      const result = await pending;
-      expect(checks).toBe(4);
-      expect(renders).toBe(0);
-      expect(result).toEqual({ ok: 0, skipped: 0, failed: 8 });
-      expect(emitted.every((s) => s.status === 'error')).toBe(true);
-    },
-  );
+    const result = await pending;
+    expect(checks).toBe(4);
+    expect(renders).toBe(0);
+    expect(result).toEqual({ ok: 0, skipped: 0, failed: 8 });
+    expect(emitted.every((s) => s.status === 'error')).toBe(true);
+  });
 
   it('rejects immediately without starting checks when signal is already aborted', async () => {
     let checks = 0;
