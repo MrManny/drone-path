@@ -10,6 +10,7 @@ import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
 import { ERR_NO_TELEMETRY, codedError, errorMessage } from 'drone-path-core/errors';
 import { haversineM, isGpsFix } from 'drone-path-core/geo';
 import {
+  MARKER_ITEM_SHAPE,
   serializeDaVinciResolveCsv,
   serializeFcpxmlMarkers,
 } from 'drone-path-core/nle-markers';
@@ -37,7 +38,7 @@ import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import type { SourceSamples } from 'drone-path-core/telemetry';
 import { computeTelemetryIfFixed } from 'drone-path-core/telemetry-math';
 import { isPhoto } from 'drone-path-archive/scanner';
-import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
+import { photoTrackRecord, readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
 import { reviewCamera } from './reviewcamera.js';
@@ -169,19 +170,10 @@ export function parseStillFrameSaveRequest(raw: unknown): StillFrameSaveRequest 
   return { outPath, tSec };
 }
 
-const NLE_MARKER_ITEM_SCHEMA = strictShape(
-  {
-    startSec: z.number().finite().min(0),
-    endSec: z.number().finite().min(0),
-    label: z.string().min(1),
-    note: z.string().optional(),
-    color: z.string().optional(),
-  },
-  {
-    invalid: 'invalid NLE marker item',
-    unknownKey: (key) => `unknown NLE marker item key ${key}`,
-  },
-);
+const NLE_MARKER_ITEM_SCHEMA = strictShape(MARKER_ITEM_SHAPE, {
+  invalid: 'invalid NLE marker item',
+  unknownKey: (key) => `unknown NLE marker item key ${key}`,
+});
 
 const SAVE_NLE_MARKERS_SCHEMA = strictShape(
   {
@@ -405,19 +397,7 @@ async function preparePhotoSession(
       },
     });
     const scene = buildSceneData(pageOpts, TILE_BASE);
-    const trackRecord: TrackRecord = {
-      tSec: 0,
-      lat: photo.lat,
-      lng: photo.lng,
-      altAbs: photo.altAbs,
-      altRel: photo.altRel,
-      gimbalYawDeg: photo.gimbalYawDeg,
-      gimbalPitchDeg: photo.gimbalPitchDeg,
-      gimbalRollDeg: photo.gimbalRollDeg,
-      yawDeg: photo.flightYawDeg,
-      pitchDeg: photo.flightPitchDeg,
-      rollDeg: photo.flightRollDeg,
-    };
+    const trackRecord = photoTrackRecord(photo);
     const cameraView = reviewCamera([trackRecord], scene.lat, scene.lon, 1, 1);
     return {
       session: {

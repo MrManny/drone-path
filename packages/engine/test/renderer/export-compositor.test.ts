@@ -80,16 +80,22 @@ function sceneData(overrides: Partial<SceneData> = {}): SceneData {
 }
 
 describe('projectMercator', () => {
+  // Drift guard: bitwise equality against core pins projectMercator's local
+  // TILE_SIZE_PX / MAX_MERCATOR_LAT / DEG_TO_RAD copies (renderer is unbundled).
   it.each([
     [0, 0, 10],
     [14.456, 46.757, 17],
     [-122.4194, 37.7749, 15],
     [151.2093, -33.8688, 12],
-  ])('matches core geo.project for lon=%s lat=%s z=%s', (lon, lat, z) => {
+    [179.9999, 87.5, 22],
+    [-179.9999, -89.9, 5],
+    [0, 85.05112878, 3],
+    [42.123, 89.99, 8],
+  ])('matches core geo.project bitwise for lon=%s lat=%s z=%s', (lon, lat, z) => {
     const a = projectMercator(lon, lat, z);
     const b = project(lon, lat, z);
-    expect(a.x).toBeCloseTo(b.x, 6);
-    expect(a.y).toBeCloseTo(b.y, 6);
+    expect(a.x).toBe(b.x);
+    expect(a.y).toBe(b.y);
   });
 });
 

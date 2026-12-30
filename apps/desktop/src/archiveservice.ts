@@ -10,6 +10,7 @@ import {
 import { scanArchive as defaultScanArchive } from 'drone-path-archive/indexed-scan';
 import { SQLITE_SIDECAR_SUFFIXES, archiveDbPath } from 'drone-path-archive/paths';
 import {
+  ARCHIVE_AVAILABILITIES,
   findShotsAtPoint as defaultFindShotsAtPoint,
   listArchiveFlightOverviews as defaultListArchiveFlightOverviews,
   listArchiveFlights as defaultListArchiveFlights,
@@ -138,7 +139,7 @@ const QUERY_FILTERS_SCHEMA = strictShape(
     maxDurationSec: z.number().finite().min(0).optional(),
     hasGps: z.boolean().optional(),
     query: z.string().optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     mediaType: z.enum(['video', 'photo']).optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
@@ -225,7 +226,7 @@ const SHOTS_AT_POINT_OPTIONS_SCHEMA = strictShape(
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     sortBy: z.enum(ARCHIVE_SHOTS_SORT_VALUES).optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     tags: z.array(z.string()).optional(),
     includeTrack: z.boolean().optional(),
   },

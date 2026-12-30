@@ -1,6 +1,7 @@
 import type { PointFramingSample } from 'drone-path-archive/gaze';
 import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from 'drone-path-archive/point-shots';
+import type { ArchiveAvailability, ListFilters } from 'drone-path-archive/query';
 import type { MediaType } from 'drone-path-archive/scanner';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { GroundFootprint } from 'drone-path-core/ground-footprint';
@@ -303,7 +304,7 @@ export interface BatchRenderPlan {
 export type PlanBatchRenderResult = ({ ok: true } & BatchRenderPlan) | IpcFailure;
 export type PickRenderOutputDirResult = { ok: true; dir: string } | IpcCanceled | IpcFailure;
 
-export type ArchiveAvailability = 'online' | 'offline';
+export type { ArchiveAvailability } from 'drone-path-archive/query';
 export type ArchiveMediaType = MediaType;
 export type ArchiveScanStatus = 'ok' | 'no-telemetry' | 'no-gps' | 'error';
 
@@ -353,19 +354,7 @@ export interface ArchiveFlightDto {
   startMs?: number | null;
 }
 
-export interface ArchiveQueryFilters {
-  bbox?: Bbox;
-  afterMs?: number;
-  beforeMs?: number;
-  minDistanceM?: number;
-  minDurationSec?: number;
-  maxDurationSec?: number;
-  hasGps?: boolean;
-  query?: string;
-  availability?: ArchiveAvailability;
-  mediaType?: MediaType;
-  segmentType?: ShotType;
-  minSmoothness?: number;
+export interface ArchiveQueryFilters extends ListFilters {
   folderRoot?: string;
   flightId?: string;
   detail?: 'overview' | 'full';

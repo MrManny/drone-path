@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { McpServer as SdkMcpServer } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ARCHIVE_AVAILABILITIES } from 'drone-path-archive/query';
 import { ArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey } from 'drone-path-archive/store';
 import type { ClipUpdate } from 'drone-path-archive/store';
 import { analyzeArchiveSharpness, exportArchiveSharpnessNdjson, getArchiveSharpness } from 'drone-path-archive/sharpness';
@@ -960,6 +961,14 @@ describe('archive_find_shots_at_point MCP tool', () => {
     expect(poleResult.isError).toBe(true);
     expect(poleResult.content[0]?.text).toContain('expected valid latitude and longitude');
   });
+
+  it.for(ARCHIVE_AVAILABILITIES)('accepts each availability value in the list and shots-at-point schemas', (availability) => {
+    const { tools } = seedShotArchive();
+    const listSchema = tools.get('archive_list_clips')!.config.inputSchema;
+    const shotsSchema = tools.get('archive_find_shots_at_point')!.config.inputSchema;
+    expect(listSchema.parse({ availability })).toMatchObject({ availability });
+    expect(shotsSchema.parse({ lat: 46.7, lon: 14.4, availability })).toMatchObject({ availability });
+  });
 });
 
 describe('summarizeToolResult', () => {
@@ -1051,6 +1060,26 @@ describe('export_markers MCP tool', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toContain('path is outside allowed roots');
     expect(fs.existsSync(path.join(root, 'markers.csv'))).toBe(false);
+  });
+
+  it('reports marker range boundary issues from the shared shape fields in declaration order', () => {
+    const root = fs.realpathSync(tmpDir());
+    const { inputSchema } = createToolRegistry(root).get('export_markers')!.config;
+    type SchemaIssue = { path: Array<string | number>; message: string };
+    let issues: SchemaIssue[] | undefined;
+    try {
+      inputSchema.parse({
+        outputPath: path.join(root, 'markers.csv'),
+        ranges: [{ clipPath: 'a.mp4', startSec: -1, endSec: -2, label: '' }],
+      });
+    } catch (error) {
+      issues = (error as { issues: SchemaIssue[] }).issues;
+    }
+    expect(issues?.map(({ path: issuePath, message }) => [issuePath, message])).toEqual([
+      [['ranges', 0, 'startSec'], 'Too small: expected number to be >=0'],
+      [['ranges', 0, 'endSec'], 'Too small: expected number to be >=0'],
+      [['ranges', 0, 'label'], 'Too small: expected string to have >=1 characters'],
+    ]);
   });
 
   it('applies the overwrite policy to filtered exports that drop segments outside the allowed roots', async () => {

@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { z } from 'zod';
+
 import type { Fps } from './frametime.js';
 
 export type MarkerFormat = 'csv' | 'fcpxml';
@@ -16,6 +18,19 @@ export interface MarkerRange {
   note?: string;
   color?: string;
 }
+
+/**
+ * Marker boundary fields shared by the desktop session-level and CLI per-clip
+ * inputs. Raw shape so each boundary keeps its own strictness and error wording;
+ * cross-field ordering stays in `validateMarkerRange`.
+ */
+export const MARKER_ITEM_SHAPE = {
+  startSec: z.number().finite().min(0),
+  endSec: z.number().finite().min(0),
+  label: z.string().min(1),
+  note: z.string().optional(),
+  color: z.string().optional(),
+} satisfies z.ZodRawShape;
 
 const RESOLVE_CSV_HEADER = '#,Clip Name,In,Out,Duration,Marker Color,Marker Name,Notes';
 const DEFAULT_MARKER_COLOR = 'Blue';

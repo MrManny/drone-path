@@ -8,6 +8,7 @@ import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/expor
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import {
+  ARCHIVE_AVAILABILITIES,
   DEFAULT_RADIUS_M,
   findShotsAtPoint,
   listArchiveClipOverviews,
@@ -45,7 +46,7 @@ import {
   parseKeyframeSpecs,
 } from 'drone-path-core/keyframes';
 import type { KeyframeRange, KeyframeRequest } from 'drone-path-core/keyframes';
-import { markerFormatOf } from 'drone-path-core/nle-markers';
+import { MARKER_ITEM_SHAPE, markerFormatOf } from 'drone-path-core/nle-markers';
 import type { MarkerRange } from 'drone-path-core/nle-markers';
 import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { SHOT_TYPES, segmentFlightShots } from 'drone-path-core/shot-segmentation';
@@ -273,7 +274,7 @@ const ArchiveFiltersSchema = z
     afterMs: z.number().finite().optional(),
     beforeMs: z.number().finite().optional(),
     minDistanceM: z.number().finite().min(0).optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     mediaType: MediaTypeFilterSchema.optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
@@ -476,11 +477,7 @@ const ArchiveClipTagsSchema = z.object({
 const MarkerRangeInputSchema = z
   .object({
     clipPath: z.string().min(1),
-    startSec: z.number().finite().min(0),
-    endSec: z.number().finite().min(0),
-    label: z.string().min(1),
-    note: z.string().optional(),
-    color: z.string().optional(),
+    ...MARKER_ITEM_SHAPE,
     durationSec: z.number().finite().positive().optional(),
     fps: FpsSchema.optional(),
   })
@@ -709,7 +706,7 @@ const ArchiveFindShotsAtPointSchema = z
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     sortBy: z.enum(SHOTS_AT_POINT_SORTS).optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     mediaType: MediaTypeFilterSchema.optional(),
     tags: z.array(ArchiveTagSchema).optional(),
     ...PageSchema,

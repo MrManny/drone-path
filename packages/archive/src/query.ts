@@ -14,7 +14,7 @@ import type { PointFramingOptions, ShotsAtPointOptions } from './point-shots.js'
 import { groupSamples } from './scan-track.js';
 import type { MediaType, ScanRecord } from './scanner.js';
 import { archiveClipKey, withArchiveSource } from './store.js';
-import type { ArchiveSource, ArchiveStore, IndexedClip, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
+import type { ArchiveSource, ArchiveStore, NearCandidates, SegmentFilter, TaggedIndexedClip } from './store.js';
 
 export { parseDateBound } from './camera-time.js';
 export { MAX_GAZE_CONTINUITY_GAP_SEC };
@@ -22,7 +22,10 @@ export type { PointFramingSample };
 export type { PointFramingOptions, ShotsAtPointOptions, ShotsAtPointSort } from './point-shots.js';
 
 export const DEFAULT_RADIUS_M = 100;
-export type ArchiveAvailability = IndexedClip['availability'];
+// Owned here to avoid a query.ts -> store.ts import cycle; the store's SQL
+// CHECK pins the same availability literals independently.
+export const ARCHIVE_AVAILABILITIES = ['online', 'offline'] as const;
+export type ArchiveAvailability = (typeof ARCHIVE_AVAILABILITIES)[number];
 export type ArchiveClip = ScanRecord & { availability: ArchiveAvailability; tags: string[] };
 export type FlightListClip = ArchiveClip & { splitFromKey: string | null };
 

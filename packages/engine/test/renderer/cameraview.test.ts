@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { offsetLatLon } from 'drone-path-core/geo';
+import {
+  isValidLatLon as coreIsValidLatLon,
+  offsetLatLon as coreOffsetLatLon,
+} from 'drone-path-core/geo';
 
 import {
   CAMERA_VIEW_COLOR,
   cameraViewStatusAt,
+  isValidLatLon,
+  offsetLatLon,
   resolveCameraView,
   unwrapLonNear,
 } from '../../src/renderer/cameraview.js';
@@ -104,9 +109,67 @@ describe('cameraview', () => {
     [90, 0, 1000],
   ] as const)('offsets the direction tip with core geo constants at yaw %s', ([yawDeg, northM, eastM]) => {
     const resolved = resolveCameraView(DRONE, { status: 'direction', yawDeg }, 1000);
-    const expected = offsetLatLon(DRONE, northM, eastM);
+    const expected = coreOffsetLatLon(DRONE, northM, eastM);
     if (resolved.status !== 'direction' || !expected) throw new Error('expected a direction view');
     expect(resolved.sightline[1].lat).toBeCloseTo(expected.lat, 12);
     expect(resolved.sightline[1].lon).toBeCloseTo(expected.lon, 12);
+  });
+});
+
+describe('renderer geo drift guard against drone-path-core/geo', () => {
+  it.for([
+    [{ lat: 46.62, lon: 14.3 }, 100, 200],
+    [{ lat: -33.86, lon: 151.21 }, -500, 300],
+    [{ lat: 0, lon: 0 }, 1000, -1000],
+    [{ lat: 71.5, lon: -12.75 }, 250, 75],
+    [{ lat: 60, lon: -80 }, 123.456, -654.321],
+  ] as const)('matches core offsetLatLon bitwise for %o', ([origin, northM, eastM]) => {
+    const engine = offsetLatLon(origin, northM, eastM);
+    const core = coreOffsetLatLon(origin, northM, eastM);
+    if (!engine || !core) throw new Error('expected offsets');
+    // Bitwise-safe: both divide by the same EARTH_RADIUS_M * DEG_TO_RAD product.
+    expect(engine.lat).toBe(core.lat);
+    // Core's normalizeLongitude() round-trips through modulo-360 arithmetic, so
+    // in-range longitudes may differ by the last ulp; 1e-12 still catches any
+    // drift in the radius, DEG_TO_RAD, or the formula.
+    expect(engine.lon).toBeCloseTo(core.lon, 12);
+  });
+
+  it.for([
+    [{ lat: 89.99999999, lon: 10 }, 0, 100],
+    [{ lat: 89, lon: 10 }, 200000, 0],
+    [{ lat: 0, lon: 0 }, 0, 12000000],
+  ] as const)('rejects polar and out-of-range offsets like core for %o', ([origin, northM, eastM]) => {
+    expect(offsetLatLon(origin, northM, eastM)).toBeNull();
+    expect(coreOffsetLatLon(origin, northM, eastM)).toBeNull();
+  });
+
+  it.for([
+    { lat: 46.62, lon: 14.3 },
+    { lat: 89.9999, lon: -180 },
+    { lat: -90, lon: 0 },
+    { lat: 0, lon: 181 },
+    { lat: Number.NaN, lon: 0 },
+    { lat: 0, lon: Number.POSITIVE_INFINITY },
+  ] as const)('validates %o exactly like core isValidLatLon', (point) => {
+    expect(isValidLatLon(point)).toBe(coreIsValidLatLon(point));
+  });
+
+  it('tolerates null and undefined where core requires a LatLon', () => {
+    expect(isValidLatLon(null)).toBe(false);
+    expect(isValidLatLon(undefined)).toBe(false);
+  });
+
+  it('pins the intentional antimeridian divergence from core', () => {
+    const origin = { lat: 46.62, lon: 179.9 };
+    const engine = offsetLatLon(origin, 50, 20000);
+    const core = coreOffsetLatLon(origin, 50, 20000);
+    if (!engine || !core) throw new Error('expected offsets');
+    // Intentional: core normalizes the copy past +180 back into [-180, 180);
+    // the renderer keeps it unwrapped so chevron/polygon continuity holds
+    // across the seam via unwrapLonNear.
+    expect(engine.lon).toBeGreaterThan(180);
+    expect(core.lon).toBeLessThan(0);
+    expect(engine.lat).toBe(core.lat);
   });
 });

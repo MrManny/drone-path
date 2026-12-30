@@ -2,8 +2,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
+  MARKER_ITEM_SHAPE,
   markerFormatOf,
   serializeDaVinciResolveCsv,
   serializeFcpxmlMarkers,
@@ -137,5 +139,48 @@ describe('marker validation', () => {
   ] as const)('rejects invalid marker (%s) in both serializers', ([_name, invalid]) => {
     expect(() => serializeDaVinciResolveCsv([invalid])).toThrow();
     expect(() => serializeFcpxmlMarkers([invalid])).toThrow();
+  });
+});
+
+describe('MARKER_ITEM_SHAPE', () => {
+  const shape = z.object(MARKER_ITEM_SHAPE);
+  const validItem = { startSec: 2.5, endSec: 10, label: 'orbit' };
+  const validMarker: MarkerRange = {
+    clipPath: 'clip.mp4',
+    fps: fps30,
+    durationSec: 60,
+    startSec: 2.5,
+    endSec: 10,
+    label: 'orbit',
+  };
+
+  it('accepts the shared boundary fields with optional note and color', () => {
+    expect(shape.parse({ ...validItem, note: 'smoothness 0.9', color: 'Green' })).toEqual({
+      ...validItem, note: 'smoothness 0.9', color: 'Green',
+    });
+  });
+
+  it.for([
+    ['negative startSec', { ...validItem, startSec: -0.1 }],
+    ['non-finite startSec', { ...validItem, startSec: Number.NaN }],
+    ['infinite endSec', { ...validItem, endSec: Number.POSITIVE_INFINITY }],
+    ['empty label', { ...validItem, label: '' }],
+    ['non-string note', { ...validItem, note: 42 }],
+  ] as const)('rejects an item with %s', ([_name, item]) => {
+    expect(() => shape.parse(item)).toThrow();
+  });
+
+  it('rejects an item missing the label', () => {
+    expect(() => shape.parse({ startSec: 2.5, endSec: 10 })).toThrow();
+  });
+
+  it.for([
+    ['negative startSec', { ...validMarker, startSec: -0.1 }, 'marker range must satisfy 0 <= startSec <= endSec <= durationSec'],
+    ['non-finite startSec', { ...validMarker, startSec: Number.NaN }, 'marker range must satisfy 0 <= startSec <= endSec <= durationSec'],
+    ['negative endSec', { ...validMarker, endSec: -0.1 }, 'marker range must satisfy 0 <= startSec <= endSec <= durationSec'],
+    ['empty label', { ...validMarker, label: '' }, 'marker label must not be empty'],
+  ] as const)('ties the %s boundary rejection to the core validator', ([_name, invalid, message]) => {
+    expect(() => serializeDaVinciResolveCsv([invalid])).toThrow(message);
+    expect(() => serializeFcpxmlMarkers([invalid])).toThrow(message);
   });
 });

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { probeVideo } from 'drone-path-core/ffmpeg';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { IndexedScanOptions } from 'drone-path-archive/indexed-scan';
-import { updateArchiveClipTags } from 'drone-path-archive/query';
+import { ARCHIVE_AVAILABILITIES, updateArchiveClipTags } from 'drone-path-archive/query';
 import type { ArchiveFlight, NearHit, PointFramingSample, PointShotMatch } from 'drone-path-archive/query';
 import type { ScanRecord } from 'drone-path-archive/scanner';
 import { serializeSharpnessSettings, sharpnessFingerprintKey } from 'drone-path-archive/sharpness';
@@ -518,6 +518,18 @@ describe('createArchiveService', () => {
     expect(() => service.query({ minSmoothness: 2 })).toThrow();
     expect(() => service.query({ minDurationSec: -1 })).toThrow();
     expect(() => service.findAtPoint({ lat: 95, lon: 14.2 })).toThrow();
+  });
+
+  it.for(ARCHIVE_AVAILABILITIES)('parses availability %s through the query and shots-at-point schemas', (availability) => {
+    const { service, listArchiveFlights, findShotsAtPoint } = makeHarness();
+    service.query({ availability });
+    expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), { availability });
+    service.findShotsAtPoint({ lat: 46.6, lon: 14.2 }, { availability });
+    expect(findShotsAtPoint).toHaveBeenLastCalledWith(
+      expect.any(String),
+      { lat: 46.6, lon: 14.2 },
+      { availability },
+    );
   });
 
   it('propagates scan errors on reachable roots and emits error progress', async () => {

@@ -148,6 +148,19 @@ describe('prepareUiSession for drone photos', () => {
     expect(prepared.session.scene?.lon).toEqual([8.5417]);
     expect(prepared.session.cameraView).toHaveLength(1);
     expect(prepared.session.maxAltitudeM).toBe(85.4);
+    // Regression (#1070): exposure fields match the archive scan path's record.
+    expect(prepared.track?.records[0]).toMatchObject({
+      tSec: 0,
+      lat: 47.3769,
+      lng: 8.5417,
+      altAbs: 520,
+      altRel: 85.4,
+      gimbalYawDeg: 135,
+      gimbalPitchDeg: -30,
+      yawDeg: 130,
+      iso: 100,
+      shutterTime: 0.001,
+    });
   });
 
   it('opens a photo without a GPS fix in map-free mode while preserving dimensions, date, and altitude', async () => {
