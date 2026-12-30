@@ -318,7 +318,7 @@ describe('photo indexing and querying', () => {
 
     const store = new ArchiveStore(dbPath);
     try {
-      expect(ARCHIVE_SCHEMA_VERSION).toBe(12);
+      expect(ARCHIVE_SCHEMA_VERSION).toBe(11);
       const clips = listArchive(store);
       expect(clips).toHaveLength(1);
       expect(clips[0].mediaType).toBe('video');
@@ -328,7 +328,7 @@ describe('photo indexing and querying', () => {
     }
   });
 
-  it('cleans up cached v11 (0, 0) photo rows during migration and re-indexes them on rescan', async () => {
+  it('cleans up cached v11 (0, 0) photo rows on open without changing schema version and re-indexes them on rescan', async () => {
     const dir = tmpDir();
     const dbPath = path.join(dir, 'archive.db');
     const noLockPhoto = path.join(dir, 'DJI_0001.JPG');
@@ -339,7 +339,7 @@ describe('photo indexing and querying', () => {
     const getTools = vi.fn(async () => ({ ffmpeg: 'missing', ffprobe: 'missing' }));
     await scanArchive([dir], { db: dbPath, getTools });
 
-    // Simulate a legacy v11 archive that cached the (0, 0) photo as ok with Null Island coordinates.
+    // Simulate a v11 archive that cached the (0, 0) photo as ok with Null Island coordinates.
     const key = archiveClipKey(noLockPhoto);
     const raw = new DatabaseSync(dbPath);
     try {
@@ -368,7 +368,10 @@ describe('photo indexing and querying', () => {
     }
 
     const store = new ArchiveStore(dbPath);
+    let revAfterCleanup: number;
     try {
+      expect(ARCHIVE_SCHEMA_VERSION).toBe(11);
+      revAfterCleanup = store.currentIndexRevision();
       store.updateClipTags(key, 'add', ['Indoor']);
       const clips = listArchive(store);
       const cleaned = clips.find((c) => c.path === noLockPhoto)!;
@@ -392,6 +395,21 @@ describe('photo indexing and querying', () => {
       expect(store.snapshot().clips.find((c) => c.key === key)?.fingerprint.schemaVersion).toBe(0);
     } finally {
       store.close();
+    }
+
+    const check = new DatabaseSync(dbPath);
+    try {
+      expect(check.prepare('PRAGMA user_version').get()?.user_version).toBe(11);
+    } finally {
+      check.close();
+    }
+
+    // Re-opening is a no-op once cleaned (does not bump index_revision).
+    const reopened = new ArchiveStore(dbPath);
+    try {
+      expect(reopened.currentIndexRevision()).toBe(revAfterCleanup);
+    } finally {
+      reopened.close();
     }
 
     // Rescanning updates the cleaned photo's fingerprint back to current without touching valid clips.
