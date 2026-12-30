@@ -10,8 +10,9 @@ import { timeAt } from './frametime.js';
 import { roundTo } from './rounding.js';
 import { buildSharpnessFilterGraph, scoreFrameSharpnessOutput } from './sharpness.js';
 import type { FrameSharpness } from './sharpness.js';
-import { loadTelemetrySnapshotLookup } from './telemetry-snapshot.js';
-import type { SnapshotLookup, TelemetrySnapshot } from './telemetry-snapshot.js';
+import { entryExists, removeNewOutputs, runWithTelemetry } from './extraction-run.js';
+import type { ExtractionRunContext } from './extraction-run.js';
+import type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
 export type { TelemetrySnapshot } from './telemetry-snapshot.js';
 
@@ -443,15 +444,6 @@ async function extractSingleFrame(
   return result;
 }
 
-function entryExists(targetPath: string): boolean {
-  try {
-    fs.lstatSync(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function extractKeyframes(
   videoPath: string,
   options: ExtractKeyframesOptions,
@@ -502,39 +494,16 @@ export async function extractKeyframes(
     ? ['-frames:v', '1', '-vf', buildSharpnessFilterGraph(), '-f', 'null', '-']
     : [];
 
-  const poolController = new AbortController();
-  const workerSignal = options.signal
-    ? AbortSignal.any([options.signal, poolController.signal])
-    : poolController.signal;
-  let hasError = false;
-  let firstError: unknown = null;
-  const recordError = (err: unknown): void => {
-    if (!hasError) {
-      hasError = true;
-      firstError = err;
-      poolController.abort();
-    }
-  };
-
-  let snapshotAt: SnapshotLookup = () => null;
-  const telemetryTask = options.includeTelemetry === false
-    ? Promise.resolve()
-    : loadTelemetrySnapshotLookup(options.tools, videoPath, probe, workerSignal).then(
-        (lookup) => {
-          snapshotAt = lookup;
-        },
-        (err: unknown) => {
-          recordError(err);
-        },
-      );
-
   const rawResults = new Array<ExtractedFrameRaw>(planned.length);
   const attemptedPaths = new Set<string>();
 
   const tasks = planExtractTasks(planned.length, options.range);
   let nextTask = 0;
 
-  const runTask = async (indices: readonly number[]): Promise<void> => {
+  const runTask = async (
+    indices: readonly number[],
+    workerSignal: AbortSignal,
+  ): Promise<void> => {
     const frames = indices.map((index) => planned[index]);
     for (const { outPath } of frames) attemptedPaths.add(outPath);
     const shared = frames.length > 1
@@ -568,44 +537,37 @@ export async function extractKeyframes(
     }
   };
 
-  const worker = async (): Promise<void> => {
-    while (!hasError && !workerSignal.aborted) {
+  const worker = async (run: ExtractionRunContext): Promise<void> => {
+    while (!run.failed && !run.signal.aborted) {
       const task = tasks[nextTask++];
       if (task === undefined) return;
       try {
-        await runTask(task);
+        await runTask(task, run.signal);
       } catch (e) {
-        recordError(e);
+        run.recordError(e);
         return;
       }
     }
   };
 
   const poolSize = extractPoolSize(tasks.length);
-  await Promise.all([
-    telemetryTask,
-    ...Array.from({ length: poolSize }, () => worker()),
-  ]);
-
-  if (hasError || options.signal?.aborted) {
-    for (const { outPath, existedBefore } of planned) {
-      if (!existedBefore && attemptedPaths.has(outPath)) {
-        try {
-          fs.rmSync(outPath, { force: true });
-        } catch {
-          // Best-effort cleanup of newly written frames on failure or cancellation.
-        }
-      }
-    }
-  }
-
-  if (hasError) {
-    if (options.signal?.aborted) {
-      throw options.signal.reason ?? firstError;
-    }
-    throw firstError;
-  }
-  options.signal?.throwIfAborted();
+  const snapshotAt = await runWithTelemetry({
+    tools: options.tools,
+    videoPath,
+    probe,
+    includeTelemetry: options.includeTelemetry !== false,
+    signal: options.signal,
+    work: async (run) => {
+      await Promise.all(Array.from({ length: poolSize }, () => worker(run)));
+    },
+    cleanup: () => {
+      removeNewOutputs(
+        planned
+          .filter(({ outPath, existedBefore }) => !existedBefore && attemptedPaths.has(outPath))
+          .map(({ outPath }) => outPath),
+      );
+    },
+  });
 
   return rawResults.map(({ path: outPath, tSec, frame, sharpness }) => {
     const entry: ExtractedKeyframe = {
