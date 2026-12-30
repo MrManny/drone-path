@@ -6,9 +6,8 @@ import { Columns2, PanelRightClose, PictureInPicture2 } from 'lucide-react';
 import { useDropdownMenu } from '../hooks/useDropdownMenu.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReviewMapMode } from '../lib/layout.js';
+import type { PlayerRailTab } from '../lib/railtab.js';
 import { MenuRow } from './MenuRow.js';
-
-export type PlayerRailTab = 'map' | 'shots' | 'studio';
 
 export interface PlayerRightRailHeaderProps {
   activeTab: PlayerRailTab;

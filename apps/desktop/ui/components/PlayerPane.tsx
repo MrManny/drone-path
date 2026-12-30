@@ -21,13 +21,14 @@ import { tryAppBridge, tryBridgeMethod } from '../lib/backend.js';
 import type { HotkeyAction } from '../lib/hotkeys.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { ReviewMapMode } from '../lib/layout.js';
+import { resolveRailTab } from '../lib/railtab.js';
+import type { PlayerRailTab } from '../lib/railtab.js';
 import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { Notice } from './Notice.js';
 import { PlayerHeader } from './PlayerHeader.js';
 import { PlayerInspector } from './PlayerInspector.js';
 import type { PlayerInspectorTab } from './PlayerInspector.js';
 import { PlayerRightRailHeader } from './PlayerRightRailHeader.js';
-import type { PlayerRailTab } from './PlayerRightRailHeader.js';
 import { PlayerStage } from './PlayerStage.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TransportBar } from './TransportBar.js';
@@ -92,6 +93,7 @@ export function PlayerPane({
   const effectiveMapMode: ReviewMapMode =
     narrowWindow && mapMode === 'sidebar' ? 'pip' : mapMode;
   const showMapTab = hasMap && effectiveMapMode === 'sidebar';
+  const isPhoto = session.mediaType === 'photo';
   const [railState, setRailState] = useState<{
     open: boolean;
     tab: PlayerRailTab;
@@ -110,24 +112,19 @@ export function PlayerPane({
   const [prevEffectiveMapMode, setPrevEffectiveMapMode] = useState(effectiveMapMode);
   if (effectiveMapMode !== prevEffectiveMapMode) {
     setPrevEffectiveMapMode(effectiveMapMode);
-    if (effectiveMapMode === 'sidebar' && hasMap) {
+    if (showMapTab) {
       setRailState({ open: true, tab: 'map' });
     } else if (railState.tab === 'map') {
       setRailState({ open: false, tab: 'shots' });
     }
   }
-  const isPhoto = session.mediaType === 'photo';
-  const activeRailTab: PlayerRailTab =
-    railState.tab === 'map' && !showMapTab
-      ? 'shots'
-      : isPhoto && railState.tab === 'studio'
-        ? 'shots'
-        : railState.tab;
+  const activeRailTab = resolveRailTab(railState.tab, { showMapTab, isPhoto });
   const handleSelectRailTab = useCallback((tab: PlayerRailTab) => {
     setRailState({ open: true, tab });
   }, []);
   const handleCollapseRail = useCallback(() => {
     setRailState((prev) => ({ ...prev, open: false }));
+    // Raw mode, not effective: a narrow window's PiP is still the sidebar map, so hiding stays hidden after widening.
     if (hasMap && mapMode === 'sidebar') {
       onChangeMapMode?.('off');
     }
@@ -139,9 +136,9 @@ export function PlayerPane({
     }
     setRailState((prev) => ({
       open: true,
-      tab: showMapTab ? 'map' : prev.tab === 'map' ? 'shots' : prev.tab,
+      tab: showMapTab ? 'map' : resolveRailTab(prev.tab, { showMapTab, isPhoto }),
     }));
-  }, [effectiveMapMode, hasMap, narrowWindow, onChangeMapMode, showMapTab]);
+  }, [effectiveMapMode, hasMap, isPhoto, narrowWindow, onChangeMapMode, showMapTab]);
   const [sharpnessOverride, setSharpnessOverride] = useState<UiSession['sharpness']>(undefined);
   const [sharpnessProgress, setSharpnessProgress] = useState<SharpnessProgress | null>(null);
   const [savingStill, setSavingStill] = useState(false);
@@ -314,7 +311,7 @@ export function PlayerPane({
 
   const railOpen = railState.open;
   const activeInspectorTab: PlayerInspectorTab =
-    !isPhoto && activeRailTab === 'studio' ? 'studio' : 'shots';
+    activeRailTab === 'studio' ? 'studio' : 'shots';
 
   return (
     <div ref={rootRef} className="explorer-player" style={view.mainStyle}>
