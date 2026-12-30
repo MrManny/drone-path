@@ -529,6 +529,7 @@ export class ArchiveStore {
       if (this.schemaVersion() !== ARCHIVE_SCHEMA_VERSION) this.migrate();
       this.ensureFlightIndexes();
       this.ensureListingColumns();
+      this.cleanupNullIslandPhotos();
       if (file !== ':memory:') this.enableWal();
     } catch (error) {
       this.db.close();
@@ -673,6 +674,53 @@ export class ArchiveStore {
     if (!columns.some((col) => col.name === 'media_type')) {
       this.db.exec(`ALTER TABLE clips ADD COLUMN ${MEDIA_TYPE_COLUMN}`);
     }
+  }
+
+  private cleanupNullIslandPhotos(): void {
+    const findAffected = this.db.prepare(`
+      SELECT clip_key FROM clips
+      WHERE media_type = 'photo' AND min_lat = 0 AND max_lat = 0 AND min_lon = 0 AND max_lon = 0
+    `);
+    if (allRows<{ clip_key: string }>(findAffected).length === 0) return;
+    this.transaction('BEGIN IMMEDIATE', () => {
+      const affected = allRows<{ clip_key: string }>(findAffected);
+      if (affected.length === 0) return;
+      const keys = affected.map(({ clip_key }) => clip_key);
+      const keysJson = JSON.stringify(keys);
+      this.db.prepare('DELETE FROM clip_samples WHERE clip_key IN (SELECT value FROM json_each(?))').run(keysJson);
+      this.db.prepare('DELETE FROM clip_gaze WHERE clip_key IN (SELECT value FROM json_each(?))').run(keysJson);
+      // Clear cached Null Island geometry immediately and reset schema_version so the next scan
+      // re-evaluates these photos (recovering valid EXIF GPS if present under invalid XMP).
+      this.db.prepare(`
+        UPDATE clips SET
+          schema_version = 0,
+          min_lat = NULL,
+          min_lon = NULL,
+          max_lat = NULL,
+          max_lon = NULL,
+          overview_json = '[]',
+          record_json = json_set(
+            record_json,
+            '$.status', 'no-gps',
+            '$.bbox', json('null'),
+            '$.track', json('[]')
+          )
+        WHERE clip_key IN (SELECT value FROM json_each(?))
+      `).run(keysJson);
+      this.db.prepare(`
+        UPDATE clips SET
+          record_json = json_set(
+            record_json,
+            '$.telemetry.fixCount', 0,
+            '$.telemetry.noLock', 1,
+            '$.telemetry.trackDistanceM', 0
+          )
+        WHERE clip_key IN (SELECT value FROM json_each(?))
+          AND json_type(record_json, '$.telemetry') = 'object'
+      `).run(keysJson);
+      this.refreshFlights(keys);
+      this.bumpIndexRevision();
+    });
   }
 
   close(): void {

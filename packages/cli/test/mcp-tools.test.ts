@@ -1315,6 +1315,46 @@ describe('MCP photo support', () => {
     }]);
   });
 
+  it('returns no-gps status in clip_get_telemetry for a DJI photo with (0, 0) coordinates', async () => {
+    const root = tmpDir();
+    const photoPath = path.join(root, 'NO_LOCK.JPG');
+    const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description
+          xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/"
+          xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+          drone-dji:GpsLatitude="0"
+          drone-dji:GpsLongitude="0"
+          drone-dji:RelativeAltitude="+25.0"
+          drone-dji:GimbalPitchDegree="-30.0"
+          xmp:CreateDate="2026-07-15T10:20:30+02:00"
+        />
+      </rdf:RDF>
+    </x:xmpmeta>`;
+    fs.writeFileSync(photoPath, buildSyntheticDjiJpeg(xmp));
+
+    const getTools = vi.fn(async () => ({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' }));
+    const tools = createToolRegistry(root, runBatch, getTools);
+    const tool = tools.get('clip_get_telemetry')!;
+    const res = await tool.handler({ videoPath: photoPath });
+
+    expect(res.isError).toBeUndefined();
+    expect(getTools).not.toHaveBeenCalled();
+    expect(res.structuredContent).toMatchObject({
+      mediaType: 'photo',
+      status: 'no-gps',
+      photo: { creationTime: '2026-07-15T10:20:30+02:00' },
+      telemetry: {
+        source: 'xmp',
+        method: 'photo-xmp',
+        fixCount: 0,
+        noLock: 1,
+        bbox: null,
+      },
+      totalTrackRecords: 1,
+    });
+  });
+
   it('returns no-telemetry status in clip_get_telemetry for a JPEG without GPS', async () => {
     const root = tmpDir();
     const photoPath = path.join(root, 'plain.jpg');

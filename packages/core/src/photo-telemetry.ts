@@ -2,6 +2,7 @@ import { open } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 
 import { ERR_NO_TELEMETRY, codedError } from './errors.js';
+import { isGpsFix } from './geo.js';
 import type { TrackRecord } from './track.js';
 
 export type PhotoTelemetrySource = 'xmp' | 'exif';
@@ -31,8 +32,8 @@ export interface PhotoDimensions {
 
 export interface PhotoTelemetry {
   source: PhotoTelemetrySource;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   altAbs: number | null;
   altRel: number | null;
   gimbalYawDeg: number | null;
@@ -498,9 +499,37 @@ function extractDngSegments(bytes: Buffer, need: NeedBytes): JpegSegments | null
   return { exif: bytes, xmp, sofDimensions: null };
 }
 
+function hasXmpTelemetry(xmp: ParsedXmp | null): boolean {
+  if (!xmp) return false;
+  return (
+    xmp.lat !== null ||
+    xmp.lng !== null ||
+    xmp.altAbs !== null ||
+    xmp.altRel !== null ||
+    xmp.gimbalYawDeg !== null ||
+    xmp.gimbalPitchDeg !== null ||
+    xmp.gimbalRollDeg !== null ||
+    xmp.flightYawDeg !== null ||
+    xmp.flightPitchDeg !== null ||
+    xmp.flightRollDeg !== null ||
+    xmp.velocity !== null ||
+    xmp.createdAt !== null
+  );
+}
+
+function hasExifTelemetry(exif: ParsedExif | null): boolean {
+  if (!exif) return false;
+  return (
+    exif.lat !== null ||
+    exif.lng !== null ||
+    exif.altAbs !== null ||
+    exif.createdAt !== null
+  );
+}
+
 /**
  * Parses a single-sample telemetry record from a JPEG, MPO, or DNG photo buffer.
- * Prefers `drone-dji` XMP tags and falls back to EXIF GPS when absent.
+ * Prefers `drone-dji` XMP tags and falls back to EXIF GPS when absent or invalid.
  */
 export function parsePhotoTelemetry(input: Uint8Array | Buffer): PhotoTelemetry {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
@@ -526,18 +555,26 @@ function parsePhotoBytes(bytes: Buffer, need: NeedBytes): PhotoTelemetry {
   // A JPEG EXIF payload is a complete segment; a DNG's EXIF is the file prefix itself.
   const exif = exifBuf ? parseExif(exifBuf, isJpeg ? COMPLETE_INPUT : need) : null;
 
-  const hasXmpGps = xmp !== null && xmp.lat !== null && xmp.lng !== null;
-  const hasExifGps = exif !== null && exif.lat !== null && exif.lng !== null;
+  const hasXmpGps = xmp !== null && xmp.lat !== null && xmp.lng !== null && isGpsFix(xmp.lat, xmp.lng);
+  const hasExifGps = exif !== null && exif.lat !== null && exif.lng !== null && isGpsFix(exif.lat, exif.lng);
+  const hasXmpMeta = hasXmpTelemetry(xmp);
+  const hasExifMeta = hasExifTelemetry(exif);
 
-  if (!hasXmpGps && !hasExifGps) {
+  if (!hasXmpGps && !hasExifGps && !hasXmpMeta && !hasExifMeta) {
     throw codedError(`${ERR_NO_TELEMETRY}no GPS coordinates found in photo XMP or EXIF metadata`, {
       code: 'NO_TELEMETRY',
     });
   }
 
-  const source: PhotoTelemetrySource = hasXmpGps ? 'xmp' : 'exif';
-  const lat = hasXmpGps ? xmp.lat! : exif!.lat!;
-  const lng = hasXmpGps ? xmp.lng! : exif!.lng!;
+  const source: PhotoTelemetrySource = hasXmpGps
+    ? 'xmp'
+    : hasExifGps
+      ? 'exif'
+      : hasXmpMeta
+        ? 'xmp'
+        : 'exif';
+  const lat = hasXmpGps ? xmp.lat! : hasExifGps ? exif.lat! : null;
+  const lng = hasXmpGps ? xmp.lng! : hasExifGps ? exif.lng! : null;
 
   return {
     source,

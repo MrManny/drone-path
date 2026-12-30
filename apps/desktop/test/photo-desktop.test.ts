@@ -149,6 +149,47 @@ describe('prepareUiSession for drone photos', () => {
     expect(prepared.session.cameraView).toHaveLength(1);
     expect(prepared.session.maxAltitudeM).toBe(85.4);
   });
+
+  it('opens a photo without a GPS fix in map-free mode while preserving dimensions, date, and altitude', async () => {
+    const root = tmpDir();
+    const photoPath = path.join(root, 'DJI_0043.JPG');
+    fs.writeFileSync(photoPath, 'fake-jpeg');
+
+    const telemetry: PhotoTelemetry = {
+      source: 'xmp',
+      lat: null,
+      lng: null,
+      altAbs: 200,
+      altRel: 18.5,
+      gimbalYawDeg: 45,
+      gimbalPitchDeg: -20,
+      gimbalRollDeg: 0,
+      flightYawDeg: 40,
+      flightPitchDeg: 0,
+      flightRollDeg: 0,
+      velocity: null,
+      createdAt: '2026-05-01T10:05:00Z',
+      optics: { focalLengthMm: 6.7, focalLength35mm: 24, digitalZoomRatio: 1 },
+      exposure: { shutterTimeSec: 0.002, fNumber: 1.7, iso: 100 },
+      dimensions: { width: 4000, height: 3000 },
+      make: 'DJI',
+      model: 'FC8482',
+    };
+
+    const prepared = await prepareUiSession(photoPath, DEFAULT_CONFIG, () => {}, undefined, {
+      probeVideo: vi.fn(),
+      readPhotoTelemetry: async () => telemetry,
+    });
+
+    expect(prepared.session.mediaType).toBe('photo');
+    expect(prepared.session.scene).toBeNull();
+    expect(prepared.session.bbox).toBeNull();
+    expect(prepared.session.video.width).toBe(4000);
+    expect(prepared.session.video.height).toBe(3000);
+    expect(prepared.session.recordingDate).toBe('2026-05-01T10:05:00Z');
+    expect(prepared.session.altitude).toEqual([18.5]);
+    expect(prepared.session.maxAltitudeM).toBe(18.5);
+  });
 });
 
 describe('Atlas media-type filtering', () => {

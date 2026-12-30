@@ -8,7 +8,7 @@ import type { RenderConfig } from 'drone-path-engine/config';
 import { parseAppearanceSettings } from 'drone-path-engine/config';
 import { asRecord, parseValue, strictShape } from 'drone-path-core/validation';
 import { ERR_NO_TELEMETRY, codedError, errorMessage } from 'drone-path-core/errors';
-import { haversineM } from 'drone-path-core/geo';
+import { haversineM, isGpsFix } from 'drone-path-core/geo';
 import {
   serializeDaVinciResolveCsv,
   serializeFcpxmlMarkers,
@@ -375,6 +375,15 @@ async function preparePhotoSession(
   try {
     const photo = await readPhoto(path.resolve(photoPath));
     const alt = photo.altRel ?? photo.altAbs ?? null;
+    if (photo.lat === null || photo.lng === null || !isGpsFix(photo.lat, photo.lng)) {
+      log('telemetry: photo has no GPS fixes; opening photo without map');
+      return withoutMap({
+        ...photoMedia(photoPath, photo.dimensions),
+        recordingDate: photo.createdAt ?? undefined,
+        ...(alt !== null ? { altitude: [alt] } : {}),
+        maxAltitudeM: alt,
+      });
+    }
     const heading = photo.gimbalYawDeg ?? photo.flightYawDeg ?? 0;
     const bbox = {
       minLat: photo.lat,

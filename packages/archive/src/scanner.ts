@@ -108,7 +108,7 @@ export function summarizePhotoTelemetry(photo: PhotoTelemetry, onTrack?: (segmen
     source: photo.source,
     method: photoTelemetryMethod(photo.source),
     fixCount,
-    noLock: 0,
+    noLock: fixCount > 0 ? 0 : 1,
     trackDistanceM,
   };
   return { sample, bbox, track, telemetry };
