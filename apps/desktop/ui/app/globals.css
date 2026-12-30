@@ -555,7 +555,6 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   background: var(--surface-1);
   border-radius: var(--radius-panel);
 }
@@ -574,6 +573,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   gap: 8px;
   padding: 8px 10px;
   background: var(--surface-1);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .player-rail-tabs {
   display: inline-flex;
@@ -649,6 +649,10 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+}
+.player-rail-body:first-child {
+  border-radius: var(--radius-panel);
 }
 .player-rail-body > .map-card-split {
   flex: 1 1 auto;
