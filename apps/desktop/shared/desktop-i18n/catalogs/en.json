@@ -29,7 +29,7 @@
   "archiveMap.clusterZoomHint": "Click to zoom in",
   "archiveMap.controls": "Map controls",
   "archiveMap.noGpsInView": "No GPS tracks in the current view.",
-  "archiveMap.openSelected": "Open in Review",
+  "archiveMap.openSelected": "Open",
   "archiveMap.photoPin": "Photo: {name}",
   "archiveMap.recordingStart": "Recording start: {name}",
   "archiveMap.regionLabel": "Archive flight map",

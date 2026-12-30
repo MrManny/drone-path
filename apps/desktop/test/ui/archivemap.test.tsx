@@ -486,7 +486,7 @@ describe('ArchiveMap', () => {
     );
     expect(leafletMock.polylines[0].options.color).toBe('#e87f54');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(onOpenClip).toHaveBeenCalledWith('E:\\Flights\\DJI_0001.MP4');
   });
 
@@ -1021,7 +1021,8 @@ describe('ArchiveMap', () => {
     }
   });
 
-  it('groups flight track and map video exports in one Export menu on the selected flight (#599)', async () => {
+  it('combines Open and Export into a split button for online clips with exports (#1055)', async () => {
+    const onOpenClip = vi.fn();
     const onExportMapVideo = vi.fn();
     const onExportFlightTrack = vi.fn();
     render(
@@ -1030,24 +1031,108 @@ describe('ArchiveMap', () => {
         style="satellite"
         selectedClipPath={FLIGHTS[0].clips[0].path}
         onSelectClip={vi.fn()}
-        onOpenClip={vi.fn()}
+        onOpenClip={onOpenClip}
         onExportMapVideo={onExportMapVideo}
         onExportFlightTrack={onExportFlightTrack}
       />,
     );
 
     await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Open in Review' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export video…' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export track…' })).toBeNull();
+
+    const openButton = screen.getByRole('button', { name: 'Open' });
     const trigger = screen.getByRole('button', { name: 'Export' });
+    expect(trigger.textContent).toBe('');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('title')).toBe('Export');
+
+    fireEvent.click(openButton);
+    expect(onOpenClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
+
     fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Flight track…' }));
     expect(onExportFlightTrack).toHaveBeenCalledWith('f1');
 
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
+    const offlineRow = screen.getByRole('menuitem', { name: 'DJI_0002.MP4' });
+    expect(offlineRow.getAttribute('aria-disabled')).toBe('true');
+    expect(offlineRow.getAttribute('title')).toContain('Offline or missing');
     fireEvent.click(screen.getByRole('menuitem', { name: 'DJI_0001.MP4' }));
     expect(onExportMapVideo).toHaveBeenCalledWith(FLIGHTS[0].clips[0]);
+  });
+
+  it('shows a neutral Export dropdown without Open when the selected clip is offline (#1055)', async () => {
+    const onOpenClip = vi.fn();
+    const onExportFlightTrack = vi.fn();
+    const onExportMapVideo = vi.fn();
+    const { rerender } = render(
+      <LibraryArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={FLIGHTS[0].clips[1].path}
+        onSelectClip={vi.fn()}
+        onOpenClip={onOpenClip}
+        onExportFlightTrack={onExportFlightTrack}
+        onExportMapVideo={onExportMapVideo}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: 'Export' });
+    expect(trigger.textContent).toBe('Export');
+    expect(trigger.getAttribute('aria-disabled')).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menuitem', { name: 'Flight track…' }).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Flight track…' }));
+    expect(onExportFlightTrack).toHaveBeenCalledWith('f1');
+
+    const offlineOnly: ArchiveFlightDto[] = [
+      { ...FLIGHTS[0], clips: [FLIGHTS[0].clips[1]] },
+    ];
+    rerender(
+      <LibraryArchiveMap
+        flights={offlineOnly}
+        style="satellite"
+        selectedClipPath={FLIGHTS[0].clips[1].path}
+        onSelectClip={vi.fn()}
+        onOpenClip={onOpenClip}
+        onExportFlightTrack={onExportFlightTrack}
+        onExportMapVideo={onExportMapVideo}
+      />,
+    );
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const mapVideo = screen.getByRole('menuitem', { name: 'Map video…' });
+    expect(mapVideo.getAttribute('aria-disabled')).toBe('true');
+    expect(mapVideo.getAttribute('title')).toContain('Offline or missing');
+  });
+
+  it('renders a plain Open button without a dropdown when no export handlers are provided (#1055)', async () => {
+    const onOpenClip = vi.fn();
+    render(
+      <LibraryArchiveMap
+        flights={FLIGHTS}
+        style="satellite"
+        selectedClipPath={FLIGHTS[0].clips[0].path}
+        onSelectClip={vi.fn()}
+        onOpenClip={onOpenClip}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+    const openButton = screen.getByRole('button', { name: 'Open' });
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+
+    fireEvent.click(openButton);
+    expect(onOpenClip).toHaveBeenCalledWith(FLIGHTS[0].clips[0].path);
   });
 
   it('offers every recording of the selected flight for a map video while a filename search narrows the map', async () => {

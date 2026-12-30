@@ -146,4 +146,48 @@ describe('ArchiveExportMenu', () => {
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
   });
+
+  it('renders a split button with primaryAction and closes an open menu when primary is clicked', () => {
+    const onPrimary = vi.fn();
+    const onExportFlightTrack = vi.fn();
+    render(
+      <ArchiveExportMenu
+        flight={{ flightId: 'f1', clips: [clip('DJI_0001.MP4')] }}
+        onExportFlightTrack={onExportFlightTrack}
+        onExportMapVideo={vi.fn()}
+        primaryAction={{ label: 'Open', onClick: onPrimary }}
+      />,
+    );
+
+    const openBtn = screen.getByRole('button', { name: 'Open' });
+    const trigger = screen.getByRole('button', { name: 'Export' });
+    expect(trigger.textContent).toBe('');
+    expect(trigger.getAttribute('title')).toBe('Export');
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeTruthy();
+
+    fireEvent.click(openBtn);
+    expect(onPrimary).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('keeps the split dropdown trigger disabled with the no-GPS hint while leaving primaryAction enabled', () => {
+    const onPrimary = vi.fn();
+    render(
+      <ArchiveExportMenu
+        flight={{ flightId: 'f1', clips: [clip('DJI_0001.MP4', NO_GPS)] }}
+        onExportFlightTrack={vi.fn()}
+        onExportMapVideo={vi.fn()}
+        primaryAction={{ label: 'Open', onClick: onPrimary }}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Export' });
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.getAttribute('title')).toBe('No GPS flight data');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(onPrimary).toHaveBeenCalledTimes(1);
+  });
 });

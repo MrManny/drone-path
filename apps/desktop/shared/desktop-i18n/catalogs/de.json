@@ -29,7 +29,7 @@
   "archiveMap.clusterZoomHint": "Klicken zum Vergrößern",
   "archiveMap.controls": "Kartensteuerung",
   "archiveMap.noGpsInView": "Keine GPS-Spuren im aktuellen Ausschnitt.",
-  "archiveMap.openSelected": "In Prüfung öffnen",
+  "archiveMap.openSelected": "Öffnen",
   "archiveMap.photoPin": "Foto: {name}",
   "archiveMap.recordingStart": "Aufzeichnungsstart: {name}",
   "archiveMap.regionLabel": "Archiv-Flugkarte",
