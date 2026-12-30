@@ -53,10 +53,6 @@ import type { LogFn } from 'drone-path-engine/logging';
 import type { PipelineDeps, PrepareProgressFn } from 'drone-path-engine/pipeline';
 import type { TelemetryDocumentInput } from 'drone-path-core/telemetry-json';
 import { trackFormatOf } from 'drone-path-core/track-format';
-import { serializeGeoJsonTracks } from 'drone-path-core/track-geojson';
-import { serializeGpxTracks } from 'drone-path-core/track-gpx';
-import { serializeKmlTracks } from 'drone-path-core/track-kml';
-import { kmzBytes } from 'drone-path-core/track-kmz';
 import type { TrackExportInput } from 'drone-path-core/track-write';
 import type { TrackRecord, TrackStream, TrackWaypoint } from 'drone-path-core/track';
 
@@ -523,7 +519,7 @@ export const prepareUiSession: PrepareUiSessionFn = async (
 export interface SessionIo {
   isFile(filePath: string): boolean;
   writeTrack(file: string, input: TrackExportInput): void;
-  writePhotoTrack?: (file: string, waypoint: TrackWaypoint) => void;
+  writePhotoTrack(file: string, waypoint: TrackWaypoint): void;
   writeTextFile?: (file: string, content: string) => void;
 }
 
@@ -548,35 +544,6 @@ export function photoWaypointOf(session: UiSession, track: TrackStream): TrackWa
     gimbalYawDeg: record.gimbalYawDeg ?? record.yawDeg ?? null,
     gimbalPitchDeg: record.gimbalPitchDeg ?? null,
   };
-}
-
-export function serializePhotoTrack(
-  format: Exclude<ReturnType<typeof trackFormatOf>, 'json'>,
-  waypoint: TrackWaypoint,
-): string | Buffer {
-  switch (format) {
-    case 'gpx':
-      return serializeGpxTracks([], [waypoint]);
-    case 'geojson':
-      return serializeGeoJsonTracks([], [waypoint]);
-    case 'kml':
-      return serializeKmlTracks([], [waypoint]);
-    case 'kmz':
-      return kmzBytes(serializeKmlTracks([], [waypoint]));
-  }
-}
-
-export function writePhotoTrackFile(file: string, waypoint: TrackWaypoint): void {
-  const format = trackFormatOf(file);
-  if (format === 'json') {
-    throw codedDesktopError(
-      'PHOTO_TELEMETRY_JSON_UNSUPPORTED',
-      'telemetry JSON export is not supported for photos; choose .gpx, .geojson, .kml, or .kmz',
-    );
-  }
-  const bytes = serializePhotoTrack(format, waypoint);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, bytes);
 }
 
 export interface AppSessionOptions {
@@ -712,17 +679,6 @@ export function createAppSession(options: AppSessionOptions): AppSession {
           `${ERR_NO_TELEMETRY}recording has no GPS flight data`,
         );
       }
-      const format = trackFormatOf(file);
-      if (format === 'json') {
-        if (!prepared.telemetry) {
-          throw codedDesktopError(
-            'PHOTO_TELEMETRY_JSON_UNSUPPORTED',
-            'telemetry JSON export is not supported for photos; choose .gpx, .geojson, .kml, or .kmz',
-          );
-        }
-        io.writeTrack(file, { document: prepared.telemetry, track: prepared.track });
-        return;
-      }
       if (prepared.telemetry) {
         io.writeTrack(file, { document: prepared.telemetry, track: prepared.track });
         return;
@@ -734,8 +690,7 @@ export function createAppSession(options: AppSessionOptions): AppSession {
           `${ERR_NO_TELEMETRY}recording has no GPS flight data`,
         );
       }
-      const writePhoto = io.writePhotoTrack ?? writePhotoTrackFile;
-      writePhoto(file, waypoint);
+      io.writePhotoTrack(file, waypoint);
     },
     async saveStillFrame(outPath: string, tSec: number): Promise<void> {
       if (!prepared || !videoPath) throw codedDesktopError('NO_RECORDING', 'no recording loaded');

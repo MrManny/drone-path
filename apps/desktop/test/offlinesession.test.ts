@@ -150,3 +150,55 @@ describe('loadOfflineArchiveSession and NLE/still session operations (#878)', ()
     ).rejects.toThrow(/offline/i);
   });
 });
+
+describe('loadOfflineArchiveSession for photos', () => {
+  function makeOfflinePhotoUpdate(photoPath: string): ClipUpdate {
+    const track = [[{ tSec: 0, lat: 47.3769, lon: 8.5417, altM: 520, headingDeg: 135, pitchDeg: -30 }]];
+    return {
+      key: archiveClipKey(photoPath),
+      availability: 'offline',
+      fingerprint: { size: 1000, mtimeMs: 1700000000000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
+      record: {
+        path: photoPath,
+        mediaType: 'photo',
+        size: 1000,
+        mtimeMs: 1700000000000,
+        status: 'ok',
+        video: null,
+        photo: { altAbs: 520, altRel: 85.4, gimbalYawDeg: 135, gimbalPitchDeg: -30, gimbalRollDeg: 2 },
+        cameraCreationTime: '2026-05-01T10:00:00Z',
+        telemetry: { source: 'xmp', method: 'photo-xmp', fixCount: 1, noLock: 0, trackDistanceM: 0 },
+        bbox: { minLat: 47.3769, minLon: 8.5417, maxLat: 47.3769, maxLon: 8.5417 },
+        track,
+        error: null,
+      },
+      overview: track,
+      samples: [],
+      segments: [],
+    };
+  }
+
+  it('carries the archived photo metadata, including gimbal roll, onto the track record', () => {
+    const dir = tmpDir();
+    const dbPath = path.join(dir, 'archive.sqlite');
+    const photoPath = path.join(dir, 'offline-drive', 'DJI_0042.JPG');
+    withArchiveStore(dbPath, (store) => {
+      store.commit(0, [makeOfflinePhotoUpdate(photoPath)], [], [], []);
+    });
+
+    const prepared = loadOfflineArchiveSession(photoPath, DEFAULT_CONFIG, { dbPath });
+    expect(prepared?.telemetry).toBeNull();
+    expect(prepared?.track?.records).toEqual([
+      {
+        tSec: 0,
+        lat: 47.3769,
+        lng: 8.5417,
+        altAbs: 520,
+        altRel: 85.4,
+        gimbalYawDeg: 135,
+        gimbalPitchDeg: -30,
+        gimbalRollDeg: 2,
+      },
+    ]);
+  });
+});

@@ -11,6 +11,7 @@ import { isPhoto } from 'drone-path-core/media';
 import type { MediaType } from 'drone-path-core/media';
 import { photoTelemetryMethod, photoTrackRecord, readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import type { PhotoTelemetry } from 'drone-path-core/photo-telemetry';
+import type { TrackRecord } from 'drone-path-core/track';
 import { segmentFlightShots } from 'drone-path-core/shot-segmentation';
 import type { KinematicShot } from 'drone-path-core/shot-segmentation';
 import { loadTelemetrySamples } from 'drone-path-core/telemetry';
@@ -34,6 +35,21 @@ export interface ScanPhotoMetadata {
   gimbalYawDeg: number | null;
   gimbalPitchDeg: number | null;
   gimbalRollDeg?: number | null;
+}
+
+// The archived counterpart of photoTrackRecord, for photos whose file is offline.
+export function scanPhotoTrackRecord(
+  photo: ScanPhotoMetadata,
+  point: Pick<TrackRecord, 'tSec' | 'lat' | 'lng'>,
+): TrackRecord {
+  return {
+    ...point,
+    altAbs: photo.altAbs,
+    altRel: photo.altRel,
+    gimbalYawDeg: photo.gimbalYawDeg,
+    gimbalPitchDeg: photo.gimbalPitchDeg,
+    gimbalRollDeg: photo.gimbalRollDeg ?? null,
+  };
 }
 
 export interface ScanRecord {

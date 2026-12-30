@@ -2,14 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { errorMessage } from 'drone-path-core/errors';
-import { writeTrackFile } from 'drone-path-core/track-write';
+import { writePhotoTrackFile, writeTrackFile } from 'drone-path-core/track-write';
 import { CONFIG_FILE_NAME } from 'drone-path-engine/config';
 import type { RenderConfig } from 'drone-path-engine/config';
 import { resolveConfig } from 'drone-path-engine/configfile';
 import { userDataDir } from 'drone-path-engine/paths';
 
 import { isRegularFile } from './file-status.js';
-import { writePhotoTrackFile } from './appsession.js';
 import type { SessionIo } from './appsession.js';
 import { emptyAppState, parseAppState, serializeAppState } from './appstate.js';
 import type { AppState } from './appstate.js';
