@@ -8,6 +8,7 @@ import { segmentToMarkerRange, serializeMarkers } from 'drone-path-archive/expor
 import { scanArchive } from 'drone-path-archive/indexed-scan';
 import { SHOTS_AT_POINT_SORTS } from 'drone-path-archive/point-shots';
 import {
+  ARCHIVE_AVAILABILITIES,
   DEFAULT_RADIUS_M,
   findShotsAtPoint,
   listArchiveClipOverviews,
@@ -273,7 +274,7 @@ const ArchiveFiltersSchema = z
     afterMs: z.number().finite().optional(),
     beforeMs: z.number().finite().optional(),
     minDistanceM: z.number().finite().min(0).optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     mediaType: MediaTypeFilterSchema.optional(),
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
@@ -709,7 +710,7 @@ const ArchiveFindShotsAtPointSchema = z
     segmentType: z.enum(SHOT_TYPES).optional(),
     minSmoothness: z.number().finite().min(0).max(1).optional(),
     sortBy: z.enum(SHOTS_AT_POINT_SORTS).optional(),
-    availability: z.enum(['online', 'offline']).optional(),
+    availability: z.enum(ARCHIVE_AVAILABILITIES).optional(),
     mediaType: MediaTypeFilterSchema.optional(),
     tags: z.array(ArchiveTagSchema).optional(),
     ...PageSchema,
