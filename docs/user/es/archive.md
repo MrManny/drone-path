@@ -10,7 +10,7 @@ La aplicación recuerda la carpeta y la analiza en segundo plano, incluidas las 
 
 Puedes combinar vídeos MP4 y fotos DJI (`.jpg`, `.jpeg`, `.dng`) en una carpeta. Atlas lee las coordenadas de los datos XMP de DJI y, si faltan, de los datos GPS de EXIF. Las fotos no necesitan un archivo `.SRT`.
 
-Para administrarlas, pulsa **Carpetas** sobre la lista o abre **Ver → Configuración de la aplicación…**. También puedes pulsar **Reanalizar** junto a **Carpetas** para actualizar la lista directamente.
+Para administrarlas, pulsa **Carpetas** en la parte superior derecha o abre **Ver → Configuración de la aplicación…**:
 
 - **Añadir carpeta…** incorpora otra carpeta vigilada y la analiza.
 - **Reanalizar** actualiza el índice de todas las carpetas. Reutiliza los datos de las grabaciones y los archivos adjuntos `.SRT` que no han cambiado, reintenta los clips que fallaron y actualiza su disponibilidad.
@@ -55,7 +55,7 @@ La asociación depende del nombre y tamaño del archivo, independientemente de l
 
 ## Abrir grabaciones desde Archivo
 
-- Pulsa una grabación disponible en la lista, **Abrir en Revisión** en la información del mapa o una coincidencia de **Tomas del punto** para abrirla en el reproductor con zoom automático.
+- Pulsa una grabación disponible en la lista, **Abrir** en la información del mapa o una coincidencia de **Tomas del punto** para abrirla en el reproductor con zoom automático.
 - Abrir otra grabación sustituye el contenido del reproductor y conserva el contexto de Archivo.
 
 ## Explorar el mapa de vuelos
@@ -65,7 +65,7 @@ El panel derecho dibuja con Canvas las rutas GPS coincidentes en un tono neutro 
 - **Agrupación.** En niveles de zoom 11 o inferiores, los clips cercanos forman grupos numerados de color coral. Pasa el puntero para ver cuántas grabaciones hay y pulsa para acercarte hasta distinguir las rutas.
 - **Inicio de grabación.** Al desplegar un grupo queda un círculo claro con borde oscuro sobre la primera posición GPS de cada grabación, incluso en rutas muy cortas. Se distingue sobre imágenes por satélite. Puede diferir del despegue y solo aparece si hay ruta GPS. Los inicios superpuestos conservan un círculo numerado. Pulsa para acercarte o elige una grabación si coinciden o siguen juntos con el zoom máximo.
 - **Localizar un vuelo.** Pasa el puntero sobre una tarjeta para resaltar la ruta visible. En rutas cortas aparece un punto en la primera posición GPS visible, incluso sobre un grupo. Al retirar el puntero desaparece el resaltado. Se mantienen la posición y el zoom.
-- **Selección e información.** Al apuntar o pulsar una ruta o su círculo se resaltan y aparecen nombre del archivo, número de vuelo, distancia y duración abajo a la izquierda. Si el clip seleccionado está disponible, aparece **Abrir en Revisión**. Puedes enfocar los círculos con el teclado y activarlos con `Intro` o `Espacio`. El inicio seleccionado tiene un centro coral mayor. El contorno discontinuo indica que falta conexión.
+- **Selección e información.** Al apuntar o pulsar una ruta o su círculo se resaltan y aparecen nombre del archivo, número de vuelo, distancia y duración abajo a la izquierda, con una vista previa desplegable encima y el botón dividido **Abrir** (para abrir o exportar) si el clip está disponible. Puedes enfocar los círculos con el teclado y activarlos con `Intro` o `Espacio`. El inicio seleccionado tiene un centro coral mayor. El contorno discontinuo indica que falta conexión.
 - **Estilo y navegación.** Alterna entre **Satélite** y **Topográfico** en la barra superior izquierda, compartida con [Aspecto del mapa](desktop-app.md#aspecto-del-mapa) en Revisión. Abajo a la derecha, `+` y `−` permiten cambiar el zoom por pasos. Consulta [Teselas y atribución](tiles-and-attribution.md) para conocer las fuentes y la caché.
 
 ![Atlas filtrado por Fotos con tres miniaturas](../../images/app-archive-compact.jpg)
@@ -109,13 +109,13 @@ Pulsa cualquier etiqueta de filtro para quitar solo ese filtro, o pulsa **Limpia
 
 ## Miniaturas, ubicación y exportaciones
 
-Las tarjetas muestran el nombre del vuelo o del archivo, la fecha y las etiquetas. Usa **⋯ → Renombrar vuelo** para cambiar el nombre del vuelo sin renombrar los archivos.
+Las tarjetas muestran una miniatura (con la duración del vídeo o un distintivo de foto), el nombre del vuelo o del archivo, la fecha y las etiquetas. Arrastra el divisor entre la barra lateral y el mapa para ajustar el ancho (doble clic para restablecer). Usa **⋯ → Renombrar vuelo** para cambiar el nombre del vuelo sin renombrar los archivos.
 
 Al exportar rutas, las fotos con GPS se guardan como puntos de ruta GPX o puntos GeoJSON/KML, no como líneas. En un mapa HTML interactivo, selecciona el marcador de una foto para consultar datos como la altitud y los ángulos del estabilizador. **Vídeo del mapa…** requiere un vídeo.
 
 Despliega un vuelo con varios clips para ver nombres, duraciones, distancias y estados individuales. **Mostrar en la carpeta** resalta un clip disponible en el administrador de archivos del sistema.
 
-Para exportar un vuelo, selecciónalo en el mapa y abre **Exportar** junto a **Abrir en Revisión**.
+Para exportar un vuelo, selecciónalo en el mapa y abre el menú de exportación desde la flecha de **Abrir** (o **Exportar** en grabaciones sin conexión):
 
 - **Trayectoria de vuelo…** abre **Exportar vuelo** para ese vuelo. Funciona incluso sin conexión porque la ruta procede del índice.
 - **Vídeo del mapa…** abre **Exportar vídeo del mapa** para renderizar el mapa y la ruta sin pasar por Revisión. Si hay varias grabaciones, primero debes elegir una. Las grabaciones sin conexión o ilegibles están desactivadas. Apunta o enfócalas para ver el motivo.

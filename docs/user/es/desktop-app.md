@@ -24,11 +24,11 @@ La aplicación abre el [Archivo](archive.md) y vuelve a analizar las carpetas vi
 
 ![Archivo vacío con las opciones de añadir carpeta y abrir archivo](../../images/app-empty-workspace.jpg)
 
-**Abrir una foto:** En [Atlas](archive.md), selecciona **Añadir carpeta…**, elige **Fotos** y abre un JPEG. El **Reproductor** muestra la imagen fija y, si hay datos GPS, su posición en el mapa. La línea de tiempo, las tomas y Map Studio solo están disponibles para vídeos. Atlas puede indexar los metadatos DNG. Usa un JPEG para ver la imagen.
+**Abrir una foto:** En [Atlas](archive.md), selecciona **Añadir carpeta…**, abre **Filtros → Fotos** y abre un JPEG. El **Reproductor** muestra la imagen fija y, si hay datos GPS, su posición en la pestaña **Mapa** además de altitud, dimensiones y **Exportar track** (GPX, GeoJSON, KML, KMZ) en la pestaña **Telemetría**. La línea de tiempo, las tomas y Map Studio solo están disponibles para vídeos. Atlas puede indexar los metadatos DNG. Usa un JPEG para ver la imagen.
 
 ## Revisar un vuelo
 
-El dron avanza por la ruta al ritmo del vídeo. Al abrirlo se contrae la barra lateral. Puedes expandir o contraer el panel de vuelos sin salir de la revisión.
+Al abrir una grabación se cambia a **Reproductor**, donde el dron avanza por la ruta al ritmo del vídeo. Usa **← Atlas** en la cabecera (o **Atlas** arriba) para volver a la biblioteca.
 
 ### Disposición
 
@@ -88,7 +88,7 @@ Se exporta solo el mapa. Superpón el vídeo resultante al original en una capa 
 
 ## Exportar telemetría
 
-**Archivo → Exportar telemetría…** guarda posición, altitud, orientación del dron y cámara y ajustes como el obturador cuando estén disponibles. Sugiere `<recording>.telemetry.json` en la carpeta de exportación. Sin extensión se guarda JSON por fotograma. Para cartografía elige `.gpx`, `.geojson`, `.kml` o `.kmz`. Muestra el archivo en la carpeta o reintenta con otro destino si falla.
+**Archivo → Exportar telemetría…** guarda posición, altitud, orientación del dron y cámara y ajustes como el obturador cuando estén disponibles. En vídeos sugiere `<recording>.telemetry.json` en la carpeta de exportación (sin extensión guarda JSON por fotograma). En fotos con GPS sugiere `<recording>.gpx` y exporta a `.gpx`, `.geojson`, `.kml` o `.kmz` (el formato `.json` solo está disponible para vídeos). Muestra el archivo en la carpeta o reintenta con otro destino si falla.
 
 Como en [`--track-out`](cli.md#exportar-rutas), las rutas usan posiciones GPS, se interrumpen en lagunas y dan altitud sobre el nivel medio del mar en metros cuando existe. Sin UTC fiable en las fuentes actuales no hay marcas de tiempo y KML usa líneas.
 

@@ -4,7 +4,7 @@
 
 ## Adding, rescanning, and removing watched folders
 
-Launching the app opens **Atlas**. When no watched folders are configured yet, the empty sidebar offers **Add folder…** and **Open a single file…**. To start an archive, choose **Add folder…**, open **Folders** in the top-right bar, or choose **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar), then pick a folder containing your drone recordings.
+Launching the app opens **Atlas**. When no watched folders are configured yet, the empty sidebar offers **Add folder…** and **Open a single file…**. To start an archive, choose **Add folder…** or **File → Open folder…** from the [menu bar](desktop-app.md#the-menu-bar), then pick a folder containing your drone recordings.
 
 The app remembers the folder and scans it recursively in the background. When watched folders already exist at launch, the app opens Atlas and runs a background rescan.
 
@@ -74,7 +74,7 @@ Renaming the file breaks that association; two recordings with the same filename
 
 ## Opening recordings from Archive
 
-- Clicking any online recording in the clip list, clicking **Open in Review** on the map readout, or picking a match from **Landmark Shots** opens that recording in the review player at auto-fit zoom.
+- Clicking any online recording in the clip list, clicking **Open** on the map readout, or picking a match from **Landmark Shots** opens that recording in **Player** at auto-fit zoom.
 - Opening another recording replaces the player without losing the archive context.
 
 ## Browsing the multi-flight map
@@ -84,7 +84,7 @@ The right-hand pane displays all matching GPS tracks on a Canvas-rendered map in
 - **Clustering:** At wider zoom levels (`zoom` 11 and below), nearby clips group into numbered coral clusters. Hover a cluster to see how many recordings it holds, and click it to zoom in until the individual flight tracks appear.
 - **Recording starts:** Small light halo bubbles stay at each recording’s first GPS position after a cluster expands, including for very short tracks. The light ring and dark edge keep them visible against satellite imagery. This is the first recorded position, not necessarily the takeoff location; recordings without a GPS track have no start bubble. Overlapping starts keep a numbered bubble: click to zoom in, or choose a recording when starts coincide or cannot separate at maximum zoom.
 - **Find a flight on the map:** Hover a flight card to highlight its visible GPS track. A short track shows a dot at its first visible GPS fix, including over a cluster. Moving off the card clears the highlight. The map stays at its current position and zoom.
-- **Selection & readout:** Hovering or clicking a track or its start bubble highlights it and shows its filename, flight number, distance, and duration in the bottom-left readout bar, along with an **Open in Review** button for the selected online clip. Start bubbles also support keyboard focus and activation with `Enter` or `Space`. The selected start has a larger coral center; offline starts have a dashed ring.
+- **Selection & readout:** Hovering or clicking a track or its start bubble highlights it and shows its filename, flight number, distance, and duration in the bottom-left readout bar, along with an **Open** split button (to open the clip or export it) and a collapsible preview thumbnail above the bar. Start bubbles also support keyboard focus and activation with `Enter` or `Space`. The selected start has a larger coral center; offline starts have a dashed ring.
 - **Map style & navigation:** Switch between **Satellite** and **Topographic** basemaps in the top-left toolbar (shared with [Map appearance](desktop-app.md#map-appearance) in Review). Use `+` and `−` at the bottom right to step zoom levels. See [Tiles and attribution](tiles-and-attribution.md) for map sources and tile caching.
 
 ![Atlas filtered to Photos with three thumbnail pins](../images/app-archive-compact.jpg)
@@ -130,13 +130,13 @@ Click any filter chip to remove that filter, or click **Clear all** inside the f
 
 ## Thumbnails, Reveal in folder, and archive exports
 
-Flight cards show a flight name or filename, date, and tags. Open the **⋯** menu and choose **Rename Flight** to give a flight a name without renaming its files.
+Flight cards show a preview thumbnail (with video duration or a photo badge), flight name or filename, date, and tags. Drag the divider between the sidebar and map to resize the rail (double-click to reset). Open the **⋯** menu and choose **Rename Flight** to give a flight a name without renaming its files.
 
 Track exports represent geotagged photos as GPX waypoints or GeoJSON/KML points, not lines. On an interactive HTML map, select a photo marker to see available details such as altitude and gimbal angles. **Map video…** requires a video.
 
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
-For one flight, select it on the map and open the **Export** menu next to **Open in Review**:
+For one flight, select it on the map and open the export menu from the dropdown arrow on **Open** (or **Export** for offline recordings):
 
 - **Flight track…** opens **Export flight** for that flight alone. It stays available for offline recordings, because the track comes from the archive index.
 - **Map video…** opens **Export map video** to render the map and flight path without opening the recording in Review first. When the flight has several recordings, the menu first asks which one to render. Offline or unreadable recordings stay disabled and show why on hover and focus.

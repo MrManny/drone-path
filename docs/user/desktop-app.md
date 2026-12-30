@@ -22,7 +22,7 @@ The top bar switches between three workspace modes:
 - **Player** — watch a recording alongside its synchronized 2D or 3D flight map, inspect **Shots & Markers**, and configure or render map overlays in **Map Studio**.
 - **Share & Connect** — export combined tracks or standalone HTML maps with a live map preview, or configure MCP connections for AI assistants.
 
-The **Folders** control on the right side of the top bar shows your watched-folder count, flight/clip totals, and lets you add, rescan, or remove watched folders from any mode.
+The **Folders** control on the right side of the top bar appears once at least one watched folder is configured. It shows your watched-folder count and flight/clip totals, and lets you add, rescan, or remove watched folders from any mode.
 
 ## Changing the app language
 
@@ -33,11 +33,11 @@ Choose a **Language** in **View → App settings…**. The change takes effect i
 The app opens in **Atlas** (the [Archive workspace](archive.md)) and rescans any watched folders in the background.
 
 - **Review one MP4 video:** Choose **Open a single file…** in the empty sidebar, **File → Open…**, or press `Ctrl+O`. The dialog starts in the last recording’s folder if it is still available.
-- **Build a library:** Choose **Add folder…** in the empty sidebar, use **Folders** in the top bar, or choose **File → Open folder…** to index a folder of recordings.
+- **Build a library:** Choose **Add folder…** in the empty sidebar or **File → Open folder…** to index a folder of recordings.
 
 ![Empty Atlas workspace with the Add folder and Open a single file actions](../images/app-empty-workspace.jpg)
 
-**Open a photo:** Use **Add folder…** in [Atlas](archive.md), choose **Photos**, then open a JPEG. **Player** shows the still image and, if GPS is available, its position on the map. The timeline, shot inspector, and Map Studio are for videos only. Atlas can index DNG metadata, but use a JPEG to view the image.
+**Open a photo:** Use **Add folder…** in [Atlas](archive.md), open **Filters** and choose **Photos**, then open a JPEG. **Player** shows the still image and, if GPS is available, its position on the **Map** tab plus altitude, dimensions, and **Export Track** (GPX, GeoJSON, KML, KMZ) on the **Telemetry** tab. The timeline, Shots, and Map Studio are for videos only. Atlas can index DNG metadata, but use a JPEG to view the image.
 
 ## Reviewing a flight
 
@@ -128,9 +128,9 @@ Turn on **Buildings & trees** (off by default) to see the flight in relation to 
 
 ## Exporting telemetry
 
-Choose **File → Export telemetry…** (or use the telemetry export action in the **Shots & Markers** inspector) to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
+Choose **File → Export telemetry…** (or the telemetry export action in the **Shots** / **Telemetry** tab) to save flight data without rendering video. Depending on what the drone recorded, telemetry can show where it flew, how high it was, which way the drone and camera were pointing, and camera settings such as shutter speed.
 
-The save dialog suggests `<recording>.telemetry.json` in the export folder. The file extension selects the format; a name with no extension defaults to telemetry JSON. Once saved, choose **Reveal in folder** to locate the file. If the export fails, choose **Try again** to pick a location and save again.
+For videos, the save dialog suggests `<recording>.telemetry.json` in the export folder (the file extension selects the format; no extension defaults to telemetry JSON). For GPS-tagged photos, it suggests `<recording>.gpx` and exports GPX, GeoJSON, KML, or KMZ (frame-by-frame `.json` is for videos only). Once saved, choose **Reveal in folder** to locate the file. If the export fails, choose **Try again** to pick a location and save again.
 
 | Use it to… | Choose |
 | --- | --- |
@@ -154,10 +154,10 @@ Open the **Studio** tab in the right rail (or **View → Map appearance…**) to
 
 - **Readouts:** **View → Live telemetry** controls where Player’s live **Speed** and **Altitude** readouts appear independently of export HUD settings. Only values available at the current frame appear.
 - **Speed:** Player and the export HUD show the same GPS-based horizontal speed to one decimal place in meters per second. The readout updates about five times per second of video. Pausing or scrubbing shows the readout for the selected frame immediately.
-- **2D zoom:** Use the `−` and `+` buttons below the map or the `-` and `+` keys in either layout. Each step pins that zoom for both Player and export. To frame automatically again, turn **Auto-fit zoom** back on. Opening a recording also resets zoom to auto-fit.
+- **2D zoom:** Use the `−` and `+` buttons at the bottom-right of the map or the `-` and `+` keys in either layout. Each step pins that zoom for both Player and export. To frame automatically again, turn **Auto-fit zoom** back on. Opening a recording also resets zoom to auto-fit.
 - **3D zoom:** The `-` and `+` keys adjust the replay camera without changing the 2D or export zoom.
 
-![Live speed and altitude readouts below the 2D/3D, Camera view, and zoom controls](../images/app-map-strip.jpg)
+![Live speed and altitude readouts with the 2D/3D, Camera view, and zoom controls on the map](../images/app-map-strip.jpg)
 
 ## Share & Connect
 
