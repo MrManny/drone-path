@@ -35,12 +35,11 @@ function makeClip(overrides: Partial<ArchiveClipDto> = {}): ArchiveClipDto {
 }
 
 describe('ArchiveMapPreview (#1084)', () => {
-  it('renders a static poster for online videos, opens on click, and hides via the tuck button', () => {
+  it('renders a static poster for online videos and opens on click', () => {
     const onOpenClip = vi.fn();
-    const onHide = vi.fn();
     render(
       <LanguageProvider locale="en">
-        <ArchiveMapPreview clip={makeClip()} onOpenClip={onOpenClip} onHide={onHide} />
+        <ArchiveMapPreview clip={makeClip()} onOpenClip={onOpenClip} />
       </LanguageProvider>,
     );
 
@@ -50,9 +49,6 @@ describe('ArchiveMapPreview (#1084)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0026_D.MP4 in Review' }));
     expect(onOpenClip).toHaveBeenCalledExactlyOnceWith('/clips/DJI_0026_D.MP4');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }));
-    expect(onHide).toHaveBeenCalledTimes(1);
   });
 
   it('renders still photo posters without a duration chip', () => {
@@ -66,7 +62,6 @@ describe('ArchiveMapPreview (#1084)', () => {
             video: null,
           })}
           onOpenClip={vi.fn()}
-          onHide={vi.fn()}
         />
       </LanguageProvider>,
     );
@@ -92,7 +87,6 @@ describe('ArchiveMapPreview (#1084)', () => {
             },
           })}
           onOpenClip={onOpenClip}
-          onHide={vi.fn()}
         />
       </LanguageProvider>,
     );

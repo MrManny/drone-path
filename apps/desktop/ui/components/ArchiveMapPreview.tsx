@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Camera, ChevronDown, Film, Play, WifiOff } from 'lucide-react';
+import { Camera, Film, Play, WifiOff } from 'lucide-react';
 
 import { archivePosterUrlFor } from '../../shared/appurls.js';
 import { leafName } from '../../shared/errors.js';
@@ -12,10 +12,9 @@ import { useTranslation } from '../lib/i18n.js';
 export interface ArchiveMapPreviewProps {
   clip: ArchiveClipDto;
   onOpenClip?: (clipPath: string) => void;
-  onHide: () => void;
 }
 
-export function ArchiveMapPreview({ clip, onOpenClip, onHide }: ArchiveMapPreviewProps) {
+export function ArchiveMapPreview({ clip, onOpenClip }: ArchiveMapPreviewProps) {
   const t = useTranslation();
   const [failedId, setFailedId] = useState<string>();
   const [loadedOfflineId, setLoadedOfflineId] = useState<string>();
@@ -103,15 +102,6 @@ export function ArchiveMapPreview({ clip, onOpenClip, onHide }: ArchiveMapPrevie
       ) : (
         <div className="archive-map-preview-body">{mediaContent}</div>
       )}
-      <button
-        type="button"
-        className="archive-map-preview-hide"
-        aria-label={t('archiveMap.hidePreview')}
-        title={t('archiveMap.hidePreview')}
-        onClick={onHide}
-      >
-        <ChevronDown size={14} aria-hidden="true" />
-      </button>
     </div>
   );
 }

@@ -301,7 +301,6 @@ export function ArchiveMap({
                   key={activeClipItem.clip.path}
                   clip={activeClipItem.clip}
                   onOpenClip={onOpenClip}
-                  onHide={() => setPreviewOpen(false)}
                 />
               ) : null}
               <div className="archive-map-readout" role="status" aria-live="polite">

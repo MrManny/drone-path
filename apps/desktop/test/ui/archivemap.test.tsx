@@ -1233,8 +1233,9 @@ describe('ArchiveMap', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
     expect(onOpenClip).toHaveBeenCalledExactlyOnceWith('E:\\Flights\\DJI_0001.MP4');
 
-    const hideButtons = screen.getAllByRole('button', { name: 'Hide preview' });
-    fireEvent.click(hideButtons[0]);
+    const hideToggle = screen.getByRole('button', { name: 'Hide preview' });
+    expect(hideToggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(hideToggle);
     expect(document.querySelector('img')).toBeNull();
 
     const showToggle = screen.getByRole('button', { name: 'Show preview' });

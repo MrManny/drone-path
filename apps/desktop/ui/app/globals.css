@@ -3975,29 +3975,6 @@ button.archive-map-preview-open:active:not(:disabled) {
   opacity: 1;
 }
 
-.archive-map-preview-hide {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--bar);
-  color: var(--text-2);
-  cursor: pointer;
-}
-
-.archive-map-preview-hide:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
 .archive-map-preview-toggle {
   flex: none;
   display: inline-flex;
