@@ -5,7 +5,7 @@ import { ERR_OUTPUT_VERIFICATION, codedError, errorMessage } from 'drone-path-co
 import { renderCanceledError } from './render-cancellation.js';
 import type { Bbox } from 'drone-path-core/geo';
 import { probeVideo } from 'drone-path-core/ffmpeg';
-import { outputMatchesSource, verifyOutput } from './ffmpeg-output.js';
+import { isProbeUnavailable, outputMatchesSource, verifyOutput } from './ffmpeg-output.js';
 import { resolveFfmpegTools } from 'drone-path-core/ffmpeg-tools';
 import type { FfmpegToolPaths } from 'drone-path-core/ffmpeg-tools';
 import type { VideoProbe } from 'drone-path-core/ffmpeg';
@@ -607,7 +607,6 @@ export async function processRecording(
 }
 
 const SKIP_CHECK_CONCURRENCY = 4;
-const FATAL_SPAWN_CODES = new Set(['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR', 'ENOEXEC']);
 
 type SkipCheckOutcome =
   | { status: 'checked'; skip: boolean }
@@ -618,34 +617,6 @@ interface SkipCheckBatch {
   outcomes: SkipCheckOutcome[];
   fatalError: unknown;
   hasFatalError: boolean;
-}
-
-function hasCodeProp(value: unknown): value is { code?: unknown } {
-  return typeof value === 'object' && value !== null && 'code' in value;
-}
-
-// Spawn failures (ENOENT, EACCES, non-numeric cause codes) affect every clip,
-// whereas numeric exit codes or generic errors only reject a single recording.
-function isFatalSkipError(err: unknown): boolean {
-  let current: unknown = err;
-  for (let depth = 0; depth < 4 && current !== null && current !== undefined; depth++) {
-    if (hasCodeProp(current)) {
-      const { code } = current;
-      if (typeof code === 'string' && FATAL_SPAWN_CODES.has(code)) return true;
-      if (depth === 0 && code === null) return true;
-      if (
-        depth > 0 &&
-        code !== undefined &&
-        typeof code !== 'number' &&
-        code !== 'ABORT_ERR' &&
-        code !== 'RENDER_CANCELED'
-      ) {
-        return true;
-      }
-    }
-    current = current instanceof Error ? current.cause : undefined;
-  }
-  return false;
 }
 
 async function waitWithSignal(promise: Promise<unknown>, signal?: AbortSignal): Promise<void> {
@@ -699,7 +670,7 @@ async function checkSkipCandidates(
         outcomes[idx] = { status: 'checked', skip: matched };
       } catch (err) {
         outcomes[idx] = { status: 'error', error: err };
-        if (!signal?.aborted && !hasFatalError && isFatalSkipError(err)) {
+        if (!signal?.aborted && !hasFatalError && isProbeUnavailable(err)) {
           hasFatalError = true;
           fatalError = err;
         }
