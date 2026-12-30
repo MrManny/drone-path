@@ -61,6 +61,56 @@ export interface RecordingSpec {
   camMetaPackets?: readonly CamMetaPacketSpec[];
 }
 
+export interface PhotoFixtureSpec {
+  recording: string;
+  route: string;
+  altitudeM: number;
+  headingDeg: number;
+  pitchDeg?: number;
+}
+
+// Minimal 1x1 baseline JPEG after the SOI marker (0xFFD8), so Chromium renders <img> cleanly.
+const MINIMAL_JPEG_BODY = Buffer.from(
+  'ffdb0043000302020302020303030304030304050805050404050a070706080c0a0c0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f171816141812141514' +
+    'ffc0000b080001000101011100' +
+    'ffc40014000100000000000000000000000000000009' +
+    'ffc40014100100000000000000000000000000000000' +
+    'ffda0008010100003f00d2cf20ffd9',
+  'hex',
+);
+
+function buildXmpJpeg(options: {
+  lat: number;
+  lon: number;
+  altAbs: number;
+  altRel: number;
+  gimbalYawDeg: number;
+  gimbalPitchDeg: number;
+  createdAt: string;
+}): Buffer {
+  const xml = [
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
+    '<rdf:Description xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"',
+    ` drone-dji:GpsLatitude="${options.lat}"`,
+    ` drone-dji:GpsLongitude="${options.lon}"`,
+    ` drone-dji:AbsoluteAltitude="${options.altAbs}"`,
+    ` drone-dji:RelativeAltitude="${options.altRel}"`,
+    ` drone-dji:GimbalYawDegree="${options.gimbalYawDeg}"`,
+    ` drone-dji:GimbalPitchDegree="${options.gimbalPitchDeg}"`,
+    ` xmp:CreateDate="${options.createdAt}"`,
+    '/></rdf:RDF></x:xmpmeta>',
+  ].join('');
+  const payload = Buffer.concat([
+    Buffer.from('http://ns.adobe.com/xap/1.0/\0', 'ascii'),
+    Buffer.from(xml, 'utf8'),
+  ]);
+  const app1Header = Buffer.alloc(4);
+  app1Header.writeUInt16BE(0xffe1, 0);
+  app1Header.writeUInt16BE(payload.length + 2, 2);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app1Header, payload, MINIMAL_JPEG_BODY]);
+}
+
 const ALLOWED_ENV_KEYS = new Set([
   'PATH',
   'PATHEXT',
@@ -295,6 +345,37 @@ export class DesktopFixtureWorkspace {
       filePath,
       waypoints,
       bbox: computeBbox(waypoints),
+      folder,
+      indexed: false,
+    };
+    this.clips.push(clip);
+    return clip;
+  }
+
+  addPhoto(folder: string | null, spec: PhotoFixtureSpec): DesktopClipFixture {
+    const dir = folder === null ? path.join(this.rootDir, 'elsewhere') : this.folderDir(folder);
+    fs.mkdirSync(dir, { recursive: true });
+    const origin = resolveRoute(spec.route)[0];
+    const point: RouteWaypoint = { ...origin, tSec: 0 };
+    const filePath = path.join(dir, spec.recording);
+    fs.writeFileSync(
+      filePath,
+      buildXmpJpeg({
+        lat: point.lat,
+        lon: point.lon,
+        altAbs: spec.altitudeM,
+        altRel: spec.altitudeM,
+        gimbalYawDeg: spec.headingDeg,
+        gimbalPitchDeg: spec.pitchDeg ?? -30,
+        createdAt: new Date(SEEDED_BASE_TIME_MS).toISOString(),
+      }),
+    );
+    const clip: DesktopClipFixture = {
+      recording: spec.recording,
+      route: spec.route,
+      filePath,
+      waypoints: [point],
+      bbox: computeBbox([point]),
       folder,
       indexed: false,
     };

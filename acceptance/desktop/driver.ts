@@ -1053,7 +1053,10 @@ export class DesktopAppDriver {
     const page = this.requirePage();
     this.findClip(recordingName);
 
-    await page.locator('.stage .pane-video video').waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
+    await page
+      .locator('.stage .pane-video video, .stage .pane-video img.review-still-photo')
+      .first()
+      .waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     await this.playerHeader().waitFor({ state: 'visible', timeout: NAVIGATION_WAIT_MS });
     await poll(`the player header to name '${recordingName}'`, async () => {
       const header = this.playerHeader();
@@ -2140,6 +2143,14 @@ export class DesktopAppDriver {
     await this.waitForDialogAnswersUsed('save');
   }
 
+  async exportPhotoTrackFromTelemetryTab(fileName: string): Promise<void> {
+    const page = this.requirePage();
+    await page.getByRole('tab', { name: 'Telemetry', exact: true }).click({ timeout: UI_WAIT_MS });
+    await answerNativeDialog(this.requireApp(), 'save', this.requireWorkspace().exportPath(fileName));
+    await page.getByRole('button', { name: /Export Track/i }).click({ timeout: UI_WAIT_MS });
+    await this.waitForDialogAnswersUsed('save');
+  }
+
   async assertDialogOffers(title: string, label: string): Promise<void> {
     await this.dialog(title).getByRole('button', { name: label, exact: true }).waitFor({
       state: 'visible',
@@ -2226,6 +2237,41 @@ export class DesktopAppDriver {
           `found ${tracks.length} track(s), missing ${missing.map((clip) => clip.recording).join(', ') || 'none'}, ` +
           `unexpected ${unmatched.map((track) => this.describeTrack(track)).join(', ') || 'none'}`,
       );
+    }
+  }
+
+  async assertGpxPhotoWaypoint(
+    fileName: string,
+    photoName: string,
+    altitudeM: number,
+    headingDeg: number,
+  ): Promise<void> {
+    const outPath = this.requireWorkspace().exportPath(fileName);
+    const xml = await poll(`a GPX file at ${fileName}`, async () => {
+      if (!fs.existsSync(outPath)) return null;
+      const text = fs.readFileSync(outPath, 'utf8');
+      return text.includes('</gpx>') ? text : null;
+    }, TRACK_EXPORT_WAIT_MS, 250);
+    const clip = this.findClip(photoName);
+    const expected = clip.waypoints[0];
+    const wptMatch = /<wpt\s+lat="([^"]+)"\s+lon="([^"]+)"[^>]*>([\s\S]*?)<\/wpt>/.exec(xml);
+    if (!wptMatch) {
+      throw new Error(`expected ${fileName} to contain a GPX <wpt> for '${photoName}', got:\n${xml}`);
+    }
+    const lat = Number(wptMatch[1]);
+    const lon = Number(wptMatch[2]);
+    const body = wptMatch[3];
+    if (Math.abs(lat - expected.lat) > 1e-4 || Math.abs(lon - expected.lon) > 1e-4) {
+      throw new Error(
+        `expected waypoint near (${expected.lat}, ${expected.lon}) for '${photoName}', got (${lat}, ${lon})`,
+      );
+    }
+    const eleMatch = /<ele>([^<]+)<\/ele>/.exec(body);
+    if (!eleMatch || Math.abs(Number(eleMatch[1]) - altitudeM) > 0.1) {
+      throw new Error(`expected <ele>${altitudeM}</ele> for '${photoName}', got ${eleMatch?.[0] ?? 'none'}`);
+    }
+    if (!body.includes(`gimbalYaw=${headingDeg}`)) {
+      throw new Error(`expected gimbalYaw=${headingDeg} in GPX waypoint for '${photoName}', got:\n${body}`);
     }
   }
 
