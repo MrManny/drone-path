@@ -1,5 +1,27 @@
 # drone-path
 
+## 3.0.0
+
+- **Breaking:** Archive `--json` output is now lean by default, so agentic
+  sessions spend far less context on each query. `archive scan`, `list`,
+  `near`, and `shots-at` return only the essentials, such as path, media type,
+  capture time, and video duration. Search matches keep all their own fields
+  and reduce the embedded `clip` to its `path`. Use `--fields <list>` to pick
+  fields (for example `--fields path,tags,video.fps`), or `--fields all` to
+  restore the previous full output. MCP archive tools are unchanged.
+- **Breaking:** Remove `--redact-launch` from `archive export-map` and
+  `archive export-tracks`. Exports always include takeoff and landing
+  points, so check files before you share them.
+- **New:** Sample frames at even intervals with
+  `extract-frame --range <start-end@step>`, and add the nearest telemetry to
+  each contact sheet tile with `contact-sheet --telemetry --json`. In MCP, use
+  `range` in `clip_extract_keyframes` and `includeTelemetry` in
+  `clip_extract_contact_sheet`.
+- **Fixed:** Photos taken without a GPS lock no longer appear at `0, 0` in
+  archive searches and exports.
+- **Updated:** Speed up `render --skip-existing` by checking up to four
+  existing outputs at a time (about 3× faster in a 30-clip benchmark).
+
 ## 2.8.1
 
 - **Updated:** Speed up `drone-path extract-frame` and MCP keyframe extraction
