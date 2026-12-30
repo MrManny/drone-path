@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { LatLon } from 'drone-path-core/geo';
-import { launchRedactor } from 'drone-path-core/launch-redaction';
 import {
   markerFormatOf,
   serializeDaVinciResolveCsv,
@@ -29,43 +28,37 @@ interface ExportOptions {
   filters?: ListFilters;
   flightIds?: readonly string[];
   clipKeys?: readonly string[];
-  redactLaunchM?: number;
   includeGaze?: boolean;
 }
 
 function exportFlights(
-  db: string, { filters = {}, flightIds, clipKeys, redactLaunchM = 0, includeGaze = false }: ExportOptions,
+  db: string, { filters = {}, flightIds, clipKeys, includeGaze = false }: ExportOptions,
   splitDateline = false,
 ): MapFlight[] {
-  if (!Number.isFinite(redactLaunchM) || redactLaunchM < 0) {
-    throw new Error('expected a nonnegative launch redaction radius in meters');
-  }
-  const redact = redactLaunchM > 0;
   const segmentFilter = segmentFilterOf(filters);
   return withArchiveStore(db, (store) => {
-    const { clips, endpoints } = store.readExportCandidates(
+    const clips = store.readExportCandidates(
       {
         bbox: filters.bbox, availability: filters.availability, mediaType: filters.mediaType,
         segmentFilter, tags: filters.tags, flightIds, clipKeys,
       },
       ({ record }) => matchesMetadata(record, filters),
-      { redact, includeGaze: includeGaze && !redact },
+      { includeGaze },
     );
-    const redactTrack = launchRedactor(endpoints, redactLaunchM);
     const flights = groupFlightMembers(clips);
     return [...flights.values()].flatMap((members) => {
       const selected = members.flatMap(({ record, availability, gaze }) => {
         const geometry = splitDateline ? splitTrackAtAntimeridian(record.track) : record.track;
-        const track = redactTrack(geometry).map((segment) => segment.map(({ lat, lon }): LatLon => ({ lat, lon })));
+        const track = geometry.map((segment) => segment.map(({ lat, lon }): LatLon => ({ lat, lon })));
         if (track.length === 0 && gaze.length === 0) return [];
         return [{
           track,
           gaze: gaze.map(({ polygon }) => polygon),
-          label: redact ? undefined : record.path.split(/[\\/]/u).at(-1),
-          availability: redact ? undefined : availability,
+          label: record.path.split(/[\\/]/u).at(-1),
+          availability,
           ...(record.mediaType === 'photo' ? {
             mediaType: 'photo' as const,
-            timestamp: redact ? undefined : (record.cameraCreationTime ?? undefined),
+            timestamp: record.cameraCreationTime ?? undefined,
             photo: record.photo ?? undefined,
           } : {}),
         }];

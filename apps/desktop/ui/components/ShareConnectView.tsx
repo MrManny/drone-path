@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, FolderOpen, X } from 'lucide-react';
 
 import type { MapStyle } from 'drone-path-engine/config';
@@ -12,27 +11,19 @@ import { useReplaceConfirm } from '../hooks/useReplaceConfirm.js';
 import { appBridge } from '../lib/backend.js';
 import { useTranslation } from '../lib/i18n.js';
 import {
-  applyPrivacyRadius,
   buildShareExportRequest,
-  clampPrivacyRadiusM,
+  buildSharePreview,
   COMBINED_TRACK_FORMATS,
   countFlightTags,
-  DEFAULT_PRIVACY_RADIUS_M,
   filterFlightsByTag,
   formatFromOutputPath,
-  MAX_PRIVACY_RADIUS_M,
-  MIN_PRIVACY_RADIUS_M,
-  preparePrivacyPreview,
-  PRIVACY_RADIUS_STEP_M,
-  RECOMMENDED_PRIVACY_RADIUS_M,
   resolveShareScope,
 } from '../lib/sharetracks.js';
 import type { CombinedTrackFormat, ShareScopeKind } from '../lib/sharetracks.js';
 import { ConfirmReplaceDialog } from './ConfirmReplaceDialog.js';
 import { ConnectAiAssistantsView } from './ConnectAiAssistantsView.js';
 import { ErrorNotice } from './ErrorNotice.js';
-import { Notice } from './Notice.js';
-import { SharePrivacyMap } from './SharePrivacyMap.js';
+import { SharePreviewMap } from './SharePreviewMap.js';
 
 export type ShareSubTab = 'tracks' | 'assistants';
 
@@ -77,8 +68,6 @@ export function ShareConnectView({
 }: ShareConnectViewProps) {
   const t = useTranslation();
   const baseId = useId();
-  const sliderId = `${baseId}-privacy-radius`;
-  const gazeHelpId = `${baseId}-gaze-help`;
 
   const [subTab, setSubTab] = useState<ShareSubTab>('tracks');
   const [scope, setScope] = useState<ShareScopeKind>(initialScope ?? 'all');
@@ -96,7 +85,6 @@ export function ShareConnectView({
     return new Set();
   });
   const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
-  const [redactRadiusM, setRedactRadiusM] = useState<number>(DEFAULT_PRIVACY_RADIUS_M);
   const [trackFormat, setTrackFormat] = useState<CombinedTrackFormat>('gpx');
   const [offlineHtml, setOfflineHtml] = useState(false);
   const [includeGaze, setIncludeGaze] = useState(true);
@@ -218,23 +206,10 @@ export function ShareConnectView({
     });
   }, []);
 
-  const redacted = redactRadiusM > 0;
-  const endpointFlights = useMemo(() => {
-    const byId = new Map(allFlights.map((flight) => [flight.flightId, flight]));
-    return resolvedScope.flights.map((flight) => byId.get(flight.flightId) ?? flight);
-  }, [allFlights, resolvedScope.flights]);
-  const privacyPreviewSource = useMemo(
-    () => preparePrivacyPreview(resolvedScope.flights, endpointFlights),
-    [endpointFlights, resolvedScope.flights],
+  const sharePreview = useMemo(
+    () => buildSharePreview(resolvedScope.flights),
+    [resolvedScope.flights],
   );
-  // Slider drags only re-mask at the radius React can keep up with; the map and warning follow it.
-  const previewRadiusM = useDeferredValue(redactRadiusM);
-  const privacyPreview = useMemo(
-    () => applyPrivacyRadius(privacyPreviewSource, previewRadiusM),
-    [previewRadiusM, privacyPreviewSource],
-  );
-  const allPointsRedacted =
-    previewRadiusM > 0 && privacyPreview.totalPoints > 0 && privacyPreview.keptPointCount === 0;
   const exportBlockedReason = scanning
     ? t('archiveWorkspace.exportWaitForScan')
     : resolvedScope.flights.length === 0
@@ -266,7 +241,6 @@ export function ShareConnectView({
           outPath: pick.path,
           format: targetFormat,
           resolvedScope,
-          redactRadiusM,
           offline: offlineHtml,
           includeGaze,
         });
@@ -287,7 +261,6 @@ export function ShareConnectView({
       exportDisabled,
       includeGaze,
       offlineHtml,
-      redactRadiusM,
       resolvedScope,
     ],
   );
@@ -313,13 +286,6 @@ export function ShareConnectView({
     { format: 'kml', title: 'KML', subtitle: t('shareConnect.formatKmlHint') },
     { format: 'kmz', title: 'KMZ', subtitle: t('shareConnect.formatKmzHint') },
   ];
-
-  const sliderFillPercent =
-    ((redactRadiusM - MIN_PRIVACY_RADIUS_M) / (MAX_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M)) * 100;
-  const recommendedTickPercent =
-    ((RECOMMENDED_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M) /
-      (MAX_PRIVACY_RADIUS_M - MIN_PRIVACY_RADIUS_M)) *
-    100;
 
   return (
     <section className="share-workspace" aria-label={t('shell.modeShare')}>
@@ -517,80 +483,16 @@ export function ShareConnectView({
       {subTab === 'tracks' ? (
         <div className="share-tracks-grid">
           <div className="share-preview-column">
-            <SharePrivacyMap
+            <SharePreviewMap
               flights={resolvedScope.flights}
-              preview={privacyPreview}
+              preview={sharePreview}
               scope={scope}
               scopeSummary={scopeSummary}
-              redactRadiusM={previewRadiusM}
               style={mapStyle}
               hasFolders={hasFolders}
               onAddFolder={onAddFolder}
               onResetScope={() => setScope('all')}
             />
-
-            <div className="share-slider-card">
-              <div className="share-slider-header">
-                <label className="share-slider-title" htmlFor={sliderId}>
-                  {t('shareConnect.privacySliderLabel')}
-                </label>
-                <span
-                  className={`share-slider-readout${redacted ? ' is-active' : ''}`}
-                  aria-live="polite"
-                >
-                  {redacted
-                    ? t('shareConnect.privacyRadiusReadout', { radius: redactRadiusM })
-                    : t('shareConnect.privacyRadiusOff')}
-                </span>
-              </div>
-
-              <input
-                id={sliderId}
-                type="range"
-                className="share-privacy-slider"
-                min={MIN_PRIVACY_RADIUS_M}
-                max={MAX_PRIVACY_RADIUS_M}
-                step={PRIVACY_RADIUS_STEP_M}
-                value={redactRadiusM}
-                style={{ '--slider-fill': `${sliderFillPercent}%` } as CSSProperties}
-                aria-valuetext={
-                  redacted
-                    ? t('shareConnect.privacyRadiusReadout', { radius: redactRadiusM })
-                    : t('shareConnect.privacyRadiusOff')
-                }
-                onChange={(event) => setRedactRadiusM(clampPrivacyRadiusM(Number(event.target.value)))}
-              />
-
-              <div className="share-slider-ticks">
-                <button
-                  type="button"
-                  className="share-slider-tick"
-                  onClick={() => setRedactRadiusM(0)}
-                >
-                  {t('shareConnect.privacyTickOff')}
-                </button>
-                <button
-                  type="button"
-                  className="share-slider-tick share-slider-tick-recommended"
-                  style={{ '--recommended-tick-pos': `${recommendedTickPercent}%` } as CSSProperties}
-                  onClick={() => setRedactRadiusM(RECOMMENDED_PRIVACY_RADIUS_M)}
-                >
-                  {t('shareConnect.privacyTickRecommended', { radius: RECOMMENDED_PRIVACY_RADIUS_M })}
-                </button>
-                <button
-                  type="button"
-                  className="share-slider-tick share-slider-tick-max"
-                  onClick={() => setRedactRadiusM(MAX_PRIVACY_RADIUS_M)}
-                >
-                  {t('shareConnect.privacyTickMax', { radius: MAX_PRIVACY_RADIUS_M })}
-                </button>
-              </div>
-              {allPointsRedacted ? (
-                <Notice tone="warning">
-                  {t('shareConnect.privacyAllRedacted', { radius: previewRadiusM })}
-                </Notice>
-              ) : null}
-            </div>
           </div>
 
           <div className="share-export-column">
@@ -658,26 +560,15 @@ export function ShareConnectView({
                   <span>{t('shareConnect.offlineOnly')}</span>
                 </label>
 
-                <label
-                  className={`share-checkbox-row${redacted ? ' is-disabled' : ''}`}
-                  title={redacted ? t('shareConnect.cameraConesDisabledReason') : undefined}
-                >
+                <label className="share-checkbox-row">
                   <input
                     type="checkbox"
-                    disabled={redacted}
-                    checked={includeGaze && !redacted}
-                    aria-describedby={redacted ? gazeHelpId : undefined}
+                    checked={includeGaze}
                     onChange={(event) => setIncludeGaze(event.target.checked)}
                   />
                   <span>{t('shareConnect.cameraViewCones')}</span>
                 </label>
               </div>
-
-              {redacted ? (
-                <p id={gazeHelpId} className="share-html-hint">
-                  {t('shareConnect.cameraConesDisabledReason')}
-                </p>
-              ) : null}
 
               <button
                 type="button"

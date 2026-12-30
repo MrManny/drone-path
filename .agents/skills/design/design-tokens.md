@@ -15,7 +15,7 @@ Canonical color scheme and core spacing anchors for Drone Path Desktop (`apps/de
 | `--accent-ink` / `--accent-text` | `#2b1207` / `#f0a967` | Text on accent fill / accent-colored text & icons on dark surfaces |
 | `--menu-open-tint` / `--menu-active-tint` | `rgba(232,127,84,0.16)` / `rgba(232,127,84,0.14)` | Open and active popover/menu states |
 | `--focus` | `#e8e8e8` | `:focus-visible` outline (2 px, 2 px offset) |
-| `--danger` / `--danger-text` | `#df5441` / `#f37d75` | Invalid fields, privacy redaction halos, danger notices / field messages |
+| `--danger` / `--danger-text` | `#df5441` / `#f37d75` | Invalid fields, danger notices / field messages |
 | `--warning` / `--info` | `#f0a967` / `#7fa3c4` | Warning/offline pills and info notices |
 
 - **Borderless by default:** Separate regions, cards, and controls using the dark surface ladder (`--page`, `--surface-1`, `--surface-2`, `--surface-3`) and spacing instead of 1 px borders. Reserve outlines strictly for keyboard focus (`--focus`), active selection, invalid fields (`--danger`), and map or diagram overlays.

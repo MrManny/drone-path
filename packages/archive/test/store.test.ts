@@ -117,51 +117,6 @@ it.for(['clip_flight_starts', 'clip_flights_flight', 'clip_flights_split_from'])
   },
 );
 
-it('reads launch endpoints from the first and last flight clips that have samples', () => {
-  const base = tmpDir();
-  const file = path.join(base, 'archive.sqlite');
-  const clip = (name: string, samples: { segment: number; tSec: number; lat: number; lon: number }[]) => ({
-    key: path.join(base, name),
-    availability: 'online' as const,
-    fingerprint: { size: 100, mtimeMs: 1000, srtSize: null, srtMtimeMs: null, schemaVersion: 1 },
-    record: {
-      path: path.join(base, name), size: 100, mtimeMs: 1000, status: 'ok' as const, video: null,
-      cameraCreationTime: null, telemetry: null, bbox: null, track: [], error: null,
-    },
-    overview: [],
-    samples,
-  });
-  const clips = [
-    clip('a.mp4', []),
-    clip('b.mp4', [
-      { segment: 0, tSec: 0, lat: 1, lon: 1 }, { segment: 0, tSec: 1, lat: 1, lon: 2 },
-      { segment: 1, tSec: 2, lat: 1, lon: 3 },
-    ]),
-    clip('c.mp4', [{ segment: 0, tSec: 0, lat: 2, lon: 1 }, { segment: 1, tSec: 1, lat: 2, lon: 2 }]),
-    clip('d.mp4', []),
-    clip('e.mp4', [{ segment: 0, tSec: 0, lat: 3, lon: 1 }]),
-    clip('f.mp4', []),
-  ];
-  const store = new ArchiveStore(file);
-  const db = new DatabaseSync(file);
-  try {
-    store.commit(0, clips, [], [], []);
-    const assign = db.prepare('UPDATE clip_flights SET flight_id = ?, flight_order = ? WHERE clip_key = ?');
-    for (const [order, { key }] of clips.slice(0, 4).entries()) assign.run('flight-1', order, key);
-    assign.run('flight-2', 0, clips[4].key);
-    assign.run('flight-3', 0, clips[5].key);
-
-    const { endpoints } = store.readExportCandidates({}, () => true, { includeGaze: false, redact: true });
-    expect(endpoints).toEqual([
-      { lat: 1, lon: 1 }, { lat: 3, lon: 1 },
-      { lat: 2, lon: 2 }, { lat: 3, lon: 1 },
-    ]);
-  } finally {
-    db.close();
-    store.close();
-  }
-});
-
 it('rejects an unsupported database schema and leaves its version intact', () => {
   const file = path.join(tmpDir(), 'archive.sqlite');
   const newer = ARCHIVE_SCHEMA_VERSION + 1;

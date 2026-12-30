@@ -35,9 +35,9 @@ End-to-end Desktop journeys mapped onto Drone Path's 3-mode architecture (Atlas,
   2. Adjust Basemap (`Satellite` / `Topo`), Camera (`Follow` / `Overview`), zoom, trail color, and HUD chips (`Heading`, `Altitude`, `Speed`) with live preview updates, or pick a saved preset.
   3. Choose Size, Quality/Codec, Output folder, and an optional sidecar flight track (`.gpx`, `.kml`, `.kmz`, `.geojson`), then render a single clip or whole flight through the cancelable inline queue.
 
-## 5. Share privacy-redacted tracks & connect AI assistants (`Share & Connect`)
+## 5. Share combined tracks & connect AI assistants (`Share & Connect`)
 
-- **Trigger:** Pilot shares trip tracks publicly without exposing home takeoff coordinates, or connects Claude Desktop, Cursor, or Codex to their local archive.
+- **Trigger:** Pilot shares trip tracks or interactive maps, or connects Claude Desktop, Cursor, or Codex to their local archive.
 - **Flow:**
-  1. **Export Combined Tracks:** Pick a Scope (`All`, `Current Atlas filter`, `By tag`, `Selected flights`), adjust Hide Takeoff & Landing Zones (`0–250 m`) with live redaction halos on the map, and export `.gpx`, `.geojson`, `.kml`, or `.kmz` (with standalone `.html` map as a compact secondary option).
+  1. **Export Combined Tracks:** Pick a Scope (`All`, `Current Atlas filter`, `By tag`, `Selected flights`), preview the selected tracks live on the map, and export `.gpx`, `.geojson`, `.kml`, or `.kmz` (with standalone `.html` map as a compact secondary option).
   2. **Connect AI Assistants:** Manage Allowed Folders and copy the setup snippet from JSON Config (Claude, Cursor & others) or Codex, powered by Drone Path's bundled offline Desktop MCP launcher emitting all Allowed Folders.

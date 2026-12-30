@@ -113,8 +113,6 @@ Las tarjetas muestran el nombre del vuelo o del archivo, la fecha y las etiqueta
 
 Al exportar rutas, las fotos con GPS se guardan como puntos de ruta GPX o puntos GeoJSON/KML, no como líneas. En un mapa HTML interactivo, selecciona el marcador de una foto para consultar datos como la altitud y los ángulos del estabilizador. **Vídeo del mapa…** requiere un vídeo.
 
-> Un vuelo con una sola foto tiene una única posición GPS. Cualquier radio de ocultación del despegue mayor que cero elimina ese punto de la exportación.
-
 Despliega un vuelo con varios clips para ver nombres, duraciones, distancias y estados individuales. **Mostrar en la carpeta** resalta un clip disponible en el administrador de archivos del sistema.
 
 Para exportar un vuelo, selecciónalo en el mapa y abre **Exportar** junto a **Abrir en Revisión**.
@@ -124,7 +122,7 @@ Para exportar un vuelo, selecciónalo en el mapa y abre **Exportar** junto a **A
 
 Si faltan datos GPS, tanto **Exportar** como las dos opciones se desactivan con el aviso *Sin datos GPS de vuelo*.
 
-Para exportar varios vuelos o toda la biblioteca, cambia a **Compartir y conectar** en la barra superior (**Exportar trazas combinadas**). Elige el alcance (todos los vuelos, vista actual de Atlas, por etiqueta o vuelos seleccionados), ajusta el radio de privacidad de despegue/aterrizaje en la vista previa del mapa y exporta a GPX, GeoJSON, KML, KMZ o mapa HTML interactivo (`.html`). Consulta [Exportar la biblioteca](cli.md#exportar-la-biblioteca) para conocer los formatos y las reglas de ocultación.
+Para exportar varios vuelos o toda la biblioteca, cambia a **Compartir y conectar** en la barra superior (**Exportar trazas combinadas**). Elige el alcance (todos los vuelos, filtro actual de Atlas, por etiqueta o vuelos seleccionados), revisa los vuelos seleccionados en la vista previa del mapa y exporta a GPX, GeoJSON, KML, KMZ o mapa HTML interactivo (`.html`). Consulta [Exportar la biblioteca](cli.md#exportar-la-biblioteca) para conocer los formatos disponibles.
 
 ## Unidades desconectadas y grabaciones ausentes
 

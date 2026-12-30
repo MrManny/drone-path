@@ -22,7 +22,7 @@ Drone Path reads GPS coordinates from DJI media:
 It is a CLI tool first so scripts and agents can drive it, paired with a
 [desktop app](docs/user/desktop-app.md) for humans to browse a multi-clip
 [recording archive](docs/user/archive.md) in **Atlas**, review flights and
-render overlays in **Player** (**Map Studio**), and share redacted tracks or
+render overlays in **Player** (**Map Studio**), and export combined tracks or
 connect AI assistants in **Share & Connect**. The export HUD, Map Studio
 preview, and Player use the same heading, altitude, and speed readout styling
 and stabilized GPS speed readout.
@@ -71,9 +71,9 @@ npx drone-path archive list --tag "golden hour" --json
 # Find each clip's closest pass (or DVTM camera gaze footprint) near a point
 npx drone-path archive near 46.62,14.31 --radius 250 --include-gaze --json
 
-# Export a standalone HTML map or combined track file, redacting launch/landing zones
-npx drone-path archive export-map flights.html --redact-launch 150
-npx drone-path archive export-tracks flights.gpx --redact-launch 150
+# Export a standalone HTML map or combined track file
+npx drone-path archive export-map flights.html
+npx drone-path archive export-tracks flights.gpx
 
 # Opt in to clip-wide sharpness timeline analysis and query it offline
 npx drone-path archive analyze-sharpness "my-flight.mp4" --json
@@ -153,7 +153,7 @@ Grab the packaged desktop app (Windows NSIS installer or portable exe, Linux
 AppImage) from [GitHub Releases](https://github.com/MrManny/drone-path/releases),
 or run `npm run build && npm run app` from a checkout.
 
-The app is organized into three modes: **Atlas** (flight library and landmark search), **Player** (synchronized video/map review, **Shots & Markers**, and **Map Studio**), and **Share & Connect** (combined track/HTML exports with launch-privacy redaction and MCP assistant setup). In **Player**, use the layout selector (or **View → Map layout**) to choose **Side-by-Side**, **PiP**, or **Hidden**.
+The app is organized into three modes: **Atlas** (flight library and landmark search), **Player** (synchronized video/map review, **Shots & Markers**, and **Map Studio**), and **Share & Connect** (combined track/HTML exports and MCP assistant setup). In **Player**, use the layout selector (or **View → Map layout**) to choose **Side-by-Side**, **PiP**, or **Hidden**.
 
 See the [Desktop app guide](docs/user/desktop-app.md) and
 [Archive workspace guide](docs/user/archive.md).

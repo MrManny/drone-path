@@ -172,14 +172,12 @@ interface ShotsAtOptions extends QueryOptions, ShotFilterOptions {
 }
 
 interface ExportOptions extends ListOptions {
-  redactLaunch?: number;
   includeGaze?: boolean;
   offline?: boolean;
 }
 
 function exportOptions(command: Command): Command {
-  return archiveCommand(listFilters(command))
-    .option('--redact-launch <m>', 'exclude geometry near the first and last indexed fix of each flight', meters);
+  return archiveCommand(listFilters(command));
 }
 
 export function addArchiveQueries(program: Command): void {
@@ -302,7 +300,7 @@ export function addArchiveQueries(program: Command): void {
     .option('--offline', 'omit online basemaps and block tile requests')
     .action((output: string, options: ExportOptions) => {
       exportArchiveMap(archiveDbPath(options.archiveDb), output, {
-        filters: listOptions(options), redactLaunchM: options.redactLaunch, includeGaze: options.includeGaze,
+        filters: listOptions(options), includeGaze: options.includeGaze,
         offline: options.offline,
       });
     });
@@ -312,7 +310,7 @@ export function addArchiveQueries(program: Command): void {
     .argument('<out>', 'output .gpx, .geojson, .kml, or .kmz file')
     .action((output: string, options: ExportOptions) => {
       exportArchiveTracks(archiveDbPath(options.archiveDb), output, {
-        filters: listOptions(options), redactLaunchM: options.redactLaunch,
+        filters: listOptions(options),
       });
     });
 

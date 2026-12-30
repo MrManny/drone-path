@@ -160,7 +160,6 @@ const ARCHIVE_EXPORT_SCHEMA = strictShape(
     filters: QUERY_FILTERS_SCHEMA.optional(),
     flightIds: z.array(z.string().min(1)).optional(),
     clipPaths: z.array(z.string().min(1)).optional(),
-    redactLaunchM: z.number().finite().min(0).optional(),
     includeGaze: z.boolean().optional(),
     offline: z.boolean().optional(),
   },
@@ -670,7 +669,6 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           exportArchiveMapFn(dbPath, parsed.outPath, {
             ...selection,
             ...(listFilters ? { filters: listFilters } : {}),
-            ...(parsed.redactLaunchM !== undefined ? { redactLaunchM: parsed.redactLaunchM } : {}),
             ...(parsed.includeGaze !== undefined ? { includeGaze: parsed.includeGaze } : {}),
             ...(parsed.offline !== undefined ? { offline: parsed.offline } : {}),
           });
@@ -678,7 +676,6 @@ export function createArchiveService(options: ArchiveServiceOptions): ArchiveSer
           exportArchiveTracksFn(dbPath, parsed.outPath, {
             ...selection,
             ...(listFilters ? { filters: listFilters } : {}),
-            ...(parsed.redactLaunchM !== undefined ? { redactLaunchM: parsed.redactLaunchM } : {}),
           });
         }
         log(`archive export complete: ${parsed.outPath}`);
