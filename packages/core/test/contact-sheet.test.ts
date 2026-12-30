@@ -31,6 +31,15 @@ afterEach(() => {
   cleanupTmpDirs();
 });
 
+/** Mock runTool to write a minimal JPEG marker to the output path (last CLI argument). */
+function stubRunToolWritesJpeg() {
+  return vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
+    const target = args[args.length - 1];
+    fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    return { stdout: '', stderr: '' };
+  });
+}
+
 describe('parseContactSheetTime', () => {
   it.for([
     ['0', 0],
@@ -225,11 +234,7 @@ describe('extractContactSheet', () => {
         height: 2160,
       }),
     );
-    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      const target = args[args.length - 1];
-      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    const runSpy = stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, { tools });
 
@@ -265,11 +270,7 @@ describe('extractContactSheet', () => {
         height: 1080,
       }),
     );
-    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      const target = args[args.length - 1];
-      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    const runSpy = stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       fromSec: 10,
@@ -309,11 +310,7 @@ describe('extractContactSheet', () => {
     vi.mocked(ffmpeg.probeVideo).mockResolvedValue(
       probeFixture({ frames: 600, durationSec: 20, width: 1920, height: 1080 }),
     );
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      const target = args[args.length - 1];
-      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, { fromSec: 5, toSec: 15.5, tools });
     expect(result.path).toBe(path.join(dir, 'clip_sheet_5-15.5.jpg'));
@@ -331,11 +328,7 @@ describe('extractContactSheet', () => {
         rotationDeg: 90,
       }),
     );
-    const runSpy = vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      const target = args[args.length - 1];
-      fs.writeFileSync(target, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    const runSpy = stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       cols: 2,
@@ -415,10 +408,7 @@ describe('extractContactSheet', () => {
       probeFixture({ frames: 300, durationSec: 10, width: 1280, height: 720 }),
     );
     const telemetrySpy = vi.mocked(telemetry.loadTelemetrySamples);
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       cols: 2,
@@ -482,10 +472,7 @@ describe('extractContactSheet', () => {
         },
       ],
     });
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       cols: 2,
@@ -546,10 +533,7 @@ describe('extractContactSheet', () => {
         { tSec: 3, lat: 46.501, lng: 14.101, altRel: 14, altAbs: 514, iso: 200, shutterTime: 0.008 },
       ],
     });
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       cols: 2,
@@ -587,10 +571,7 @@ describe('extractContactSheet', () => {
       probeFixture({ frames: 120, durationSec: 4, width: 1280, height: 720 }),
     );
     vi.mocked(telemetry.loadTelemetrySamples).mockResolvedValue(null);
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const result = await extractContactSheet(videoPath, {
       cols: 2,
@@ -616,10 +597,7 @@ describe('extractContactSheet', () => {
         rejectTelemetry = reject;
       }),
     );
-    vi.mocked(execTool.runTool).mockImplementation(async (_cmd, args) => {
-      fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-      return { stdout: '', stderr: '' };
-    });
+    stubRunToolWritesJpeg();
 
     const promise = extractContactSheet(videoPath, {
       outPath: freshOut,
