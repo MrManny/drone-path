@@ -22,7 +22,7 @@ Beide Exportbefehle und die drei Kartenmodi erfordern eine geöffnete Aufnahme m
 - **Player** — sieh eine Aufnahme neben der synchronisierten 2D- oder 3D-Karte an, prüfe **Shots** und gestalte oder rendere Kartenvideos im **Map Studio**.
 - **Teilen & Verbinden** — exportiere kombinierte Tracks oder eigenständige HTML-Karten mit Live-Kartenvorschau oder richte MCP-Verbindungen für KI-Assistenten ein.
 
-Über **Ordner** rechts in der oberen Leiste verwaltest du überwachte Ordner aus jedem Arbeitsbereich heraus.
+Über **Ordner** rechts in der oberen Leiste (sichtbar, sobald mindestens ein Ordner überwacht wird) verwaltest du überwachte Ordner aus jedem Arbeitsbereich heraus.
 
 ## App-Sprache ändern
 
@@ -37,7 +37,7 @@ Die App startet im [Archiv](archive.md) und durchsucht überwachte Ordner im Hin
 
 ![Leeres Archiv mit den Aktionen Ordner hinzufügen und Datei öffnen](../../images/app-empty-workspace.jpg)
 
-**Foto öffnen:** Wähle in [Atlas](archive.md) **Ordner hinzufügen…**, dann **Fotos** und öffne ein JPEG. Der **Player** zeigt das Standbild und bei vorhandenen GPS-Daten die Position auf der Karte. Zeitleiste, Shots und Map Studio gibt es nur für Videos. Atlas kann DNG-Metadaten indexieren. Verwende zur Anzeige ein JPEG.
+**Foto öffnen:** Wähle in [Atlas](archive.md) **Ordner hinzufügen…**, öffne **Filter → Fotos** und wähle ein JPEG. Der **Player** zeigt das Standbild und bei vorhandenen GPS-Daten die Position im Tab **Karte** sowie Höhe, Abmessungen und **Track exportieren** (GPX, GeoJSON, KML, KMZ) im Tab **Telemetrie**. Zeitleiste, Shots und Map Studio gibt es nur für Videos. Atlas kann DNG-Metadaten indexieren. Verwende zur Anzeige ein JPEG.
 
 ## Flug ansehen
 
@@ -130,7 +130,7 @@ Aktiviere **Gebäude & Bäume** (standardmäßig aus), um den Flug im Verhältni
 
 Mit **Datei → Telemetrie exportieren…** speicherst du Flugdaten ohne Videorendering. Je nach Aufnahme zeigt die Telemetrie Flugroute, Höhe, Ausrichtung von Drohne und Kamera sowie Kameraeinstellungen wie die Verschlusszeit.
 
-Der Speicherdialog schlägt `<recording>.telemetry.json` im Exportordner vor. Die Dateiendung bestimmt das Format. Ohne Endung erhältst du Telemetrie-JSON. Wähle danach **Im Ordner anzeigen**, um die Datei zu finden. Bei einem Fehler kannst du mit **Erneut versuchen** ein Ziel wählen und erneut speichern.
+Der Speicherdialog schlägt für Videos `<recording>.telemetry.json` im Exportordner vor (ohne Endung entsteht Telemetrie-JSON). Für Fotos mit GPS schlägt er `<recording>.gpx` vor und unterstützt GPX, GeoJSON, KML und KMZ (`.json` gibt es nur für Videos). Wähle danach **Im Ordner anzeigen**, um die Datei zu finden. Bei einem Fehler kannst du mit **Erneut versuchen** ein Ziel wählen und erneut speichern.
 
 | Zweck | Format |
 | --- | --- |
@@ -154,7 +154,7 @@ Spurformate verwenden dekodierte GPS-Positionen, unterbrechen die Linie bei Tele
 
 - **Anzeigen** — **Ansicht → Live-Telemetrie** schaltet **Tempo** und **Höhe** bei der Wiedergabe unabhängig vom Export ein oder aus. Die Funktion ist standardmäßig aktiv. Die App speichert deine Wahl und zeigt nur die am aktuellen Bild verfügbaren Werte.
 - **Tempo** — Wiedergabe und Export-HUD zeigen dieselbe horizontale GPS-Geschwindigkeit mit einer Nachkommastelle in Metern pro Sekunde. Die Anzeige aktualisiert sich etwa fünfmal pro Videosekunde. Beim Pausieren und Navigieren erscheint sofort der Wert des gewählten Bilds.
-- **2D-Zoom** — Verwende die Schaltflächen `−` und `+` in der geteilten Ansicht oder die Tasten `-` und `+` in beiden Layouts. Jeder Schritt fixiert die Zoomstufe für Wiedergabe und Export. Aktiviere **Automatischer Zoom** erneut, um den Ausschnitt automatisch zu wählen. Auch das Öffnen einer Aufnahme aktiviert die Automatik wieder.
+- **2D-Zoom** — Verwende die Schaltflächen `−` und `+` unten rechts auf der Karte oder die Tasten `-` und `+` in beiden Layouts. Jeder Schritt fixiert die Zoomstufe für Wiedergabe und Export. Aktiviere **Automatischer Zoom** erneut, um den Ausschnitt automatisch zu wählen. Auch das Öffnen einer Aufnahme aktiviert die Automatik wieder.
 - **3D-Zoom** — `-` und `+` ändern die Wiedergabekamera unabhängig vom 2D- und Exportzoom.
 
 ![Live-Anzeigen für Tempo und Höhe neben den 2D-Zoomtasten](../../images/app-map-strip.jpg)

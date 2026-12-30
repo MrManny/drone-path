@@ -10,7 +10,7 @@ Die App merkt sich den Ordner und durchsucht ihn samt Unterordnern im Hintergrun
 
 Ein Ordner darf MP4-Videos und DJI-Fotos (`.jpg`, `.jpeg`, `.dng`) enthalten. Atlas liest die Fotokoordinaten zuerst aus den eingebetteten DJI-XMP-Daten, ersatzweise aus den EXIF-GPS-Daten. Fotos benötigen keine `.SRT`-Datei.
 
-Klicke zum Verwalten der überwachten Ordner über der Archivliste auf **Ordner** oder öffne **Ansicht → App-Einstellungen…**. Mit **Neu scannen** neben **Ordner** aktualisierst du das Archiv direkt.
+Klicke zum Verwalten der überwachten Ordner rechts in der oberen Leiste auf **Ordner** oder öffne **Ansicht → App-Einstellungen…**:
 
 - **Ordner hinzufügen…** nimmt einen weiteren Ordner auf und durchsucht ihn.
 - **Neu scannen** indexiert alle überwachten Ordner erneut. Unveränderte Aufnahmen und `.SRT`-Begleitdateien werden wiederverwendet, fehlgeschlagene Clips erneut geprüft und die Verfügbarkeit aktualisiert.
@@ -55,7 +55,7 @@ Tags sind an Dateiname und Dateigröße gebunden, unabhängig von Ordner und Lau
 
 ## Aufnahmen aus dem Archiv öffnen
 
-- Klicke auf eine verfügbare Aufnahme in der Liste, auf **In Prüfung öffnen** in der Kartenanzeige oder auf einen Treffer unter **Zielpunkt-Shots**. Die Wiedergabe öffnet die Aufnahme mit automatischem Zoom.
+- Klicke auf eine verfügbare Aufnahme in der Liste, auf **Öffnen** in der Kartenanzeige oder auf einen Treffer unter **Zielpunkt-Shots**. Die Wiedergabe öffnet die Aufnahme mit automatischem Zoom.
 - Eine weitere Aufnahme ersetzt die aktuelle Wiedergabe. Der Archivkontext bleibt erhalten.
 
 ## Karte mit mehreren Flügen
@@ -65,7 +65,7 @@ Rechts zeichnet die App alle passenden GPS-Spuren in neutraler Farbe auf eine Ca
 - **Gruppierung** — Bis einschließlich Zoomstufe `11` bilden nahe Aufnahmen nummerierte korallenfarbene Gruppen. Fahre über eine Gruppe, um die Anzahl der Aufnahmen zu sehen. Klicke zum Vergrößern, bis einzelne Spuren erscheinen.
 - **Aufnahmebeginn** — Nach dem Auflösen einer Gruppe bleibt an der ersten GPS-Position jeder Aufnahme ein heller Kreis, auch bei sehr kurzen Spuren. Heller Ring und dunkler Rand heben sich vom Satellitenbild ab. Die erste aufgezeichnete Position muss nicht der Startort sein. Ohne GPS-Spur fehlt der Kreis. Überlappende Anfangspunkte behalten einen nummerierten Kreis. Klicke zum Vergrößern oder wähle eine Aufnahme, wenn Punkte zusammenfallen oder sich bei maximalem Zoom nicht trennen lassen.
 - **Flug auf der Karte finden** — Bewege den Mauszeiger über einen Flugeintrag, um die sichtbare GPS-Spur hervorzuheben. Bei kurzen Spuren erscheint ein Punkt an der ersten sichtbaren GPS-Position, auch über einer Gruppe. Verlässt der Mauszeiger den Eintrag, verschwindet die Hervorhebung. Kartenausschnitt und Zoom bleiben gleich.
-- **Auswahl und Anzeige** — Zeige oder klicke auf eine Spur oder ihren Anfangskreis. Die App hebt sie hervor und zeigt unten links Dateiname, Flugnummer, Entfernung und Dauer. Für einen ausgewählten verfügbaren Clip erscheint **In Prüfung öffnen**. Anfangskreise lassen sich per Tastatur fokussieren und mit `Enter` oder `Space` aktivieren. Der ausgewählte Anfang hat eine größere korallenfarbene Mitte, Offlineaufnahmen einen gestrichelten Ring.
+- **Auswahl und Anzeige** — Zeige oder klicke auf eine Spur oder ihren Anfangskreis. Die App hebt sie hervor und zeigt unten links Dateiname, Flugnummer, Entfernung und Dauer, darüber eine einklappbare Vorschau sowie die geteilte Schaltfläche **Öffnen** (zum Öffnen oder Exportieren) für verfügbare Clips. Anfangskreise lassen sich per Tastatur fokussieren und mit `Enter` oder `Space` aktivieren. Der ausgewählte Anfang hat eine größere korallenfarbene Mitte, Offlineaufnahmen einen gestrichelten Ring.
 - **Kartenstil und Navigation** — Wechsle oben links zwischen **Satellit** und **Topografisch**. Die Einstellung gilt auch für die [Kartendarstellung](desktop-app.md#kartendarstellung) bei der Wiedergabe. Mit `+` und `−` unten rechts änderst du die Zoomstufe. Siehe [Kartenkacheln und Quellenangaben](tiles-and-attribution.md).
 
 ![Atlas mit aktivem Fotofilter und drei Vorschaubildern](../../images/app-archive-compact.jpg)
@@ -111,13 +111,13 @@ Klicke auf einen Filter-Chip, um nur diesen Filter zu entfernen, oder wähle **A
 
 ## Vorschaubilder, Dateimanager und Archivexport
 
-Flugeinträge zeigen den Flug- oder Dateinamen, das Datum und die Tags. Über **⋯ → Flug umbenennen** kannst du den Namen ändern, ohne die Dateinamen zu ändern.
+Flugeinträge zeigen ein Vorschaubild (mit Videodauer oder Foto-Symbol), den Flug- oder Dateinamen, das Datum und die Tags. Ziehe die Trennlinie zwischen Seitenleiste und Karte, um die Breite anzupassen (Doppelklick zum Zurücksetzen). Über **⋯ → Flug umbenennen** kannst du den Namen ändern, ohne die Dateinamen zu ändern.
 
 Beim Spurexport erscheinen Fotos mit GPS-Daten als GPX-Wegpunkte oder GeoJSON-/KML-Punkte statt als Linien. Wähle auf der interaktiven HTML-Karte einen Fotomarker aus, um verfügbare Angaben wie Höhe und Gimbalwinkel zu sehen. **Kartenvideo…** erfordert ein Video.
 
 Klappe einen Flug mit mehreren Clips auf, um einzelne Dateinamen, Laufzeiten, Streckenlängen und Statusanzeigen zu sehen. **Im Ordner anzeigen** markiert einen verfügbaren Clip im Dateimanager.
 
-Wähle für einen einzelnen Flug den Flug auf der Karte aus und öffne neben **In Prüfung öffnen** das Menü **Export**.
+Wähle für einen einzelnen Flug den Flug auf der Karte aus und öffne das Exportmenü über den Pfeil an **Öffnen** (bei Offlineaufnahmen über **Export**):
 
 - **Flugtrack…** öffnet **Flug exportieren** nur für diesen Flug. Das funktioniert auch offline, da die Spur aus dem Archivindex stammt.
 - **Kartenvideo…** öffnet **Kartenvideo exportieren** zum Rendern von Karte und Spur direkt aus dem Archiv. Bei mehreren Aufnahmen wählst du zuerst die gewünschte aus. Offline- oder unlesbare Aufnahmen sind deaktiviert. Maus- oder Tastaturfokus zeigt den Grund.
