@@ -114,6 +114,14 @@ async function poll<T>(
   }
 }
 
+async function waitUntilHidden(indicator: Locator, description: string, timeoutMs: number): Promise<void> {
+  try {
+    await indicator.waitFor({ state: 'hidden', timeout: timeoutMs });
+  } catch (cause) {
+    throw new Error(`${description} still visible after ${timeoutMs} ms`, { cause });
+  }
+}
+
 function parseGpxTracks(xml: string): LatLon[][] {
   const tracks: LatLon[][] = [];
   for (const [, body] of xml.matchAll(/<trk>([\s\S]*?)<\/trk>/g)) {
@@ -299,17 +307,14 @@ export class DesktopAppDriver {
   }
 
   private async waitForScanIdle(): Promise<void> {
-    await this.requirePage()
-      .locator('[role="status"]')
-      .filter({ hasText: /^Scanning…/ })
-      .waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS })
-      .catch(() => undefined);
+    const indicator = this.requirePage().locator('[role="status"]').filter({ hasText: /^Scanning…/ });
+    await waitUntilHidden(indicator, "the 'Scanning…' status", STARTUP_WAIT_MS);
   }
 
   /** Waits for initial map setup and the startup scan so fitBounds and vector paths are stable. */
   private async waitForMapSettled(): Promise<void> {
     const page = this.requirePage();
-    await page.getByText('Preparing map…').waitFor({ state: 'hidden', timeout: STARTUP_WAIT_MS }).catch(() => undefined);
+    await waitUntilHidden(page.getByText('Preparing map…'), "the 'Preparing map…' indicator", STARTUP_WAIT_MS);
     await this.waitForScanIdle();
     await this.readViewport();
     await page.waitForTimeout(MAP_SETTLE_PAUSE_MS);
@@ -340,7 +345,7 @@ export class DesktopAppDriver {
   }
 
   private async rememberExplorerContext(): Promise<void> {
-    if (!(await this.mapCanvas().isVisible().catch(() => false))) return;
+    if (!(await this.mapCanvas().isVisible())) return;
     this.contextBefore = { view: await this.readViewport(), library: await this.librarySnapshot() };
   }
 
@@ -589,7 +594,7 @@ export class DesktopAppDriver {
     await this.rememberExplorerContext();
 
     const panel = this.landmarkPanel();
-    if (await panel.isVisible().catch(() => false)) {
+    if (await panel.isVisible()) {
       await this.openRecordingFromPointPopover(recordingName);
     } else {
       await page.locator('.archive-map-open-btn').click({ timeout: UI_WAIT_MS });
@@ -638,12 +643,12 @@ export class DesktopAppDriver {
   private async ensureNearbyClipsVisibleIfNeeded(recordingName: string): Promise<void> {
     const panel = this.landmarkPanel();
     await this.waitForPointShotsSettled();
-    if (await this.landmarkShotButton(recordingName).isVisible().catch(() => false)) return;
+    if (await this.landmarkShotButton(recordingName).isVisible()) return;
     const showNearby = panel.getByRole('button', { name: 'Show nearby clips', exact: true });
-    if (await showNearby.isVisible().catch(() => false)) {
+    if (await showNearby.isVisible()) {
       await showNearby.click({ timeout: UI_WAIT_MS });
       await panel.locator('.atlas-landmark-nearby').waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-      await panel.getByText('Finding matching recordings…').waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+      await waitUntilHidden(panel.getByText('Finding matching recordings…'), "the 'Finding matching recordings…' indicator", UI_WAIT_MS);
     }
   }
 
@@ -651,7 +656,7 @@ export class DesktopAppDriver {
     this.findClip(recordingName);
     await this.ensureNearbyClipsVisibleIfNeeded(recordingName);
     const shot = this.landmarkShotButton(recordingName);
-    if (await shot.isVisible().catch(() => false)) return;
+    if (await shot.isVisible()) return;
     await this.landmarkNearbyButton(recordingName).waitFor({ state: 'visible', timeout: UI_WAIT_MS });
   }
 
@@ -659,7 +664,7 @@ export class DesktopAppDriver {
     await this.assertPointPopoverContains(recordingName);
     await this.rememberExplorerContext();
     const shot = this.landmarkShotButton(recordingName);
-    if (await shot.isVisible().catch(() => false)) {
+    if (await shot.isVisible()) {
       await shot.click({ timeout: UI_WAIT_MS });
     } else {
       await this.landmarkNearbyButton(recordingName).click({ timeout: UI_WAIT_MS });
@@ -708,7 +713,7 @@ export class DesktopAppDriver {
   private async waitForPointShotsSettled(): Promise<void> {
     const panel = this.landmarkPanel();
     await panel.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
-    await panel.getByText('Finding matching shots…', { exact: true }).waitFor({ state: 'hidden', timeout: UI_WAIT_MS }).catch(() => undefined);
+    await waitUntilHidden(panel.getByText('Finding matching shots…', { exact: true }), "the 'Finding matching shots…' indicator", UI_WAIT_MS);
     await poll('the Landmark shot results to settle', async () => {
       return (await panel.locator('.atlas-landmark-list[aria-busy="true"]').count()) === 0;
     });
@@ -1061,14 +1066,14 @@ export class DesktopAppDriver {
     await poll(`the player header to name '${recordingName}'`, async () => {
       const header = this.playerHeader();
       const select = header.locator('select[aria-label="Select clip in flight"]');
-      if (await select.isVisible().catch(() => false)) {
+      if (await select.isVisible()) {
         const selectedText = await select.evaluate((el) => {
           const opt = (el as HTMLSelectElement).selectedOptions[0];
           return opt?.textContent ?? '';
         });
         return selectedText.includes(recordingName);
       }
-      return header.getByText(recordingName, { exact: true }).isVisible().catch(() => false);
+      return header.getByText(recordingName, { exact: true }).isVisible();
     }, NAVIGATION_WAIT_MS);
     await poll(`the player to load '${recordingName}'`, async () => {
       const source = await page.evaluate(async () => {
@@ -1152,7 +1157,7 @@ export class DesktopAppDriver {
   async returnToAtlas(): Promise<void> {
     const page = this.requirePage();
     const backBtn = this.playerHeader().getByRole('button', { name: 'Back to Atlas', exact: true });
-    if (await backBtn.isVisible().catch(() => false)) {
+    if (await backBtn.isVisible()) {
       await backBtn.click({ timeout: UI_WAIT_MS });
     } else {
       await page.locator('.desktop-mode-switcher').getByRole('tab', { name: 'Atlas', exact: true }).click({ timeout: UI_WAIT_MS });
@@ -1662,7 +1667,7 @@ export class DesktopAppDriver {
   }
 
   async openRecordingFromSidepane(recordingName: string): Promise<void> {
-    if (!(await this.mainPaneContent('player').isVisible().catch(() => false))) {
+    if (!(await this.mainPaneContent('player').isVisible())) {
       await this.rememberExplorerContext();
       this.sidepaneScrollBefore = await this.sidepaneScroller().evaluate((el) => el.scrollTop);
     }
@@ -1748,7 +1753,7 @@ export class DesktopAppDriver {
   async filterByTagChip(tag: string): Promise<void> {
     // Dismiss open search suggestions if they overlay the first flight card under the compact header.
     const suggestions = this.sidepane().getByRole('listbox', { name: 'Suggested tags', exact: true });
-    if (await suggestions.isVisible().catch(() => false)) {
+    if (await suggestions.isVisible()) {
       await this.searchBox().press('Escape');
       await suggestions.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
@@ -1774,7 +1779,7 @@ export class DesktopAppDriver {
 
   private async openFilterRail(): Promise<Locator> {
     const rail = this.sidepane().getByRole('dialog', { name: 'Filter flights', exact: true });
-    if (!(await rail.isVisible().catch(() => false))) {
+    if (!(await rail.isVisible())) {
       await this.sidepane().locator('.atlas-filter-btn').click();
       await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
@@ -1783,7 +1788,7 @@ export class DesktopAppDriver {
 
   private async closeFilterRail(): Promise<void> {
     const rail = this.sidepane().getByRole('dialog', { name: 'Filter flights', exact: true });
-    if (await rail.isVisible().catch(() => false)) {
+    if (await rail.isVisible()) {
       await this.sidepane().locator('.atlas-filter-btn').click();
       await rail.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
@@ -1835,7 +1840,7 @@ export class DesktopAppDriver {
     if (label === 'Only in current map view' || label === 'Sync with map') {
       const showAll = this.sidepane().getByRole('button', { name: 'Show all', exact: true });
       const mapOnly = this.sidepane().getByRole('button', { name: 'Map only', exact: true });
-      const active = await showAll.isVisible().catch(() => false);
+      const active = await showAll.isVisible();
       if (active !== on) {
         await (active ? showAll : mapOnly).click({ timeout: UI_WAIT_MS });
       }
@@ -1847,7 +1852,7 @@ export class DesktopAppDriver {
   async assertFilterToggle(label: string, on: boolean): Promise<void> {
     if (label === 'Only in current map view' || label === 'Sync with map') {
       const showAll = this.sidepane().getByRole('button', { name: 'Show all', exact: true });
-      const active = await showAll.isVisible().catch(() => false);
+      const active = await showAll.isVisible();
       if (active !== on) throw new Error(`expected '${label}' to be ${on ? 'on' : 'off'}`);
       return;
     }
@@ -1914,7 +1919,7 @@ export class DesktopAppDriver {
   private async openFoldersPopover(): Promise<Locator> {
     const page = this.requirePage();
     const popover = page.getByRole('dialog', { name: 'Watched Folders', exact: true });
-    if (!(await popover.isVisible().catch(() => false))) {
+    if (!(await popover.isVisible())) {
       await page.locator('.desktop-folders-trigger').click({ timeout: UI_WAIT_MS });
       await popover.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
@@ -1924,7 +1929,7 @@ export class DesktopAppDriver {
   private async closeFoldersPopover(): Promise<void> {
     const page = this.requirePage();
     const popover = page.getByRole('dialog', { name: 'Watched Folders', exact: true });
-    if (await popover.isVisible().catch(() => false)) {
+    if (await popover.isVisible()) {
       await page.keyboard.press('Escape');
       await popover.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
@@ -1994,7 +1999,7 @@ export class DesktopAppDriver {
     await this.rememberExplorerContext();
     // Clicking a path also opens the point-search popover, which covers the selection readout.
     const popover = this.requirePage().getByRole('region', { name: 'Recordings at selected point' });
-    if (await popover.isVisible().catch(() => false)) {
+    if (await popover.isVisible()) {
       await popover.getByRole('button', { name: 'Close', exact: true }).click();
       await popover.waitFor({ state: 'hidden', timeout: UI_WAIT_MS });
     }
@@ -2332,7 +2337,7 @@ export class DesktopAppDriver {
 
   async openMapStudio(): Promise<void> {
     const rail = this.playerRail();
-    if (!(await rail.isVisible().catch(() => false))) {
+    if (!(await rail.isVisible())) {
       await this.requirePage().getByRole('button', { name: 'Show side panel', exact: true }).click({ timeout: UI_WAIT_MS });
       await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
@@ -2346,7 +2351,7 @@ export class DesktopAppDriver {
   async closeMapStudio(): Promise<void> {
     const rail = this.playerRail();
     const mapTab = rail.getByRole('tab', { name: 'Map', exact: true });
-    if (await mapTab.isVisible().catch(() => false)) {
+    if (await mapTab.isVisible()) {
       await mapTab.click({ timeout: UI_WAIT_MS });
     } else {
       await rail.getByRole('button', { name: 'Panel layout', exact: true }).click({ timeout: UI_WAIT_MS });
@@ -2358,7 +2363,7 @@ export class DesktopAppDriver {
   async openPlayerInspectorTab(tabName: 'Shots' | 'Map Studio'): Promise<void> {
     const railTabName = tabName === 'Map Studio' ? 'Studio' : 'Shots';
     const rail = this.playerRail();
-    if (!(await rail.isVisible().catch(() => false))) {
+    if (!(await rail.isVisible())) {
       await this.requirePage().getByRole('button', { name: 'Show side panel', exact: true }).click({ timeout: UI_WAIT_MS });
       await rail.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
     }
