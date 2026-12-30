@@ -19,6 +19,23 @@ it('has no geometry for records without fixes', () => {
   });
 });
 
+it('ignores (0, 0) no-lock and out-of-range coordinates as GPS gaps', () => {
+  expect(summarizeTrack([{ lat: 0, lng: 0, tSec: 0 }])).toEqual({
+    track: [], bbox: null, fixCount: 0, trackDistanceM: 0,
+  });
+  const segmented = summarizeTrack([
+    { lat: 45, lng: 12, tSec: 0 },
+    { lat: 0, lng: 0, tSec: 1 },
+    { lat: 91, lng: 12, tSec: 2 },
+    { lat: 45.001, lng: 12.001, tSec: 3 },
+  ]);
+  expect(segmented.fixCount).toBe(2);
+  expect(segmented.track).toEqual([
+    [{ lat: 45, lon: 12, tSec: 0 }],
+    [{ lat: 45.001, lon: 12.001, tSec: 3 }],
+  ]);
+});
+
 it.each([60, 500])('enforces a %d-vertex limit across GPS segments', (maxPoints) => {
   const segments = Array.from({ length: 20 }, (_, segment) =>
     Array.from({ length: 50 }, (_, i) => ({ lat: 45 + (i % 2), lon: 12 + i / 100, tSec: segment * 50 + i })));

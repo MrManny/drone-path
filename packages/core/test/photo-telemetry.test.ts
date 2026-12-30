@@ -313,6 +313,144 @@ describe('photo-telemetry', () => {
     }
   });
 
+  it('falls back to EXIF GPS when DJI XMP contains (0, 0) no-lock coordinates', () => {
+    const xml = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:Description
+        xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/"
+        xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+        xmp:CreateDate="2026-08-14T10:22:31+02:00"
+        drone-dji:GpsLatitude="0"
+        drone-dji:GpsLongitude="0"
+        drone-dji:RelativeAltitude="+42.5"
+        drone-dji:GimbalPitchDegree="-35.0"
+      />
+    </x:xmpmeta>`;
+    const jpeg = buildJpeg([
+      app1Exif({
+        lat: [48, 12, 29.52],
+        latRef: 'N',
+        lng: [16, 22, 25.68],
+        lngRef: 'E',
+        alt: 215,
+        altRef: 0,
+      }),
+      app1Xmp(xml),
+    ]);
+
+    const result = parsePhotoTelemetry(jpeg);
+    expect(result.source).toBe('exif');
+    expect(result.lat).toBeCloseTo(48.2082, 4);
+    expect(result.lng).toBeCloseTo(16.3738, 4);
+    expect(result.altRel).toBe(42.5);
+    expect(result.altAbs).toBe(215);
+    expect(result.gimbalPitchDeg).toBe(-35);
+    expect(result.createdAt).toBe('2026-08-14T10:22:31+02:00');
+  });
+
+  it.for([
+    {
+      name: 'JPEG with XMP (0, 0) and non-GPS metadata',
+      bytes: () =>
+        buildJpeg([
+          app1Exif({ make: 'DJI', model: 'FC4382', width: 4000, height: 3000 }),
+          app1Xmp(`<x:xmpmeta xmlns:x="adobe:ns:meta/">
+            <rdf:Description xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+              xmp:CreateDate="2026-08-14T10:22:31+02:00"
+              drone-dji:GpsLatitude="0"
+              drone-dji:GpsLongitude="0"
+              drone-dji:AbsoluteAltitude="+150.0"
+              drone-dji:RelativeAltitude="+12.5"
+              drone-dji:GimbalYawDegree="-10.0"
+              drone-dji:GimbalPitchDegree="-25.0" />
+          </x:xmpmeta>`),
+        ]),
+      expectedSource: 'xmp' as const,
+      expectedCreatedAt: '2026-08-14T10:22:31+02:00',
+      expectedAltRel: 12.5,
+      expectedAltAbs: 150,
+    },
+    {
+      name: 'DNG with XMP (0, 0) and EXIF (0, 0)',
+      bytes: () =>
+        buildTiff({
+          xmpXml: `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+            <rdf:Description xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+              xmp:CreateDate="2026-08-14T10:25:00+02:00"
+              drone-dji:GpsLatitude="0"
+              drone-dji:GpsLongitude="0"
+              drone-dji:RelativeAltitude="+8.0" />
+          </x:xmpmeta>`,
+          lat: [0, 0, 0],
+          latRef: 'N',
+          lng: [0, 0, 0],
+          lngRef: 'E',
+          alt: 120,
+          altRef: 0,
+        }),
+      expectedSource: 'xmp' as const,
+      expectedCreatedAt: '2026-08-14T10:25:00+02:00',
+      expectedAltRel: 8,
+      expectedAltAbs: 120,
+    },
+    {
+      name: 'JPEG with EXIF (0, 0) and timestamp',
+      bytes: () =>
+        buildJpeg([
+          app1Exif({
+            lat: [0, 0, 0],
+            latRef: 'N',
+            lng: [0, 0, 0],
+            lngRef: 'E',
+            alt: 95,
+            altRef: 0,
+            dateTimeOriginal: '2026:07:20 09:15:00',
+          }),
+        ]),
+      expectedSource: 'exif' as const,
+      expectedCreatedAt: '2026-07-20T09:15:00',
+      expectedAltRel: null,
+      expectedAltAbs: 95,
+    },
+    {
+      name: 'JPEG with non-GPS XMP metadata and no GPS tags',
+      bytes: () =>
+        buildJpeg([
+          app1Xmp(`<x:xmpmeta xmlns:x="adobe:ns:meta/">
+            <rdf:Description xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+              xmp:CreateDate="2026-08-14T10:30:00Z"
+              drone-dji:RelativeAltitude="+15.0"
+              drone-dji:GimbalPitchDegree="-45.0" />
+          </x:xmpmeta>`),
+        ]),
+      expectedSource: 'xmp' as const,
+      expectedCreatedAt: '2026-08-14T10:30:00Z',
+      expectedAltRel: 15,
+      expectedAltAbs: null,
+    },
+  ])('returns null coordinates while preserving metadata for $name', ({
+    bytes,
+    expectedSource,
+    expectedCreatedAt,
+    expectedAltRel,
+    expectedAltAbs,
+  }) => {
+    const result = parsePhotoTelemetry(bytes());
+    expect(result.source).toBe(expectedSource);
+    expect(result.lat).toBeNull();
+    expect(result.lng).toBeNull();
+    expect(result.createdAt).toBe(expectedCreatedAt);
+    expect(result.altRel).toBe(expectedAltRel);
+    expect(result.altAbs).toBe(expectedAltAbs);
+  });
+
+  it('keeps real coordinates on the equator or prime meridian when the other axis is non-zero', () => {
+    const equator = buildJpeg([app1Xmp('<x drone-dji:GpsLatitude="0" drone-dji:GpsLongitude="16.3738"/>')]);
+    expect(parsePhotoTelemetry(equator)).toMatchObject({ source: 'xmp', lat: 0, lng: 16.3738 });
+
+    const meridian = buildJpeg([app1Xmp('<x drone-dji:GpsLatitude="48.2082" drone-dji:GpsLongitude="0"/>')]);
+    expect(parsePhotoTelemetry(meridian)).toMatchObject({ source: 'xmp', lat: 48.2082, lng: 0 });
+  });
+
   it('throws a clear error for non-JPEG/DNG input', () => {
     expect(() => parsePhotoTelemetry(Buffer.from('not a jpeg'))).toThrow(/not a valid JPEG, MPO, or DNG file/);
   });

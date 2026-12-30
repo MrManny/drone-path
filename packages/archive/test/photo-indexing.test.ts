@@ -8,11 +8,11 @@ import { projectGroundFootprint } from 'drone-path-core/ground-footprint';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import { measureContinuousPointShots } from '../src/gaze.js';
 import type { GazeSample } from '../src/gaze.js';
-import { inspectClipInput } from '../src/indexed-scan.js';
+import { inspectClipInput, scanArchive } from '../src/indexed-scan.js';
 import { findShotsAtPoint, listArchive, listArchiveFlights, nearArchive } from '../src/query.js';
 import { discoverRecordings, isPhoto, scanRecording } from '../src/scanner.js';
 import type { ScanRecord } from '../src/scanner.js';
-import { ARCHIVE_SCHEMA_VERSION, ArchiveStore, CLIP_FINGERPRINT_VERSION } from '../src/store.js';
+import { ARCHIVE_SCHEMA_VERSION, ArchiveStore, CLIP_FINGERPRINT_VERSION, archiveClipKey } from '../src/store.js';
 import type { ClipUpdate } from '../src/store.js';
 
 afterEach(cleanupTmpDirs);
@@ -162,6 +162,43 @@ describe('photo indexing and querying', () => {
     expect(record.error).toBeNull();
   });
 
+  it('marks DJI photos with (0, 0) XMP as no-gps while preserving metadata and without emitting gaze', async () => {
+    const dir = tmpDir();
+    const photoPath = path.join(dir, 'NO_LOCK.JPG');
+    writeFileSync(photoPath, makeDjiPhoto(0, 0, 60));
+    const onGaze = vi.fn();
+    const onTrack = vi.fn();
+
+    const record = await scanRecording(photoPath, {
+      tools: { ffmpeg: 'missing', ffprobe: 'missing' },
+      onGaze,
+      onTrack,
+    });
+
+    expect(record.mediaType).toBe('photo');
+    expect(record.status).toBe('no-gps');
+    expect(record.error).toBeNull();
+    expect(record.cameraCreationTime).toBe('2026-06-15T12:30:00Z');
+    expect(record.photo).toEqual({
+      altAbs: 160,
+      altRel: 60,
+      gimbalYawDeg: 0,
+      gimbalPitchDeg: -90,
+      gimbalRollDeg: 0,
+    });
+    expect(record.telemetry).toEqual({
+      source: 'xmp',
+      method: 'photo-xmp',
+      fixCount: 0,
+      noLock: 1,
+      trackDistanceM: 0,
+    });
+    expect(record.bbox).toBeNull();
+    expect(record.track).toEqual([]);
+    expect(onGaze).not.toHaveBeenCalled();
+    expect(onTrack).toHaveBeenCalledWith(photoPath, []);
+  });
+
   it('migrates an existing v10 video-only archive to v11 with mediaType video', () => {
     const dir = tmpDir();
     const dbPath = path.join(dir, 'archive.db');
@@ -281,13 +318,95 @@ describe('photo indexing and querying', () => {
 
     const store = new ArchiveStore(dbPath);
     try {
-      expect(ARCHIVE_SCHEMA_VERSION).toBe(11);
+      expect(ARCHIVE_SCHEMA_VERSION).toBe(12);
       const clips = listArchive(store);
       expect(clips).toHaveLength(1);
       expect(clips[0].mediaType).toBe('video');
       expect(listArchive(store, { mediaType: 'photo' })).toHaveLength(0);
     } finally {
       store.close();
+    }
+  });
+
+  it('cleans up cached v11 (0, 0) photo rows during migration and re-indexes them on rescan', async () => {
+    const dir = tmpDir();
+    const dbPath = path.join(dir, 'archive.db');
+    const noLockPhoto = path.join(dir, 'DJI_0001.JPG');
+    const validPhoto = path.join(dir, 'DJI_0002.JPG');
+    writeFileSync(noLockPhoto, makeDjiPhoto(0, 0, 60));
+    writeFileSync(validPhoto, makeDjiPhoto(37.7749, -122.4194, 60));
+
+    const getTools = vi.fn(async () => ({ ffmpeg: 'missing', ffprobe: 'missing' }));
+    await scanArchive([dir], { db: dbPath, getTools });
+
+    // Simulate a legacy v11 archive that cached the (0, 0) photo as ok with Null Island coordinates.
+    const key = archiveClipKey(noLockPhoto);
+    const raw = new DatabaseSync(dbPath);
+    try {
+      raw.function('clip_basename', { deterministic: true }, (file) =>
+        typeof file === 'string' ? path.basename(file) : null);
+      const legacyRecord = makeRecord(noLockPhoto, 0, 0, 'photo');
+      const gaze = makeGazeSample(0, 0, 0);
+      raw.prepare(`
+        UPDATE clips SET
+          min_lat = 0, min_lon = 0, max_lat = 0, max_lon = 0,
+          schema_version = ?,
+          overview_json = ?,
+          record_json = ?
+        WHERE clip_key = ?
+      `).run(
+        CLIP_FINGERPRINT_VERSION,
+        JSON.stringify([[{ tSec: 0, lat: 0, lon: 0 }]]),
+        JSON.stringify(legacyRecord),
+        key,
+      );
+      raw.prepare('INSERT INTO clip_samples VALUES (?, 0, 0, 0, 0, 0)').run(key);
+      raw.prepare('INSERT INTO clip_gaze VALUES (?, -0.01, 0.01, -0.01, 0.01, ?, 1)').run(key, JSON.stringify([gaze]));
+      raw.exec('PRAGMA user_version = 11');
+    } finally {
+      raw.close();
+    }
+
+    const store = new ArchiveStore(dbPath);
+    try {
+      store.updateClipTags(key, 'add', ['Indoor']);
+      const clips = listArchive(store);
+      const cleaned = clips.find((c) => c.path === noLockPhoto)!;
+      const kept = clips.find((c) => c.path === validPhoto)!;
+      expect(cleaned.status).toBe('no-gps');
+      expect(cleaned.bbox).toBeNull();
+      expect(cleaned.track).toEqual([]);
+      expect(cleaned.telemetry).toEqual({
+        source: 'xmp',
+        method: 'photo-xmp',
+        fixCount: 0,
+        noLock: 1,
+        trackDistanceM: 0,
+      });
+      expect(cleaned.cameraCreationTime).toBe('2026-06-15T12:30:00Z');
+      expect(cleaned.tags).toEqual(['Indoor']);
+      expect(kept.status).toBe('ok');
+      expect(kept.bbox).toEqual({ minLat: 37.7749, maxLat: 37.7749, minLon: -122.4194, maxLon: -122.4194 });
+      expect(listArchive(store, { bbox: { minLat: -1, maxLat: 1, minLon: -1, maxLon: 1 } })).toEqual([]);
+      expect(nearArchive(store, { lat: 0, lon: 0 }, { radiusM: 1000, includeGaze: true })).toEqual([]);
+      expect(store.snapshot().clips.find((c) => c.key === key)?.fingerprint.schemaVersion).toBe(0);
+    } finally {
+      store.close();
+    }
+
+    // Rescanning updates the cleaned photo's fingerprint back to current without touching valid clips.
+    const rescanned = await scanArchive([dir], { db: dbPath, getTools });
+    expect(rescanned.find((c) => c.path === noLockPhoto)).toMatchObject({
+      status: 'no-gps',
+      bbox: null,
+      track: [],
+    });
+    const verify = new ArchiveStore(dbPath);
+    try {
+      expect(verify.snapshot().clips.find((c) => c.key === key)?.fingerprint.schemaVersion)
+        .toBe(CLIP_FINGERPRINT_VERSION);
+    } finally {
+      verify.close();
     }
   });
 

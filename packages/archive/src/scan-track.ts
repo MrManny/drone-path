@@ -1,5 +1,5 @@
 import { decimateTrack } from 'drone-path-core/decimate';
-import { haversineM } from 'drone-path-core/geo';
+import { haversineM, isGpsFix } from 'drone-path-core/geo';
 import type { Bbox, LatLon } from 'drone-path-core/geo';
 import type { TrackRecord } from 'drone-path-core/track';
 
@@ -71,7 +71,14 @@ export function summarizeTrack(records: readonly TrackRecord[], onTrack?: (segme
   let fixCount = 0;
 
   for (const { lat, lng, tSec } of records) {
-    if (lat === null || lat === undefined || lng === null || lng === undefined || !Number.isFinite(tSec)) {
+    if (
+      lat === null ||
+      lat === undefined ||
+      lng === null ||
+      lng === undefined ||
+      !isGpsFix(lat, lng) ||
+      !Number.isFinite(tSec)
+    ) {
       if (segment.length > 0) segments.push(segment);
       segment = [];
       continue;
