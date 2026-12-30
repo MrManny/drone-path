@@ -79,7 +79,7 @@ export function AtlasFilterPopover({
   return (
     <div
       ref={panelRef}
-      className="atlas-filter-popover"
+      className="popover-surface atlas-filter-popover"
       role="dialog"
       aria-label={t('atlasToolbar.filterPopoverLabel')}
     >
