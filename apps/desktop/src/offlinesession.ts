@@ -106,7 +106,14 @@ function buildOfflineTelemetry(
   headingDeg: readonly number[],
   frameCount: number,
   fps: number,
-): { telemetry: TelemetryDocumentInput; track: TrackStream } | null {
+  photo?: {
+    altAbs?: number | null;
+    altRel?: number | null;
+    gimbalYawDeg?: number | null;
+    gimbalPitchDeg?: number | null;
+  } | null,
+  isPhoto = false,
+): { telemetry: TelemetryDocumentInput | null; track: TrackStream } | null {
   if (frameCount === 0) return null;
   const source: 'srt' | 'cammeta' = sourceRaw === 'srt' ? 'srt' : 'cammeta';
   const frames: TelemetryFrameInput[] = Array.from({ length: frameCount }, () => ({
@@ -122,23 +129,38 @@ function buildOfflineTelemetry(
     }
     for (const pt of seg) {
       if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) continue;
-      records.push({ tSec: pt.tSec, lat: pt.lat, lng: pt.lon });
+      records.push({
+        tSec: pt.tSec,
+        lat: pt.lat,
+        lng: pt.lon,
+        ...(isPhoto && photo
+          ? {
+              altAbs: photo.altAbs ?? null,
+              altRel: photo.altRel ?? null,
+              gimbalYawDeg: photo.gimbalYawDeg ?? null,
+              gimbalPitchDeg: photo.gimbalPitchDeg ?? null,
+            }
+          : {}),
+      });
       const idx = Math.max(0, Math.min(frameCount - 1, Math.round(pt.tSec * fps)));
       frames[idx] = { lat: pt.lat, lng: pt.lon };
     }
   }
   if (records.length === 0) return null;
+  const track: TrackStream = {
+    records,
+    fpsValue: fps,
+    frameCount,
+  };
+  if (isPhoto) {
+    return { telemetry: null, track };
+  }
   const telemetry: TelemetryDocumentInput = {
     source,
     headingMode: 'cog',
     frameCount,
     frames,
     headingDeg,
-  };
-  const track: TrackStream = {
-    records,
-    fpsValue: fps,
-    frameCount,
   };
   return { telemetry, track };
 }
@@ -187,7 +209,7 @@ export function loadOfflineArchiveSession(
   const bbox = record.bbox ?? bboxOfPoints(points);
 
   let scene = null;
-  let telemetryExport: { telemetry: TelemetryDocumentInput; track: TrackStream } | null = null;
+  let telemetryExport: { telemetry: TelemetryDocumentInput | null; track: TrackStream } | null = null;
   if (bbox && points.length > 0) {
     const channels = interpolateOfflineChannels(points, frames, fps);
     const pageOpts = planPageOpts({
@@ -204,6 +226,8 @@ export function loadOfflineArchiveSession(
       channels.headingDeg,
       frames,
       fps,
+      record.photo ?? null,
+      record.mediaType === 'photo',
     );
   }
 

@@ -522,7 +522,7 @@ export function PlayerStage({
           </div>
         </section>
       ) : null}
-      {!showRail && !isPhoto && onExpandRail ? (
+      {!showRail && onExpandRail ? (
         <button
           type="button"
           className="player-rail-expand-btn"

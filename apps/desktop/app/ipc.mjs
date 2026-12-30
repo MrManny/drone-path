@@ -279,13 +279,18 @@ function formatFilters(formats, targetFormat, t) {
  */
 function registerTrackHandlers(controller, devUrl, log) {
   handle(devUrl, IPC_INVOKE_CHANNELS.pickTrackOutput, async () => {
-    const { defaultPath, t } = controller.beginTrackPick();
+    const {
+      defaultPath,
+      formats = TRACK_FORMAT_VALUES,
+      defaultFormat = 'json',
+      t,
+    } = controller.beginTrackPick();
     const result = await pickSavePath(controller, {
       title: t('native.exportTelemetry'),
       defaultPath,
-      filters: formatFilters(TRACK_FORMAT_VALUES, 'json', t),
-      extensions: [...TRACK_FORMAT_VALUES],
-      defaultExtension: 'json',
+      filters: formatFilters(formats, defaultFormat, t),
+      extensions: [...formats],
+      defaultExtension: defaultFormat,
     });
     if (result.ok) controller.approveTrackOut(result.path);
     return result;

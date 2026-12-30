@@ -116,8 +116,13 @@ export function PlayerPane({
       setRailState({ open: false, tab: 'shots' });
     }
   }
+  const isPhoto = session.mediaType === 'photo';
   const activeRailTab: PlayerRailTab =
-    railState.tab === 'map' && !showMapTab ? 'shots' : railState.tab;
+    railState.tab === 'map' && !showMapTab
+      ? 'shots'
+      : isPhoto && railState.tab === 'studio'
+        ? 'shots'
+        : railState.tab;
   const handleSelectRailTab = useCallback((tab: PlayerRailTab) => {
     setRailState({ open: true, tab });
   }, []);
@@ -307,9 +312,9 @@ export function PlayerPane({
     </>
   );
 
-  const isPhoto = session.mediaType === 'photo';
-  const railOpen = isPhoto ? hasMap && effectiveMapMode === 'sidebar' : railState.open;
-  const activeInspectorTab: PlayerInspectorTab = activeRailTab === 'studio' ? 'studio' : 'shots';
+  const railOpen = railState.open;
+  const activeInspectorTab: PlayerInspectorTab =
+    !isPhoto && activeRailTab === 'studio' ? 'studio' : 'shots';
 
   return (
     <div ref={rootRef} className="explorer-player" style={view.mainStyle}>
@@ -341,22 +346,21 @@ export function PlayerPane({
             }
             railOpen={railOpen}
             railHeader={
-              !isPhoto ? (
-                <PlayerRightRailHeader
-                  activeTab={activeRailTab}
-                  showMapTab={showMapTab}
-                  onSelectTab={handleSelectRailTab}
-                  hasMap={hasMap}
-                  mapMode={mapMode}
-                  effectiveMapMode={effectiveMapMode}
-                  narrowWindow={narrowWindow}
-                  onChangeMapMode={onChangeMapMode}
-                  onCollapseRail={handleCollapseRail}
-                />
-              ) : undefined
+              <PlayerRightRailHeader
+                activeTab={activeRailTab}
+                showMapTab={showMapTab}
+                isPhoto={isPhoto}
+                onSelectTab={handleSelectRailTab}
+                hasMap={hasMap}
+                mapMode={mapMode}
+                effectiveMapMode={effectiveMapMode}
+                narrowWindow={narrowWindow}
+                onChangeMapMode={onChangeMapMode}
+                onCollapseRail={handleCollapseRail}
+              />
             }
             railContent={
-              !isPhoto && activeRailTab !== 'map' ? (
+              activeRailTab !== 'map' ? (
                 <PlayerInspector
                   key={session.filePath}
                   session={session}
@@ -376,8 +380,8 @@ export function PlayerPane({
                 />
               ) : undefined
             }
-            mapHiddenInRail={!isPhoto && activeRailTab !== 'map'}
-            onExpandRail={isPhoto ? undefined : handleExpandRail}
+            mapHiddenInRail={activeRailTab !== 'map'}
+            onExpandRail={handleExpandRail}
           />
           {!isPhoto ? (
             <TimelinePanel

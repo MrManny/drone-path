@@ -108,7 +108,12 @@ export function PlayerInspector({
       label: shotLabel(shot.type, t),
     }));
 
+  const isPhoto = session.mediaType === 'photo';
   const hasTelemetry = session.scene !== null;
+  const photoDimensionsDisplay =
+    session.video.width > 0 && session.video.height > 0
+      ? `${session.video.width}×${session.video.height}`
+      : '—';
   const fpsDisplay =
     session.video.fps > 0
       ? Number.isInteger(session.video.fps)
@@ -147,7 +152,39 @@ export function PlayerInspector({
       ) : null}
 
       <div className={styles.body} role="tabpanel">
-        {tab === 'shots' ? (
+        {isPhoto ? (
+          <section className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <h3 className={styles.sectionTitle}>{t('playerInspector.photoTelemetryTitle')}</h3>
+            </div>
+            <div className={styles.telemetryGrid}>
+              <div className={styles.statCard}>
+                <span className={styles.statLabel}>{t('playerInspector.altitude')}</span>
+                <span className={styles.statValue}>
+                  {formatArchiveAltitude(session.maxAltitudeM, t)}
+                </span>
+              </div>
+              <div className={styles.statCard}>
+                <span className={styles.statLabel}>{t('playerInspector.photoDimensions')}</span>
+                <span className={styles.statValue}>{photoDimensionsDisplay}</span>
+              </div>
+            </div>
+            {onExportTelemetry ? (
+              <button
+                type="button"
+                className={styles.exportCard}
+                disabled={!hasTelemetry}
+                onClick={onExportTelemetry}
+              >
+                <span className={styles.exportCardText}>
+                  <span className={styles.exportCardTitle}>{t('playerInspector.exportPhotoTrack')}</span>
+                  <span className={styles.exportCardSub}>{t('playerInspector.exportPhotoTrackSub')}</span>
+                </span>
+                <Download size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+          </section>
+        ) : tab === 'shots' ? (
           <>
             <section className={styles.section}>
               <div className={styles.sectionHeader}>

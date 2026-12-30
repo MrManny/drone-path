@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { LatLon } from 'drone-path-core/geo';
+import { TRACK_FORMAT_VALUES } from 'drone-path-core/track-format';
 import {
   parseExportRequest,
   parseSettingsPatch,
@@ -159,7 +160,12 @@ export interface IpcController {
   retryBatchRenderItem(itemId: unknown): void;
   clearBatchRenderQueue(): void;
   getRenderQueue(): RenderQueueStateDto;
-  beginTrackPick(): { defaultPath: string; t: Translate };
+  beginTrackPick(): {
+    defaultPath: string;
+    formats: readonly (typeof TRACK_FORMAT_VALUES)[number][];
+    defaultFormat: (typeof TRACK_FORMAT_VALUES)[number];
+    t: Translate;
+  };
   approveTrackOut(outPath: string): void;
   saveTrack(raw: unknown): string;
   beginStillFramePick(): { defaultPath: string; t: Translate };
@@ -591,15 +597,30 @@ export function createShellController(options: ShellControllerOptions): ShellCon
         ? renderQueue.state()
         : { running: false, canceling: false, outDir: null, items: [] };
     },
-    beginTrackPick(): { defaultPath: string; t: Translate } {
+    beginTrackPick(): {
+      defaultPath: string;
+      formats: readonly (typeof TRACK_FORMAT_VALUES)[number][];
+      defaultFormat: (typeof TRACK_FORMAT_VALUES)[number];
+      t: Translate;
+    } {
       outputs.clearPendingTrack();
       const video = requireVideo();
+      const exportDefault = exportDefaultFor(video);
+      if (session?.getSession()?.mediaType === 'photo') {
+        return {
+          defaultPath: path.join(path.dirname(exportDefault), `${videoBaseName(video)}.gpx`),
+          formats: TRACK_FORMAT_VALUES.filter((format) => format !== 'json'),
+          defaultFormat: 'gpx',
+          t: currentTranslator(),
+        };
+      }
       // The export dialog's default folder, named after the recording
       // (<basename>.telemetry.json); the typed name selects the format by its
       // extension, with the telemetry document as the bare-name default.
-      const exportDefault = exportDefaultFor(video);
       return {
         defaultPath: path.join(path.dirname(exportDefault), `${videoBaseName(video)}.telemetry.json`),
+        formats: TRACK_FORMAT_VALUES,
+        defaultFormat: 'json',
         t: currentTranslator(),
       };
     },
