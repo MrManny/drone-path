@@ -579,6 +579,9 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .player-rail-tabs {
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
   flex: 1 1 auto;
   display: inline-flex;
   align-items: flex-end;
@@ -597,7 +600,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   min-height: 30px;
   padding: 0 11px;
   border: 1px solid transparent;
-  border-bottom: 0;
+  border-bottom: 1px solid var(--hairline);
   border-radius: var(--radius-control) var(--radius-control) 0 0;
   background: transparent;
   color: var(--text-3);
@@ -614,12 +617,9 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--surface-1) 50%, transparent);
 }
 .player-rail-tab[aria-selected='true'] {
-  position: relative;
-  z-index: 1;
-  margin-bottom: -1px;
-  padding-bottom: 1px;
   background: var(--surface-1);
   border-color: var(--hairline);
+  border-bottom-color: var(--surface-1);
   color: var(--text);
 }
 .player-rail-layout-menu {
