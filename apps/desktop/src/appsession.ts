@@ -38,7 +38,7 @@ import { loadTelemetrySamples } from 'drone-path-core/telemetry';
 import type { SourceSamples } from 'drone-path-core/telemetry';
 import { computeTelemetryIfFixed } from 'drone-path-core/telemetry-math';
 import { isPhoto } from 'drone-path-archive/scanner';
-import { readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
+import { photoTrackRecord, readPhotoTelemetry } from 'drone-path-core/photo-telemetry';
 import { isRecordingName } from 'drone-path-engine/recordings';
 import { replayAltitude } from './replayaltitude.js';
 import { reviewCamera } from './reviewcamera.js';
@@ -397,19 +397,7 @@ async function preparePhotoSession(
       },
     });
     const scene = buildSceneData(pageOpts, TILE_BASE);
-    const trackRecord: TrackRecord = {
-      tSec: 0,
-      lat: photo.lat,
-      lng: photo.lng,
-      altAbs: photo.altAbs,
-      altRel: photo.altRel,
-      gimbalYawDeg: photo.gimbalYawDeg,
-      gimbalPitchDeg: photo.gimbalPitchDeg,
-      gimbalRollDeg: photo.gimbalRollDeg,
-      yawDeg: photo.flightYawDeg,
-      pitchDeg: photo.flightPitchDeg,
-      rollDeg: photo.flightRollDeg,
-    };
+    const trackRecord = photoTrackRecord(photo);
     const cameraView = reviewCamera([trackRecord], scene.lat, scene.lon, 1, 1);
     return {
       session: {
