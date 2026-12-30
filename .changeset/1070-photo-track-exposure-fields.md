@@ -2,4 +2,4 @@
 "drone-path-desktop": patch
 ---
 
-Photo sessions now carry the exposure fields from photo metadata in their track records: telemetry document exports of photos report ISO and shutter time just like video exports, instead of silently omitting them.
+Photo track records now carry the ISO and shutter time from photo metadata instead of silently dropping them, so the desktop photo path produces the same record fields as the archive scan path. Photo sessions have no telemetry document, so telemetry-document exports remain unavailable for photos (unchanged).
