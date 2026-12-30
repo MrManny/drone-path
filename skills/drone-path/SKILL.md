@@ -50,8 +50,7 @@ Segment types are `takeoff`, `landing`, `hover`, `smooth-glide`, `orbit`,
 `startSec`–`endSec`, `smoothness`, `meanSpeedMps`, `meanYawRateDegPerSec`, and
 the recording under `clip` — enough to reject static or rotation-heavy material
 before extracting stills. All `archive export-*` commands accept the
-`archive list` filters except `--tag`; add `--redact-launch <m>` to track and
-HTML map exports to hide launch and landing locations. Use `--help` only for
+`archive list` filters except `--tag`. Use `--help` only for
 options not shown here.
 
 ### Find footage first

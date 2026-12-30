@@ -369,7 +369,6 @@ export interface ArchiveExportRequest {
   filters?: ArchiveQueryFilters;
   flightIds?: string[];
   clipPaths?: string[];
-  redactLaunchM?: number;
   includeGaze?: boolean;
   offline?: boolean;
 }

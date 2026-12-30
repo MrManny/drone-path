@@ -6,7 +6,7 @@
   meta stream exists. Empty telemetry from an existing stream is an extraction
   error.
 - Keep telemetry contracts, spatial/gaze math, flight grouping,
-  kinematic shot segmentation, launch redaction, track serialization (`.gpx`,
+  kinematic shot segmentation, track serialization (`.gpx`,
   `.geojson`, `.kml`, `.kmz`, telemetry `.json`), and NLE markers pure and
   independent of rendering, CLI options, and Electron.
 - Keep external-tool discovery and child-process execution here (`ffmpeg-tools.ts`,

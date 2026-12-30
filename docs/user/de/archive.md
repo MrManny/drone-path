@@ -115,8 +115,6 @@ Flugeinträge zeigen den Flug- oder Dateinamen, das Datum und die Tags. Über **
 
 Beim Spurexport erscheinen Fotos mit GPS-Daten als GPX-Wegpunkte oder GeoJSON-/KML-Punkte statt als Linien. Wähle auf der interaktiven HTML-Karte einen Fotomarker aus, um verfügbare Angaben wie Höhe und Gimbalwinkel zu sehen. **Kartenvideo…** erfordert ein Video.
 
-> Ein Flug mit nur einem Foto hat nur eine GPS-Position. Jeder Schutzradius über null um den Startpunkt entfernt diesen Punkt aus dem Export.
-
 Klappe einen Flug mit mehreren Clips auf, um einzelne Dateinamen, Laufzeiten, Streckenlängen und Statusanzeigen zu sehen. **Im Ordner anzeigen** markiert einen verfügbaren Clip im Dateimanager.
 
 Wähle für einen einzelnen Flug den Flug auf der Karte aus und öffne neben **In Prüfung öffnen** das Menü **Export**.
@@ -126,7 +124,7 @@ Wähle für einen einzelnen Flug den Flug auf der Karte aus und öffne neben **I
 
 Ohne GPS-Flugdaten sind beide Einträge und die Schaltfläche **Export** deaktiviert. Der Hinweis lautet *Keine GPS-Flugdaten*.
 
-Für Exporte mehrerer Flüge oder des gesamten Archivs wechsle oben zu **Teilen & Verbinden** (**Kombinierte Tracks exportieren**). Wähle den Umfang (alle Flüge, aktuelle Atlas-Ansicht, nach Tag oder ausgewählte Flüge), prüfe den ausgeblendeten Start-/Landebereich live auf der Karte und exportiere als GPX, GeoJSON, KML, KMZ oder interaktive HTML-Karte (`.html`). Weitere Angaben zu Formaten und Datenschutz findest du unter [Aufnahmebibliothek exportieren](cli.md#aufnahmebibliothek-exportieren).
+Für Exporte mehrerer Flüge oder des gesamten Archivs wechsle oben zu **Teilen & Verbinden** (**Kombinierte Tracks exportieren**). Wähle den Umfang (alle Flüge, aktueller Atlas-Filter, nach Tag oder ausgewählte Flüge), prüfe die ausgewählten Flüge live auf der Karte und exportiere als GPX, GeoJSON, KML, KMZ oder interaktive HTML-Karte (`.html`). Weitere Angaben zu Formaten findest du unter [Aufnahmebibliothek exportieren](cli.md#aufnahmebibliothek-exportieren).
 
 ## Offlinelaufwerke und fehlende Aufnahmen
 

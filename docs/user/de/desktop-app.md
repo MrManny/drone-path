@@ -20,7 +20,7 @@ Beide Exportbefehle und die drei Kartenmodi erfordern eine geöffnete Aufnahme m
 
 - **Atlas** — durchsuche deine Aufnahmebibliothek, filtere nach Tags, Datum oder Dauer und finde Clips über **Zielpunkt-Shots** im [Archiv](archive.md).
 - **Player** — sieh eine Aufnahme neben der synchronisierten 2D- oder 3D-Karte an, prüfe **Shots** und gestalte oder rendere Kartenvideos im **Map Studio**.
-- **Teilen & Verbinden** — exportiere kombinierte Tracks oder eigenständige HTML-Karten mit Live-Vorschau für ausgeblendete Start-/Landezonen oder richte MCP-Verbindungen für KI-Assistenten ein.
+- **Teilen & Verbinden** — exportiere kombinierte Tracks oder eigenständige HTML-Karten mit Live-Kartenvorschau oder richte MCP-Verbindungen für KI-Assistenten ein.
 
 Über **Ordner** rechts in der oberen Leiste verwaltest du überwachte Ordner aus jedem Arbeitsbereich heraus.
 

@@ -20,7 +20,7 @@ The top bar switches between three workspace modes:
 
 - **Atlas** — browse your indexed flight library, filter by tags or date/duration, and find clips by landmark in [Archive workspace](archive.md).
 - **Player** — watch a recording alongside its synchronized 2D or 3D flight map, inspect **Shots & Markers**, and configure or render map overlays in **Map Studio**.
-- **Share & Connect** — export combined tracks or standalone HTML maps with a live launch-privacy preview, or configure MCP connections for AI assistants.
+- **Share & Connect** — export combined tracks or standalone HTML maps with a live map preview, or configure MCP connections for AI assistants.
 
 The **Folders** control on the right side of the top bar shows your watched-folder count, flight/clip totals, and lets you add, rescan, or remove watched folders from any mode.
 
@@ -163,7 +163,7 @@ Open the **Studio** tab in the right rail (or **View → Map appearance…**) to
 
 Switch to **Share & Connect** in the top bar for multi-flight exports and AI assistant setup:
 
-- **Share Tracks:** Choose **All flights**, **Current Atlas view**, **By tag**, or **Selected flights**, adjust the launch-privacy redaction radius with a live map preview, and export combined tracks (GPX, GeoJSON, KML, KMZ) or a standalone interactive HTML map.
+- **Export Combined Tracks:** Choose **All flights**, **Current Atlas filter**, **By tag**, or **Selected flights**, preview the selected flights live on the map, and export combined tracks (GPX, GeoJSON, KML, KMZ) or a standalone interactive HTML map.
 - **Connect AI Assistants:** View ready-to-paste MCP server configuration for connecting local AI assistants to your recording library.
 
 ## Updates

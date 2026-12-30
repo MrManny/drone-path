@@ -63,7 +63,7 @@ it.each([
   expect(fs.readFileSync(out)).toEqual(bytes);
 });
 
-it('uses filtered clip selection but protects full-flight endpoints and removes identifying map fields', () => {
+it('exports filtered clip selections with gaze footprints and leaf clip labels', () => {
   const { dir, db } = fixture();
   const groups = listArchiveFlights(db);
   expect(groups.map(({ clips }) => clips.length)).toEqual([2, 1]);
@@ -75,18 +75,7 @@ it('uses filtered clip selection but protects full-flight endpoints and removes 
   expect(raw).not.toContain('DJI_0001.MP4');
   expect(raw).not.toContain('/private/');
   expect(raw).toContain('"gaze":[[');
-  exportArchiveMap(db, out, { filters, redactLaunchM: 100, includeGaze: true });
-  const text = fs.readFileSync(out, 'utf8');
-  expect(text).toContain('"track":[[{"lat":0,"lon":0.004}],[{"lat":0,"lon":0.02},{"lat":0,"lon":0.03}]]');
-  expect(text).toContain('"gaze":[]');
-  expect(text).not.toContain('DJI_0002.MP4');
-  expect(text).not.toContain('2025-01');
   expect(listArchiveFlights(db)).toEqual(groups);
-  exportArchiveTracks(db, path.join(dir, 'safe.geojson'), { filters, redactLaunchM: 100 });
-  const geojson = JSON.parse(fs.readFileSync(path.join(dir, 'safe.geojson'), 'utf8')) as {
-    features: { geometry: { coordinates: number[][][] } }[];
-  };
-  expect(geojson.features.map(({ geometry }) => geometry.coordinates)).toEqual([[[[0.004, 0], [0.004, 0]], [[0.02, 0], [0.03, 0]]]]);
 });
 
 it('exports all clips of selected flights and keeps an explicit empty selection empty', () => {
@@ -178,11 +167,6 @@ it('cuts dateline crossings into adjacent pieces in the exported tracks', () => 
   const kmlXml = fs.readFileSync(kml, 'utf8');
   expect(kmlXml).toContain('<coordinates>180,0,0 179.9,0,0 180,0,0</coordinates>');
   expect(kmlXml).toContain('<coordinates>-180,0,0 -179.9,0,0 -179.8,0,0</coordinates>');
-
-  exportArchiveTracks(db, geojson, { redactLaunchM: 100 });
-  expect(lines()).toEqual([
-    [[179.9, 0], [179.9, 0]], [[-179.9, 0], [-179.9, 0]],
-  ]);
 });
 
 it('exports matching archive shot segments as DaVinci Resolve CSV and FCPXML markers', () => {

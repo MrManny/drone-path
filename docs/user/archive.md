@@ -134,8 +134,6 @@ Flight cards show a flight name or filename, date, and tags. Open the **⋯** me
 
 Track exports represent geotagged photos as GPX waypoints or GeoJSON/KML points, not lines. On an interactive HTML map, select a photo marker to see available details such as altitude and gimbal angles. **Map video…** requires a video.
 
-> A flight containing just one photo has only one GPS position. Any positive launch redaction radius removes that point from the export.
-
 Expand a flight with multiple clips to see individual filenames, durations, track distances, and status badges. Use **Reveal in folder** beside an online clip to highlight it in your system file manager.
 
 For one flight, select it on the map and open the **Export** menu next to **Open in Review**:
@@ -145,13 +143,12 @@ For one flight, select it on the map and open the **Export** menu next to **Open
 
 Without GPS flight data, both items and the **Export** button itself are disabled with *No GPS flight data*.
 
-For multi-flight or archive-wide exports, switch to **Share & Connect** in the top bar (on the **Share Tracks** tab). Choose a scope (**All flights**, **Current Atlas view**, **By tag**, or **Selected flights**), preview the launch-privacy redaction zone live on the map, and export:
+For multi-flight or archive-wide exports, switch to **Share & Connect** in the top bar (on the **Export Combined Tracks** tab). Choose a scope (**All flights**, **Current Atlas filter**, **By tag**, or **Selected flights**), preview the selected flights live on the map, and export:
 
-- **Format:** Choose **GPX**, **GeoJSON**, **KML**, **KMZ**, or **Interactive HTML map (.html)**.
-- **Launch-privacy redaction:** Trims geometry within the selected radius in meters (default `500 m`) around each exported flight's first and last indexed GPS fixes. For HTML maps, enabling launch redaction also omits camera footprints and clip labels.
-- **HTML map options:** Toggle **Include camera view** (disabled while launch redaction is on) and **Offline map (no online basemaps)** to block external tile requests.
+- **Format:** Choose **GPX**, **GeoJSON**, **KML**, **KMZ**, or **Standalone Web Map (.html)**.
+- **HTML map options:** Toggle **Camera view cones** and **Offline-only** to block external tile requests.
 
-After you choose a destination, progress appears while the export runs. Then click **Reveal in folder** to open the exported file's location. See [Export the recording library](cli.md#export-the-recording-library) for full format and redaction policy details.
+After you choose a destination, progress appears while the export runs. Then click **Reveal in folder** to open the exported file's location. See [Export the recording library](cli.md#export-the-recording-library) for full format details.
 
 ## Offline drives and missing recordings
 

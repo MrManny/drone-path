@@ -12,7 +12,7 @@ Descarga el instalador o ejecutable portátil de Windows o la AppImage de Linux 
 
 ## Modos del espacio de trabajo
 
-La barra superior alterna entre tres modos: **Atlas** (biblioteca de vuelos y **Tomas del punto**), **Reproductor** (vídeo y mapa sincronizados, **Tomas** y **Map Studio**) y **Compartir y conectar** (exportación combinada de rutas/HTML con vista previa de privacidad y configuración MCP para asistentes de IA). El control **Carpetas** a la derecha gestiona las carpetas vigiladas desde cualquier modo.
+La barra superior alterna entre tres modos: **Atlas** (biblioteca de vuelos y **Tomas del punto**), **Reproductor** (vídeo y mapa sincronizados, **Tomas** y **Map Studio**) y **Compartir y conectar** (exportación combinada de rutas/HTML con vista previa del mapa y configuración MCP para asistentes de IA). El control **Carpetas** a la derecha gestiona las carpetas vigiladas desde cualquier modo.
 
 ## Idioma
 
