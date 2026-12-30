@@ -17,6 +17,19 @@ function okFetch() {
   return vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
 }
 
+/** Stub fetch to record request start times; returns the recorded starts. */
+function stubTimedFetch(status = 200): number[] {
+  const starts: number[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      starts.push(Date.now());
+      return new Response(new Uint8Array([1]), { status });
+    }),
+  );
+  return starts;
+}
+
 async function rejected(promise: Promise<unknown>): Promise<Error> {
   const error: unknown = await promise.then(
     () => null,
@@ -201,14 +214,7 @@ describe('createTileTraffic ensure', () => {
   it('paces topo request starts at 2.0 per second', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
-    const starts: number[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        starts.push(Date.now());
-        return new Response(new Uint8Array([1]), { status: 200 });
-      }),
-    );
+    const starts = stubTimedFetch();
     const traffic = createTileTraffic(dir);
 
     const pending = [0, 1, 2, 3].map((y) => traffic.ensure('topo', { z: 1, x: 0, y }));
@@ -224,14 +230,7 @@ describe('createTileTraffic ensure', () => {
   it('downloads satellite tiles with higher CDN concurrency than topo', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
-    const starts: number[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        starts.push(Date.now());
-        return new Response(new Uint8Array([1]), { status: 200 });
-      }),
-    );
+    const starts = stubTimedFetch();
     const traffic = createTileTraffic(dir);
 
     const pending = [0, 1, 2, 3, 4, 5, 6, 7].map((y) =>
@@ -249,14 +248,7 @@ describe('createTileTraffic ensure', () => {
   it('paces retries at the same polite rate', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
-    const starts: number[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        starts.push(Date.now());
-        return new Response('nope', { status: 500 });
-      }),
-    );
+    const starts = stubTimedFetch(500);
     const traffic = createTileTraffic(dir);
 
     const pending = traffic.ensure('satellite', { z: 1, x: 0, y: 0 });
@@ -435,14 +427,7 @@ describe('createTileTraffic stream', () => {
   it('keeps topo on-demand and pre-warm starts inside one 2.0/s budget', async () => {
     vi.useFakeTimers();
     const dir = tmpDir();
-    const starts: number[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        starts.push(Date.now());
-        return new Response(new Uint8Array([1]), { status: 200 });
-      }),
-    );
+    const starts = stubTimedFetch();
     const traffic = createTileTraffic(dir);
 
     const warm = traffic.stream({ style: 'topo', tiles: [T0, T1, T2] });

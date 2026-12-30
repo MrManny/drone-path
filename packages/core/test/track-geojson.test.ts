@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeGeoJson, serializeGeoJsonTracks } from '../src/track-geojson.js';
 import type { TrackSegment, TrackWaypoint } from '../src/track.js';
 import { buildTrack } from '../src/track.js';
-import { TRACK_GEOJSON_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
+import { TIMED_SEGMENT, TRACK_GEOJSON_GOLDEN, TRACK_ROWS } from '../../../test/fixtures/core.js';
 
 describe('serializeGeoJson', () => {
   it('matches the golden bytes for the two-segment fixture', () => {
@@ -29,20 +29,7 @@ describe('serializeGeoJson', () => {
   });
 
   it('writes coordinateProperties.times only when every vertex carries trustworthy UTC', () => {
-    const timed: TrackSegment = [
-      {
-        lat: 46.61307,
-        lon: 14.262388,
-        altM: 313.227,
-        timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 123),
-      },
-      {
-        lat: 46.613071,
-        lon: 14.262389,
-        altM: 313.427,
-        timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 156),
-      },
-    ];
+    const timed = TIMED_SEGMENT;
     const text = serializeGeoJson([timed]);
     const doc = JSON.parse(text) as {
       properties: { coordinateProperties: { times: string[][] } };

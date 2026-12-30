@@ -15,13 +15,10 @@ import {
 } from '../../ui/lib/stripreadout.js';
 import { SESSION, installResizeObserverStub } from './harness.js';
 
-const fakeScene = vi.hoisted((): Scene => ({
-  setFrame: vi.fn(() => Promise.resolve()),
-  relayout: vi.fn(),
-  update: vi.fn(() => Promise.resolve()),
-  ready: Promise.resolve(),
-  dispose: vi.fn(),
-}));
+const fakeScene = await vi.hoisted(async (): Promise<Scene> => {
+  const { createFakeScene } = await import('./harness.js');
+  return createFakeScene();
+});
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');

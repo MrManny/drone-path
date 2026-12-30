@@ -11,13 +11,10 @@ import type { PlayerViewControls } from '../../ui/hooks/usePlayerView.js';
 import { SESSION, installRafStub, installResizeObserverStub } from './harness.js';
 import { mountDesktopStyles } from './stylesheet.js';
 
-const fakeScene = vi.hoisted((): Scene => ({
-  setFrame: vi.fn(() => Promise.resolve()),
-  relayout: vi.fn(),
-  update: vi.fn(() => Promise.resolve()),
-  ready: Promise.resolve(),
-  dispose: vi.fn(),
-}));
+const fakeScene = await vi.hoisted(async (): Promise<Scene> => {
+  const { createFakeScene } = await import('./harness.js');
+  return createFakeScene();
+});
 
 vi.mock('../../ui/components/MapIsland.js', async () => {
   const { slotMapIslandMock } = await import('./harness.js');

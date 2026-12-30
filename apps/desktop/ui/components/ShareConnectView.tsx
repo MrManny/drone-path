@@ -404,7 +404,7 @@ export function ShareConnectView({
 
                 {openPopover === 'tag' ? (
                   <div
-                    className="share-scope-popover"
+                    className="popover-surface share-scope-popover"
                     role="listbox"
                     aria-label={t('shareConnect.chooseTagLabel')}
                   >
@@ -453,7 +453,7 @@ export function ShareConnectView({
 
                 {openPopover === 'selected' ? (
                   <div
-                    className="share-scope-popover share-scope-popover-flights"
+                    className="popover-surface share-scope-popover share-scope-popover-flights"
                     role="dialog"
                     aria-label={t('shareConnect.chooseFlightsLabel')}
                   >

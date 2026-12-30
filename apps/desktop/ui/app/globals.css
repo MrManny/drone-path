@@ -615,18 +615,12 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   margin-bottom: 3px;
 }
 .player-rail-layout-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 30px;
   height: 30px;
   min-height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-2);
-  cursor: pointer;
   transition:
     background-color var(--motion) var(--ease),
     color var(--motion) var(--ease);
@@ -665,19 +659,13 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   top: 16px;
   right: 16px;
   z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 30px;
   height: 30px;
   min-height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: var(--bar);
   color: var(--text-2);
   box-shadow: var(--shadow-float);
-  cursor: pointer;
   transition:
     background-color var(--motion) var(--ease),
     color var(--motion) var(--ease);
@@ -2930,18 +2918,12 @@ input[type='radio']:disabled {
 }
 .transport-still-btn,
 .transport-fullscreen-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 30px;
   height: 30px;
   min-height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
-  cursor: pointer;
 }
 .transport-still-btn:hover:not(:disabled),
 .transport-fullscreen-btn:hover:not(:disabled) {
@@ -4462,20 +4444,25 @@ button.desktop-mode-tab.is-active:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Persistent Folders Popover */
-.folders-popover {
+/* One floating popover surface for the folders, atlas-filter, and share-scope
+   popovers; each popover below keeps only its placement, size, and padding. */
+.popover-surface {
   position: absolute;
-  top: calc(100% + 8px);
   right: 0;
   z-index: 1450;
-  width: 380px;
-  max-width: calc(100vw - 24px);
-  padding: 14px;
   border-radius: var(--radius-panel);
   background: var(--surface-2);
   box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
+}
+
+/* Persistent Folders Popover */
+.folders-popover {
+  top: calc(100% + 8px);
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  padding: 14px;
   gap: 12px;
 }
 
@@ -4588,17 +4575,11 @@ button.desktop-mode-tab.is-active:focus-visible {
 }
 
 .folders-popover-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-3);
-  cursor: pointer;
 }
 .folders-popover-remove:hover {
   background: var(--surface-3);
@@ -5091,18 +5072,10 @@ button.atlas-availability-pill.is-active:hover:not(:disabled):not([aria-disabled
 
 /* Atlas Filter Popover */
 .atlas-filter-popover {
-  position: absolute;
   top: calc(100% + 6px);
-  right: 0;
-  z-index: 1450;
   width: 300px;
   max-width: calc(100vw - 24px);
   padding: 12px;
-  border-radius: var(--radius-panel);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-float);
-  display: flex;
-  flex-direction: column;
   gap: 10px;
 }
 
@@ -5119,17 +5092,11 @@ button.atlas-availability-pill.is-active:hover:not(:disabled):not([aria-disabled
 }
 
 .atlas-filter-popover-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-3);
-  cursor: pointer;
 }
 .atlas-filter-popover-close:hover {
   background: var(--surface-3);
@@ -6287,20 +6254,12 @@ button.share-scope-pill.is-active:hover:not(:disabled) {
 }
 
 .share-scope-popover {
-  position: absolute;
   top: calc(100% + 6px);
-  right: 0;
-  z-index: 1450;
   min-width: 220px;
   max-width: 320px;
   max-height: 280px;
   overflow-y: auto;
   padding: 6px;
-  border-radius: var(--radius-panel);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-float);
-  display: flex;
-  flex-direction: column;
   gap: 2px;
 }
 
@@ -6904,17 +6863,11 @@ button.share-format-card.is-selected:hover {
 }
 
 .share-dismiss-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-3);
-  cursor: pointer;
 }
 .share-dismiss-btn:hover {
   background: var(--surface-2);

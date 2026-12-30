@@ -16,6 +16,7 @@ import { parseKeyframeSpecs } from 'drone-path-core/keyframes';
 
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 import { main } from '../src/cli.js';
+import { captureExitCode, spyStderr, spyStdout } from './io-spies.js';
 
 vi.mock('drone-path-archive/indexed-scan');
 vi.mock('drone-path-archive/sharpness');
@@ -52,18 +53,11 @@ it.each([
 ])('rejects invalid tags in writes and filters', async (tag, message) => {
   const dir = fs.realpathSync(tmpDir());
   const db = path.join(dir, 'archive.sqlite');
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const priorExit = process.exitCode;
-  try {
-    for (const args of [['tag', 'add', path.join(dir, 'clip.mp4'), tag], ['list', '--tag', tag]]) {
-      stderr.mockClear();
-      process.exitCode = 0;
-      await main(['node', 'drone-path', 'archive', ...args, '--archive-db', db]);
-      expect(process.exitCode).toBe(1);
-      expect(stderr).toHaveBeenCalledWith(`[drone-path] ERROR: ${message}\n`);
-    }
-  } finally {
-    process.exitCode = priorExit;
+  const stderr = spyStderr();
+  for (const args of [['tag', 'add', path.join(dir, 'clip.mp4'), tag], ['list', '--tag', tag]]) {
+    stderr.mockClear();
+    expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', ...args, '--archive-db', db]))).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(`[drone-path] ERROR: ${message}\n`);
   }
 });
 
@@ -115,7 +109,7 @@ it('queries continuous shots-at matches offline from SQLite with filtering, sort
     ],
   }], [], [], []));
 
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const output = spyStdout();
   await main([
     'node', 'drone-path', 'archive', 'shots-at', '46.7554,14.4532',
     '--min-duration', '4', '--min-smoothness', '0.8', '--sort', 'closest-to-center',
@@ -151,7 +145,7 @@ it('routes archive scan to the scanner and sends lean NDJSON to stdout by defaul
     return [record];
   });
   const output = vi.spyOn(fs, 'writeSync').mockReturnValue(0);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const error = spyStderr();
   const before = process.listenerCount('SIGINT');
 
   await main([
@@ -189,7 +183,7 @@ it('supports --fields, --fields track, and --fields all on archive scan and reje
   };
   vi.mocked(scanArchive).mockResolvedValue([record]);
   const output = vi.spyOn(fs, 'writeSync').mockReturnValue(0);
-  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  spyStderr();
 
   await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'path,status,video.fps']);
   expect(scanArchive).toHaveBeenLastCalledWith(['dir1'], expect.objectContaining({ omitTracks: true }));
@@ -209,25 +203,16 @@ it('supports --fields, --fields track, and --fields all on archive scan and reje
   expect(scanArchive).toHaveBeenLastCalledWith(['dir1'], expect.objectContaining({ omitTracks: false }));
   expect(output.mock.calls).toEqual([[1, JSON.stringify(record) + '\n']]);
 
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const priorExit = process.exitCode;
-  try {
-    vi.mocked(scanArchive).mockClear();
-    process.exitCode = 0;
-    await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--fields', 'path']);
-    expect(process.exitCode).toBe(1);
-    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: --fields requires --json\n');
-    expect(scanArchive).not.toHaveBeenCalled();
+  const stderr = spyStderr();
+  vi.mocked(scanArchive).mockClear();
+  expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--fields', 'path']))).toBe(1);
+  expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: --fields requires --json\n');
+  expect(scanArchive).not.toHaveBeenCalled();
 
-    stderr.mockClear();
-    process.exitCode = 0;
-    await main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'availability']);
-    expect(process.exitCode).toBe(1);
-    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: unknown --fields field: availability\n');
-    expect(scanArchive).not.toHaveBeenCalled();
-  } finally {
-    process.exitCode = priorExit;
-  }
+  stderr.mockClear();
+  expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'availability']))).toBe(1);
+  expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: unknown --fields field: availability\n');
+  expect(scanArchive).not.toHaveBeenCalled();
 });
 
 it('routes archive analyze-sharpness with options and writes JSON summary to stdout', async () => {
@@ -250,8 +235,8 @@ it('routes archive analyze-sharpness with options and writes JSON summary to std
     },
   };
   vi.mocked(analyzeArchiveSharpness).mockResolvedValue(analysisResult);
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  const error = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = spyStdout();
+  const error = spyStderr();
   const before = process.listenerCount('SIGINT');
 
   await main([
@@ -278,17 +263,12 @@ it('routes archive analyze-sharpness with options and writes JSON summary to std
 });
 
 it.each(['', '0x1', '1.5'])('rejects --min-edge-coverage %j before analyzing', async (ratio) => {
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const priorExit = process.exitCode;
-  try {
-    process.exitCode = 0;
-    await main(['node', 'drone-path', 'archive', 'analyze-sharpness', 'clip.mp4', '--min-edge-coverage', ratio]);
-    expect(process.exitCode).toBe(1);
-    expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: expected a number between 0 and 1\n');
-    expect(analyzeArchiveSharpness).not.toHaveBeenCalled();
-  } finally {
-    process.exitCode = priorExit;
-  }
+  const stderr = spyStderr();
+  expect(await captureExitCode(() => main([
+    'node', 'drone-path', 'archive', 'analyze-sharpness', 'clip.mp4', '--min-edge-coverage', ratio,
+  ]))).toBe(1);
+  expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: expected a number between 0 and 1\n');
+  expect(analyzeArchiveSharpness).not.toHaveBeenCalled();
 });
 
 it('queries continuous shots-at matches offline from SQLite with filtering, sorting, and extract-frame compatibility', async () => {
@@ -339,7 +319,7 @@ it('queries continuous shots-at matches offline from SQLite with filtering, sort
     ],
   }], [], [], []));
 
-  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const output = spyStdout();
   await main([
     'node', 'drone-path', 'archive', 'shots-at', '46.7554,14.4532',
     '--min-duration', '4', '--min-smoothness', '0.8', '--sort', 'closest-to-center',

@@ -81,7 +81,7 @@ export function FoldersPopover({
   return (
     <div
       ref={panelRef}
-      className="folders-popover"
+      className="popover-surface folders-popover"
       role="dialog"
       aria-label={t('foldersPopover.title')}
     >

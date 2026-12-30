@@ -6,7 +6,7 @@ import type { VideoProbe } from 'drone-path-core/ffmpeg';
 import type { RecordingTelemetry } from 'drone-path-core/telemetry';
 import type { Telemetry } from 'drone-path-core/telemetry-math';
 import type { TelemetryDocumentInput, TelemetryFrameInput } from 'drone-path-core/telemetry-json';
-import type { TrackRecord } from 'drone-path-core/track';
+import type { TrackRecord, TrackSegment } from 'drone-path-core/track';
 import type { TrackExportInput } from 'drone-path-core/track-write';
 
 const tmpDirs: string[] = [];
@@ -140,6 +140,18 @@ export const TRACK_ROWS: TelemetryFrameInput[] = [
   { lat: null, lng: null },
   { lat: 46.613072, lng: 14.26239, gpsAltMm: 313527 },
   { lat: 46.613073, lng: 14.262391 },
+];
+
+/** Two-vertex segment where every vertex carries trustworthy UTC times. Do not mutate. */
+export const TIMED_SEGMENT: TrackSegment = [
+  { lat: 46.61307, lon: 14.262388, altM: 313.227, timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 123) },
+  { lat: 46.613071, lon: 14.262389, altM: 313.427, timeMs: Date.UTC(2026, 9, 17, 14, 30, 40, 156) },
+];
+
+/** Same geometry where the second vertex has no trustworthy UTC time. Do not mutate. */
+export const PARTIALLY_TIMED_SEGMENT: TrackSegment = [
+  TIMED_SEGMENT[0],
+  { lat: 46.613071, lon: 14.262389, altM: 313.427, timeMs: null },
 ];
 
 export function trackDocumentFixture(
