@@ -237,7 +237,11 @@ describe('3-mode Desktop shell & Atlas workspace (#876)', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Atlas' }));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open DJI_0010.MP4 in Review' })),
+      expect(document.activeElement).toBe(
+        within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', {
+          name: 'Open DJI_0010.MP4 in Review',
+        }),
+      ),
     );
   });
 

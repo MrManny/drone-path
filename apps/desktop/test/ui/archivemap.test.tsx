@@ -1205,4 +1205,41 @@ describe('ArchiveMap', () => {
     expect(leafletMock.L.polyline).toHaveBeenCalledTimes(3);
     expect(leafletMock.polylines).toEqual([first]);
   });
+
+  it('shows a collapsible large preview above the dock by default and lets users tuck and reopen it (#1084)', async () => {
+    const onOpenClip = vi.fn();
+    const flightsWithPoster: ArchiveFlightDto[] = [
+      {
+        ...FLIGHTS[0],
+        clips: [
+          { ...FLIGHTS[0].clips[0], posterId: 'aaaaaaaaaaaaaaaa' },
+          FLIGHTS[0].clips[1],
+        ],
+      },
+    ];
+    render(
+      <LibraryArchiveMap
+        flights={flightsWithPoster}
+        style="satellite"
+        selectedClipPath={'E:\\Flights\\DJI_0001.MP4'}
+        onSelectClip={vi.fn()}
+        onOpenClip={onOpenClip}
+      />,
+    );
+
+    await waitFor(() => expect(leafletMock.polylines).toHaveLength(2));
+
+    expect(document.querySelector('img')?.getAttribute('src')).toContain('aaaaaaaaaaaaaaaa');
+    fireEvent.click(screen.getByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
+    expect(onOpenClip).toHaveBeenCalledExactlyOnceWith('E:\\Flights\\DJI_0001.MP4');
+
+    const hideButtons = screen.getAllByRole('button', { name: 'Hide preview' });
+    fireEvent.click(hideButtons[0]);
+    expect(document.querySelector('img')).toBeNull();
+
+    const showToggle = screen.getByRole('button', { name: 'Show preview' });
+    expect(showToggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(showToggle);
+    expect(document.querySelector('img')?.getAttribute('src')).toContain('aaaaaaaaaaaaaaaa');
+  });
 });
