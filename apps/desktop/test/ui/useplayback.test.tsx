@@ -234,16 +234,16 @@ describe('usePlayback', () => {
     const { container } = render(<Harness telemetry={telemetry} onRender={renders} />);
     stubPlayback();
     const readout = () => container.querySelector('.map-strip-telemetry')?.textContent;
-    expect(readout()).toBe('Speed: 0.0 m/s · Altitude: 0 m');
+    expect(readout()).toBe('0.0 m/s · 0 m');
     const countAfterMount = renders.mock.calls.length;
 
     act(() => api.scrubTo(2));
     act(() => flushRaf());
-    expect(readout()).toBe('Speed: 2.5 m/s · Altitude: -4 m');
+    expect(readout()).toBe('2.5 m/s · -4 m');
 
     act(() => api.scrubTo(3));
     act(() => flushRaf());
-    expect(readout()).toBe('Altitude: 9 m');
+    expect(readout()).toBe('9 m');
     expect(renders.mock.calls.length).toBe(countAfterMount);
   });
 });

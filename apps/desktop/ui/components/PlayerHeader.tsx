@@ -4,15 +4,11 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Layers,
-  Map,
 } from 'lucide-react';
 
 import { leafName } from '../../shared/errors.js';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
-import type { ReviewMapMode } from '../lib/layout.js';
 import { useTranslation } from '../lib/i18n.js';
-import type { PlayerInspectorTab } from './PlayerInspector.js';
 import styles from './PlayerHeader.module.css';
 
 export interface PlayerHeaderProps {
@@ -21,13 +17,6 @@ export interface PlayerHeaderProps {
   flight?: ArchiveFlightDto | null;
   onReturnToAtlas?: () => void;
   onSelectClip?: (clipPath: string) => void;
-  mapMode: ReviewMapMode;
-  effectiveMapMode: ReviewMapMode;
-  narrowWindow: boolean;
-  hasMap: boolean;
-  onChangeMapMode?: (mode: ReviewMapMode) => void;
-  activeInspectorTab: PlayerInspectorTab | null;
-  onToggleInspectorTab?: (tab: PlayerInspectorTab) => void;
 }
 
 export function PlayerHeader({
@@ -36,13 +25,6 @@ export function PlayerHeader({
   flight = null,
   onReturnToAtlas,
   onSelectClip,
-  mapMode,
-  effectiveMapMode,
-  narrowWindow,
-  hasMap,
-  onChangeMapMode,
-  activeInspectorTab,
-  onToggleInspectorTab,
 }: PlayerHeaderProps) {
   const t = useTranslation();
   const clips = flight?.clips ?? [];
@@ -156,60 +138,6 @@ export function PlayerHeader({
             {fileName}
           </span>
         )}
-      </div>
-
-      <div className={styles.controls}>
-        {hasMap && onChangeMapMode ? (
-          <label
-            className={styles.layoutSelectWrap}
-            title={
-              narrowWindow && mapMode === 'sidebar'
-                ? t('playerHeader.sideBySideCollapsedHint')
-                : undefined
-            }
-          >
-            <Map size={14} aria-hidden="true" className={styles.layoutIcon} />
-            <select
-              className={styles.layoutSelect}
-              aria-label={t('playerHeader.mapLayout')}
-              value={effectiveMapMode}
-              onChange={(event) =>
-                onChangeMapMode(event.currentTarget.value as ReviewMapMode)
-              }
-            >
-              <option value="sidebar" disabled={narrowWindow}>
-                {t('playerHeader.sideBySide')}
-              </option>
-              <option value="pip">{t('playerHeader.pip')}</option>
-              <option value="off">{t('playerHeader.mapOff')}</option>
-            </select>
-          </label>
-        ) : null}
-
-        {onToggleInspectorTab ? (
-          <div className={styles.inspectorToggles}>
-            <button
-              type="button"
-              className={styles.inspectorToggle}
-              aria-expanded={activeInspectorTab === 'shots'}
-              aria-pressed={activeInspectorTab === 'shots'}
-              onClick={() => onToggleInspectorTab('shots')}
-            >
-              <Layers size={14} aria-hidden="true" />
-              <span>{t('playerHeader.shots')}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.inspectorToggle}
-              aria-expanded={activeInspectorTab === 'studio'}
-              aria-pressed={activeInspectorTab === 'studio'}
-              onClick={() => onToggleInspectorTab('studio')}
-            >
-              <Map size={14} aria-hidden="true" />
-              <span>{t('playerHeader.mapStudio')}</span>
-            </button>
-          </div>
-        ) : null}
       </div>
     </header>
   );

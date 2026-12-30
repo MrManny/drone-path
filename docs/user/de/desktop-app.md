@@ -45,13 +45,13 @@ Beim Öffnen einer Aufnahme wechselt die App in den **Player**, in dem die Drohn
 
 ### Layout wählen
 
-Wähle das Layout über die Auswahl in der Player-Kopfzeile oder unter **Ansicht → Kartenlayout**. Deine Wahl gilt für alle Aufnahmen, bis du die App schließt.
+Wähle das Layout über die Layout-Schaltfläche in der Seitenleiste (**Karte | Shots | Studio**) oder unter **Ansicht → Kartenlayout**. Deine Wahl gilt für alle Aufnahmen, bis du die App schließt.
 
-- **Nebeneinander** zeigt die Karte neben dem Video. Ziehe die Trennlinie oder fokussiere sie und drücke `Left`, `Right`, `Home` oder `End`, um die Kartengröße zu ändern.
+- **Nebeneinander** zeigt die Karte neben dem Video in der Seitenleiste. Ziehe die Trennlinie oder fokussiere sie und drücke `Left`, `Right`, `Home` oder `End`, um die Breite anzupassen.
 - **PiP** (Bild im Bild) legt die Karte als schwebendes Fenster über oder neben das Video. Ziehe den Verschiebegriff zum Bewegen, eine Kante oder Ecke zum Skalieren oder setze Position und Größe über die Zurücksetzen-Schaltfläche zurück.
 - **Aus** verbirgt die Karte.
 
-In beiden sichtbaren Layouts findest du unter der Karte **2D/3D** und **Kameraansicht**. In 2D änderst du mit **−** und **+** den Zoom um jeweils eine Stufe. Der Maßstabsbalken zeigt die Entfernung auf der Karte.
+In beiden sichtbaren Layouts schweben die Bedienelemente direkt auf der Karte: **2D/3D** oben links, **Kameraansicht** (Augensymbol) oben rechts, **+** / **−** unten rechts in 2D und eine kompakte Telemetrie-Anzeige unten links. Der Maßstabsbalken zeigt die Entfernung auf der Karte.
 
 Mit **Ansicht → Live-Telemetrie → Auf der Karte** erscheinen Kurs, Höhe und Tempo unter der Werkzeugleiste. Ein Strich kennzeichnet einen fehlenden Wert. Fehlen alle drei Werte oder ist die Live-Telemetrie ausgeschaltet, verschwindet die Zeile.
 
@@ -85,7 +85,7 @@ Die App schätzt Manöver anhand der Telemetrie.
 
 ### Kameraansicht
 
-Aktiviere **Kameraansicht** über das Kamerasymbol neben **2D/3D**. Die standardmäßig ausgeschaltete Funktion zeigt die Blickrichtung der Kamera in 2D und 3D in beiden Layouts. Die gedrückte Schaltfläche kennzeichnet die aktive Einblendung. Bewege den Mauszeiger darüber, um Details zur Schätzung zu sehen. Die Einstellung bleibt während der Sitzung beim Wechsel der Aufnahme oder zwischen **2D** und **3D** erhalten.
+Aktiviere **Kameraansicht** über das Augensymbol oben rechts auf der Karte. Die standardmäßig ausgeschaltete Funktion zeigt die Blickrichtung der Kamera in 2D und 3D in beiden Layouts. Die gedrückte Schaltfläche kennzeichnet die aktive Einblendung. Bewege den Mauszeiger darüber, um Details zur Schätzung zu sehen. Die Einstellung bleibt während der Sitzung beim Wechsel der Aufnahme oder zwischen **2D** und **3D** erhalten.
 
 ![Geschätztes Kamerasichtfeld in Blau auf der 2D-Karte neben der synchronisierten Aufnahme](../../images/app-review-camera-view.jpg)
 
@@ -120,7 +120,7 @@ Aktiviere **Gebäude & Bäume** (standardmäßig aus), um den Flug im Verhältni
 
 > **Verwende die Karte als Einblendung.** Der Export enthält nur die Karte. Lege das Kartenvideo in deinem Schnittprogramm als separate Ebene über die Originalaufnahme.
 
-1. Öffne bei geöffneter Aufnahme im **Player** über **Map Studio** in der Kopfzeile (oder **Datei → Kartenvideo exportieren…**) den angedockten **Map Studio**-Inspektor neben der Live-Karte.
+1. Wähle bei geöffneter Aufnahme im **Player** den Tab **Studio** in der Seitenleiste (oder **Datei → Kartenvideo exportieren…**), um **Map Studio** zu öffnen.
 2. Wähle unter **Export** Größe, **Qualität / Codec** (H.264 oder H.265), **Ausgabeordner** und optional eine begleitende Flugspur.
 3. Starte den Rendervorgang. Der Fortschritt erscheint direkt im Inspektor und nennt nach Abschluss die Ausgabedatei.
 
@@ -141,7 +141,7 @@ Spurformate verwenden dekodierte GPS-Positionen, unterbrechen die Linie bei Tele
 
 ## Kartendarstellung
 
-Öffne **Map Studio** über die Player-Kopfzeile (oder **Ansicht → Kartendarstellung…**), um Live-Karte und Export nebeneinander zu gestalten. Änderungen gelten sofort und bleiben nach einem Neustart erhalten.
+Öffne den Tab **Studio** in der Seitenleiste (oder **Ansicht → Kartendarstellung…**), um Karte und Export zu gestalten. Änderungen gelten sofort und bleiben nach einem Neustart erhalten.
 
 - **Vorlagen** — Wähle eine gespeicherte Vorlage oder speichere dein aktuelles Karten- und HUD-Setup.
 - **Basiskarte & Spurfarbe** — Wähle **Satellit** oder **Topografisch**, behalte die Standardspurfarbe bei, wähle ein Farbfeld oder gib unter **Benutzerdefiniert…** einen Hexwert wie `#e63946` oder `#e63946cc` ein.

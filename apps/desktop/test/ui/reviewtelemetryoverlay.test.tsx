@@ -141,8 +141,8 @@ describe('PlayerStage live telemetry placement (#689)', () => {
     const { container } = renderStage('map', true);
     expect(container.querySelector('.map-strip-telemetry')).toBeNull();
     expect(container.querySelector('.review-telemetry-footage')).toBeNull();
-    const toolbar = screen.getByRole('group', { name: 'Map controls' });
-    expect(toolbar.nextElementSibling).toBe(screen.getByRole('group', { name: 'Live telemetry' }));
+    const mapControls = screen.getByRole('group', { name: 'Map controls' });
+    expect(mapControls.contains(screen.getByRole('group', { name: 'Live telemetry' }))).toBe(true);
   });
 
   it.for(['outside', 'footage', 'map'] as const)(

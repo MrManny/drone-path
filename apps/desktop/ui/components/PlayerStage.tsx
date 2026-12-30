@@ -35,7 +35,7 @@ import type { LiveHudSource } from '../lib/stripreadout.js';
 import type { TrackSeek } from '../lib/trackseek.js';
 import { useFullscreenActivity } from '../hooks/useFullscreenActivity.js';
 import { useLatestRef } from '../hooks/useLatestRef.js';
-import { HardDrive, WifiOff } from 'lucide-react';
+import { HardDrive, PanelRightOpen, WifiOff } from 'lucide-react';
 import { BusyStatus } from './BusyStatus.js';
 import { FullscreenControls } from './FullscreenControls.js';
 import { MapCard } from './MapCard.js';
@@ -151,6 +151,12 @@ interface PlayerStageProps {
   pipRect?: PipRect | null;
   onPipRectChange?: (rect: PipRect | null) => void;
   trackSeek?: TrackSeek;
+  transportBar?: ReactNode;
+  railOpen?: boolean;
+  railHeader?: ReactNode;
+  railContent?: ReactNode;
+  mapHiddenInRail?: boolean;
+  onExpandRail?: () => void;
 }
 
 export function PlayerStage({
@@ -195,6 +201,12 @@ export function PlayerStage({
   pipRect,
   onPipRectChange,
   trackSeek,
+  transportBar,
+  railOpen,
+  railHeader,
+  railContent,
+  mapHiddenInRail = false,
+  onExpandRail,
 }: PlayerStageProps) {
   const t = useTranslation();
   const [videoLoading, setVideoLoading] = useState(true);
@@ -223,6 +235,10 @@ export function PlayerStage({
 
   const activePipRect = pipRect !== undefined ? pipRect : internalPipRect;
   const setPip = onPipRectChange ?? setInternalPipRect;
+
+  const hasMap = sceneData !== null;
+  const effectiveLayout = hasMap ? layout : 'split';
+  const showRail = railOpen ?? (hasMap && mapOpen && effectiveLayout === 'split');
 
   const boundsRef = useLatestRef(bounds);
   const activeWidthRef = useLatestRef(activeRailWidth);
@@ -262,15 +278,15 @@ export function PlayerStage({
     observer.observe(stage);
     if (videoPaneRef.current) observer.observe(videoPaneRef.current);
     return () => observer.disconnect();
-  }, [activeWidthRef, setWidthRef, layout, mapOpen, fullscreen]);
+  }, [activeWidthRef, setWidthRef, layout, mapOpen, showRail, fullscreen]);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
   useEffect(() => () => pipDragCleanupRef.current?.(), []);
 
   useEffect(() => {
-    if (layout !== 'split' || !mapOpen) dragCleanupRef.current?.();
+    if (!showRail) dragCleanupRef.current?.();
     if (layout !== 'overlay' || !mapOpen) pipDragCleanupRef.current?.();
-  }, [layout, mapOpen]);
+  }, [layout, mapOpen, showRail]);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const startX = event.clientX;
@@ -348,8 +364,6 @@ export function PlayerStage({
     if (next !== null) setWidth(next);
   };
 
-  const hasMap = sceneData !== null;
-  const effectiveLayout = hasMap ? layout : 'split';
   const interactiveVideo = !offline && ready && Boolean(onTogglePlay);
 
   const handleVideoClick = (event: ReactMouseEvent<HTMLVideoElement>): void => {
@@ -357,101 +371,125 @@ export function PlayerStage({
     onTogglePlay?.();
   };
 
+  const mapCardElement = sceneData ? (
+    <MapCard
+      data={sceneData}
+      onScene={onScene}
+      onReplayFrame={onReplayFrame}
+      onReplayCamera={onReplayCamera}
+      onReplayDisplayChange={onReplayDisplayChange}
+      replayAltitude={replayAltitude}
+      layout={effectiveLayout}
+      hidden={!mapOpen || (effectiveLayout === 'split' && mapHiddenInRail)}
+      frame={frame}
+      showTelemetry={showTelemetry}
+      telemetryPlacement={telemetryPlacement}
+      cameraViewEnabled={cameraViewEnabled}
+      onToggleCameraView={onToggleCameraView}
+      zoomControls={zoomControls}
+      trackSeek={trackSeek}
+      pipControls={pipControls}
+    />
+  ) : null;
+
   return (
     <div
       ref={stageRef}
-      className={`stage${effectiveLayout === 'overlay' ? ' stage-overlay' : ''}${!hasMap || !mapOpen ? ' stage-map-closed' : ''}`}
-      data-resizable={hasMap && mapOpen && effectiveLayout === 'split' ? 'true' : undefined}
+      className={`stage${effectiveLayout === 'overlay' ? ' stage-overlay' : ''}${!showRail ? ' stage-map-closed' : ''}`}
+      data-resizable={showRail ? 'true' : undefined}
     >
-      <div className="pane-video" ref={videoPaneRef}>
-        <div
-          ref={videoFrameRef}
-          className="review-video-frame"
-          style={frameStyle}
-          onPointerMove={fullscreen ? markActivity : undefined}
-          onPointerDown={fullscreen ? markActivity : undefined}
-          onClick={fullscreen ? markActivity : undefined}
-        >
-          {offline ? (
-            <div className="offline-stage-card" role="status">
-              <div className="offline-stage-icon" aria-hidden="true">
-                <WifiOff size={24} />
+      <div className="player-video-column">
+        <div className="pane-video" ref={videoPaneRef}>
+          <div
+            ref={videoFrameRef}
+            className="review-video-frame"
+            style={frameStyle}
+            onPointerMove={fullscreen ? markActivity : undefined}
+            onPointerDown={fullscreen ? markActivity : undefined}
+            onClick={fullscreen ? markActivity : undefined}
+          >
+            {offline ? (
+              <div className="offline-stage-card" role="status">
+                <div className="offline-stage-icon" aria-hidden="true">
+                  <WifiOff size={24} />
+                </div>
+                <h3 className="offline-stage-title">{t('playerStage.offlineTitle')}</h3>
+                {fileName ? <p className="offline-stage-file">{fileName}</p> : null}
+                <p className="offline-stage-body">{t('playerStage.offlineBody')}</p>
+                {onOpenRecording ? (
+                  <button type="button" onClick={onOpenRecording}>
+                    <HardDrive size={14} aria-hidden="true" />
+                    <span>{t('playerStage.locateRecording')}</span>
+                  </button>
+                ) : null}
               </div>
-              <h3 className="offline-stage-title">{t('playerStage.offlineTitle')}</h3>
-              {fileName ? <p className="offline-stage-file">{fileName}</p> : null}
-              <p className="offline-stage-body">{t('playerStage.offlineBody')}</p>
-              {onOpenRecording ? (
-                <button type="button" onClick={onOpenRecording}>
-                  <HardDrive size={14} aria-hidden="true" />
-                  <span>{t('playerStage.locateRecording')}</span>
-                </button>
-              ) : null}
-            </div>
-          ) : isPhoto ? (
-            <img
-              src={video.src}
-              alt={fileName ?? ''}
-              className="review-still-photo"
-              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-                if (naturalWidth > 0 && naturalHeight > 0) {
-                  setMediaAspect({ src: video.src, ratio: naturalWidth / naturalHeight });
-                }
-                setVideoLoading(false);
-              }}
-              onError={() => setVideoLoading(false)}
-            />
-          ) : (
-            <video
-              ref={videoRef}
-              src={video.src}
-              preload="auto"
-              playsInline
-              style={{ cursor: interactiveVideo ? 'pointer' : 'default' }}
-              onClick={handleVideoClick}
-              onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
-                if (videoWidth > 0 && videoHeight > 0) {
-                  setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
-                }
-              }}
-              onCanPlay={() => setVideoLoading(false)}
-              onLoadedData={() => setVideoLoading(false)}
-              onError={() => setVideoLoading(false)}
-              onPlay={() => onPlayState(true)}
-              onPause={() => onPlayState(false)}
-              onEnded={() => onPlayState(false)}
-            />
-          )}
-          <ReviewTelemetryOverlay
-            source={telemetrySource ?? sceneData}
-            frame={frame}
-            enabled={!offline && showTelemetry && telemetryPlacement === 'footage'}
-            style={sceneData?.style}
-            trailColor={sceneData?.trailColor}
-            headingFormat={sceneData?.headingFormat}
-          />
-          {fullscreen && !isPhoto ? (
-            <FullscreenControls
-              dispatch={dispatch}
-              offline={offline}
-              ready={ready}
-              playing={playing}
-              fps={fps ?? video.fps}
-              frames={frames ?? video.frames}
-              durationSec={durationSec ?? (video.fps > 0 ? video.frames / video.fps : 0)}
+            ) : isPhoto ? (
+              <img
+                src={video.src}
+                alt={fileName ?? ''}
+                className="review-still-photo"
+                onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                  if (naturalWidth > 0 && naturalHeight > 0) {
+                    setMediaAspect({ src: video.src, ratio: naturalWidth / naturalHeight });
+                  }
+                  setVideoLoading(false);
+                }}
+                onError={() => setVideoLoading(false)}
+              />
+            ) : (
+              <video
+                ref={videoRef}
+                src={video.src}
+                preload="auto"
+                playsInline
+                style={{ cursor: interactiveVideo ? 'pointer' : 'default' }}
+                onClick={handleVideoClick}
+                onLoadedMetadata={({ currentTarget: { videoWidth, videoHeight } }) => {
+                  if (videoWidth > 0 && videoHeight > 0) {
+                    setMediaAspect({ src: video.src, ratio: videoWidth / videoHeight });
+                  }
+                }}
+                onCanPlay={() => setVideoLoading(false)}
+                onLoadedData={() => setVideoLoading(false)}
+                onError={() => setVideoLoading(false)}
+                onPlay={() => onPlayState(true)}
+                onPause={() => onPlayState(false)}
+                onEnded={() => onPlayState(false)}
+              />
+            )}
+            <ReviewTelemetryOverlay
+              source={telemetrySource ?? sceneData}
               frame={frame}
-              onScrubTo={onScrubTo}
-              onSaveStillFrame={onSaveStillFrame}
-              savingStill={savingStill}
-              onExitFullscreen={onToggleFullscreen ?? (() => dispatch?.({ type: 'toggleFullscreen' }))}
-              hidden={controlsHidden}
-              onActivity={markActivity}
-              onFocusWithinChange={setFocusWithin}
+              enabled={!offline && showTelemetry && telemetryPlacement === 'footage'}
+              style={sceneData?.style}
+              trailColor={sceneData?.trailColor}
+              headingFormat={sceneData?.headingFormat}
             />
-          ) : null}
+            {fullscreen && !isPhoto ? (
+              <FullscreenControls
+                dispatch={dispatch}
+                offline={offline}
+                ready={ready}
+                playing={playing}
+                fps={fps ?? video.fps}
+                frames={frames ?? video.frames}
+                durationSec={durationSec ?? (video.fps > 0 ? video.frames / video.fps : 0)}
+                frame={frame}
+                onScrubTo={onScrubTo}
+                onSaveStillFrame={onSaveStillFrame}
+                savingStill={savingStill}
+                onExitFullscreen={onToggleFullscreen ?? (() => dispatch?.({ type: 'toggleFullscreen' }))}
+                hidden={controlsHidden}
+                onActivity={markActivity}
+                onFocusWithinChange={setFocusWithin}
+              />
+            ) : null}
+          </div>
+          {!offline && videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
         </div>
-        {!offline && videoLoading ? <BusyStatus>{t('playerStage.preparingVideo')}</BusyStatus> : null}
+        {transportBar}
       </div>
-      {hasMap && mapOpen && effectiveLayout === 'split' ? (
+      {showRail ? (
         <div
           className={`stage-splitter${dragging ? ' dragging' : ''}`}
           role="separator"
@@ -472,25 +510,28 @@ export function PlayerStage({
           </div>
         </div>
       ) : null}
-      {sceneData ? (
-        <MapCard
-          data={sceneData}
-          onScene={onScene}
-          onReplayFrame={onReplayFrame}
-          onReplayCamera={onReplayCamera}
-          onReplayDisplayChange={onReplayDisplayChange}
-          replayAltitude={replayAltitude}
-          layout={effectiveLayout}
-          hidden={!mapOpen}
-          frame={frame}
-          showTelemetry={showTelemetry}
-          telemetryPlacement={telemetryPlacement}
-          cameraViewEnabled={cameraViewEnabled}
-          onToggleCameraView={onToggleCameraView}
-          zoomControls={zoomControls}
-          trackSeek={trackSeek}
-          pipControls={pipControls}
-        />
+      {hasMap || showRail ? (
+        <section
+          className={`player-right-rail${showRail ? '' : effectiveLayout === 'overlay' ? ' is-overlay-only' : ' is-collapsed'}`}
+          aria-label={showRail ? t('playerRail.regionLabel') : undefined}
+        >
+          {showRail ? railHeader : null}
+          <div className="player-rail-body">
+            {mapCardElement}
+            {showRail ? railContent : null}
+          </div>
+        </section>
+      ) : null}
+      {!showRail && !isPhoto && onExpandRail ? (
+        <button
+          type="button"
+          className="player-rail-expand-btn"
+          aria-label={t('playerRail.showPanel')}
+          title={t('playerRail.showPanel')}
+          onClick={onExpandRail}
+        >
+          <PanelRightOpen size={15} aria-hidden="true" />
+        </button>
       ) : null}
       {notice ? <div className="player-notices">{notice}</div> : null}
     </div>

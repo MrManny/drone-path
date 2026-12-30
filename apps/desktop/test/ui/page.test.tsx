@@ -209,16 +209,16 @@ describe('the cold-start explorer at launch', () => {
     const harness = installPageBridge();
     openWorkspace();
     await commitLoaded(harness);
-    expect(screen.queryByRole('tab', { name: 'Map Studio' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Studio', selected: false })).toBeTruthy();
 
     clickMenuItem('Export map video…');
-    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Studio', selected: true })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Shots & Markers' }));
-    expect(screen.getByRole('tab', { name: 'Shots & Markers', selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Shots' }));
+    expect(screen.getByRole('tab', { name: 'Shots', selected: true })).toBeTruthy();
 
     clickMenuItem('Map appearance…');
-    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Studio', selected: true })).toBeTruthy();
   });
 
   it('shows no busy status while the native picker is open', () => {
@@ -889,7 +889,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     expect(menuItem('Export telemetry…').getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(menuItem('Export map video…'));
-    expect(screen.queryByRole('tab', { name: 'Map Studio' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Studio', selected: true })).toBeNull();
     fireEvent.click(menuItem('Export telemetry…'));
     expect(screen.queryByRole('dialog', { name: 'Export telemetry' })).toBeNull();
     expect(harness.bridge.pickTrackOutput).not.toHaveBeenCalled();
@@ -897,7 +897,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     await harness.settle({ ok: true });
     fireEvent.keyDown(window, { key: 'Escape' });
     clickMenuItem('Export map video…');
-    expect(screen.getByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Studio', selected: true })).toBeTruthy();
   });
 
   it('closes TrackSaveModal and clears modalOpen when a recording switch commits', async () => {
@@ -993,7 +993,7 @@ describe('recording switch modal safety (#392, #393)', () => {
     fireEvent.focus(await screen.findByRole('button', { name: 'Open DJI_0001.MP4 in Review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Map video…' }));
-    expect(await screen.findByRole('tab', { name: 'Map Studio', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'Studio', selected: true })).toBeTruthy();
   });
 
   it('opens a no-GPS archive clip in Review without a map and disables map/track exports (#684)', async () => {

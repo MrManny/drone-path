@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from '../lib/i18n.js';
-import { Camera, GripHorizontal, RotateCcw } from 'lucide-react';
+import { Eye, GripHorizontal, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 
@@ -271,48 +271,56 @@ export function MapCard({
             />
           </div>
         ) : null}
-      </div>
-      <div className="map-card-toolbar" role="group" aria-label={t('mapCard.controls')}>
-        <div className="map-toolbar-view">
-          <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
-            <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
-            <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
+        <div className="map-card-overlays" role="group" aria-label={t('mapCard.controls')}>
+          <div className="map-overlay-top">
+            <div className="map-overlay-top-left">
+              <div className="replay-dimensions" role="group" aria-label={t('replay.dimension')}>
+                <button type="button" aria-pressed={!activeSource} onClick={() => setReplay('2d')}>2D</button>
+                <button type="button" aria-pressed={activeSource !== null} onClick={() => setReplay('requested')}>3D</button>
+              </div>
+              {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
+            </div>
+            <button
+              type="button"
+              className="replay-camera-view"
+              aria-label={t('mapCard.cameraView')}
+              aria-pressed={cameraViewEnabled}
+              title={t('mapCard.cameraViewHint')}
+              onClick={onToggleCameraView}
+            >
+              <Eye size={16} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            className="replay-camera-view"
-            aria-label={t('mapCard.cameraView')}
-            aria-pressed={cameraViewEnabled}
-            title={t('mapCard.cameraViewHint')}
-            onClick={onToggleCameraView}
-          >
-            <Camera aria-hidden="true" />
-          </button>
-          {readyBuildings ? <ReplayBuildings controls={readyBuildings} onCredit={setCreditedBuildings} /> : null}
-        </div>
-        {!replayReady && zoomControls ? (
-          <ZoomStepper visibleZoom={data.zoom} style={zoomControls.style} onStep={zoomControls.onStep} />
-        ) : null}
-        <div className="map-toolbar-status">
-          {cameraViewEnabled ? (
-            <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
-          ) : null}
-          {activeSource && !replayReady ? <InlineStatus label={t('replay.loading')} /> : null}
-          {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
-          {!replayReady && zoomControls ? <span role="status">{zoomControls.notice}</span> : null}
+          <div className="map-overlay-status">
+            {cameraViewEnabled ? (
+              <CameraViewStatusReadout data={data} frame={frame} mode={replayReady ? '3d' : '2d'} />
+            ) : null}
+            {activeSource && !replayReady ? <InlineStatus label={t('replay.loading')} /> : null}
+            {replay === 'failed' ? <span role="status">{t('replay.failed')}</span> : null}
+            {!replayReady && zoomControls ? <span role="status">{zoomControls.notice}</span> : null}
+          </div>
+          <div className="map-overlay-bottom">
+            <div className="map-overlay-bottom-left">
+              <MapTelemetryRow
+                source={data}
+                frame={frame}
+                enabled={showTelemetry && telemetryPlacement === 'map'}
+                headingFormat={data.headingFormat}
+              />
+              <MapStrip
+                telemetrySource={data}
+                showTelemetry={showTelemetry && telemetryPlacement === 'outside'}
+                frame={frame}
+              />
+            </div>
+            {!replayReady && zoomControls ? (
+              <div className="map-overlay-bottom-right">
+                <ZoomStepper visibleZoom={data.zoom} style={zoomControls.style} onStep={zoomControls.onStep} />
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
-      <MapTelemetryRow
-        source={data}
-        frame={frame}
-        enabled={showTelemetry && telemetryPlacement === 'map'}
-        headingFormat={data.headingFormat}
-      />
-      <MapStrip
-        telemetrySource={data}
-        showTelemetry={showTelemetry && telemetryPlacement === 'outside'}
-        frame={frame}
-      />
       {mapReady || replayReady ? null : <BusyStatus>{t('mapCard.preparingMap')}</BusyStatus>}
       {resizeHandles.map(({ handle, label }) => (
         <div

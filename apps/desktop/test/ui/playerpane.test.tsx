@@ -285,10 +285,12 @@ describe('PlayerPane', () => {
     }
   });
 
-  it('opens the right pane directly to Shots or Map Studio, switches tabs, collapses on active click, and stays in sync with inspector tabs', () => {
+  it('switches between Map, Shots, and Studio in the unified right rail and collapses/expands via the layout menu (#1057)', () => {
+    const onChangeMapMode = vi.fn();
     render(
       <PlayerPane
         mapMode="sidebar"
+        onChangeMapMode={onChangeMapMode}
         session={SESSION}
         settings={DEFAULT_CONFIG}
         onSettingsChange={vi.fn()}
@@ -298,42 +300,46 @@ describe('PlayerPane', () => {
       />,
     );
 
-    const header = screen.getByRole('banner', { name: 'Player header' });
-    const shotsBtn = within(header).getByRole('button', { name: 'Shots' });
-    const studioBtn = within(header).getByRole('button', { name: 'Map Studio' });
+    const rail = screen.getByRole('region', { name: 'Player companion rail' });
+    const mapTab = within(rail).getByRole('tab', { name: 'Map' });
+    const shotsTab = within(rail).getByRole('tab', { name: 'Shots' });
+    const studioTab = within(rail).getByRole('tab', { name: 'Studio' });
 
-    // Collapsed by default.
-    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
+    // Opens to Map by default when GPS is present in sidebar layout.
+    expect(mapTab.getAttribute('aria-selected')).toBe('true');
+    expect(shotsTab.getAttribute('aria-selected')).toBe('false');
+    expect(studioTab.getAttribute('aria-selected')).toBe('false');
     expect(screen.queryByRole('complementary', { name: 'Player inspector' })).toBeNull();
 
-    // Clicking Map Studio opens straight to Map Studio.
-    fireEvent.click(studioBtn);
-    expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
-    const inspector = screen.getByRole('complementary', { name: 'Player inspector' });
-    expect(
-      within(inspector).getByRole('tab', { name: 'Map Studio' }).getAttribute('aria-selected'),
-    ).toBe('true');
+    // Clicking Studio switches the rail to Map Studio.
+    fireEvent.click(studioTab);
+    expect(studioTab.getAttribute('aria-selected')).toBe('true');
+    expect(mapTab.getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('complementary', { name: 'Player inspector' })).toBeTruthy();
 
     // Clicking Shots switches to Shots without collapsing.
-    fireEvent.click(shotsBtn);
-    expect(shotsBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(
-      within(inspector).getByRole('tab', { name: 'Shots & Markers' }).getAttribute('aria-selected'),
-    ).toBe('true');
+    fireEvent.click(shotsTab);
+    expect(shotsTab.getAttribute('aria-selected')).toBe('true');
+    expect(studioTab.getAttribute('aria-selected')).toBe('false');
 
-    // Switching tabs inside the inspector keeps the header buttons in sync.
-    fireEvent.click(within(inspector).getByRole('tab', { name: 'Map Studio' }));
-    expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
-
-    // Clicking the active header button collapses the pane.
-    fireEvent.click(studioBtn);
-    expect(studioBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(shotsBtn.getAttribute('aria-pressed')).toBe('false');
+    // Clicking Map returns to the Map view.
+    fireEvent.click(mapTab);
+    expect(mapTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByRole('complementary', { name: 'Player inspector' })).toBeNull();
+
+    // Panel layout menu switches to PiP or hides the panel.
+    fireEvent.click(within(rail).getByRole('button', { name: 'Panel layout' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Picture-in-picture' }));
+    expect(onChangeMapMode).toHaveBeenLastCalledWith('pip');
+
+    fireEvent.click(within(rail).getByRole('button', { name: 'Panel layout' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Hide panel' }));
+    expect(onChangeMapMode).toHaveBeenLastCalledWith('off');
+    expect(screen.queryByRole('region', { name: 'Player companion rail' })).toBeNull();
+
+    // Collapsed rail exposes a restore button.
+    fireEvent.click(screen.getByRole('button', { name: 'Show side panel' }));
+    expect(screen.getByRole('region', { name: 'Player companion rail' })).toBeTruthy();
   });
 
   it('toggles play and pause when clicking the video surface once ready, and stays inert offline (#926)', () => {

@@ -34,7 +34,7 @@ El dron avanza por la ruta al ritmo del vídeo. Al abrirlo se contrae la barra l
 
 En **Ver → Disposición del mapa**, elige una opción para toda la sesión. Al lado del vídeo, arrastra el divisor o enfócalo y usa `Left`, `Right`, `Home` o `End`. En imagen en imagen, arrastra el tirador para mover el mapa o sus bordes y esquinas para cambiar el tamaño. Restablece la disposición para recuperar el tamaño y la posición iniciales. También puedes ocultar el mapa.
 
-En ambas vistas, la barra del mapa alterna 2D/3D y la vista de cámara. En 2D, **−** y **+** cambian un nivel y la escala indica la distancia. **Ver → Telemetría en directo → En el mapa** muestra rumbo, altitud y velocidad debajo. Un guion indica un valor ausente. Si faltan todos o desactivas esta opción, se oculta la fila. Abre **Créditos del mapa** bajo el vídeo para ver los enlaces de las capas activas.
+En ambas vistas, los controles flotan sobre el mapa: **2D/3D** arriba a la izquierda, vista de cámara (icono de ojo) arriba a la derecha, **+** / **−** abajo a la derecha en 2D y una píldora compacta de telemetría abajo a la izquierda. La escala indica la distancia. **Ver → Telemetría en directo → En el mapa** muestra rumbo, altitud y velocidad en la parte inferior. Un guion indica un valor ausente. Si faltan todos o desactivas esta opción, se oculta la fila. Abre **Créditos del mapa** bajo el vídeo para ver los enlaces de las capas activas.
 
 ![Vídeo y mapa sincronizados en paralelo](../../images/app-review-split.jpg)
 
@@ -52,7 +52,7 @@ La telemetría permite estimar despegue y aterrizaje (ascenso inicial o descenso
 
 ### Vista de cámara
 
-Activa el icono de cámara junto a 2D/3D. Está apagado inicialmente y conserva el estado entre grabaciones y vistas durante la sesión. El botón pulsado indica que está activo. Pasa el puntero para consultar los detalles.
+Activa el icono de ojo en la esquina superior derecha del mapa. Está apagado inicialmente y conserva el estado entre grabaciones y vistas durante la sesión. El botón pulsado indica que está activo. Pasa el puntero para consultar los detalles.
 
 ![Huella estimada en azul en el mapa 2D](../../images/app-review-camera-view.jpg)
 
@@ -80,7 +80,7 @@ Activa esta capa opcional de [OpenStreetMap](https://www.openstreetmap.org/copyr
 
 Se exporta solo el mapa. Superpón el vídeo resultante al original en una capa independiente del editor.
 
-1. Con una grabación abierta en **Reproductor**, abre **Map Studio** en el encabezado (o **Archivo → Exportar vídeo del mapa…**).
+1. Con una grabación abierta en **Reproductor**, selecciona la pestaña **Estudio** en el panel lateral (o **Archivo → Exportar vídeo del mapa…**).
 2. En **Exportar**, elige tamaño, **Calidad / Códec** (H.264 o H.265), **Carpeta de salida** y pista de vuelo adicional opcional.
 3. Inicia el renderizado. El progreso y el nombre final aparecen en el panel.
 
@@ -94,7 +94,7 @@ Como en [`--track-out`](cli.md#exportar-rutas), las rutas usan posiciones GPS, s
 
 ## Aspecto del mapa
 
-Abre **Map Studio** desde el encabezado del **Reproductor** (o **Ver → Aspecto del mapa…**) para ajustar el mapa en vivo junto al reproductor. Los cambios se aplican y guardan al instante.
+Abre la pestaña **Estudio** en el panel lateral (o **Ver → Aspecto del mapa…**) para ajustar el mapa y la exportación. Los cambios se aplican y guardan al instante.
 
 - **Preajustes:** selecciona un preajuste guardado o guarda tu configuración actual.
 - **Mapa base y color del trazo:** elige **Satélite** o **Topográfico**, el color predeterminado, una muestra o un color personalizado (`#e63946` o `#e63946cc`).

@@ -273,18 +273,17 @@ describe('MapCard chip strip (#236, #475)', () => {
   const CONTROLS = { zoom: 14, style: 'satellite' as const, onStep: () => {} };
 
   it.for(['split', 'overlay'] as const)(
-    'mounts the outside telemetry strip below the toolbar in the %s layout',
+    'overlays the compact telemetry pill on the %s map canvas',
     (layout) => {
       const { container } = render(
         <MapCard data={TELEMETRY_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
       );
       const card = container.querySelector('.map-card') as HTMLElement;
       const map = card.querySelector('.map-card-map') as HTMLElement;
-      const strip = card.querySelector('.map-card-strip') as HTMLElement;
+      const strip = map.querySelector('.map-card-strip') as HTMLElement;
       expect(map).toBeTruthy();
       expect(strip).toBeTruthy();
-      expect(map.nextElementSibling?.nextElementSibling).toBe(strip);
-      expect(strip.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
+      expect(strip.querySelector('.map-strip-telemetry')?.textContent).toBe('0.4 m/s · 9 m');
     },
   );
 
@@ -316,18 +315,19 @@ describe('MapCard toolbar (#737)', () => {
   const ZOOM_DATA = { zoom: 14 } as SceneData;
   const CONTROLS = { style: 'satellite' as const, onStep: () => {} };
 
-  it.for(['split', 'overlay'] as const)('shows the shared 2D controls right below the %s map', (layout) => {
+  it.for(['split', 'overlay'] as const)('overlays the shared 2D controls inside the %s map canvas', (layout) => {
     const { container } = render(
       <MapCard data={ZOOM_DATA} onScene={() => {}} layout={layout} zoomControls={CONTROLS} />,
     );
+    const map = container.querySelector('.map-card-map') as HTMLElement;
     const toolbar = screen.getByRole('group', { name: 'Map controls' });
-    expect(container.querySelector('.map-card-map')?.nextElementSibling).toBe(toolbar);
+    expect(map.contains(toolbar)).toBe(true);
     expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: '3D' }).getAttribute('aria-pressed')).toBe('false');
     const zoom = screen.getByRole('group', { name: 'Zoom level' });
     expect(within(zoom).getAllByRole('button')).toEqual([
-      screen.getByRole('button', { name: 'Zoom out' }),
       screen.getByRole('button', { name: 'Zoom in' }),
+      screen.getByRole('button', { name: 'Zoom out' }),
     ]);
     expect(zoom.textContent).toBe('');
     expect(toolbar.contains(zoom)).toBe(true);
@@ -379,7 +379,7 @@ describe('MapCard toolbar (#737)', () => {
       />,
     );
     expect(screen.queryByRole('group', { name: 'Zoom level' })).toBeNull();
-    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 12 m');
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('12 m');
   });
 });
 
@@ -437,16 +437,21 @@ describe('MapCard wheel zoom (#616)', () => {
       <MapCard
         data={ZOOM_DATA}
         onScene={() => {}}
-        layout="split"
+        layout="overlay"
         zoomControls={{ ...CONTROLS, onStep }}
+        pipControls={{
+          onMoveStart: () => {},
+          onResizeStart: () => {},
+          onReset: () => {},
+        }}
       />,
     );
-    const strip = container.querySelector('.map-card-toolbar') as HTMLElement;
+    const pipHeader = container.querySelector('.pip-header') as HTMLElement;
     const card = container.querySelector('.map-card') as HTMLElement;
-    const stripEvent = dispatchWheel(strip, -120);
+    const headerEvent = dispatchWheel(pipHeader, -120);
     const cardEvent = dispatchWheel(card, 120);
     expect(onStep).not.toHaveBeenCalled();
-    expect(stripEvent.defaultPrevented).toBe(false);
+    expect(headerEvent.defaultPrevented).toBe(false);
     expect(cardEvent.defaultPrevented).toBe(false);
   });
 

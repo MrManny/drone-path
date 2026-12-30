@@ -42,7 +42,7 @@ describe('MapStrip (#475, #570)', () => {
       telemetrySource: source(0.4, 9),
     });
     const row = container.querySelector('.map-strip-telemetry') as HTMLElement;
-    expect(row.textContent).toBe('Speed: 0.4 m/s · Altitude: 9 m');
+    expect(row.textContent).toBe('0.4 m/s · 9 m');
     expect(screen.queryByRole('button', { name: 'Map appearance' })).toBeNull();
   });
 
@@ -52,8 +52,8 @@ describe('MapStrip (#475, #570)', () => {
         <MapStrip telemetrySource={source(12.34, 1234.4)} />
       </LanguageProvider>,
     );
-    expect(await screen.findByText('Tempo: 12,3 m/s')).toBeTruthy();
-    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Tempo: 12,3 m/s · Höhe: 1.234 m');
+    expect(await screen.findByText('12,3 m/s')).toBeTruthy();
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('12,3 m/s · 1.234 m');
   });
 
   it('hides the telemetry row when showTelemetry is false', () => {
@@ -69,21 +69,21 @@ describe('MapStrip (#475, #570)', () => {
     const { container, rerender } = renderStrip({
       telemetrySource: source(0, null),
     });
-    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Speed: 0.0 m/s');
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('0.0 m/s');
 
     rerender(
       <MapStrip
         telemetrySource={source(null, -5)}
       />,
     );
-    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: -5 m');
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('-5 m');
 
     rerender(
       <MapStrip
         telemetrySource={source(null, -0.1)}
       />,
     );
-    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('Altitude: 0 m');
+    expect(container.querySelector('.map-strip-telemetry')?.textContent).toBe('0 m');
   });
 
   it('renders nothing when neither channel is available', () => {

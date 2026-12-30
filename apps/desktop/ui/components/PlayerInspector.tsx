@@ -31,6 +31,8 @@ export interface PlayerInspectorProps {
   onSelectTab?: (tab: PlayerInspectorTab) => void;
   requestedTab?: PlayerInspectorTab;
   requestedTabNonce?: number;
+  /** When true, omits the standalone 2-tab header and fills the Unified Right Rail body. */
+  embedded?: boolean;
 }
 
 export function PlayerInspector({
@@ -47,6 +49,7 @@ export function PlayerInspector({
   onSelectTab,
   requestedTab,
   requestedTabNonce = 0,
+  embedded = false,
 }: PlayerInspectorProps) {
   const t = useTranslation();
   const locale = useLocale();
@@ -114,29 +117,34 @@ export function PlayerInspector({
       : '—';
 
   return (
-    <aside className={styles.inspector} aria-label={t('playerInspector.regionLabel')}>
-      <div className={styles.tabBar} role="tablist" aria-label={t('playerInspector.tabsLabel')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'shots'}
-          className={styles.tab}
-          onClick={() => selectTab('shots')}
-        >
-          <Layers size={14} aria-hidden="true" />
-          <span>{t('playerInspector.shotsTab')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'studio'}
-          className={styles.tab}
-          onClick={() => selectTab('studio')}
-        >
-          <MapIcon size={14} aria-hidden="true" />
-          <span>{t('playerInspector.mapStudioTab')}</span>
-        </button>
-      </div>
+    <aside
+      className={embedded ? `${styles.inspector} ${styles.embedded}` : styles.inspector}
+      aria-label={t('playerInspector.regionLabel')}
+    >
+      {!embedded ? (
+        <div className={styles.tabBar} role="tablist" aria-label={t('playerInspector.tabsLabel')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'shots'}
+            className={styles.tab}
+            onClick={() => selectTab('shots')}
+          >
+            <Layers size={14} aria-hidden="true" />
+            <span>{t('playerInspector.shotsTab')}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'studio'}
+            className={styles.tab}
+            onClick={() => selectTab('studio')}
+          >
+            <MapIcon size={14} aria-hidden="true" />
+            <span>{t('playerInspector.mapStudioTab')}</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className={styles.body} role="tabpanel">
         {tab === 'shots' ? (

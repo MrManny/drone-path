@@ -22,21 +22,21 @@ export function ZoomStepper({ visibleZoom, style, onStep }: ZoomStepperProps) {
     <div className="map-zoom-stepper" role="group" aria-label={t('zoomStepper.zoomLevel')}>
       <button
         type="button"
-        aria-label={t('zoomStepper.zoomOut')}
-        aria-disabled={canOut ? undefined : 'true'}
-        title={canOut ? t('zoomStepper.zoomOutHint') : t('zoomStepper.alreadyAtMinimum')}
-        onClick={() => onStep(-1)}
-      >
-        <Minus size={16} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
         aria-label={t('zoomStepper.zoomIn')}
         aria-disabled={canIn ? undefined : 'true'}
         title={canIn ? t('zoomStepper.zoomInHint') : t('zoomStepper.alreadyAtMaximum')}
         onClick={() => onStep(1)}
       >
         <Plus size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label={t('zoomStepper.zoomOut')}
+        aria-disabled={canOut ? undefined : 'true'}
+        title={canOut ? t('zoomStepper.zoomOutHint') : t('zoomStepper.alreadyAtMinimum')}
+        onClick={() => onStep(-1)}
+      >
+        <Minus size={16} aria-hidden="true" />
       </button>
     </div>
   );

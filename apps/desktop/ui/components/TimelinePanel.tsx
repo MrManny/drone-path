@@ -349,15 +349,6 @@ export function TimelinePanel({
         <div className={styles.viewportControls}>
           <button
             type="button"
-            aria-label={t('timelinePanel.zoomIn')}
-            title={t('timelinePanel.zoomIn')}
-            disabled={!canZoomIn}
-            onClick={() => zoomBy(0.5)}
-          >
-            <ZoomIn size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
             aria-label={t('timelinePanel.zoomOut')}
             title={t('timelinePanel.zoomOut')}
             disabled={!canZoom || fitted}
@@ -367,13 +358,23 @@ export function TimelinePanel({
           </button>
           <button
             type="button"
-            aria-label={t('timelinePanel.fitRecording')}
-            title={t('timelinePanel.fitRecording')}
-            disabled={!canZoom || fitted}
-            onClick={fit}
+            aria-label={t('timelinePanel.zoomIn')}
+            title={t('timelinePanel.zoomIn')}
+            disabled={!canZoomIn}
+            onClick={() => zoomBy(0.5)}
           >
-            <Maximize2 size={15} aria-hidden="true" />
+            <ZoomIn size={15} aria-hidden="true" />
           </button>
+          {canZoom && !fitted ? (
+            <button
+              type="button"
+              aria-label={t('timelinePanel.fitRecording')}
+              title={t('timelinePanel.fitRecording')}
+              onClick={fit}
+            >
+              <Maximize2 size={15} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
       {hasPlot ? (
