@@ -535,6 +535,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 .pane-video {
   position: relative;
@@ -552,6 +553,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .player-right-rail {
   flex: none;
   width: var(--rail-w);
+  max-width: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -577,17 +579,23 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .player-rail-tabs {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: flex-end;
   gap: 2px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.player-rail-tabs::-webkit-scrollbar {
+  display: none;
 }
 .player-rail-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 30px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: var(--radius-control) var(--radius-control) 0 0;
@@ -927,7 +935,7 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .map-card-overlay {
   position: absolute;
   right: 18px;
-  bottom: 18px;
+  bottom: calc(var(--transport-h) + 24px);
   height: clamp(180px, 36%, 242px);
   aspect-ratio: 1;
   overflow: hidden;
@@ -1158,7 +1166,16 @@ button.dialog-close:hover:not(:disabled):not([aria-disabled='true']) {
 .map-credits-persistent a:hover {
   color: var(--text);
 }
+@container (max-width: 640px) {
+  .transport-actions,
+  .transport-end,
+  .transport-credits {
+    grid-row: 2;
+    max-width: 100%;
+  }
+}
 @media (max-width: 720px) {
+  .transport-actions,
   .transport-end,
   .transport-credits {
     grid-row: 2;
