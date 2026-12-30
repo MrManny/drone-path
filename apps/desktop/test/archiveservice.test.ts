@@ -311,6 +311,8 @@ describe('queryClipPaths', () => {
 
     expect(service.queryClipPaths({ segmentType: 'orbit' })).toEqual([clipA.path, clipB.path]);
     expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), { segmentType: 'orbit' }, { includeTrack: false });
+    expect(service.queryClipPaths({ tags: ['Castle'] })).toEqual([clipA.path, clipB.path]);
+    expect(listArchiveFlights).toHaveBeenLastCalledWith(expect.any(String), { tags: ['Castle'] }, { includeTrack: false });
     expect(service.queryClipPaths({ folderRoot: rootA })).toEqual([clipA.path]);
     expect(service.queryClipPaths({ flightId: 'flight-b' })).toEqual([clipB.path]);
     expect(() => service.queryClipPaths({ segmentType: 'loop' as ShotType })).toThrow();
