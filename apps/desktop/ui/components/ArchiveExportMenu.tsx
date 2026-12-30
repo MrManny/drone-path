@@ -156,11 +156,7 @@ export function ArchiveExportMenu({
       <button
         type="button"
         ref={triggerRef}
-        className={
-          isSplit
-            ? `archive-map-open-btn archive-map-split-trigger archive-export-trigger${open ? ' is-open' : ''}`
-            : `archive-map-btn archive-export-trigger${open ? ' is-open' : ''}`
-        }
+        className={`${isSplit ? 'archive-map-split-trigger' : 'archive-map-btn'} archive-export-trigger${open ? ' is-open' : ''}`}
         aria-label={isSplit ? exportLabel : undefined}
         aria-haspopup="menu"
         aria-expanded={open}

@@ -4620,7 +4620,8 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   line-height: 16px;
   color: var(--text-3);
 }
-.archive-map-open-btn {
+.archive-map-open-btn,
+.archive-map-split-trigger {
   flex: none;
   min-height: 30px;
   padding: 0 12px;
@@ -4630,11 +4631,13 @@ button.archive-clip-row:active:not(:disabled):not([aria-disabled='true']) {
   font-weight: 600;
 }
 .archive-map-open-btn:hover:not(:disabled):not([aria-disabled='true']),
+.archive-map-split-trigger:hover:not(:disabled):not([aria-disabled='true']),
 .archive-map-split-trigger.is-open {
   background: var(--accent-hover);
   border-color: transparent;
 }
-.archive-map-open-btn:active:not(:disabled):not([aria-disabled='true']) {
+.archive-map-open-btn:active:not(:disabled):not([aria-disabled='true']),
+.archive-map-split-trigger:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent-press);
 }
 .archive-map-split {
