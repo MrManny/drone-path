@@ -7,7 +7,7 @@ import type * as Leaflet from 'leaflet';
 import type { LatLon } from 'drone-path-core/geo';
 import type { MapStyle } from 'drone-path-engine/config';
 import type { ArchiveFlightDto } from '../../shared/ipc.js';
-import { useLeafletMap } from '../hooks/useLeafletMap.js';
+import { readyLeaflet, useLeafletMap } from '../hooks/useLeafletMap.js';
 import { toLeafletBounds } from '../lib/archivemapgeometry.js';
 import { useTranslation } from '../lib/i18n.js';
 import { endpointsAreCoincident } from '../lib/sharetracks.js';
@@ -100,12 +100,12 @@ export function SharePrivacyMap({
   const drawnRef = useRef<DrawnPreview | null>(null);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const group = vectorGroupRef.current;
     const colors = colorsRef.current;
     const renderer = rendererRef.current;
-    if (!mapReady || !L || !map || !group || !colors || !renderer) return;
+    if (!ready || !group || !colors || !renderer) return;
+    const { L, map } = ready;
 
     const previous = drawnRef.current?.group === group ? drawnRef.current : null;
     // New dashed omitted edges go beneath everything already drawn, as when they were drawn first.

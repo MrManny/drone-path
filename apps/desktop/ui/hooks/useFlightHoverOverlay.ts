@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import type { ArchiveMapClipItem } from '../lib/archivecluster.js';
 import { drawFlightHover } from '../lib/archivemaphover.js';
+import { readyLeaflet } from './useLeafletMap.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 
 const FLIGHT_HOVER_PANE = 'archive-flight-hover';
@@ -15,10 +16,10 @@ export function useFlightHoverOverlay(
   hoveredFlightId: string | null,
 ): void {
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const colors = colorsRef.current;
-    if (!mapReady || !L || !map || !colors || !hoveredFlightId) return;
+    if (!ready || !colors || !hoveredFlightId) return;
+    const { L, map } = ready;
     const items = spatialItems.filter(({ flightId }) => flightId === hoveredFlightId);
     if (items.length === 0) return;
 

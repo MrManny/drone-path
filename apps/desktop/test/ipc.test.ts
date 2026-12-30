@@ -22,6 +22,7 @@ import type { ExportRequest, RenderConfig } from 'drone-path-engine/config';
 import { createShellController } from '../src/shellcontroller.js';
 import type { ExportRunnerPort, ShellController, ShellWindow } from '../src/shellcontroller.js';
 import { createAppStateStore, readAppState } from '../src/shellio.js';
+import { archiveServiceFixture } from './archiveservice-fixture.js';
 import { cleanupTmpDirs, tmpDir } from '../../../test/fixtures/core.js';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
@@ -908,7 +909,7 @@ describe('archive IPC handlers (#326)', () => {
     let availability: 'online' | 'offline' | null = 'online';
     const pruneOffline = vi.fn(() => 2);
     const exportArchive = vi.fn();
-    controller.attachArchiveService({
+    controller.attachArchiveService(archiveServiceFixture({
       listRoots: () => [...roots],
       addRoot: (nextDir) => {
         roots = [nextDir];
@@ -922,18 +923,14 @@ describe('archive IPC handlers (#326)', () => {
       cancelScan,
       query,
       queryClipPaths,
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
       findAtPoint,
       findShotsAtPoint,
       readPointFraming,
       exportArchive,
       pruneOffline,
-      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => fileExists,
-    });
+    }));
     setup(controller);
 
     harness.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
@@ -1089,26 +1086,12 @@ describe('archive IPC handlers (#326)', () => {
     const { controller, exportRunner } = makeController({ video: null });
     let fileExists = true;
     let availability: 'online' | 'offline' | null = 'online';
-    controller.attachArchiveService({
+    controller.attachArchiveService(archiveServiceFixture({
       listRoots: () => [dir],
       addRoot: () => [dir],
-      removeRoot: () => [],
-      scan: async () => ({ scanned: 0 }),
-      cancelScan: () => {},
-      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
-      queryClipPaths: () => [],
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
-      findAtPoint: () => [],
-      findShotsAtPoint: () => [],
-      readPointFraming: () => [],
-      exportArchive: vi.fn(),
-      pruneOffline: () => 0,
-      resetIndex: () => {},
       clipAvailability: () => availability,
       fileExists: () => fileExists,
-    });
+    }));
     setup(controller);
 
     harness.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: outPath });
@@ -1215,26 +1198,11 @@ describe('archive IPC handlers (#326)', () => {
     (session.getSession as ReturnType<typeof vi.fn>).mockReturnValue(activeSession);
     (session.previewFile as ReturnType<typeof vi.fn>).mockResolvedValue(previewSession);
     let availability: 'online' | 'offline' | null = 'online';
-    controller.attachArchiveService({
+    controller.attachArchiveService(archiveServiceFixture({
       listRoots: () => [dir],
       addRoot: () => [dir],
-      removeRoot: () => [],
-      scan: async () => ({ scanned: 0 }),
-      cancelScan: () => {},
-      query: () => ({ flights: [], totalCount: 0, offlineCount: 0 }),
-      queryClipPaths: () => [],
-      tagState: () => ({ revision: 0 }),
-      editTag: vi.fn(),
-      setFlightName: vi.fn(),
-      findAtPoint: () => [],
-      findShotsAtPoint: () => [],
-      readPointFraming: () => [],
-      exportArchive: vi.fn(),
-      pruneOffline: () => 0,
-      resetIndex: () => {},
       clipAvailability: () => availability,
-      fileExists: () => true,
-    });
+    }));
     setup(controller);
 
     const preview = await invoke(IPC_INVOKE_CHANNELS.previewArchiveClip, {

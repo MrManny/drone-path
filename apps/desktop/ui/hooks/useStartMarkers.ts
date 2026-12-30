@@ -14,6 +14,7 @@ import {
   toLeafletBounds,
 } from '../lib/archivemapgeometry.js';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
+import { readyLeaflet } from './useLeafletMap.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
@@ -86,9 +87,9 @@ export function useStartMarkers(
   }, [onSelectClipRef]);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
-    if (!mapReady || !L || !map) return;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
+    if (!ready) return;
+    const { L, map } = ready;
     const pane = map.getPane(START_PANE) ?? map.createPane(START_PANE);
     pane.style.zIndex = '665';
     pane.style.pointerEvents = 'none';
@@ -108,10 +109,10 @@ export function useStartMarkers(
   }, [leafletRef, mapReady, mapRef]);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const group = startGroupRef.current;
-    if (!mapReady || !L || !map || !group) return;
+    if (!ready || !group) return;
+    const { L, map } = ready;
     const layers = startLayersRef.current;
     const activeKeys = new Set<string>();
     const buttons: typeof startButtonsRef.current = [];

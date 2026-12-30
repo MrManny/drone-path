@@ -1,5 +1,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 
+import { runMain } from '../build/run-main.cjs';
+
 const catalogDir = new URL('../shared/desktop-i18n/catalogs/', import.meta.url);
 const outputDir = new URL('../shared/desktop-i18n/generated/', import.meta.url);
 const localesDir = new URL('locales/', outputDir);
@@ -83,7 +85,4 @@ async function buildCatalogs() {
   );
 }
 
-buildCatalogs().catch((error) => {
-  process.stderr.write(`[drone-path] ERROR: ${error.message}\n`);
-  process.exitCode = 1;
-});
+runMain(buildCatalogs);

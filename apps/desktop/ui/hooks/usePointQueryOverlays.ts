@@ -11,6 +11,7 @@ import {
   sliceTrackSection,
 } from '../lib/pointshots.js';
 import type { LandmarkGazeCone, PreviewTrackSection } from '../lib/pointshots.js';
+import { readyLeaflet } from './useLeafletMap.js';
 import type { LeafletMapHandles } from './useLeafletMap.js';
 import { useLatestRef } from './useLatestRef.js';
 
@@ -140,12 +141,12 @@ export function usePointQueryOverlays(
   }, []);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
     queryMarkerRef.current?.remove();
     queryMarkerRef.current = null;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const colors = colorsRef.current;
-    if (!mapReady || !L || !map || !colors || !pointQueryCoord) return;
+    if (!ready || !colors || !pointQueryCoord) return;
+    const { L, map } = ready;
 
     const marker = L.circleMarker([pointQueryCoord.lat, pointQueryCoord.lon], {
       renderer: rendererRef.current ?? undefined,
@@ -181,17 +182,14 @@ export function usePointQueryOverlays(
   }, [colorsRef, leafletRef, mapReady, mapRef, pointCoordLabel, pointQueryCoord, rendererRef]);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
     removeConeLayers(coneLayersRef.current);
     coneLayersRef.current = [];
     const activeKey = hoveredShotKeyRef.current;
     styledHoverKeyRef.current = activeKey;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
     const colors = colorsRef.current;
     if (
-      !mapReady ||
-      !L ||
-      !map ||
+      !ready ||
       !colors ||
       !pointQueryCoord ||
       sharedStartId !== null ||
@@ -200,6 +198,7 @@ export function usePointQueryOverlays(
     ) {
       return;
     }
+    const { L, map } = ready;
 
     const renderer = rendererRef.current ?? undefined;
     const created: ConeLayers[] = [];

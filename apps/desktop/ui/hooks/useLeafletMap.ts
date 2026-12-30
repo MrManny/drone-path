@@ -20,6 +20,16 @@ export interface LeafletMapHandles {
   tilesLoading: boolean;
 }
 
+/** The live Leaflet handles once the map is ready to draw, or null while it is still loading. */
+export function readyLeaflet(
+  { leafletRef, mapRef, mapReady }: Pick<LeafletMapHandles, 'leafletRef' | 'mapRef' | 'mapReady'>,
+): { L: typeof Leaflet; map: Leaflet.Map } | null {
+  const L = leafletRef.current;
+  const map = mapRef.current;
+  if (!mapReady || !L || !map) return null;
+  return { L, map };
+}
+
 /** Loads Leaflet into the host element, keeps its size and tile layer current, and reports when layers can draw. */
 export function useLeafletMap(
   hostRef: RefObject<HTMLDivElement | null>,
@@ -76,9 +86,9 @@ export function useLeafletMap(
   }, [hostRef]);
 
   useEffect(() => {
-    const L = leafletRef.current;
-    const map = mapRef.current;
-    if (!mapReady || !L || !map) return;
+    const ready = readyLeaflet({ leafletRef, mapRef, mapReady });
+    if (!ready) return;
+    const { L, map } = ready;
 
     const layer = L.tileLayer(tileUrlFor(style), tileOptionsFor(style));
     const handleLoading = () => setTilesLoading(true);
