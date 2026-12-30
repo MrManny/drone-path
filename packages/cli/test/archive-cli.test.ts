@@ -56,7 +56,6 @@ it.each([
   const stderr = spyStderr();
   for (const args of [['tag', 'add', path.join(dir, 'clip.mp4'), tag], ['list', '--tag', tag]]) {
     stderr.mockClear();
-    process.exitCode = 0;
     expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', ...args, '--archive-db', db]))).toBe(1);
     expect(stderr).toHaveBeenCalledWith(`[drone-path] ERROR: ${message}\n`);
   }
@@ -206,13 +205,11 @@ it('supports --fields, --fields track, and --fields all on archive scan and reje
 
   const stderr = spyStderr();
   vi.mocked(scanArchive).mockClear();
-  process.exitCode = 0;
   expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--fields', 'path']))).toBe(1);
   expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: --fields requires --json\n');
   expect(scanArchive).not.toHaveBeenCalled();
 
   stderr.mockClear();
-  process.exitCode = 0;
   expect(await captureExitCode(() => main(['node', 'drone-path', 'archive', 'scan', 'dir1', '--json', '--fields', 'availability']))).toBe(1);
   expect(stderr).toHaveBeenCalledWith('[drone-path] ERROR: unknown --fields field: availability\n');
   expect(scanArchive).not.toHaveBeenCalled();
@@ -267,7 +264,6 @@ it('routes archive analyze-sharpness with options and writes JSON summary to std
 
 it.each(['', '0x1', '1.5'])('rejects --min-edge-coverage %j before analyzing', async (ratio) => {
   const stderr = spyStderr();
-  process.exitCode = 0;
   expect(await captureExitCode(() => main([
     'node', 'drone-path', 'archive', 'analyze-sharpness', 'clip.mp4', '--min-edge-coverage', ratio,
   ]))).toBe(1);
