@@ -23,6 +23,10 @@ description: GitHub working conventions for the drone-path repository - issue te
 - Release commits use the `release` type, e.g. `release: v0.2.0` — custom types are spec-valid (Conventional Commits rule 14); don't "correct" them to `chore:`
 - Historic: `neo2-flightpath` (npm package and command) at `https://github.com/MrManny/neo2-flightpath` was the working title before the rebrand to `drone-path`; old URLs redirect to `https://github.com/MrManny/drone-path`
 
+## BDD
+
+- At implementation time, if an issue proposes BDD tests, ask the user which ones should be included, and create them and the necessary wiring in the respective folder; the user must sign off the PR for CI to pass
+
 ## Deep dives
 
 Read on demand, only the part you need:
