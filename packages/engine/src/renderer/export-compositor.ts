@@ -470,7 +470,7 @@ function drawHudChip<Path>(
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = Math.round(6 * scale);
   roundRectPath(ctx, x, y, boxW, boxH, radius);
-  ctx.fillStyle = 'rgba(14,19,28,0.9)';
+  ctx.fillStyle = theme.chipBg;
   ctx.fill();
   ctx.restore();
 
@@ -484,7 +484,7 @@ function drawHudChip<Path>(
 
   // Crisp 1px border
   roundRectPath(ctx, x + 0.5, y + 0.5, boxW - 1, boxH - 1, radius);
-  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+  ctx.strokeStyle = theme.chipBorder;
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -509,13 +509,13 @@ function drawHudChip<Path>(
     ctx.rotate((chip.arrowDeg! * Math.PI) / 180);
     ctx.scale(svgScale, svgScale);
     ctx.translate(-12, -12);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = theme.chipFg;
     ctx.fill(headingArrowPath);
     ctx.restore();
     curX += arrowSlot;
   } else {
     ctx.font = valueFont;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = theme.chipFg;
     ctx.textBaseline = 'middle';
     ctx.fillText(chip.value ?? '--', curX, midY);
     curX += middleW;
@@ -524,7 +524,7 @@ function drawHudChip<Path>(
   if (chip.unit) {
     curX += gap;
     ctx.font = unitFont;
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillStyle = theme.chipUnit;
     ctx.textBaseline = 'middle';
     ctx.fillText(chip.unit, curX, midY + 0.5);
   }

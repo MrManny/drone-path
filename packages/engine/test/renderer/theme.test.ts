@@ -72,4 +72,47 @@ describe('themeFor', () => {
       expect(themeFor(style, trailColor).casing).toBe(casing);
     },
   );
+
+  it.for(['satellite', 'topo'] as const)(
+    'keeps the dark chip palette for default %s theme',
+    (style) => {
+      const theme = themeFor(style);
+      expect(theme.chipTone).toBe('dark');
+      expect(theme.chipBg).toBe('rgba(14,19,28,0.9)');
+      expect(theme.chipFg).toBe('#ffffff');
+      expect(theme.chipUnit).toBe('rgba(255,255,255,0.72)');
+      expect(theme.chipBorder).toBe('rgba(255,255,255,0.20)');
+    },
+  );
+
+  it.for([
+    { trailColor: '#1a237e', expected: 'light' },
+    { trailColor: '#111111', expected: 'light' },
+    { trailColor: '#000000', expected: 'light' },
+    { trailColor: '#1a237e80', expected: 'light' },
+    { trailColor: '#767676', expected: 'light' },
+    { trailColor: '#797979', expected: 'dark' },
+    { trailColor: '#e87f54', expected: 'dark' },
+    { trailColor: '#ffd166', expected: 'dark' },
+    { trailColor: '#41f0ff', expected: 'dark' },
+    { trailColor: '#e63946', expected: 'dark' },
+    { trailColor: '#ffffff', expected: 'dark' },
+  ] as const)(
+    'picks the $expected chip palette for trailColor $trailColor',
+    ({ trailColor, expected }) => {
+      const theme = themeFor('satellite', trailColor);
+      expect(theme.chipTone).toBe(expected);
+      if (expected === 'light') {
+        expect(theme.chipBg).toBe('rgba(248,250,252,0.92)');
+        expect(theme.chipFg).toBe('#0e131c');
+        expect(theme.chipUnit).toBe('rgba(14,19,28,0.72)');
+        expect(theme.chipBorder).toBe('rgba(14,19,28,0.18)');
+      } else {
+        expect(theme.chipBg).toBe('rgba(14,19,28,0.9)');
+        expect(theme.chipFg).toBe('#ffffff');
+        expect(theme.chipUnit).toBe('rgba(255,255,255,0.72)');
+        expect(theme.chipBorder).toBe('rgba(255,255,255,0.20)');
+      }
+    },
+  );
 });

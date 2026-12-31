@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import { fixed, formatNumber, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { Locale, Translate } from '../../shared/desktop-i18n/loader.js';
-import type { HeadingFormat } from 'drone-path-engine/config';
+import type { HeadingFormat, MapStyle } from 'drone-path-engine/config';
 import { formatHeadingDegrees, normalizeHeadingDegrees } from 'drone-path-engine/renderer/dom';
 import type { SceneData } from 'drone-path-engine/renderer/scene';
+import { themeFor } from 'drone-path-engine/renderer/theme';
 
 /** The three on-frame readouts, in the order the chips appear. */
 export type HudChipId = 'heading' | 'alt' | 'speed';
@@ -14,6 +16,26 @@ export interface ChipReadouts {
 }
 
 type ChipChannels = Pick<SceneData, 'alt' | 'speed' | 'headingDeg'>;
+
+/** Derive CSS custom properties for .hud-readout chips from the active map theme and scale. */
+export function hudReadoutStyle(
+  style: MapStyle | undefined,
+  trailColor: string | null = null,
+  hudScale?: number,
+): CSSProperties | undefined {
+  const vars: Record<string, string> = {};
+  if (style) {
+    const theme = themeFor(style, trailColor);
+    vars['--hud-readout-accent'] = theme.core;
+    vars['--hud-readout-bg'] = theme.chipBg;
+    vars['--hud-readout-fg'] = theme.chipFg;
+    vars['--hud-readout-border'] = theme.chipBorder;
+  }
+  if (hudScale !== undefined) {
+    vars['--hud-readout-scale'] = String(hudScale);
+  }
+  return Object.keys(vars).length > 0 ? vars : undefined;
+}
 
 /** The values the chips show at one frame, as the renderer reads them. */
 export function chipReadoutsAt(channels: ChipChannels, frame: number): ChipReadouts {

@@ -1,14 +1,11 @@
 'use client';
 
-import type { CSSProperties } from 'react';
-
 import type { HeadingFormat, MapStyle } from 'drone-path-engine/config';
 import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
-import { themeFor } from 'drone-path-engine/renderer/theme';
 import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import { useLiveHudTelemetry } from '../hooks/useStripTelemetry.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
-import { chipAriaLabel, chipUnits, formatChipValue } from '../lib/chipreadouts.js';
+import { chipAriaLabel, chipUnits, formatChipValue, hudReadoutStyle } from '../lib/chipreadouts.js';
 import type { FrameSource } from '../lib/framestore.js';
 import { useTranslation } from '../lib/i18n.js';
 import type { LiveHudSource } from '../lib/stripreadout.js';
@@ -20,6 +17,7 @@ export interface ReviewTelemetryOverlayProps {
   style?: MapStyle;
   trailColor?: string | null;
   headingFormat?: HeadingFormat;
+  hudScale?: number;
 }
 
 function readingOf(chip: HudChipId, readouts: ChipReadouts): number | null {
@@ -38,6 +36,7 @@ export function ReviewTelemetryOverlay({
   style,
   trailColor = null,
   headingFormat = 'arrow',
+  hudScale,
 }: ReviewTelemetryOverlayProps) {
   const t = useTranslation();
   const telemetry = useLiveHudTelemetry(source, frame, enabled);
@@ -46,9 +45,7 @@ export function ReviewTelemetryOverlay({
     telemetry.headingDeg !== null || telemetry.alt !== null || telemetry.speed !== null;
   if (!hasAny) return null;
 
-  const chipStyle = style
-    ? ({ '--hud-readout-accent': themeFor(style, trailColor).core } as CSSProperties)
-    : undefined;
+  const chipStyle = hudReadoutStyle(style, trailColor, hudScale);
 
   return (
     <div

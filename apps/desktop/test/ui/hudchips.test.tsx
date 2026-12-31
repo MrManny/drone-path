@@ -227,4 +227,50 @@ describe('HudChips', () => {
     );
     expect(screen.getByRole('button', { name: /Heading/ }).textContent).toContain('--');
   });
+
+  it('derives adaptive chip surface custom properties on abbreviated chips only', () => {
+    const { rerender } = render(
+      <HudChips
+        abbreviated
+        style="satellite"
+        trailColor="#1a237e"
+        hud={{ heading: true, alt: true, speed: true }}
+        readouts={READOUTS}
+        altUnavailable={false}
+        onToggle={() => {}}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'On-frame readouts' });
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(248,250,252,0.92)');
+    expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#0e131c');
+    expect(group.style.getPropertyValue('--hud-readout-border')).toBe('rgba(14,19,28,0.18)');
+    expect(group.style.getPropertyValue('--hud-readout-accent')).toBe('rgba(26,35,126,1)');
+
+    rerender(
+      <HudChips
+        abbreviated
+        style="satellite"
+        trailColor="#41f0ff"
+        hud={{ heading: true, alt: true, speed: true }}
+        readouts={READOUTS}
+        altUnavailable={false}
+        onToggle={() => {}}
+      />,
+    );
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(14,19,28,0.9)');
+    expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#ffffff');
+
+    rerender(
+      <HudChips
+        abbreviated={false}
+        style="satellite"
+        trailColor="#1a237e"
+        hud={{ heading: true, alt: true, speed: true }}
+        readouts={READOUTS}
+        altUnavailable={false}
+        onToggle={() => {}}
+      />,
+    );
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('');
+  });
 });

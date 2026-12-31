@@ -91,6 +91,48 @@ describe('ReviewTelemetryOverlay', () => {
     expect(Array.from(group.children, (chip) => chip.textContent)).toEqual(['HDG135°', 'SPD11.2m/s']);
     expect(screen.queryByLabelText(/Altitude/)).toBeNull();
   });
+
+  it('switches readout custom properties to light palette for dark trail colors', () => {
+    const { rerender } = render(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+        trailColor="#1a237e"
+      />,
+    );
+    const group = screen.getByRole('group');
+    expect(group.style.getPropertyValue('--hud-readout-accent')).toBe('rgba(26,35,126,1)');
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(248,250,252,0.92)');
+    expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#0e131c');
+    expect(group.style.getPropertyValue('--hud-readout-border')).toBe('rgba(14,19,28,0.18)');
+
+    rerender(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+        trailColor="#41f0ff"
+      />,
+    );
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(14,19,28,0.9)');
+    expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#ffffff');
+    expect(group.style.getPropertyValue('--hud-readout-border')).toBe('rgba(255,255,255,0.20)');
+
+    rerender(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+      />,
+    );
+    expect(group.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(14,19,28,0.9)');
+    expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#ffffff');
+    expect(group.style.getPropertyValue('--hud-readout-accent')).toBe('#e87f54');
+  });
 });
 
 describe('PlayerStage live telemetry placement (#689)', () => {

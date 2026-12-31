@@ -78,6 +78,36 @@ describe('sceneCss', () => {
     expect(contrast(over(fgRgba, compositedBg), compositedBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(over(linkRgba, compositedBg), compositedBg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('switches chip CSS to a light surface for dark trail colors while keeping the core accent', () => {
+    const darkTrailCss = sceneCss(
+      TILE_SOURCES.satellite,
+      themeFor('satellite', '#1a237e'),
+      768,
+      768,
+      1,
+      'scene-scope-1',
+    );
+    expect(darkTrailCss).toContain('background: rgba(248,250,252,0.92);');
+    expect(darkTrailCss).toContain('color: #0e131c;');
+    expect(darkTrailCss).toContain('border: 1px solid rgba(14,19,28,0.18);');
+    expect(darkTrailCss).toContain('inset 3px 0 0 rgba(26,35,126,1)');
+    expect(darkTrailCss).toMatch(/\.chip \.label \{[^}]*color: rgba\(26,35,126,1\);/);
+
+    for (const trailColor of [null, '#41f0ff'] as const) {
+      const css = sceneCss(
+        TILE_SOURCES.satellite,
+        themeFor('satellite', trailColor),
+        768,
+        768,
+        1,
+        'scene-scope-1',
+      );
+      expect(css).toContain('background: rgba(14,19,28,0.9);');
+      expect(css).toContain('color: #ffffff;');
+      expect(css).toContain('border: 1px solid rgba(255,255,255,0.20);');
+    }
+  });
 });
 
 describe('mapMarkup', () => {

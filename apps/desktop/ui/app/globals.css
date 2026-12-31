@@ -51,6 +51,11 @@
   --motion: 140ms;
   --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --hud-readout-bg: rgba(14, 19, 28, 0.9);
+  --hud-readout-fg: #ffffff;
+  --hud-readout-border: rgba(255, 255, 255, 0.2);
+  --hud-readout-accent: var(--accent);
+  --hud-readout-scale: 1;
 }
 
 html,
@@ -1867,30 +1872,30 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: calc(6px * var(--hud-readout-scale, 1));
 }
 .hud-readout {
-  background: rgba(14, 19, 28, 0.9);
-  backdrop-filter: blur(14px) saturate(1.25);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  color: #ffffff;
+  background: var(--hud-readout-bg);
+  backdrop-filter: blur(calc(14px * var(--hud-readout-scale, 1))) saturate(1.25);
+  -webkit-backdrop-filter: blur(calc(14px * var(--hud-readout-scale, 1))) saturate(1.25);
+  color: var(--hud-readout-fg);
   min-height: 0;
-  padding: 4px 11px 4px 10px;
-  border-radius: 10px;
+  padding: calc(4px * var(--hud-readout-scale, 1)) calc(11px * var(--hud-readout-scale, 1)) calc(4px * var(--hud-readout-scale, 1)) calc(10px * var(--hud-readout-scale, 1));
+  border-radius: calc(10px * var(--hud-readout-scale, 1));
   font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 14px;
+  font-size: calc(14px * var(--hud-readout-scale, 1));
   font-weight: 600;
   line-height: normal;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.3px;
+  letter-spacing: calc(0.3px * var(--hud-readout-scale, 1));
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  gap: calc(5px * var(--hud-readout-scale, 1));
   width: fit-content;
-  border: 0;
+  border: 1px solid var(--hud-readout-border);
   box-shadow:
-    inset 3px 0 0 var(--hud-readout-accent, var(--accent)),
-    0 6px 18px rgba(0, 0, 0, 0.3);
+    inset max(3px, calc(3px * var(--hud-readout-scale, 1))) 0 0 var(--hud-readout-accent),
+    0 calc(6px * var(--hud-readout-scale, 1)) calc(18px * var(--hud-readout-scale, 1)) rgba(0, 0, 0, 0.3);
 }
 .hud-readout:has(.chip-arrow) {
   align-items: center;
@@ -1898,8 +1903,8 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
 .hud-readout .label {
   font-size: 0.62em;
   font-weight: 700;
-  letter-spacing: 1.2px;
-  color: var(--hud-readout-accent, var(--accent));
+  letter-spacing: calc(1.2px * var(--hud-readout-scale, 1));
+  color: var(--hud-readout-accent);
   opacity: 0.95;
 }
 .hud-readout .unit {
@@ -1912,8 +1917,8 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   align-items: center;
   justify-content: center;
   align-self: center;
-  width: 16px;
-  height: 16px;
+  width: calc(16px * var(--hud-readout-scale, 1));
+  height: calc(16px * var(--hud-readout-scale, 1));
   color: inherit;
 }
 .hud-readout .chip-arrow svg {
