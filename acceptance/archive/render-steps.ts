@@ -194,3 +194,190 @@ Then('the GPX track file {string} follows {string}', function (this: ArchiveWorl
     );
   }
 });
+
+interface PixelBox {
+  count: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  width: number;
+  height: number;
+}
+
+interface RawFrame {
+  width: number;
+  height: number;
+  rgb: Buffer;
+}
+
+async function extractFirstFrameRgb(tools: FfmpegToolPaths, videoPath: string): Promise<RawFrame> {
+  assert.ok(fs.existsSync(videoPath), `expected rendered map video at ${videoPath}`);
+  const probe = await probeVideo(tools, videoPath);
+  const result = spawnSync(
+    tools.ffmpeg,
+    ['-v', 'error', '-i', videoPath, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+    { maxBuffer: probe.width * probe.height * 3 + 1024 * 1024 },
+  );
+  if (result.error) {
+    throw new Error(`failed to extract frame 0 from ${videoPath}: ${result.error.message}`, {
+      cause: result.error,
+    });
+  }
+  assert.equal(
+    result.status,
+    0,
+    `expected ffmpeg frame extraction exit 0 for ${videoPath}, got ${result.status}: ${result.stderr.toString('utf8')}`,
+  );
+  const expectedBytes = probe.width * probe.height * 3;
+  assert.equal(
+    result.stdout.length,
+    expectedBytes,
+    `expected ${expectedBytes} RGB bytes for ${videoPath}, got ${result.stdout.length}`,
+  );
+  return { width: probe.width, height: probe.height, rgb: result.stdout };
+}
+
+function scanBox(
+  frame: RawFrame,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number },
+  match: (r: number, g: number, b: number) => boolean,
+): PixelBox {
+  let count = 0;
+  let minX = frame.width;
+  let maxX = -1;
+  let minY = frame.height;
+  let maxY = -1;
+  for (let y = bounds.minY; y < bounds.maxY; y++) {
+    for (let x = bounds.minX; x < bounds.maxX; x++) {
+      const i = (y * frame.width + x) * 3;
+      if (!match(frame.rgb[i], frame.rgb[i + 1], frame.rgb[i + 2])) continue;
+      count += 1;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return {
+    count,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    width: maxX >= minX ? maxX - minX + 1 : 0,
+    height: maxY >= minY ? maxY - minY + 1 : 0,
+  };
+}
+
+Then(
+  'the HUD readout chips in {string} are scaled larger than in {string}',
+  async function (this: ArchiveWorld, scaledName: string, defaultName: string) {
+    const tools = await requireAcceptanceFfmpegTools();
+    const [scaled, baseline] = await Promise.all([
+      extractFirstFrameRgb(tools, renderedVideoPath(this, scaledName)),
+      extractFirstFrameRgb(tools, renderedVideoPath(this, defaultName)),
+    ]);
+    assert.equal(scaled.width, baseline.width);
+    assert.equal(scaled.height, baseline.height);
+
+    const hudRegion = {
+      minX: 0,
+      maxX: Math.floor(baseline.width * 0.45),
+      minY: 0,
+      maxY: Math.floor(baseline.height * 0.45),
+    };
+    const isHudInk = (r: number, g: number, b: number) => Math.max(r, g, b) > 130;
+    const defaultBox = scanBox(baseline, hudRegion, isHudInk);
+    const scaledBox = scanBox(scaled, hudRegion, isHudInk);
+
+    assert.ok(defaultBox.count > 0, 'expected visible HUD ink pixels in default render');
+    assert.ok(
+      scaledBox.width >= defaultBox.width * 1.3,
+      `expected scaled HUD width ${scaledBox.width} >= 1.3x default ${defaultBox.width} (counts: scaled=${scaledBox.count}, default=${defaultBox.count})`,
+    );
+    assert.ok(
+      scaledBox.height >= defaultBox.height * 1.3,
+      `expected scaled HUD height ${scaledBox.height} >= 1.3x default ${defaultBox.height} (counts: scaled=${scaledBox.count}, default=${defaultBox.count})`,
+    );
+  },
+);
+
+Then(
+  'the scale bar and attribution in {string} match {string}',
+  async function (this: ArchiveWorld, scaledName: string, defaultName: string) {
+    const tools = await requireAcceptanceFfmpegTools();
+    const [scaled, baseline] = await Promise.all([
+      extractFirstFrameRgb(tools, renderedVideoPath(this, scaledName)),
+      extractFirstFrameRgb(tools, renderedVideoPath(this, defaultName)),
+    ]);
+    assert.equal(scaled.width, baseline.width);
+    assert.equal(scaled.height, baseline.height);
+
+    const startY = Math.max(0, baseline.height - 60);
+    let absDiff = 0;
+    let channels = 0;
+    for (let y = startY; y < baseline.height; y++) {
+      for (let x = 0; x < baseline.width; x++) {
+        const i = (y * baseline.width + x) * 3;
+        absDiff += Math.abs(scaled.rgb[i] - baseline.rgb[i]);
+        absDiff += Math.abs(scaled.rgb[i + 1] - baseline.rgb[i + 1]);
+        absDiff += Math.abs(scaled.rgb[i + 2] - baseline.rgb[i + 2]);
+        channels += 3;
+      }
+    }
+    const meanDiff = absDiff / channels;
+    assert.ok(
+      meanDiff < 2.0,
+      `expected bottom chrome mean absolute per-channel diff < 2.0, got ${meanDiff.toFixed(3)}`,
+    );
+  },
+);
+
+Then(
+  'the HUD readout chips in {string} use a bright background with dark foreground text',
+  async function (this: ArchiveWorld, videoName: string) {
+    const tools = await requireAcceptanceFfmpegTools();
+    const frame = await extractFirstFrameRgb(tools, renderedVideoPath(this, videoName));
+    const hudRegion = {
+      minX: 0,
+      maxX: Math.floor(frame.width * 0.45),
+      minY: 0,
+      maxY: Math.floor(frame.height * 0.45),
+    };
+    const brightBg = scanBox(
+      frame,
+      hudRegion,
+      (r, g, b) => r >= 200 && g >= 200 && b >= 200,
+    );
+    assert.ok(
+      brightBg.count >= 1500,
+      `expected >= 1500 bright HUD chip background pixels, got ${brightBg.count}`,
+    );
+
+    const chipBounds = {
+      minX: brightBg.minX,
+      maxX: brightBg.maxX + 1,
+      minY: brightBg.minY,
+      maxY: brightBg.maxY + 1,
+    };
+    const darkFg = scanBox(
+      frame,
+      chipBounds,
+      (r, g, b) => r <= 90 && g <= 90 && b <= 110,
+    );
+    const blueAccent = scanBox(
+      frame,
+      chipBounds,
+      (r, _g, b) => b >= 70 && b - r >= 35,
+    );
+    assert.ok(
+      darkFg.count >= 40,
+      `expected >= 40 dark foreground pixels inside bright HUD chips, got ${darkFg.count}`,
+    );
+    assert.ok(
+      blueAccent.count >= 40,
+      `expected >= 40 #1a237e blue accent pixels inside bright HUD chips, got ${blueAccent.count}`,
+    );
+  },
+);
