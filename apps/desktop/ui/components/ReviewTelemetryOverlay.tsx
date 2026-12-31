@@ -2,6 +2,7 @@
 
 import type { HeadingFormat, MapStyle } from 'drone-path-engine/config';
 import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
+import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import { useLiveHudTelemetry } from '../hooks/useStripTelemetry.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
@@ -27,6 +28,42 @@ function readingOf(chip: HudChipId, readouts: ChipReadouts): number | null {
 
 // The units mirror the English export HUD, like the abbreviated Map Appearance preview.
 const UNITS = chipUnits(tEnglish);
+
+export interface HudReadoutChipProps {
+  chip: HudChipId;
+  readouts: ChipReadouts;
+  headingFormat?: HeadingFormat;
+  t: Translate;
+}
+
+/** Non-interactive export-style HUD chip shared by Review overlay and Map Studio preview. */
+export function HudReadoutChip({
+  chip,
+  readouts,
+  headingFormat = 'arrow',
+  t,
+}: HudReadoutChipProps) {
+  const showArrow = chip === 'heading' && headingFormat === 'arrow' && readouts.headingDeg !== null;
+  return (
+    <div className="hud-readout" aria-label={chipAriaLabel(chip, readouts, true, t)}>
+      <span className="label">{EXPORT_HUD_LABELS[chip]}</span>
+      {showArrow ? (
+        <span
+          className="chip-arrow"
+          aria-hidden="true"
+          style={{ transform: `rotate(${readouts.headingDeg}deg)` }}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d={HEADING_ARROW_PATH} fill="currentColor" />
+          </svg>
+        </span>
+      ) : (
+        <span className="num">{formatChipValue(chip, readouts, DEFAULT_LOCALE, headingFormat)}</span>
+      )}
+      {UNITS[chip] ? <span className="unit">{UNITS[chip]}</span> : null}
+    </div>
+  );
+}
 
 /** Live telemetry HUD chips overlaid on the Review footage. */
 export function ReviewTelemetryOverlay({
@@ -56,23 +93,13 @@ export function ReviewTelemetryOverlay({
     >
       {(['heading', 'alt', 'speed'] as const).map((chip) =>
         readingOf(chip, telemetry) === null ? null : (
-          <div key={chip} className="hud-readout" aria-label={chipAriaLabel(chip, telemetry, true, t)}>
-            <span className="label">{EXPORT_HUD_LABELS[chip]}</span>
-            {chip === 'heading' && headingFormat === 'arrow' ? (
-              <span
-                className="chip-arrow"
-                aria-hidden="true"
-                style={{ transform: `rotate(${telemetry.headingDeg}deg)` }}
-              >
-                <svg viewBox="0 0 24 24">
-                  <path d={HEADING_ARROW_PATH} fill="currentColor" />
-                </svg>
-              </span>
-            ) : (
-              <span className="num">{formatChipValue(chip, telemetry, DEFAULT_LOCALE, headingFormat)}</span>
-            )}
-            {UNITS[chip] ? <span className="unit">{UNITS[chip]}</span> : null}
-          </div>
+          <HudReadoutChip
+            key={chip}
+            chip={chip}
+            readouts={telemetry}
+            headingFormat={headingFormat}
+            t={t}
+          />
         ),
       )}
     </div>

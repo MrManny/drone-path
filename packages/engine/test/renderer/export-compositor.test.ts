@@ -266,4 +266,26 @@ describe('createExportCompositor', () => {
       calls.some((c) => c.op === 'fillText' && c.args[0] === 'm' && c.fillStyle === 'rgba(255,255,255,0.72)'),
     ).toBe(true);
   });
+
+  it('scales HUD chip font and position with hudScale independently of other overlays', async () => {
+    const defaultComp = compose(sceneData({ width: 768, height: 768, headingFormat: 'degrees', hudScale: 1 }));
+    await defaultComp.ready;
+    calls.length = 0;
+    defaultComp.renderFrame(1);
+    const defaultHdg = calls.find((c) => c.op === 'fillText' && c.args[0] === 'HDG')!;
+    const defaultVal = calls.find((c) => c.op === 'fillText' && c.args[0] === '90°')!;
+
+    const scaledComp = compose(sceneData({ width: 768, height: 768, headingFormat: 'degrees', hudScale: 1.5 }));
+    await scaledComp.ready;
+    calls.length = 0;
+    scaledComp.renderFrame(1);
+    const scaledHdg = calls.find((c) => c.op === 'fillText' && c.args[0] === 'HDG')!;
+    const scaledVal = calls.find((c) => c.op === 'fillText' && c.args[0] === '90°')!;
+
+    expect(Number(scaledVal.font?.match(/(\d+)px/)?.[1])).toBeGreaterThan(
+      Number(defaultVal.font?.match(/(\d+)px/)?.[1]),
+    );
+    expect(Number(scaledHdg.args[1])).toBeGreaterThan(Number(defaultHdg.args[1]));
+    expect(Number(scaledHdg.args[2])).toBeGreaterThan(Number(defaultHdg.args[2]));
+  });
 });

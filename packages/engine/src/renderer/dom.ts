@@ -130,12 +130,13 @@ export function sceneCss(
   height: number,
   scale: number,
   scope: string,
+  hudScale = 1,
 ): string {
   const at = `.${scope}`;
   return (
     mapCss(at, src, theme, width, height) +
     droneCss(at, theme, scale) +
-    chipCss(at, theme, scale) +
+    chipCss(at, theme, scale * hudScale) +
     attrCss(at, scale) +
     scaleBarCss(at, scale)
   );

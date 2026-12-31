@@ -61,6 +61,7 @@ const REQUEST: PickRequest = {
     zoomOut: 0,
     hud: { heading: true, alt: false, speed: false },
     headingFormat: 'arrow',
+    hudScale: 1,
     trailColor: null,
   },
 };
@@ -435,6 +436,7 @@ describe('parsePickRequest', () => {
     zoomOut: 2,
     hud: { heading: false, alt: true, speed: true },
     headingFormat: 'arrow',
+    hudScale: 1,
     trailColor: null,
   };
 
@@ -453,6 +455,17 @@ describe('parsePickRequest', () => {
     expect(() => parsePickRequest({ settings: { ...settings, headingFormat: 'compass' } })).toThrow(
       'unknown heading format: compass',
     );
+  });
+
+  it('defaults omitted hudScale to 1, forwards valid values, and rejects invalid values', () => {
+    const { hudScale: _omitted, ...legacy } = settings;
+    expect(parsePickRequest({ settings: legacy }).settings.hudScale).toBe(1);
+    expect(parsePickRequest({ settings: { ...settings, hudScale: 1.5 } }).settings.hudScale).toBe(1.5);
+    for (const bad of [0, 0.49, 2.51, 'large', null]) {
+      expect(() => parsePickRequest({ settings: { ...settings, hudScale: bad } })).toThrow(
+        /invalid value for hud-scale:.*between 0\.5 and 2\.5/,
+      );
+    }
   });
 
   it('rejects an unreadable trail color', () => {

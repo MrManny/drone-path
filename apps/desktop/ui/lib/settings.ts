@@ -48,3 +48,19 @@ export function headingFormatLabels(t: Translate): Record<HeadingFormat, string>
     degrees: t('settings.headingDegrees'),
   };
 }
+
+export const HUD_SCALE_PRESETS = [
+  { id: 'small', scale: 0.75 },
+  { id: 'medium', scale: 1 },
+  { id: 'large', scale: 1.35 },
+] as const;
+
+export type HudScalePresetId = (typeof HUD_SCALE_PRESETS)[number]['id'];
+
+export function hudScalePresetLabels(t: Translate): Record<HudScalePresetId, string> {
+  return {
+    small: t('settings.hudScaleSmall'),
+    medium: t('settings.hudScaleMedium'),
+    large: t('settings.hudScaleLarge'),
+  };
+}

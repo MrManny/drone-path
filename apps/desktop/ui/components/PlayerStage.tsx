@@ -464,6 +464,7 @@ export function PlayerStage({
               style={sceneData?.style}
               trailColor={sceneData?.trailColor}
               headingFormat={sceneData?.headingFormat}
+              hudScale={sceneData?.hudScale}
             />
             {fullscreen && !isPhoto ? (
               <FullscreenControls

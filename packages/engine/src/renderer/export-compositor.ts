@@ -792,6 +792,7 @@ export function createExportCompositor<Canvas, Image, Path>(
 
     // 6. Dynamic HUD chips
     if (data.hudPills !== false) {
+      const chipScale = scale * (data.hudScale ?? 1);
       drawHud(
         ctx,
         data.hud,
@@ -800,7 +801,7 @@ export function createExportCompositor<Canvas, Image, Path>(
         data.alt[i],
         data.speed[i],
         theme,
-        scale,
+        chipScale,
         headingArrowPath,
       );
     }

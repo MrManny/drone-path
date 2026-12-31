@@ -367,6 +367,26 @@ describe('createScene', () => {
     expect(host.querySelector('#chip-heading .num')?.textContent).toBe('135°');
   });
 
+  it('refreshes HUD CSS on hudScale change without rebuilding map decor', async () => {
+    const { host } = mount();
+    const { L, polylines, tile, removals } = fakeL(host);
+    const baseData = sceneData({
+      hud: { heading: true, alt: true, speed: true },
+      hudScale: 1,
+    });
+    const scene = createScene(host, baseData, { L });
+    await applyFrame(scene, 0);
+    const styleEl = document.head.querySelector('style');
+    expect(styleEl?.textContent).toContain('font-size: 11px;');
+    const layersBefore = polylines.length;
+
+    await restyle(scene, { ...baseData, hudScale: 1.5 });
+    expect(styleEl?.textContent).toContain('font-size: 16px;');
+    expect(tile.urls).toHaveLength(1);
+    expect(removals.count).toBe(0);
+    expect(polylines.length).toBe(layersBefore);
+  });
+
   it('falls back to the dimmed placeholder when a heading sample is missing (#283)', async () => {
     const { host } = mount();
     const { L } = fakeL(host);

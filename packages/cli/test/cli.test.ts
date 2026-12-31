@@ -116,6 +116,17 @@ describe('parseCliArgs', () => {
     );
   });
 
+  it('parses --hud-scale within bounds and rejects out-of-range or non-numeric values', () => {
+    expect(parseCliArgs(['x.mp4', '--hud-scale', '1.5']).cli.hudScale).toBe(1.5);
+    expect(parseCliArgs(['x.mp4', '--hud-scale', '0.5']).cli.hudScale).toBe(0.5);
+    expect(parseCliArgs(['x.mp4', '--hud-scale', '2.5']).cli.hudScale).toBe(2.5);
+    for (const bad of ['0', '0.49', '2.51', 'abc']) {
+      expect(() => parseCliArgs(['x.mp4', '--hud-scale', bad])).toThrow(
+        /invalid value for --hud-scale:.*between 0\.5 and 2\.5/,
+      );
+    }
+  });
+
   it('does not clobber defaults with absent optional flags', () => {
     const { cli } = parseCliArgs(['clip.mp4']);
     const { config } = resolveConfig({ cli, configPath: null, cwd: os.tmpdir() });

@@ -112,7 +112,7 @@ drone-path <inputs...> [options]
 | `--out-dir <dir>`, `--out-suffix <suffix>` | Ausgabeordner (`out`) und Dateinamenszusatz (`_map`). |
 | `--style <name>`, `--trail-color <hex>` | Kartenstil (`satellite` oder `topo`) und RGB- bzw. RGBA-Spurfarbe. |
 | `--view <mode>`, `--zoom <n>`, `--zoom-out <n>` | Kameramodus (`follow` oder `overview`) und Zoomausschnitt. |
-| `--hud <list>`, `--heading-format <format>` | Kommagetrennte HUD-Anzeigen (`heading,alt,speed`) oder `none` und Kursformat (`arrow` oder `degrees`). |
+| `--hud <list>`, `--heading-format <format>`, `--hud-scale <n>` | Kommagetrennte HUD-Anzeigen (`heading,alt,speed`) oder `none`, Kursformat (`arrow` oder `degrees`) und Skalierung der HUD-Anzeigen (`0.5`–`2.5`, Standard `1`). |
 | `--codec <name>`, `--quality <level>`, `--preset <name>` | Videokodierung (`h264`/`h265`), Qualität und Geschwindigkeitsvorgabe. |
 | `--track-out <file>` | Zusätzlich eine Datei mit der Endung `.gpx`, `.geojson`, `.kml`, `.kmz` oder `.json` schreiben. |
 | `--recurse`, `--skip-existing`, `--json`, `-q, --quiet` | Unterordner durchsuchen, vorhandene Ausgaben überspringen, NDJSON-Zusammenfassungen und reduzierte stderr-Ausgabe. |

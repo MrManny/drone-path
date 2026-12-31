@@ -20,6 +20,7 @@ below. Run `npx drone-path --help` for terminal help.
 | `trailColor` | `--trail-color <hex>` | — | trail color as hex, RGB or RGBA (e.g. e63946 or #e63946cc; default: the map style's color) |
 | `hud` | `--hud <list>` | `heading` | comma list of heading,alt,speed - or none (alt hides when unavailable) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | heading readout format when heading is shown (choices: arrow, degrees) |
+| `hudScale` | `--hud-scale <n>` | `1` | HUD readout chip scale multiplier (0.5-2.5) |
 | `workers` | `--workers <n>` | `4` | parallel render workers |
 | `codec` | `--codec <name>` | `h264` | video codec (mp4 container) (choices: h264, h265) |
 | `quality` | `--quality <level>` | `high` | encoding quality (choices: near-lossless, high, medium, low) |

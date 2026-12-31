@@ -133,6 +133,19 @@ describe('ReviewTelemetryOverlay', () => {
     expect(group.style.getPropertyValue('--hud-readout-fg')).toBe('#ffffff');
     expect(group.style.getPropertyValue('--hud-readout-accent')).toBe('#e87f54');
   });
+
+  it('sets --hud-readout-scale when hudScale is provided', () => {
+    render(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+        hudScale={1.35}
+      />,
+    );
+    expect(screen.getByRole('group').style.getPropertyValue('--hud-readout-scale')).toBe('1.35');
+  });
 });
 
 describe('PlayerStage live telemetry placement (#689)', () => {

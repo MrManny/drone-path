@@ -15,6 +15,9 @@ export const ENCODER_PRESET_VALUES = ['medium', 'veryfast'] as const;
 export type EncoderPreset = (typeof ENCODER_PRESET_VALUES)[number];
 export const HEADING_FORMAT_VALUES = ['arrow', 'degrees'] as const;
 export type HeadingFormat = (typeof HEADING_FORMAT_VALUES)[number];
+export const HUD_SCALE_MIN = 0.5;
+export const HUD_SCALE_MAX = 2.5;
+export const DEFAULT_HUD_SCALE = 1;
 
 export interface HudLayout {
   heading: boolean;
@@ -34,6 +37,7 @@ export interface RenderConfig extends FfmpegToolOverrides {
   trailColor: string | null;
   hud: HudLayout;
   headingFormat: HeadingFormat;
+  hudScale: number;
   workers: number;
   codec: Codec;
   quality: Quality;
@@ -160,6 +164,16 @@ export function asTrailColor(value: unknown, name: string): string | null {
   return parseValue(trailColorValue(name), value);
 }
 
+function hudScaleValue(name: string): z.ZodType<number> {
+  const bad = (issue: IssueInput): string =>
+    `invalid value for ${name}: ${String(issue.input)} (must be a number between ${HUD_SCALE_MIN} and ${HUD_SCALE_MAX})`;
+  return z
+    .number({ error: bad })
+    .finite({ error: bad })
+    .min(HUD_SCALE_MIN, { error: bad })
+    .max(HUD_SCALE_MAX, { error: bad });
+}
+
 function hudSpecSchema(name: string): z.ZodType<HudLayout> {
   return z.preprocess(
     keyedObjectInput,
@@ -216,6 +230,7 @@ export const OVERRIDE_NORMALIZERS = {
   trailColor: (v, name) => ({ trailColor: asTrailColor(v, name) }),
   hud: (v, name) => ({ hud: parseHud(parseValue(stringValue(name), v)) }),
   headingFormat: (v, name) => ({ headingFormat: parseValue(enumValue(name, HEADING_FORMAT_VALUES), v) }),
+  hudScale: (v, name) => ({ hudScale: parseValue(hudScaleValue(name), v) }),
   workers: (v, name) => ({ workers: parseValue(numberValue(name), v) }),
   codec: (v, name) => ({ codec: parseValue(enumValue(name, CODEC_VALUES), v) }),
   quality: (v, name) => ({ quality: parseValue(enumValue(name, QUALITY_VALUES), v) }),
@@ -312,6 +327,16 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
     },
     default: 'arrow',
     normalize: OVERRIDE_NORMALIZERS.headingFormat,
+  },
+  {
+    key: 'hudScale',
+    cli: {
+      flags: '--hud-scale <n>',
+      help: `HUD readout chip scale multiplier (${HUD_SCALE_MIN}-${HUD_SCALE_MAX})`,
+      parse: cliNumber,
+    },
+    default: DEFAULT_HUD_SCALE,
+    normalize: OVERRIDE_NORMALIZERS.hudScale,
   },
   {
     key: 'workers',
@@ -613,6 +638,7 @@ const LOOK_SETTINGS_KEYS = [
   'zoomOut',
   'hud',
   'headingFormat',
+  'hudScale',
   'trailColor',
 ] as const;
 const ENCODE_SETTINGS_KEYS = ['codec', 'quality', 'preset'] as const;
@@ -632,6 +658,7 @@ export function appearanceOf(config: AppearanceSettings): AppearanceSettings {
     zoomOut: config.zoomOut,
     hud: { ...config.hud },
     headingFormat: config.headingFormat,
+    hudScale: config.hudScale,
     trailColor: config.trailColor,
   };
 }
@@ -702,6 +729,10 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
           }),
           look.headingFormat,
         );
+  const hudScale =
+    look.hudScale === undefined
+      ? DEFAULT_CONFIG.hudScale
+      : parseValue(hudScaleValue('hud-scale'), look.hudScale);
   const chips = asRecord(hud);
   return {
     style: mapStyle,
@@ -710,6 +741,7 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
     zoomOut,
     hud: { heading: !!chips.heading, alt: !!chips.alt, speed: !!chips.speed },
     headingFormat,
+    hudScale,
     trailColor,
   };
 }
@@ -746,6 +778,16 @@ function requireNonNegative(value: number, message: string): void {
   if (!isNonNegative(value)) throw new Error(message);
 }
 
+function isValidHudScale(value: number): boolean {
+  return Number.isFinite(value) && value >= HUD_SCALE_MIN && value <= HUD_SCALE_MAX;
+}
+
+function requireHudScale(value: number): void {
+  if (!isValidHudScale(value)) {
+    throw new Error(`hud-scale must be between ${HUD_SCALE_MIN} and ${HUD_SCALE_MAX}`);
+  }
+}
+
 function isValidWorkerCount(workers: number): boolean {
   return Number.isInteger(workers) && workers >= 1;
 }
@@ -756,6 +798,7 @@ export function isValidRenderConfig(config: RenderConfig): boolean {
     isValidWorkerCount(config.workers) &&
     isNonNegative(config.zoom) &&
     isNonNegative(config.zoomOut) &&
+    isValidHudScale(config.hudScale) &&
     config.outSuffix !== ''
   );
 }
@@ -767,6 +810,7 @@ export function validateRenderConfig(config: RenderConfig): void {
   }
   requireNonNegative(config.zoom, 'zoom must be >= 0 (0 = auto-fit)');
   requireNonNegative(config.zoomOut, 'zoom-out must be >= 0');
+  requireHudScale(config.hudScale);
   if (!config.outSuffix) throw new Error('out-suffix must not be empty');
 }
 

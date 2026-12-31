@@ -148,6 +148,8 @@ Common render options:
 - `--trail-color <hex>` — RGB or RGBA hex trail color (default: style color)
 - `--hud <list>` — comma list of `heading,alt,speed`, or `none` (default
   `heading`)
+- `--hud-scale <n>` — HUD readout chip scale multiplier from `0.5` to `2.5`
+  (default `1`; scales chips independently of map chrome)
 - `--out-dir <dir>`, `--out-suffix <suffix>` — output folder (`out`) and suffix
   (`_map`)
 - `--skip-existing` — skip clips whose output already exists and matches the

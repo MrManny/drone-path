@@ -96,6 +96,70 @@ describe('MapStudioPanel', () => {
     });
   });
 
+  it('controls Readout Size presets and updates live HUD preview for scale and dark trail color', () => {
+    const onSettingsChange = vi.fn();
+    const { rerender } = render(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: true, alt: true, speed: true },
+          hudScale: 1,
+          trailColor: '#1a237e',
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+
+    const small = screen.getByRole('radio', { name: 'Small' });
+    const medium = screen.getByRole('radio', { name: 'Medium' });
+    const large = screen.getByRole('radio', { name: 'Large' });
+    expect(medium.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(large);
+    expect(onSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ hudScale: 1.35 }));
+    fireEvent.click(small);
+    expect(onSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ hudScale: 0.75 }));
+
+    const preview = screen.getByRole('group', { name: 'Readout preview' });
+    expect(preview.style.getPropertyValue('--hud-readout-scale')).toBe('1');
+    expect(preview.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(248,250,252,0.92)');
+    expect(preview.style.getPropertyValue('--hud-readout-fg')).toBe('#0e131c');
+
+    rerender(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: true, alt: true, speed: true },
+          hudScale: 1.35,
+          trailColor: '#41f0ff',
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'Large' }).getAttribute('aria-checked')).toBe('true');
+    expect(preview.style.getPropertyValue('--hud-readout-scale')).toBe('1.35');
+    expect(preview.style.getPropertyValue('--hud-readout-bg')).toBe('rgba(14,19,28,0.9)');
+    expect(preview.style.getPropertyValue('--hud-readout-fg')).toBe('#ffffff');
+
+    rerender(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: false, alt: false, speed: false },
+          hudScale: 1,
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Small' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Medium' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Large' }).disabled).toBe(true);
+    expect(screen.queryByRole('group', { name: 'Readout preview' })).toBeNull();
+  });
+
   it('commits custom sizes on blur and flags out-of-range ones', () => {
     const onSettingsChange = vi.fn();
     render(
