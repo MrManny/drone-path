@@ -21,6 +21,7 @@ function baseOpts(overrides: Partial<RenderPageOpts> = {}): RenderPageOpts {
     headingDeg: [0, 90, 180],
     hud: { heading: true, alt: false, speed: false },
     headingFormat: 'arrow',
+    hudScale: 1,
     decimated: { lat: [46.61, 46.612], lon: [14.26, 14.262], frame: [0, 2] },
     ...overrides,
   };
@@ -49,6 +50,11 @@ describe('buildSceneData', () => {
       'degrees',
     );
   });
+
+  it('passes hudScale through to the scene', () => {
+    expect(buildSceneData(baseOpts(), '/tiles')['hudScale']).toBe(1);
+    expect(buildSceneData(baseOpts({ hudScale: 1.5 }), '/tiles')['hudScale']).toBe(1.5);
+  });
 });
 
 describe('planPageOpts', () => {
@@ -75,6 +81,7 @@ describe('planPageOpts', () => {
     zoomOut: 0,
     hud: { heading: true, alt: true, speed: true },
     headingFormat: 'arrow' as const,
+    hudScale: 1,
   };
 
   it('computes the planning triple when none is passed', () => {
@@ -82,12 +89,13 @@ describe('planPageOpts', () => {
       bbox: BBOX,
       width: 768,
       height: 768,
-      config: { ...CONFIG, trailColor: '#e63946' },
+      config: { ...CONFIG, trailColor: '#e63946', hudScale: 1.35 },
       frames: FRAMES,
     });
     expect(opts.zoom).toBeGreaterThanOrEqual(2);
     expect(opts.hud).toEqual({ heading: true, alt: true, speed: true });
     expect(opts.trailColor).toBe('#e63946');
+    expect(opts.hudScale).toBe(1.35);
   });
 
   it('uses precomputed planning values instead of recomputing', () => {

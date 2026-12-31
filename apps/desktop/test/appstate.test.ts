@@ -191,6 +191,17 @@ describe('tolerant settings reading', () => {
     const text = serializeAppState(parseAppState({ version: 1, settings: V1_SETTINGS }));
     expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
   });
+
+  it('backfills legacy state missing hudScale to 1 and round-trips custom hudScale', () => {
+    const legacy = parseAppState({ version: 1, settings: V1_SETTINGS });
+    expect(legacy.settings?.hudScale).toBe(1);
+
+    const custom = stateFixture({ settings: { ...APP_STATE_SETTINGS, hudScale: 1.35 } });
+    const text = serializeAppState(custom);
+    expect(JSON.parse(text).settings.hudScale).toBe(1.35);
+    expect(parseAppState(JSON.parse(text))).toEqual(custom);
+    expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
+  });
 });
 
 describe('applyAppState', () => {

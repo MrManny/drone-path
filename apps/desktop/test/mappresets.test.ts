@@ -26,6 +26,7 @@ describe('createMapPresetsStore', () => {
       zoomOut: 2,
       trailColor: '#e87f54',
       headingFormat: 'degrees',
+      hudScale: 1.35,
     });
 
     const saved = store.save({ name: 'Alpine Ridge', settings: customSettings });
@@ -44,6 +45,7 @@ describe('createMapPresetsStore', () => {
     expect(found?.settings.view).toBe('overview');
     expect(found?.settings.zoomOut).toBe(2);
     expect(found?.settings.headingFormat).toBe('degrees');
+    expect(found?.settings.hudScale).toBe(1.35);
 
     // Overwriting by name updates in place without duplicating
     const updated = store.save({
@@ -81,5 +83,19 @@ describe('createMapPresetsStore', () => {
     const listed = store.list();
     expect(listed.length).toBe(BUILTIN_MAP_PRESETS.length);
     expect(listed.some((p) => p.id === saved.preset.id)).toBe(false);
+  });
+
+  it('backfills legacy custom preset files missing hudScale to 1', () => {
+    const dir = tmpDir();
+    const store = createMapPresetsStore(dir);
+    const saved = store.save({ name: 'Legacy Look', settings: settingsPatchOf(DEFAULT_CONFIG) });
+    const file = fs.readdirSync(dir).find((f) => f.endsWith('.dronepath.json'))!;
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) as Record<string, unknown>;
+    delete raw.hudScale;
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(raw, null, 2), 'utf8');
+
+    const reloaded = createMapPresetsStore(dir).list();
+    const found = reloaded.find((p) => p.id === saved.preset.id);
+    expect(found?.settings.hudScale).toBe(1);
   });
 });

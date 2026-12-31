@@ -11,6 +11,9 @@ import { TILE_SOURCES } from '../../src/tilesources.js';
 interface RecordedCall {
   op: string;
   args: unknown[];
+  fillStyle?: string;
+  strokeStyle?: string;
+  font?: string;
 }
 
 interface FakeImage {
@@ -25,11 +28,32 @@ type FakeContext = Parameters<typeof createExportCompositor<FakeImage, FakeImage
 
 function makeFakeContext(calls: RecordedCall[]): FakeContext {
   const grad = { addColorStop: vi.fn() };
+  let fillStyle = '';
+  let strokeStyle = '';
+  let font = '';
   const record = (op: string) =>
     vi.fn((...args: unknown[]) => {
-      calls.push({ op, args });
+      calls.push({ op, args, fillStyle, strokeStyle, font });
     });
   return {
+    get fillStyle() {
+      return fillStyle;
+    },
+    set fillStyle(v: string) {
+      fillStyle = v;
+    },
+    get strokeStyle() {
+      return strokeStyle;
+    },
+    set strokeStyle(v: string) {
+      strokeStyle = v;
+    },
+    get font() {
+      return font;
+    },
+    set font(v: string) {
+      font = v;
+    },
     save: record('save'),
     restore: record('restore'),
     translate: record('translate'),
@@ -189,5 +213,79 @@ describe('createExportCompositor', () => {
     const cols = new Set(loadedTiles.map(([, x]) => x));
     expect(cols.has(15)).toBe(true);
     expect(cols.has(0)).toBe(true);
+  });
+
+  it('draws HUD chips with a light surface for dark trail colors and dark surface otherwise', async () => {
+    const darkTrail = compose(
+      sceneData({
+        trailColor: '#1a237e',
+        headingFormat: 'degrees',
+        hudPills: true,
+      }),
+    );
+    await darkTrail.ready;
+    calls.length = 0;
+    darkTrail.renderFrame(1);
+
+    const lightFill = calls.filter((c) => c.op === 'fill' && c.fillStyle === 'rgba(248,250,252,0.92)');
+    const lightBorder = calls.filter((c) => c.op === 'stroke' && c.strokeStyle === 'rgba(14,19,28,0.18)');
+    const coreBars = calls.filter((c) => c.op === 'fillRect' && c.fillStyle === 'rgba(26,35,126,1)');
+    const textByValue = new Map(
+      calls.filter((c) => c.op === 'fillText').map((c) => [String(c.args[0]), c.fillStyle]),
+    );
+    expect(lightFill.length).toBe(3);
+    expect(lightBorder.length).toBe(3);
+    expect(coreBars.length).toBe(3);
+    expect(textByValue.get('HDG')).toBe('rgba(26,35,126,1)');
+    expect(textByValue.get('90°')).toBe('#0e131c');
+    expect(textByValue.get('125')).toBe('#0e131c');
+    expect(textByValue.get('m')).toBe('rgba(14,19,28,0.72)');
+
+    const brightArrow = compose(
+      sceneData({
+        trailColor: '#41f0ff',
+        headingFormat: 'arrow',
+        hudPills: true,
+      }),
+    );
+    await brightArrow.ready;
+    calls.length = 0;
+    brightArrow.renderFrame(1);
+
+    expect(calls.filter((c) => c.op === 'fill' && c.fillStyle === 'rgba(14,19,28,0.9)').length).toBe(3);
+    expect(calls.filter((c) => c.op === 'stroke' && c.strokeStyle === 'rgba(255,255,255,0.20)').length).toBe(3);
+    expect(
+      calls.some(
+        (c) =>
+          c.op === 'fill' &&
+          c.fillStyle === '#ffffff' &&
+          (c.args[0] as FakePath | undefined)?.d?.startsWith('M12 1.5'),
+      ),
+    ).toBe(true);
+    expect(
+      calls.some((c) => c.op === 'fillText' && c.args[0] === 'm' && c.fillStyle === 'rgba(255,255,255,0.72)'),
+    ).toBe(true);
+  });
+
+  it('scales HUD chip font and position with hudScale independently of other overlays', async () => {
+    const defaultComp = compose(sceneData({ width: 768, height: 768, headingFormat: 'degrees', hudScale: 1 }));
+    await defaultComp.ready;
+    calls.length = 0;
+    defaultComp.renderFrame(1);
+    const defaultHdg = calls.find((c) => c.op === 'fillText' && c.args[0] === 'HDG')!;
+    const defaultVal = calls.find((c) => c.op === 'fillText' && c.args[0] === '90°')!;
+
+    const scaledComp = compose(sceneData({ width: 768, height: 768, headingFormat: 'degrees', hudScale: 1.5 }));
+    await scaledComp.ready;
+    calls.length = 0;
+    scaledComp.renderFrame(1);
+    const scaledHdg = calls.find((c) => c.op === 'fillText' && c.args[0] === 'HDG')!;
+    const scaledVal = calls.find((c) => c.op === 'fillText' && c.args[0] === '90°')!;
+
+    expect(Number(scaledVal.font?.match(/(\d+)px/)?.[1])).toBeGreaterThan(
+      Number(defaultVal.font?.match(/(\d+)px/)?.[1]),
+    );
+    expect(Number(scaledHdg.args[1])).toBeGreaterThan(Number(defaultHdg.args[1]));
+    expect(Number(scaledHdg.args[2])).toBeGreaterThan(Number(defaultHdg.args[2]));
   });
 });

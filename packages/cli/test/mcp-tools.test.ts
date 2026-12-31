@@ -1180,6 +1180,25 @@ describe('render_map_video MCP tool', () => {
     expect(legacyConfig).not.toHaveProperty('introSec');
     expect(legacyConfig).not.toHaveProperty('outroSec');
   });
+
+  it('forwards valid hudScale values and rejects out-of-range or non-numeric values', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'clip.mp4');
+    fs.writeFileSync(videoPath, 'mp4');
+    const render = vi.fn<typeof runBatch>().mockResolvedValue({ ok: 1, skipped: 0, failed: 0 });
+    const tool = createToolRegistry(root, render).get('render_map_video')!;
+
+    for (const hudScale of [0.5, 1, 1.5, 2.5]) {
+      const parsed = tool.config.inputSchema.parse({ inputs: [videoPath], hudScale });
+      const res = await tool.handler(parsed as { inputs: string[]; hudScale: number });
+      expect(res.isError).toBeUndefined();
+      expect(render.mock.calls.at(-1)?.[1].hudScale).toBe(hudScale);
+    }
+
+    for (const bad of [0, 0.4, 2.6, Number.NaN, Number.POSITIVE_INFINITY, 'big']) {
+      expect(() => tool.config.inputSchema.parse({ inputs: [videoPath], hudScale: bad })).toThrow();
+    }
+  });
 });
 
 describe('MCP tool annotations', () => {

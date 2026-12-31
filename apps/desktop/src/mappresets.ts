@@ -45,6 +45,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       trailColor: null,
       hud: { heading: true, alt: true, speed: true },
       headingFormat: 'arrow',
+      hudScale: 1,
     }),
   },
   {
@@ -60,6 +61,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       trailColor: '#e87f54',
       hud: { heading: true, alt: true, speed: true },
       headingFormat: 'arrow',
+      hudScale: 1,
     }),
   },
   {
@@ -75,6 +77,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       trailColor: null,
       hud: { heading: false, alt: false, speed: false },
       headingFormat: 'arrow',
+      hudScale: 1,
     }),
   },
 ];

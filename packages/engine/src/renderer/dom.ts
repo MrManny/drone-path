@@ -55,10 +55,10 @@ function chipCss(at: string, theme: Theme, scale: number): string {
     z-index: 1200; pointer-events: none;
   }
   ${at} .chip {
-    background: rgba(14,19,28,0.9);
+    background: ${theme.chipBg};
     backdrop-filter: blur(${Math.round(14 * scale)}px) saturate(1.25);
     -webkit-backdrop-filter: blur(${Math.round(14 * scale)}px) saturate(1.25);
-    color: #ffffff;
+    color: ${theme.chipFg};
     padding: ${Math.round(4 * scale)}px ${Math.round(11 * scale)}px ${Math.round(4 * scale)}px ${Math.round(10 * scale)}px;
     border-radius: ${Math.round(10 * scale)}px;
     font-size: ${Math.round(14 * scale)}px;
@@ -68,7 +68,7 @@ function chipCss(at: string, theme: Theme, scale: number): string {
     letter-spacing: ${0.3 * scale}px;
     display: inline-flex; align-items: baseline; gap: ${Math.round(5 * scale)}px;
     width: fit-content;
-    border: 1px solid rgba(255,255,255,0.20);
+    border: 1px solid ${theme.chipBorder};
     box-shadow:
       inset ${Math.max(3, Math.round(3 * scale))}px 0 0 ${theme.core},
       0 ${Math.round(6 * scale)}px ${Math.round(18 * scale)}px rgba(0,0,0,0.30);
@@ -130,12 +130,13 @@ export function sceneCss(
   height: number,
   scale: number,
   scope: string,
+  hudScale = 1,
 ): string {
   const at = `.${scope}`;
   return (
     mapCss(at, src, theme, width, height) +
     droneCss(at, theme, scale) +
-    chipCss(at, theme, scale) +
+    chipCss(at, theme, scale * hudScale) +
     attrCss(at, scale) +
     scaleBarCss(at, scale)
   );

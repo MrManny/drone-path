@@ -78,6 +78,54 @@ describe('sceneCss', () => {
     expect(contrast(over(fgRgba, compositedBg), compositedBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(over(linkRgba, compositedBg), compositedBg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('switches chip CSS to a light surface for dark trail colors while keeping the core accent', () => {
+    const darkTrailCss = sceneCss(
+      TILE_SOURCES.satellite,
+      themeFor('satellite', '#1a237e'),
+      768,
+      768,
+      1,
+      'scene-scope-1',
+    );
+    expect(darkTrailCss).toContain('background: rgba(248,250,252,0.92);');
+    expect(darkTrailCss).toContain('color: #0e131c;');
+    expect(darkTrailCss).toContain('border: 1px solid rgba(14,19,28,0.18);');
+    expect(darkTrailCss).toContain('inset 3px 0 0 rgba(26,35,126,1)');
+    expect(darkTrailCss).toMatch(/\.chip \.label \{[^}]*color: rgba\(26,35,126,1\);/);
+
+    for (const trailColor of [null, '#41f0ff'] as const) {
+      const css = sceneCss(
+        TILE_SOURCES.satellite,
+        themeFor('satellite', trailColor),
+        768,
+        768,
+        1,
+        'scene-scope-1',
+      );
+      expect(css).toContain('background: rgba(14,19,28,0.9);');
+      expect(css).toContain('color: #ffffff;');
+      expect(css).toContain('border: 1px solid rgba(255,255,255,0.20);');
+    }
+  });
+
+  it('scales only HUD chip CSS rules when hudScale changes', () => {
+    const base = sceneCss(TILE_SOURCES.satellite, themeFor('satellite'), 768, 768, 1, 'scene-scope-1');
+    const scaled = sceneCss(TILE_SOURCES.satellite, themeFor('satellite'), 768, 768, 1, 'scene-scope-1', 1.5);
+
+    expect(scaled).toContain('top: 21px; left: 21px;');
+    expect(scaled).toContain('font-size: 21px;');
+    expect(scaled).toContain('width: 24px; height: 24px;');
+    expect(scaled).toContain('inset 5px 0 0 #e87f54');
+
+    const block = (css: string, selector: string) =>
+      new RegExp(`\\.scene-scope-1 ${selector} \\{([^}]*)\\}`).exec(css)?.[1];
+    expect(block(scaled, '\\.drone-wrap')).toBe(block(base, '\\.drone-wrap'));
+    expect(block(scaled, '#attr')).toBe(block(base, '#attr'));
+    expect(block(scaled, '#scalebar')).toBe(block(base, '#scalebar'));
+    expect(block(scaled, '#scaletext')).toBe(block(base, '#scaletext'));
+    expect(block(scaled, '#scaleline')).toBe(block(base, '#scaleline'));
+  });
 });
 
 describe('mapMarkup', () => {

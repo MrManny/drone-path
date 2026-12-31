@@ -40,13 +40,15 @@ import type {
 } from '../../shared/ipc.js';
 import { SIDECAR_TRACK_FORMATS } from '../../shared/ipc.js';
 import { tryAppBridge, tryBridgeMethod } from '../lib/backend.js';
-import { chipReadoutsAt } from '../lib/chipreadouts.js';
+import { chipReadoutsAt, hudReadoutStyle } from '../lib/chipreadouts.js';
 import type { HudChipId } from '../lib/chipreadouts.js';
 import { describeError } from '../lib/errortext.js';
 import { useTranslation } from '../lib/i18n.js';
 import { restyleSession } from '../lib/restylemeta.js';
 import {
+  HUD_SCALE_PRESETS,
   headingFormatLabels,
+  hudScalePresetLabels,
   patchConfig,
   setHudChip,
   styleLabels,
@@ -54,6 +56,7 @@ import {
 } from '../lib/settings.js';
 import { HudChips } from './HudChips.js';
 import { NumberField } from './NumberField.js';
+import { HudReadoutChip } from './ReviewTelemetryOverlay.js';
 import { TrailColorSwatches } from './TrailColorSwatches.js';
 import styles from './MapStudioPanel.module.css';
 
@@ -351,7 +354,13 @@ export function MapStudioPanel({
   const stylesMap = styleLabels(t);
   const viewsMap = viewLabels(t);
   const headingsMap = headingFormatLabels(t);
+  const hudScalesMap = hudScalePresetLabels(t);
   const altUnavailable = session.scene !== null && !hasAltitude(session.scene.alt);
+  const altEnabled = settings.hud.alt && !altUnavailable;
+  const enabledHudChips: HudChipId[] = (['heading', 'alt', 'speed'] as const).filter((chip) =>
+    chip === 'alt' ? altEnabled : settings.hud[chip],
+  );
+  const anyHudEnabled = enabledHudChips.length > 0;
   const hudReadouts = useMemo(() => {
     if (!session.scene) return { headingDeg: null, alt: null, speed: null };
     const data = restyleSession(session, settings);
@@ -611,6 +620,50 @@ export function MapStudioPanel({
             ))}
           </div>
         </div>
+
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>{t('mapStudio.hudScaleLabel')}</span>
+          <div
+            className={`${styles.segmented} ${styles.segmentedThree}`}
+            role="radiogroup"
+            aria-label={t('mapStudio.hudScaleLabel')}
+          >
+            {HUD_SCALE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={Math.abs(settings.hudScale - preset.scale) < 1e-6}
+                disabled={!anyHudEnabled}
+                className={styles.segmentBtn}
+                onClick={() => updateSettings({ hudScale: preset.scale })}
+              >
+                {hudScalesMap[preset.id]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {anyHudEnabled ? (
+          <div className={styles.hudPreviewFrame}>
+            <div
+              className="hud-readout-stack"
+              role="group"
+              aria-label={t('mapStudio.hudPreviewLabel')}
+              style={hudReadoutStyle(settings.style, settings.trailColor, settings.hudScale)}
+            >
+              {enabledHudChips.map((chip) => (
+                <HudReadoutChip
+                  key={chip}
+                  chip={chip}
+                  readouts={hudReadouts}
+                  headingFormat={settings.headingFormat}
+                  t={t}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className={styles.section} aria-label={t('mapStudio.exportHeading')}>

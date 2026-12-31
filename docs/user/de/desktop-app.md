@@ -146,7 +146,7 @@ Spurformate verwenden dekodierte GPS-Positionen, unterbrechen die Linie bei Tele
 - **Vorlagen** — Wähle eine gespeicherte Vorlage oder speichere dein aktuelles Karten- und HUD-Setup.
 - **Basiskarte & Spurfarbe** — Wähle **Satellit** oder **Topografisch**, behalte die Standardspurfarbe bei, wähle ein Farbfeld oder gib unter **Benutzerdefiniert…** einen Hexwert wie `#e63946` oder `#e63946cc` ein.
 - **Kamera & Zoom** — **Folgen** hält die Drohne in der Mitte, **Übersicht** zeigt die gesamte Route. **Automatischer Zoom** wählt eine passende Zoomstufe; schalte ihn aus, um die Stufe manuell zwischen 2 und 19 zu fixieren.
-- **HUD** — Schalte **Kurs**, **Höhe** und **Tempo** für den Export ein und aus. Bei aktivem **Kurs** wählst du **Pfeil** (Standard) oder **Grad** (etwa `135°`). Höhe und Tempo sind standardmäßig aus.
+- **HUD** — Schalte **Kurs**, **Höhe** und **Tempo** für den Export ein und aus. Bei aktivem **Kurs** wählst du **Pfeil** (Standard) oder **Grad** (etwa `135°`). Über **Anzeigegröße** (**Klein**, **Mittel**, **Groß**) skalierst du die HUD-Chips unabhängig von Maßstab und Quellenangabe mit Live-Vorschau darunter. Dunkle Spurfarben schalten die HUD-Chips für besseren Kontrast automatisch auf einen hellen Hintergrund mit dunkler Schrift um. Höhe und Tempo sind standardmäßig aus.
 
 ![Player mit geöffnetem Map-Studio-Inspektor für Vorlagen, Darstellung, Spurfarbe, HUD und Export](../../images/app-review-map-appearance.jpg)
 

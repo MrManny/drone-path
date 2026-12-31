@@ -112,7 +112,7 @@ drone-path <inputs...> [options]
 | `--out-dir <dir>`, `--out-suffix <suffix>` | Output folder (`out`) and filename suffix (`_map`). |
 | `--style <name>`, `--trail-color <hex>` | Map look (`satellite` or `topo`) and RGB/RGBA trail color. |
 | `--view <mode>`, `--zoom <n>`, `--zoom-out <n>` | Camera mode (`follow` or `overview`) and zoom framing. |
-| `--hud <list>`, `--heading-format <format>` | Comma-separated HUD chips (`heading,alt,speed`) or `none`, and heading format (`arrow` or `degrees`). |
+| `--hud <list>`, `--heading-format <format>`, `--hud-scale <n>` | Comma-separated HUD chips (`heading,alt,speed`) or `none`, heading format (`arrow` or `degrees`), and HUD readout scale (`0.5`–`2.5`, default `1`). |
 | `--codec <name>`, `--quality <level>`, `--preset <name>` | Video encoder (`h264`/`h265`), quality, and speed preset. |
 | `--track-out <file>` | Write a `.gpx`, `.geojson`, `.kml`, `.kmz`, or `.json` file beside the render. |
 | `--recurse`, `--skip-existing`, `--json`, `-q, --quiet` | Recursive input discovery, incremental skips, NDJSON summaries, quiet stderr. |

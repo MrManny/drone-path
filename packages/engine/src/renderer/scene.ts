@@ -38,6 +38,7 @@ export interface SceneData extends FrameChannels {
   attribution: string;
   hud: HudLayout;
   headingFormat?: HeadingFormat;
+  hudScale?: number;
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
   hudPills?: boolean;
@@ -249,6 +250,10 @@ class SceneState implements Scene {
     return computeScale(this.data.width, this.data.height);
   }
 
+  private hudScale(): number {
+    return this.data.hudScale ?? 1;
+  }
+
   private trackPickLook(): TrackPickLook {
     const s = this.scale();
     return {
@@ -278,6 +283,7 @@ class SceneState implements Scene {
       this.data.height,
       this.scale(),
       this.scopeClass,
+      this.hudScale(),
     );
     if (this.data.attributionOnMap === false) {
       this.attrEl?.remove();
@@ -720,7 +726,13 @@ class SceneState implements Scene {
       this.bb = this.L.latLngBounds(this.latlngs);
     }
     const lookChanged = styleChanged || next.trailColor !== prev.trailColor || sizeChanged;
-    if (lookChanged || next.attribution !== prev.attribution || next.attributionOnMap !== prev.attributionOnMap) {
+    const hudScaleChanged = (next.hudScale ?? 1) !== (prev.hudScale ?? 1);
+    if (
+      lookChanged ||
+      hudScaleChanged ||
+      next.attribution !== prev.attribution ||
+      next.attributionOnMap !== prev.attributionOnMap
+    ) {
       this.applyChrome();
     }
     if (styleChanged) {

@@ -146,7 +146,7 @@ Open the **Studio** tab in the right rail (or **View → Map appearance…**) to
 - **Presets:** Switch between saved presets or click **Save preset** to store your current map look and HUD setup.
 - **Basemap & trail color:** Choose **Satellite** or **Topographic**. Keep **Style default**, pick a swatch (**Coral**, **White**, **Black**), or choose **Custom…** and enter a hex color such as `#e63946` or `#e63946cc`.
 - **Camera & zoom:** Use **Follow** to keep the drone centered as it moves, or **Overview** to keep the whole route in view. **Auto-fit zoom** picks a zoom level for the flight path; turn it off to pin a manual zoom level from 2 to 19.
-- **HUD:** Toggle **Heading**, **Altitude**, and **Speed** for export. When **Heading** is on, choose **Arrow** (default) or **Degrees** (such as `135°`). Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
+- **HUD:** Toggle **Heading**, **Altitude**, and **Speed** for export. When **Heading** is on, choose **Arrow** (default) or **Degrees** (such as `135°`). Use **Readout Size** (**Small**, **Medium**, **Large**) to resize the HUD chips independently of the scale bar and attribution, previewed live below the selector. Dark trail colors automatically switch HUD chips to a light background with dark text for contrast. Altitude and speed are off by default; altitude stays off if the recording has no altitude data.
 
 ![Player with the Map Studio inspector open showing Presets, Appearance, Trail Color, HUD, and Export controls](../images/app-review-map-appearance.jpg)
 

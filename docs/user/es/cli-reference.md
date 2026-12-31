@@ -19,6 +19,7 @@ Las opciones omitidas en el [archivo de configuración](config-file.md) toman lo
 | `trailColor` | `--trail-color <hex>` | — | Color del rastro en hexadecimal RGB o RGBA (p. ej., e63946 o #e63946cc). Por defecto se usa el color del estilo del mapa |
 | `hud` | `--hud <list>` | `heading` | Lista separada por comas de heading,alt,speed o none (alt se oculta si falta la altitud) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Formato del rumbo cuando se muestra (Valores: arrow, degrees) |
+| `hudScale` | `--hud-scale <n>` | `1` | Factor de escala para las lecturas del HUD (0.5-2.5) |
 | `workers` | `--workers <n>` | `4` | Procesos de renderizado en paralelo |
 | `codec` | `--codec <name>` | `h264` | Códec de vídeo en contenedor MP4 (Valores: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Calidad de codificación (Valores: near-lossless, high, medium, low) |

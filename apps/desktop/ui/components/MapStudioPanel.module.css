@@ -84,6 +84,17 @@
   background: var(--surface-2);
 }
 
+.segmentedThree {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hudPreviewFrame {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  overflow-x: auto;
+}
+
 .segmentBtn {
   padding: 5px 8px;
   border: none;

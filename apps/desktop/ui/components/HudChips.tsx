@@ -1,17 +1,26 @@
 'use client';
 
 import { useLocale, useTranslation } from '../lib/i18n.js';
-import type { HeadingFormat, HudLayout } from 'drone-path-engine/config';
+import type { HeadingFormat, HudLayout, MapStyle } from 'drone-path-engine/config';
 import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
 import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
 import type { ChipReadouts, HudChipId } from '../lib/chipreadouts.js';
-import { chipNames, chipAriaLabel, chipUnits, formatChipValue } from '../lib/chipreadouts.js';
+import {
+  chipNames,
+  chipAriaLabel,
+  chipUnits,
+  formatChipValue,
+  hudReadoutStyle,
+} from '../lib/chipreadouts.js';
 
 export interface HudChipsProps {
   hud: HudLayout;
   headingFormat?: HeadingFormat;
   /** The preview mirrors the abbreviations used in the rendered HUD. */
   abbreviated?: boolean;
+  style?: MapStyle;
+  trailColor?: string | null;
+  hudScale?: number;
   /** Values at the preview frame; a missing value shows "--". */
   readouts: ChipReadouts;
   /** The ALT chip cannot render without altitude telemetry and stays off. */
@@ -24,6 +33,9 @@ export function HudChips({
   hud,
   headingFormat = 'arrow',
   abbreviated = false,
+  style,
+  trailColor = null,
+  hudScale,
   readouts,
   altUnavailable,
   onToggle,
@@ -34,11 +46,13 @@ export function HudChips({
   // The abbreviated preview mirrors the English export HUD; the aria-label stays localized.
   const valueLocale = abbreviated ? DEFAULT_LOCALE : locale;
   const units = chipUnits(abbreviated ? tEnglish : t);
+  const chipStyle = abbreviated ? hudReadoutStyle(style, trailColor, hudScale) : undefined;
   return (
     <div
       className={abbreviated ? 'hud-readout-stack' : 'hud-chips'}
       role="group"
       aria-label={t('hudChips.onFrameReadouts')}
+      style={chipStyle}
     >
       {(['heading', 'alt', 'speed'] as const).map((chip) => {
         const disabled = chip === 'alt' && altUnavailable;

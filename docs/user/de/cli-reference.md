@@ -19,6 +19,7 @@ Für fehlende Optionen in der [Konfigurationsdatei](config-file.md) gelten die f
 | `trailColor` | `--trail-color <hex>` | — | Spurfarbe als RGB- oder RGBA-Hexwert (z. B. e63946 oder #e63946cc), sonst Farbe des Kartenstils |
 | `hud` | `--hud <list>` | `heading` | Kommagetrennte Liste aus heading,alt,speed oder none (alt entfällt bei fehlenden Daten) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Anzeigeformat des Kurses (Auswahl: arrow, degrees) |
+| `hudScale` | `--hud-scale <n>` | `1` | Skalierungsfaktor für HUD-Anzeigen (0.5-2.5) |
 | `workers` | `--workers <n>` | `4` | Parallele Render-Worker |
 | `codec` | `--codec <name>` | `h264` | Videocodec im MP4-Container (Auswahl: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Kodierqualität (Auswahl: near-lossless, high, medium, low) |

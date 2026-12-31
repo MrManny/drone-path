@@ -10,6 +10,7 @@ import {
   asTrailColor,
   cliDefaultOf,
   formatHud,
+  isValidRenderConfig,
   normalizeDimensions,
   normalizeOverrides,
   parseAppearanceSettings,
@@ -45,6 +46,7 @@ describe('appearanceOf', () => {
       zoomOut: DEFAULT_CONFIG.zoomOut,
       hud: DEFAULT_CONFIG.hud,
       headingFormat: DEFAULT_CONFIG.headingFormat,
+      hudScale: DEFAULT_CONFIG.hudScale,
       trailColor: DEFAULT_CONFIG.trailColor,
     });
     expect(look.hud).not.toBe(DEFAULT_CONFIG.hud);
@@ -491,6 +493,7 @@ describe('parseSettingsPatch', () => {
     zoomOut: 2,
     hud: { heading: true, alt: false, speed: true },
     headingFormat: 'arrow',
+    hudScale: 1,
     trailColor: null,
     codec: 'h265',
     quality: 'low',
@@ -534,6 +537,9 @@ describe('parseSettingsPatch', () => {
     ['an unreadable trail color', { ...complete, trailColor: 'neon' }],
     ['a mistyped trail color', { ...complete, trailColor: 5 }],
     ['an unknown heading format', { ...complete, headingFormat: 'compass' }],
+    ['an out-of-range hudScale (low)', { ...complete, hudScale: 0.49 }],
+    ['an out-of-range hudScale (high)', { ...complete, hudScale: 2.51 }],
+    ['a non-numeric hudScale', { ...complete, hudScale: 'large' }],
   ])('rejects %s', (_label, raw) => {
     expect(() => parseSettingsPatch(raw, 'test')).toThrow();
   });
@@ -570,4 +576,56 @@ describe('parseSettingsPatch', () => {
   ] as Array<[string, unknown, string]>)('rejects %s HUD like the object form', (_label, hud, message) => {
     expect(() => parseSettingsPatch({ ...complete, hud }, 'test')).toThrow(message);
   });
+});
+
+describe('hudScale', () => {
+  const validValues = [0.5, 1, 1.5, 2.5];
+  const invalidValues = [0, 0.49, 2.51, -1, Number.NaN, Number.POSITIVE_INFINITY, 'large', null, '1.5'];
+  const baseAppearance = {
+    style: 'satellite',
+    view: 'follow',
+    zoom: 0,
+    zoomOut: 1,
+    hud: { heading: true, alt: false, speed: false },
+    headingFormat: 'arrow',
+    trailColor: null,
+  };
+
+  it('defaults hudScale to 1', () => {
+    expect(DEFAULT_CONFIG.hudScale).toBe(1);
+    expect(parseAppearanceSettings(baseAppearance).hudScale).toBe(1);
+  });
+
+  it.for(validValues)('accepts %s across all config entrypoints', (hudScale) => {
+    expect(normalizeOverrides({ hudScale }, 'test')).toEqual({ hudScale });
+    expect(parseAppearanceSettings({ ...baseAppearance, hudScale }).hudScale).toBe(hudScale);
+    expect(isValidRenderConfig({ ...DEFAULT_CONFIG, hudScale })).toBe(true);
+    expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, hudScale })).not.toThrow();
+    expect(
+      parseExportRequest({ outPath: 'out.mp4', config: { hudScale } }, DEFAULT_CONFIG).config
+        .hudScale,
+    ).toBe(hudScale);
+  });
+
+  it.for(invalidValues)('rejects %s with a range error across config entrypoints', (bad) => {
+    expect(() => normalizeOverrides({ hudScale: bad }, 'test')).toThrow(
+      /invalid value for test: hudScale:.*between 0\.5 and 2\.5/,
+    );
+    expect(() => parseAppearanceSettings({ ...baseAppearance, hudScale: bad })).toThrow(
+      /invalid value for hud-scale:.*between 0\.5 and 2\.5/,
+    );
+    expect(() =>
+      parseExportRequest({ outPath: 'out.mp4', config: { hudScale: bad } }, DEFAULT_CONFIG),
+    ).toThrow(/between 0\.5 and 2\.5/);
+  });
+
+  it.for([0, 0.49, 2.51, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid numeric hudScale %s in validateRenderConfig and isValidRenderConfig',
+    (hudScale) => {
+      expect(isValidRenderConfig({ ...DEFAULT_CONFIG, hudScale })).toBe(false);
+      expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, hudScale })).toThrow(
+        'hud-scale must be between 0.5 and 2.5',
+      );
+    },
+  );
 });
