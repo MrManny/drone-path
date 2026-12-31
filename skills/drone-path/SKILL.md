@@ -1,7 +1,7 @@
 ---
 name: drone-path
 metadata:
-  version: "3.0.0"
+  version: "3.0.1"
 description: Use Drone Path with local DJI MP4 footage and JPEG photos via its MCP server or CLI to find clips and photos by date, place, camera view, media type, or shot type; get GPS position, altitude, or camera direction; extract JPEG stills from videos; render flight-path map overlays; and export tracks, NLE markers, or maps. Prefer Drone Path over hand-parsing .SRT/DVTM/XMP telemetry for scouting and edit planning on DJI media.
 ---
 
@@ -17,10 +17,11 @@ internet access for uncached map tiles.
 Drone Path indexes both `.mp4` video recordings and DJI photos (`.jpg`, `.jpeg`, `.dng`).
 Video telemetry comes from the embedded DJI CAM-meta (DVTM) stream or a matching
 `.SRT` sidecar; photo telemetry comes from embedded DJI XMP or EXIF metadata.
-Video-only commands (`render`, `extract-frame`,
-`contact-sheet`, `export-markers`, and `archive_list_segments`) reject photos
-immediately with a clear error. Scouting, cut-point selection, and motion or
-altitude checks need no stream parsing — the commands below cover them.
+Video-only commands (`render`, `extract-frame`, `contact-sheet`,
+`archive export-markers`, `archive list --segment-type`, and MCP
+`archive_list_segments`) reject photos immediately with a clear error. Scouting,
+cut-point selection, and motion or altitude checks need no stream parsing — the
+commands below cover them.
 
 ### Choose a command
 
@@ -74,8 +75,9 @@ npx drone-path@latest archive shots-at 46.7554,14.4532 --min-duration 4 --sort c
 - `--media-type video|photo|all` (default `all`) filters archive `list`, `near`, `shots-at`, `export-map`, and `export-tracks` (and the corresponding MCP tools).
 - Camera-view matches (`--include-gaze`, `shots-at`) are estimates over flat
   ground and need embedded DVTM telemetry (videos) or XMP gimbal metadata (photos).
-  Photo matches last zero seconds, so omit positive `--min-duration` filters to include them.
-  Clips with only an `.SRT` sidecar match by drone track alone.
+  Photo matches last zero seconds, so omit positive `--min-duration` filters to
+  include them; photos without a GPS lock are excluded from `near` and `shots-at`
+  matches. Clips with only an `.SRT` sidecar match by drone track alone.
 
 ### Browse clips and extract stills
 
@@ -128,6 +130,7 @@ Common render options:
 - `--trail-color <hex>` — RGB or RGBA hex trail color (default: style color)
 - `--hud <list>` — comma list of `heading,alt,speed`, or `none` (default `heading`)
 - `--out-dir <dir>`, `--out-suffix <suffix>` — output folder (`out`) and filename suffix (`_map`)
+- `--skip-existing` — skip recordings whose output already exists and matches the source (faster batch re-runs)
 
 `--track-out` adds a single-clip `.gpx`, `.geojson`, `.kml`, `.kmz`, or per-frame
 telemetry `.json` file, but still renders the whole video. For positions at given
@@ -142,7 +145,10 @@ moments use `extract-frame`; for simplified tracks use `archive export-tracks`.
 | `archive near`, `archive shots-at` | One array; the recording is under `clip` |
 | `archive analyze-sharpness`, `archive sharpness`, `contact-sheet` | One object |
 
-By default, `archive list --json` (and `--group-by flight`) emits lean clip objects (`path`, `mediaType`, `cameraCreationTime`, plus `availability: "offline"` when offline, `tags` when non-empty, `video: { durationSec }` when present, and `splitFromKey` when non-null under `--group-by flight`). Match commands (`archive near --json`, `archive shots-at --json`, and `archive list` with `--segment-type`/`--min-smoothness`) keep all top-level match fields and emit `clip: { path }`; `archive scan --json` emits `path`, `mediaType`, `status`, `cameraCreationTime`, plus `video: { durationSec }` when present and `error` when non-null. Pass `--fields <list>` (such as `--fields path,telemetry,video.fps`) to opt into fields unconditionally (`availability`, `tags`, `telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey`, full `video`, or `video.*` subfields `durationSec`, `width`, `height`, `fps`, `frames`), or `--fields all` for full records. `--fields` requires `--json`.
+- **`archive list --json`** (and `--group-by flight`) emits lean clip objects by default: `path`, `mediaType`, `cameraCreationTime`, plus `availability: "offline"` when offline, `tags` when non-empty, `video: { durationSec }` when present, and `splitFromKey` when non-null under `--group-by flight`.
+- **Match commands** (`archive near --json`, `archive shots-at --json`, and `archive list` with `--segment-type`/`--min-smoothness`) keep all top-level match fields and emit `clip: { path }` by default.
+- **`archive scan --json`** emits `path`, `mediaType`, `status`, `cameraCreationTime`, plus `video: { durationSec }` when present and `error` when non-null.
+- **`--fields <list>`** (requires `--json`) **replaces** the lean defaults with *only* the listed fields (emitted unconditionally, including `null`) — always include `path`, plus `mediaType` when needed (e.g. `--fields path,telemetry,video.fps`). Valid fields: `path`, `mediaType`, `cameraCreationTime`, `availability`, `tags`, `telemetry`, `bbox`, `track`, `size`, `mtimeMs`, `status`, `photo`, `error`, `splitFromKey`, full `video`, or `video.*` subfields (`durationSec`, `width`, `height`, `fps`, `frames`). Pass `--fields all` for full records.
 
 See the [Drone Path CLI manual](https://github.com/MrManny/drone-path/blob/main/docs/user/cli.md)
 for all options, MCP tool schemas, and output formats.
