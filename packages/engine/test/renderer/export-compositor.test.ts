@@ -288,4 +288,67 @@ describe('createExportCompositor', () => {
     expect(Number(scaledHdg.args[1])).toBeGreaterThan(Number(defaultHdg.args[1]));
     expect(Number(scaledHdg.args[2])).toBeGreaterThan(Number(defaultHdg.args[2]));
   });
+
+  it('positions HUD chips across all six anchors with horizontal center rows, right alignment, and bottom clearance', async () => {
+    const labelCoords = async (hudPosition: SceneData['hudPosition']) => {
+      const comp = compose(
+        sceneData({
+          width: 768,
+          height: 768,
+          headingFormat: 'degrees',
+          hud: { heading: true, alt: true, speed: true },
+          hudPosition,
+        }),
+      );
+      await comp.ready;
+      calls.length = 0;
+      comp.renderFrame(1);
+      const find = (label: string) => {
+        const call = calls.find((c) => c.op === 'fillText' && c.args[0] === label)!;
+        return { x: Number(call.args[1]), y: Number(call.args[2]) };
+      };
+      return { hdg: find('HDG'), alt: find('ALT'), spd: find('SPD') };
+    };
+
+    const tl = await labelCoords('top-left');
+    expect(tl.hdg.x).toBe(tl.alt.x);
+    expect(tl.alt.y).toBeGreaterThan(tl.hdg.y);
+    expect(tl.spd.y).toBeGreaterThan(tl.alt.y);
+    expect(tl.hdg.x).toBeLessThan(100);
+    expect(tl.hdg.y).toBeLessThan(100);
+
+    const tc = await labelCoords('top-center');
+    expect(tc.hdg.y).toBe(tc.alt.y);
+    expect(tc.alt.y).toBe(tc.spd.y);
+    expect(tc.alt.x).toBeGreaterThan(tc.hdg.x);
+    expect(tc.spd.x).toBeGreaterThan(tc.alt.x);
+    expect(tc.hdg.x).toBeGreaterThan(150);
+    expect(tc.spd.x).toBeLessThan(650);
+
+    const tr = await labelCoords('top-right');
+    expect(tr.hdg.x).toBeGreaterThan(500);
+    expect(tr.alt.x).toBeGreaterThan(500);
+    expect(tr.spd.x).toBeGreaterThan(500);
+    expect(tr.alt.y).toBeGreaterThan(tr.hdg.y);
+    expect(tr.spd.y).toBeGreaterThan(tr.alt.y);
+
+    // On a 768×768 frame, frame scale is ~0.711 so bottom chrome (#scalebar/#attr) occupies ~21px.
+    const bl = await labelCoords('bottom-left');
+    expect(bl.hdg.x).toBe(bl.alt.x);
+    expect(bl.spd.y).toBeGreaterThan(600);
+    expect(bl.spd.y).toBeLessThan(768 - 31);
+
+    const bc = await labelCoords('bottom-center');
+    expect(bc.hdg.y).toBe(bc.alt.y);
+    expect(bc.alt.y).toBe(bc.spd.y);
+    expect(bc.alt.x).toBeGreaterThan(bc.hdg.x);
+    expect(bc.spd.x).toBeGreaterThan(bc.alt.x);
+    expect(bc.hdg.y).toBeGreaterThan(600);
+    expect(bc.hdg.y).toBeLessThan(768 - 31);
+
+    const br = await labelCoords('bottom-right');
+    expect(br.hdg.x).toBeGreaterThan(500);
+    expect(br.spd.y).toBeGreaterThan(600);
+    expect(br.spd.y).toBeLessThan(768 - 31);
+  });
 });

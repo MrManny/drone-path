@@ -4,6 +4,7 @@ import type {
   ConfigOverrides,
   HeadingFormat,
   HudLayout,
+  HudPosition,
   RenderConfig,
   MapStyle,
   ViewMode,
@@ -62,5 +63,16 @@ export function hudScalePresetLabels(t: Translate): Record<HudScalePresetId, str
     small: t('settings.hudScaleSmall'),
     medium: t('settings.hudScaleMedium'),
     large: t('settings.hudScaleLarge'),
+  };
+}
+
+export function hudPositionLabels(t: Translate): Record<HudPosition, string> {
+  return {
+    'top-left': t('settings.hudPositionTopLeft'),
+    'top-center': t('settings.hudPositionTopCenter'),
+    'top-right': t('settings.hudPositionTopRight'),
+    'bottom-left': t('settings.hudPositionBottomLeft'),
+    'bottom-center': t('settings.hudPositionBottomCenter'),
+    'bottom-right': t('settings.hudPositionBottomRight'),
   };
 }

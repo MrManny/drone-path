@@ -1,4 +1,4 @@
-import type { HeadingFormat, HudLayout, MapStyle, ViewMode } from '../config.js';
+import type { HeadingFormat, HudLayout, HudPosition, MapStyle, ViewMode } from '../config.js';
 import type { LatLon } from 'drone-path-core/geo';
 import type { TileSource } from './tilesources.js';
 import {
@@ -39,6 +39,7 @@ export interface SceneData extends FrameChannels {
   hud: HudLayout;
   headingFormat?: HeadingFormat;
   hudScale?: number;
+  hudPosition?: HudPosition;
   /** Whether this viewer draws the in-frame HUD pills; a caller that overlays
       its own toggles (the Map appearance preview) sets this to false. */
   hudPills?: boolean;
@@ -254,6 +255,10 @@ class SceneState implements Scene {
     return this.data.hudScale ?? 1;
   }
 
+  private hudPosition(): HudPosition {
+    return this.data.hudPosition ?? 'top-left';
+  }
+
   private trackPickLook(): TrackPickLook {
     const s = this.scale();
     return {
@@ -284,6 +289,7 @@ class SceneState implements Scene {
       this.scale(),
       this.scopeClass,
       this.hudScale(),
+      this.hudPosition(),
     );
     if (this.data.attributionOnMap === false) {
       this.attrEl?.remove();
@@ -727,9 +733,12 @@ class SceneState implements Scene {
     }
     const lookChanged = styleChanged || next.trailColor !== prev.trailColor || sizeChanged;
     const hudScaleChanged = (next.hudScale ?? 1) !== (prev.hudScale ?? 1);
+    const hudPositionChanged =
+      (next.hudPosition ?? 'top-left') !== (prev.hudPosition ?? 'top-left');
     if (
       lookChanged ||
       hudScaleChanged ||
+      hudPositionChanged ||
       next.attribution !== prev.attribution ||
       next.attributionOnMap !== prev.attributionOnMap
     ) {

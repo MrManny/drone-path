@@ -18,6 +18,16 @@ export type HeadingFormat = (typeof HEADING_FORMAT_VALUES)[number];
 export const HUD_SCALE_MIN = 0.5;
 export const HUD_SCALE_MAX = 2.5;
 export const DEFAULT_HUD_SCALE = 1;
+export const HUD_POSITION_VALUES = [
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+] as const;
+export type HudPosition = (typeof HUD_POSITION_VALUES)[number];
+export const DEFAULT_HUD_POSITION: HudPosition = 'top-left';
 
 export interface HudLayout {
   heading: boolean;
@@ -38,6 +48,7 @@ export interface RenderConfig extends FfmpegToolOverrides {
   hud: HudLayout;
   headingFormat: HeadingFormat;
   hudScale: number;
+  hudPosition: HudPosition;
   workers: number;
   codec: Codec;
   quality: Quality;
@@ -231,6 +242,7 @@ export const OVERRIDE_NORMALIZERS = {
   hud: (v, name) => ({ hud: parseHud(parseValue(stringValue(name), v)) }),
   headingFormat: (v, name) => ({ headingFormat: parseValue(enumValue(name, HEADING_FORMAT_VALUES), v) }),
   hudScale: (v, name) => ({ hudScale: parseValue(hudScaleValue(name), v) }),
+  hudPosition: (v, name) => ({ hudPosition: parseValue(enumValue(name, HUD_POSITION_VALUES), v) }),
   workers: (v, name) => ({ workers: parseValue(numberValue(name), v) }),
   codec: (v, name) => ({ codec: parseValue(enumValue(name, CODEC_VALUES), v) }),
   quality: (v, name) => ({ quality: parseValue(enumValue(name, QUALITY_VALUES), v) }),
@@ -337,6 +349,16 @@ export const CONFIG_OPTIONS: readonly AnyConfigOption[] = [
     },
     default: DEFAULT_HUD_SCALE,
     normalize: OVERRIDE_NORMALIZERS.hudScale,
+  },
+  {
+    key: 'hudPosition',
+    cli: {
+      flags: '--hud-position <pos>',
+      help: 'frame anchor for HUD telemetry readouts',
+      choices: HUD_POSITION_VALUES,
+    },
+    default: DEFAULT_HUD_POSITION,
+    normalize: OVERRIDE_NORMALIZERS.hudPosition,
   },
   {
     key: 'workers',
@@ -639,6 +661,7 @@ const LOOK_SETTINGS_KEYS = [
   'hud',
   'headingFormat',
   'hudScale',
+  'hudPosition',
   'trailColor',
 ] as const;
 const ENCODE_SETTINGS_KEYS = ['codec', 'quality', 'preset'] as const;
@@ -659,6 +682,7 @@ export function appearanceOf(config: AppearanceSettings): AppearanceSettings {
     hud: { ...config.hud },
     headingFormat: config.headingFormat,
     hudScale: config.hudScale,
+    hudPosition: config.hudPosition,
     trailColor: config.trailColor,
   };
 }
@@ -733,6 +757,15 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
     look.hudScale === undefined
       ? DEFAULT_CONFIG.hudScale
       : parseValue(hudScaleValue('hud-scale'), look.hudScale);
+  const hudPosition =
+    look.hudPosition === undefined
+      ? DEFAULT_CONFIG.hudPosition
+      : parseValue(
+          z.enum(HUD_POSITION_VALUES, {
+            error: (issue) => `unknown hud position: ${String(issue.input)}`,
+          }),
+          look.hudPosition,
+        );
   const chips = asRecord(hud);
   return {
     style: mapStyle,
@@ -742,6 +775,7 @@ export function parseAppearanceSettings(raw: unknown): AppearanceSettings {
     hud: { heading: !!chips.heading, alt: !!chips.alt, speed: !!chips.speed },
     headingFormat,
     hudScale,
+    hudPosition,
     trailColor,
   };
 }
@@ -788,6 +822,18 @@ function requireHudScale(value: number): void {
   }
 }
 
+function isValidHudPosition(value: unknown): value is HudPosition {
+  return typeof value === 'string' && (HUD_POSITION_VALUES as readonly string[]).includes(value);
+}
+
+function requireHudPosition(value: HudPosition): void {
+  if (!isValidHudPosition(value)) {
+    throw new Error(
+      `invalid value for hud-position: ${String(value)} (use ${HUD_POSITION_VALUES.join(' | ')})`,
+    );
+  }
+}
+
 function isValidWorkerCount(workers: number): boolean {
   return Number.isInteger(workers) && workers >= 1;
 }
@@ -799,6 +845,7 @@ export function isValidRenderConfig(config: RenderConfig): boolean {
     isNonNegative(config.zoom) &&
     isNonNegative(config.zoomOut) &&
     isValidHudScale(config.hudScale) &&
+    isValidHudPosition(config.hudPosition) &&
     config.outSuffix !== ''
   );
 }
@@ -811,6 +858,7 @@ export function validateRenderConfig(config: RenderConfig): void {
   requireNonNegative(config.zoom, 'zoom must be >= 0 (0 = auto-fit)');
   requireNonNegative(config.zoomOut, 'zoom-out must be >= 0');
   requireHudScale(config.hudScale);
+  requireHudPosition(config.hudPosition);
   if (!config.outSuffix) throw new Error('out-suffix must not be empty');
 }
 

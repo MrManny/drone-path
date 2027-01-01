@@ -47,6 +47,7 @@ describe('appearanceOf', () => {
       hud: DEFAULT_CONFIG.hud,
       headingFormat: DEFAULT_CONFIG.headingFormat,
       hudScale: DEFAULT_CONFIG.hudScale,
+      hudPosition: DEFAULT_CONFIG.hudPosition,
       trailColor: DEFAULT_CONFIG.trailColor,
     });
     expect(look.hud).not.toBe(DEFAULT_CONFIG.hud);
@@ -494,6 +495,7 @@ describe('parseSettingsPatch', () => {
     hud: { heading: true, alt: false, speed: true },
     headingFormat: 'arrow',
     hudScale: 1,
+    hudPosition: 'top-left',
     trailColor: null,
     codec: 'h265',
     quality: 'low',
@@ -628,4 +630,64 @@ describe('hudScale', () => {
       );
     },
   );
+});
+
+describe('hudPosition', () => {
+  const validValues = [
+    'top-left',
+    'top-center',
+    'top-right',
+    'bottom-left',
+    'bottom-center',
+    'bottom-right',
+  ] as const;
+  const invalidValues = ['center', 'middle-left', '', null, 42];
+  const baseAppearance = {
+    style: 'satellite',
+    view: 'follow',
+    zoom: 0,
+    zoomOut: 1,
+    hud: { heading: true, alt: false, speed: false },
+    headingFormat: 'arrow',
+    trailColor: null,
+  };
+
+  it('defaults hudPosition to top-left', () => {
+    expect(DEFAULT_CONFIG.hudPosition).toBe('top-left');
+    expect(parseAppearanceSettings(baseAppearance).hudPosition).toBe('top-left');
+  });
+
+  it.for(validValues)('accepts %s across all config entrypoints', (hudPosition) => {
+    expect(normalizeOverrides({ hudPosition }, 'test')).toEqual({ hudPosition });
+    expect(parseAppearanceSettings({ ...baseAppearance, hudPosition }).hudPosition).toBe(
+      hudPosition,
+    );
+    expect(isValidRenderConfig({ ...DEFAULT_CONFIG, hudPosition })).toBe(true);
+    expect(() => validateRenderConfig({ ...DEFAULT_CONFIG, hudPosition })).not.toThrow();
+    expect(
+      parseExportRequest({ outPath: 'out.mp4', config: { hudPosition } }, DEFAULT_CONFIG).config
+        .hudPosition,
+    ).toBe(hudPosition);
+  });
+
+  it.for(invalidValues)('rejects %s across config entrypoints', (bad) => {
+    expect(() => normalizeOverrides({ hudPosition: bad }, 'test')).toThrow(
+      /invalid value for test: hudPosition:/,
+    );
+    expect(() => parseAppearanceSettings({ ...baseAppearance, hudPosition: bad })).toThrow(
+      /unknown hud position:/,
+    );
+    expect(() =>
+      parseExportRequest({ outPath: 'out.mp4', config: { hudPosition: bad } }, DEFAULT_CONFIG),
+    ).toThrow(/hudPosition/);
+  });
+
+  it('rejects invalid runtime hudPosition in isValidRenderConfig and validateRenderConfig', () => {
+    const bad = {
+      ...DEFAULT_CONFIG,
+      hudPosition: 'center' as unknown as typeof DEFAULT_CONFIG.hudPosition,
+    };
+    expect(isValidRenderConfig(bad)).toBe(false);
+    expect(() => validateRenderConfig(bad)).toThrow(/invalid value for hud-position:/);
+  });
 });

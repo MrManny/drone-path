@@ -13,7 +13,10 @@ import type { FrameChannels } from 'drone-path-core/telemetry-math';
 export interface RenderPageOpts
   extends FrameChannels,
     Pick<RenderConfig, 'width' | 'height'>,
-    Pick<AppearanceSettings, 'style' | 'view' | 'zoom' | 'trailColor' | 'hud' | 'headingFormat' | 'hudScale'> {
+    Pick<
+      AppearanceSettings,
+      'style' | 'view' | 'zoom' | 'trailColor' | 'hud' | 'headingFormat' | 'hudScale' | 'hudPosition'
+    > {
   center: LatLon;
   attribution: string;
   decimated: DecimatedTrack;
@@ -52,6 +55,7 @@ export function planPageOpts(opts: {
     hud,
     headingFormat: config.headingFormat,
     hudScale: config.hudScale,
+    hudPosition: config.hudPosition,
     decimated,
   };
 }
@@ -59,7 +63,7 @@ export function planPageOpts(opts: {
 export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneData {
   const {
     width, height, style, trailColor, view, center, zoom, attribution,
-    lat, lon, alt, speed, headingDeg, hud, headingFormat, hudScale, decimated,
+    lat, lon, alt, speed, headingDeg, hud, headingFormat, hudScale, hudPosition, decimated,
   } = opts;
   return {
     style,
@@ -76,6 +80,7 @@ export function buildSceneData(opts: RenderPageOpts, tileBase: string): SceneDat
     hud,
     headingFormat,
     hudScale,
+    hudPosition,
     trailLat: decimated.lat,
     trailLon: decimated.lon,
     trailFrame: decimated.frame,

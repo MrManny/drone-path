@@ -21,6 +21,7 @@ below. Run `npx drone-path --help` for terminal help.
 | `hud` | `--hud <list>` | `heading` | comma list of heading,alt,speed - or none (alt hides when unavailable) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | heading readout format when heading is shown (choices: arrow, degrees) |
 | `hudScale` | `--hud-scale <n>` | `1` | HUD readout chip scale multiplier (0.5-2.5) |
+| `hudPosition` | `--hud-position <pos>` | `top-left` | frame anchor for HUD telemetry readouts (choices: top-left, top-center, top-right, bottom-left, bottom-center, bottom-right) |
 | `workers` | `--workers <n>` | `4` | parallel render workers |
 | `codec` | `--codec <name>` | `h264` | video codec (mp4 container) (choices: h264, h265) |
 | `quality` | `--quality <level>` | `high` | encoding quality (choices: near-lossless, high, medium, low) |

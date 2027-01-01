@@ -1199,6 +1199,32 @@ describe('render_map_video MCP tool', () => {
       expect(() => tool.config.inputSchema.parse({ inputs: [videoPath], hudScale: bad })).toThrow();
     }
   });
+
+  it('forwards valid hudPosition values and rejects invalid values', async () => {
+    const root = tmpDir();
+    const videoPath = path.join(root, 'clip.mp4');
+    fs.writeFileSync(videoPath, 'stub');
+    const render = vi.fn<typeof runBatch>().mockResolvedValue({ ok: 1, skipped: 0, failed: 0 });
+    const tool = createToolRegistry(root, render).get('render_map_video')!;
+
+    for (const hudPosition of [
+      'top-left',
+      'top-center',
+      'top-right',
+      'bottom-left',
+      'bottom-center',
+      'bottom-right',
+    ] as const) {
+      const parsed = tool.config.inputSchema.parse({ inputs: [videoPath], hudPosition });
+      const res = await tool.handler(parsed as { inputs: string[]; hudPosition: typeof hudPosition });
+      expect(res.isError).toBeUndefined();
+      expect(render.mock.calls.at(-1)?.[1].hudPosition).toBe(hudPosition);
+    }
+
+    for (const bad of ['center', 'middle', 123]) {
+      expect(() => tool.config.inputSchema.parse({ inputs: [videoPath], hudPosition: bad })).toThrow();
+    }
+  });
 });
 
 describe('MCP tool annotations', () => {

@@ -62,6 +62,7 @@ const REQUEST: PickRequest = {
     hud: { heading: true, alt: false, speed: false },
     headingFormat: 'arrow',
     hudScale: 1,
+    hudPosition: 'top-left',
     trailColor: null,
   },
 };
@@ -437,6 +438,7 @@ describe('parsePickRequest', () => {
     hud: { heading: false, alt: true, speed: true },
     headingFormat: 'arrow',
     hudScale: 1,
+    hudPosition: 'top-left',
     trailColor: null,
   };
 
@@ -464,6 +466,20 @@ describe('parsePickRequest', () => {
     for (const bad of [0, 0.49, 2.51, 'large', null]) {
       expect(() => parsePickRequest({ settings: { ...settings, hudScale: bad } })).toThrow(
         /invalid value for hud-scale:.*between 0\.5 and 2\.5/,
+      );
+    }
+  });
+
+  it('defaults omitted hudPosition to top-left, forwards valid values, and rejects invalid values', () => {
+    const { hudPosition: _omitted, ...legacy } = settings;
+    expect(parsePickRequest({ settings: legacy }).settings.hudPosition).toBe('top-left');
+    expect(
+      parsePickRequest({ settings: { ...settings, hudPosition: 'bottom-right' } }).settings
+        .hudPosition,
+    ).toBe('bottom-right');
+    for (const bad of ['center', 'middle', 123, null]) {
+      expect(() => parsePickRequest({ settings: { ...settings, hudPosition: bad } })).toThrow(
+        /unknown hud position:/,
       );
     }
   });

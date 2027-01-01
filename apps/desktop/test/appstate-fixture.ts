@@ -10,6 +10,7 @@ export const APP_STATE_SETTINGS: SettingsPatch = {
   hud: { heading: true, alt: true, speed: true },
   headingFormat: 'arrow',
   hudScale: 1,
+  hudPosition: 'top-left',
   trailColor: '#e63946',
   codec: 'h265',
   quality: 'low',

@@ -46,6 +46,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       hud: { heading: true, alt: true, speed: true },
       headingFormat: 'arrow',
       hudScale: 1,
+      hudPosition: 'top-left',
     }),
   },
   {
@@ -62,6 +63,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       hud: { heading: true, alt: true, speed: true },
       headingFormat: 'arrow',
       hudScale: 1,
+      hudPosition: 'top-left',
     }),
   },
   {
@@ -78,6 +80,7 @@ export const BUILTIN_MAP_PRESETS: readonly MapPresetDto[] = [
       hud: { heading: false, alt: false, speed: false },
       headingFormat: 'arrow',
       hudScale: 1,
+      hudPosition: 'top-left',
     }),
   },
 ];

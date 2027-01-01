@@ -146,6 +146,29 @@ describe('ReviewTelemetryOverlay', () => {
     );
     expect(screen.getByRole('group').style.getPropertyValue('--hud-readout-scale')).toBe('1.35');
   });
+
+  it('applies data-hud-position defaulting to top-left and reflecting hudPosition', () => {
+    const { rerender } = render(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+      />,
+    );
+    expect(screen.getByRole('group').getAttribute('data-hud-position')).toBe('top-left');
+
+    rerender(
+      <ReviewTelemetryOverlay
+        source={TELEMETRY_SCENE}
+        frame={FRAME_ZERO}
+        enabled
+        style="satellite"
+        hudPosition="bottom-right"
+      />,
+    );
+    expect(screen.getByRole('group').getAttribute('data-hud-position')).toBe('bottom-right');
+  });
 });
 
 describe('PlayerStage live telemetry placement (#689)', () => {

@@ -98,4 +98,21 @@ describe('createMapPresetsStore', () => {
     const found = reloaded.find((p) => p.id === saved.preset.id);
     expect(found?.settings.hudScale).toBe(1);
   });
+
+  it('backfills legacy custom preset files missing hudPosition to top-left', () => {
+    const dir = tmpDir();
+    const store = createMapPresetsStore(dir);
+    const saved = store.save({
+      name: 'Legacy Position',
+      settings: settingsPatchOf({ ...DEFAULT_CONFIG, hudPosition: 'bottom-right' }),
+    });
+    const file = fs.readdirSync(dir).find((f) => f.endsWith('.dronepath.json'))!;
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) as Record<string, unknown>;
+    delete raw.hudPosition;
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(raw, null, 2), 'utf8');
+
+    const reloaded = createMapPresetsStore(dir).list();
+    const found = reloaded.find((p) => p.id === saved.preset.id);
+    expect(found?.settings.hudPosition).toBe('top-left');
+  });
 });

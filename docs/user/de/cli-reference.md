@@ -20,6 +20,7 @@ Für fehlende Optionen in der [Konfigurationsdatei](config-file.md) gelten die f
 | `hud` | `--hud <list>` | `heading` | Kommagetrennte Liste aus heading,alt,speed oder none (alt entfällt bei fehlenden Daten) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Anzeigeformat des Kurses (Auswahl: arrow, degrees) |
 | `hudScale` | `--hud-scale <n>` | `1` | Skalierungsfaktor für HUD-Anzeigen (0.5-2.5) |
+| `hudPosition` | `--hud-position <pos>` | `top-left` | Position der HUD-Telemetrieanzeigen im Bild (Auswahl: top-left, top-center, top-right, bottom-left, bottom-center, bottom-right) |
 | `workers` | `--workers <n>` | `4` | Parallele Render-Worker |
 | `codec` | `--codec <name>` | `h264` | Videocodec im MP4-Container (Auswahl: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Kodierqualität (Auswahl: near-lossless, high, medium, low) |

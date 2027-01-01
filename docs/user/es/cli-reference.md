@@ -20,6 +20,7 @@ Las opciones omitidas en el [archivo de configuración](config-file.md) toman lo
 | `hud` | `--hud <list>` | `heading` | Lista separada por comas de heading,alt,speed o none (alt se oculta si falta la altitud) |
 | `headingFormat` | `--heading-format <format>` | `arrow` | Formato del rumbo cuando se muestra (Valores: arrow, degrees) |
 | `hudScale` | `--hud-scale <n>` | `1` | Factor de escala para las lecturas del HUD (0.5-2.5) |
+| `hudPosition` | `--hud-position <pos>` | `top-left` | Posición de anclaje en el cuadro para las lecturas de telemetría del HUD (Valores: top-left, top-center, top-right, bottom-left, bottom-center, bottom-right) |
 | `workers` | `--workers <n>` | `4` | Procesos de renderizado en paralelo |
 | `codec` | `--codec <name>` | `h264` | Códec de vídeo en contenedor MP4 (Valores: h264, h265) |
 | `quality` | `--quality <level>` | `high` | Calidad de codificación (Valores: near-lossless, high, medium, low) |

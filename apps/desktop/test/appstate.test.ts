@@ -202,6 +202,17 @@ describe('tolerant settings reading', () => {
     expect(parseAppState(JSON.parse(text))).toEqual(custom);
     expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
   });
+
+  it('backfills legacy state missing hudPosition to top-left and round-trips custom hudPosition', () => {
+    const legacy = parseAppState({ version: 1, settings: V1_SETTINGS });
+    expect(legacy.settings?.hudPosition).toBe('top-left');
+
+    const custom = stateFixture({ settings: { ...APP_STATE_SETTINGS, hudPosition: 'top-center' } });
+    const text = serializeAppState(custom);
+    expect(JSON.parse(text).settings.hudPosition).toBe('top-center');
+    expect(parseAppState(JSON.parse(text))).toEqual(custom);
+    expect(serializeAppState(parseAppState(JSON.parse(text)))).toBe(text);
+  });
 });
 
 describe('applyAppState', () => {

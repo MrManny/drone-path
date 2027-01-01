@@ -17,6 +17,7 @@ import type {
   ConfigOverrides,
   HeadingFormat,
   HudLayout,
+  HudPosition,
   MapStyle,
   Quality,
   RenderConfig,
@@ -25,6 +26,7 @@ import type {
 } from 'drone-path-engine/config';
 import {
   HEADING_FORMAT_VALUES,
+  HUD_POSITION_VALUES,
   hasAltitude,
   SETTINGS_KEYS,
   settingsPatchOf,
@@ -48,6 +50,7 @@ import { restyleSession } from '../lib/restylemeta.js';
 import {
   HUD_SCALE_PRESETS,
   headingFormatLabels,
+  hudPositionLabels,
   hudScalePresetLabels,
   patchConfig,
   setHudChip,
@@ -355,6 +358,7 @@ export function MapStudioPanel({
   const viewsMap = viewLabels(t);
   const headingsMap = headingFormatLabels(t);
   const hudScalesMap = hudScalePresetLabels(t);
+  const hudPositionsMap = hudPositionLabels(t);
   const altUnavailable = session.scene !== null && !hasAltitude(session.scene.alt);
   const altEnabled = settings.hud.alt && !altUnavailable;
   const enabledHudChips: HudChipId[] = (['heading', 'alt', 'speed'] as const).filter((chip) =>
@@ -644,12 +648,40 @@ export function MapStudioPanel({
           </div>
         </div>
 
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>{t('mapStudio.hudPositionLabel')}</span>
+          <div
+            className={styles.positionGrid}
+            role="radiogroup"
+            aria-label={t('mapStudio.hudPositionLabel')}
+          >
+            {HUD_POSITION_VALUES.map((position: HudPosition) => (
+              <button
+                key={position}
+                type="button"
+                role="radio"
+                aria-checked={settings.hudPosition === position}
+                aria-label={hudPositionsMap[position]}
+                title={hudPositionsMap[position]}
+                disabled={!anyHudEnabled}
+                className={styles.positionBtn}
+                onClick={() => updateSettings({ hudPosition: position })}
+              >
+                <span className={styles.positionGlyph} data-pos={position} aria-hidden="true">
+                  <span className={styles.positionDot} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {anyHudEnabled ? (
-          <div className={styles.hudPreviewFrame}>
+          <div className={styles.hudPreviewFrame} data-hud-position={settings.hudPosition}>
             <div
               className="hud-readout-stack"
               role="group"
               aria-label={t('mapStudio.hudPreviewLabel')}
+              data-hud-position={settings.hudPosition}
               style={hudReadoutStyle(settings.style, settings.trailColor, settings.hudScale)}
             >
               {enabledHudChips.map((chip) => (
