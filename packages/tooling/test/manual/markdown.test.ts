@@ -126,6 +126,13 @@ describe('compileMarkdown sanitizing', () => {
     expect(page.html).toContain('<h1');
   });
 
+  it('drops multiline and indented HTML comments', () => {
+    const { page } = compileMarkdown('  <!--\n  line one\n  line two\n  -->\n\n# Title\n', 'index');
+    expect(page.html).not.toContain('line one');
+    expect(page.html).not.toContain('line two');
+    expect(page.html).toContain('<h1');
+  });
+
   it('escapes angle brackets in text', () => {
     const { page } = compileMarkdown('a < b & c\n', 'index');
     expect(page.html).toContain('a &lt; b &amp; c');
