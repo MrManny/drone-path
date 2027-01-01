@@ -177,7 +177,7 @@ export function compileMarkdown(
       },
       html({ text }): string {
         // Comments disappear like on GitHub; any other raw HTML is escaped.
-        return /^<!--[\s\S]*-->$/.test(text) ? '' : escapeHtml(text);
+        return /^<!--[\s\S]*-->$/.test(text.trim()) ? '' : escapeHtml(text);
       },
     },
   });
