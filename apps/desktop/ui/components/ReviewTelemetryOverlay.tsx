@@ -1,6 +1,7 @@
 'use client';
 
-import type { HeadingFormat, MapStyle } from 'drone-path-engine/config';
+import type { HeadingFormat, HudPosition, MapStyle } from 'drone-path-engine/config';
+import { DEFAULT_HUD_POSITION } from 'drone-path-engine/config';
 import { EXPORT_HUD_LABELS, HEADING_ARROW_PATH } from 'drone-path-engine/renderer/dom';
 import type { Translate } from '../../shared/desktop-i18n/loader.js';
 import { DEFAULT_LOCALE, tEnglish } from '../../shared/desktop-i18n/loader.js';
@@ -19,6 +20,7 @@ export interface ReviewTelemetryOverlayProps {
   trailColor?: string | null;
   headingFormat?: HeadingFormat;
   hudScale?: number;
+  hudPosition?: HudPosition;
 }
 
 function readingOf(chip: HudChipId, readouts: ChipReadouts): number | null {
@@ -74,6 +76,7 @@ export function ReviewTelemetryOverlay({
   trailColor = null,
   headingFormat = 'arrow',
   hudScale,
+  hudPosition = DEFAULT_HUD_POSITION,
 }: ReviewTelemetryOverlayProps) {
   const t = useTranslation();
   const telemetry = useLiveHudTelemetry(source, frame, enabled);
@@ -89,6 +92,7 @@ export function ReviewTelemetryOverlay({
       className="review-telemetry-overlay hud-readout-stack review-telemetry-footage"
       role="group"
       aria-label={t('menumodel.liveTelemetry')}
+      data-hud-position={hudPosition}
       style={chipStyle}
     >
       {(['heading', 'alt', 'speed'] as const).map((chip) =>

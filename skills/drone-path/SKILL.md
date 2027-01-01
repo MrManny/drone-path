@@ -150,6 +150,9 @@ Common render options:
   `heading`)
 - `--hud-scale <n>` — HUD readout chip scale multiplier from `0.5` to `2.5`
   (default `1`; scales chips independently of map chrome)
+- `--hud-position <pos>` — frame anchor for HUD telemetry readouts: `top-left`
+  (default), `top-center`, `top-right`, `bottom-left`, `bottom-center`, or
+  `bottom-right` (`hudPosition` in `.dronepath.json` and MCP)
 - `--out-dir <dir>`, `--out-suffix <suffix>` — output folder (`out`) and suffix
   (`_map`)
 - `--skip-existing` — skip clips whose output already exists and matches the

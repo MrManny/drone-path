@@ -1,6 +1,7 @@
-import type { HeadingFormat, HudLayout } from '../config.js';
+import type { HeadingFormat, HudLayout, HudPosition } from '../config.js';
 import type { SceneData } from './scene.js';
 import {
+  BOTTOM_CHROME_CLEARANCE_PX,
   EXPORT_HUD_LABELS,
   formatHeadingDegrees,
   HEADING_ARROW_PATH,
@@ -324,12 +325,12 @@ function drawAttribution(
   height: number,
   attributionHtml: string,
   scale: number,
-): void {
+): number {
   const plain = parseAttributionCredits(attributionHtml)
     .map((segs) => segs.map((s) => s.text).join(''))
     .join(' | ')
     .trim();
-  if (!plain) return;
+  if (!plain) return 0;
 
   const fontSize = Math.round(11 * scale);
   const lineHeight = Math.round(fontSize * 1.35);
@@ -368,6 +369,7 @@ function drawAttribution(
     ctx.fillText(lines[i], x + padX, y + padY + lineHeight * (i + 0.5));
   }
   ctx.restore();
+  return boxH;
 }
 
 function buildStaticOverlay<Canvas>(
@@ -376,14 +378,15 @@ function buildStaticOverlay<Canvas>(
   scale: number,
   latC: number,
   makeCanvas: MakeCanvas<Canvas>,
-): Canvas {
+): { canvas: Canvas; attrHeight: number } {
   const { canvas, ctx } = makeCanvas(data.width, data.height);
   drawVignette(ctx, data.width, data.height, theme.vignette);
   drawScaleBar(ctx, data.height, latC, data.zoom, scale);
-  if (data.attributionOnMap !== false) {
-    drawAttribution(ctx, data.width, data.height, data.attribution, scale);
-  }
-  return canvas;
+  const attrHeight =
+    data.attributionOnMap !== false
+      ? drawAttribution(ctx, data.width, data.height, data.attribution, scale)
+      : 0;
+  return { canvas, attrHeight };
 }
 
 function roundRectPath(
@@ -415,15 +418,28 @@ interface ChipSpec {
   arrowDeg?: number | null;
 }
 
-function drawHudChip<Path>(
-  ctx: DrawingContext & { fill(path?: Path): void; stroke(): void },
-  x: number,
-  y: number,
+interface MeasuredHudChip {
+  chip: ChipSpec;
+  boxW: number;
+  boxH: number;
+  labelW: number;
+  middleW: number;
+  hasArrow: boolean;
+  labelFont: string;
+  valueFont: string;
+  unitFont: string;
+  padLeft: number;
+  gap: number;
+  radius: number;
+  accentW: number;
+  arrowSlot: number;
+}
+
+function measureHudChip(
+  ctx: DrawingContext,
   chip: ChipSpec,
-  theme: Theme,
   scale: number,
-  headingArrowPath: Path,
-): number {
+): MeasuredHudChip {
   const fontSize = Math.round(14 * scale);
   const labelSize = Math.max(7, Math.round(fontSize * 0.62));
   const unitSize = Math.max(8, Math.round(fontSize * 0.72));
@@ -457,11 +473,58 @@ function drawHudChip<Path>(
     ctx.font = unitFont;
     unitW = ctx.measureText(chip.unit).width;
   }
+  ctx.restore();
 
   const contentW = labelW + gap + middleW + (chip.unit ? gap + unitW : 0);
   const boxW = Math.ceil(padLeft + contentW + padRight);
   const contentH = Math.max(Math.round(fontSize * 1.25), hasArrow ? arrowSlot : 0);
   const boxH = contentH + padY * 2;
+
+  return {
+    chip,
+    boxW,
+    boxH,
+    labelW,
+    middleW,
+    hasArrow,
+    labelFont,
+    valueFont,
+    unitFont,
+    padLeft,
+    gap,
+    radius,
+    accentW,
+    arrowSlot,
+  };
+}
+
+function drawMeasuredHudChip<Path>(
+  ctx: DrawingContext & { fill(path?: Path): void; stroke(): void },
+  x: number,
+  y: number,
+  m: MeasuredHudChip,
+  theme: Theme,
+  scale: number,
+  headingArrowPath: Path,
+): void {
+  const {
+    chip,
+    boxW,
+    boxH,
+    labelW,
+    middleW,
+    hasArrow,
+    labelFont,
+    valueFont,
+    unitFont,
+    padLeft,
+    gap,
+    radius,
+    accentW,
+    arrowSlot,
+  } = m;
+
+  ctx.save();
 
   // Background + drop shadow
   ctx.save();
@@ -530,7 +593,14 @@ function drawHudChip<Path>(
   }
 
   ctx.restore();
-  return boxH;
+}
+
+interface HudFrameGeometry {
+  width: number;
+  height: number;
+  frameScale: number;
+  attrHeight: number;
+  hudPosition: HudPosition;
 }
 
 function drawHud<Path>(
@@ -543,43 +613,67 @@ function drawHud<Path>(
   theme: Theme,
   scale: number,
   headingArrowPath: Path,
+  frame: HudFrameGeometry,
 ): void {
-  const x = Math.round(14 * scale);
-  let y = Math.round(14 * scale);
-  const gap = Math.round(6 * scale);
-
+  const specs: ChipSpec[] = [];
   if (hud.heading) {
     const missing = headingDeg === null || headingDeg === undefined;
-    const spec: ChipSpec =
+    specs.push(
       headingFormat === 'degrees'
         ? { label: EXPORT_HUD_LABELS.heading, value: missing ? '--' : formatHeadingDegrees(headingDeg) }
-        : { label: EXPORT_HUD_LABELS.heading, value: missing ? '--' : null, arrowDeg: missing ? null : headingDeg };
-    y += drawHudChip(ctx, x, y, spec, theme, scale, headingArrowPath) + gap;
+        : { label: EXPORT_HUD_LABELS.heading, value: missing ? '--' : null, arrowDeg: missing ? null : headingDeg },
+    );
   }
   if (hud.alt) {
     const missing = alt === null || alt === undefined;
-    y +=
-      drawHudChip(
-        ctx,
-        x,
-        y,
-        { label: EXPORT_HUD_LABELS.alt, value: missing ? '--' : String(Math.round(alt)), unit: 'm' },
-        theme,
-        scale,
-        headingArrowPath,
-      ) + gap;
+    specs.push({
+      label: EXPORT_HUD_LABELS.alt,
+      value: missing ? '--' : String(Math.round(alt)),
+      unit: 'm',
+    });
   }
   if (hud.speed) {
     const missing = speed === null || speed === undefined;
-    drawHudChip(
-      ctx,
-      x,
-      y,
-      { label: EXPORT_HUD_LABELS.speed, value: missing ? '--' : speed.toFixed(1), unit: 'm/s' },
-      theme,
-      scale,
-      headingArrowPath,
-    );
+    specs.push({
+      label: EXPORT_HUD_LABELS.speed,
+      value: missing ? '--' : speed.toFixed(1),
+      unit: 'm/s',
+    });
+  }
+  if (specs.length === 0) return;
+
+  const measured = specs.map((spec) => measureHudChip(ctx, spec, scale));
+  const margin = Math.round(14 * scale);
+  const gap = Math.round(6 * scale);
+  const isBottom = frame.hudPosition.startsWith('bottom-');
+  const isCenter = frame.hudPosition.endsWith('-center');
+  const isRight = frame.hudPosition.endsWith('-right');
+  const baseBottom = Math.round(BOTTOM_CHROME_CLEARANCE_PX * frame.frameScale);
+  const bottomOffset =
+    (frame.hudPosition === 'bottom-left' ? baseBottom : Math.max(baseBottom, frame.attrHeight)) +
+    margin;
+
+  if (isCenter) {
+    const totalW =
+      measured.reduce((sum, m) => sum + m.boxW, 0) + gap * (measured.length - 1);
+    const maxH = measured.reduce((max, m) => Math.max(max, m.boxH), 0);
+    let curX = Math.round((frame.width - totalW) / 2);
+    const rowTop = isBottom ? frame.height - bottomOffset - maxH : margin;
+    for (const m of measured) {
+      const y = rowTop + Math.round((maxH - m.boxH) / 2);
+      drawMeasuredHudChip(ctx, curX, y, m, theme, scale, headingArrowPath);
+      curX += m.boxW + gap;
+    }
+    return;
+  }
+
+  const totalH =
+    measured.reduce((sum, m) => sum + m.boxH, 0) + gap * (measured.length - 1);
+  let curY = isBottom ? frame.height - bottomOffset - totalH : margin;
+  for (const m of measured) {
+    const x = isRight ? frame.width - margin - m.boxW : margin;
+    drawMeasuredHudChip(ctx, x, curY, m, theme, scale, headingArrowPath);
+    curY += m.boxH + gap;
   }
 }
 
@@ -676,7 +770,8 @@ export function createExportCompositor<Canvas, Image, Path>(
 
   let baseCanvas: Canvas | null = null;
   const tileBitmaps = new Map<string, Image>();
-  const overlayCanvas = buildStaticOverlay(data, theme, scale, latC, makeCanvas);
+  const { canvas: overlayCanvas, attrHeight } = buildStaticOverlay(data, theme, scale, latC, makeCanvas);
+  const hudPosition: HudPosition = data.hudPosition ?? 'top-left';
   const droneSprite = buildDroneDiscSprite(theme, scale, makeCanvas);
   const droneArrowPath = platform.createPath2D(DRONE_ARROW_PATH);
   const headingArrowPath = platform.createPath2D(HEADING_ARROW_PATH);
@@ -803,6 +898,7 @@ export function createExportCompositor<Canvas, Image, Path>(
         theme,
         chipScale,
         headingArrowPath,
+        { width, height, frameScale: scale, attrHeight, hudPosition },
       );
     }
   }

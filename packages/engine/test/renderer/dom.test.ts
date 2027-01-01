@@ -126,6 +126,46 @@ describe('sceneCss', () => {
     expect(block(scaled, '#scaletext')).toBe(block(base, '#scaletext'));
     expect(block(scaled, '#scaleline')).toBe(block(base, '#scaleline'));
   });
+
+  it('positions #hud across all six frame anchors with horizontal centers, right alignment, and bottom clearance', () => {
+    const hudBlock = (pos: Parameters<typeof sceneCss>[7], hudScale = 1) => {
+      const css = sceneCss(
+        TILE_SOURCES.satellite,
+        themeFor('satellite'),
+        768,
+        768,
+        1,
+        'scene-scope-1',
+        hudScale,
+        pos,
+      );
+      return /\.scene-scope-1 #hud \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    };
+
+    const topLeft = hudBlock('top-left');
+    expect(topLeft).toContain('top: 14px; left: 14px;');
+    expect(topLeft).toContain('flex-direction: column; align-items: flex-start;');
+
+    const topCenter = hudBlock('top-center');
+    expect(topCenter).toContain('top: 14px; left: 50%; transform: translateX(-50%);');
+    expect(topCenter).toContain('flex-direction: row; align-items: center; justify-content: center;');
+
+    const topRight = hudBlock('top-right');
+    expect(topRight).toContain('top: 14px; right: 14px;');
+    expect(topRight).toContain('flex-direction: column; align-items: flex-end;');
+
+    const bottomLeft = hudBlock('bottom-left');
+    expect(bottomLeft).toContain('bottom: 44px; left: 14px;');
+    expect(bottomLeft).toContain('flex-direction: column; align-items: flex-start;');
+
+    const bottomCenter = hudBlock('bottom-center');
+    expect(bottomCenter).toContain('bottom: 44px; left: 50%; transform: translateX(-50%);');
+    expect(bottomCenter).toContain('flex-direction: row; align-items: center; justify-content: center;');
+
+    const bottomRight = hudBlock('bottom-right');
+    expect(bottomRight).toContain('bottom: 44px; right: 14px;');
+    expect(bottomRight).toContain('flex-direction: column; align-items: flex-end;');
+  });
 });
 
 describe('mapMarkup', () => {

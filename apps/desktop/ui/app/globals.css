@@ -1816,6 +1816,31 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   left: 14px;
   z-index: 20;
 }
+.review-telemetry-footage[data-hud-position='top-center'] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.review-telemetry-footage[data-hud-position='top-right'] {
+  left: auto;
+  right: 14px;
+}
+.review-telemetry-footage[data-hud-position='bottom-left'] {
+  top: auto;
+  bottom: 14px;
+  left: 14px;
+}
+.review-telemetry-footage[data-hud-position='bottom-center'] {
+  top: auto;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.review-telemetry-footage[data-hud-position='bottom-right'] {
+  top: auto;
+  bottom: 14px;
+  left: auto;
+  right: 14px;
+}
 .review-telemetry-map {
   flex: none;
   display: grid;
@@ -1873,6 +1898,16 @@ button.timeline-shot[data-active='true']:hover:not(:disabled):not([aria-disabled
   flex-direction: column;
   align-items: flex-start;
   gap: calc(6px * var(--hud-readout-scale, 1));
+}
+.hud-readout-stack[data-hud-position='top-right'],
+.hud-readout-stack[data-hud-position='bottom-right'] {
+  align-items: flex-end;
+}
+.hud-readout-stack[data-hud-position='top-center'],
+.hud-readout-stack[data-hud-position='bottom-center'] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
 }
 .hud-readout {
   background: var(--hud-readout-bg);

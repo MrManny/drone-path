@@ -160,6 +160,66 @@ describe('MapStudioPanel', () => {
     expect(screen.queryByRole('group', { name: 'Readout preview' })).toBeNull();
   });
 
+  it('selects HUD positions across six anchors, updates live preview, and disables when HUD is off', () => {
+    const onSettingsChange = vi.fn();
+    const { rerender } = render(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: true, alt: true, speed: true },
+          hudPosition: 'top-left',
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+
+    const topLeft = screen.getByRole('radio', { name: 'Top left' });
+    const topCenter = screen.getByRole('radio', { name: 'Top center' });
+    const bottomRight = screen.getByRole('radio', { name: 'Bottom right' });
+    expect(topLeft.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(topCenter);
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hudPosition: 'top-center' }),
+    );
+    fireEvent.click(bottomRight);
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hudPosition: 'bottom-right' }),
+    );
+
+    const preview = screen.getByRole('group', { name: 'Readout preview' });
+    expect(preview.getAttribute('data-hud-position')).toBe('top-left');
+
+    rerender(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: true, alt: true, speed: true },
+          hudPosition: 'bottom-right',
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'Bottom right' }).getAttribute('aria-checked')).toBe('true');
+    expect(preview.getAttribute('data-hud-position')).toBe('bottom-right');
+
+    rerender(
+      <MapStudioPanel
+        session={makeSession()}
+        settings={{
+          ...DEFAULT_CONFIG,
+          hud: { heading: false, alt: false, speed: false },
+          hudPosition: 'bottom-right',
+        }}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Top left' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Bottom right' }).disabled).toBe(true);
+  });
+
   it('commits custom sizes on blur and flags out-of-range ones', () => {
     const onSettingsChange = vi.fn();
     render(

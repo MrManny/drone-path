@@ -638,6 +638,7 @@ describe('pick, settings, export, track, update, and window IPC handlers (#405)'
         hud: DEFAULT_CONFIG.hud,
         headingFormat: DEFAULT_CONFIG.headingFormat,
         hudScale: DEFAULT_CONFIG.hudScale,
+        hudPosition: DEFAULT_CONFIG.hudPosition,
         trailColor: DEFAULT_CONFIG.trailColor,
       },
     });

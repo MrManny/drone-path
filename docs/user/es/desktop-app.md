@@ -99,7 +99,7 @@ Abre la pestaña **Estudio** en el panel lateral (o **Ver → Aspecto del mapa�
 - **Preajustes:** selecciona un preajuste guardado o guarda tu configuración actual.
 - **Mapa base y color del trazo:** elige **Satélite** o **Topográfico**, el color predeterminado, una muestra o un color personalizado (`#e63946` o `#e63946cc`).
 - **Cámara y zoom:** **Seguir** centra el dron y **Vista general** muestra toda la ruta. Activa el ajuste automático de zoom o fija un nivel manual de 2 a 19.
-- **HUD:** alterna rumbo (**Flecha** o **Grados**), altitud y velocidad para la exportación. Usa **Tamaño de lecturas** (**Pequeño**, **Mediano**, **Grande**) para cambiar el tamaño de los indicadores del HUD independientemente de la escala y la atribución, con vista previa en vivo. Los colores de rastro oscuros cambian automáticamente los indicadores a un fondo claro con texto oscuro para mantener el contraste.
+- **HUD:** alterna rumbo (**Flecha** o **Grados**), altitud y velocidad para la exportación. Usa **Tamaño de lecturas** (**Pequeño**, **Mediano**, **Grande**) para cambiar el tamaño de los indicadores del HUD independientemente de la escala y la atribución, y **Posición** para anclarlos en cualquiera de seis posiciones del cuadro (arriba/abajo × izquierda/centro/derecha), con vista previa en vivo y colocación coherente sobre el vídeo. Los colores de rastro oscuros cambian automáticamente los indicadores a un fondo claro con texto oscuro para mantener el contraste.
 
 ![Reproductor con Map Studio abierto mostrando Preajustes, Apariencia, HUD y Exportar](../../images/app-review-map-appearance.jpg)
 

@@ -127,6 +127,22 @@ describe('parseCliArgs', () => {
     }
   });
 
+  it('parses --hud-position for all six anchors and rejects unknown values', () => {
+    for (const pos of [
+      'top-left',
+      'top-center',
+      'top-right',
+      'bottom-left',
+      'bottom-center',
+      'bottom-right',
+    ]) {
+      expect(parseCliArgs(['x.mp4', '--hud-position', pos]).cli.hudPosition).toBe(pos);
+    }
+    expect(() => parseCliArgs(['x.mp4', '--hud-position', 'center'])).toThrow(
+      /--hud-position.*invalid/,
+    );
+  });
+
   it('does not clobber defaults with absent optional flags', () => {
     const { cli } = parseCliArgs(['clip.mp4']);
     const { config } = resolveConfig({ cli, configPath: null, cwd: os.tmpdir() });

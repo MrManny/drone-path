@@ -112,7 +112,7 @@ drone-path <inputs...> [options]
 | `--out-dir <dir>`, `--out-suffix <suffix>` | Carpeta de salida (`out`) y sufijo del nombre (`_map`). |
 | `--style <name>`, `--trail-color <hex>` | Estilo (`satellite` o `topo`) y color del trazo RGB/RGBA. |
 | `--view <mode>`, `--zoom <n>`, `--zoom-out <n>` | Modo de cámara (`follow` u `overview`) y encuadre mediante zoom. |
-| `--hud <list>`, `--heading-format <format>`, `--hud-scale <n>` | Indicadores separados por comas (`heading,alt,speed`) o `none`, formato de rumbo (`arrow` o `degrees`) y escala de lecturas del HUD (`0.5`–`2.5`, predeterminado `1`). |
+| `--hud <list>`, `--heading-format <format>`, `--hud-scale <n>`, `--hud-position <pos>` | Indicadores separados por comas (`heading,alt,speed`) o `none`, formato de rumbo (`arrow` o `degrees`), escala de lecturas del HUD (`0.5`–`2.5`, predeterminado `1`) y posición de anclaje (`top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`). |
 | `--codec <name>`, `--quality <level>`, `--preset <name>` | Codificador (`h264`/`h265`), calidad y preajuste de velocidad. |
 | `--track-out <file>` | Guarda un archivo `.gpx`, `.geojson`, `.kml`, `.kmz` o `.json` junto al vídeo. |
 | `--recurse`, `--skip-existing`, `--json`, `-q, --quiet` | Búsqueda recursiva, omisión de resultados existentes, resúmenes NDJSON y reducción de mensajes en stderr. |

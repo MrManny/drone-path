@@ -1,4 +1,4 @@
-import type { HeadingFormat, HudLayout } from '../config.js';
+import type { HeadingFormat, HudLayout, HudPosition } from '../config.js';
 import type { TileSource } from './tilesources.js';
 import type { Theme } from './theme.js';
 
@@ -46,11 +46,43 @@ function droneCss(at: string, theme: Theme, scale: number): string {
   ${at} .drone-arrow svg { width: 72%; height: 72%; display: block; }`;
 }
 
-function chipCss(at: string, theme: Theme, scale: number): string {
+/** Vertical clearance reserved for bottom-edge map chrome (#scalebar and #attr). */
+export const BOTTOM_CHROME_CLEARANCE_PX = 30;
+
+function hudAnchorCss(
+  hudPosition: HudPosition,
+  frameScale: number,
+  chipScale: number,
+): string {
+  const margin = Math.round(14 * chipScale);
+  const bottomOffset = Math.round(BOTTOM_CHROME_CLEARANCE_PX * frameScale) + margin;
+  const gap = Math.round(6 * chipScale);
+  switch (hudPosition) {
+    case 'top-left':
+      return `top: ${margin}px; left: ${margin}px; display: flex; flex-direction: column; align-items: flex-start; gap: ${gap}px;`;
+    case 'top-center':
+      return `top: ${margin}px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: row; align-items: center; justify-content: center; gap: ${gap}px;`;
+    case 'top-right':
+      return `top: ${margin}px; right: ${margin}px; display: flex; flex-direction: column; align-items: flex-end; gap: ${gap}px;`;
+    case 'bottom-left':
+      return `bottom: ${bottomOffset}px; left: ${margin}px; display: flex; flex-direction: column; align-items: flex-start; gap: ${gap}px;`;
+    case 'bottom-center':
+      return `bottom: ${bottomOffset}px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: row; align-items: center; justify-content: center; gap: ${gap}px;`;
+    case 'bottom-right':
+      return `bottom: ${bottomOffset}px; right: ${margin}px; display: flex; flex-direction: column; align-items: flex-end; gap: ${gap}px;`;
+  }
+}
+
+function chipCss(
+  at: string,
+  theme: Theme,
+  frameScale: number,
+  scale: number,
+  hudPosition: HudPosition,
+): string {
   return `
   ${at} #hud {
-    position: absolute; top: ${Math.round(14 * scale)}px; left: ${Math.round(14 * scale)}px;
-    display: flex; flex-direction: column; align-items: flex-start; gap: ${Math.round(6 * scale)}px;
+    position: absolute; ${hudAnchorCss(hudPosition, frameScale, scale)}
     font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     z-index: 1200; pointer-events: none;
   }
@@ -131,12 +163,13 @@ export function sceneCss(
   scale: number,
   scope: string,
   hudScale = 1,
+  hudPosition: HudPosition = 'top-left',
 ): string {
   const at = `.${scope}`;
   return (
     mapCss(at, src, theme, width, height) +
     droneCss(at, theme, scale) +
-    chipCss(at, theme, scale * hudScale) +
+    chipCss(at, theme, scale, scale * hudScale, hudPosition) +
     attrCss(at, scale) +
     scaleBarCss(at, scale)
   );
